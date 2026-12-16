@@ -142,7 +142,8 @@ fn every_constant_group_doc_is_written() {
 
 /// Every declaration a generated section writes has documentation right
 /// before it (#1131): a `#define` may instead follow another `#define` that
-/// has it, as the members of a group of constants do. Preprocessor lines, the
+/// has it, as the members of a group of constants do. The markers that open
+/// and close a Doxygen member group document nothing. Preprocessor lines, the
 /// lines that close a block and declarations of a struct tag alone declare
 /// nothing to document.
 #[test]
@@ -163,6 +164,10 @@ fn every_generated_declaration_is_documented() {
         let mut in_doc = false;
         for line in section.text.lines() {
             let code = line.trim();
+            if code == "/** @{ */" || code == "/** @} */" {
+                documented = false;
+                continue;
+            }
             if in_doc || code.starts_with("/**") {
                 in_doc = !code.ends_with("*/");
                 documented = true;

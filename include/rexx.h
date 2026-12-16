@@ -23,7 +23,10 @@
 extern "C" {
 #endif
 
-/* The calling convention of a function the interpreter calls. */
+/**
+ * The calling convention of a function the interpreter calls, the other name of
+ * `REXXENTRY`. See r[native.header.platform].
+ */
 #define RexxEntry REXXENTRY
 
 /* BEGIN GENERATED typedefs */
@@ -54,8 +57,10 @@ typedef void *POINTER;
 typedef int RexxReturnCode;
 /* END GENERATED typedefs */
 
-/* The parameter block an exit handler receives; its layout is the one the
- * exit's function code names. */
+/**
+ * The parameter block an exit handler receives; its layout is the one the
+ * exit's function code names. See r[native.header.scalars].
+ */
 typedef char *PEXIT;
 
 /* BEGIN GENERATED handles */
@@ -931,8 +936,12 @@ typedef RXSYSEXIT *PRXSYSEXIT;
 typedef SHVBLOCK *PSHVBLOCK;
 /* END GENERATED pointers */
 
-/* In C++, BEGIN_EXTERN_C() opens a block of declarations with C linkage and
- * END_EXTERN_C() closes it; in C both expand to nothing. */
+/** @{ */
+/**
+ * In C++, BEGIN_EXTERN_C() opens a block of declarations with C linkage and
+ * END_EXTERN_C() closes it; in C both expand to nothing.
+ * See r[native.header.linkage].
+ */
 #ifdef __cplusplus
 #define BEGIN_EXTERN_C() extern "C" {
 #define END_EXTERN_C() }
@@ -940,25 +949,35 @@ typedef SHVBLOCK *PSHVBLOCK;
 #define BEGIN_EXTERN_C()
 #define END_EXTERN_C()
 #endif
+/** @} */
 
-/* The null object reference, the null string pointer, and two older names of
- * the constant string types. */
+/** @{ */
+/**
+ * The null object reference, the null string pointer, and two older names of
+ * the constant string types. See r[native.header.linkage].
+ */
 #define NULLOBJECT NULL
 #define NO_CSTRING NULL
 #define CONSTANT_STRING CSTRING
 #define CONSTANT_RXSTRING CONSTRXSTRING
+/** @} */
 
-/* MAKERXSTRING(r, p, l) points the RXSTRING r at the l characters at p.
+/** @{ */
+/**
+ * MAKERXSTRING(r, p, l) points the RXSTRING r at the l characters at p.
  * RXSTRPTR(r) is its pointer and RXSTRLEN(r) its length, 0 when it is
  * empty. An RXSTRING is empty (RXNULLSTRING) when its pointer is null, the
  * null string (RXZEROLENSTRING) when its pointer is not null and its length
- * is 0, and valid (RXVALIDSTRING) when it holds at least one character. */
+ * is 0, and valid (RXVALIDSTRING) when it holds at least one character.
+ * See r[native.header.rxstring].
+ */
 #define MAKERXSTRING(r, p, l) ((r).strptr = (p), (r).strlength = (l))
 #define RXSTRPTR(r) ((r).strptr)
 #define RXNULLSTRING(r) ((r).strptr == NULL)
 #define RXZEROLENSTRING(r) ((r).strptr != NULL && (r).strlength == 0)
 #define RXVALIDSTRING(r) ((r).strptr != NULL && (r).strlength != 0)
 #define RXSTRLEN(r) (RXNULLSTRING(r) ? (size_t)0 : (size_t)(r).strlength)
+/** @} */
 
 /* BEGIN GENERATED handlers */
 /**
@@ -989,10 +1008,13 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
 /* END GENERATED handlers */
 
 /* BEGIN GENERATED constants */
+/** @{ */
 /**
  * The longest queue name, in bytes. See r[native.header.classic-queues].
  */
 #define MAX_QUEUE_NAME_LENGTH 250
+/** @} */
+/** @{ */
 /**
  * The return codes of `RexxCallBack`.
  */
@@ -1001,6 +1023,7 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
 #define RX_CB_NOTSTARTED 2
 #define RX_CB_TOOMANYP 3
 #define RX_CB_BADN 8
+/** @} */
 /* END GENERATED constants */
 
 /* BEGIN GENERATED exports */

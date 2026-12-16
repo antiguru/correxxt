@@ -1063,20 +1063,51 @@ fn decl_doc(out: &mut String, name: &str, indent: &str) {
 
 /// The documentation of the group of constants that `name` begins, if it
 /// begins one, written before it.
-fn group_doc(out: &mut String, name: &str) {
-    if let Some((_, docs)) = CONSTANT_DOCS.iter().find(|(first, _)| *first == name) {
-        c_doc(out, docs);
+fn group_doc(name: &str) -> Option<&'static [&'static str]> {
+    CONSTANT_DOCS
+        .iter()
+        .find(|(first, _)| *first == name)
+        .map(|(_, docs)| *docs)
+}
+
+/// The `#define` lines of `items`, each a name and its line, in Doxygen member
+/// groups: an item that `doc` documents opens a group, which its documentation
+/// heads and the next such item or the end closes, so that the members after
+/// the first take the group's documentation.
+fn grouped<'a>(
+    items: impl IntoIterator<Item = (&'a str, String)>,
+    doc: impl Fn(&str) -> Option<&'static [&'static str]>,
+) -> String {
+    let mut out = String::new();
+    let mut open = false;
+    for (name, line) in items {
+        if let Some(docs) = doc(name) {
+            if open {
+                out.push_str("/** @} */\n");
+            }
+            out.push_str("/** @{ */\n");
+            c_doc(&mut out, docs);
+            open = true;
+        }
+        writeln!(out, "{line}").unwrap();
     }
+    if open {
+        out.push_str("/** @} */\n");
+    }
+    out
 }
 
 /// A `#define` of each constant of `list`, each group after its documentation.
 fn constants(list: &[CConstant]) -> String {
-    let mut out = String::new();
-    for constant in list {
-        group_doc(&mut out, &constant.name);
-        writeln!(out, "#define {} {}", constant.name, constant.text()).unwrap();
-    }
-    out
+    grouped(
+        list.iter().map(|constant| {
+            (
+                &*constant.name,
+                format!("#define {} {}", constant.name, constant.text()),
+            )
+        }),
+        group_doc,
+    )
 }
 
 /// The constants of `oorexxapi.h`: the versions, the value codes, the option
@@ -1086,10 +1117,12 @@ fn api_constants() -> String {
     out.push('\n');
     out.push_str(&constants(&value_codes()));
     out.push('\n');
-    for (name, text) in OPTION_NAMES {
-        group_doc(&mut out, name);
-        writeln!(out, "#define {name} \"{text}\"").unwrap();
-    }
+    out.push_str(&grouped(
+        OPTION_NAMES
+            .iter()
+            .map(|(name, text)| (*name, format!("#define {name} \"{text}\""))),
+        group_doc,
+    ));
     out.push_str(&constants(ENVIRONMENT_KINDS));
     out.push('\n');
     out.push_str(&constants(ENTRY_CONSTANTS));
@@ -1100,7 +1133,7 @@ fn api_constants() -> String {
 /// the C type of the argument an entry receives for it, then the typedef of
 /// each special argument's name.
 fn argument_types() -> String {
-    let mut out = String::new();
+    let mut out = String::from("/** @{ */\n");
     c_doc(
         &mut out,
         &[
@@ -1123,7 +1156,7 @@ fn argument_types() -> String {
         )
         .unwrap();
     }
-    out.push('\n');
+    out.push_str("/** @} */\n\n");
     for (name, tokens) in ARGUMENT_TYPEDEFS {
         decl_doc(&mut out, name, "");
         writeln!(out, "typedef {};", declarator(&c_type(tokens), name)).unwrap();
@@ -1201,7 +1234,7 @@ fn exports(declared: Declared) -> String {
 
 /// `Rexx_<symbol>` for every row of `errors` that has a code.
 fn error_codes(errors: &[ErrorRow<'_>]) -> String {
-    let mut out = String::new();
+    let mut out = String::from("/** @{ */\n");
     c_doc(
         &mut out,
         &[
@@ -1220,6 +1253,7 @@ fn error_codes(errors: &[ErrorRow<'_>]) -> String {
         )
         .unwrap();
     }
+    out.push_str("/** @} */\n");
     out
 }
 

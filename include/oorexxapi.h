@@ -83,8 +83,15 @@ typedef const struct RexxIORedirectorContext_ *RexxIORedirectorContext;
 #endif
 /* END GENERATED contexts */
 
-/* The hooks a package runs when it is loaded and when it is unloaded. */
+/**
+ * A pointer to the hook a package runs when it is loaded, which takes the
+ * thread context. See r[native.header.handler-types].
+ */
 typedef void (RexxEntry *RexxPackageLoader)(RexxThreadContext *);
+/**
+ * A pointer to the hook a package runs when it is unloaded, which takes the
+ * thread context. See r[native.header.handler-types].
+ */
 typedef void (RexxEntry *RexxPackageUnloader)(RexxThreadContext *);
 
 /* BEGIN GENERATED handlers */
@@ -6828,6 +6835,7 @@ struct RexxIORedirectorContext_ {
 /* END GENERATED context-structs */
 
 /* BEGIN GENERATED constants */
+/** @{ */
 /**
  * The versions of each interface table: the unsuffixed name is the version
  * this interpreter's table has, and a suffixed one the version the table had in
@@ -6858,6 +6866,8 @@ struct RexxIORedirectorContext_ {
 #define EXIT_INTERFACE_VERSION 102
 #define REDIRECT_INTERFACE_VERSION_5_0_0 100
 #define REDIRECT_INTERFACE_VERSION 100
+/** @} */
+/** @{ */
 /**
  * Interpreter versions, in the form `InterpreterVersion` answers.
  * See r[native.header.versions].
@@ -6875,6 +6885,8 @@ struct RexxIORedirectorContext_ {
 #define REXX_INTERPRETER_5_2_0 0x00050200
 #define REXX_INTERPRETER_5_3_0 0x00050300
 #define REXX_CURRENT_INTERPRETER_VERSION 0x00050300
+/** @} */
+/** @{ */
 /**
  * Language levels, in the form `LanguageLevel` answers.
  * See r[native.header.versions].
@@ -6885,7 +6897,9 @@ struct RexxIORedirectorContext_ {
 #define REXX_LANGUAGE_6_06 0x00000606
 #define REXX_LANGUAGE_6_07 0x00000607
 #define REXX_CURRENT_LANGUAGE_LEVEL 0x00000607
+/** @} */
 
+/** @{ */
 /**
  * The value codes that name the type of a declaration's parameter or result,
  * and the bit that marks a parameter optional. See r[native.header.value-codes].
@@ -6961,7 +6975,9 @@ struct RexxIORedirectorContext_ {
 #define REXX_VALUE_OPTIONAL_RexxMutableBufferObject (REXX_OPTIONAL_ARGUMENT | REXX_VALUE_RexxMutableBufferObject)
 #define REXX_VALUE_OPTIONAL_positive_wholenumber_t (REXX_OPTIONAL_ARGUMENT | REXX_VALUE_positive_wholenumber_t)
 #define REXX_VALUE_OPTIONAL_nonnegative_wholenumber_t (REXX_OPTIONAL_ARGUMENT | REXX_VALUE_nonnegative_wholenumber_t)
+/** @} */
 
+/** @{ */
 /**
  * The option names of the option list `RexxCreateInterpreter` takes.
  */
@@ -6976,13 +6992,17 @@ struct RexxIORedirectorContext_ {
 #define REDIRECTING_ENVIRONMENTS "RedirectingEnvironments"
 #define LOAD_REQUIRED_LIBRARY "LoadRequiredLibrary"
 #define REGISTER_LIBRARY "RegisterLibrary"
+/** @} */
+/** @{ */
 /**
  * The kinds of command handler `AddCommandEnvironment` takes.
  * See r[native.handlers.add].
  */
 #define DIRECT_COMMAND_ENVIRONMENT 1
 #define REDIRECTING_COMMAND_ENVIRONMENT 2
+/** @} */
 
+/** @{ */
 /**
  * The constants of a package's entry tables and of an argument descriptor.
  * See r[native.header.entry-constants].
@@ -6994,9 +7014,11 @@ struct RexxIORedirectorContext_ {
 #define ROUTINE_CLASSIC_STYLE 2
 #define METHOD_TYPED_STYLE 1
 #define REXX_PACKAGE_API_NO 20081030
+/** @} */
 /* END GENERATED constants */
 
 /* BEGIN GENERATED argument-types */
+/** @{ */
 /**
  * `ARGUMENT_TYPE_<name>` is the C type of a parameter or result declared with
  * the value code `REXX_VALUE_<name>`, and `ARGUMENT_TYPE_OPTIONAL_<name>` the
@@ -7073,6 +7095,7 @@ struct RexxIORedirectorContext_ {
 #define ARGUMENT_TYPE_OPTIONAL_positive_wholenumber_t wholenumber_t
 #define ARGUMENT_TYPE_OPTIONAL_nonnegative_wholenumber_t wholenumber_t
 #define ARGUMENT_TYPE_OPTIONAL_RexxVariableReferenceObject RexxVariableReferenceObject
+/** @} */
 
 /**
  * The type of a method's special parameter that is its receiver.
@@ -7166,6 +7189,15 @@ typedef CSTRING NAME;
     } \
     ARGUMENT_TYPE_##rt name##_impl(ctx *context CORREXXT_LIST params)
 
+/** @{ */
+/**
+ * RexxRoutineN(returnType, name, t1, n1, ..., tN, nN) begins the definition of
+ * a routine of N parameters, and the function body that follows is its code.
+ * Each tK names a value code (the part after `REXX_VALUE_`), and the parameter
+ * nK has the type `ARGUMENT_TYPE_tK`; returnType names the result's value code
+ * the same way. The body also sees `context`, the routine's call context.
+ * See r[native.header.declaration].
+ */
 #define RexxRoutine0(returnType, name) \
     CORREXXT_DECLARE(RexxCallContext, returnType, name, (), (), ())
 #define RexxRoutine1(returnType, name, t1, n1) \
@@ -7219,6 +7251,14 @@ typedef CSTRING NAME;
         (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9), CORREXXT_READ(t10, 10)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9, ARGUMENT_TYPE_##t10 n10))
 
+/** @} */
+
+/** @{ */
+/**
+ * RexxMethodN(returnType, name, t1, n1, ..., tN, nN) begins the definition of a
+ * method of N parameters, as RexxRoutineN does for a routine; the body sees
+ * `context`, the method context. See r[native.header.declaration].
+ */
 #define RexxMethod0(returnType, name) \
     CORREXXT_DECLARE(RexxMethodContext, returnType, name, (), (), ())
 #define RexxMethod1(returnType, name, t1, n1) \
@@ -7272,18 +7312,29 @@ typedef CSTRING NAME;
         (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9), CORREXXT_READ(t10, 10)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9, ARGUMENT_TYPE_##t10 n10))
 
-/* Declarations of the entries a routine or method declaration defines, for a
+/** @} */
+
+/** @{ */
+/**
+ * Declarations of the entries a routine or method declaration defines, for a
  * table in another source file than the declaration, and of a classic
- * function. The first two end in a semicolon, so a use may omit its own. */
+ * function. The first two end in a semicolon, so a use may omit its own.
+ */
 #define REXX_TYPED_ROUTINE_PROTOTYPE(name) \
     CORREXXT_C_LINKAGE uint16_t *RexxEntry name(RexxCallContext *context, ValueDescriptor *arguments);
 #define REXX_METHOD_PROTOTYPE(name) \
     CORREXXT_C_LINKAGE uint16_t *RexxEntry name(RexxMethodContext *context, ValueDescriptor *arguments);
 #define REXX_CLASSIC_ROUTINE_PROTOTYPE(name) RexxRoutineHandler name
 
-/* The rows of a routine table and of a method table: the style, the name the
+/** @} */
+
+/** @{ */
+/**
+ * The rows of a routine table and of a method table: the style, the name the
  * row is found by (n, as written) and the entry e. A table ends with the row
- * REXX_LAST_ROUTINE() or REXX_LAST_METHOD(), whose fields are all zero. */
+ * REXX_LAST_ROUTINE() or REXX_LAST_METHOD(), whose fields are all zero.
+ * See r[native.header.tables].
+ */
 #define REXX_ROUTINE(s, n, e) {s, 0, #n, (void *)e, 0, 0}
 #define REXX_TYPED_ROUTINE(n, e) {ROUTINE_TYPED_STYLE, 0, #n, (void *)e, 0, 0}
 #define REXX_CLASSIC_ROUTINE(n, e) {ROUTINE_CLASSIC_STYLE, 0, #n, (void *)e, 0, 0}
@@ -7292,33 +7343,58 @@ typedef CSTRING NAME;
 #define REXX_METHOD(n, e) {METHOD_TYPED_STYLE, 0, #n, (void *)e, 0, 0}
 #define REXX_LAST_METHOD() {0, 0, NULL, NULL, 0, 0}
 
-/* The first two fields of a package entry, each followed by a comma, and the
- * package version of a package that gives none. */
+/** @} */
+
+/** @{ */
+/**
+ * The first two fields of a package entry, each followed by a comma, and the
+ * package version of a package that gives none. See r[native.header.package].
+ */
 #define STANDARD_PACKAGE_HEADER sizeof(RexxPackageEntry), REXX_PACKAGE_API_NO,
 #define NO_VERSION_YET NULL
 
-/* Defines RexxGetPackage, the function the interpreter looks up in a library
- * and which answers the address of the package entry name##_package_entry. */
+/** @} */
+
+/**
+ * Defines RexxGetPackage, the function the interpreter looks up in a library
+ * and which answers the address of the package entry name##_package_entry.
+ */
 #define OOREXX_GET_PACKAGE(name) \
     BEGIN_EXTERN_C() \
     REXXEXPORT RexxPackageEntry *RexxEntry RexxGetPackage(void) { return &name##_package_entry; } \
     END_EXTERN_C()
 
-/* The parts of a signature word: its value code without the optional bit, and
- * whether the optional bit is set. */
+/** @{ */
+/**
+ * The parts of a signature word: its value code without the optional bit, and
+ * whether the optional bit is set. See r[native.header.value-codes].
+ */
 #define ARGUMENT_TYPE(t) ((t) & ~REXX_OPTIONAL_ARGUMENT)
 #define IS_OPTIONAL_ARGUMENT(t) (((t) & REXX_OPTIONAL_ARGUMENT) != 0)
 
-/* The value a descriptor v holds as the value code t, and the assignment of
- * val to it as that code, which sets its type and leaves its flags. */
+/** @} */
+
+/** @{ */
+/**
+ * The value a descriptor v holds as the value code t, and the assignment of
+ * val to it as that code, which sets its type and leaves its flags.
+ * See r[native.header.descriptors].
+ */
 #define GET_REXX_VALUE(v, t) ((v).value.value_##t)
 #define SET_REXX_VALUE(v, t, val) ((v).type = REXX_VALUE_##t, (v).value.value_##t = (val))
 
-/* In the code of a routine or method, whether its argument i (from 1, counted
+/** @} */
+
+/** @{ */
+/**
+ * In the code of a routine or method, whether its argument i (from 1, counted
  * over the declaration's parameters) was given, and whether it was omitted.
- * They read the context, so only C++ code can use them. */
+ * They read the context, so only C++ code can use them.
+ * See r[native.header.argument-exists].
+ */
 #define argumentExists(i) ((context->arguments[i].flags & ARGUMENT_EXISTS) != 0)
 #define argumentOmitted(i) (!argumentExists(i))
+/** @} */
 
 /* BEGIN GENERATED exports */
 /**

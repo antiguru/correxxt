@@ -13,8 +13,10 @@
 #ifndef CORREXXT_REXXAPITYPES_H
 #define CORREXXT_REXXAPITYPES_H
 
-/* Asks a C++ library older than C++11 for the limits of the fixed-width
- * types, which __REXX64__ below reads. */
+/**
+ * Asks a C++ library older than C++11 for the limits of the fixed-width
+ * types, which __REXX64__ below reads.
+ */
 #ifndef __STDC_LIMIT_MACROS
 #define __STDC_LIMIT_MACROS
 #endif
@@ -107,12 +109,16 @@ struct _REXXDATETIME {
 };
 /* END GENERATED platform-types */
 
-/* Defined where a pointer has 64 bits. */
+/**
+ * Defined where a pointer has 64 bits. See r[native.header.platform].
+ */
 #if UINTPTR_MAX > 0xffffffffu
 #define __REXX64__
 #endif
 
-/* The least value of ssize_t. */
+/**
+ * The least value of ssize_t. See r[native.header.platform].
+ */
 #ifndef SSIZE_MIN
 #define SSIZE_MIN (-SSIZE_MAX - 1)
 #endif

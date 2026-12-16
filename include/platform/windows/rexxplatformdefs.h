@@ -25,6 +25,10 @@
 #define REXXEXPORT __declspec(dllexport)
 /* END GENERATED platform-defs */
 
+/**
+ * A 64-bit integer constant of the given value, where the compiler's headers
+ * give no such macro.
+ */
 #ifndef __INT64_C
 #define __INT64_C(value) value##LL
 #endif

@@ -14,6 +14,7 @@
 #define CORREXXT_OOREXXERRORS_H
 
 /* BEGIN GENERATED errors */
+/** @{ */
 /**
  * The number of each error whose major number is below 100, in the form
  * the `RaiseException` members take: the major number times 1000 plus the
@@ -740,6 +741,7 @@
 #define Rexx_Error_Translation_finally_exit 99951
 #define Rexx_Error_Translation_forward_finally 99952
 #define Rexx_Error_Translation 99000
+/** @} */
 /* END GENERATED errors */
 
 #endif
