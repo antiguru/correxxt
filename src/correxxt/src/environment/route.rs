@@ -352,6 +352,7 @@ impl Interp {
             boundary: crate::TrapBoundary::Later,
             request: false,
             polled: false,
+            wakes: false,
             fragment_depth: self.activity.fragment_depth,
             trace_failure: Some(failure),
         });

@@ -373,15 +373,16 @@ When native code asks the interpreter to halt every activity, an activity
 that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
 `EventSemaphore` or for a `MutexSemaphore` stops waiting and takes the HALT at
 once, as for [a HALT that a signal asks for](r:conc.halt.deviation.10)
-([Deviation 10](../deviations.md#10-signals-halt-and-wake)). ooRexx ends none
-of these waits for such a halt: the sleep runs its full time, the wait for a
-post or a release goes on until it comes or the time is up, and the guard
-waits until its condition holds, and only then does the activity take the
-HALT. In the examples the worker sleeps for three seconds, or waits up to
-three seconds for a post that never comes, waits for a guard condition that
-never holds, or waits up to three seconds for a mutex that the main activity
-holds, and the last word is 1 when the halt ended the wait before two seconds
-had passed.
+([Deviation 10](../deviations.md#10-signals-halt-and-wake)). So does the first
+such wait that the activity begins after the halt was asked for and before it
+takes the HALT, in the call it was running then. ooRexx ends none of these
+waits for such a halt: the sleep runs its full time, the wait for a post or a
+release goes on until it comes or the time is up, and the guard waits until its
+condition holds, and only then does the activity take the HALT. In the examples
+the worker sleeps for three seconds, or waits up to three seconds for a post
+that never comes, waits for a guard condition that never holds, or waits up to
+three seconds for a mutex that the main activity holds, and the last word is 1
+when the halt ended the wait before two seconds had passed.
 
 ```rexx
 w = .n3zqw~new

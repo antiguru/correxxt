@@ -953,3 +953,34 @@ fn a_package_only_a_waiting_frame_reaches_survives() {
         assert!(run.collections > 0, "seed {seed} did not collect");
     }
 }
+
+/// A halt of every activity made at the clause boundary that starts the
+/// clause holding a wait is pending when the wait begins, and ends that wait
+/// as one made during it does (`r[native.threads.halt.deviation.10]`,
+/// `r[conc.halt.deviation.10]`). `halt@K` places the halt on the same
+/// boundary on every run.
+#[test]
+fn a_halt_pending_when_a_wait_begins_ends_it() {
+    let mut cases = 0;
+    datadriven::walk("tests/pending_halt_wait_cases", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(case.directive, "program", "{}", case.directive);
+            let spec = match case.args.get("halt").map(Vec::as_slice) {
+                Some([k]) => format!("sim:1,halt@{k}"),
+                None => "sim:1".to_owned(),
+                Some(other) => panic!("halt={other:?}"),
+            };
+            let outcome = run_in(&case.input, Some(sim(&spec)));
+            let mut rendered = format!("rc> {}\n", outcome.exit_code);
+            for line in stdout(&outcome).lines() {
+                rendered.push_str(&format!("out> {line}\n"));
+            }
+            for line in stderr(&outcome).lines() {
+                rendered.push_str(&format!("err> {line}\n"));
+            }
+            rendered
+        });
+    });
+    assert!(cases > 0, "tests/pending_halt_wait_cases ran no case");
+}

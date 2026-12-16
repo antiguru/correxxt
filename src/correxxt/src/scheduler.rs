@@ -885,6 +885,7 @@ impl Scheduler for Interp {
                 }
             }
         }
+        self.wake_for_pending_halt();
     }
 
     fn unpark(&mut self, activity: ActivityId) {
@@ -4110,6 +4111,7 @@ impl Interp {
                     },
                     request: false,
                     polled: false,
+                    wakes: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -4209,7 +4211,7 @@ impl Interp {
     fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
         if request_halt(&mut self.activity, None, false, polled) == Some(true) {
-            self.wake_for_halt(running);
+            self.halt_wait(running);
         }
     }
 
@@ -4248,7 +4250,7 @@ impl Interp {
                 }
             };
             if request_halt(record, None, false, false) == Some(true) {
-                self.wake_for_halt(activity);
+                self.halt_wait(activity);
             }
         }
     }
@@ -4269,15 +4271,57 @@ impl Interp {
         }
     }
 
-    /// Ends `activity`'s park, if it is in one a halt ends.
-    fn wake_for_halt(&mut self, activity: ActivityId) {
+    /// Ends the wait `activity` is in for the halt request just queued for
+    /// it, if a halt ends that wait, and otherwise has the request end the
+    /// first such wait the activity begins before it takes the HALT
+    /// ([`Interp::wake_for_pending_halt`]).
+    fn halt_wait(&mut self, activity: ActivityId) {
+        if !self.wake_for_halt(activity)
+            && let Some(record) = self.record_of(activity)
+            && let Some(pending) = record
+                .pending_traps
+                .iter_mut()
+                .find(|pending| pending.request)
+        {
+            pending.wakes = true;
+        }
+    }
+
+    /// A park just made by the running activity, ended at once where a halt
+    /// request queued for the running call before the park began has yet to
+    /// end a wait and a halt ends this one: the request ends one wait,
+    /// whether the activity was in it when the halt was asked for or begins
+    /// it before taking the HALT (`r[native.threads.halt.deviation.10]`,
+    /// `r[conc.halt.deviation.10]`). A request for a call that has since
+    /// called another is taken in that call (`r[conc.halt.signal]`), and ends
+    /// no wait of the one it called.
+    fn wake_for_pending_halt(&mut self) {
+        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
+            return;
+        };
+        let owed =
+            |pending: &PendingTrap| pending.request && pending.wakes && pending.activation == here;
+        if !self.activity.pending_traps.iter().any(owed) {
+            return;
+        }
+        let running = self.activities.running;
+        if self.wake_for_halt(running) {
+            for pending in self.activity.pending_traps.iter_mut() {
+                pending.wakes = false;
+            }
+        }
+    }
+
+    /// Ends `activity`'s park, if it is in one a halt ends: `true` where it
+    /// did.
+    fn wake_for_halt(&mut self, activity: ActivityId) -> bool {
         let table = &mut self.activities;
         let record = if activity == table.running {
             &mut self.activity
         } else {
             match table.idle.get_mut(activity.index()) {
                 Some(Some(idle)) => &mut idle.activity,
-                _ => return,
+                _ => return false,
             }
         };
         if let Some(order) = record.asleep.take() {
@@ -4288,22 +4332,26 @@ impl Interp {
             if table.sleepers.len() < before {
                 record.woken_by_halt = true;
                 table.make_ready(activity);
+                return true;
             }
         } else if std::mem::take(&mut record.when_parked) {
             record.woken_by_halt = true;
             self.unpark(activity);
+            return true;
         } else if let Some(token) = record.parked_block
             && record.blocked.abandon(token)
         {
             table.in_flight -= 1;
             table.abandoned_blocks.push(token);
             self.unpark(activity);
+            return true;
         } else if record.parked_socket.is_some() {
             // Its thread is told to stop, and the activity wakes when that
             // thread posts its end.
             record.woken_by_halt = true;
             #[cfg(any(unix, windows))]
             crate::builtin::rxsock::cancel_helper(record);
+            return true;
         } else if let Some(order) = record.semaphore_wait.take() {
             let before = table.sleepers.len();
             if let Some(order) = order {
@@ -4314,8 +4362,10 @@ impl Interp {
             if table.sleepers.len() < before || table.semaphores.withdraw(activity) {
                 record.woken_by_halt = true;
                 self.unpark(activity);
+                return true;
             }
         }
+        false
     }
 
     /// Serves a signal's halt posted while this thread ran outside the clause
@@ -4395,6 +4445,7 @@ fn request_halt(
         boundary: crate::TrapBoundary::Later,
         request: true,
         polled,
+        wakes: false,
         fragment_depth: target.fragment_depth,
         trace_failure: None,
     });

@@ -1273,6 +1273,7 @@ impl Activity {
             boundary: _,
             request: _,
             polled: _,
+            wakes: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps
