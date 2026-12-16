@@ -12,6 +12,7 @@
 
 use super::*;
 use crate::ir::{ClauseRegions, ParseOpening};
+use correxxt_cast::CastFrom;
 use correxxt_core::RegFrame;
 use correxxt_parse::Instruction;
 use correxxt_parse::InstructionKind;
@@ -103,22 +104,55 @@ impl Interp {
         }
     }
 
-    /// [`Interp::plain_parse_source`] under `parse`'s `UPPER` or `LOWER`: a
-    /// string the fold leaves as it is is still read in place, as
-    /// [`Interp::exec_parse`] reads it. One the fold changes is folded into a
-    /// handle of its own where it is short enough to be carried in one, which
-    /// a whole-string piece then assigns, and otherwise copied into a pool
-    /// buffer and folded there. A tagged integer, the one source with a
-    /// number to assign, has only digits and a sign, which no fold changes.
+    /// Whether [`Interp::plain_parse_source`] takes `value`, judged without
+    /// rendering a number.
+    fn plain_parse_value(&self, value: ObjRef) -> bool {
+        match value.decode() {
+            Decoded::Text(_) => true,
+            Decoded::SmallInt(number) => {
+                let digits = number
+                    .unsigned_abs()
+                    .checked_ilog10()
+                    .map_or(1, |at| at + 1);
+                usize::cast_from(digits) + usize::from(number < 0) <= correxxt_core::INLINE_TEXT
+            }
+            Decoded::Heap { .. } => self.heap.body_text(value).is_some(),
+            _ => false,
+        }
+    }
+
+    /// [`Interp::plain_parse_source`], folded under `parse`'s `UPPER` or
+    /// `LOWER` as [`Interp::fold_parse_source`] folds it.
+    #[inline(always)]
     fn folded_parse_source(
         &mut self,
         parse: &Parse,
         value: ObjRef,
     ) -> Option<(SourceText, Option<ObjRef>)> {
-        let (source, origin) = self.plain_parse_source(value)?;
-        if !(parse.upper || parse.lower) || origin.is_some() {
-            return Some((source, origin));
+        match self.plain_parse_source(value) {
+            Some((source, None)) if parse.upper || parse.lower => {
+                self.fold_parse_source(parse, source)
+            }
+            plain => plain,
         }
+    }
+
+    /// A string's `source`, which [`Interp::plain_parse_source`] answered,
+    /// under `parse`'s `UPPER` or `LOWER`: a string the fold leaves as it is
+    /// is still read in place, as [`Interp::exec_parse`] reads it. One the
+    /// fold changes is folded into a handle of its own where it is short
+    /// enough to be carried in one, which a whole-string piece then assigns,
+    /// and otherwise copied into a pool buffer and folded there. A tagged
+    /// integer, the one source with a number to assign, never comes here
+    /// ([`Interp::folded_parse_source`]): it has only digits and a sign,
+    /// which no fold changes.
+    #[inline(never)]
+    fn fold_parse_source(
+        &mut self,
+        parse: &Parse,
+        source: SourceText,
+    ) -> Option<(SourceText, Option<ObjRef>)> {
+        let origin = None;
         let fold = |bytes: &mut [u8]| {
             if parse.upper {
                 bytes.make_ascii_uppercase();
@@ -374,10 +408,9 @@ impl Interp {
             // rendering could no longer hand the clause back. Held by the
             // call's own argument list.
             (ParseOpening::Arg, _) => {
-                if (0..usize::from(strings)).any(|at| {
-                    self.plain_parse_source(self.argument_parse_value(at))
-                        .is_none()
-                }) {
+                if (0..usize::from(strings))
+                    .any(|at| !self.plain_parse_value(self.argument_parse_value(at)))
+                {
                     return Ok(Opened::Engine(evaluated));
                 }
                 (self.argument_parse_value(0), evaluated)
