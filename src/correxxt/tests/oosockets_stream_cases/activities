@@ -2,6 +2,8 @@
 # spec: oosockets.tcpsocket.chars oosockets.tcpsocket.available oosockets.tcpsocket.readable
 # spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.shutdowninput oosockets.tcpsocket.bufferoutput
 # spec: oosockets.tcpserversocket.accept oosockets.tcpserversocket.close
+# spec: oosockets.tcpsocket.flush oosockets.tcpsocket.charout oosockets.tcpsocket.abort
+# spec: oosockets.tcpsocket.deviation.224 oosockets.index.timeouts.halt
 # A socket used from several activities: a close ends the waits of the
 # others, reads and accepts are made in the order they come, and the methods
 # that never wait answer while a read waits.
@@ -195,3 +197,218 @@ rc> 0
 out> 0
 out> abcdef
 out> kept
+
+# a flush, and a shutdownOutput waiting its turn behind it, end with
+# NOTREADY:closed when another activity closes the socket before the kept
+# bytes are sent
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~bufferOutput = 50000000
+say c~charOut(copies("x", 40000000))
+f = .Writer~new~start("flush", c)
+call SysSleep 0.3
+o = .Writer~new~start("shutdownOutput", c)
+call SysSleep 0.3
+say c~close
+say f~result
+say o~result
+s~close; srv~close
+::class Writer
+::method unknown
+  use arg name, args
+  socket = args[1]
+  call on notready name caught
+  answer = socket~send(name)
+  return answer socket~description
+caught: return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0
+out> READY:
+out> NOTREADY:closed NOTREADY:closed
+out> 1 NOTREADY:closed
+
+# a close that waits to send what was kept ends with NOTREADY:closed when
+# another activity closes the socket first
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~bufferOutput = 50000000
+say c~charOut(copies("x", 40000000))
+m = .Closer~new~start("close", c)
+call SysSleep 0.5
+say c~close
+say m~result
+s~close; srv~close
+::class Closer
+::method close
+  use arg c
+  call on notready name caught
+  answer = c~close
+  return answer c~description
+caught: return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0
+out> READY:
+out> NOTREADY:closed NOTREADY:closed
+
+# a charOut cut short by another activity's close answers the count of its
+# bytes not written: those and the bytes the peer reads make the string
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Writer~new~start("write", c)
+call SysSleep 0.5
+c~close
+parse value m~result with unwritten description
+got = 0
+call on notready name done
+do forever
+  got += s~read~length
+end
+done:
+say (unwritten + got = 40000000) (unwritten > 0) description
+s~close; srv~close
+::class Writer
+::method write
+  use arg c
+  call on notready name caught
+  answer = c~charOut(copies("x", 40000000))
+  return answer c~description
+caught: return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1 NOTREADY:closed
+
+# a HALT of the read that holds the socket's reads lets the read waiting its
+# turn behind it go on
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+s~readTimeout = 3
+first = .Reader~new~start("read", s)
+call SysSleep 0.2
+second = .Reader~new~start("read", s)
+call SysSleep 0.2
+first~halt
+say first~result
+c~lineOut("one")
+say second~result
+c~close; s~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    got = s~lineIn
+  catch halt
+    return "HALT"
+  catch notready
+    return "NOTREADY" s~description
+  end
+  return "read" got
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> HALT
+out> read one
+
+# a close from a third activity ends the read that waits and the read waiting
+# its turn behind it, both with NOTREADY:closed
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+s~readTimeout = 3
+first = .Reader~new~start("read", s)
+call SysSleep 0.2
+second = .Reader~new~start("read", s)
+call SysSleep 0.2
+t = time("e")
+s~close
+say first~result
+say second~result (time("e") - t < 1)
+c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    got = s~lineIn
+  catch notready
+    return "NOTREADY" s~description
+  end
+  return "read" got
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> NOTREADY NOTREADY:closed
+out> NOTREADY NOTREADY:closed 1
+
+# an abort from another activity ends the read that waits and the read
+# waiting its turn behind it, both with NOTREADY:closed
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+s~readTimeout = 3
+first = .Reader~new~start("read", s)
+call SysSleep 0.2
+second = .Reader~new~start("read", s)
+call SysSleep 0.2
+t = time("e")
+say s~abort
+say first~result
+say second~result (time("e") - t < 1)
+c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    got = s~lineIn
+  catch notready
+    return "NOTREADY" s~description
+  end
+  return "read" got
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> READY:
+out> NOTREADY NOTREADY:closed
+out> NOTREADY NOTREADY:closed 1
+
+# a HALT that comes with a close, to an accept waiting its turn, raises HALT
+# at the accept and not the closed server's SYNTAX 48.3
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+first = .Acceptor~new~start("accept", srv)
+call SysSleep 0.2
+second = .Acceptor~new~start("accept", srv)
+call SysSleep 0.2
+both = srv~close second~halt
+say first~result
+say second~result
+::class Acceptor
+::method accept
+  use arg srv
+  do
+    s = srv~accept
+  catch c = syntax
+    return "SYNTAX" c~code
+  catch h = halt
+    return "HALT at" h~position
+  end
+  s~close
+  return "accepted"
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> SYNTAX 48.3
+out> HALT at 13
