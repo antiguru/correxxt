@@ -2064,5 +2064,5 @@ has returned, until the construct ends; a construct that waits for the blocked
 activity to act waits until its wait ends some other way, or for ever. ooRexx
 runs each activity on its own thread, so the call's activity goes on as soon as
 the call returns. A call that returns within the slice runs no other activity
-and is not held back. Ruled by the owner on 2026-12-16 (#1693); #1701 redesigns
-the hand-back.
+and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
+redesigns the hand-back.
