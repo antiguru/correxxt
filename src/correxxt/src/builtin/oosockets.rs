@@ -13,6 +13,8 @@
 //!   reactor, and the timeout arguments that limit them.
 //! - [`lookup`]: the lookup engine every name goes through.
 //! - [`network`]: the `Network` class's methods for names and interfaces.
+//! - [`dns`]: `Network~lookup`, which asks the name servers itself, and the
+//!   `DNSRecord` objects it answers.
 //!
 //! The stream sockets:
 //!
@@ -31,6 +33,7 @@
 
 pub(crate) mod address;
 pub(crate) mod connect;
+pub(crate) mod dns;
 pub(crate) mod error;
 pub(crate) mod lookup;
 pub(crate) mod multicast;

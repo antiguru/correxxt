@@ -58,7 +58,8 @@ fn a_shown_address_parses_to_itself() {
 }
 
 /// **The longest run of zero groups is the one shortened**, the first of
-/// equal runs, and a run of one group is not.
+/// equal runs, and a run of one group is not; an IPv4-mapped or -compatible
+/// address ends in its IPv4 address.
 #[test]
 fn ipv6_text_shortens_the_longest_zero_run() {
     let cases = [
@@ -66,6 +67,8 @@ fn ipv6_text_shortens_the_longest_zero_run() {
         ("1:0:0:2:0:0:3:4", "1::2:0:0:3:4"),
         ("1:0:2:3:4:5:6:7", "1:0:2:3:4:5:6:7"),
         ("0:0:0:0:0:0:0:0", "::"),
+        ("::ffff:1.2.3.4", "::ffff:1.2.3.4"),
+        ("::1.2.3.4", "::1.2.3.4"),
     ];
     for (given, shown) in cases {
         let address: std::net::Ipv6Addr = given.parse().expect("an IPv6 address");

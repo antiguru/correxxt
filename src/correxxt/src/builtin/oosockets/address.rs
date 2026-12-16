@@ -201,6 +201,9 @@ pub(crate) fn ipv6_text(address: &Ipv6Addr) -> String {
             continue;
         }
         if tail_v4 && index == 6 {
+            if !text.ends_with(':') {
+                text.push(':');
+            }
             let [a, b] = groups[6].to_be_bytes();
             let [c, d] = groups[7].to_be_bytes();
             text.push_str(&Ipv4Addr::new(a, b, c, d).to_string());

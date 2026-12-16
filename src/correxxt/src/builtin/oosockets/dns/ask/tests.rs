@@ -1,0 +1,382 @@
+//! The asking of name servers, against servers on this machine that answer
+//! as each test says.
+
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the asking runs in real time against servers on threads, as a parked caller's does"
+)]
+
+use std::io::{Read as _, Write as _};
+use std::net::{SocketAddr, TcpListener, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use super::{Asking, Failed, Step};
+use crate::builtin::oosockets::dns::wire::{self, Value};
+use crate::builtin::rxsock_sys;
+
+/// How a question came: `udp` or `tcp`, `+edns` where it said EDNS.
+type How = String;
+
+/// What a server sends back to a question: the messages, in order.
+type Answer = dyn Fn(&[u8], &str) -> Vec<Vec<u8>> + Send + Sync;
+
+/// A name server on 127.0.0.1, UDP and TCP on one port, that answers as its
+/// function says and keeps how it was asked.
+struct Server {
+    address: SocketAddr,
+    asked: Arc<Mutex<Vec<How>>>,
+    stop: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+impl Server {
+    fn new(answer: impl Fn(&[u8], &str) -> Vec<Vec<u8>> + Send + Sync + 'static) -> Server {
+        let answer: Arc<Answer> = Arc::new(answer);
+        let (udp, tcp) = loop {
+            let udp = UdpSocket::bind("127.0.0.1:0").expect("a UDP port");
+            let address = udp.local_addr().expect("its address");
+            if let Ok(tcp) = TcpListener::bind(address) {
+                break (udp, tcp);
+            }
+        };
+        let address = udp.local_addr().expect("its address");
+        udp.set_read_timeout(Some(Duration::from_millis(20)))
+            .expect("a read timeout");
+        tcp.set_nonblocking(true).expect("non-blocking");
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let udp_thread = {
+            let (answer, asked, stop) =
+                (Arc::clone(&answer), Arc::clone(&asked), Arc::clone(&stop));
+            std::thread::spawn(move || {
+                let mut buffer = [0u8; 65_535];
+                while !stop.load(Ordering::SeqCst) {
+                    let Ok((count, from)) = udp.recv_from(&mut buffer) else {
+                        continue;
+                    };
+                    let question = &buffer[..count];
+                    let how = how("udp", question);
+                    asked.lock().expect("asked").push(how.clone());
+                    for message in answer(question, &how) {
+                        let _ = udp.send_to(&message, from);
+                    }
+                }
+            })
+        };
+        let tcp_thread = {
+            let (asked, stop) = (Arc::clone(&asked), Arc::clone(&stop));
+            std::thread::spawn(move || {
+                while !stop.load(Ordering::SeqCst) {
+                    let Ok((mut stream, _)) = tcp.accept() else {
+                        std::thread::sleep(Duration::from_millis(10));
+                        continue;
+                    };
+                    stream.set_nonblocking(false).expect("blocking");
+                    let mut length = [0u8; 2];
+                    if stream.read_exact(&mut length).is_err() {
+                        continue;
+                    }
+                    let mut question = vec![0u8; usize::from(u16::from_be_bytes(length))];
+                    if stream.read_exact(&mut question).is_err() {
+                        continue;
+                    }
+                    let how = how("tcp", &question);
+                    asked.lock().expect("asked").push(how.clone());
+                    for message in answer(&question, &how) {
+                        let length = u16::try_from(message.len()).expect("a short message");
+                        let _ = stream.write_all(&length.to_be_bytes());
+                        let _ = stream.write_all(&message);
+                    }
+                }
+            })
+        };
+        Server {
+            address,
+            asked,
+            stop,
+            threads: vec![udp_thread, tcp_thread],
+        }
+    }
+
+    fn asked(&self) -> Vec<How> {
+        self.asked.lock().expect("asked").clone()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        for thread in self.threads.drain(..) {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// How `question` came over `way`: with `+edns` where it has an additional
+/// record.
+fn how(way: &str, question: &[u8]) -> How {
+    if question.get(10..12).is_some_and(|count| count != [0, 0]) {
+        format!("{way}+edns")
+    } else {
+        way.to_owned()
+    }
+}
+
+/// The question section of `question`: its name, type and class.
+fn question_section(question: &[u8]) -> &[u8] {
+    let mut at = 12;
+    while question[at] != 0 {
+        at += usize::from(question[at]) + 1;
+    }
+    &question[12..at + 5]
+}
+
+/// An answer to `question` with answer code `code`, `truncated` or not, and
+/// `records` (each a whole record, its name a pointer to the question's).
+fn reply(question: &[u8], code: u8, truncated: bool, records: &[Vec<u8>]) -> Vec<u8> {
+    let mut message = question[..2].to_vec();
+    message.push(if truncated { 0x83 } else { 0x81 });
+    message.push(0x80 | code);
+    message.extend_from_slice(&[0, 1]);
+    message.extend_from_slice(&u16::try_from(records.len()).expect("few").to_be_bytes());
+    message.extend_from_slice(&[0, 0, 0, 0]);
+    message.extend_from_slice(question_section(question));
+    for record in records {
+        message.extend_from_slice(record);
+    }
+    message
+}
+
+/// An A record of the question's name.
+fn a_record(last: u8) -> Vec<u8> {
+    vec![0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, last]
+}
+
+/// A lookup of example.test's A records of `servers`, each waited for
+/// `wait`, in `rounds`, all of it within `limit` where there is one.
+fn asking(servers: &[SocketAddr], wait: Duration, rounds: u32, limit: Option<Duration>) -> Asking {
+    let labels = vec![b"example".to_vec(), b"test".to_vec()];
+    let questions = [
+        wire::question(0, &labels, 1, true),
+        wire::question(0, &labels, 1, false),
+    ];
+    Asking::new(
+        labels,
+        1,
+        questions,
+        servers.to_vec(),
+        wait,
+        rounds,
+        limit.map(|limit| Instant::now() + limit),
+    )
+}
+
+/// What the asking comes to, its waits made as a parked caller's are.
+fn outcome(mut asking: Asking) -> Result<Vec<wire::Record>, Failed> {
+    loop {
+        let now = Instant::now();
+        match asking.step(now) {
+            Step::Answered(records) => return Ok(records),
+            Step::Failed(failed) => return Err(failed),
+            Step::Wait { polls, until } => {
+                let _ = rxsock_sys::poll(
+                    polls.iter().copied(),
+                    Some(until.saturating_duration_since(now)),
+                    None,
+                );
+            }
+        }
+    }
+}
+
+/// The addresses of A records.
+fn addresses(records: &[wire::Record]) -> Vec<String> {
+    records
+        .iter()
+        .map(|record| match &record.value {
+            Value::Address(address) => address.to_string(),
+            other => panic!("not an address: {other:?}"),
+        })
+        .collect()
+}
+
+/// The error name of a failure about the name.
+fn named(failed: &Failed) -> &str {
+    match failed {
+        Failed::Named(error) => &error.name,
+        Failed::At(error, at) => panic!("a socket failure at {at}: {error:?}"),
+    }
+}
+
+const SECOND: Duration = Duration::from_secs(1);
+
+/// **A server that does not understand EDNS (FORMERR) is asked again
+/// without it** (`r[oosockets.dns.lookup.asking]`).
+#[test]
+fn formerr_with_edns_is_asked_again_without_it() {
+    let server = Server::new(|question, how| {
+        let code = if how.ends_with("+edns") { 1 } else { 0 };
+        vec![reply(question, code, false, &[a_record(1)])]
+    });
+    let records = outcome(asking(&[server.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
+    assert_eq!(server.asked(), ["udp+edns", "udp"]);
+}
+
+/// **FORMERR to a question without EDNS is that server's error**, and the
+/// next round asks it without EDNS again.
+#[test]
+fn formerr_without_edns_is_an_error() {
+    let server = Server::new(|question, _| vec![reply(question, 1, false, &[])]);
+    let failed = outcome(asking(&[server.address], SECOND, 2, None)).expect_err("a failure");
+    assert_eq!(named(&failed), "FORMERR");
+    assert_eq!(server.asked(), ["udp+edns", "udp", "udp"]);
+}
+
+/// **An answer that does not fit is asked for again over TCP**, which takes
+/// it whole (`r[oosockets.dns.lookup.asking]`).
+#[test]
+fn a_truncated_answer_is_asked_over_tcp() {
+    let server = Server::new(|question, how| {
+        if how.starts_with("udp") {
+            vec![reply(question, 0, true, &[])]
+        } else {
+            vec![reply(question, 0, true, &[a_record(1), a_record(2)])]
+        }
+    });
+    let records = outcome(asking(&[server.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1", "192.0.2.2"]);
+    assert_eq!(server.asked(), ["udp+edns", "tcp+edns"]);
+}
+
+/// **A datagram with another id is dropped, and the answer after it is
+/// taken.**
+#[test]
+fn another_id_is_dropped() {
+    let server = Server::new(|question, _| {
+        let mut other = reply(question, 0, false, &[a_record(9)]);
+        other[1] ^= 1;
+        vec![other, reply(question, 0, false, &[a_record(1)])]
+    });
+    let records = outcome(asking(&[server.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
+}
+
+/// **A name that does not exist ends the lookup**: no other server, no
+/// other round (`r[oosockets.dns.lookup.errors]`).
+#[test]
+fn nxdomain_is_final() {
+    let first = Server::new(|question, _| vec![reply(question, 3, false, &[])]);
+    let second = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(1)])]);
+    let failed =
+        outcome(asking(&[first.address, second.address], SECOND, 2, None)).expect_err("a failure");
+    assert_eq!(named(&failed), "NXDOMAIN");
+    assert_eq!(first.asked().len(), 1);
+    assert!(second.asked().is_empty());
+}
+
+/// **An answer that cannot be read is left for the next server**
+/// (`r[oosockets.dns.lookup.errors]`).
+#[test]
+fn an_unreadable_answer_is_left_for_the_next_server() {
+    let first = Server::new(|question, _| {
+        let mut record = a_record(1);
+        record[11] = 3;
+        record.pop();
+        vec![reply(question, 0, false, &[record])]
+    });
+    let second = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(2)])]);
+    let records =
+        outcome(asking(&[first.address, second.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.2"]);
+    assert_eq!(first.asked().len(), 1);
+}
+
+/// **Each server is asked once a round, in order, and when none answers the
+/// last one's error is raised** (`r[oosockets.dns.lookup.asking]`).
+#[test]
+fn every_server_fails_and_the_last_ones_error_is_raised() {
+    let first = Server::new(|question, _| vec![reply(question, 2, false, &[])]);
+    let second = Server::new(|question, _| vec![reply(question, 5, false, &[])]);
+    let failed =
+        outcome(asking(&[first.address, second.address], SECOND, 2, None)).expect_err("a failure");
+    assert_eq!(named(&failed), "REFUSED");
+    assert_eq!(first.asked().len(), 2);
+    assert_eq!(second.asked().len(), 2);
+}
+
+/// **A server that does not answer is waited for as long as each is, and
+/// left for the next one.**
+#[test]
+fn a_silent_server_is_left_after_its_wait() {
+    let first = Server::new(|_, _| Vec::new());
+    let second = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(1)])]);
+    let began = Instant::now();
+    let records = outcome(asking(
+        &[first.address, second.address],
+        Duration::from_millis(300),
+        1,
+        None,
+    ))
+    .expect("records");
+    let took = began.elapsed();
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
+    assert!(took >= Duration::from_millis(300), "took {took:?}");
+    assert!(took < Duration::from_secs(3), "took {took:?}");
+}
+
+/// **The rounds are made, and a lookup that none answered times out.**
+#[test]
+fn the_rounds_of_a_silent_server_time_out() {
+    let server = Server::new(|_, _| Vec::new());
+    let failed = outcome(asking(
+        &[server.address],
+        Duration::from_millis(100),
+        3,
+        None,
+    ))
+    .expect_err("a failure");
+    assert_eq!(named(&failed), "ETIMEDOUT");
+    assert_eq!(server.asked().len(), 3);
+}
+
+/// **The lookup's limit ends it, whatever the servers' waits and rounds**
+/// (`r[oosockets.dns.lookup.timeout]`).
+#[test]
+fn the_limit_ends_the_lookup() {
+    let server = Server::new(|_, _| Vec::new());
+    let began = Instant::now();
+    let failed = outcome(asking(
+        &[server.address],
+        Duration::from_secs(5),
+        2,
+        Some(Duration::from_millis(300)),
+    ))
+    .expect_err("a failure");
+    let took = began.elapsed();
+    assert_eq!(named(&failed), "ETIMEDOUT");
+    assert!(took >= Duration::from_millis(300), "took {took:?}");
+    assert!(took < Duration::from_secs(3), "took {took:?}");
+}
+
+/// **A socket's own error is about the server**: a port nobody listens on
+/// refuses the datagram, which Linux reports to the connected socket.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_refusing_server_is_a_socket_error_about_it() {
+    let nobody = {
+        let socket = UdpSocket::bind("127.0.0.1:0").expect("a port");
+        socket.local_addr().expect("its address")
+    };
+    let failed = outcome(asking(&[nobody], SECOND, 1, None)).expect_err("a failure");
+    match failed {
+        Failed::At(error, at) => {
+            assert_eq!(at, nobody);
+            assert_eq!(error.name, "ECONNREFUSED");
+        }
+        Failed::Named(error) => panic!("not a socket failure: {error:?}"),
+    }
+}

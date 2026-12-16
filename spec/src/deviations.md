@@ -2118,6 +2118,33 @@ reads can be set again. ooRexx takes only whole seconds and raises
 to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
 2026-12-16 (#1245).
 
+## 230. DNS answer codes 6 to 11 by their names
+
+The second item of `ADDITIONAL` of the error a `Network~lookup` of the
+`oosockets.cls` package raises for a name server's answer code from 6 to 11
+is the name the DNS gives that code (`YXDOMAIN`, `YXRRSET`, `NXRRSET`,
+`NOTAUTH`, `NOTZONE`, `DSOTYPENI`); `RCODE` and the number is kept for 12 to
+15, which have none. ooRexx writes `RCODE` and the number for 6 to 11 as
+well ([rule](r:oosockets.dns.deviation.230)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 231. A lookup's timeout is a SOCKET error
+
+A `Network~lookup` of the `oosockets.cls` package that runs out of time
+raises `SYNTAX 48.3` with `SOCKET` as the fifth item of `ADDITIONAL`, as the
+package's other waits that run out do. ooRexx gives `DNS` there
+([rule](r:oosockets.dns.deviation.231)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 232. An IPv4-mapped AAAA address in mixed form
+
+The `address` and `data` of an `AAAA` record that `Network~lookup` of the
+`oosockets.cls` package returns write an IPv4-mapped address with its last 32
+bits in dotted decimal (`::ffff:1.2.3.4`), as RFC 5952's section 5 recommends.
+ooRexx writes them as hexadecimal groups (`::ffff:102:304`)
+([rule](r:oosockets.dns.deviation.232)). Ruled by the owner on 2026-12-16
+(#1245).
+
 ## 233. A socket on 0.0.0.0 answers from where the question came
 
 A `UDPSocket` of the `oosockets.cls` package made with the address `0.0.0.0`
