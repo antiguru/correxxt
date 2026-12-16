@@ -290,9 +290,10 @@ typedef struct {
      */
     wholenumber_t interfaceVersion;
     /**
-     * Ends the interpreter instance and returns once it has ended. It does nothing when
-     * called from a thread running a native call of that interpreter, or for an interpreter
-     * that no embedding program created. See r[native.threads.end.deviation.176].
+     * Ends the interpreter instance and returns once it has ended. It does nothing when called
+     * from a thread running a native call of that interpreter, or for an interpreter that no
+     * embedding program created. A thread still attached afterwards has each later callback
+     * refused. See r[native.threads.end.deviation.176].
      */
     void (RexxEntry *Terminate)(RexxInstance *);
     /**
@@ -312,20 +313,23 @@ typedef struct {
      */
     size_t (RexxEntry *LanguageLevel)(RexxInstance *);
     /**
-     * Asks every activity of the interpreter to halt, taking the HALT condition at its next
-     * clause. It may be called from any thread, and does nothing once the interpreter has
-     * ended. See r[native.threads.halt].
+     * Asks every activity of the interpreter that is running a message to halt, taking the
+     * HALT condition at its next clause. An attached thread running no message is not asked,
+     * and the next message it sends runs unhalted. It may be called from any thread, and does
+     * nothing once the interpreter has ended. See r[native.threads.halt].
      */
     void (RexxEntry *Halt)(RexxInstance *);
     /**
-     * Turns the external trace of every activity of the interpreter on (`true`) or off
-     * (`false`). It may be called from any thread. See r[native.threads.trace].
+     * Turns the external trace of every activity of the interpreter that runs Rexx code on
+     * (`true`) or off (`false`). It may be called from any thread, and does nothing once the
+     * interpreter has ended. See r[native.threads.trace].
      */
     void (RexxEntry *SetTrace)(RexxInstance *, logical_t);
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void (RexxEntry *AddCommandEnvironment)(RexxInstance *, const char *, REXXPFN, int);
     /**
@@ -338,8 +342,10 @@ typedef struct {
 
 /**
  * The functions every context offers, which a `RexxThreadContext` reaches through its
- * `functions` field and its C++ methods; the method, call and exit contexts forward
- * their own C++ methods of the same names to their `threadContext`.
+ * `functions` field and its C++ methods. The method, call and exit contexts have C++
+ * methods of the same names, which forward to their `threadContext`, for all but
+ * `DetachThread`, `HaltThread` and `SetThreadTrace`; their `DisplayCondition` answers
+ * a `logical_t`. See r[native.header.context-methods].
  */
 typedef struct {
     /**
@@ -348,9 +354,11 @@ typedef struct {
      */
     wholenumber_t interfaceVersion;
     /**
-     * Undoes one `AttachThread` of the calling thread. The last one ends the thread's
-     * activity and releases the references it made. From another thread it does nothing.
-     * See r[native.threads.attach] and r[native.threads.attach.deviation.177].
+     * Undoes one `AttachThread` of the calling thread. The last one ends the thread's activity
+     * and releases the references it made. Through an attached thread's context from another
+     * thread it does nothing; through a native call's context from another thread it raises
+     * 98.983. See r[native.threads.attach], r[native.threads.attach.deviation.177] and
+     * r[native.threads.context.deviation.19].
      */
     void (RexxEntry *DetachThread)(RexxThreadContext *);
     /**
@@ -372,37 +380,45 @@ typedef struct {
      */
     RexxObjectPtr (RexxEntry *RequestGlobalReference)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Accepts the release of a global reference. The object stays held all the same, so its
-     * handle remains valid in later native calls.
+     * Accepts the release of a global reference. The object stays held all the same, as
+     * `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
+     * and releasing a handle that was never requested makes it global.
      */
     void (RexxEntry *ReleaseGlobalReference)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Drops the local reference that keeps the object alive, so that it can be collected
-     * once nothing else holds it. The handle still names the object until it is collected.
+     * Drops the local reference that keeps the object alive, so that it can be collected once
+     * nothing else holds it. The handle still names the object until it is collected. On an
+     * attached thread's context it also drops the copies made for the object, so an address
+     * that `StringData`, `ObjectToStringValue` or `BufferStringData` answered for it is no
+     * longer valid.
      */
     void (RexxEntry *ReleaseLocalReference)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Sends the message named by the string, in any case, to the object with the items of
-     * the array as its arguments, an empty slot omitted, and answers its result, or
-     * `NULLOBJECT` where there is none or a condition was raised. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, and answers its result, or `NULLOBJECT`
+     * where there is none or a condition was raised or thrown. A null array, or an object that
+     * is not an `Array`, sends nothing and answers `NULLOBJECT` with no condition. See
+     * r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr (RexxEntry *SendMessage)(RexxThreadContext *, RexxObjectPtr, CSTRING, RexxArrayObject);
     /**
-     * Sends the message named by the string, in any case, to the object with no arguments
-     * and answers its result, or `NULLOBJECT` where there is none or a condition was raised.
-     * See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with no arguments and
+     * answers its result, or `NULLOBJECT` where there is none or a condition was raised or
+     * thrown. See r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr (RexxEntry *SendMessage0)(RexxThreadContext *, RexxObjectPtr, CSTRING);
     /**
      * Sends the message named by the string, in any case, to the object with one argument,
-     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there
-     * is none or a condition was raised. See r[native.calls.send].
+     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there is
+     * none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr (RexxEntry *SendMessage1)(RexxThreadContext *, RexxObjectPtr, CSTRING, RexxObjectPtr);
     /**
      * Sends the message named by the string, in any case, to the object with two arguments,
      * each omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where
-     * there is none or a condition was raised. See r[native.calls.send].
+     * there is none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr (RexxEntry *SendMessage2)(RexxThreadContext *, RexxObjectPtr, CSTRING, RexxObjectPtr, RexxObjectPtr);
     /**
@@ -414,9 +430,10 @@ typedef struct {
      */
     RexxDirectoryObject (RexxEntry *GetGlobalEnvironment)(RexxThreadContext *);
     /**
-     * Answers whether the object is an instance of the class, as the object's own
-     * `isInstanceOf` method decides, and `false` where the handle names no object.
-     * See r[native.threads.members].
+     * Answers whether the object is an instance of the class, as the built-in `isInstanceOf`
+     * method decides (an override does not run), and `false` where the handle names no object.
+     * A handle that is not a class answers `false` and holds error 88.914, which the caller
+     * gets when the call returns. See r[native.threads.members].
      */
     logical_t (RexxEntry *IsInstanceOf)(RexxThreadContext *, RexxObjectPtr, RexxClassObject);
     /**
@@ -426,8 +443,8 @@ typedef struct {
      */
     logical_t (RexxEntry *IsOfType)(RexxThreadContext *, RexxObjectPtr, CSTRING);
     /**
-     * Answers whether the object has a method for the name, in any case, as the object's own
-     * `hasMethod` method decides. See r[native.threads.members].
+     * Answers whether the object has a method for the name, in any case, as the built-in
+     * `hasMethod` method decides (an override does not run). See r[native.threads.members].
      */
     logical_t (RexxEntry *HasMethod)(RexxThreadContext *, RexxObjectPtr, CSTRING);
     /**
@@ -445,13 +462,17 @@ typedef struct {
     /**
      * Loads the native library of the given name, as a package's `loadLibrary` method does,
      * and answers `true` where it is loaded, or `false` where it is not found or its version
-     * check or loader raised a condition. A library already loaded is not loaded again.
+     * check or loader raised a condition. A library already loaded is not loaded again. Where
+     * the loader leaves by a `Throw` member, this call does not return either, and the calling
+     * extension is left too.
      */
     logical_t (RexxEntry *LoadLibrary)(RexxThreadContext *, CSTRING);
     /**
-     * Registers the package entry as the native library of the given name, running its
-     * loader, and answers `true`. Answers `false` where a library of that name is held
-     * already, the entry is null, or its version check or loader raised a condition.
+     * Registers the package entry as the native library of the given name, running its loader,
+     * and answers `true`. Answers `false` where a library of that name is held already, the
+     * entry is null, or its version check or loader raised a condition. Where the loader
+     * leaves by a `Throw` member, this call does not return either, and the calling extension
+     * is left too.
      */
     logical_t (RexxEntry *RegisterLibrary)(RexxThreadContext *, CSTRING, RexxPackageEntry *);
     /**
@@ -460,34 +481,40 @@ typedef struct {
      */
     RexxClassObject (RexxEntry *FindClass)(RexxThreadContext *, CSTRING);
     /**
-     * Answers the class that the name, in any case, names in the package, as the package's
-     * own `findClass` method finds it, or `NULLOBJECT` where it finds no class.
-     * See r[native.threads.members].
+     * Answers the class that the name, in any case, names in the package, as the built-in
+     * `findClass` method of a package finds it, or `NULLOBJECT` where it finds no class. An
+     * object that is not a `Package` answers `NULLOBJECT` and holds error 97.1. See
+     * r[native.threads.members].
      */
     RexxClassObject (RexxEntry *FindPackageClass)(RexxThreadContext *, RexxPackageObject, CSTRING);
     /**
      * Answers a table of the routines that the package holds, public or not, by name, as the
-     * package's own `routines` method answers it. See r[native.threads.members].
+     * built-in `routines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject (RexxEntry *GetPackageRoutines)(RexxThreadContext *, RexxPackageObject);
     /**
-     * Answers a table of the public routines of the package, by name, as the package's own
-     * `publicRoutines` method answers it. See r[native.threads.members].
+     * Answers a table of the public routines of the package, by name, as the built-in
+     * `publicRoutines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject (RexxEntry *GetPackagePublicRoutines)(RexxThreadContext *, RexxPackageObject);
     /**
      * Answers a table of the classes that the package holds, public or not, by name, as the
-     * package's own `classes` method answers it. See r[native.threads.members].
+     * built-in `classes` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject (RexxEntry *GetPackageClasses)(RexxThreadContext *, RexxPackageObject);
     /**
-     * Answers a table of the public classes of the package, by name, as the package's own
-     * `publicClasses` method answers it. See r[native.threads.members].
+     * Answers a table of the public classes of the package, by name, as the built-in
+     * `publicClasses` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject (RexxEntry *GetPackagePublicClasses)(RexxThreadContext *, RexxPackageObject);
     /**
      * Answers a table of the methods that the package defines outside any class, by name, as
-     * the package's own `definedMethods` method answers it. See r[native.threads.members].
+     * the built-in `definedMethods` method of a package answers it (an override does not run).
+     * See r[native.threads.members].
      */
     RexxDirectoryObject (RexxEntry *GetPackageMethods)(RexxThreadContext *, RexxPackageObject);
     /**
@@ -498,8 +525,9 @@ typedef struct {
     RexxObjectPtr (RexxEntry *CallRoutine)(RexxThreadContext *, RexxRoutineObject, RexxArrayObject);
     /**
      * Runs the program file that the name resolves to, with the items of the array as its
-     * arguments, and answers its result, or `NULLOBJECT` where there is none, no program is
-     * found, or a condition was raised.
+     * arguments, or with none for a null array, and answers its result, or `NULLOBJECT` where
+     * there is none or a condition was raised, such as error 3.901 where no program is found.
+     * An argument array that is not an `Array` runs nothing.
      */
     RexxObjectPtr (RexxEntry *CallProgram)(RexxThreadContext *, CSTRING, RexxArrayObject);
     /**
@@ -534,7 +562,7 @@ typedef struct {
     RexxPackageObject (RexxEntry *GetMethodPackage)(RexxThreadContext *, RexxMethodObject);
     /**
      * Answers the address that a `Pointer` or a `Buffer` in the object's `CSELF` variable
-     * holds, or `NULL` where the object has no `CSELF` variable.
+     * holds, or `NULL` where the object has no `CSELF` variable or it holds neither.
      */
     POINTER (RexxEntry *ObjectToCSelf)(RexxThreadContext *, RexxObjectPtr);
     /**
@@ -556,8 +584,9 @@ typedef struct {
      */
     RexxObjectPtr (RexxEntry *ValueToObject)(RexxThreadContext *, ValueDescriptor *);
     /**
-     * Answers an Array of the given number of items, each the object `ValueToObject` makes
-     * of the descriptor at that position, with an empty slot where it makes none.
+     * Answers an Array of the given number of items, each the object `ValueToObject` makes of
+     * the descriptor at that position, with an empty slot where it makes none. A null
+     * descriptor pointer with a count other than 0 answers `NULLOBJECT`.
      */
     RexxArrayObject (RexxEntry *ValuesToObject)(RexxThreadContext *, ValueDescriptor *, size_t);
     /**
@@ -573,13 +602,15 @@ typedef struct {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToWholeNumber)(RexxThreadContext *, RexxObjectPtr, wholenumber_t *);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToStringSize)(RexxThreadContext *, RexxObjectPtr, stringsize_t *);
     /**
@@ -592,12 +623,16 @@ typedef struct {
     RexxObjectPtr (RexxEntry *UnsignedInt64ToObject)(RexxThreadContext *, uint64_t);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToInt64)(RexxThreadContext *, RexxObjectPtr, int64_t *);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToUnsignedInt64)(RexxThreadContext *, RexxObjectPtr, uint64_t *);
     /**
@@ -610,27 +645,36 @@ typedef struct {
     RexxObjectPtr (RexxEntry *UnsignedInt32ToObject)(RexxThreadContext *, uint32_t);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToInt32)(RexxThreadContext *, RexxObjectPtr, int32_t *);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToUnsignedInt32)(RexxThreadContext *, RexxObjectPtr, uint32_t *);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToUintptr)(RexxThreadContext *, RexxObjectPtr, uintptr_t *);
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToIntptr)(RexxThreadContext *, RexxObjectPtr, intptr_t *);
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToLogical)(RexxThreadContext *, RexxObjectPtr, logical_t *);
     /**
@@ -651,7 +695,8 @@ typedef struct {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t (RexxEntry *ObjectToDouble)(RexxThreadContext *, RexxObjectPtr, double *);
     /**
@@ -661,7 +706,9 @@ typedef struct {
     RexxStringObject (RexxEntry *ObjectToString)(RexxThreadContext *, RexxObjectPtr);
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING (RexxEntry *ObjectToStringValue)(RexxThreadContext *, RexxObjectPtr);
     /**
@@ -675,8 +722,10 @@ typedef struct {
      */
     size_t (RexxEntry *StringLength)(RexxThreadContext *, RexxStringObject);
     /**
-     * Answers the address of the string's bytes followed by a NUL, the same address each
-     * time for the same string, or `NULL` where the object is not a string.
+     * Answers the address of the string's bytes followed by a NUL, the same address each time
+     * for the same string, or `NULL` where the object is not a string. The address stays valid
+     * until the call ends, or on an attached thread until it detaches or releases the object's
+     * local reference.
      */
     CSTRING (RexxEntry *StringData)(RexxThreadContext *, RexxStringObject);
     /**
@@ -711,33 +760,39 @@ typedef struct {
      */
     RexxBufferStringObject (RexxEntry *NewBufferString)(RexxThreadContext *, size_t);
     /**
-     * Answers the length the buffer string was made with, the byte length of any other
-     * string, or 0 where the object is not a string.
+     * Answers the length the buffer string was made with, or the length a `FinishBufferString`
+     * gave it once one has; the byte length of any other string; or 0 where the object is not
+     * a string.
      */
     size_t (RexxEntry *BufferStringLength)(RexxThreadContext *, RexxBufferStringObject);
     /**
      * Answers the address through which the extension writes the buffer string's bytes, or
-     * `NULL` where the object is not a string that `NewBufferString` made.
+     * `NULL` where the object is not a string that `NewBufferString` made. The address stays
+     * valid until the call ends, or on an attached thread until it detaches or releases the
+     * object's local reference.
      */
     POINTER (RexxEntry *BufferStringData)(RexxThreadContext *, RexxBufferStringObject);
     /**
      * Makes the first given number of bytes written through `BufferStringData`, at most the
-     * length the string was made with, its value, and answers the same string.
+     * string's length, its value, and answers the same string. Only the first call on a string
+     * sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
+     * make is answered unchanged.
      */
     RexxStringObject (RexxEntry *FinishBufferString)(RexxThreadContext *, RexxBufferStringObject, size_t);
     /**
-     * Stores the object in the directory under the name, replacing any entry it had there.
-     * See r[native.threads.members].
+     * Stores the object in the directory under the name, replacing any entry it had there. A
+     * null name is the null string. See r[native.threads.members].
      */
     void (RexxEntry *DirectoryPut)(RexxThreadContext *, RexxDirectoryObject, RexxObjectPtr, CSTRING);
     /**
      * Answers the object the directory holds under the name, or `NULLOBJECT` where it has no
-     * entry there. See r[native.threads.members].
+     * entry there. A null name is the null string. See r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *DirectoryAt)(RexxThreadContext *, RexxDirectoryObject, CSTRING);
     /**
      * Removes the entry under the name from the directory and answers the object it held, or
-     * `NULLOBJECT` where it had none. See r[native.threads.members].
+     * `NULLOBJECT` where it had none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *DirectoryRemove)(RexxThreadContext *, RexxDirectoryObject, CSTRING);
     /**
@@ -751,13 +806,14 @@ typedef struct {
     logical_t (RexxEntry *IsDirectory)(RexxThreadContext *, RexxObjectPtr);
     /**
      * Answers the item at the index of the array, counting from 1, or `NULLOBJECT` where it
-     * holds none there. An index of 0 raises syntax error 93.907.
-     * See r[native.threads.members].
+     * holds none there. An index of 0 answers `NULLOBJECT` and holds error 93.907, which the
+     * caller gets when the call returns. See r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *ArrayAt)(RexxThreadContext *, RexxArrayObject, size_t);
     /**
-     * Stores the object in the array at the index, counting from 1. An index of 0 raises
-     * syntax error 93.907. See r[native.threads.members].
+     * Stores the object in the array at the index, counting from 1. An index of 0 stores
+     * nothing and holds error 93.907, which the caller gets when the call returns. See
+     * r[native.threads.members].
      */
     void (RexxEntry *ArrayPut)(RexxThreadContext *, RexxArrayObject, RexxObjectPtr, size_t);
     /**
@@ -772,23 +828,24 @@ typedef struct {
      */
     size_t (RexxEntry *ArrayAppendString)(RexxThreadContext *, RexxArrayObject, CSTRING, size_t);
     /**
-     * Answers the number of places the array has, empty ones included.
-     * See r[native.threads.members].
+     * Answers the number of places the array has, empty ones included. For an object that is
+     * not an array it answers 0 and holds error 97.1.
      */
     size_t (RexxEntry *ArraySize)(RexxThreadContext *, RexxArrayObject);
     /**
-     * Answers the number of items the array holds, empty places not counted.
-     * See r[native.threads.members].
+     * Answers the number of items the array holds, empty places not counted. For an object
+     * that is not an array it answers 0 and holds error 97.1.
      */
     size_t (RexxEntry *ArrayItems)(RexxThreadContext *, RexxArrayObject);
     /**
-     * Answers the number of dimensions of the array, and 1 for an array that has none yet.
-     * See r[native.threads.members].
+     * Answers the number of dimensions of the array, and 1 for an array that has none yet. For
+     * an object that is not an array it answers 0 and holds error 97.1.
      */
     size_t (RexxEntry *ArrayDimension)(RexxThreadContext *, RexxArrayObject);
     /**
      * Makes an array of one dimension with the given size and no items. A size above
-     * 100000000000000000 raises syntax error 93.959 and answers `NULLOBJECT`.
+     * 100000000000000000 holds error 93.959, and one that cannot be allocated holds error 5,
+     * each raised in the caller when the call returns; the call then answers `NULLOBJECT`.
      */
     RexxArrayObject (RexxEntry *NewArray)(RexxThreadContext *, size_t);
     /**
@@ -848,22 +905,25 @@ typedef struct {
      */
     logical_t (RexxEntry *IsPointer)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Answers the item of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the item of the supplier's current entry, or `.nil` where that place is empty.
+     * Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
+     * gets when the call returns.
      */
     RexxObjectPtr (RexxEntry *SupplierItem)(RexxThreadContext *, RexxSupplierObject);
     /**
-     * Answers the index of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the index of the supplier's current entry, or `.nil` where the supplier has more
+     * items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
+     * which the caller gets when the call returns.
      */
     RexxObjectPtr (RexxEntry *SupplierIndex)(RexxThreadContext *, RexxSupplierObject);
     /**
      * Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
-     * past its last one. See r[native.threads.members].
+     * past its last one.
      */
     logical_t (RexxEntry *SupplierAvailable)(RexxThreadContext *, RexxSupplierObject);
     /**
-     * Moves the supplier to its next entry. See r[native.threads.members].
+     * Moves the supplier to its next entry. Past the last entry it holds error 93.937, which
+     * the caller gets when the call returns.
      */
     void (RexxEntry *SupplierNext)(RexxThreadContext *, RexxSupplierObject);
     /**
@@ -877,19 +937,19 @@ typedef struct {
      */
     RexxStemObject (RexxEntry *NewStem)(RexxThreadContext *, CSTRING);
     /**
-     * Stores the object in the stem under the tail, which is used as written and not
-     * upper-cased. See r[native.threads.members].
+     * Stores the object in the stem under the tail, which is used as written and not upper-
+     * cased. A null tail is the null string. See r[native.threads.members].
      */
     void (RexxEntry *SetStemElement)(RexxThreadContext *, RexxStemObject, CSTRING, RexxObjectPtr);
     /**
-     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT`
-     * where it holds none there, even where the stem has a default.
+     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
+     * it holds none there, even where the stem has a default. A null tail is the null string.
      * See r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *GetStemElement)(RexxThreadContext *, RexxStemObject, CSTRING);
     /**
-     * Removes the object the stem holds under the tail, used as written.
-     * See r[native.threads.members].
+     * Removes the object the stem holds under the tail, used as written. A null tail is the
+     * null string. See r[native.threads.members].
      */
     void (RexxEntry *DropStemElement)(RexxThreadContext *, RexxStemObject, CSTRING);
     /**
@@ -927,31 +987,37 @@ typedef struct {
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, in the caller once the call returns, replacing any condition the call
-     * holds. The call's result is not delivered. See r[native.calls.raise].
+     * holds. The call's result is not delivered. A number that names no error raises 98.941
+     * instead. See r[native.calls.raise].
      */
     void (RexxEntry *RaiseException0)(RexxThreadContext *, size_t);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, in the caller once the call returns, replacing any condition the
-     * call holds. See r[native.calls.raise].
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void (RexxEntry *RaiseException1)(RexxThreadContext *, size_t, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two
-     * objects as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, in the caller once the call returns, replacing any condition the
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void (RexxEntry *RaiseException2)(RexxThreadContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of
-     * the array as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of the
+     * array as its substitutions, in the caller once the call returns, replacing any condition
+     * the call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void (RexxEntry *RaiseException)(RexxThreadContext *, size_t, RexxArrayObject);
     /**
      * Raises the condition the name gives, in any case, with the description, additional
      * object and result, at the calling clause once the call has delivered its result. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition].
+     * `SYNTAX` name raises error 93.984 instead (r[native.calls.condition.syntax]), and a
+     * description, additional object or result handle the call does not hold raises 93.911.
+     * See r[native.calls.condition].
      */
     void (RexxEntry *RaiseCondition)(RexxThreadContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
@@ -967,7 +1033,9 @@ typedef struct {
     /**
      * Fills the `RexxCondition` record from the condition object's entries, giving the
      * description only where `IsString` counts it a string and the additional object only
-     * where it is an `Array`. See r[native.calls.deviation.173].
+     * where it is exactly an `Array`. Its `code` is the error's major number times 1000 plus
+     * its minor number, and for `SYNTAX` its `rc` is the major number. See
+     * r[native.calls.deviation.173].
      */
     void (RexxEntry *DecodeConditionInfo)(RexxThreadContext *, RexxDirectoryObject, RexxCondition *);
     /**
@@ -976,25 +1044,27 @@ typedef struct {
      */
     void (RexxEntry *ClearCondition)(RexxThreadContext *);
     /**
-     * Holds the `.nil` object.
+     * The `.nil` object.
      */
     RexxObjectPtr RexxNil;
     /**
-     * Holds the `.true` object, the string `1`.
+     * The `.true` object, the string `1`.
      */
     RexxObjectPtr RexxTrue;
     /**
-     * Holds the `.false` object, the string `0`.
+     * The `.false` object, the string `0`.
      */
     RexxObjectPtr RexxFalse;
     /**
-     * Holds the null string, the string of length 0.
+     * The null string, the string of length 0.
      */
     RexxStringObject RexxNullString;
     /**
      * Answers the address the object's `CSELF` variable holds, a `Pointer`'s value or a
-     * `Buffer`'s data, looking in the variables of the scope class and then of its
-     * superclass scopes, or `NULL` where none of them has one.
+     * `Buffer`'s data, looking in the variables of the scope class and then of the scopes
+     * after it in the object's class order, mixins included, and stopping at the first that
+     * has a `CSELF` variable. Answers `NULL` where none has one, or the one found holds
+     * neither.
      */
     POINTER (RexxEntry *ObjectToCSelfScoped)(RexxThreadContext *, RexxObjectPtr, RexxObjectPtr);
     /**
@@ -1014,13 +1084,15 @@ typedef struct {
      */
     size_t (RexxEntry *MutableBufferLength)(RexxThreadContext *, RexxMutableBufferObject);
     /**
-     * Sets the length of the `MutableBuffer`'s data, capped at its capacity and padded with
-     * NUL bytes where it grows, and answers the length set, or 0 where the object is no
-     * `MutableBuffer`.
+     * Sets the length of the `MutableBuffer`'s data, capped at its capacity, and answers the
+     * length set, or 0 where the object is no `MutableBuffer`. Where the length grows, the new
+     * bytes are set to NUL, including any that were written through `MutableBufferData` first.
      */
     size_t (RexxEntry *SetMutableBufferLength)(RexxThreadContext *, RexxMutableBufferObject, size_t);
     /**
-     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it.
+     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it. Where
+     * that room cannot be reserved it answers a buffer of capacity 0, with no condition, so
+     * check `MutableBufferCapacity` before writing.
      */
     RexxMutableBufferObject (RexxEntry *NewMutableBuffer)(RexxThreadContext *, size_t);
     /**
@@ -1036,7 +1108,9 @@ typedef struct {
     /**
      * Grows the `MutableBuffer`'s capacity to hold at least the size given, leaving it as it
      * is where it is already that large, and answers the address of its bytes afterwards, or
-     * `NULL` where the object is no `MutableBuffer`.
+     * `NULL` where the object is no `MutableBuffer`. Where the room cannot be reserved the
+     * capacity stays as it was and the address is still answered, so check
+     * `MutableBufferCapacity` before writing.
      */
     POINTER (RexxEntry *SetMutableBufferCapacity)(RexxThreadContext *, RexxMutableBufferObject, size_t);
     /**
@@ -1058,17 +1132,19 @@ typedef struct {
     logical_t (RexxEntry *IsVariableReference)(RexxThreadContext *, RexxObjectPtr);
     /**
      * Stores the object in the `StringTable` under the index the string gives, replacing any
-     * item there. See r[native.threads.members].
+     * item there. A null name is the null string. See r[native.threads.members].
      */
     void (RexxEntry *StringTablePut)(RexxThreadContext *, RexxStringTableObject, RexxObjectPtr, CSTRING);
     /**
      * Answers the item the `StringTable` holds under the index the string gives, or
-     * `NULLOBJECT` where it holds none. See r[native.threads.members].
+     * `NULLOBJECT` where it holds none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *StringTableAt)(RexxThreadContext *, RexxStringTableObject, CSTRING);
     /**
      * Removes the entry under the index the string gives from the `StringTable` and answers
-     * its item, or `NULLOBJECT` where there is none. See r[native.threads.members].
+     * its item, or `NULLOBJECT` where there is none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr (RexxEntry *StringTableRemove)(RexxThreadContext *, RexxStringTableObject, CSTRING);
     /**
@@ -1081,9 +1157,11 @@ typedef struct {
      */
     logical_t (RexxEntry *IsStringTable)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Sends the message named by the string to the object with the items of the array as its
-     * arguments, starting the method search at the scope class as `~name:scope` does, and
-     * answers its result, or `NULLOBJECT` where there is none. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, starting the method search at the scope
+     * class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
+     * or a condition was raised or thrown. A null name, or an argument array that is null or
+     * not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
      */
     RexxObjectPtr (RexxEntry *SendMessageScoped)(RexxThreadContext *, RexxObjectPtr, CSTRING, RexxClassObject, RexxArrayObject);
     /**
@@ -1093,14 +1171,18 @@ typedef struct {
     RexxInstance * (RexxEntry *GetInterpreterInstance)(RexxThreadContext *);
     /**
      * Raises the condition the condition object, a `Directory`, describes, at the calling
-     * clause once the call returns, keeping the object's other entries in the condition
-     * object it gets. See r[native.calls.condition-object].
+     * clause once the call returns, keeping the object's other entries in the condition object
+     * it gets. A null handle or one the call does not hold raises 93.911, an object that is
+     * not exactly a `Directory` raises 93.948, and one that describes no condition raises
+     * 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
+     * object.checks].
      */
     void (RexxEntry *RaiseConditionObject)(RexxThreadContext *, RexxDirectoryObject);
     /**
      * Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
-     * but returns: the routine goes on and the condition is thrown when it returns. See
-     * r[native.calls.throw-object].
+     * but returns: the routine goes on and the condition is thrown when it returns. An object
+     * that fails the checks of `RaiseConditionObject` raises that error, not thrown. Available
+     * from `THREAD_INTERFACE_VERSION_5_3_0`. See r[native.calls.throw-object].
      */
     void (RexxEntry *ThrowObject)(RexxThreadContext *, RexxDirectoryObject);
 } RexxThreadInterface;
@@ -1151,17 +1233,23 @@ typedef struct {
     RexxObjectPtr (RexxEntry *GetScope)(RexxMethodContext *);
     /**
      * Assigns the value to the object variable the name gives, in any case, in the method's
-     * scope. A `NULLOBJECT` value drops the variable. See r[native.calls.method].
+     * scope. A `NULLOBJECT` value, or a handle the call does not hold, drops the variable. On
+     * a stem name, a value that is not a stem makes a new stem with that value as its default,
+     * and `NULLOBJECT` leaves an empty stem. A compound name, or one that starts with a digit
+     * or a period, is ignored. See r[native.calls.method].
      */
     void (RexxEntry *SetObjectVariable)(RexxMethodContext *, CSTRING, RexxObjectPtr);
     /**
      * Answers the value of the object variable the name gives, in any case, in the method's
-     * scope, or `NULLOBJECT` where it has none. See r[native.calls.method].
+     * scope, or `NULLOBJECT` where it has none. A stem name always answers a stem, made and
+     * assigned on the first read. A compound name, or one that starts with a digit or a
+     * period, is ignored and answers `NULLOBJECT`. See r[native.calls.method].
      */
     RexxObjectPtr (RexxEntry *GetObjectVariable)(RexxMethodContext *, CSTRING);
     /**
      * Drops the object variable the name gives, in any case, in the method's scope. A stem
-     * variable is left holding a new empty stem.
+     * variable is left holding a new empty stem. A compound name, or one that starts with a
+     * digit or a period, is ignored.
      */
     void (RexxEntry *DropObjectVariable)(RexxMethodContext *, CSTRING);
     /**
@@ -1208,8 +1296,8 @@ typedef struct {
      */
     POINTER (RexxEntry *ReallocateObjectMemory)(RexxMethodContext *, POINTER, size_t);
     /**
-     * Answers a `VariableReference` to the object variable the name gives, in any case, in
-     * the method's scope, or `NULLOBJECT` where the name is no simple or stem variable name.
+     * Answers a `VariableReference` to the object variable the name gives, in any case, in the
+     * method's scope, or `NULLOBJECT` where the name is no simple or stem variable name.
      */
     RexxVariableReferenceObject (RexxEntry *GetObjectVariableReference)(RexxMethodContext *, CSTRING);
     /**
@@ -1225,39 +1313,43 @@ typedef struct {
      */
     RexxObjectPtr (RexxEntry *SetGuardOffWhenUpdated)(RexxMethodContext *, CSTRING);
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the method's
-     * code after it does not run. See r[native.calls.raise].
+     * code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException0)(RexxMethodContext *, size_t);
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * as `RaiseException1` does, but the call does not return: the method's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, as `RaiseException1` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException1)(RexxMethodContext *, size_t, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * as `RaiseException2` does, but the call does not return: the method's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, as `RaiseException2` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException2)(RexxMethodContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, as `RaiseException` does, but the call does not return: the method's
-     * code after it does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, as `RaiseException` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException)(RexxMethodContext *, size_t, RexxArrayObject);
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, as `RaiseCondition` does, but the call does not return. A `SYNTAX`
-     * name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, as `RaiseCondition` does, but the call does not return. The result, where
+     * given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
+     * name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
+     * that runs the call may call it.
      */
     void (RexxEntry *ThrowCondition)(RexxMethodContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that sent the message, and does not return. See
-     * r[native.calls.throw] and r[native.calls.throw.arguments].
+     * where given, at the clause that sent the message, and does not return. Available from
+     * `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
+     * call may call it.
      */
     void (RexxEntry *Throw)(RexxMethodContext *, CSTRING, RexxObjectPtr, RexxStringObject, RexxObjectPtr);
 } MethodContextInterface;
@@ -1293,22 +1385,28 @@ typedef struct {
     RexxRoutineObject (RexxEntry *GetRoutine)(RexxCallContext *);
     /**
      * Assigns the value to the caller's variable the name gives, in any case, a stem or
-     * compound name included. A `NULLOBJECT` value assigns nothing. See
+     * compound name included. A `NULLOBJECT` value assigns nothing. In a routine that no Rexx
+     * code called, such as one `CallRoutine` runs, it does nothing. See
      * r[native.calls.variables].
      */
     void (RexxEntry *SetContextVariable)(RexxCallContext *, CSTRING, RexxObjectPtr);
     /**
-     * Answers the value of the caller's variable the name gives, in any case, a compound
-     * name included, or `NULLOBJECT` where it has none. See r[native.calls.variables].
+     * Answers the value of the caller's variable the name gives, in any case, a compound name
+     * included, or `NULLOBJECT` where it has none. A constant symbol answers itself as a
+     * String (`.nil` gives the String `.NIL`), and a name that is no symbol answers
+     * `NULLOBJECT`. In a routine that no Rexx code called, such as one `CallRoutine` runs, it
+     * answers `NULLOBJECT`. See r[native.calls.variables].
      */
     RexxObjectPtr (RexxEntry *GetContextVariable)(RexxCallContext *, CSTRING);
     /**
      * Drops the caller's variable the name gives, in any case, a stem or compound name
-     * included. See r[native.calls.variables].
+     * included. In a routine that no Rexx code called, such as one `CallRoutine` runs, it does
+     * nothing. See r[native.calls.variables].
      */
     void (RexxEntry *DropContextVariable)(RexxCallContext *, CSTRING);
     /**
-     * Answers a `Directory` of the caller's variables and their values.
+     * Answers a `Directory` of the caller's variables and their values. In a routine that no
+     * Rexx code called, such as one `CallRoutine` runs, the Directory is empty.
      */
     RexxDirectoryObject (RexxEntry *GetAllContextVariables)(RexxCallContext *);
     /**
@@ -1347,43 +1445,48 @@ typedef struct {
     RexxClassObject (RexxEntry *FindContextClass)(RexxCallContext *, CSTRING);
     /**
      * Answers a `VariableReference` to the caller's variable the name gives, in any case, or
-     * `NULLOBJECT` where the name is no simple or stem variable name.
+     * `NULLOBJECT` where the name is no simple or stem variable name. In a routine that no
+     * Rexx code called, such as one `CallRoutine` runs, it answers `NULLOBJECT`.
      */
     RexxVariableReferenceObject (RexxEntry *GetContextVariableReference)(RexxCallContext *, CSTRING);
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the routine's
-     * code after it does not run. See r[native.calls.raise].
+     * code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException0)(RexxCallContext *, size_t);
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * as `RaiseException1` does, but the call does not return: the routine's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, as `RaiseException1` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException1)(RexxCallContext *, size_t, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * as `RaiseException2` does, but the call does not return: the routine's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, as `RaiseException2` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException2)(RexxCallContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, as `RaiseException` does, but the call does not return: the routine's
-     * code after it does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, as `RaiseException` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException)(RexxCallContext *, size_t, RexxArrayObject);
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, as `RaiseCondition` does, but the call does not return. A `SYNTAX`
-     * name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, as `RaiseCondition` does, but the call does not return. The result, where
+     * given, is what the routine answers; where none is given, a function call raises error
+     * 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowCondition)(RexxCallContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that called the routine, and does not return. See
-     * r[native.calls.throw] and r[native.calls.throw.arguments].
+     * where given, at the clause that called the routine, and does not return. Available from
+     * `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
+     * call may call it.
      */
     void (RexxEntry *Throw)(RexxCallContext *, CSTRING, RexxObjectPtr, RexxStringObject, RexxObjectPtr);
 } CallContextInterface;
@@ -1407,7 +1510,9 @@ typedef struct {
     void (RexxEntry *SetContextVariable)(RexxExitContext *, CSTRING, RexxObjectPtr);
     /**
      * Answers the value of the variable the name gives, in any case, of the Rexx code the
-     * handler was called for, a compound name included, or `NULLOBJECT` where it has none.
+     * handler was called for, a compound name included, or `NULLOBJECT` where it has none. A
+     * constant symbol answers itself as a String (`.nil` gives the String `.NIL`), and a name
+     * that is no symbol answers `NULLOBJECT`.
      */
     RexxObjectPtr (RexxEntry *GetContextVariable)(RexxExitContext *, CSTRING);
     /**
@@ -1432,35 +1537,43 @@ typedef struct {
      */
     RexxVariableReferenceObject (RexxEntry *GetContextVariableReference)(RexxExitContext *, CSTRING);
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
-     * substitutions, and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
+     * substitutions, and leaves the handler at once: the call does not return. Only the thread
+     * that runs the call may call it.
      */
     void (RexxEntry *ThrowException0)(RexxExitContext *, size_t);
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, and leaves the handler at once: the call does not return. Only the
+     * thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException1)(RexxExitContext *, size_t, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, and leaves the handler at once: the call does not return. Only the
+     * thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException2)(RexxExitContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, and leaves the handler at once: the call does not return.
+     * Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowException)(RexxExitContext *, size_t, RexxArrayObject);
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, and leaves the handler at once: the call does not return. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, and leaves the handler at once: the call does not return. From a command
+     * handler, RC is then set as for a handler that answers `NULLOBJECT`. A `SYNTAX` name
+     * raises error 93.984 instead. Only the thread that runs the call may call it.
      */
     void (RexxEntry *ThrowCondition)(RexxExitContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that issued the command or that the exit was called for,
-     * and does not return. See r[native.calls.throw.handler] and r[native.calls.throw.exit].
+     * where given, at the clause that issued the command or that the exit was called for, and
+     * does not return. From a command handler it leaves RC unset. Available from
+     * `EXIT_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw.handler] and r[native.calls.throw.exit]. Only the thread that runs
+     * the call may call it.
      */
     void (RexxEntry *Throw)(RexxExitContext *, CSTRING, RexxObjectPtr, RexxStringObject, RexxObjectPtr);
 } ExitContextInterface;
@@ -1468,7 +1581,9 @@ typedef struct {
 /**
  * The functions a command handler uses to read and write a command's redirected input
  * and output, which a `RexxIORedirectorContext` reaches through its `functions` field and
- * its C++ methods.
+ * its C++ methods. Only a handler of type `REDIRECTING_COMMAND_ENVIRONMENT` gets this
+ * context. The input is gathered before the handler is called, and the lines it writes
+ * reach their targets only when it returns.
  */
 typedef struct {
     /**
@@ -1483,9 +1598,10 @@ typedef struct {
      */
     void (RexxEntry *ReadInput)(RexxIORedirectorContext *, CSTRING *, size_t *);
     /**
-     * Stores the address and length of one buffer holding every input line not yet read,
-     * each ended by a line feed, or `NULL` and 0 where input is not redirected. Every call
-     * answers the same NUL-terminated buffer, valid until the handler returns.
+     * Stores the address and length of one buffer holding every input line not yet read, each
+     * ended by a line feed, or `NULL` and 0 where input is not redirected. Every call answers
+     * the same NUL-terminated buffer, valid until the handler returns. It marks every line
+     * read, so a later `ReadInput` reads nothing.
      */
     void (RexxEntry *ReadInputBuffer)(RexxIORedirectorContext *, CSTRING *, size_t *);
     /**
@@ -1501,14 +1617,16 @@ typedef struct {
     void (RexxEntry *WriteError)(RexxIORedirectorContext *, CSTRING, size_t);
     /**
      * Writes the bytes to the command's output, ending a line at each line feed or carriage
-     * return and line feed, even one split across two calls. A partial last line waits for
-     * the next call or the handler's return. Does nothing where output is not redirected.
+     * return and line feed, even one split across two calls. A partial last line is continued
+     * by the next `WriteOutputBuffer`, or ended as a line of its own by a `WriteOutput` or the
+     * handler's return, when a lone carriage return left at its end is dropped. Does nothing
+     * where output is not redirected.
      */
     void (RexxEntry *WriteOutputBuffer)(RexxIORedirectorContext *, CSTRING, size_t);
     /**
-     * Writes the bytes to the command's error stream, split into lines as
-     * `WriteOutputBuffer` splits them, and among the output lines where both share a target.
-     * Does nothing where error is not redirected.
+     * Writes the bytes to the command's error stream, split into lines as `WriteOutputBuffer`
+     * splits them, a `WriteError` taking the place of `WriteOutput`, and among the output
+     * lines where both share a target. Does nothing where error is not redirected.
      */
     void (RexxEntry *WriteErrorBuffer)(RexxIORedirectorContext *, CSTRING, size_t);
     /**
@@ -1545,9 +1663,10 @@ struct RexxInstance_ {
     void *applicationData;
 #ifdef __cplusplus
     /**
-     * Ends the interpreter instance and returns once it has ended. It does nothing when
-     * called from a thread running a native call of that interpreter, or for an interpreter
-     * that no embedding program created. See r[native.threads.end.deviation.176].
+     * Ends the interpreter instance and returns once it has ended. It does nothing when called
+     * from a thread running a native call of that interpreter, or for an interpreter that no
+     * embedding program created. A thread still attached afterwards has each later callback
+     * refused. See r[native.threads.end.deviation.176].
      */
     void Terminate() { functions->Terminate(this); }
     /**
@@ -1567,20 +1686,23 @@ struct RexxInstance_ {
      */
     size_t LanguageLevel() { return functions->LanguageLevel(this); }
     /**
-     * Asks every activity of the interpreter to halt, taking the HALT condition at its next
-     * clause. It may be called from any thread, and does nothing once the interpreter has
-     * ended. See r[native.threads.halt].
+     * Asks every activity of the interpreter that is running a message to halt, taking the
+     * HALT condition at its next clause. An attached thread running no message is not asked,
+     * and the next message it sends runs unhalted. It may be called from any thread, and does
+     * nothing once the interpreter has ended. See r[native.threads.halt].
      */
     void Halt() { functions->Halt(this); }
     /**
-     * Turns the external trace of every activity of the interpreter on (`true`) or off
-     * (`false`). It may be called from any thread. See r[native.threads.trace].
+     * Turns the external trace of every activity of the interpreter that runs Rexx code on
+     * (`true`) or off (`false`). It may be called from any thread, and does nothing once the
+     * interpreter has ended. See r[native.threads.trace].
      */
     void SetTrace(logical_t a1) { functions->SetTrace(this, a1); }
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void AddCommandEnvironment(const char *a1, REXXPFN a2, int a3) { functions->AddCommandEnvironment(this, a1, a2, a3); }
     /**
@@ -1597,9 +1719,11 @@ struct RexxThreadContext_ {
     RexxThreadInterface *functions;
 #ifdef __cplusplus
     /**
-     * Undoes one `AttachThread` of the calling thread. The last one ends the thread's
-     * activity and releases the references it made. From another thread it does nothing.
-     * See r[native.threads.attach] and r[native.threads.attach.deviation.177].
+     * Undoes one `AttachThread` of the calling thread. The last one ends the thread's activity
+     * and releases the references it made. Through an attached thread's context from another
+     * thread it does nothing; through a native call's context from another thread it raises
+     * 98.983. See r[native.threads.attach], r[native.threads.attach.deviation.177] and
+     * r[native.threads.context.deviation.19].
      */
     void DetachThread() { functions->DetachThread(this); }
     /**
@@ -1621,37 +1745,45 @@ struct RexxThreadContext_ {
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return functions->RequestGlobalReference(this, a1); }
     /**
-     * Accepts the release of a global reference. The object stays held all the same, so its
-     * handle remains valid in later native calls.
+     * Accepts the release of a global reference. The object stays held all the same, as
+     * `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
+     * and releasing a handle that was never requested makes it global.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { functions->ReleaseGlobalReference(this, a1); }
     /**
-     * Drops the local reference that keeps the object alive, so that it can be collected
-     * once nothing else holds it. The handle still names the object until it is collected.
+     * Drops the local reference that keeps the object alive, so that it can be collected once
+     * nothing else holds it. The handle still names the object until it is collected. On an
+     * attached thread's context it also drops the copies made for the object, so an address
+     * that `StringData`, `ObjectToStringValue` or `BufferStringData` answered for it is no
+     * longer valid.
      */
     void ReleaseLocalReference(RexxObjectPtr a1) { functions->ReleaseLocalReference(this, a1); }
     /**
-     * Sends the message named by the string, in any case, to the object with the items of
-     * the array as its arguments, an empty slot omitted, and answers its result, or
-     * `NULLOBJECT` where there is none or a condition was raised. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, and answers its result, or `NULLOBJECT`
+     * where there is none or a condition was raised or thrown. A null array, or an object that
+     * is not an `Array`, sends nothing and answers `NULLOBJECT` with no condition. See
+     * r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage(RexxObjectPtr a1, CSTRING a2, RexxArrayObject a3) { return functions->SendMessage(this, a1, a2, a3); }
     /**
-     * Sends the message named by the string, in any case, to the object with no arguments
-     * and answers its result, or `NULLOBJECT` where there is none or a condition was raised.
-     * See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with no arguments and
+     * answers its result, or `NULLOBJECT` where there is none or a condition was raised or
+     * thrown. See r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage0(RexxObjectPtr a1, CSTRING a2) { return functions->SendMessage0(this, a1, a2); }
     /**
      * Sends the message named by the string, in any case, to the object with one argument,
-     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there
-     * is none or a condition was raised. See r[native.calls.send].
+     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there is
+     * none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage1(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3) { return functions->SendMessage1(this, a1, a2, a3); }
     /**
      * Sends the message named by the string, in any case, to the object with two arguments,
      * each omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where
-     * there is none or a condition was raised. See r[native.calls.send].
+     * there is none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage2(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3, RexxObjectPtr a4) { return functions->SendMessage2(this, a1, a2, a3, a4); }
     /**
@@ -1663,9 +1795,10 @@ struct RexxThreadContext_ {
      */
     RexxDirectoryObject GetGlobalEnvironment() { return functions->GetGlobalEnvironment(this); }
     /**
-     * Answers whether the object is an instance of the class, as the object's own
-     * `isInstanceOf` method decides, and `false` where the handle names no object.
-     * See r[native.threads.members].
+     * Answers whether the object is an instance of the class, as the built-in `isInstanceOf`
+     * method decides (an override does not run), and `false` where the handle names no object.
+     * A handle that is not a class answers `false` and holds error 88.914, which the caller
+     * gets when the call returns. See r[native.threads.members].
      */
     logical_t IsInstanceOf(RexxObjectPtr a1, RexxClassObject a2) { return functions->IsInstanceOf(this, a1, a2); }
     /**
@@ -1675,8 +1808,8 @@ struct RexxThreadContext_ {
      */
     logical_t IsOfType(RexxObjectPtr a1, CSTRING a2) { return functions->IsOfType(this, a1, a2); }
     /**
-     * Answers whether the object has a method for the name, in any case, as the object's own
-     * `hasMethod` method decides. See r[native.threads.members].
+     * Answers whether the object has a method for the name, in any case, as the built-in
+     * `hasMethod` method decides (an override does not run). See r[native.threads.members].
      */
     logical_t HasMethod(RexxObjectPtr a1, CSTRING a2) { return functions->HasMethod(this, a1, a2); }
     /**
@@ -1694,13 +1827,17 @@ struct RexxThreadContext_ {
     /**
      * Loads the native library of the given name, as a package's `loadLibrary` method does,
      * and answers `true` where it is loaded, or `false` where it is not found or its version
-     * check or loader raised a condition. A library already loaded is not loaded again.
+     * check or loader raised a condition. A library already loaded is not loaded again. Where
+     * the loader leaves by a `Throw` member, this call does not return either, and the calling
+     * extension is left too.
      */
     logical_t LoadLibrary(CSTRING a1) { return functions->LoadLibrary(this, a1); }
     /**
-     * Registers the package entry as the native library of the given name, running its
-     * loader, and answers `true`. Answers `false` where a library of that name is held
-     * already, the entry is null, or its version check or loader raised a condition.
+     * Registers the package entry as the native library of the given name, running its loader,
+     * and answers `true`. Answers `false` where a library of that name is held already, the
+     * entry is null, or its version check or loader raised a condition. Where the loader
+     * leaves by a `Throw` member, this call does not return either, and the calling extension
+     * is left too.
      */
     logical_t RegisterLibrary(CSTRING a1, RexxPackageEntry *a2) { return functions->RegisterLibrary(this, a1, a2); }
     /**
@@ -1709,34 +1846,40 @@ struct RexxThreadContext_ {
      */
     RexxClassObject FindClass(CSTRING a1) { return functions->FindClass(this, a1); }
     /**
-     * Answers the class that the name, in any case, names in the package, as the package's
-     * own `findClass` method finds it, or `NULLOBJECT` where it finds no class.
-     * See r[native.threads.members].
+     * Answers the class that the name, in any case, names in the package, as the built-in
+     * `findClass` method of a package finds it, or `NULLOBJECT` where it finds no class. An
+     * object that is not a `Package` answers `NULLOBJECT` and holds error 97.1. See
+     * r[native.threads.members].
      */
     RexxClassObject FindPackageClass(RexxPackageObject a1, CSTRING a2) { return functions->FindPackageClass(this, a1, a2); }
     /**
      * Answers a table of the routines that the package holds, public or not, by name, as the
-     * package's own `routines` method answers it. See r[native.threads.members].
+     * built-in `routines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageRoutines(RexxPackageObject a1) { return functions->GetPackageRoutines(this, a1); }
     /**
-     * Answers a table of the public routines of the package, by name, as the package's own
-     * `publicRoutines` method answers it. See r[native.threads.members].
+     * Answers a table of the public routines of the package, by name, as the built-in
+     * `publicRoutines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicRoutines(RexxPackageObject a1) { return functions->GetPackagePublicRoutines(this, a1); }
     /**
      * Answers a table of the classes that the package holds, public or not, by name, as the
-     * package's own `classes` method answers it. See r[native.threads.members].
+     * built-in `classes` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageClasses(RexxPackageObject a1) { return functions->GetPackageClasses(this, a1); }
     /**
-     * Answers a table of the public classes of the package, by name, as the package's own
-     * `publicClasses` method answers it. See r[native.threads.members].
+     * Answers a table of the public classes of the package, by name, as the built-in
+     * `publicClasses` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicClasses(RexxPackageObject a1) { return functions->GetPackagePublicClasses(this, a1); }
     /**
      * Answers a table of the methods that the package defines outside any class, by name, as
-     * the package's own `definedMethods` method answers it. See r[native.threads.members].
+     * the built-in `definedMethods` method of a package answers it (an override does not run).
+     * See r[native.threads.members].
      */
     RexxDirectoryObject GetPackageMethods(RexxPackageObject a1) { return functions->GetPackageMethods(this, a1); }
     /**
@@ -1747,8 +1890,9 @@ struct RexxThreadContext_ {
     RexxObjectPtr CallRoutine(RexxRoutineObject a1, RexxArrayObject a2) { return functions->CallRoutine(this, a1, a2); }
     /**
      * Runs the program file that the name resolves to, with the items of the array as its
-     * arguments, and answers its result, or `NULLOBJECT` where there is none, no program is
-     * found, or a condition was raised.
+     * arguments, or with none for a null array, and answers its result, or `NULLOBJECT` where
+     * there is none or a condition was raised, such as error 3.901 where no program is found.
+     * An argument array that is not an `Array` runs nothing.
      */
     RexxObjectPtr CallProgram(CSTRING a1, RexxArrayObject a2) { return functions->CallProgram(this, a1, a2); }
     /**
@@ -1783,7 +1927,7 @@ struct RexxThreadContext_ {
     RexxPackageObject GetMethodPackage(RexxMethodObject a1) { return functions->GetMethodPackage(this, a1); }
     /**
      * Answers the address that a `Pointer` or a `Buffer` in the object's `CSELF` variable
-     * holds, or `NULL` where the object has no `CSELF` variable.
+     * holds, or `NULL` where the object has no `CSELF` variable or it holds neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1) { return functions->ObjectToCSelf(this, a1); }
     /**
@@ -1805,8 +1949,9 @@ struct RexxThreadContext_ {
      */
     RexxObjectPtr ValueToObject(ValueDescriptor *a1) { return functions->ValueToObject(this, a1); }
     /**
-     * Answers an Array of the given number of items, each the object `ValueToObject` makes
-     * of the descriptor at that position, with an empty slot where it makes none.
+     * Answers an Array of the given number of items, each the object `ValueToObject` makes of
+     * the descriptor at that position, with an empty slot where it makes none. A null
+     * descriptor pointer with a count other than 0 answers `NULLOBJECT`.
      */
     RexxArrayObject ValuesToObject(ValueDescriptor *a1, size_t a2) { return functions->ValuesToObject(this, a1, a2); }
     /**
@@ -1822,13 +1967,15 @@ struct RexxThreadContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToWholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return functions->ObjectToWholeNumber(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToStringSize(RexxObjectPtr a1, size_t *a2) { return functions->ObjectToStringSize(this, a1, a2); }
     /**
@@ -1841,12 +1988,16 @@ struct RexxThreadContext_ {
     RexxObjectPtr UnsignedInt64ToObject(uint64_t a1) { return functions->UnsignedInt64ToObject(this, a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt64(RexxObjectPtr a1, int64_t *a2) { return functions->ObjectToInt64(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return functions->ObjectToUnsignedInt64(this, a1, a2); }
     /**
@@ -1859,27 +2010,36 @@ struct RexxThreadContext_ {
     RexxObjectPtr UnsignedInt32ToObject(uint32_t a1) { return functions->UnsignedInt32ToObject(this, a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt32(RexxObjectPtr a1, int32_t *a2) { return functions->ObjectToInt32(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return functions->ObjectToUnsignedInt32(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUintptr(RexxObjectPtr a1, uintptr_t *a2) { return functions->ObjectToUintptr(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToIntptr(RexxObjectPtr a1, intptr_t *a2) { return functions->ObjectToIntptr(this, a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToLogical(RexxObjectPtr a1, logical_t *a2) { return functions->ObjectToLogical(this, a1, a2); }
     /**
@@ -1900,7 +2060,8 @@ struct RexxThreadContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToDouble(RexxObjectPtr a1, double *a2) { return functions->ObjectToDouble(this, a1, a2); }
     /**
@@ -1910,7 +2071,9 @@ struct RexxThreadContext_ {
     RexxStringObject ObjectToString(RexxObjectPtr a1) { return functions->ObjectToString(this, a1); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING ObjectToStringValue(RexxObjectPtr a1) { return functions->ObjectToStringValue(this, a1); }
     /**
@@ -1924,8 +2087,10 @@ struct RexxThreadContext_ {
      */
     size_t StringLength(RexxStringObject a1) { return functions->StringLength(this, a1); }
     /**
-     * Answers the address of the string's bytes followed by a NUL, the same address each
-     * time for the same string, or `NULL` where the object is not a string.
+     * Answers the address of the string's bytes followed by a NUL, the same address each time
+     * for the same string, or `NULL` where the object is not a string. The address stays valid
+     * until the call ends, or on an attached thread until it detaches or releases the object's
+     * local reference.
      */
     CSTRING StringData(RexxStringObject a1) { return functions->StringData(this, a1); }
     /**
@@ -1960,33 +2125,39 @@ struct RexxThreadContext_ {
      */
     RexxBufferStringObject NewBufferString(size_t a1) { return functions->NewBufferString(this, a1); }
     /**
-     * Answers the length the buffer string was made with, the byte length of any other
-     * string, or 0 where the object is not a string.
+     * Answers the length the buffer string was made with, or the length a `FinishBufferString`
+     * gave it once one has; the byte length of any other string; or 0 where the object is not
+     * a string.
      */
     size_t BufferStringLength(RexxBufferStringObject a1) { return functions->BufferStringLength(this, a1); }
     /**
      * Answers the address through which the extension writes the buffer string's bytes, or
-     * `NULL` where the object is not a string that `NewBufferString` made.
+     * `NULL` where the object is not a string that `NewBufferString` made. The address stays
+     * valid until the call ends, or on an attached thread until it detaches or releases the
+     * object's local reference.
      */
     POINTER BufferStringData(RexxBufferStringObject a1) { return functions->BufferStringData(this, a1); }
     /**
      * Makes the first given number of bytes written through `BufferStringData`, at most the
-     * length the string was made with, its value, and answers the same string.
+     * string's length, its value, and answers the same string. Only the first call on a string
+     * sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
+     * make is answered unchanged.
      */
     RexxStringObject FinishBufferString(RexxBufferStringObject a1, size_t a2) { return functions->FinishBufferString(this, a1, a2); }
     /**
-     * Stores the object in the directory under the name, replacing any entry it had there.
-     * See r[native.threads.members].
+     * Stores the object in the directory under the name, replacing any entry it had there. A
+     * null name is the null string. See r[native.threads.members].
      */
     void DirectoryPut(RexxDirectoryObject a1, RexxObjectPtr a2, CSTRING a3) { functions->DirectoryPut(this, a1, a2, a3); }
     /**
      * Answers the object the directory holds under the name, or `NULLOBJECT` where it has no
-     * entry there. See r[native.threads.members].
+     * entry there. A null name is the null string. See r[native.threads.members].
      */
     RexxObjectPtr DirectoryAt(RexxDirectoryObject a1, CSTRING a2) { return functions->DirectoryAt(this, a1, a2); }
     /**
      * Removes the entry under the name from the directory and answers the object it held, or
-     * `NULLOBJECT` where it had none. See r[native.threads.members].
+     * `NULLOBJECT` where it had none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr DirectoryRemove(RexxDirectoryObject a1, CSTRING a2) { return functions->DirectoryRemove(this, a1, a2); }
     /**
@@ -2000,13 +2171,14 @@ struct RexxThreadContext_ {
     logical_t IsDirectory(RexxObjectPtr a1) { return functions->IsDirectory(this, a1); }
     /**
      * Answers the item at the index of the array, counting from 1, or `NULLOBJECT` where it
-     * holds none there. An index of 0 raises syntax error 93.907.
-     * See r[native.threads.members].
+     * holds none there. An index of 0 answers `NULLOBJECT` and holds error 93.907, which the
+     * caller gets when the call returns. See r[native.threads.members].
      */
     RexxObjectPtr ArrayAt(RexxArrayObject a1, size_t a2) { return functions->ArrayAt(this, a1, a2); }
     /**
-     * Stores the object in the array at the index, counting from 1. An index of 0 raises
-     * syntax error 93.907. See r[native.threads.members].
+     * Stores the object in the array at the index, counting from 1. An index of 0 stores
+     * nothing and holds error 93.907, which the caller gets when the call returns. See
+     * r[native.threads.members].
      */
     void ArrayPut(RexxArrayObject a1, RexxObjectPtr a2, size_t a3) { functions->ArrayPut(this, a1, a2, a3); }
     /**
@@ -2021,23 +2193,24 @@ struct RexxThreadContext_ {
      */
     size_t ArrayAppendString(RexxArrayObject a1, CSTRING a2, size_t a3) { return functions->ArrayAppendString(this, a1, a2, a3); }
     /**
-     * Answers the number of places the array has, empty ones included.
-     * See r[native.threads.members].
+     * Answers the number of places the array has, empty ones included. For an object that is
+     * not an array it answers 0 and holds error 97.1.
      */
     size_t ArraySize(RexxArrayObject a1) { return functions->ArraySize(this, a1); }
     /**
-     * Answers the number of items the array holds, empty places not counted.
-     * See r[native.threads.members].
+     * Answers the number of items the array holds, empty places not counted. For an object
+     * that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayItems(RexxArrayObject a1) { return functions->ArrayItems(this, a1); }
     /**
-     * Answers the number of dimensions of the array, and 1 for an array that has none yet.
-     * See r[native.threads.members].
+     * Answers the number of dimensions of the array, and 1 for an array that has none yet. For
+     * an object that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayDimension(RexxArrayObject a1) { return functions->ArrayDimension(this, a1); }
     /**
      * Makes an array of one dimension with the given size and no items. A size above
-     * 100000000000000000 raises syntax error 93.959 and answers `NULLOBJECT`.
+     * 100000000000000000 holds error 93.959, and one that cannot be allocated holds error 5,
+     * each raised in the caller when the call returns; the call then answers `NULLOBJECT`.
      */
     RexxArrayObject NewArray(size_t a1) { return functions->NewArray(this, a1); }
     /**
@@ -2097,22 +2270,25 @@ struct RexxThreadContext_ {
      */
     logical_t IsPointer(RexxObjectPtr a1) { return functions->IsPointer(this, a1); }
     /**
-     * Answers the item of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the item of the supplier's current entry, or `.nil` where that place is empty.
+     * Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
+     * gets when the call returns.
      */
     RexxObjectPtr SupplierItem(RexxSupplierObject a1) { return functions->SupplierItem(this, a1); }
     /**
-     * Answers the index of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the index of the supplier's current entry, or `.nil` where the supplier has more
+     * items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
+     * which the caller gets when the call returns.
      */
     RexxObjectPtr SupplierIndex(RexxSupplierObject a1) { return functions->SupplierIndex(this, a1); }
     /**
      * Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
-     * past its last one. See r[native.threads.members].
+     * past its last one.
      */
     logical_t SupplierAvailable(RexxSupplierObject a1) { return functions->SupplierAvailable(this, a1); }
     /**
-     * Moves the supplier to its next entry. See r[native.threads.members].
+     * Moves the supplier to its next entry. Past the last entry it holds error 93.937, which
+     * the caller gets when the call returns.
      */
     void SupplierNext(RexxSupplierObject a1) { functions->SupplierNext(this, a1); }
     /**
@@ -2126,19 +2302,19 @@ struct RexxThreadContext_ {
      */
     RexxStemObject NewStem(CSTRING a1) { return functions->NewStem(this, a1); }
     /**
-     * Stores the object in the stem under the tail, which is used as written and not
-     * upper-cased. See r[native.threads.members].
+     * Stores the object in the stem under the tail, which is used as written and not upper-
+     * cased. A null tail is the null string. See r[native.threads.members].
      */
     void SetStemElement(RexxStemObject a1, CSTRING a2, RexxObjectPtr a3) { functions->SetStemElement(this, a1, a2, a3); }
     /**
-     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT`
-     * where it holds none there, even where the stem has a default.
+     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
+     * it holds none there, even where the stem has a default. A null tail is the null string.
      * See r[native.threads.members].
      */
     RexxObjectPtr GetStemElement(RexxStemObject a1, CSTRING a2) { return functions->GetStemElement(this, a1, a2); }
     /**
-     * Removes the object the stem holds under the tail, used as written.
-     * See r[native.threads.members].
+     * Removes the object the stem holds under the tail, used as written. A null tail is the
+     * null string. See r[native.threads.members].
      */
     void DropStemElement(RexxStemObject a1, CSTRING a2) { functions->DropStemElement(this, a1, a2); }
     /**
@@ -2176,31 +2352,37 @@ struct RexxThreadContext_ {
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, in the caller once the call returns, replacing any condition the call
-     * holds. The call's result is not delivered. See r[native.calls.raise].
+     * holds. The call's result is not delivered. A number that names no error raises 98.941
+     * instead. See r[native.calls.raise].
      */
     void RaiseException0(size_t a1) { functions->RaiseException0(this, a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, in the caller once the call returns, replacing any condition the
-     * call holds. See r[native.calls.raise].
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException1(size_t a1, RexxObjectPtr a2) { functions->RaiseException1(this, a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two
-     * objects as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, in the caller once the call returns, replacing any condition the
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->RaiseException2(this, a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of
-     * the array as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of the
+     * array as its substitutions, in the caller once the call returns, replacing any condition
+     * the call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException(size_t a1, RexxArrayObject a2) { functions->RaiseException(this, a1, a2); }
     /**
      * Raises the condition the name gives, in any case, with the description, additional
      * object and result, at the calling clause once the call has delivered its result. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition].
+     * `SYNTAX` name raises error 93.984 instead (r[native.calls.condition.syntax]), and a
+     * description, additional object or result handle the call does not hold raises 93.911.
+     * See r[native.calls.condition].
      */
     void RaiseCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->RaiseCondition(this, a1, a2, a3, a4); }
     /**
@@ -2216,7 +2398,9 @@ struct RexxThreadContext_ {
     /**
      * Fills the `RexxCondition` record from the condition object's entries, giving the
      * description only where `IsString` counts it a string and the additional object only
-     * where it is an `Array`. See r[native.calls.deviation.173].
+     * where it is exactly an `Array`. Its `code` is the error's major number times 1000 plus
+     * its minor number, and for `SYNTAX` its `rc` is the major number. See
+     * r[native.calls.deviation.173].
      */
     void DecodeConditionInfo(RexxDirectoryObject a1, RexxCondition *a2) { functions->DecodeConditionInfo(this, a1, a2); }
     /**
@@ -2241,13 +2425,15 @@ struct RexxThreadContext_ {
      */
     size_t MutableBufferLength(RexxMutableBufferObject a1) { return functions->MutableBufferLength(this, a1); }
     /**
-     * Sets the length of the `MutableBuffer`'s data, capped at its capacity and padded with
-     * NUL bytes where it grows, and answers the length set, or 0 where the object is no
-     * `MutableBuffer`.
+     * Sets the length of the `MutableBuffer`'s data, capped at its capacity, and answers the
+     * length set, or 0 where the object is no `MutableBuffer`. Where the length grows, the new
+     * bytes are set to NUL, including any that were written through `MutableBufferData` first.
      */
     size_t SetMutableBufferLength(RexxMutableBufferObject a1, size_t a2) { return functions->SetMutableBufferLength(this, a1, a2); }
     /**
-     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it.
+     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it. Where
+     * that room cannot be reserved it answers a buffer of capacity 0, with no condition, so
+     * check `MutableBufferCapacity` before writing.
      */
     RexxMutableBufferObject NewMutableBuffer(wholenumber_t a1) { return functions->NewMutableBuffer(this, a1); }
     /**
@@ -2263,7 +2449,9 @@ struct RexxThreadContext_ {
     /**
      * Grows the `MutableBuffer`'s capacity to hold at least the size given, leaving it as it
      * is where it is already that large, and answers the address of its bytes afterwards, or
-     * `NULL` where the object is no `MutableBuffer`.
+     * `NULL` where the object is no `MutableBuffer`. Where the room cannot be reserved the
+     * capacity stays as it was and the address is still answered, so check
+     * `MutableBufferCapacity` before writing.
      */
     POINTER SetMutableBufferCapacity(RexxMutableBufferObject a1, size_t a2) { return functions->SetMutableBufferCapacity(this, a1, a2); }
     /**
@@ -2285,17 +2473,19 @@ struct RexxThreadContext_ {
     logical_t IsVariableReference(RexxObjectPtr a1) { return functions->IsVariableReference(this, a1); }
     /**
      * Stores the object in the `StringTable` under the index the string gives, replacing any
-     * item there. See r[native.threads.members].
+     * item there. A null name is the null string. See r[native.threads.members].
      */
     void StringTablePut(RexxStringTableObject a1, RexxObjectPtr a2, CSTRING a3) { functions->StringTablePut(this, a1, a2, a3); }
     /**
      * Answers the item the `StringTable` holds under the index the string gives, or
-     * `NULLOBJECT` where it holds none. See r[native.threads.members].
+     * `NULLOBJECT` where it holds none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableAt(RexxStringTableObject a1, CSTRING a2) { return functions->StringTableAt(this, a1, a2); }
     /**
      * Removes the entry under the index the string gives from the `StringTable` and answers
-     * its item, or `NULLOBJECT` where there is none. See r[native.threads.members].
+     * its item, or `NULLOBJECT` where there is none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableRemove(RexxStringTableObject a1, CSTRING a2) { return functions->StringTableRemove(this, a1, a2); }
     /**
@@ -2308,9 +2498,11 @@ struct RexxThreadContext_ {
      */
     logical_t IsStringTable(RexxObjectPtr a1) { return functions->IsStringTable(this, a1); }
     /**
-     * Sends the message named by the string to the object with the items of the array as its
-     * arguments, starting the method search at the scope class as `~name:scope` does, and
-     * answers its result, or `NULLOBJECT` where there is none. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, starting the method search at the scope
+     * class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
+     * or a condition was raised or thrown. A null name, or an argument array that is null or
+     * not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
      */
     RexxObjectPtr SendMessageScoped(RexxObjectPtr a1, CSTRING a2, RexxClassObject a3, RexxArrayObject a4) { return functions->SendMessageScoped(this, a1, a2, a3, a4); }
     /**
@@ -2320,20 +2512,26 @@ struct RexxThreadContext_ {
     RexxInstance *GetInterpreterInstance() { return functions->GetInterpreterInstance(this); }
     /**
      * Raises the condition the condition object, a `Directory`, describes, at the calling
-     * clause once the call returns, keeping the object's other entries in the condition
-     * object it gets. See r[native.calls.condition-object].
+     * clause once the call returns, keeping the object's other entries in the condition object
+     * it gets. A null handle or one the call does not hold raises 93.911, an object that is
+     * not exactly a `Directory` raises 93.948, and one that describes no condition raises
+     * 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
+     * object.checks].
      */
     void RaiseConditionObject(RexxDirectoryObject a1) { functions->RaiseConditionObject(this, a1); }
     /**
      * Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
-     * but returns: the routine goes on and the condition is thrown when it returns. See
-     * r[native.calls.throw-object].
+     * but returns: the routine goes on and the condition is thrown when it returns. An object
+     * that fails the checks of `RaiseConditionObject` raises that error, not thrown. Available
+     * from `THREAD_INTERFACE_VERSION_5_3_0`. See r[native.calls.throw-object].
      */
     void ThrowObject(RexxDirectoryObject a1) { functions->ThrowObject(this, a1); }
     /**
      * Answers the address the object's `CSELF` variable holds, a `Pointer`'s value or a
-     * `Buffer`'s data, looking in the variables of the scope class and then of its
-     * superclass scopes, or `NULL` where none of them has one.
+     * `Buffer`'s data, looking in the variables of the scope class and then of the scopes
+     * after it in the object's class order, mixins included, and stopping at the first that
+     * has a `CSELF` variable. Answers `NULL` where none has one, or the one found holds
+     * neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1, RexxObjectPtr a2) { return functions->ObjectToCSelfScoped(this, a1, a2); }
     /**
@@ -2355,13 +2553,15 @@ struct RexxThreadContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t WholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return functions->ObjectToWholeNumber(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t StringSize(RexxObjectPtr a1, size_t *a2) { return functions->ObjectToStringSize(this, a1, a2); }
     /**
@@ -2374,12 +2574,16 @@ struct RexxThreadContext_ {
     RexxObjectPtr UnsignedInt64(uint64_t a1) { return functions->UnsignedInt64ToObject(this, a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int64(RexxObjectPtr a1, int64_t *a2) { return functions->ObjectToInt64(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return functions->ObjectToUnsignedInt64(this, a1, a2); }
     /**
@@ -2392,27 +2596,36 @@ struct RexxThreadContext_ {
     RexxObjectPtr UnsignedInt32(uint32_t a1) { return functions->UnsignedInt32ToObject(this, a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int32(RexxObjectPtr a1, int32_t *a2) { return functions->ObjectToInt32(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return functions->ObjectToUnsignedInt32(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Uintptr(RexxObjectPtr a1, uintptr_t *a2) { return functions->ObjectToUintptr(this, a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Intptr(RexxObjectPtr a1, intptr_t *a2) { return functions->ObjectToIntptr(this, a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t Logical(RexxObjectPtr a1, logical_t *a2) { return functions->ObjectToLogical(this, a1, a2); }
     /**
@@ -2427,12 +2640,15 @@ struct RexxThreadContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Double(RexxObjectPtr a1, double *a2) { return functions->ObjectToDouble(this, a1, a2); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING CString(RexxObjectPtr a1) { return functions->ObjectToStringValue(this, a1); }
     /**
@@ -2471,19 +2687,19 @@ struct RexxThreadContext_ {
      */
     RexxArrayObject Array(RexxObjectPtr a1, RexxObjectPtr a2, RexxObjectPtr a3, RexxObjectPtr a4) { return functions->ArrayOfFour(this, a1, a2, a3, a4); }
     /**
-     * Holds the `.nil` object.
+     * The `.nil` object.
      */
     RexxObjectPtr Nil() { return functions->RexxNil; }
     /**
-     * Holds the `.true` object, the string `1`.
+     * The `.true` object, the string `1`.
      */
     RexxObjectPtr True() { return functions->RexxTrue; }
     /**
-     * Holds the `.false` object, the string `0`.
+     * The `.false` object, the string `0`.
      */
     RexxObjectPtr False() { return functions->RexxFalse; }
     /**
-     * Holds the null string, the string of length 0.
+     * The null string, the string of length 0.
      */
     RexxStringObject NullString() { return functions->RexxNullString; }
     /**
@@ -2498,8 +2714,9 @@ struct RexxThreadContext_ {
     size_t LanguageLevel() { return instance->LanguageLevel(); }
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void AddCommandEnvironment(const char *a1, REXXPFN a2, int a3) { instance->AddCommandEnvironment(a1, a2, a3); }
     /**
@@ -2557,17 +2774,23 @@ struct RexxMethodContext_ {
     RexxObjectPtr GetScope() { return functions->GetScope(this); }
     /**
      * Assigns the value to the object variable the name gives, in any case, in the method's
-     * scope. A `NULLOBJECT` value drops the variable. See r[native.calls.method].
+     * scope. A `NULLOBJECT` value, or a handle the call does not hold, drops the variable. On
+     * a stem name, a value that is not a stem makes a new stem with that value as its default,
+     * and `NULLOBJECT` leaves an empty stem. A compound name, or one that starts with a digit
+     * or a period, is ignored. See r[native.calls.method].
      */
     void SetObjectVariable(CSTRING a1, RexxObjectPtr a2) { functions->SetObjectVariable(this, a1, a2); }
     /**
      * Answers the value of the object variable the name gives, in any case, in the method's
-     * scope, or `NULLOBJECT` where it has none. See r[native.calls.method].
+     * scope, or `NULLOBJECT` where it has none. A stem name always answers a stem, made and
+     * assigned on the first read. A compound name, or one that starts with a digit or a
+     * period, is ignored and answers `NULLOBJECT`. See r[native.calls.method].
      */
     RexxObjectPtr GetObjectVariable(CSTRING a1) { return functions->GetObjectVariable(this, a1); }
     /**
      * Drops the object variable the name gives, in any case, in the method's scope. A stem
-     * variable is left holding a new empty stem.
+     * variable is left holding a new empty stem. A compound name, or one that starts with a
+     * digit or a period, is ignored.
      */
     void DropObjectVariable(CSTRING a1) { functions->DropObjectVariable(this, a1); }
     /**
@@ -2614,8 +2837,8 @@ struct RexxMethodContext_ {
      */
     POINTER ReallocateObjectMemory(POINTER a1, size_t a2) { return functions->ReallocateObjectMemory(this, a1, a2); }
     /**
-     * Answers a `VariableReference` to the object variable the name gives, in any case, in
-     * the method's scope, or `NULLOBJECT` where the name is no simple or stem variable name.
+     * Answers a `VariableReference` to the object variable the name gives, in any case, in the
+     * method's scope, or `NULLOBJECT` where the name is no simple or stem variable name.
      */
     RexxVariableReferenceObject GetObjectVariableReference(CSTRING a1) { return functions->GetObjectVariableReference(this, a1); }
     /**
@@ -2631,39 +2854,43 @@ struct RexxMethodContext_ {
      */
     RexxObjectPtr SetGuardOffWhenUpdated(CSTRING a1) { return functions->SetGuardOffWhenUpdated(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the method's
-     * code after it does not run. See r[native.calls.raise].
+     * code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException0(size_t a1) { functions->ThrowException0(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * as `RaiseException1` does, but the call does not return: the method's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, as `RaiseException1` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException1(size_t a1, RexxObjectPtr a2) { functions->ThrowException1(this, a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * as `RaiseException2` does, but the call does not return: the method's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, as `RaiseException2` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->ThrowException2(this, a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, as `RaiseException` does, but the call does not return: the method's
-     * code after it does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, as `RaiseException` does, but the call does not return: the
+     * method's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException(size_t a1, RexxArrayObject a2) { functions->ThrowException(this, a1, a2); }
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, as `RaiseCondition` does, but the call does not return. A `SYNTAX`
-     * name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, as `RaiseCondition` does, but the call does not return. The result, where
+     * given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
+     * name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
+     * that runs the call may call it.
      */
     void ThrowCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->ThrowCondition(this, a1, a2, a3, a4); }
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that sent the message, and does not return. See
-     * r[native.calls.throw] and r[native.calls.throw.arguments].
+     * where given, at the clause that sent the message, and does not return. Available from
+     * `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
+     * call may call it.
      */
     void Throw(CSTRING a1, RexxObjectPtr a2, RexxStringObject a3, RexxObjectPtr a4) { functions->Throw(this, a1, a2, a3, a4); }
     /**
@@ -2673,37 +2900,45 @@ struct RexxMethodContext_ {
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Accepts the release of a global reference. The object stays held all the same, so its
-     * handle remains valid in later native calls.
+     * Accepts the release of a global reference. The object stays held all the same, as
+     * `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
+     * and releasing a handle that was never requested makes it global.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
-     * Drops the local reference that keeps the object alive, so that it can be collected
-     * once nothing else holds it. The handle still names the object until it is collected.
+     * Drops the local reference that keeps the object alive, so that it can be collected once
+     * nothing else holds it. The handle still names the object until it is collected. On an
+     * attached thread's context it also drops the copies made for the object, so an address
+     * that `StringData`, `ObjectToStringValue` or `BufferStringData` answered for it is no
+     * longer valid.
      */
     void ReleaseLocalReference(RexxObjectPtr a1) { threadContext->ReleaseLocalReference(a1); }
     /**
-     * Sends the message named by the string, in any case, to the object with the items of
-     * the array as its arguments, an empty slot omitted, and answers its result, or
-     * `NULLOBJECT` where there is none or a condition was raised. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, and answers its result, or `NULLOBJECT`
+     * where there is none or a condition was raised or thrown. A null array, or an object that
+     * is not an `Array`, sends nothing and answers `NULLOBJECT` with no condition. See
+     * r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage(RexxObjectPtr a1, CSTRING a2, RexxArrayObject a3) { return threadContext->SendMessage(a1, a2, a3); }
     /**
-     * Sends the message named by the string, in any case, to the object with no arguments
-     * and answers its result, or `NULLOBJECT` where there is none or a condition was raised.
-     * See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with no arguments and
+     * answers its result, or `NULLOBJECT` where there is none or a condition was raised or
+     * thrown. See r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage0(RexxObjectPtr a1, CSTRING a2) { return threadContext->SendMessage0(a1, a2); }
     /**
      * Sends the message named by the string, in any case, to the object with one argument,
-     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there
-     * is none or a condition was raised. See r[native.calls.send].
+     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there is
+     * none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage1(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3) { return threadContext->SendMessage1(a1, a2, a3); }
     /**
      * Sends the message named by the string, in any case, to the object with two arguments,
      * each omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where
-     * there is none or a condition was raised. See r[native.calls.send].
+     * there is none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage2(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->SendMessage2(a1, a2, a3, a4); }
     /**
@@ -2715,9 +2950,10 @@ struct RexxMethodContext_ {
      */
     RexxDirectoryObject GetGlobalEnvironment() { return threadContext->GetGlobalEnvironment(); }
     /**
-     * Answers whether the object is an instance of the class, as the object's own
-     * `isInstanceOf` method decides, and `false` where the handle names no object.
-     * See r[native.threads.members].
+     * Answers whether the object is an instance of the class, as the built-in `isInstanceOf`
+     * method decides (an override does not run), and `false` where the handle names no object.
+     * A handle that is not a class answers `false` and holds error 88.914, which the caller
+     * gets when the call returns. See r[native.threads.members].
      */
     logical_t IsInstanceOf(RexxObjectPtr a1, RexxClassObject a2) { return threadContext->IsInstanceOf(a1, a2); }
     /**
@@ -2727,8 +2963,8 @@ struct RexxMethodContext_ {
      */
     logical_t IsOfType(RexxObjectPtr a1, CSTRING a2) { return threadContext->IsOfType(a1, a2); }
     /**
-     * Answers whether the object has a method for the name, in any case, as the object's own
-     * `hasMethod` method decides. See r[native.threads.members].
+     * Answers whether the object has a method for the name, in any case, as the built-in
+     * `hasMethod` method decides (an override does not run). See r[native.threads.members].
      */
     logical_t HasMethod(RexxObjectPtr a1, CSTRING a2) { return threadContext->HasMethod(a1, a2); }
     /**
@@ -2746,13 +2982,17 @@ struct RexxMethodContext_ {
     /**
      * Loads the native library of the given name, as a package's `loadLibrary` method does,
      * and answers `true` where it is loaded, or `false` where it is not found or its version
-     * check or loader raised a condition. A library already loaded is not loaded again.
+     * check or loader raised a condition. A library already loaded is not loaded again. Where
+     * the loader leaves by a `Throw` member, this call does not return either, and the calling
+     * extension is left too.
      */
     logical_t LoadLibrary(CSTRING a1) { return threadContext->LoadLibrary(a1); }
     /**
-     * Registers the package entry as the native library of the given name, running its
-     * loader, and answers `true`. Answers `false` where a library of that name is held
-     * already, the entry is null, or its version check or loader raised a condition.
+     * Registers the package entry as the native library of the given name, running its loader,
+     * and answers `true`. Answers `false` where a library of that name is held already, the
+     * entry is null, or its version check or loader raised a condition. Where the loader
+     * leaves by a `Throw` member, this call does not return either, and the calling extension
+     * is left too.
      */
     logical_t RegisterLibrary(CSTRING a1, RexxPackageEntry *a2) { return threadContext->RegisterLibrary(a1, a2); }
     /**
@@ -2761,34 +3001,40 @@ struct RexxMethodContext_ {
      */
     RexxClassObject FindClass(CSTRING a1) { return threadContext->FindClass(a1); }
     /**
-     * Answers the class that the name, in any case, names in the package, as the package's
-     * own `findClass` method finds it, or `NULLOBJECT` where it finds no class.
-     * See r[native.threads.members].
+     * Answers the class that the name, in any case, names in the package, as the built-in
+     * `findClass` method of a package finds it, or `NULLOBJECT` where it finds no class. An
+     * object that is not a `Package` answers `NULLOBJECT` and holds error 97.1. See
+     * r[native.threads.members].
      */
     RexxClassObject FindPackageClass(RexxPackageObject a1, CSTRING a2) { return threadContext->FindPackageClass(a1, a2); }
     /**
      * Answers a table of the routines that the package holds, public or not, by name, as the
-     * package's own `routines` method answers it. See r[native.threads.members].
+     * built-in `routines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageRoutines(RexxPackageObject a1) { return threadContext->GetPackageRoutines(a1); }
     /**
-     * Answers a table of the public routines of the package, by name, as the package's own
-     * `publicRoutines` method answers it. See r[native.threads.members].
+     * Answers a table of the public routines of the package, by name, as the built-in
+     * `publicRoutines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicRoutines(RexxPackageObject a1) { return threadContext->GetPackagePublicRoutines(a1); }
     /**
      * Answers a table of the classes that the package holds, public or not, by name, as the
-     * package's own `classes` method answers it. See r[native.threads.members].
+     * built-in `classes` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageClasses(RexxPackageObject a1) { return threadContext->GetPackageClasses(a1); }
     /**
-     * Answers a table of the public classes of the package, by name, as the package's own
-     * `publicClasses` method answers it. See r[native.threads.members].
+     * Answers a table of the public classes of the package, by name, as the built-in
+     * `publicClasses` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicClasses(RexxPackageObject a1) { return threadContext->GetPackagePublicClasses(a1); }
     /**
      * Answers a table of the methods that the package defines outside any class, by name, as
-     * the package's own `definedMethods` method answers it. See r[native.threads.members].
+     * the built-in `definedMethods` method of a package answers it (an override does not run).
+     * See r[native.threads.members].
      */
     RexxDirectoryObject GetPackageMethods(RexxPackageObject a1) { return threadContext->GetPackageMethods(a1); }
     /**
@@ -2799,8 +3045,9 @@ struct RexxMethodContext_ {
     RexxObjectPtr CallRoutine(RexxRoutineObject a1, RexxArrayObject a2) { return threadContext->CallRoutine(a1, a2); }
     /**
      * Runs the program file that the name resolves to, with the items of the array as its
-     * arguments, and answers its result, or `NULLOBJECT` where there is none, no program is
-     * found, or a condition was raised.
+     * arguments, or with none for a null array, and answers its result, or `NULLOBJECT` where
+     * there is none or a condition was raised, such as error 3.901 where no program is found.
+     * An argument array that is not an `Array` runs nothing.
      */
     RexxObjectPtr CallProgram(CSTRING a1, RexxArrayObject a2) { return threadContext->CallProgram(a1, a2); }
     /**
@@ -2835,7 +3082,7 @@ struct RexxMethodContext_ {
     RexxPackageObject GetMethodPackage(RexxMethodObject a1) { return threadContext->GetMethodPackage(a1); }
     /**
      * Answers the address that a `Pointer` or a `Buffer` in the object's `CSELF` variable
-     * holds, or `NULL` where the object has no `CSELF` variable.
+     * holds, or `NULL` where the object has no `CSELF` variable or it holds neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1) { return threadContext->ObjectToCSelf(a1); }
     /**
@@ -2857,8 +3104,9 @@ struct RexxMethodContext_ {
      */
     RexxObjectPtr ValueToObject(ValueDescriptor *a1) { return threadContext->ValueToObject(a1); }
     /**
-     * Answers an Array of the given number of items, each the object `ValueToObject` makes
-     * of the descriptor at that position, with an empty slot where it makes none.
+     * Answers an Array of the given number of items, each the object `ValueToObject` makes of
+     * the descriptor at that position, with an empty slot where it makes none. A null
+     * descriptor pointer with a count other than 0 answers `NULLOBJECT`.
      */
     RexxArrayObject ValuesToObject(ValueDescriptor *a1, size_t a2) { return threadContext->ValuesToObject(a1, a2); }
     /**
@@ -2874,13 +3122,15 @@ struct RexxMethodContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToWholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->ObjectToWholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToStringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->ObjectToStringSize(a1, a2); }
     /**
@@ -2893,12 +3143,16 @@ struct RexxMethodContext_ {
     RexxObjectPtr UnsignedInt64ToObject(uint64_t a1) { return threadContext->UnsignedInt64ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt64(RexxObjectPtr a1, int64_t *a2) { return threadContext->ObjectToInt64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->ObjectToUnsignedInt64(a1, a2); }
     /**
@@ -2911,27 +3165,36 @@ struct RexxMethodContext_ {
     RexxObjectPtr UnsignedInt32ToObject(uint32_t a1) { return threadContext->UnsignedInt32ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt32(RexxObjectPtr a1, int32_t *a2) { return threadContext->ObjectToInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->ObjectToUnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->ObjectToUintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToIntptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->ObjectToIntptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToLogical(RexxObjectPtr a1, logical_t *a2) { return threadContext->ObjectToLogical(a1, a2); }
     /**
@@ -2952,7 +3215,8 @@ struct RexxMethodContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToDouble(RexxObjectPtr a1, double *a2) { return threadContext->ObjectToDouble(a1, a2); }
     /**
@@ -2962,7 +3226,9 @@ struct RexxMethodContext_ {
     RexxStringObject ObjectToString(RexxObjectPtr a1) { return threadContext->ObjectToString(a1); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING ObjectToStringValue(RexxObjectPtr a1) { return threadContext->ObjectToStringValue(a1); }
     /**
@@ -2976,8 +3242,10 @@ struct RexxMethodContext_ {
      */
     size_t StringLength(RexxStringObject a1) { return threadContext->StringLength(a1); }
     /**
-     * Answers the address of the string's bytes followed by a NUL, the same address each
-     * time for the same string, or `NULL` where the object is not a string.
+     * Answers the address of the string's bytes followed by a NUL, the same address each time
+     * for the same string, or `NULL` where the object is not a string. The address stays valid
+     * until the call ends, or on an attached thread until it detaches or releases the object's
+     * local reference.
      */
     CSTRING StringData(RexxStringObject a1) { return threadContext->StringData(a1); }
     /**
@@ -3012,33 +3280,39 @@ struct RexxMethodContext_ {
      */
     RexxBufferStringObject NewBufferString(size_t a1) { return threadContext->NewBufferString(a1); }
     /**
-     * Answers the length the buffer string was made with, the byte length of any other
-     * string, or 0 where the object is not a string.
+     * Answers the length the buffer string was made with, or the length a `FinishBufferString`
+     * gave it once one has; the byte length of any other string; or 0 where the object is not
+     * a string.
      */
     size_t BufferStringLength(RexxBufferStringObject a1) { return threadContext->BufferStringLength(a1); }
     /**
      * Answers the address through which the extension writes the buffer string's bytes, or
-     * `NULL` where the object is not a string that `NewBufferString` made.
+     * `NULL` where the object is not a string that `NewBufferString` made. The address stays
+     * valid until the call ends, or on an attached thread until it detaches or releases the
+     * object's local reference.
      */
     POINTER BufferStringData(RexxBufferStringObject a1) { return threadContext->BufferStringData(a1); }
     /**
      * Makes the first given number of bytes written through `BufferStringData`, at most the
-     * length the string was made with, its value, and answers the same string.
+     * string's length, its value, and answers the same string. Only the first call on a string
+     * sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
+     * make is answered unchanged.
      */
     RexxStringObject FinishBufferString(RexxBufferStringObject a1, size_t a2) { return threadContext->FinishBufferString(a1, a2); }
     /**
-     * Stores the object in the directory under the name, replacing any entry it had there.
-     * See r[native.threads.members].
+     * Stores the object in the directory under the name, replacing any entry it had there. A
+     * null name is the null string. See r[native.threads.members].
      */
     void DirectoryPut(RexxDirectoryObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->DirectoryPut(a1, a2, a3); }
     /**
      * Answers the object the directory holds under the name, or `NULLOBJECT` where it has no
-     * entry there. See r[native.threads.members].
+     * entry there. A null name is the null string. See r[native.threads.members].
      */
     RexxObjectPtr DirectoryAt(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryAt(a1, a2); }
     /**
      * Removes the entry under the name from the directory and answers the object it held, or
-     * `NULLOBJECT` where it had none. See r[native.threads.members].
+     * `NULLOBJECT` where it had none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr DirectoryRemove(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryRemove(a1, a2); }
     /**
@@ -3052,13 +3326,14 @@ struct RexxMethodContext_ {
     logical_t IsDirectory(RexxObjectPtr a1) { return threadContext->IsDirectory(a1); }
     /**
      * Answers the item at the index of the array, counting from 1, or `NULLOBJECT` where it
-     * holds none there. An index of 0 raises syntax error 93.907.
-     * See r[native.threads.members].
+     * holds none there. An index of 0 answers `NULLOBJECT` and holds error 93.907, which the
+     * caller gets when the call returns. See r[native.threads.members].
      */
     RexxObjectPtr ArrayAt(RexxArrayObject a1, size_t a2) { return threadContext->ArrayAt(a1, a2); }
     /**
-     * Stores the object in the array at the index, counting from 1. An index of 0 raises
-     * syntax error 93.907. See r[native.threads.members].
+     * Stores the object in the array at the index, counting from 1. An index of 0 stores
+     * nothing and holds error 93.907, which the caller gets when the call returns. See
+     * r[native.threads.members].
      */
     void ArrayPut(RexxArrayObject a1, RexxObjectPtr a2, size_t a3) { threadContext->ArrayPut(a1, a2, a3); }
     /**
@@ -3073,23 +3348,24 @@ struct RexxMethodContext_ {
      */
     size_t ArrayAppendString(RexxArrayObject a1, CSTRING a2, size_t a3) { return threadContext->ArrayAppendString(a1, a2, a3); }
     /**
-     * Answers the number of places the array has, empty ones included.
-     * See r[native.threads.members].
+     * Answers the number of places the array has, empty ones included. For an object that is
+     * not an array it answers 0 and holds error 97.1.
      */
     size_t ArraySize(RexxArrayObject a1) { return threadContext->ArraySize(a1); }
     /**
-     * Answers the number of items the array holds, empty places not counted.
-     * See r[native.threads.members].
+     * Answers the number of items the array holds, empty places not counted. For an object
+     * that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayItems(RexxArrayObject a1) { return threadContext->ArrayItems(a1); }
     /**
-     * Answers the number of dimensions of the array, and 1 for an array that has none yet.
-     * See r[native.threads.members].
+     * Answers the number of dimensions of the array, and 1 for an array that has none yet. For
+     * an object that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayDimension(RexxArrayObject a1) { return threadContext->ArrayDimension(a1); }
     /**
      * Makes an array of one dimension with the given size and no items. A size above
-     * 100000000000000000 raises syntax error 93.959 and answers `NULLOBJECT`.
+     * 100000000000000000 holds error 93.959, and one that cannot be allocated holds error 5,
+     * each raised in the caller when the call returns; the call then answers `NULLOBJECT`.
      */
     RexxArrayObject NewArray(size_t a1) { return threadContext->NewArray(a1); }
     /**
@@ -3149,22 +3425,25 @@ struct RexxMethodContext_ {
      */
     logical_t IsPointer(RexxObjectPtr a1) { return threadContext->IsPointer(a1); }
     /**
-     * Answers the item of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the item of the supplier's current entry, or `.nil` where that place is empty.
+     * Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
+     * gets when the call returns.
      */
     RexxObjectPtr SupplierItem(RexxSupplierObject a1) { return threadContext->SupplierItem(a1); }
     /**
-     * Answers the index of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the index of the supplier's current entry, or `.nil` where the supplier has more
+     * items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
+     * which the caller gets when the call returns.
      */
     RexxObjectPtr SupplierIndex(RexxSupplierObject a1) { return threadContext->SupplierIndex(a1); }
     /**
      * Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
-     * past its last one. See r[native.threads.members].
+     * past its last one.
      */
     logical_t SupplierAvailable(RexxSupplierObject a1) { return threadContext->SupplierAvailable(a1); }
     /**
-     * Moves the supplier to its next entry. See r[native.threads.members].
+     * Moves the supplier to its next entry. Past the last entry it holds error 93.937, which
+     * the caller gets when the call returns.
      */
     void SupplierNext(RexxSupplierObject a1) { threadContext->SupplierNext(a1); }
     /**
@@ -3178,19 +3457,19 @@ struct RexxMethodContext_ {
      */
     RexxStemObject NewStem(CSTRING a1) { return threadContext->NewStem(a1); }
     /**
-     * Stores the object in the stem under the tail, which is used as written and not
-     * upper-cased. See r[native.threads.members].
+     * Stores the object in the stem under the tail, which is used as written and not upper-
+     * cased. A null tail is the null string. See r[native.threads.members].
      */
     void SetStemElement(RexxStemObject a1, CSTRING a2, RexxObjectPtr a3) { threadContext->SetStemElement(a1, a2, a3); }
     /**
-     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT`
-     * where it holds none there, even where the stem has a default.
+     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
+     * it holds none there, even where the stem has a default. A null tail is the null string.
      * See r[native.threads.members].
      */
     RexxObjectPtr GetStemElement(RexxStemObject a1, CSTRING a2) { return threadContext->GetStemElement(a1, a2); }
     /**
-     * Removes the object the stem holds under the tail, used as written.
-     * See r[native.threads.members].
+     * Removes the object the stem holds under the tail, used as written. A null tail is the
+     * null string. See r[native.threads.members].
      */
     void DropStemElement(RexxStemObject a1, CSTRING a2) { threadContext->DropStemElement(a1, a2); }
     /**
@@ -3228,31 +3507,37 @@ struct RexxMethodContext_ {
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, in the caller once the call returns, replacing any condition the call
-     * holds. The call's result is not delivered. See r[native.calls.raise].
+     * holds. The call's result is not delivered. A number that names no error raises 98.941
+     * instead. See r[native.calls.raise].
      */
     void RaiseException0(size_t a1) { threadContext->RaiseException0(a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, in the caller once the call returns, replacing any condition the
-     * call holds. See r[native.calls.raise].
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException1(size_t a1, RexxObjectPtr a2) { threadContext->RaiseException1(a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two
-     * objects as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, in the caller once the call returns, replacing any condition the
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { threadContext->RaiseException2(a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of
-     * the array as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of the
+     * array as its substitutions, in the caller once the call returns, replacing any condition
+     * the call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException(size_t a1, RexxArrayObject a2) { threadContext->RaiseException(a1, a2); }
     /**
      * Raises the condition the name gives, in any case, with the description, additional
      * object and result, at the calling clause once the call has delivered its result. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition].
+     * `SYNTAX` name raises error 93.984 instead (r[native.calls.condition.syntax]), and a
+     * description, additional object or result handle the call does not hold raises 93.911.
+     * See r[native.calls.condition].
      */
     void RaiseCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { threadContext->RaiseCondition(a1, a2, a3, a4); }
     /**
@@ -3268,7 +3553,9 @@ struct RexxMethodContext_ {
     /**
      * Fills the `RexxCondition` record from the condition object's entries, giving the
      * description only where `IsString` counts it a string and the additional object only
-     * where it is an `Array`. See r[native.calls.deviation.173].
+     * where it is exactly an `Array`. Its `code` is the error's major number times 1000 plus
+     * its minor number, and for `SYNTAX` its `rc` is the major number. See
+     * r[native.calls.deviation.173].
      */
     void DecodeConditionInfo(RexxDirectoryObject a1, RexxCondition *a2) { threadContext->DecodeConditionInfo(a1, a2); }
     /**
@@ -3293,13 +3580,15 @@ struct RexxMethodContext_ {
      */
     size_t MutableBufferLength(RexxMutableBufferObject a1) { return threadContext->MutableBufferLength(a1); }
     /**
-     * Sets the length of the `MutableBuffer`'s data, capped at its capacity and padded with
-     * NUL bytes where it grows, and answers the length set, or 0 where the object is no
-     * `MutableBuffer`.
+     * Sets the length of the `MutableBuffer`'s data, capped at its capacity, and answers the
+     * length set, or 0 where the object is no `MutableBuffer`. Where the length grows, the new
+     * bytes are set to NUL, including any that were written through `MutableBufferData` first.
      */
     size_t SetMutableBufferLength(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferLength(a1, a2); }
     /**
-     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it.
+     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it. Where
+     * that room cannot be reserved it answers a buffer of capacity 0, with no condition, so
+     * check `MutableBufferCapacity` before writing.
      */
     RexxMutableBufferObject NewMutableBuffer(wholenumber_t a1) { return threadContext->NewMutableBuffer(a1); }
     /**
@@ -3315,7 +3604,9 @@ struct RexxMethodContext_ {
     /**
      * Grows the `MutableBuffer`'s capacity to hold at least the size given, leaving it as it
      * is where it is already that large, and answers the address of its bytes afterwards, or
-     * `NULL` where the object is no `MutableBuffer`.
+     * `NULL` where the object is no `MutableBuffer`. Where the room cannot be reserved the
+     * capacity stays as it was and the address is still answered, so check
+     * `MutableBufferCapacity` before writing.
      */
     POINTER SetMutableBufferCapacity(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferCapacity(a1, a2); }
     /**
@@ -3337,17 +3628,19 @@ struct RexxMethodContext_ {
     logical_t IsVariableReference(RexxObjectPtr a1) { return threadContext->IsVariableReference(a1); }
     /**
      * Stores the object in the `StringTable` under the index the string gives, replacing any
-     * item there. See r[native.threads.members].
+     * item there. A null name is the null string. See r[native.threads.members].
      */
     void StringTablePut(RexxStringTableObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->StringTablePut(a1, a2, a3); }
     /**
      * Answers the item the `StringTable` holds under the index the string gives, or
-     * `NULLOBJECT` where it holds none. See r[native.threads.members].
+     * `NULLOBJECT` where it holds none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableAt(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableAt(a1, a2); }
     /**
      * Removes the entry under the index the string gives from the `StringTable` and answers
-     * its item, or `NULLOBJECT` where there is none. See r[native.threads.members].
+     * its item, or `NULLOBJECT` where there is none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableRemove(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableRemove(a1, a2); }
     /**
@@ -3360,9 +3653,11 @@ struct RexxMethodContext_ {
      */
     logical_t IsStringTable(RexxObjectPtr a1) { return threadContext->IsStringTable(a1); }
     /**
-     * Sends the message named by the string to the object with the items of the array as its
-     * arguments, starting the method search at the scope class as `~name:scope` does, and
-     * answers its result, or `NULLOBJECT` where there is none. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, starting the method search at the scope
+     * class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
+     * or a condition was raised or thrown. A null name, or an argument array that is null or
+     * not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
      */
     RexxObjectPtr SendMessageScoped(RexxObjectPtr a1, CSTRING a2, RexxClassObject a3, RexxArrayObject a4) { return threadContext->SendMessageScoped(a1, a2, a3, a4); }
     /**
@@ -3372,20 +3667,26 @@ struct RexxMethodContext_ {
     RexxInstance *GetInterpreterInstance() { return threadContext->GetInterpreterInstance(); }
     /**
      * Raises the condition the condition object, a `Directory`, describes, at the calling
-     * clause once the call returns, keeping the object's other entries in the condition
-     * object it gets. See r[native.calls.condition-object].
+     * clause once the call returns, keeping the object's other entries in the condition object
+     * it gets. A null handle or one the call does not hold raises 93.911, an object that is
+     * not exactly a `Directory` raises 93.948, and one that describes no condition raises
+     * 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
+     * object.checks].
      */
     void RaiseConditionObject(RexxDirectoryObject a1) { threadContext->RaiseConditionObject(a1); }
     /**
      * Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
-     * but returns: the routine goes on and the condition is thrown when it returns. See
-     * r[native.calls.throw-object].
+     * but returns: the routine goes on and the condition is thrown when it returns. An object
+     * that fails the checks of `RaiseConditionObject` raises that error, not thrown. Available
+     * from `THREAD_INTERFACE_VERSION_5_3_0`. See r[native.calls.throw-object].
      */
     void ThrowObject(RexxDirectoryObject a1) { threadContext->ThrowObject(a1); }
     /**
      * Answers the address the object's `CSELF` variable holds, a `Pointer`'s value or a
-     * `Buffer`'s data, looking in the variables of the scope class and then of its
-     * superclass scopes, or `NULL` where none of them has one.
+     * `Buffer`'s data, looking in the variables of the scope class and then of the scopes
+     * after it in the object's class order, mixins included, and stopping at the first that
+     * has a `CSELF` variable. Answers `NULL` where none has one, or the one found holds
+     * neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1, RexxObjectPtr a2) { return threadContext->ObjectToCSelf(a1, a2); }
     /**
@@ -3407,13 +3708,15 @@ struct RexxMethodContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t WholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->WholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t StringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->StringSize(a1, a2); }
     /**
@@ -3426,12 +3729,16 @@ struct RexxMethodContext_ {
     RexxObjectPtr UnsignedInt64(uint64_t a1) { return threadContext->UnsignedInt64(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int64(RexxObjectPtr a1, int64_t *a2) { return threadContext->Int64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->UnsignedInt64(a1, a2); }
     /**
@@ -3444,27 +3751,36 @@ struct RexxMethodContext_ {
     RexxObjectPtr UnsignedInt32(uint32_t a1) { return threadContext->UnsignedInt32(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int32(RexxObjectPtr a1, int32_t *a2) { return threadContext->Int32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->UnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Uintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->Uintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Intptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->Intptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t Logical(RexxObjectPtr a1, logical_t *a2) { return threadContext->Logical(a1, a2); }
     /**
@@ -3479,12 +3795,15 @@ struct RexxMethodContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Double(RexxObjectPtr a1, double *a2) { return threadContext->Double(a1, a2); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING CString(RexxObjectPtr a1) { return threadContext->CString(a1); }
     /**
@@ -3523,19 +3842,19 @@ struct RexxMethodContext_ {
      */
     RexxArrayObject Array(RexxObjectPtr a1, RexxObjectPtr a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->Array(a1, a2, a3, a4); }
     /**
-     * Holds the `.nil` object.
+     * The `.nil` object.
      */
     RexxObjectPtr Nil() { return threadContext->Nil(); }
     /**
-     * Holds the `.true` object, the string `1`.
+     * The `.true` object, the string `1`.
      */
     RexxObjectPtr True() { return threadContext->True(); }
     /**
-     * Holds the `.false` object, the string `0`.
+     * The `.false` object, the string `0`.
      */
     RexxObjectPtr False() { return threadContext->False(); }
     /**
-     * Holds the null string, the string of length 0.
+     * The null string, the string of length 0.
      */
     RexxStringObject NullString() { return threadContext->NullString(); }
     /**
@@ -3550,8 +3869,9 @@ struct RexxMethodContext_ {
     size_t LanguageLevel() { return threadContext->LanguageLevel(); }
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void AddCommandEnvironment(const char *a1, REXXPFN a2, int a3) { threadContext->AddCommandEnvironment(a1, a2, a3); }
     /**
@@ -3594,22 +3914,28 @@ struct RexxCallContext_ {
     RexxRoutineObject GetRoutine() { return functions->GetRoutine(this); }
     /**
      * Assigns the value to the caller's variable the name gives, in any case, a stem or
-     * compound name included. A `NULLOBJECT` value assigns nothing. See
+     * compound name included. A `NULLOBJECT` value assigns nothing. In a routine that no Rexx
+     * code called, such as one `CallRoutine` runs, it does nothing. See
      * r[native.calls.variables].
      */
     void SetContextVariable(CSTRING a1, RexxObjectPtr a2) { functions->SetContextVariable(this, a1, a2); }
     /**
-     * Answers the value of the caller's variable the name gives, in any case, a compound
-     * name included, or `NULLOBJECT` where it has none. See r[native.calls.variables].
+     * Answers the value of the caller's variable the name gives, in any case, a compound name
+     * included, or `NULLOBJECT` where it has none. A constant symbol answers itself as a
+     * String (`.nil` gives the String `.NIL`), and a name that is no symbol answers
+     * `NULLOBJECT`. In a routine that no Rexx code called, such as one `CallRoutine` runs, it
+     * answers `NULLOBJECT`. See r[native.calls.variables].
      */
     RexxObjectPtr GetContextVariable(CSTRING a1) { return functions->GetContextVariable(this, a1); }
     /**
      * Drops the caller's variable the name gives, in any case, a stem or compound name
-     * included. See r[native.calls.variables].
+     * included. In a routine that no Rexx code called, such as one `CallRoutine` runs, it does
+     * nothing. See r[native.calls.variables].
      */
     void DropContextVariable(CSTRING a1) { functions->DropContextVariable(this, a1); }
     /**
-     * Answers a `Directory` of the caller's variables and their values.
+     * Answers a `Directory` of the caller's variables and their values. In a routine that no
+     * Rexx code called, such as one `CallRoutine` runs, the Directory is empty.
      */
     RexxDirectoryObject GetAllContextVariables() { return functions->GetAllContextVariables(this); }
     /**
@@ -3648,43 +3974,48 @@ struct RexxCallContext_ {
     RexxClassObject FindContextClass(CSTRING a1) { return functions->FindContextClass(this, a1); }
     /**
      * Answers a `VariableReference` to the caller's variable the name gives, in any case, or
-     * `NULLOBJECT` where the name is no simple or stem variable name.
+     * `NULLOBJECT` where the name is no simple or stem variable name. In a routine that no
+     * Rexx code called, such as one `CallRoutine` runs, it answers `NULLOBJECT`.
      */
     RexxVariableReferenceObject GetContextVariableReference(CSTRING a1) { return functions->GetContextVariableReference(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the routine's
-     * code after it does not run. See r[native.calls.raise].
+     * code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException0(size_t a1) { functions->ThrowException0(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * as `RaiseException1` does, but the call does not return: the routine's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, as `RaiseException1` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException1(size_t a1, RexxObjectPtr a2) { functions->ThrowException1(this, a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * as `RaiseException2` does, but the call does not return: the routine's code after it
-     * does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, as `RaiseException2` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->ThrowException2(this, a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, as `RaiseException` does, but the call does not return: the routine's
-     * code after it does not run. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, as `RaiseException` does, but the call does not return: the
+     * routine's code after it does not run. Only the thread that runs the call may call it.
      */
     void ThrowException(size_t a1, RexxArrayObject a2) { functions->ThrowException(this, a1, a2); }
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, as `RaiseCondition` does, but the call does not return. A `SYNTAX`
-     * name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, as `RaiseCondition` does, but the call does not return. The result, where
+     * given, is what the routine answers; where none is given, a function call raises error
+     * 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Only the thread that runs the call may call it.
      */
     void ThrowCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->ThrowCondition(this, a1, a2, a3, a4); }
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that called the routine, and does not return. See
-     * r[native.calls.throw] and r[native.calls.throw.arguments].
+     * where given, at the clause that called the routine, and does not return. Available from
+     * `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
+     * call may call it.
      */
     void Throw(CSTRING a1, RexxObjectPtr a2, RexxStringObject a3, RexxObjectPtr a4) { functions->Throw(this, a1, a2, a3, a4); }
     /**
@@ -3694,37 +4025,45 @@ struct RexxCallContext_ {
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Accepts the release of a global reference. The object stays held all the same, so its
-     * handle remains valid in later native calls.
+     * Accepts the release of a global reference. The object stays held all the same, as
+     * `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
+     * and releasing a handle that was never requested makes it global.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
-     * Drops the local reference that keeps the object alive, so that it can be collected
-     * once nothing else holds it. The handle still names the object until it is collected.
+     * Drops the local reference that keeps the object alive, so that it can be collected once
+     * nothing else holds it. The handle still names the object until it is collected. On an
+     * attached thread's context it also drops the copies made for the object, so an address
+     * that `StringData`, `ObjectToStringValue` or `BufferStringData` answered for it is no
+     * longer valid.
      */
     void ReleaseLocalReference(RexxObjectPtr a1) { threadContext->ReleaseLocalReference(a1); }
     /**
-     * Sends the message named by the string, in any case, to the object with the items of
-     * the array as its arguments, an empty slot omitted, and answers its result, or
-     * `NULLOBJECT` where there is none or a condition was raised. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, and answers its result, or `NULLOBJECT`
+     * where there is none or a condition was raised or thrown. A null array, or an object that
+     * is not an `Array`, sends nothing and answers `NULLOBJECT` with no condition. See
+     * r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage(RexxObjectPtr a1, CSTRING a2, RexxArrayObject a3) { return threadContext->SendMessage(a1, a2, a3); }
     /**
-     * Sends the message named by the string, in any case, to the object with no arguments
-     * and answers its result, or `NULLOBJECT` where there is none or a condition was raised.
-     * See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with no arguments and
+     * answers its result, or `NULLOBJECT` where there is none or a condition was raised or
+     * thrown. See r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage0(RexxObjectPtr a1, CSTRING a2) { return threadContext->SendMessage0(a1, a2); }
     /**
      * Sends the message named by the string, in any case, to the object with one argument,
-     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there
-     * is none or a condition was raised. See r[native.calls.send].
+     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there is
+     * none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage1(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3) { return threadContext->SendMessage1(a1, a2, a3); }
     /**
      * Sends the message named by the string, in any case, to the object with two arguments,
      * each omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where
-     * there is none or a condition was raised. See r[native.calls.send].
+     * there is none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage2(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->SendMessage2(a1, a2, a3, a4); }
     /**
@@ -3736,9 +4075,10 @@ struct RexxCallContext_ {
      */
     RexxDirectoryObject GetGlobalEnvironment() { return threadContext->GetGlobalEnvironment(); }
     /**
-     * Answers whether the object is an instance of the class, as the object's own
-     * `isInstanceOf` method decides, and `false` where the handle names no object.
-     * See r[native.threads.members].
+     * Answers whether the object is an instance of the class, as the built-in `isInstanceOf`
+     * method decides (an override does not run), and `false` where the handle names no object.
+     * A handle that is not a class answers `false` and holds error 88.914, which the caller
+     * gets when the call returns. See r[native.threads.members].
      */
     logical_t IsInstanceOf(RexxObjectPtr a1, RexxClassObject a2) { return threadContext->IsInstanceOf(a1, a2); }
     /**
@@ -3748,8 +4088,8 @@ struct RexxCallContext_ {
      */
     logical_t IsOfType(RexxObjectPtr a1, CSTRING a2) { return threadContext->IsOfType(a1, a2); }
     /**
-     * Answers whether the object has a method for the name, in any case, as the object's own
-     * `hasMethod` method decides. See r[native.threads.members].
+     * Answers whether the object has a method for the name, in any case, as the built-in
+     * `hasMethod` method decides (an override does not run). See r[native.threads.members].
      */
     logical_t HasMethod(RexxObjectPtr a1, CSTRING a2) { return threadContext->HasMethod(a1, a2); }
     /**
@@ -3767,13 +4107,17 @@ struct RexxCallContext_ {
     /**
      * Loads the native library of the given name, as a package's `loadLibrary` method does,
      * and answers `true` where it is loaded, or `false` where it is not found or its version
-     * check or loader raised a condition. A library already loaded is not loaded again.
+     * check or loader raised a condition. A library already loaded is not loaded again. Where
+     * the loader leaves by a `Throw` member, this call does not return either, and the calling
+     * extension is left too.
      */
     logical_t LoadLibrary(CSTRING a1) { return threadContext->LoadLibrary(a1); }
     /**
-     * Registers the package entry as the native library of the given name, running its
-     * loader, and answers `true`. Answers `false` where a library of that name is held
-     * already, the entry is null, or its version check or loader raised a condition.
+     * Registers the package entry as the native library of the given name, running its loader,
+     * and answers `true`. Answers `false` where a library of that name is held already, the
+     * entry is null, or its version check or loader raised a condition. Where the loader
+     * leaves by a `Throw` member, this call does not return either, and the calling extension
+     * is left too.
      */
     logical_t RegisterLibrary(CSTRING a1, RexxPackageEntry *a2) { return threadContext->RegisterLibrary(a1, a2); }
     /**
@@ -3782,34 +4126,40 @@ struct RexxCallContext_ {
      */
     RexxClassObject FindClass(CSTRING a1) { return threadContext->FindClass(a1); }
     /**
-     * Answers the class that the name, in any case, names in the package, as the package's
-     * own `findClass` method finds it, or `NULLOBJECT` where it finds no class.
-     * See r[native.threads.members].
+     * Answers the class that the name, in any case, names in the package, as the built-in
+     * `findClass` method of a package finds it, or `NULLOBJECT` where it finds no class. An
+     * object that is not a `Package` answers `NULLOBJECT` and holds error 97.1. See
+     * r[native.threads.members].
      */
     RexxClassObject FindPackageClass(RexxPackageObject a1, CSTRING a2) { return threadContext->FindPackageClass(a1, a2); }
     /**
      * Answers a table of the routines that the package holds, public or not, by name, as the
-     * package's own `routines` method answers it. See r[native.threads.members].
+     * built-in `routines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageRoutines(RexxPackageObject a1) { return threadContext->GetPackageRoutines(a1); }
     /**
-     * Answers a table of the public routines of the package, by name, as the package's own
-     * `publicRoutines` method answers it. See r[native.threads.members].
+     * Answers a table of the public routines of the package, by name, as the built-in
+     * `publicRoutines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicRoutines(RexxPackageObject a1) { return threadContext->GetPackagePublicRoutines(a1); }
     /**
      * Answers a table of the classes that the package holds, public or not, by name, as the
-     * package's own `classes` method answers it. See r[native.threads.members].
+     * built-in `classes` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageClasses(RexxPackageObject a1) { return threadContext->GetPackageClasses(a1); }
     /**
-     * Answers a table of the public classes of the package, by name, as the package's own
-     * `publicClasses` method answers it. See r[native.threads.members].
+     * Answers a table of the public classes of the package, by name, as the built-in
+     * `publicClasses` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicClasses(RexxPackageObject a1) { return threadContext->GetPackagePublicClasses(a1); }
     /**
      * Answers a table of the methods that the package defines outside any class, by name, as
-     * the package's own `definedMethods` method answers it. See r[native.threads.members].
+     * the built-in `definedMethods` method of a package answers it (an override does not run).
+     * See r[native.threads.members].
      */
     RexxDirectoryObject GetPackageMethods(RexxPackageObject a1) { return threadContext->GetPackageMethods(a1); }
     /**
@@ -3820,8 +4170,9 @@ struct RexxCallContext_ {
     RexxObjectPtr CallRoutine(RexxRoutineObject a1, RexxArrayObject a2) { return threadContext->CallRoutine(a1, a2); }
     /**
      * Runs the program file that the name resolves to, with the items of the array as its
-     * arguments, and answers its result, or `NULLOBJECT` where there is none, no program is
-     * found, or a condition was raised.
+     * arguments, or with none for a null array, and answers its result, or `NULLOBJECT` where
+     * there is none or a condition was raised, such as error 3.901 where no program is found.
+     * An argument array that is not an `Array` runs nothing.
      */
     RexxObjectPtr CallProgram(CSTRING a1, RexxArrayObject a2) { return threadContext->CallProgram(a1, a2); }
     /**
@@ -3856,7 +4207,7 @@ struct RexxCallContext_ {
     RexxPackageObject GetMethodPackage(RexxMethodObject a1) { return threadContext->GetMethodPackage(a1); }
     /**
      * Answers the address that a `Pointer` or a `Buffer` in the object's `CSELF` variable
-     * holds, or `NULL` where the object has no `CSELF` variable.
+     * holds, or `NULL` where the object has no `CSELF` variable or it holds neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1) { return threadContext->ObjectToCSelf(a1); }
     /**
@@ -3878,8 +4229,9 @@ struct RexxCallContext_ {
      */
     RexxObjectPtr ValueToObject(ValueDescriptor *a1) { return threadContext->ValueToObject(a1); }
     /**
-     * Answers an Array of the given number of items, each the object `ValueToObject` makes
-     * of the descriptor at that position, with an empty slot where it makes none.
+     * Answers an Array of the given number of items, each the object `ValueToObject` makes of
+     * the descriptor at that position, with an empty slot where it makes none. A null
+     * descriptor pointer with a count other than 0 answers `NULLOBJECT`.
      */
     RexxArrayObject ValuesToObject(ValueDescriptor *a1, size_t a2) { return threadContext->ValuesToObject(a1, a2); }
     /**
@@ -3895,13 +4247,15 @@ struct RexxCallContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToWholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->ObjectToWholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToStringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->ObjectToStringSize(a1, a2); }
     /**
@@ -3914,12 +4268,16 @@ struct RexxCallContext_ {
     RexxObjectPtr UnsignedInt64ToObject(uint64_t a1) { return threadContext->UnsignedInt64ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt64(RexxObjectPtr a1, int64_t *a2) { return threadContext->ObjectToInt64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->ObjectToUnsignedInt64(a1, a2); }
     /**
@@ -3932,27 +4290,36 @@ struct RexxCallContext_ {
     RexxObjectPtr UnsignedInt32ToObject(uint32_t a1) { return threadContext->UnsignedInt32ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt32(RexxObjectPtr a1, int32_t *a2) { return threadContext->ObjectToInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->ObjectToUnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->ObjectToUintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToIntptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->ObjectToIntptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToLogical(RexxObjectPtr a1, logical_t *a2) { return threadContext->ObjectToLogical(a1, a2); }
     /**
@@ -3973,7 +4340,8 @@ struct RexxCallContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToDouble(RexxObjectPtr a1, double *a2) { return threadContext->ObjectToDouble(a1, a2); }
     /**
@@ -3983,7 +4351,9 @@ struct RexxCallContext_ {
     RexxStringObject ObjectToString(RexxObjectPtr a1) { return threadContext->ObjectToString(a1); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING ObjectToStringValue(RexxObjectPtr a1) { return threadContext->ObjectToStringValue(a1); }
     /**
@@ -3997,8 +4367,10 @@ struct RexxCallContext_ {
      */
     size_t StringLength(RexxStringObject a1) { return threadContext->StringLength(a1); }
     /**
-     * Answers the address of the string's bytes followed by a NUL, the same address each
-     * time for the same string, or `NULL` where the object is not a string.
+     * Answers the address of the string's bytes followed by a NUL, the same address each time
+     * for the same string, or `NULL` where the object is not a string. The address stays valid
+     * until the call ends, or on an attached thread until it detaches or releases the object's
+     * local reference.
      */
     CSTRING StringData(RexxStringObject a1) { return threadContext->StringData(a1); }
     /**
@@ -4033,33 +4405,39 @@ struct RexxCallContext_ {
      */
     RexxBufferStringObject NewBufferString(size_t a1) { return threadContext->NewBufferString(a1); }
     /**
-     * Answers the length the buffer string was made with, the byte length of any other
-     * string, or 0 where the object is not a string.
+     * Answers the length the buffer string was made with, or the length a `FinishBufferString`
+     * gave it once one has; the byte length of any other string; or 0 where the object is not
+     * a string.
      */
     size_t BufferStringLength(RexxBufferStringObject a1) { return threadContext->BufferStringLength(a1); }
     /**
      * Answers the address through which the extension writes the buffer string's bytes, or
-     * `NULL` where the object is not a string that `NewBufferString` made.
+     * `NULL` where the object is not a string that `NewBufferString` made. The address stays
+     * valid until the call ends, or on an attached thread until it detaches or releases the
+     * object's local reference.
      */
     POINTER BufferStringData(RexxBufferStringObject a1) { return threadContext->BufferStringData(a1); }
     /**
      * Makes the first given number of bytes written through `BufferStringData`, at most the
-     * length the string was made with, its value, and answers the same string.
+     * string's length, its value, and answers the same string. Only the first call on a string
+     * sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
+     * make is answered unchanged.
      */
     RexxStringObject FinishBufferString(RexxBufferStringObject a1, size_t a2) { return threadContext->FinishBufferString(a1, a2); }
     /**
-     * Stores the object in the directory under the name, replacing any entry it had there.
-     * See r[native.threads.members].
+     * Stores the object in the directory under the name, replacing any entry it had there. A
+     * null name is the null string. See r[native.threads.members].
      */
     void DirectoryPut(RexxDirectoryObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->DirectoryPut(a1, a2, a3); }
     /**
      * Answers the object the directory holds under the name, or `NULLOBJECT` where it has no
-     * entry there. See r[native.threads.members].
+     * entry there. A null name is the null string. See r[native.threads.members].
      */
     RexxObjectPtr DirectoryAt(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryAt(a1, a2); }
     /**
      * Removes the entry under the name from the directory and answers the object it held, or
-     * `NULLOBJECT` where it had none. See r[native.threads.members].
+     * `NULLOBJECT` where it had none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr DirectoryRemove(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryRemove(a1, a2); }
     /**
@@ -4073,13 +4451,14 @@ struct RexxCallContext_ {
     logical_t IsDirectory(RexxObjectPtr a1) { return threadContext->IsDirectory(a1); }
     /**
      * Answers the item at the index of the array, counting from 1, or `NULLOBJECT` where it
-     * holds none there. An index of 0 raises syntax error 93.907.
-     * See r[native.threads.members].
+     * holds none there. An index of 0 answers `NULLOBJECT` and holds error 93.907, which the
+     * caller gets when the call returns. See r[native.threads.members].
      */
     RexxObjectPtr ArrayAt(RexxArrayObject a1, size_t a2) { return threadContext->ArrayAt(a1, a2); }
     /**
-     * Stores the object in the array at the index, counting from 1. An index of 0 raises
-     * syntax error 93.907. See r[native.threads.members].
+     * Stores the object in the array at the index, counting from 1. An index of 0 stores
+     * nothing and holds error 93.907, which the caller gets when the call returns. See
+     * r[native.threads.members].
      */
     void ArrayPut(RexxArrayObject a1, RexxObjectPtr a2, size_t a3) { threadContext->ArrayPut(a1, a2, a3); }
     /**
@@ -4094,23 +4473,24 @@ struct RexxCallContext_ {
      */
     size_t ArrayAppendString(RexxArrayObject a1, CSTRING a2, size_t a3) { return threadContext->ArrayAppendString(a1, a2, a3); }
     /**
-     * Answers the number of places the array has, empty ones included.
-     * See r[native.threads.members].
+     * Answers the number of places the array has, empty ones included. For an object that is
+     * not an array it answers 0 and holds error 97.1.
      */
     size_t ArraySize(RexxArrayObject a1) { return threadContext->ArraySize(a1); }
     /**
-     * Answers the number of items the array holds, empty places not counted.
-     * See r[native.threads.members].
+     * Answers the number of items the array holds, empty places not counted. For an object
+     * that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayItems(RexxArrayObject a1) { return threadContext->ArrayItems(a1); }
     /**
-     * Answers the number of dimensions of the array, and 1 for an array that has none yet.
-     * See r[native.threads.members].
+     * Answers the number of dimensions of the array, and 1 for an array that has none yet. For
+     * an object that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayDimension(RexxArrayObject a1) { return threadContext->ArrayDimension(a1); }
     /**
      * Makes an array of one dimension with the given size and no items. A size above
-     * 100000000000000000 raises syntax error 93.959 and answers `NULLOBJECT`.
+     * 100000000000000000 holds error 93.959, and one that cannot be allocated holds error 5,
+     * each raised in the caller when the call returns; the call then answers `NULLOBJECT`.
      */
     RexxArrayObject NewArray(size_t a1) { return threadContext->NewArray(a1); }
     /**
@@ -4170,22 +4550,25 @@ struct RexxCallContext_ {
      */
     logical_t IsPointer(RexxObjectPtr a1) { return threadContext->IsPointer(a1); }
     /**
-     * Answers the item of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the item of the supplier's current entry, or `.nil` where that place is empty.
+     * Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
+     * gets when the call returns.
      */
     RexxObjectPtr SupplierItem(RexxSupplierObject a1) { return threadContext->SupplierItem(a1); }
     /**
-     * Answers the index of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the index of the supplier's current entry, or `.nil` where the supplier has more
+     * items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
+     * which the caller gets when the call returns.
      */
     RexxObjectPtr SupplierIndex(RexxSupplierObject a1) { return threadContext->SupplierIndex(a1); }
     /**
      * Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
-     * past its last one. See r[native.threads.members].
+     * past its last one.
      */
     logical_t SupplierAvailable(RexxSupplierObject a1) { return threadContext->SupplierAvailable(a1); }
     /**
-     * Moves the supplier to its next entry. See r[native.threads.members].
+     * Moves the supplier to its next entry. Past the last entry it holds error 93.937, which
+     * the caller gets when the call returns.
      */
     void SupplierNext(RexxSupplierObject a1) { threadContext->SupplierNext(a1); }
     /**
@@ -4199,19 +4582,19 @@ struct RexxCallContext_ {
      */
     RexxStemObject NewStem(CSTRING a1) { return threadContext->NewStem(a1); }
     /**
-     * Stores the object in the stem under the tail, which is used as written and not
-     * upper-cased. See r[native.threads.members].
+     * Stores the object in the stem under the tail, which is used as written and not upper-
+     * cased. A null tail is the null string. See r[native.threads.members].
      */
     void SetStemElement(RexxStemObject a1, CSTRING a2, RexxObjectPtr a3) { threadContext->SetStemElement(a1, a2, a3); }
     /**
-     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT`
-     * where it holds none there, even where the stem has a default.
+     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
+     * it holds none there, even where the stem has a default. A null tail is the null string.
      * See r[native.threads.members].
      */
     RexxObjectPtr GetStemElement(RexxStemObject a1, CSTRING a2) { return threadContext->GetStemElement(a1, a2); }
     /**
-     * Removes the object the stem holds under the tail, used as written.
-     * See r[native.threads.members].
+     * Removes the object the stem holds under the tail, used as written. A null tail is the
+     * null string. See r[native.threads.members].
      */
     void DropStemElement(RexxStemObject a1, CSTRING a2) { threadContext->DropStemElement(a1, a2); }
     /**
@@ -4249,31 +4632,37 @@ struct RexxCallContext_ {
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, in the caller once the call returns, replacing any condition the call
-     * holds. The call's result is not delivered. See r[native.calls.raise].
+     * holds. The call's result is not delivered. A number that names no error raises 98.941
+     * instead. See r[native.calls.raise].
      */
     void RaiseException0(size_t a1) { threadContext->RaiseException0(a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, in the caller once the call returns, replacing any condition the
-     * call holds. See r[native.calls.raise].
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException1(size_t a1, RexxObjectPtr a2) { threadContext->RaiseException1(a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two
-     * objects as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, in the caller once the call returns, replacing any condition the
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { threadContext->RaiseException2(a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of
-     * the array as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of the
+     * array as its substitutions, in the caller once the call returns, replacing any condition
+     * the call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException(size_t a1, RexxArrayObject a2) { threadContext->RaiseException(a1, a2); }
     /**
      * Raises the condition the name gives, in any case, with the description, additional
      * object and result, at the calling clause once the call has delivered its result. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition].
+     * `SYNTAX` name raises error 93.984 instead (r[native.calls.condition.syntax]), and a
+     * description, additional object or result handle the call does not hold raises 93.911.
+     * See r[native.calls.condition].
      */
     void RaiseCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { threadContext->RaiseCondition(a1, a2, a3, a4); }
     /**
@@ -4289,7 +4678,9 @@ struct RexxCallContext_ {
     /**
      * Fills the `RexxCondition` record from the condition object's entries, giving the
      * description only where `IsString` counts it a string and the additional object only
-     * where it is an `Array`. See r[native.calls.deviation.173].
+     * where it is exactly an `Array`. Its `code` is the error's major number times 1000 plus
+     * its minor number, and for `SYNTAX` its `rc` is the major number. See
+     * r[native.calls.deviation.173].
      */
     void DecodeConditionInfo(RexxDirectoryObject a1, RexxCondition *a2) { threadContext->DecodeConditionInfo(a1, a2); }
     /**
@@ -4314,13 +4705,15 @@ struct RexxCallContext_ {
      */
     size_t MutableBufferLength(RexxMutableBufferObject a1) { return threadContext->MutableBufferLength(a1); }
     /**
-     * Sets the length of the `MutableBuffer`'s data, capped at its capacity and padded with
-     * NUL bytes where it grows, and answers the length set, or 0 where the object is no
-     * `MutableBuffer`.
+     * Sets the length of the `MutableBuffer`'s data, capped at its capacity, and answers the
+     * length set, or 0 where the object is no `MutableBuffer`. Where the length grows, the new
+     * bytes are set to NUL, including any that were written through `MutableBufferData` first.
      */
     size_t SetMutableBufferLength(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferLength(a1, a2); }
     /**
-     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it.
+     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it. Where
+     * that room cannot be reserved it answers a buffer of capacity 0, with no condition, so
+     * check `MutableBufferCapacity` before writing.
      */
     RexxMutableBufferObject NewMutableBuffer(wholenumber_t a1) { return threadContext->NewMutableBuffer(a1); }
     /**
@@ -4336,7 +4729,9 @@ struct RexxCallContext_ {
     /**
      * Grows the `MutableBuffer`'s capacity to hold at least the size given, leaving it as it
      * is where it is already that large, and answers the address of its bytes afterwards, or
-     * `NULL` where the object is no `MutableBuffer`.
+     * `NULL` where the object is no `MutableBuffer`. Where the room cannot be reserved the
+     * capacity stays as it was and the address is still answered, so check
+     * `MutableBufferCapacity` before writing.
      */
     POINTER SetMutableBufferCapacity(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferCapacity(a1, a2); }
     /**
@@ -4358,17 +4753,19 @@ struct RexxCallContext_ {
     logical_t IsVariableReference(RexxObjectPtr a1) { return threadContext->IsVariableReference(a1); }
     /**
      * Stores the object in the `StringTable` under the index the string gives, replacing any
-     * item there. See r[native.threads.members].
+     * item there. A null name is the null string. See r[native.threads.members].
      */
     void StringTablePut(RexxStringTableObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->StringTablePut(a1, a2, a3); }
     /**
      * Answers the item the `StringTable` holds under the index the string gives, or
-     * `NULLOBJECT` where it holds none. See r[native.threads.members].
+     * `NULLOBJECT` where it holds none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableAt(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableAt(a1, a2); }
     /**
      * Removes the entry under the index the string gives from the `StringTable` and answers
-     * its item, or `NULLOBJECT` where there is none. See r[native.threads.members].
+     * its item, or `NULLOBJECT` where there is none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableRemove(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableRemove(a1, a2); }
     /**
@@ -4381,9 +4778,11 @@ struct RexxCallContext_ {
      */
     logical_t IsStringTable(RexxObjectPtr a1) { return threadContext->IsStringTable(a1); }
     /**
-     * Sends the message named by the string to the object with the items of the array as its
-     * arguments, starting the method search at the scope class as `~name:scope` does, and
-     * answers its result, or `NULLOBJECT` where there is none. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, starting the method search at the scope
+     * class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
+     * or a condition was raised or thrown. A null name, or an argument array that is null or
+     * not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
      */
     RexxObjectPtr SendMessageScoped(RexxObjectPtr a1, CSTRING a2, RexxClassObject a3, RexxArrayObject a4) { return threadContext->SendMessageScoped(a1, a2, a3, a4); }
     /**
@@ -4393,20 +4792,26 @@ struct RexxCallContext_ {
     RexxInstance *GetInterpreterInstance() { return threadContext->GetInterpreterInstance(); }
     /**
      * Raises the condition the condition object, a `Directory`, describes, at the calling
-     * clause once the call returns, keeping the object's other entries in the condition
-     * object it gets. See r[native.calls.condition-object].
+     * clause once the call returns, keeping the object's other entries in the condition object
+     * it gets. A null handle or one the call does not hold raises 93.911, an object that is
+     * not exactly a `Directory` raises 93.948, and one that describes no condition raises
+     * 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
+     * object.checks].
      */
     void RaiseConditionObject(RexxDirectoryObject a1) { threadContext->RaiseConditionObject(a1); }
     /**
      * Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
-     * but returns: the routine goes on and the condition is thrown when it returns. See
-     * r[native.calls.throw-object].
+     * but returns: the routine goes on and the condition is thrown when it returns. An object
+     * that fails the checks of `RaiseConditionObject` raises that error, not thrown. Available
+     * from `THREAD_INTERFACE_VERSION_5_3_0`. See r[native.calls.throw-object].
      */
     void ThrowObject(RexxDirectoryObject a1) { threadContext->ThrowObject(a1); }
     /**
      * Answers the address the object's `CSELF` variable holds, a `Pointer`'s value or a
-     * `Buffer`'s data, looking in the variables of the scope class and then of its
-     * superclass scopes, or `NULL` where none of them has one.
+     * `Buffer`'s data, looking in the variables of the scope class and then of the scopes
+     * after it in the object's class order, mixins included, and stopping at the first that
+     * has a `CSELF` variable. Answers `NULL` where none has one, or the one found holds
+     * neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1, RexxObjectPtr a2) { return threadContext->ObjectToCSelf(a1, a2); }
     /**
@@ -4428,13 +4833,15 @@ struct RexxCallContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t WholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->WholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t StringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->StringSize(a1, a2); }
     /**
@@ -4447,12 +4854,16 @@ struct RexxCallContext_ {
     RexxObjectPtr UnsignedInt64(uint64_t a1) { return threadContext->UnsignedInt64(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int64(RexxObjectPtr a1, int64_t *a2) { return threadContext->Int64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->UnsignedInt64(a1, a2); }
     /**
@@ -4465,27 +4876,36 @@ struct RexxCallContext_ {
     RexxObjectPtr UnsignedInt32(uint32_t a1) { return threadContext->UnsignedInt32(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int32(RexxObjectPtr a1, int32_t *a2) { return threadContext->Int32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->UnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Uintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->Uintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Intptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->Intptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t Logical(RexxObjectPtr a1, logical_t *a2) { return threadContext->Logical(a1, a2); }
     /**
@@ -4500,12 +4920,15 @@ struct RexxCallContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Double(RexxObjectPtr a1, double *a2) { return threadContext->Double(a1, a2); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING CString(RexxObjectPtr a1) { return threadContext->CString(a1); }
     /**
@@ -4544,19 +4967,19 @@ struct RexxCallContext_ {
      */
     RexxArrayObject Array(RexxObjectPtr a1, RexxObjectPtr a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->Array(a1, a2, a3, a4); }
     /**
-     * Holds the `.nil` object.
+     * The `.nil` object.
      */
     RexxObjectPtr Nil() { return threadContext->Nil(); }
     /**
-     * Holds the `.true` object, the string `1`.
+     * The `.true` object, the string `1`.
      */
     RexxObjectPtr True() { return threadContext->True(); }
     /**
-     * Holds the `.false` object, the string `0`.
+     * The `.false` object, the string `0`.
      */
     RexxObjectPtr False() { return threadContext->False(); }
     /**
-     * Holds the null string, the string of length 0.
+     * The null string, the string of length 0.
      */
     RexxStringObject NullString() { return threadContext->NullString(); }
     /**
@@ -4571,8 +4994,9 @@ struct RexxCallContext_ {
     size_t LanguageLevel() { return threadContext->LanguageLevel(); }
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void AddCommandEnvironment(const char *a1, REXXPFN a2, int a3) { threadContext->AddCommandEnvironment(a1, a2, a3); }
     /**
@@ -4602,7 +5026,9 @@ struct RexxExitContext_ {
     void SetContextVariable(CSTRING a1, RexxObjectPtr a2) { functions->SetContextVariable(this, a1, a2); }
     /**
      * Answers the value of the variable the name gives, in any case, of the Rexx code the
-     * handler was called for, a compound name included, or `NULLOBJECT` where it has none.
+     * handler was called for, a compound name included, or `NULLOBJECT` where it has none. A
+     * constant symbol answers itself as a String (`.nil` gives the String `.NIL`), and a name
+     * that is no symbol answers `NULLOBJECT`.
      */
     RexxObjectPtr GetContextVariable(CSTRING a1) { return functions->GetContextVariable(this, a1); }
     /**
@@ -4627,35 +5053,43 @@ struct RexxExitContext_ {
      */
     RexxVariableReferenceObject GetContextVariableReference(CSTRING a1) { return functions->GetContextVariableReference(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives (major times 1000 plus minor), with no
-     * substitutions, and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
+     * substitutions, and leaves the handler at once: the call does not return. Only the thread
+     * that runs the call may call it.
      */
     void ThrowException0(size_t a1) { functions->ThrowException0(this, a1); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the object as its one substitution,
-     * and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
+     * its one substitution, and leaves the handler at once: the call does not return. Only the
+     * thread that runs the call may call it.
      */
     void ThrowException1(size_t a1, RexxObjectPtr a2) { functions->ThrowException1(this, a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the two objects as its substitutions,
-     * and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, and leaves the handler at once: the call does not return. Only the
+     * thread that runs the call may call it.
      */
     void ThrowException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->ThrowException2(this, a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives, with the array's items as its
-     * substitutions, and leaves the handler at once: the call does not return.
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
+     * items as its substitutions, and leaves the handler at once: the call does not return.
+     * Only the thread that runs the call may call it.
      */
     void ThrowException(size_t a1, RexxArrayObject a2) { functions->ThrowException(this, a1, a2); }
     /**
-     * Raises the condition the name gives, with the description, additional object and
-     * result where given, and leaves the handler at once: the call does not return. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
+     * Raises the condition the name gives, with the description, additional object and result
+     * where given, and leaves the handler at once: the call does not return. From a command
+     * handler, RC is then set as for a handler that answers `NULLOBJECT`. A `SYNTAX` name
+     * raises error 93.984 instead. Only the thread that runs the call may call it.
      */
     void ThrowCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->ThrowCondition(this, a1, a2, a3, a4); }
     /**
      * Throws the condition the name gives, with the RC, description and additional object
-     * where given, at the clause that issued the command or that the exit was called for,
-     * and does not return. See r[native.calls.throw.handler] and r[native.calls.throw.exit].
+     * where given, at the clause that issued the command or that the exit was called for, and
+     * does not return. From a command handler it leaves RC unset. Available from
+     * `EXIT_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
+     * r[native.calls.throw.handler] and r[native.calls.throw.exit]. Only the thread that runs
+     * the call may call it.
      */
     void Throw(CSTRING a1, RexxObjectPtr a2, RexxStringObject a3, RexxObjectPtr a4) { functions->Throw(this, a1, a2, a3, a4); }
     /**
@@ -4665,37 +5099,45 @@ struct RexxExitContext_ {
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Accepts the release of a global reference. The object stays held all the same, so its
-     * handle remains valid in later native calls.
+     * Accepts the release of a global reference. The object stays held all the same, as
+     * `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
+     * and releasing a handle that was never requested makes it global.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
-     * Drops the local reference that keeps the object alive, so that it can be collected
-     * once nothing else holds it. The handle still names the object until it is collected.
+     * Drops the local reference that keeps the object alive, so that it can be collected once
+     * nothing else holds it. The handle still names the object until it is collected. On an
+     * attached thread's context it also drops the copies made for the object, so an address
+     * that `StringData`, `ObjectToStringValue` or `BufferStringData` answered for it is no
+     * longer valid.
      */
     void ReleaseLocalReference(RexxObjectPtr a1) { threadContext->ReleaseLocalReference(a1); }
     /**
-     * Sends the message named by the string, in any case, to the object with the items of
-     * the array as its arguments, an empty slot omitted, and answers its result, or
-     * `NULLOBJECT` where there is none or a condition was raised. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, and answers its result, or `NULLOBJECT`
+     * where there is none or a condition was raised or thrown. A null array, or an object that
+     * is not an `Array`, sends nothing and answers `NULLOBJECT` with no condition. See
+     * r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage(RexxObjectPtr a1, CSTRING a2, RexxArrayObject a3) { return threadContext->SendMessage(a1, a2, a3); }
     /**
-     * Sends the message named by the string, in any case, to the object with no arguments
-     * and answers its result, or `NULLOBJECT` where there is none or a condition was raised.
-     * See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with no arguments and
+     * answers its result, or `NULLOBJECT` where there is none or a condition was raised or
+     * thrown. See r[native.calls.send] and r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage0(RexxObjectPtr a1, CSTRING a2) { return threadContext->SendMessage0(a1, a2); }
     /**
      * Sends the message named by the string, in any case, to the object with one argument,
-     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there
-     * is none or a condition was raised. See r[native.calls.send].
+     * omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where there is
+     * none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage1(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3) { return threadContext->SendMessage1(a1, a2, a3); }
     /**
      * Sends the message named by the string, in any case, to the object with two arguments,
      * each omitted where it is `NULLOBJECT`, and answers its result, or `NULLOBJECT` where
-     * there is none or a condition was raised. See r[native.calls.send].
+     * there is none or a condition was raised or thrown. See r[native.calls.send] and
+     * r[native.calls.send.thrown].
      */
     RexxObjectPtr SendMessage2(RexxObjectPtr a1, CSTRING a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->SendMessage2(a1, a2, a3, a4); }
     /**
@@ -4707,9 +5149,10 @@ struct RexxExitContext_ {
      */
     RexxDirectoryObject GetGlobalEnvironment() { return threadContext->GetGlobalEnvironment(); }
     /**
-     * Answers whether the object is an instance of the class, as the object's own
-     * `isInstanceOf` method decides, and `false` where the handle names no object.
-     * See r[native.threads.members].
+     * Answers whether the object is an instance of the class, as the built-in `isInstanceOf`
+     * method decides (an override does not run), and `false` where the handle names no object.
+     * A handle that is not a class answers `false` and holds error 88.914, which the caller
+     * gets when the call returns. See r[native.threads.members].
      */
     logical_t IsInstanceOf(RexxObjectPtr a1, RexxClassObject a2) { return threadContext->IsInstanceOf(a1, a2); }
     /**
@@ -4719,8 +5162,8 @@ struct RexxExitContext_ {
      */
     logical_t IsOfType(RexxObjectPtr a1, CSTRING a2) { return threadContext->IsOfType(a1, a2); }
     /**
-     * Answers whether the object has a method for the name, in any case, as the object's own
-     * `hasMethod` method decides. See r[native.threads.members].
+     * Answers whether the object has a method for the name, in any case, as the built-in
+     * `hasMethod` method decides (an override does not run). See r[native.threads.members].
      */
     logical_t HasMethod(RexxObjectPtr a1, CSTRING a2) { return threadContext->HasMethod(a1, a2); }
     /**
@@ -4738,13 +5181,17 @@ struct RexxExitContext_ {
     /**
      * Loads the native library of the given name, as a package's `loadLibrary` method does,
      * and answers `true` where it is loaded, or `false` where it is not found or its version
-     * check or loader raised a condition. A library already loaded is not loaded again.
+     * check or loader raised a condition. A library already loaded is not loaded again. Where
+     * the loader leaves by a `Throw` member, this call does not return either, and the calling
+     * extension is left too.
      */
     logical_t LoadLibrary(CSTRING a1) { return threadContext->LoadLibrary(a1); }
     /**
-     * Registers the package entry as the native library of the given name, running its
-     * loader, and answers `true`. Answers `false` where a library of that name is held
-     * already, the entry is null, or its version check or loader raised a condition.
+     * Registers the package entry as the native library of the given name, running its loader,
+     * and answers `true`. Answers `false` where a library of that name is held already, the
+     * entry is null, or its version check or loader raised a condition. Where the loader
+     * leaves by a `Throw` member, this call does not return either, and the calling extension
+     * is left too.
      */
     logical_t RegisterLibrary(CSTRING a1, RexxPackageEntry *a2) { return threadContext->RegisterLibrary(a1, a2); }
     /**
@@ -4753,34 +5200,40 @@ struct RexxExitContext_ {
      */
     RexxClassObject FindClass(CSTRING a1) { return threadContext->FindClass(a1); }
     /**
-     * Answers the class that the name, in any case, names in the package, as the package's
-     * own `findClass` method finds it, or `NULLOBJECT` where it finds no class.
-     * See r[native.threads.members].
+     * Answers the class that the name, in any case, names in the package, as the built-in
+     * `findClass` method of a package finds it, or `NULLOBJECT` where it finds no class. An
+     * object that is not a `Package` answers `NULLOBJECT` and holds error 97.1. See
+     * r[native.threads.members].
      */
     RexxClassObject FindPackageClass(RexxPackageObject a1, CSTRING a2) { return threadContext->FindPackageClass(a1, a2); }
     /**
      * Answers a table of the routines that the package holds, public or not, by name, as the
-     * package's own `routines` method answers it. See r[native.threads.members].
+     * built-in `routines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageRoutines(RexxPackageObject a1) { return threadContext->GetPackageRoutines(a1); }
     /**
-     * Answers a table of the public routines of the package, by name, as the package's own
-     * `publicRoutines` method answers it. See r[native.threads.members].
+     * Answers a table of the public routines of the package, by name, as the built-in
+     * `publicRoutines` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicRoutines(RexxPackageObject a1) { return threadContext->GetPackagePublicRoutines(a1); }
     /**
      * Answers a table of the classes that the package holds, public or not, by name, as the
-     * package's own `classes` method answers it. See r[native.threads.members].
+     * built-in `classes` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackageClasses(RexxPackageObject a1) { return threadContext->GetPackageClasses(a1); }
     /**
-     * Answers a table of the public classes of the package, by name, as the package's own
-     * `publicClasses` method answers it. See r[native.threads.members].
+     * Answers a table of the public classes of the package, by name, as the built-in
+     * `publicClasses` method of a package answers it (an override does not run). See
+     * r[native.threads.members].
      */
     RexxDirectoryObject GetPackagePublicClasses(RexxPackageObject a1) { return threadContext->GetPackagePublicClasses(a1); }
     /**
      * Answers a table of the methods that the package defines outside any class, by name, as
-     * the package's own `definedMethods` method answers it. See r[native.threads.members].
+     * the built-in `definedMethods` method of a package answers it (an override does not run).
+     * See r[native.threads.members].
      */
     RexxDirectoryObject GetPackageMethods(RexxPackageObject a1) { return threadContext->GetPackageMethods(a1); }
     /**
@@ -4791,8 +5244,9 @@ struct RexxExitContext_ {
     RexxObjectPtr CallRoutine(RexxRoutineObject a1, RexxArrayObject a2) { return threadContext->CallRoutine(a1, a2); }
     /**
      * Runs the program file that the name resolves to, with the items of the array as its
-     * arguments, and answers its result, or `NULLOBJECT` where there is none, no program is
-     * found, or a condition was raised.
+     * arguments, or with none for a null array, and answers its result, or `NULLOBJECT` where
+     * there is none or a condition was raised, such as error 3.901 where no program is found.
+     * An argument array that is not an `Array` runs nothing.
      */
     RexxObjectPtr CallProgram(CSTRING a1, RexxArrayObject a2) { return threadContext->CallProgram(a1, a2); }
     /**
@@ -4827,7 +5281,7 @@ struct RexxExitContext_ {
     RexxPackageObject GetMethodPackage(RexxMethodObject a1) { return threadContext->GetMethodPackage(a1); }
     /**
      * Answers the address that a `Pointer` or a `Buffer` in the object's `CSELF` variable
-     * holds, or `NULL` where the object has no `CSELF` variable.
+     * holds, or `NULL` where the object has no `CSELF` variable or it holds neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1) { return threadContext->ObjectToCSelf(a1); }
     /**
@@ -4849,8 +5303,9 @@ struct RexxExitContext_ {
      */
     RexxObjectPtr ValueToObject(ValueDescriptor *a1) { return threadContext->ValueToObject(a1); }
     /**
-     * Answers an Array of the given number of items, each the object `ValueToObject` makes
-     * of the descriptor at that position, with an empty slot where it makes none.
+     * Answers an Array of the given number of items, each the object `ValueToObject` makes of
+     * the descriptor at that position, with an empty slot where it makes none. A null
+     * descriptor pointer with a count other than 0 answers `NULLOBJECT`.
      */
     RexxArrayObject ValuesToObject(ValueDescriptor *a1, size_t a2) { return threadContext->ValuesToObject(a1, a2); }
     /**
@@ -4866,13 +5321,15 @@ struct RexxExitContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToWholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->ObjectToWholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToStringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->ObjectToStringSize(a1, a2); }
     /**
@@ -4885,12 +5342,16 @@ struct RexxExitContext_ {
     RexxObjectPtr UnsignedInt64ToObject(uint64_t a1) { return threadContext->UnsignedInt64ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt64(RexxObjectPtr a1, int64_t *a2) { return threadContext->ObjectToInt64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->ObjectToUnsignedInt64(a1, a2); }
     /**
@@ -4903,27 +5364,36 @@ struct RexxExitContext_ {
     RexxObjectPtr UnsignedInt32ToObject(uint32_t a1) { return threadContext->UnsignedInt32ToObject(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToInt32(RexxObjectPtr a1, int32_t *a2) { return threadContext->ObjectToInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->ObjectToUnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToUintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->ObjectToUintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t ObjectToIntptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->ObjectToIntptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToLogical(RexxObjectPtr a1, logical_t *a2) { return threadContext->ObjectToLogical(a1, a2); }
     /**
@@ -4944,7 +5414,8 @@ struct RexxExitContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t ObjectToDouble(RexxObjectPtr a1, double *a2) { return threadContext->ObjectToDouble(a1, a2); }
     /**
@@ -4954,7 +5425,9 @@ struct RexxExitContext_ {
     RexxStringObject ObjectToString(RexxObjectPtr a1) { return threadContext->ObjectToString(a1); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING ObjectToStringValue(RexxObjectPtr a1) { return threadContext->ObjectToStringValue(a1); }
     /**
@@ -4968,8 +5441,10 @@ struct RexxExitContext_ {
      */
     size_t StringLength(RexxStringObject a1) { return threadContext->StringLength(a1); }
     /**
-     * Answers the address of the string's bytes followed by a NUL, the same address each
-     * time for the same string, or `NULL` where the object is not a string.
+     * Answers the address of the string's bytes followed by a NUL, the same address each time
+     * for the same string, or `NULL` where the object is not a string. The address stays valid
+     * until the call ends, or on an attached thread until it detaches or releases the object's
+     * local reference.
      */
     CSTRING StringData(RexxStringObject a1) { return threadContext->StringData(a1); }
     /**
@@ -5004,33 +5479,39 @@ struct RexxExitContext_ {
      */
     RexxBufferStringObject NewBufferString(size_t a1) { return threadContext->NewBufferString(a1); }
     /**
-     * Answers the length the buffer string was made with, the byte length of any other
-     * string, or 0 where the object is not a string.
+     * Answers the length the buffer string was made with, or the length a `FinishBufferString`
+     * gave it once one has; the byte length of any other string; or 0 where the object is not
+     * a string.
      */
     size_t BufferStringLength(RexxBufferStringObject a1) { return threadContext->BufferStringLength(a1); }
     /**
      * Answers the address through which the extension writes the buffer string's bytes, or
-     * `NULL` where the object is not a string that `NewBufferString` made.
+     * `NULL` where the object is not a string that `NewBufferString` made. The address stays
+     * valid until the call ends, or on an attached thread until it detaches or releases the
+     * object's local reference.
      */
     POINTER BufferStringData(RexxBufferStringObject a1) { return threadContext->BufferStringData(a1); }
     /**
      * Makes the first given number of bytes written through `BufferStringData`, at most the
-     * length the string was made with, its value, and answers the same string.
+     * string's length, its value, and answers the same string. Only the first call on a string
+     * sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
+     * make is answered unchanged.
      */
     RexxStringObject FinishBufferString(RexxBufferStringObject a1, size_t a2) { return threadContext->FinishBufferString(a1, a2); }
     /**
-     * Stores the object in the directory under the name, replacing any entry it had there.
-     * See r[native.threads.members].
+     * Stores the object in the directory under the name, replacing any entry it had there. A
+     * null name is the null string. See r[native.threads.members].
      */
     void DirectoryPut(RexxDirectoryObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->DirectoryPut(a1, a2, a3); }
     /**
      * Answers the object the directory holds under the name, or `NULLOBJECT` where it has no
-     * entry there. See r[native.threads.members].
+     * entry there. A null name is the null string. See r[native.threads.members].
      */
     RexxObjectPtr DirectoryAt(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryAt(a1, a2); }
     /**
      * Removes the entry under the name from the directory and answers the object it held, or
-     * `NULLOBJECT` where it had none. See r[native.threads.members].
+     * `NULLOBJECT` where it had none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr DirectoryRemove(RexxDirectoryObject a1, CSTRING a2) { return threadContext->DirectoryRemove(a1, a2); }
     /**
@@ -5044,13 +5525,14 @@ struct RexxExitContext_ {
     logical_t IsDirectory(RexxObjectPtr a1) { return threadContext->IsDirectory(a1); }
     /**
      * Answers the item at the index of the array, counting from 1, or `NULLOBJECT` where it
-     * holds none there. An index of 0 raises syntax error 93.907.
-     * See r[native.threads.members].
+     * holds none there. An index of 0 answers `NULLOBJECT` and holds error 93.907, which the
+     * caller gets when the call returns. See r[native.threads.members].
      */
     RexxObjectPtr ArrayAt(RexxArrayObject a1, size_t a2) { return threadContext->ArrayAt(a1, a2); }
     /**
-     * Stores the object in the array at the index, counting from 1. An index of 0 raises
-     * syntax error 93.907. See r[native.threads.members].
+     * Stores the object in the array at the index, counting from 1. An index of 0 stores
+     * nothing and holds error 93.907, which the caller gets when the call returns. See
+     * r[native.threads.members].
      */
     void ArrayPut(RexxArrayObject a1, RexxObjectPtr a2, size_t a3) { threadContext->ArrayPut(a1, a2, a3); }
     /**
@@ -5065,23 +5547,24 @@ struct RexxExitContext_ {
      */
     size_t ArrayAppendString(RexxArrayObject a1, CSTRING a2, size_t a3) { return threadContext->ArrayAppendString(a1, a2, a3); }
     /**
-     * Answers the number of places the array has, empty ones included.
-     * See r[native.threads.members].
+     * Answers the number of places the array has, empty ones included. For an object that is
+     * not an array it answers 0 and holds error 97.1.
      */
     size_t ArraySize(RexxArrayObject a1) { return threadContext->ArraySize(a1); }
     /**
-     * Answers the number of items the array holds, empty places not counted.
-     * See r[native.threads.members].
+     * Answers the number of items the array holds, empty places not counted. For an object
+     * that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayItems(RexxArrayObject a1) { return threadContext->ArrayItems(a1); }
     /**
-     * Answers the number of dimensions of the array, and 1 for an array that has none yet.
-     * See r[native.threads.members].
+     * Answers the number of dimensions of the array, and 1 for an array that has none yet. For
+     * an object that is not an array it answers 0 and holds error 97.1.
      */
     size_t ArrayDimension(RexxArrayObject a1) { return threadContext->ArrayDimension(a1); }
     /**
      * Makes an array of one dimension with the given size and no items. A size above
-     * 100000000000000000 raises syntax error 93.959 and answers `NULLOBJECT`.
+     * 100000000000000000 holds error 93.959, and one that cannot be allocated holds error 5,
+     * each raised in the caller when the call returns; the call then answers `NULLOBJECT`.
      */
     RexxArrayObject NewArray(size_t a1) { return threadContext->NewArray(a1); }
     /**
@@ -5141,22 +5624,25 @@ struct RexxExitContext_ {
      */
     logical_t IsPointer(RexxObjectPtr a1) { return threadContext->IsPointer(a1); }
     /**
-     * Answers the item of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the item of the supplier's current entry, or `.nil` where that place is empty.
+     * Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
+     * gets when the call returns.
      */
     RexxObjectPtr SupplierItem(RexxSupplierObject a1) { return threadContext->SupplierItem(a1); }
     /**
-     * Answers the index of the supplier's current entry, or `NULLOBJECT` where the supplier
-     * has moved past its last entry. See r[native.threads.members].
+     * Answers the index of the supplier's current entry, or `.nil` where the supplier has more
+     * items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
+     * which the caller gets when the call returns.
      */
     RexxObjectPtr SupplierIndex(RexxSupplierObject a1) { return threadContext->SupplierIndex(a1); }
     /**
      * Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
-     * past its last one. See r[native.threads.members].
+     * past its last one.
      */
     logical_t SupplierAvailable(RexxSupplierObject a1) { return threadContext->SupplierAvailable(a1); }
     /**
-     * Moves the supplier to its next entry. See r[native.threads.members].
+     * Moves the supplier to its next entry. Past the last entry it holds error 93.937, which
+     * the caller gets when the call returns.
      */
     void SupplierNext(RexxSupplierObject a1) { threadContext->SupplierNext(a1); }
     /**
@@ -5170,19 +5656,19 @@ struct RexxExitContext_ {
      */
     RexxStemObject NewStem(CSTRING a1) { return threadContext->NewStem(a1); }
     /**
-     * Stores the object in the stem under the tail, which is used as written and not
-     * upper-cased. See r[native.threads.members].
+     * Stores the object in the stem under the tail, which is used as written and not upper-
+     * cased. A null tail is the null string. See r[native.threads.members].
      */
     void SetStemElement(RexxStemObject a1, CSTRING a2, RexxObjectPtr a3) { threadContext->SetStemElement(a1, a2, a3); }
     /**
-     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT`
-     * where it holds none there, even where the stem has a default.
+     * Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
+     * it holds none there, even where the stem has a default. A null tail is the null string.
      * See r[native.threads.members].
      */
     RexxObjectPtr GetStemElement(RexxStemObject a1, CSTRING a2) { return threadContext->GetStemElement(a1, a2); }
     /**
-     * Removes the object the stem holds under the tail, used as written.
-     * See r[native.threads.members].
+     * Removes the object the stem holds under the tail, used as written. A null tail is the
+     * null string. See r[native.threads.members].
      */
     void DropStemElement(RexxStemObject a1, CSTRING a2) { threadContext->DropStemElement(a1, a2); }
     /**
@@ -5220,31 +5706,37 @@ struct RexxExitContext_ {
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, in the caller once the call returns, replacing any condition the call
-     * holds. The call's result is not delivered. See r[native.calls.raise].
+     * holds. The call's result is not delivered. A number that names no error raises 98.941
+     * instead. See r[native.calls.raise].
      */
     void RaiseException0(size_t a1) { threadContext->RaiseException0(a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, in the caller once the call returns, replacing any condition the
-     * call holds. See r[native.calls.raise].
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException1(size_t a1, RexxObjectPtr a2) { threadContext->RaiseException1(a1, a2); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two
-     * objects as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
+     * as its substitutions, in the caller once the call returns, replacing any condition the
+     * call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { threadContext->RaiseException2(a1, a2, a3); }
     /**
-     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of
-     * the array as its substitutions, in the caller once the call returns, replacing any
-     * condition the call holds. See r[native.calls.raise].
+     * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the items of the
+     * array as its substitutions, in the caller once the call returns, replacing any condition
+     * the call holds. The call's result is not delivered. A number that names no error raises
+     * 98.941 instead. See r[native.calls.raise].
      */
     void RaiseException(size_t a1, RexxArrayObject a2) { threadContext->RaiseException(a1, a2); }
     /**
      * Raises the condition the name gives, in any case, with the description, additional
      * object and result, at the calling clause once the call has delivered its result. A
-     * `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition].
+     * `SYNTAX` name raises error 93.984 instead (r[native.calls.condition.syntax]), and a
+     * description, additional object or result handle the call does not hold raises 93.911.
+     * See r[native.calls.condition].
      */
     void RaiseCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { threadContext->RaiseCondition(a1, a2, a3, a4); }
     /**
@@ -5260,7 +5752,9 @@ struct RexxExitContext_ {
     /**
      * Fills the `RexxCondition` record from the condition object's entries, giving the
      * description only where `IsString` counts it a string and the additional object only
-     * where it is an `Array`. See r[native.calls.deviation.173].
+     * where it is exactly an `Array`. Its `code` is the error's major number times 1000 plus
+     * its minor number, and for `SYNTAX` its `rc` is the major number. See
+     * r[native.calls.deviation.173].
      */
     void DecodeConditionInfo(RexxDirectoryObject a1, RexxCondition *a2) { threadContext->DecodeConditionInfo(a1, a2); }
     /**
@@ -5285,13 +5779,15 @@ struct RexxExitContext_ {
      */
     size_t MutableBufferLength(RexxMutableBufferObject a1) { return threadContext->MutableBufferLength(a1); }
     /**
-     * Sets the length of the `MutableBuffer`'s data, capped at its capacity and padded with
-     * NUL bytes where it grows, and answers the length set, or 0 where the object is no
-     * `MutableBuffer`.
+     * Sets the length of the `MutableBuffer`'s data, capped at its capacity, and answers the
+     * length set, or 0 where the object is no `MutableBuffer`. Where the length grows, the new
+     * bytes are set to NUL, including any that were written through `MutableBufferData` first.
      */
     size_t SetMutableBufferLength(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferLength(a1, a2); }
     /**
-     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it.
+     * Makes an empty `MutableBuffer` whose capacity is the size given and answers it. Where
+     * that room cannot be reserved it answers a buffer of capacity 0, with no condition, so
+     * check `MutableBufferCapacity` before writing.
      */
     RexxMutableBufferObject NewMutableBuffer(wholenumber_t a1) { return threadContext->NewMutableBuffer(a1); }
     /**
@@ -5307,7 +5803,9 @@ struct RexxExitContext_ {
     /**
      * Grows the `MutableBuffer`'s capacity to hold at least the size given, leaving it as it
      * is where it is already that large, and answers the address of its bytes afterwards, or
-     * `NULL` where the object is no `MutableBuffer`.
+     * `NULL` where the object is no `MutableBuffer`. Where the room cannot be reserved the
+     * capacity stays as it was and the address is still answered, so check
+     * `MutableBufferCapacity` before writing.
      */
     POINTER SetMutableBufferCapacity(RexxMutableBufferObject a1, size_t a2) { return threadContext->SetMutableBufferCapacity(a1, a2); }
     /**
@@ -5329,17 +5827,19 @@ struct RexxExitContext_ {
     logical_t IsVariableReference(RexxObjectPtr a1) { return threadContext->IsVariableReference(a1); }
     /**
      * Stores the object in the `StringTable` under the index the string gives, replacing any
-     * item there. See r[native.threads.members].
+     * item there. A null name is the null string. See r[native.threads.members].
      */
     void StringTablePut(RexxStringTableObject a1, RexxObjectPtr a2, CSTRING a3) { threadContext->StringTablePut(a1, a2, a3); }
     /**
      * Answers the item the `StringTable` holds under the index the string gives, or
-     * `NULLOBJECT` where it holds none. See r[native.threads.members].
+     * `NULLOBJECT` where it holds none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableAt(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableAt(a1, a2); }
     /**
      * Removes the entry under the index the string gives from the `StringTable` and answers
-     * its item, or `NULLOBJECT` where there is none. See r[native.threads.members].
+     * its item, or `NULLOBJECT` where there is none. A null name is the null string. See
+     * r[native.threads.members].
      */
     RexxObjectPtr StringTableRemove(RexxStringTableObject a1, CSTRING a2) { return threadContext->StringTableRemove(a1, a2); }
     /**
@@ -5352,9 +5852,11 @@ struct RexxExitContext_ {
      */
     logical_t IsStringTable(RexxObjectPtr a1) { return threadContext->IsStringTable(a1); }
     /**
-     * Sends the message named by the string to the object with the items of the array as its
-     * arguments, starting the method search at the scope class as `~name:scope` does, and
-     * answers its result, or `NULLOBJECT` where there is none. See r[native.calls.send].
+     * Sends the message named by the string, in any case, to the object with the items of the
+     * array as its arguments, an empty slot omitted, starting the method search at the scope
+     * class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
+     * or a condition was raised or thrown. A null name, or an argument array that is null or
+     * not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
      */
     RexxObjectPtr SendMessageScoped(RexxObjectPtr a1, CSTRING a2, RexxClassObject a3, RexxArrayObject a4) { return threadContext->SendMessageScoped(a1, a2, a3, a4); }
     /**
@@ -5364,20 +5866,26 @@ struct RexxExitContext_ {
     RexxInstance *GetInterpreterInstance() { return threadContext->GetInterpreterInstance(); }
     /**
      * Raises the condition the condition object, a `Directory`, describes, at the calling
-     * clause once the call returns, keeping the object's other entries in the condition
-     * object it gets. See r[native.calls.condition-object].
+     * clause once the call returns, keeping the object's other entries in the condition object
+     * it gets. A null handle or one the call does not hold raises 93.911, an object that is
+     * not exactly a `Directory` raises 93.948, and one that describes no condition raises
+     * 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
+     * object.checks].
      */
     void RaiseConditionObject(RexxDirectoryObject a1) { threadContext->RaiseConditionObject(a1); }
     /**
      * Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
-     * but returns: the routine goes on and the condition is thrown when it returns. See
-     * r[native.calls.throw-object].
+     * but returns: the routine goes on and the condition is thrown when it returns. An object
+     * that fails the checks of `RaiseConditionObject` raises that error, not thrown. Available
+     * from `THREAD_INTERFACE_VERSION_5_3_0`. See r[native.calls.throw-object].
      */
     void ThrowObject(RexxDirectoryObject a1) { threadContext->ThrowObject(a1); }
     /**
      * Answers the address the object's `CSELF` variable holds, a `Pointer`'s value or a
-     * `Buffer`'s data, looking in the variables of the scope class and then of its
-     * superclass scopes, or `NULL` where none of them has one.
+     * `Buffer`'s data, looking in the variables of the scope class and then of the scopes
+     * after it in the object's class order, mixins included, and stopping at the first that
+     * has a `CSELF` variable. Answers `NULL` where none has one, or the one found holds
+     * neither.
      */
     POINTER ObjectToCSelf(RexxObjectPtr a1, RexxObjectPtr a2) { return threadContext->ObjectToCSelf(a1, a2); }
     /**
@@ -5399,13 +5907,15 @@ struct RexxExitContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a whole number of at most 18 digits that fits a `wholenumber_t`, else 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t WholeNumber(RexxObjectPtr a1, wholenumber_t *a2) { return threadContext->WholeNumber(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number of at most 18 digits that fits a `stringsize_t`,
-     * else 0 (false).
+     * else 0 (false). Where getting the string value raises a condition, it answers 0 (false)
+     * and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t StringSize(RexxObjectPtr a1, size_t *a2) { return threadContext->StringSize(a1, a2); }
     /**
@@ -5418,12 +5928,16 @@ struct RexxExitContext_ {
     RexxObjectPtr UnsignedInt64(uint64_t a1) { return threadContext->UnsignedInt64(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int64_t`, else answers 0 (false).
+     * value is a whole number that fits an `int64_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int64(RexxObjectPtr a1, int64_t *a2) { return threadContext->Int64(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint64_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt64(RexxObjectPtr a1, uint64_t *a2) { return threadContext->UnsignedInt64(a1, a2); }
     /**
@@ -5436,27 +5950,36 @@ struct RexxExitContext_ {
     RexxObjectPtr UnsignedInt32(uint32_t a1) { return threadContext->UnsignedInt32(a1); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `int32_t`, else answers 0 (false).
+     * value is a whole number that fits an `int32_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Int32(RexxObjectPtr a1, int32_t *a2) { return threadContext->Int32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uint32_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t UnsignedInt32(RexxObjectPtr a1, uint32_t *a2) { return threadContext->UnsignedInt32(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a nonnegative whole number that fits a `uintptr_t`, else answers 0 (false).
+     * Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Uintptr(RexxObjectPtr a1, uintptr_t *a2) { return threadContext->Uintptr(a1, a2); }
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
-     * value is a whole number that fits an `intptr_t`, else answers 0 (false).
+     * value is a whole number that fits an `intptr_t`, else answers 0 (false). Where getting
+     * the string value raises a condition, it answers 0 (false) and the condition stays held,
+     * unlike `ObjectToValue`.
      */
     logical_t Intptr(RexxObjectPtr a1, intptr_t *a2) { return threadContext->Intptr(a1, a2); }
     /**
      * Stores 1 or 0 through the pointer and answers 1 (true) where the object's string value
-     * is exactly `1` or `0`, else answers 0 (false).
+     * is exactly `1` or `0`, else answers 0 (false). Where getting the string value raises a
+     * condition, it answers 0 (false) and the condition stays held, unlike `ObjectToValue`.
      */
     logical_t Logical(RexxObjectPtr a1, logical_t *a2) { return threadContext->Logical(a1, a2); }
     /**
@@ -5471,12 +5994,15 @@ struct RexxExitContext_ {
     /**
      * Stores the object's value through the pointer and answers 1 (true) where its string
      * value is a Rexx number or exactly `nan`, `+infinity` or `-infinity`, else answers 0
-     * (false).
+     * (false). Where getting the string value raises a condition, it answers 0 (false) and the
+     * condition stays held, unlike `ObjectToValue`.
      */
     logical_t Double(RexxObjectPtr a1, double *a2) { return threadContext->Double(a1, a2); }
     /**
      * Answers the object's string value as a NUL-terminated `CSTRING`, the same address for
-     * the same string, or `NULL` where getting the string value raises a condition.
+     * the same string, or `NULL` where getting the string value raises a condition. The
+     * address stays valid until the call ends, or on an attached thread until it detaches or
+     * releases the object's local reference.
      */
     CSTRING CString(RexxObjectPtr a1) { return threadContext->CString(a1); }
     /**
@@ -5515,19 +6041,19 @@ struct RexxExitContext_ {
      */
     RexxArrayObject Array(RexxObjectPtr a1, RexxObjectPtr a2, RexxObjectPtr a3, RexxObjectPtr a4) { return threadContext->Array(a1, a2, a3, a4); }
     /**
-     * Holds the `.nil` object.
+     * The `.nil` object.
      */
     RexxObjectPtr Nil() { return threadContext->Nil(); }
     /**
-     * Holds the `.true` object, the string `1`.
+     * The `.true` object, the string `1`.
      */
     RexxObjectPtr True() { return threadContext->True(); }
     /**
-     * Holds the `.false` object, the string `0`.
+     * The `.false` object, the string `0`.
      */
     RexxObjectPtr False() { return threadContext->False(); }
     /**
-     * Holds the null string, the string of length 0.
+     * The null string, the string of length 0.
      */
     RexxStringObject NullString() { return threadContext->NullString(); }
     /**
@@ -5542,8 +6068,9 @@ struct RexxExitContext_ {
     size_t LanguageLevel() { return threadContext->LanguageLevel(); }
     /**
      * Makes the handler, of type `DIRECT_COMMAND_ENVIRONMENT` or
-     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in
-     * any case, in place of the one it had. See r[native.handlers.add].
+     * `REDIRECTING_COMMAND_ENVIRONMENT`, run the commands sent to the environment name, in any
+     * case, in place of the one it had. Any other type, a null name or a null handler
+     * registers nothing. See r[native.handlers.add].
      */
     void AddCommandEnvironment(const char *a1, REXXPFN a2, int a3) { threadContext->AddCommandEnvironment(a1, a2, a3); }
     /**
@@ -5570,9 +6097,10 @@ struct RexxIORedirectorContext_ {
      */
     void ReadInput(CSTRING *a1, size_t *a2) { functions->ReadInput(this, a1, a2); }
     /**
-     * Stores the address and length of one buffer holding every input line not yet read,
-     * each ended by a line feed, or `NULL` and 0 where input is not redirected. Every call
-     * answers the same NUL-terminated buffer, valid until the handler returns.
+     * Stores the address and length of one buffer holding every input line not yet read, each
+     * ended by a line feed, or `NULL` and 0 where input is not redirected. Every call answers
+     * the same NUL-terminated buffer, valid until the handler returns. It marks every line
+     * read, so a later `ReadInput` reads nothing.
      */
     void ReadInputBuffer(CSTRING *a1, size_t *a2) { functions->ReadInputBuffer(this, a1, a2); }
     /**
@@ -5588,14 +6116,16 @@ struct RexxIORedirectorContext_ {
     void WriteError(CSTRING a1, size_t a2) { functions->WriteError(this, a1, a2); }
     /**
      * Writes the bytes to the command's output, ending a line at each line feed or carriage
-     * return and line feed, even one split across two calls. A partial last line waits for
-     * the next call or the handler's return. Does nothing where output is not redirected.
+     * return and line feed, even one split across two calls. A partial last line is continued
+     * by the next `WriteOutputBuffer`, or ended as a line of its own by a `WriteOutput` or the
+     * handler's return, when a lone carriage return left at its end is dropped. Does nothing
+     * where output is not redirected.
      */
     void WriteOutputBuffer(CSTRING a1, size_t a2) { functions->WriteOutputBuffer(this, a1, a2); }
     /**
-     * Writes the bytes to the command's error stream, split into lines as
-     * `WriteOutputBuffer` splits them, and among the output lines where both share a target.
-     * Does nothing where error is not redirected.
+     * Writes the bytes to the command's error stream, split into lines as `WriteOutputBuffer`
+     * splits them, a `WriteError` taking the place of `WriteOutput`, and among the output
+     * lines where both share a target. Does nothing where error is not redirected.
      */
     void WriteErrorBuffer(CSTRING a1, size_t a2) { functions->WriteErrorBuffer(this, a1, a2); }
     /**
