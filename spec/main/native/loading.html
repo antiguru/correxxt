@@ -627,6 +627,23 @@ call rxfuncdrop 'MyJoin'
 </code></pre>
 <pre><code class="language-output">MYJOIN:1:a MYJOIN:0:
 </code></pre>
+<div class="rule" id="r-native.loading.classic-package"><a href="#r-native.loading.classic-package">[native.loading.classic-package]</a></div>
+<p>A function that a host registers through the interpreter's C interface with
+<code>RexxRegisterFunctionDll</code>, for a procedure of a library that has a package
+entry, is looked up when it is called as <a href="#r-native.loading.classic">for a library without
+one</a>: the function that the library exports under the
+name of the procedure, as it is spelled and, when that finds nothing, in
+capitals. When the function found is the entry point of a typed row of the
+package's routine table, whatever the row's name, the registration resolves to
+nothing, and a typed routine found as spelled is not passed over for a function
+in capitals: a call raises <code>SYNTAX 43.1</code>, while RXFUNCQUERY answers <code>0</code>, since
+the registration is there. A name that only a row of the table carries, with no
+function exported under it, resolves to nothing as well. Any other function
+found, a classic row's or one that the table does not list, is called as <a href="#r-native.loading.classic-call">a
+classic function</a>. Whether a registration that
+names the function of a row of the package's method table resolves is
+unspecified. A Rexx program cannot make such a registration, so the rule is told
+in words, and the tests that cite it use a test library of their own.</p>
 <div class="rule" id="r-native.loading.registered"><a href="#r-native.loading.registered">[native.loading.registered]</a></div>
 <p>A <a href="../directives/routine.html#r-dir.routine.external"><code>::ROUTINE</code></a> directive with <code>EXTERNAL "REGISTERED library entry"</code> declares a classic function: when the package is installed,
 the routine's name is registered for the function <code>entry</code> of the library, as
