@@ -47,21 +47,21 @@ pub(crate) fn isolated_with_input(name: &str, input: Option<&[u8]>) -> bool {
     // The sanitizer reserves its shadow mappings before the test body runs.
     // Only the explicit instrumented test driver may omit the address cap.
     let launch = if thread_sanitizer() {
-        "import os,sys; os.execv(sys.argv[1],sys.argv[1:])"
+        "exec \"$@\""
     } else {
-        // The cap is 8 GiB or the hard limit, where that is lower. A host that refuses an address
-        // cap (macOS, which does not enforce one either) runs without it; Linux must take it.
-        "import os,resource,sys\n\
-         c=8<<30\n\
-         h=resource.getrlimit(resource.RLIMIT_AS)[1]\n\
-         c=c if h==resource.RLIM_INFINITY else min(c,h)\n\
-         try:\n resource.setrlimit(resource.RLIMIT_AS,(c,c))\n\
-         except (ValueError,OSError):\n\
-         \x20if sys.platform.startswith('linux'): raise\n\
-         os.execv(sys.argv[1],sys.argv[1:])"
+        // The cap is 8 GiB or the hard limit, where that is lower, in KiB as `ulimit -v` counts.
+        // A host that refuses an address cap (macOS, which does not enforce one either) runs
+        // without it; Linux must take it.
+        "c=8388608\n\
+         h=$(ulimit -H -v 2>/dev/null)\n\
+         case $h in ''|unlimited) ;; *) if [ \"$h\" -lt \"$c\" ]; then c=$h; fi ;; esac\n\
+         if ! ulimit -v \"$c\" 2>/dev/null; then\n\
+         \x20case $(uname -s) in Linux) echo \"cannot cap the address space at $c KiB\" >&2; exit 1 ;; esac\n\
+         fi\n\
+         exec \"$@\""
     };
-    let mut child = Command::new("python3")
-        .args(["-c", launch])
+    let mut child = Command::new("sh")
+        .args(["-c", launch, "sh"])
         .arg(executable)
         .args(["--exact", name, "--nocapture"])
         .env(CHILD, name)
