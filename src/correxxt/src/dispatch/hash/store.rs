@@ -886,10 +886,28 @@ pub(super) fn refuse_storeless(interp: &mut Interp, receiver: ObjRef) -> Result<
 
 fn set_counts(interp: &mut Interp, receiver: ObjRef, half: Half, counts: Counts) {
     let scope = hash_scope(interp);
-    // The copy of the name [`build`] bound, whose entry is found by identity.
-    let [_, _, _, _, name] = pool_names(interp, half);
-    let name = Rc::clone(name);
-    interp.set_pool_variable_shared(receiver, scope, &name, counts.encode());
+    let value = counts.encode();
+    // **The entry is written in place where it can be**: found by identity, as the
+    // copy of the name [`build`] bound, on an object no `GUARD WHEN` watches.
+    // The names and the heap are separate fields, so the name is borrowed rather
+    // than cloned for this.
+    let names = if half == CONTENTS {
+        &interp.hash_names.contents
+    } else {
+        &interp.hash_names.methods
+    };
+    let [_, _, _, _, name] = names;
+    let written = match interp.heap.get_mut(receiver) {
+        Some(object) if !object.watched() => match &mut object.body {
+            Body::Instance { pools, .. } => pools.set_shared(scope, name, value),
+            _ => false,
+        },
+        _ => false,
+    };
+    if !written {
+        let name = Rc::clone(name);
+        interp.set_pool_variable_shared(receiver, scope, &name, value);
+    }
     bump_store_generation(interp);
 }
 

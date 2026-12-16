@@ -320,3 +320,50 @@ fn only_answers_a_run_of_exactly_that_length() {
     pools.clear(sup, b"D");
     assert!(pools.only::<3>(sup).is_some());
 }
+
+/// The same holds for a run that opens the list, which `only` decides without
+/// searching: a scope after it, or a name more or fewer, is told apart.
+#[test]
+fn only_answers_a_leading_run_of_exactly_that_length() {
+    let (sup, sub) = scopes();
+    let mut pools = ScopePools::new();
+    for (slot, name) in (1u32..).zip([b"A", b"B", b"C"]) {
+        pools.set(sup, name, ObjRef::heap(slot, 0));
+    }
+    assert!(
+        pools.only::<3>(sup).is_some(),
+        "the whole list is sup's run"
+    );
+    assert!(
+        pools.only::<2>(sup).is_none(),
+        "sup's run is longer than two"
+    );
+    assert!(
+        pools.only::<4>(sup).is_none(),
+        "sup's run is shorter than four"
+    );
+    pools.set(sub, b"X", ObjRef::heap(9, 0));
+    let found = pools
+        .only::<3>(sup)
+        .expect("sup's run, with sub's after it");
+    let names: Vec<&[u8]> = found.iter().map(|entry| &*entry.name).collect();
+    assert_eq!(names, [b"A", b"B", b"C"]);
+    assert!(
+        pools.only::<2>(sup).is_none(),
+        "sub's entry does not end sup's run early"
+    );
+    assert!(
+        pools.only::<4>(sup).is_none(),
+        "sub's entry is not sup's fourth"
+    );
+    pools.set(sup, b"D", ObjRef::heap(4, 0));
+    assert!(pools.only::<3>(sup).is_none());
+    assert!(pools.only::<4>(sup).is_some());
+    // An order record after the runs, left by a scope that dropped its last name.
+    pools.clear(sub, b"X");
+    assert!(
+        pools.only::<4>(sup).is_some(),
+        "an order record is not sup's"
+    );
+    assert!(pools.only::<5>(sup).is_none());
+}
