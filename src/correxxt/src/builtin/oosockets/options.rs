@@ -543,7 +543,34 @@ mod tos {
     }
 }
 
+/// Windows has `IP_TOS` over IPv4, read back but without effect unless the
+/// system is set up for it (`r[oosockets.options.absent]`).
+#[cfg(windows)]
+mod tos {
+    use super::{OwnedFd, Sys, einval};
+
+    fn sys(error: std::io::Error) -> Sys {
+        Sys::Os(error.raw_os_error().unwrap_or_else(einval))
+    }
+
+    pub(super) fn ip_tos(socket: &OwnedFd) -> Result<u64, Sys> {
+        Ok(u64::from(
+            socket2::SockRef::from(socket).tos_v4().map_err(sys)?,
+        ))
+    }
+
+    /// The type of service is one byte: a value past it is one the system
+    /// does not take.
+    pub(super) fn set_ip_tos(socket: &OwnedFd, value: i64) -> Result<(), Sys> {
+        let value = u8::try_from(value).map_err(|_| Sys::Os(einval()))?;
+        socket2::SockRef::from(socket)
+            .set_tos_v4(u32::from(value))
+            .map_err(sys)
+    }
+}
+
 #[cfg(not(any(
+    windows,
     target_os = "linux",
     target_os = "android",
     target_os = "macos",
