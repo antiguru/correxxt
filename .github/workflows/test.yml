@@ -788,9 +788,10 @@ jobs:
           # that ran and failed, or that was cancelled after a step began (a timeout, a newer
           # push), still fails. Only a cancelled job with no runner and no steps counts as never
           # having started.
+          # --paginate prints one result per page; --slurp gathers the pages so the count is one number.
           if [ "$MACOS_RESULT" = cancelled ]; then
-            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
-              --jq '[.jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --slurp \
+              | jq '[.[].jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
             if [ "$started" = 0 ]; then
               echo "::warning::macOS was not built: GitHub provided no macOS runner for the job."
               MACOS_RESULT=success
