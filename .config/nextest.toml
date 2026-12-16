@@ -249,6 +249,7 @@ not (
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_native_call_where_another_activity_lives_leaves_its_driver))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_pinned_wait_is_satisfied_by_an_activity_returning_from_a_native_call))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_program_with_no_external_library_never_vacates_the_baton))
+  | (binary_id(=correxxt) & test(=scheduler::tests::native::a_vacated_call_asks_its_baton_only_while_vacated))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::collect_stress_across_a_native_calls_driver_exit))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::completed_native_calls_repeat_independently_of_host_descheduling))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::simulated_pool_delivers_native_completions_at_seeded_clauses))

@@ -676,6 +676,8 @@ impl Interp {
             stack: (self.stack_base, self.stack_room),
             depth: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
+            #[cfg(debug_assertions)]
+            thread: std::thread::current().id(),
         }
     }
 
@@ -1940,14 +1942,49 @@ pub(crate) struct Vacated {
     /// The calling thread's stack base and room, for Rexx code a callback
     /// runs under the serving thread's lend.
     stack: (usize, usize),
-    /// The vacancy's depth while the stub runs.
+    /// The vacancy's depth while the stub runs, and `None` outside
+    /// [`Vacated::around`], where the calling thread holds the baton: it held
+    /// it to make this, and `around` takes it back before it returns.
     depth: std::cell::Cell<Option<usize>>,
     /// The interpreter's root pointer, derived from the calling thread's own
     /// borrow, which reaches it until this drops.
     own: crate::island::Island,
+    /// The calling thread, the only one that finds this outside
+    /// [`Vacated::around`]. Another thread reaches the activation whose host
+    /// this is through a callback on the call's context
+    /// (`r[native.threads.context.deviation.19]`), which takes the baton
+    /// before it asks, and the calling thread holds the baton outside
+    /// `around`, so that callback finds this inside it.
+    #[cfg(debug_assertions)]
+    thread: std::thread::ThreadId,
 }
 
 impl Vacated {
+    /// Whether the calling thread holds the baton without asking it: outside
+    /// [`Vacated::around`] it does, which is where a call converts its
+    /// arguments and its result, so those callbacks skip the baton's own
+    /// check.
+    fn held_outside_around(&self) -> bool {
+        let outside = self.depth.get().is_none();
+        #[cfg(debug_assertions)]
+        debug_assert!(
+            !outside || std::thread::current().id() == self.thread,
+            "a vacated call's baton reached from another thread outside `around`"
+        );
+        outside
+    }
+
+    /// Whether the calling thread holds the baton, asking the baton only
+    /// inside [`Vacated::around`].
+    fn holds(&self) -> bool {
+        if self.held_outside_around() {
+            return true;
+        }
+        #[cfg(test)]
+        VACATED_ASKS.with(|asks| asks.set(asks.get() + 1));
+        self.baton.held_here()
+    }
+
     /// Runs `call`, which touches nothing of the interpreter's but through
     /// callbacks, with the baton vacated, and takes it back: directly where
     /// it is free, else once the thread it was handed to has seen the call
@@ -1970,7 +2007,7 @@ impl Vacated {
 
 impl correxxt_api::values::Baton for Vacated {
     fn take_unless_held(&self) -> bool {
-        if self.baton.held_here() {
+        if self.holds() {
             return false;
         }
         // A thread that claimed the vacancy may find no pool thread to hand it
@@ -2000,7 +2037,7 @@ impl correxxt_api::values::Baton for Vacated {
     }
 
     fn held_here(&self) -> bool {
-        self.baton.held_here()
+        self.holds()
     }
 
     /// The host lent with a lend above the vacancy, a serving thread's for a
@@ -2194,6 +2231,19 @@ thread_local! {
     /// How many times a callback took the baton of an interpreter this
     /// thread ran.
     static CALLBACK_TAKES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times a vacated native call this thread made asked its
+    /// baton whether this thread holds it ([`Vacated::holds`]).
+    static VACATED_ASKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// [`VACATED_ASKS`]'s count.
+#[cfg(test)]
+pub(crate) fn vacated_asks() -> u64 {
+    VACATED_ASKS.with(std::cell::Cell::get)
 }
 
 /// [`CALLBACK_TAKES`]'s count.

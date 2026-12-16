@@ -3,9 +3,9 @@
 //! The conversions run in both directions: Rexx to C for an argument, and C to
 //! Rexx for a result.
 
+use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell, RefMut};
-use std::collections::HashMap;
 use std::ffi::{c_char, c_int};
 
 use correxxt_cast::CastFrom;
@@ -357,11 +357,14 @@ pub struct CStringPool {
     /// Each terminated copy with its object key, if it has one.
     entries: Vec<(Option<ObjRef>, Box<[u8]>)>,
     /// Positions of object-keyed copies in the dense reverse lookup list.
-    keyed: HashMap<ObjRef, usize>,
+    /// The maps hash with no per-process seed: a seeded map reads its seed
+    /// from a thread-local as it is made, and a pool is made for every native
+    /// call, most of which intern nothing.
+    keyed: FxHashMap<ObjRef, usize>,
     /// The bytes an extension writes a buffer string's value into, by string.
     /// A vector's elements are addressed through its own pointer, so moving
     /// the vector as this list grows does not move them.
-    writable: HashMap<ObjRef, Vec<u8>>,
+    writable: FxHashMap<ObjRef, Vec<u8>>,
 }
 
 impl CStringPool {

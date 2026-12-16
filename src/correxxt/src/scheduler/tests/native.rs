@@ -16,6 +16,8 @@ struct Counted {
     spawned: u64,
     /// The native calls it ran with the baton vacated.
     vacates: u64,
+    /// The times those calls asked the baton whether the thread holds it.
+    asks: u64,
 }
 
 impl Counted {
@@ -98,6 +100,7 @@ fn counted_watch(
                 takes: crate::dispatch::library::callback_takes(),
                 spawned: crate::scheduler::threads_spawned(),
                 vacates: crate::scheduler::vacates(),
+                asks: crate::dispatch::library::vacated_asks(),
             }
         })
         .expect("the interpreter thread")
@@ -154,6 +157,36 @@ fn a_lone_activitys_external_call_vacates_the_baton() {
     assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
     assert_eq!(run.stdout(), "5\n");
     assert_eq!((run.vacates, run.spawned), (1, 0));
+}
+
+/// A lone activity's vacated call converts its arguments and its result
+/// holding the baton, and so asks the baton nothing; a callback its stub
+/// makes while the baton is vacated (`TestGetArguments` calls back
+/// `GetArguments`) asks it.
+#[test]
+fn a_vacated_call_asks_its_baton_only_while_vacated() {
+    let quiet = counted(
+        "say TestIntArg(5)\n::requires 'orxfunction' LIBRARY\n",
+        false,
+        bounded(),
+    );
+    assert_eq!(quiet.outcome.exit_code, 0, "{}", quiet.stderr());
+    assert_eq!(quiet.stdout(), "5\n");
+    assert_eq!((quiet.vacates, quiet.asks), (1, 0));
+    let calling_back = counted(
+        "say TestGetArguments(16)[1]\n::requires 'orxfunction' LIBRARY\n",
+        false,
+        bounded(),
+    );
+    assert_eq!(
+        calling_back.outcome.exit_code,
+        0,
+        "{}",
+        calling_back.stderr()
+    );
+    assert_eq!(calling_back.stdout(), "16\n");
+    assert_eq!(calling_back.vacates, 1);
+    assert!(calling_back.asks >= 1, "{} asks", calling_back.asks);
 }
 
 /// A program that loads no external library never vacates the baton: its
