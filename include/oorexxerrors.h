@@ -14,6 +14,10 @@
 #define CORREXXT_OOREXXERRORS_H
 
 /* BEGIN GENERATED errors */
+/**
+ * Each is a number the `RaiseException` members take; one whose minor number
+ * is 0 stands for the major error. See r[native.header.error-codes].
+ */
 #define Rexx_Error_Program_unreadable_name 3001
 #define Rexx_Error_Program_unreadable_user_defined 3900
 #define Rexx_Error_Program_unreadable_notfound 3901

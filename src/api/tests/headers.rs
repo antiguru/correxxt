@@ -109,6 +109,174 @@ fn every_declared_export_is_documented() {
     assert!(missing.is_empty(), "these have no description: {missing:?}");
 }
 
+/// The first constant of each group of constants the headers document, in the order
+/// `CONSTANT_DOCS` lists them. A new group of constants is added here too.
+const CONSTANT_GROUPS: &[&str] = &[
+    "RXCOMMAND",
+    "RXENDLST",
+    "RXFNCCAL",
+    "RXEXIT_HANDLED",
+    "RXSHV_OK",
+    "RXSUBCOM_DROPPABLE",
+    "RXEXIT_DROPPABLE",
+    "RXFUNC_OK",
+    "RXMACRO_OK",
+    "RXQUEUE_FIFO",
+    "RXAPI_OK",
+    "RXARI_OK",
+    "RXAUTOBUFLEN",
+    "MAX_QUEUE_NAME_LENGTH",
+    "RX_CB_OK",
+    "INSTANCE_INTERFACE_VERSION_4_0_0",
+    "REXX_INTERPRETER_4_0_0",
+    "REXX_LANGUAGE_6_03",
+    "REXX_OPTIONAL_ARGUMENT",
+    "INITIAL_ADDRESS_ENVIRONMENT",
+    "DIRECT_COMMAND_ENVIRONMENT",
+    "REXX_ARGUMENT_TERMINATOR",
+];
+
+/// Each group of constants has its documentation, right before the `#define` of its first
+/// constant in a header (#1131).
+#[test]
+fn every_constant_group_doc_is_written() {
+    use correxxt_api::header::CONSTANT_DOCS;
+    let documented: Vec<&str> = CONSTANT_DOCS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(documented, CONSTANT_GROUPS);
+    let mut text = String::new();
+    let mut dirs = vec![include_dir()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "h") {
+                text.push_str(&std::fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+    let missing: Vec<&str> = CONSTANT_DOCS
+        .iter()
+        .filter(|(name, docs)| {
+            let last = docs.last().map_or("", |line| line.trim());
+            !text.contains(&format!(" * {last}\n */\n#define {name} "))
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "these groups have no documentation before them: {missing:?}"
+    );
+}
+
+/// The classic constants mark each of their groups with a comment in `constants.rs`, and each
+/// marked group's first constant is the one its documentation names, so a group that moves
+/// keeps its documentation at its start.
+#[test]
+fn every_marked_group_of_classic_constants_is_documented() {
+    let source = include_str!("../src/constants.rs");
+    let mut heads = Vec::new();
+    for list in ["CLASSIC_CONSTANTS", "CLASSIC_LIMITS"] {
+        let start = source
+            .find(&format!("pub const {list}: &[CConstant] = &["))
+            .unwrap_or_else(|| panic!("no {list}"));
+        let body = &source[start..start + source[start..].find("\n];").unwrap()];
+        let mut marked = false;
+        for line in body.lines().skip(1) {
+            let line = line.trim();
+            if line.starts_with("//") {
+                marked = true;
+            } else if marked && let Some(name) = line.split('"').nth(1) {
+                heads.push(name);
+                marked = false;
+            }
+        }
+    }
+    let classic: Vec<&str> = CONSTANT_GROUPS
+        .iter()
+        .copied()
+        .take_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
+        .collect();
+    assert_eq!(heads, classic);
+}
+
+/// **Each documented group of the other constants starts at its head**: the first
+/// constant of the group's kind, in the order the header writes them, is the one its
+/// documentation is filed under, so the documentation opens the group rather than
+/// landing inside it. The interface versions, interpreter versions and language
+/// levels share one list, which is why each group's kind is told by its names.
+#[test]
+fn every_other_group_of_constants_starts_at_its_head() {
+    use correxxt_api::constants::{
+        API_VERSIONS, ENTRY_CONSTANTS, ENVIRONMENT_KINDS, OPTION_NAMES, value_codes,
+    };
+    let versions: Vec<&str> = API_VERSIONS.iter().map(|c| c.name.as_ref()).collect();
+    let first = |kind: &dyn Fn(&str) -> bool| -> &str {
+        let at = versions
+            .iter()
+            .position(|name| kind(name))
+            .expect("an empty group");
+        let run = versions[at..].iter().take_while(|name| kind(name)).count();
+        assert_eq!(
+            versions.iter().filter(|name| kind(name)).count(),
+            run,
+            "the group of {} is split",
+            versions[at]
+        );
+        versions[at]
+    };
+    let codes = value_codes();
+    let heads = [
+        first(&|name| name.contains("_INTERFACE_VERSION")),
+        first(&|name| {
+            name.starts_with("REXX_INTERPRETER_") || name.ends_with("INTERPRETER_VERSION")
+        }),
+        first(&|name| name.starts_with("REXX_LANGUAGE_") || name.ends_with("LANGUAGE_LEVEL")),
+        codes[0].name.as_ref(),
+        OPTION_NAMES[0].0,
+        ENVIRONMENT_KINDS[0].name.as_ref(),
+        ENTRY_CONSTANTS[0].name.as_ref(),
+    ];
+    let others: Vec<&str> = CONSTANT_GROUPS
+        .iter()
+        .copied()
+        .skip_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
+        .collect();
+    assert_eq!(heads.as_slice(), others.as_slice());
+    assert_eq!(
+        versions.len(),
+        versions
+            .iter()
+            .filter(|name| name.contains("_INTERFACE_VERSION")
+                || name.starts_with("REXX_INTERPRETER_")
+                || name.ends_with("INTERPRETER_VERSION")
+                || name.starts_with("REXX_LANGUAGE_")
+                || name.ends_with("LANGUAGE_LEVEL"))
+            .count(),
+        "a version constant belongs to none of the three groups"
+    );
+}
+
+/// The error codes of `oorexxerrors.h` come after their documentation.
+#[test]
+fn the_error_codes_are_documented() {
+    let sections = sections(&[]);
+    let errors = sections
+        .iter()
+        .find(|section| section.file == "oorexxerrors.h")
+        .expect("no error-code section");
+    let before: Vec<&str> = errors
+        .text
+        .lines()
+        .take_while(|line| !line.starts_with("#define"))
+        .collect();
+    assert!(
+        before.first().is_some_and(|line| line.starts_with("/**"))
+            && before.last().is_some_and(|line| *line == " */"),
+        "the error codes have no documentation before them: {before:?}"
+    );
+}
+
 /// Each platform's queue-time type is set in its prototypes and typedefs only, so the
 /// platform headers describe the platform exports in the same words.
 #[test]

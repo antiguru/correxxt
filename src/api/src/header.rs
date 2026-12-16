@@ -592,10 +592,191 @@ fn handler_typedefs(list: &[(&str, CMember)]) -> String {
     out
 }
 
-/// A `#define` of each constant of `list`.
+/// The documentation the header writes before a group of constants, by the
+/// name of the group's first constant.
+pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
+    (
+        "RXCOMMAND",
+        &[
+            " How `RexxStart` runs the program it is given: as a command, a subroutine, a",
+            " function, a method or a script. See r[native.header.classic-start].",
+        ],
+    ),
+    (
+        "RXENDLST",
+        &[
+            " The exit codes of a `RXSYSEXIT` list or a `RexxContextExit` list, each of",
+            " which ends at an entry of `RXENDLST`. `RXNOOFEXITS` is one more than the",
+            " highest exit code.",
+        ],
+    ),
+    (
+        "RXFNCCAL",
+        &[
+            " The subfunction codes an exit handler receives with its exit code, which say",
+            " what the interpreter asks of it.",
+        ],
+    ),
+    (
+        "RXEXIT_HANDLED",
+        &[
+            " What an exit handler answers: it handled the request, it leaves the request",
+            " to the interpreter, or it reports an error in handling it.",
+            " See r[native.header.classic-handlers].",
+        ],
+    ),
+    (
+        "RXSHV_OK",
+        &[
+            " The function codes a `SHVBLOCK` gives `RexxVariablePool` in `shvcode`, and the",
+            " bits the pool sets in each block's `shvret`. The pool answers every block's",
+            " `shvret` OR'ed together, or `RXSHV_NOAVL` where the calling thread runs no",
+            " external function, subcommand handler or exit. Some function codes and return",
+            " codes share a value.",
+        ],
+    ),
+    (
+        "RXSUBCOM_DROPPABLE",
+        &[
+            " The flags and return codes of the subcommand registration, drop and query",
+            " calls, and `RXSUBCOM_ISREG`, which a query writes to its flag word.",
+            " `RXSUBCOM_ERROR` and `RXSUBCOM_FAILURE` are the bits a subcommand handler sets",
+            " in its flags to report an error or a failure. See",
+            " r[native.header.classic-handlers].",
+        ],
+    ),
+    (
+        "RXEXIT_DROPPABLE",
+        &[
+            " The flags and return codes of the exit registration, drop and query calls, and",
+            " `RXEXIT_ISREG`, which a query writes to its flag word. Nothing reads",
+            " `RXEXIT_ERROR` or `RXEXIT_FAILURE`: an `RXCMD` exit reports an error or a",
+            " failure through `rxfcerr` and `rxfcfail`. See r[native.header.exit-flags].",
+        ],
+    ),
+    (
+        "RXFUNC_OK",
+        &[
+            " The kinds and return codes of the external function registration, drop and",
+            " query calls. See r[native.header.classic-functions].",
+        ],
+    ),
+    (
+        "RXMACRO_OK",
+        &[
+            " The search positions and return codes of the macrospace calls.",
+            " See r[native.header.classic-macros].",
+        ],
+    ),
+    (
+        "RXQUEUE_FIFO",
+        &[
+            " The flags and return codes of the queue calls.",
+            " See r[native.header.classic-queues].",
+        ],
+    ),
+    (
+        "RXAPI_OK",
+        &[
+            " The return codes of a call that uses the API service.",
+            " See r[native.header.classic-service].",
+        ],
+    ),
+    (
+        "RXARI_OK",
+        &[
+            " The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`, which",
+            " answer `RXARI_OK` or `RXARI_NOT_FOUND`; none of them answers",
+            " `RXARI_PROCESSING_ERROR`.",
+        ],
+    ),
+    (
+        "RXAUTOBUFLEN",
+        &[
+            " The size in bytes of the result buffer handed to an external function and to a",
+            " subcommand handler, and of the `retc` buffer of the function and command",
+            " exits. See r[native.header.classic-start].",
+        ],
+    ),
+    (
+        "MAX_QUEUE_NAME_LENGTH",
+        &[" The longest queue name, in bytes. See r[native.header.classic-queues]."],
+    ),
+    (
+        "RX_CB_OK",
+        &[" The return codes of `RexxCallBack`, which never answers `RX_CB_TOOMANYP`."],
+    ),
+    (
+        "INSTANCE_INTERFACE_VERSION_4_0_0",
+        &[
+            " The versions of each interface table. The name with no suffix, such as",
+            " `INSTANCE_INTERFACE_VERSION`, is the version of the table this interpreter",
+            " provides; a suffixed name is the version the table had in the interpreter",
+            " version the suffix names. See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_INTERPRETER_4_0_0",
+        &[
+            " Interpreter versions, in the form `InterpreterVersion` answers: `0x00xxyyzz`",
+            " for version xx.yy.zz, each part a byte. `REXX_CURRENT_INTERPRETER_VERSION` is",
+            " this interpreter's. See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_LANGUAGE_6_03",
+        &[
+            " Language levels, in the form `LanguageLevel` answers: `0x0000xxyy` for level",
+            " xx.yy, each part a byte. `REXX_CURRENT_LANGUAGE_LEVEL` is this interpreter's.",
+            " See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_OPTIONAL_ARGUMENT",
+        &[
+            " The value codes that name the type of a declaration's parameter or result, and",
+            " the type of a `ValueDescriptor`'s value in its `type`.",
+            " `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each",
+            " `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit",
+            " set. The five names with `__` before the type, such as `REXX_VALUE___int32_t`,",
+            " are second names of the codes without it, such as `REXX_VALUE_int32_t`. See",
+            " r[native.header.value-codes].",
+        ],
+    ),
+    (
+        "INITIAL_ADDRESS_ENVIRONMENT",
+        &[" The option names of the option list `RexxCreateInterpreter` takes."],
+    ),
+    (
+        "DIRECT_COMMAND_ENVIRONMENT",
+        &[
+            " The kinds of command handler `AddCommandEnvironment` and",
+            " `StackCommandEnvironment` take: one that only gets the command, or one that",
+            " can also read and write the command's redirected input and output.",
+        ],
+    ),
+    (
+        "REXX_ARGUMENT_TERMINATOR",
+        &[
+            " The constants of a package's entry tables and of an argument descriptor.",
+            " See r[native.header.entry-constants].",
+        ],
+    ),
+];
+
+/// The documentation of the group of constants that `name` begins, if it
+/// begins one, written before it.
+fn group_doc(out: &mut String, name: &str) {
+    if let Some((_, docs)) = CONSTANT_DOCS.iter().find(|(first, _)| *first == name) {
+        c_doc(out, docs);
+    }
+}
+
+/// A `#define` of each constant of `list`, each group after its documentation.
 fn constants(list: &[CConstant]) -> String {
     let mut out = String::new();
     for constant in list {
+        group_doc(&mut out, &constant.name);
         writeln!(out, "#define {} {}", constant.name, constant.text()).unwrap();
     }
     out
@@ -609,6 +790,7 @@ fn api_constants() -> String {
     out.push_str(&constants(&value_codes()));
     out.push('\n');
     for (name, text) in OPTION_NAMES {
+        group_doc(&mut out, name);
         writeln!(out, "#define {name} \"{text}\"").unwrap();
     }
     out.push_str(&constants(ENVIRONMENT_KINDS));
@@ -710,6 +892,13 @@ fn exports(declared: Declared, queue_time: &str) -> String {
 /// `Rexx_<symbol>` for every row of `errors` that has a code.
 fn error_codes(errors: &[ErrorRow<'_>]) -> String {
     let mut out = String::new();
+    c_doc(
+        &mut out,
+        &[
+            " Each is a number the `RaiseException` members take; one whose minor number",
+            " is 0 stands for the major error. See r[native.header.error-codes].",
+        ],
+    );
     for row in errors.iter().filter(|row| has_error_code(row.major)) {
         writeln!(
             out,
