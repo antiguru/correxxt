@@ -407,46 +407,291 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
 /* END GENERATED constants */
 
 /* BEGIN GENERATED exports */
+/**
+ * Runs a program in an interpreter of its own: the argument count and array, the program
+ * name, an in-store source and image pair or `NULL`, the initial command environment,
+ * the call type such as `RXCOMMAND`, the exits up to `RXENDLST`, the return code and the
+ * result. Answers 0, or the negated major number of the error that ended it. A result
+ * that does not fit its buffer with a NUL comes in a block `RexxFreeMemory` releases.
+ */
 int REXXENTRY RexxStart(size_t, CONSTRXSTRING *, CSTRING, RXSTRING *, CSTRING, int, RXSYSEXIT *, short *, RXSTRING *);
+/**
+ * Does nothing and returns at once, without waiting for any program. It is kept so that
+ * programs that call it still link.
+ */
 void REXXENTRY RexxWaitForTermination(void);
+/**
+ * Answers 1 at every call and does nothing else. It is kept so that programs that call
+ * it still link.
+ */
 RexxReturnCode REXXENTRY RexxDidRexxTerminate(void);
+/**
+ * Does nothing and answers 1. The API service ends by itself once no process is
+ * connected to it and it holds no named queue, registration or macro.
+ */
 RexxReturnCode REXXENTRY RexxShutDownAPI(void);
+/**
+ * Translates the program file named first and, where the output file name is not `NULL`,
+ * writes its image to that file. The exit list is not used: a translation runs no exit.
+ * Answers 0, or the negated major number of the error, which is reported on standard
+ * error.
+ */
 RexxReturnCode REXXENTRY RexxTranslateProgram(CSTRING, CSTRING, RXSYSEXIT *);
+/**
+ * Translates the source string under the program name given and stores its image in the
+ * result `RXSTRING`, in a block `RexxFreeMemory` releases. Answers 0, or the negated
+ * major number of the error, which is reported nowhere, leaving the result untouched.
+ */
 RexxReturnCode REXXENTRY RexxTranslateInstoreProgram(CSTRING, CONSTRXSTRING *, RXSTRING *);
+/**
+ * Answers the version banner that `rexx -v` prints, without its line end, as a
+ * NUL-terminated string in a block `RexxFreeMemory` releases, or `NULL` where none can
+ * be allocated.
+ */
 char *REXXENTRY RexxGetVersionInformation(void);
+/**
+ * Registers a subcommand handler with the API service: the environment name, the
+ * library, the procedure in it, a 16-byte user area or `NULL`, and `RXSUBCOM_NONDROP`
+ * where only the registering process may drop it. Answers `RXSUBCOM_OK`, `RXSUBCOM_DUP`
+ * where the name is already registered for that library, and `RXSUBCOM_NOTINIT` where
+ * the service is unreachable.
+ */
 RexxReturnCode REXXENTRY RexxRegisterSubcomDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
+/**
+ * Registers a subcommand handler by its entry point, for this process only: the
+ * environment name, the handler and a 16-byte user area or `NULL`. Answers
+ * `RXSUBCOM_OK`, `RXSUBCOM_BADENTRY` where the handler is `NULL`, and `RXSUBCOM_DUP`
+ * where this process already registered one under the name, in any case, which stays.
+ */
 RexxReturnCode REXXENTRY RexxRegisterSubcomExe(CSTRING, REXXPFN, CSTRING);
+/**
+ * Answers `RXSUBCOM_OK` where a subcommand handler is registered under the name for the
+ * library given, setting the flag word to `RXSUBCOM_ISREG` and copying the 16-byte user
+ * area where not `NULL`; `RXSUBCOM_NOTREG` where none is, the flag word then 0;
+ * `RXSUBCOM_NOTINIT` where the service is unreachable. A `NULL` or empty library matches
+ * any, and `NULL` looks at this process's handlers by address first.
+ */
 RexxReturnCode REXXENTRY RexxQuerySubcom(CSTRING, CSTRING, unsigned short *, char *);
+/**
+ * Drops a subcommand handler's registration by name and library. A `NULL` or empty
+ * library matches any, and `NULL` drops this process's handler by address first. Answers
+ * `RXSUBCOM_OK`, `RXSUBCOM_NOTREG` where none is found, `RXSUBCOM_NOCANDROP` where
+ * another process registered it as `RXSUBCOM_NONDROP`, and `RXSUBCOM_DUP` where a
+ * library is named and the registration stays, having been made more than once.
+ */
 RexxReturnCode REXXENTRY RexxDeregisterSubcom(CSTRING, CSTRING);
+/**
+ * Serves each request of a chain of `SHVBLOCK`s against the variables of the program
+ * whose external function, subcommand handler or exit the calling thread runs, setting
+ * each block's return code, `RXSHV_BADF` for an unknown function code. Answers the
+ * blocks' codes OR'ed together, or `RXSHV_NOAVL` where the thread runs no such call.
+ */
 RexxReturnCode REXXENTRY RexxVariablePool(SHVBLOCK *);
+/**
+ * Calls a label of the program whose external function the calling thread runs, as an
+ * internal function with the argument count and strings, storing the result and its
+ * leading integer as a `short`. Answers `RX_CB_OK`, `RX_CB_BADN` for a missing label,
+ * `RX_CB_BADP` for a `NULL` label and `RX_CB_NOTSTARTED` where no such function runs. A
+ * condition or `EXIT` there ends the external function too: the call does not return.
+ */
 RexxReturnCode REXXENTRY RexxCallBack(CSTRING, size_t, CONSTRXSTRING *, short *, RXSTRING *);
+/**
+ * Registers an external function with the API service: the function name, the library
+ * and the procedure in it, looked up when the function is called. Only the registering
+ * process may drop it. Answers `RXFUNC_OK`, `RXFUNC_DEFINED` where the name is already
+ * registered for that library, and `RXFUNC_NOTINIT` where the service is unreachable.
+ * See r[native.loading.classic-package].
+ */
 RexxReturnCode REXXENTRY RexxRegisterFunctionDll(CSTRING, CSTRING, CSTRING);
+/**
+ * Registers an external function by its entry point, for this process only, under the
+ * name given; a call finds it before any registration of the name with a library.
+ * Answers `RXFUNC_OK`, `RXFUNC_DEFINED` where this process already registered one under
+ * the name, in any case, which stays, and 1001 (`RXSUBCOM_BADENTRY`) where the entry
+ * point is `NULL`.
+ */
 RexxReturnCode REXXENTRY RexxRegisterFunctionExe(CSTRING, REXXPFN);
+/**
+ * Drops an external function's registration by name, in any case: this process's
+ * function by address first, else one registered with a library. Answers `RXFUNC_OK`,
+ * `RXFUNC_NOTREG` where none is found, 40 (`RXSUBCOM_NOCANDROP`) where another process
+ * registered it, and `RXFUNC_NOTINIT` where the API service is needed and unreachable.
+ */
 RexxReturnCode REXXENTRY RexxDeregisterFunction(CSTRING);
+/**
+ * Answers `RXFUNC_OK` where an external function is registered under the name, in any
+ * case, by address in this process or with a library, `RXFUNC_NOTREG` where none is, and
+ * `RXFUNC_NOTINIT` where the API service is needed and unreachable.
+ */
 RexxReturnCode REXXENTRY RexxQueryFunction(CSTRING);
+/**
+ * Registers an exit handler with the API service, for a `RexxStart` exit list to name:
+ * the handler name, the library, the procedure in it, a 16-byte user area or `NULL`, and
+ * `RXEXIT_NONDROP` where only the registering process may drop it. Answers `RXEXIT_OK`,
+ * `RXEXIT_DUP` where the name is already registered for that library, and
+ * `RXEXIT_NOTINIT` where the service is unreachable.
+ */
 RexxReturnCode REXXENTRY RexxRegisterExitDll(CSTRING, CSTRING, CSTRING, CSTRING, size_t);
+/**
+ * Registers an exit handler by its entry point, for this process only: the handler name,
+ * the handler and a 16-byte user area or `NULL`. Answers `RXEXIT_OK`, `RXEXIT_BADENTRY`
+ * where the handler is `NULL`, and `RXEXIT_DUP` where this process already registered
+ * one under the name, in any case, which stays.
+ */
 RexxReturnCode REXXENTRY RexxRegisterExitExe(CSTRING, REXXPFN, CSTRING);
+/**
+ * Drops an exit handler's registration by name and library. A `NULL` or empty library
+ * matches any, and `NULL` drops this process's handler by address first. Answers
+ * `RXEXIT_OK`, `RXEXIT_NOTREG` where none is found, `RXEXIT_NOCANDROP` where another
+ * process registered it as `RXEXIT_NONDROP`, and `RXEXIT_DUP` where a library is named
+ * and the registration stays, having been made more than once.
+ */
 RexxReturnCode REXXENTRY RexxDeregisterExit(CSTRING, CSTRING);
+/**
+ * Answers `RXEXIT_OK` where an exit handler is registered under the name for the library
+ * given, setting the flag word to `RXEXIT_ISREG` and copying the 16-byte user area where
+ * not `NULL`; `RXEXIT_NOTREG` where none is, the flag word then 0; `RXEXIT_NOTINIT`
+ * where the service is unreachable. A `NULL` or empty library matches any, and `NULL`
+ * looks at this process's handlers by address first.
+ */
 RexxReturnCode REXXENTRY RexxQueryExit(CSTRING, CSTRING, unsigned short *, char *);
+/**
+ * Asks the program that a `RexxStart` call on the thread runs to halt: every activity of
+ * its interpreter takes the HALT condition at its next clause. A thread inside a native
+ * call of an interpreter is reached the same way. The process id is ignored. Answers
+ * `RXARI_OK`, or `RXARI_NOT_FOUND` where nothing on the thread can be halted.
+ * See r[native.threads.halt].
+ */
 RexxReturnCode REXXENTRY RexxSetHalt(process_id_t, thread_id_t);
+/**
+ * Turns on the external trace of the program that a `RexxStart` call on the thread runs:
+ * from its next clause the code it is running traces as under `TRACE ?R`. The process id
+ * is ignored. Answers `RXARI_OK`, or `RXARI_NOT_FOUND` where no such call runs on the
+ * thread.
+ */
 RexxReturnCode REXXENTRY RexxSetTrace(process_id_t, thread_id_t);
+/**
+ * Turns off the external trace of the program that a `RexxStart` call on the thread
+ * runs: from its next clause the code it is running runs untraced, as under `TRACE O`.
+ * The process id is ignored. Answers `RXARI_OK`, or `RXARI_NOT_FOUND` where no such call
+ * runs on the thread.
+ */
 RexxReturnCode REXXENTRY RexxResetTrace(process_id_t, thread_id_t);
+/**
+ * Translates the program in the file and stores it in the macrospace under the name with
+ * the search position, replacing a macro of that name in any case. Answers `RXMACRO_OK`,
+ * `RXMACRO_SOURCE_NOT_FOUND` where the file cannot be read or translated, and
+ * `RXMACRO_INVALID_POSITION` for any position but `RXMACRO_SEARCH_BEFORE` or
+ * `RXMACRO_SEARCH_AFTER`. See r[native.header.deviation.185].
+ */
 RexxReturnCode REXXENTRY RexxAddMacro(CSTRING, CSTRING, size_t);
+/**
+ * Removes the macro of the name, in any case, from the macrospace. Answers `RXMACRO_OK`,
+ * or `RXMACRO_NOT_FOUND` where the macrospace holds no macro of that name.
+ */
 RexxReturnCode REXXENTRY RexxDropMacro(CSTRING);
+/**
+ * Writes to the file, in this interpreter's own format, the macros that the first count
+ * entries of the name list name, or every macro where the list is `NULL`. Answers
+ * `RXMACRO_OK`, `RXMACRO_NOT_FOUND` where a listed macro is absent, and
+ * `RXMACRO_FILE_ERROR` where the file cannot be written or, with no list, the macrospace
+ * is empty.
+ */
 RexxReturnCode REXXENTRY RexxSaveMacroSpace(size_t, CSTRING *, CSTRING);
+/**
+ * Adds to the macrospace the macros the file holds, replacing those of the same name:
+ * those that the first count entries of the name list name, or every one where the list
+ * is `NULL`. Answers `RXMACRO_OK`, `RXMACRO_FILE_ERROR` where the file cannot be read or
+ * is cut short, and `RXMACRO_SIGNATURE_ERROR` where it lacks the layout that
+ * `RexxSaveMacroSpace` writes. See r[native.header.deviation.185].
+ */
 RexxReturnCode REXXENTRY RexxLoadMacroSpace(size_t, CSTRING *, CSTRING);
+/**
+ * Looks up the macro of the name, in any case. Answers `RXMACRO_OK` and writes its
+ * search position, `RXMACRO_SEARCH_BEFORE` or `RXMACRO_SEARCH_AFTER`, through the
+ * position pointer, or answers `RXMACRO_NOT_FOUND` and writes 0 where the macrospace
+ * holds none. See r[native.header.deviation.185].
+ */
 RexxReturnCode REXXENTRY RexxQueryMacro(CSTRING, unsigned short *);
+/**
+ * Sets the search position of the macro of the name to `RXMACRO_SEARCH_BEFORE` or
+ * `RXMACRO_SEARCH_AFTER`. Answers `RXMACRO_OK`, `RXMACRO_NOT_FOUND` where there is no
+ * such macro, and `RXMACRO_INVALID_POSITION` for any other position, changing nothing
+ * whether or not the macro exists. See r[native.header.deviation.185].
+ */
 RexxReturnCode REXXENTRY RexxReorderMacro(CSTRING, size_t);
+/**
+ * Removes every macro from the macrospace, which all processes of the user share.
+ * Answers `RXMACRO_OK`.
+ */
 RexxReturnCode REXXENTRY RexxClearMacroSpace(void);
+/**
+ * Creates a queue under the requested name, or a generated one where that is `NULL` or
+ * in use, and writes its name into the buffer of the given size and through the flag 1
+ * where the requested name was in use, else 0. Answers `RXQUEUE_OK`, `RXQUEUE_BADQNAME`
+ * for an invalid name or `SESSION`, and `RXQUEUE_STORAGE` where the requested name does
+ * not fit the buffer or a generated one was cut to fit.
+ */
 RexxReturnCode REXXENTRY RexxCreateQueue(char *, size_t, CSTRING, size_t *);
+/**
+ * Opens the queue of the name, creating it where it does not exist, and writes through
+ * the flag 1 where it existed already and 0 where it was created. `SESSION`, in any
+ * case, names the session queue. Answers `RXQUEUE_OK`, or `RXQUEUE_BADQNAME` for an
+ * invalid name.
+ */
 RexxReturnCode REXXENTRY RexxOpenQueue(CSTRING, size_t *);
+/**
+ * Answers `RXQUEUE_OK` where a queue of the name, in any case, exists, `RXQUEUE_NOTREG`
+ * where none does, and `RXQUEUE_BADQNAME` for an invalid name. `SESSION` names the
+ * session queue, for which it answers `RXQUEUE_OK`.
+ */
 RexxReturnCode REXXENTRY RexxQueueExists(CSTRING);
+/**
+ * Deletes the queue of the name with the lines it holds. Answers `RXQUEUE_OK`,
+ * `RXQUEUE_NOTREG` where there is no such queue, `RXQUEUE_ACCESS` where a pull waits on
+ * it, and `RXQUEUE_BADQNAME` for an invalid name or `SESSION`.
+ */
 RexxReturnCode REXXENTRY RexxDeleteQueue(CSTRING);
+/**
+ * Writes through the count pointer the number of lines the queue of the name holds,
+ * where `NULL` or `SESSION` names the session queue. Answers `RXQUEUE_OK`,
+ * `RXQUEUE_NOTREG` with a count of 0 where there is no such queue, and
+ * `RXQUEUE_BADQNAME` for an invalid name.
+ */
 RexxReturnCode REXXENTRY RexxQueryQueue(CSTRING, size_t *);
+/**
+ * Adds the bytes the `CONSTRXSTRING` holds as a line of the queue of the name, at its
+ * back for `RXQUEUE_FIFO` and at its front for `RXQUEUE_LIFO`. `NULL` or `SESSION` names
+ * the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_PRIORITY` for any other flag,
+ * `RXQUEUE_NOTREG` where there is no such queue, and `RXQUEUE_BADQNAME` for an invalid
+ * name.
+ */
 RexxReturnCode REXXENTRY RexxAddQueue(CSTRING, CONSTRXSTRING *, size_t);
+/**
+ * Takes the first line of the queue of the name (`NULL` or `SESSION`: the session queue)
+ * into the `RXSTRING`'s buffer where it is shorter than that, else into a new block for
+ * `RexxFreeMemory`, and writes the local time it was added, months from 0 and years from
+ * 1900. An empty queue makes it wait under `RXQUEUE_WAIT` and answer `RXQUEUE_EMPTY`
+ * under `RXQUEUE_NOWAIT`; any other flag answers `RXQUEUE_BADWAITFLAG`.
+ */
 RexxReturnCode REXXENTRY RexxPullFromQueue(CSTRING, RXSTRING *, RexxQueueTime *, size_t);
+/**
+ * Removes every line from the queue of the name, which stays in place; `NULL` or
+ * `SESSION` names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` where there
+ * is no such queue, and `RXQUEUE_BADQNAME` for an invalid name.
+ */
 RexxReturnCode REXXENTRY RexxClearQueue(CSTRING);
+/**
+ * Allocates a block of the given number of bytes with the C library's `malloc`, so that
+ * `RexxFreeMemory` or `free` releases it. Answers `NULL` where the block cannot be
+ * allocated.
+ */
 void *REXXENTRY RexxAllocateMemory(size_t);
+/**
+ * Releases a block that `RexxAllocateMemory` answered, or that the API allocated for the
+ * caller, such as a pulled queue line too long for the caller's buffer. A `NULL` block
+ * is allowed. Answers 0.
+ */
 RexxReturnCode REXXENTRY RexxFreeMemory(void *);
 
 typedef int (REXXENTRY *PFNREXXSTART)(size_t, CONSTRXSTRING *, CSTRING, RXSTRING *, CSTRING, int, RXSYSEXIT *, short *, RXSTRING *);

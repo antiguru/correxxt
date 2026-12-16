@@ -661,13 +661,14 @@ pub fn prototype(export: &Export) -> String {
     .replace("RexxLegacyQueueTime", legacy_queue_time())
 }
 
-/// The exports declared where `declared` says: each prototype, then the
-/// typedef of a pointer to each and the upper-case alias of each, where they
-/// have one.
+/// The exports declared where `declared` says: each prototype after its
+/// documentation, then the typedef of a pointer to each and the upper-case
+/// alias of each, where they have one.
 fn exports(declared: Declared) -> String {
     let mine: Vec<&Export> = EXPORTS.iter().filter(|e| e.declared == declared).collect();
     let mut out = String::new();
     for export in &mine {
+        c_doc(&mut out, export.docs);
         writeln!(out, "{}", prototype(export)).unwrap();
     }
     if matches!(declared, Declared::In("rexx.h") | Declared::Platform) {

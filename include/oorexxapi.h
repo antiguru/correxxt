@@ -6060,6 +6060,13 @@ typedef CSTRING NAME;
 #define argumentOmitted(i) (!argumentExists(i))
 
 /* BEGIN GENERATED exports */
+/**
+ * Creates an interpreter instance and attaches the calling thread to it, writing the
+ * instance and the thread's context through the first two pointers where they are not
+ * `NULL`. The option list, which may be `NULL`, ends at an entry whose name is `NULL`,
+ * and an entry of an unknown name ends it too. Answers 1 on success and 0 where the
+ * interpreter did not start.
+ */
 RexxReturnCode REXXENTRY RexxCreateInterpreter(RexxInstance **, RexxThreadContext **, RexxOption *);
 /* END GENERATED exports */
 

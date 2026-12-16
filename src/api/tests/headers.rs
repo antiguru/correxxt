@@ -95,3 +95,16 @@ fn every_interface_member_is_documented() {
         "these have no description: {missing:#?}"
     );
 }
+
+/// Every export a header declares carries a description into it (#1131).
+#[test]
+fn every_declared_export_is_documented() {
+    use correxxt_api::exports::{Declared, EXPORTS};
+    let missing: Vec<&str> = EXPORTS
+        .iter()
+        .filter(|export| export.declared != Declared::Nowhere)
+        .filter(|export| export.docs.iter().all(|line| line.trim().is_empty()))
+        .map(|export| export.name)
+        .collect();
+    assert!(missing.is_empty(), "these have no description: {missing:?}");
+}

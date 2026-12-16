@@ -19,6 +19,11 @@ extern "C" {
 #endif
 
 /* BEGIN GENERATED platform-exports */
+/**
+ * Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it
+ * was added in this platform's date and time type: on Unix a `REXXDATETIME` whose
+ * `valid` is 1 and whose `hundredths` and `microseconds` are 0.
+ */
 RexxReturnCode REXXENTRY RexxPullQueue(CSTRING, RXSTRING *, REXXDATETIME *, size_t);
 
 typedef RexxReturnCode (REXXENTRY *PFNREXXPULLQUEUE)(CSTRING, RXSTRING *, REXXDATETIME *, size_t);
