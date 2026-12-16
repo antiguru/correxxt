@@ -239,7 +239,7 @@ From the repository root, under the memory cap:
   `*** SKIPPED` and return when `REXX_CORPUS_GATE` is unset, and stay in the profile, as the comment
   above its filter in `.config/nextest.toml` says. A new test that reads the submodule or runs the
   oracle is added to the filter with its tier and reason. The `build` CI job checks every name in
-  the filter against the test archive (`scripts/check_standalone_filter.py`), so a renamed test
+  the filter against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test
   cannot leave the filter unnoticed. The `build`, `shard`, `doctest`, `clippy` and `jit` CI jobs run
   on a checkout with no submodule, no `third_party/` directory and no `build` link, each asserting
   that before it starts, and `build`, `doctest`, `clippy`, `jit` and `msrv-standalone` keep a cargo
