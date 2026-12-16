@@ -257,7 +257,17 @@ fn every_marked_group_of_classic_constants_is_documented() {
 /// The error codes of `oorexxerrors.h` come after their documentation.
 #[test]
 fn the_error_codes_are_documented() {
-    let sections = sections(&[]);
+    let table = error_table();
+    let rows: Vec<ErrorRow<'_>> = table
+        .rows
+        .iter()
+        .map(|row| ErrorRow {
+            major: row.major,
+            sub: row.sub,
+            symbol: &row.symbol,
+        })
+        .collect();
+    let sections = sections(&rows);
     let errors = sections
         .iter()
         .find(|section| section.file == "oorexxerrors.h")
