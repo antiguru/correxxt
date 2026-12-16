@@ -37,14 +37,16 @@ use crate::{Failure, Interp, Loud};
 #[derive(Debug)]
 pub(crate) enum Listening {
     Tcp,
-    /// A Unix domain socket's path, and the file the server made there, by
-    /// its device and inode, which `close` removes while it is still there.
+    /// A Unix domain socket's path as given, the file it names, and the file
+    /// the server made there, by its device and inode, which `close` removes
+    /// while it is still there.
     #[cfg_attr(
         not(unix),
         expect(dead_code, reason = "Unix domain sockets are Unix's")
     )]
     Unix {
         path: Vec<u8>,
+        file: Vec<u8>,
         made: (u64, u64),
     },
 }
@@ -148,8 +150,8 @@ impl Server {
         }
         self.accepts.close();
         #[cfg(unix)]
-        if let Listening::Unix { path, made } = &self.listening {
-            remove_if_ours(path, *made);
+        if let Listening::Unix { file, made, .. } = &self.listening {
+            remove_if_ours(file, *made);
         }
     }
 }
@@ -161,8 +163,8 @@ impl Drop for Server {
     fn drop(&mut self) {
         if !self.sockets.is_empty() {
             #[cfg(unix)]
-            if let Listening::Unix { path, made } = &self.listening {
-                remove_if_ours(path, *made);
+            if let Listening::Unix { file, made, .. } = &self.listening {
+                remove_if_ours(file, *made);
             }
         }
     }
@@ -933,14 +935,15 @@ pub(crate) fn unix_init(
         port: None,
     };
     let fail = |errno: i32| error::raise(Layer::Socket, &connect::unix_error(errno), subject);
-    let address = connect::unix_address(&path).map_err(fail)?;
-    match file_id(&path) {
+    let file = connect::unix_file(interp, &path).map_err(fail)?;
+    let address = connect::unix_address(&file).map_err(fail)?;
+    match file_id(&file) {
         Some((_, false)) => return Err(fail(rustix::io::Errno::EXIST.raw_os_error())),
         Some((_, true)) if !replace => {
             return Err(fail(rustix::io::Errno::ADDRINUSE.raw_os_error()));
         }
         Some((_, true)) => {
-            let os_path = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(&path);
+            let os_path = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(&file);
             let _ = std::fs::remove_file(os_path);
         }
         None => {}
@@ -957,14 +960,14 @@ pub(crate) fn unix_init(
         Ok(socket)
     })();
     let socket = made.map_err(fail)?;
-    let made = file_id(&path).map_or((0, 0), |(id, _)| id);
+    let made = file_id(&file).map_or((0, 0), |(id, _)| id);
     let mut shown = b"a UnixServerSocket on ".to_vec();
     shown.extend_from_slice(&path);
     let server = Server {
         sockets: vec![socket],
         addresses: Vec::new(),
         port: 0,
-        listening: Listening::Unix { path, made },
+        listening: Listening::Unix { path, file, made },
         shown,
         accept_timeout: (None, None),
         accepts: Gate::default(),

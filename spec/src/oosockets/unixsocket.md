@@ -20,7 +20,10 @@ system`. The example makes its file in the directory `TMPDIR` names.
 r[oosockets.unixsocket.server.new]
 `UnixServerSocket~new(path [, replace] [, backlog])` makes a socket's file at
 the path, absolute or relative to the current directory, listens on it, and
-returns the server. Where a socket's file is at the path already, it raises
+returns the server. A path is taken from the current directory as
+[QUALIFY](r:bif.qualify.relative) takes a name, the directory `DIRECTORY`
+answers; the file made, removed and connected to is the one so named, and
+the path's length is that of the name so made. Where a socket's file is at the path already, it raises
 `SYNTAX 48.3` with `EADDRINUSE`, unless `replace` is `.true`: the file is
 removed then, and this server takes the path. Any other file at the path
 raises `SYNTAX 48.3` with `EEXIST` and `file exists and is not a socket`,
@@ -106,7 +109,8 @@ srv~close
 
 r[oosockets.unixsocket.new]
 `UnixSocket~new(path [, connectTimeout])` connects to the server listening on
-the path and returns the connected socket. The path is required (`93.901`),
+the path, taken from the current directory as the server's is, and returns
+the connected socket. The path is required (`93.901`),
 and the null string raises `SYNTAX 88.908`. `connectTimeout` is as for
 [`TCPSocket~new`](r:oosockets.tcpsocket.new).
 

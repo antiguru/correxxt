@@ -893,6 +893,18 @@ pub(crate) fn unix_address(path: &[u8]) -> Result<rustix::net::SocketAddrUnix, i
     rustix::net::SocketAddrUnix::new(path).map_err(|e| e.raw_os_error())
 }
 
+/// The file a Unix domain socket's `path` names: a relative path taken from
+/// the current directory as `QUALIFY` takes it (`r[oosockets.unixsocket.server.new]`,
+/// `r[bif.qualify.relative]`), or `ENOENT` where it names none.
+#[cfg(unix)]
+pub(crate) fn unix_file(interp: &Interp, path: &[u8]) -> Result<Vec<u8>, i32> {
+    let file = crate::builtin::platform::qualify_name(interp, path);
+    if file.is_empty() {
+        return Err(rustix::io::Errno::NOENT.raw_os_error());
+    }
+    Ok(file)
+}
+
 /// `UnixSocket~new`'s `init(path [, connectTimeout])`.
 #[cfg(unix)]
 pub(crate) fn unix_init(
@@ -912,7 +924,7 @@ pub(crate) fn unix_init(
     };
     let fail = |errno: i32| error::raise(Layer::Socket, &unix_error(errno), subject);
     let socket = (|| {
-        let address = unix_address(&path)?;
+        let address = unix_address(&unix_file(interp, &path)?)?;
         let socket = rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None)
             .map_err(|e| e.raw_os_error())?;
         rustix::io::ioctl_fionbio(&socket, true).map_err(|e| e.raw_os_error())?;
