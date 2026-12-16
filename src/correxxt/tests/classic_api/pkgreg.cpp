@@ -13,9 +13,9 @@ static const char *const procedures[][2] = {
     {"RegClassic", "PrClassic"},         // a classic row's function
     {"RegClassicListed", "PrClassicListed"}, // a classic row's function, listed under another name
     {"RegClassicAlias", "PrClassicAlias"},   // a classic row's name, which no function has
-    {"RegPlain", "prplain"},
+    {"RegPlain", "prplain"},             // a function the table does not list, found in capitals
     {"RegBoth", "PrBoth"},               // a typed row's function, beside a classic one in capitals
-    {"RegBothLower", "prboth"},          // that classic function, found in capitals             // a function the table does not list, found in capitals
+    {"RegBothLower", "prboth"},          // that classic function, found in capitals
 };
 
 static char program[] =
