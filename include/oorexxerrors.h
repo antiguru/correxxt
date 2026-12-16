@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The error codes: Rexx_ and the symbolic name of each message whose major
  * code is below 100, defined as the major code times 1000 plus the minor code.
- *
+ */
+
+/*
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from correxxt's error table by src/api/src/header.rs:
  * change the table, then run the headers_are_current test of correxxt-api
@@ -14,6 +17,7 @@
 #define CORREXXT_OOREXXERRORS_H
 
 /* BEGIN GENERATED errors */
+/** @{ */
 /**
  * Each is a number the `RaiseException` members take; one whose minor number
  * is 0 stands for the major error. See r[native.header.error-codes].
@@ -738,6 +742,7 @@
 #define Rexx_Error_Translation_finally_exit 99951
 #define Rexx_Error_Translation_forward_finally 99952
 #define Rexx_Error_Translation 99000
+/** @} */
 /* END GENERATED errors */
 
 #endif

@@ -172,6 +172,7 @@ fn every_constant_group_doc_is_written() {
 /// Every declaration a generated section writes has documentation right
 /// before it (#1131): a constant may instead follow the constants of its
 /// group, whose documentation is on the group's first, as may an error code.
+/// The markers that open and close a Doxygen member group document nothing.
 /// Preprocessor lines, the lines that close a block and declarations of a
 /// struct tag alone declare nothing to document.
 #[test]
@@ -231,6 +232,11 @@ fn every_generated_declaration_is_documented() {
         let mut doc_ended = false;
         for line in section.text.lines() {
             let code = line.trim();
+            if code == "/** @{ */" || code == "/** @} */" {
+                documented = false;
+                group = false;
+                continue;
+            }
             if in_doc || code.starts_with("/**") {
                 in_doc = !code.ends_with("*/");
                 documented = true;
@@ -415,7 +421,17 @@ fn every_other_group_of_constants_starts_at_its_head() {
 /// The error codes of `oorexxerrors.h` come after their documentation.
 #[test]
 fn the_error_codes_are_documented() {
-    let sections = sections(&[]);
+    let table = error_table();
+    let rows: Vec<ErrorRow<'_>> = table
+        .rows
+        .iter()
+        .map(|row| ErrorRow {
+            major: row.major,
+            sub: row.sub,
+            symbol: &row.symbol,
+        })
+        .collect();
+    let sections = sections(&rows);
     let errors = sections
         .iter()
         .find(|section| section.file == "oorexxerrors.h")

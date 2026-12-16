@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The exported functions of the Rexx programming interface whose signatures
  * name a type of this platform's. rexx.h includes this file once it has
  * declared the types the signatures name.
- *
+ */
+
+/*
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from correxxt's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of correxxt-api with
