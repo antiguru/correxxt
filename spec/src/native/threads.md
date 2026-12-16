@@ -62,7 +62,10 @@ program's other activities run, also where the call is made inside a nested
 construct, such as `INTERPRET` or a program that a `CALL` runs. They run as
 well while the interpreter waits for an answer from the API service: to an
 operation on an external data queue, a registration, a macrospace routine, or
-the search for and the call of a macro. The tests of this rule need a call that
+the search for and the call of a macro. A trace line's delivery that holds a
+guard is the exception: its calls and its waits for the service need not give
+the other activities a turn ([the rule of Deviation
+14](r:conc.locks.trace.deviation.14)). The tests of this rule need a call that
 blocks until another activity acts, or an API service that does not answer, so
 they run outside this page.
 
