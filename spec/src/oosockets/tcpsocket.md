@@ -660,6 +660,10 @@ r[oosockets.tcpsocket.close.others]
 `close` does not wait for a read or a write that waits in another activity: it
 closes the socket, and that read or write ends with `NOTREADY`
 (`NOTREADY:closed`; [the deviation rule](r:oosockets.tcpsocket.deviation.224)).
+`abort` ends them the same way. A write ended so answers as one that failed: a
+`charOut` the count of its bytes not written, a `lineOut`, `say` or
+`shutdownOutput` 1, and a `flush` or a `close` `NOTREADY:closed`, the bytes
+not sent being dropped.
 
 r[oosockets.tcpsocket.abort]
 `abort` closes the socket without sending what was kept, and so that the peer

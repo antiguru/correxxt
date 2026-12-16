@@ -1198,8 +1198,19 @@ fn write_step(
     loop {
         let mut state = connection.borrow_mut();
         if state.is_closed() {
+            // Closed while the write waited: it fails as cut short, with the
+            // count of its own bytes not written (`r[oosockets.tcpsocket.charout]`)
+            // or the description (`r[oosockets.tcpsocket.close.others]`,
+            // `r[oosockets.tcpsocket.deviation.224]`).
             drop(state);
-            return closed_write(interp, receiver, connection, written, pending.own);
+            return failed_write(
+                interp,
+                receiver,
+                connection,
+                &pending,
+                written,
+                Status::Closed,
+            );
         }
         state.drain();
         if pending.sent >= pending.sending.len() {
