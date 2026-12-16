@@ -62,6 +62,8 @@ impl TextNumbers {
 pub(crate) const TEXT_SCRATCH: usize = 20;
 const _: () = assert!(TEXT_SCRATCH >= correxxt_core::INLINE_TEXT);
 
+/// `value`'s rendering at the digits and form it was made with, made into
+/// `text` the first time and read from there after.
 fn num_rendering<'a>(
     value: &Number,
     created_digits: u32,
