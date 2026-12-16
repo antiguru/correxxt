@@ -139,3 +139,52 @@ fn every_constant_group_doc_is_written() {
         "these groups have no documentation before them: {missing:?}"
     );
 }
+
+/// Every declaration a generated section writes has documentation right
+/// before it (#1131): a `#define` may instead follow another `#define` that
+/// has it, as the members of a group of constants do. Preprocessor lines, the
+/// lines that close a block and declarations of a struct tag alone declare
+/// nothing to document.
+#[test]
+fn every_generated_declaration_is_documented() {
+    let table = error_table();
+    let errors: Vec<ErrorRow<'_>> = table
+        .rows
+        .iter()
+        .map(|row| ErrorRow {
+            major: row.major,
+            sub: row.sub,
+            symbol: &row.symbol,
+        })
+        .collect();
+    let mut missing = Vec::new();
+    for section in sections(&errors) {
+        let mut documented = false;
+        let mut in_doc = false;
+        for line in section.text.lines() {
+            let code = line.trim();
+            if in_doc || code.starts_with("/**") {
+                in_doc = !code.ends_with("*/");
+                documented = true;
+                continue;
+            }
+            let declares = !(code.is_empty()
+                || code.starts_with("#if")
+                || code.starts_with("#else")
+                || code.starts_with("#endif")
+                || code.starts_with("#include")
+                || code.starts_with("extern \"C\"")
+                || code.starts_with('}')
+                || (code.starts_with("struct ") && code.ends_with(';') && !code.contains('{')));
+            if declares && !documented {
+                missing.push(format!("{} {}: {code}", section.file, section.name));
+            }
+            documented = declares && code.starts_with("#define") && documented;
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "these declarations have no documentation: {} of them, {missing:#?}",
+        missing.len()
+    );
+}

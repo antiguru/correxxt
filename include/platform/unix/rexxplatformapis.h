@@ -26,6 +26,9 @@ extern "C" {
  */
 RexxReturnCode REXXENTRY RexxPullQueue(CSTRING, RXSTRING *, REXXDATETIME *, size_t);
 
+/**
+ * A pointer to `RexxPullQueue`.
+ */
 typedef RexxReturnCode (REXXENTRY *PFNREXXPULLQUEUE)(CSTRING, RXSTRING *, REXXDATETIME *, size_t);
 /* END GENERATED platform-exports */
 

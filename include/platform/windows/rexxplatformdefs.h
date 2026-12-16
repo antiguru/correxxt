@@ -13,7 +13,15 @@
 #define CORREXXT_REXXPLATFORMDEFS_H
 
 /* BEGIN GENERATED platform-defs */
+/**
+ * The calling convention of every function the interpreter calls or exports.
+ * See r[native.header.platform].
+ */
 #define REXXENTRY APIENTRY
+/**
+ * Marks a function that a library exports by name.
+ * See r[native.header.platform].
+ */
 #define REXXEXPORT __declspec(dllexport)
 /* END GENERATED platform-defs */
 
