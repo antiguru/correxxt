@@ -290,8 +290,14 @@ exit handler's own disposition codes are also defined here:
 * `RXSUBCOM_DROPPABLE` / `RXEXIT_DROPPABLE`: `0x00`, any process may remove the registration.
 * `RXSUBCOM_NONDROP` / `RXEXIT_NONDROP`: `0x01`, only the registering process may remove it.
 * `RXSUBCOM_ISREG` / `RXEXIT_ISREG`: `0x01`, the queried name is registered.
-* `RXSUBCOM_ERROR` / `RXEXIT_ERROR`: `0x01`, the handler reports an error.
-* `RXSUBCOM_FAILURE` / `RXEXIT_FAILURE`: `0x02`, the handler reports failure.
+* `RXSUBCOM_ERROR`: `0x01`, the bit a subcommand handler sets in its flags so
+  that the command raises `ERROR`.
+* `RXSUBCOM_FAILURE`: `0x02`, the bit a subcommand handler sets in its flags so
+  that the command raises `FAILURE`, which it does where both bits are set.
+* `RXEXIT_ERROR` and `RXEXIT_FAILURE`: `0x01` and `0x02`, the same values,
+  which nothing reads. An `RXCMD` exit reports an error or a failure through
+  the `rxfcerr` and `rxfcfail` [flags](r:native.header.exit-flags) of its
+  parameter block instead, whose bits are the other way round.
 * `RXSUBCOM_OK` / `RXEXIT_OK`: `0`, the operation succeeded.
 * `RXSUBCOM_DUP` / `RXEXIT_DUP`: `10`, registration completed for a name
   already in use.
