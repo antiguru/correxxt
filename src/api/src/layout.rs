@@ -1409,9 +1409,9 @@ interface! {
         interfaceVersion: { value wholenumber_t = THREAD_INTERFACE_VERSION },
         /// Undoes one `AttachThread` of the calling thread. The last one ends the thread's activity
         /// and releases the references it made. Through an attached thread's context from another
-        /// thread it does nothing; through a native call's context from another thread it raises
-        /// 98.983. See r[native.threads.attach], r[native.threads.attach.deviation.177] and
-        /// r[native.threads.context.deviation.19].
+        /// thread it does nothing; through a native call's context from another thread it does
+        /// nothing, and that call raises 98.983 once it returns. See r[native.threads.attach],
+        /// r[native.threads.attach.deviation.177] and r[native.threads.context.deviation.19].
         DetachThread: { call(*mut RexxThreadContext_) },
         /// Asks only the activity of this thread context to halt, at its next clause. Called
         /// through an attached thread's context from another thread, it does nothing.
@@ -1739,9 +1739,8 @@ interface! {
             aborts call(*mut RexxThreadContext_, RexxBufferStringObject) -> POINTER
         },
         /// Makes the first given number of bytes written through `BufferStringData`, at most the
-        /// string's length, its value, and answers the same string. Only the first call on a string
-        /// sets its length: a later one leaves it as it is. A string that `NewBufferString` did not
-        /// make is answered unchanged.
+        /// string's length, its value, and answers the same string. A later call can only shorten
+        /// it. A string that `NewBufferString` did not make is answered unchanged.
         FinishBufferString: {
             call(*mut RexxThreadContext_, RexxBufferStringObject, usize) -> RexxStringObject
         },
@@ -1833,7 +1832,8 @@ interface! {
         BufferData: { aborts call(*mut RexxThreadContext_, RexxBufferObject) -> POINTER },
         /// Answers the number of bytes the buffer holds, or 0 where the object is not a buffer.
         BufferLength: { call(*mut RexxThreadContext_, RexxBufferObject) -> usize },
-        /// Makes a `Buffer` that holds the given number of bytes, all of them zero.
+        /// Makes a `Buffer` that holds the given number of bytes, all of them zero. Where it cannot
+        /// allocate them, the process aborts.
         NewBuffer: { call(*mut RexxThreadContext_, usize) -> RexxBufferObject },
         /// Answers 1 (true) where the object is an instance of `Buffer` itself, and 0 (false) for
         /// any other object, an instance of a subclass included.
@@ -1849,9 +1849,10 @@ interface! {
         /// Past the last entry it answers `NULLOBJECT` and holds error 93.937, which the caller
         /// gets when the call returns.
         SupplierItem: { call(*mut RexxThreadContext_, RexxSupplierObject) -> RexxObjectPtr },
-        /// Answers the index of the supplier's current entry, or `.nil` where the supplier has more
-        /// items than indexes. Past the last entry it answers `NULLOBJECT` and holds error 93.937,
-        /// which the caller gets when the call returns.
+        /// Answers the index of the supplier's current entry, or `.nil` where that place in the
+        /// indexes is empty, as it is where the supplier has more items than indexes. Past the last
+        /// entry it answers `NULLOBJECT` and holds error 93.937, which the caller gets when the
+        /// call returns.
         SupplierIndex: { call(*mut RexxThreadContext_, RexxSupplierObject) -> RexxObjectPtr },
         /// Answers 1 (true) where the supplier is at an entry, and 0 (false) where it has moved
         /// past its last one.
@@ -1867,8 +1868,8 @@ interface! {
         /// Makes a new, empty stem with the name given, or with the null string as its name where
         /// the name is `NULL`.
         NewStem: { call(*mut RexxThreadContext_, CSTRING) -> RexxStemObject },
-        /// Stores the object in the stem under the tail, which is used as written and not upper-
-        /// cased. A null tail is the null string. See r[native.threads.members].
+        /// Stores the object in the stem under the tail, which is used as written and not
+        /// upper-cased. A null tail is the null string. See r[native.threads.members].
         SetStemElement: { call(*mut RexxThreadContext_, RexxStemObject, CSTRING, RexxObjectPtr) },
         /// Answers the object the stem holds under the tail, used as written, or `NULLOBJECT` where
         /// it holds none there, even where the stem has a default. A null tail is the null string.
@@ -2043,7 +2044,8 @@ interface! {
         /// array as its arguments, an empty slot omitted, starting the method search at the scope
         /// class as `~name:scope` does, and answers its result, or `NULLOBJECT` where there is none
         /// or a condition was raised or thrown. A null name, or an argument array that is null or
-        /// not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send].
+        /// not an `Array`, sends nothing and answers `NULLOBJECT`. See r[native.calls.send] and
+        /// r[native.calls.send.thrown].
         SendMessageScoped: {
             call(
                 *mut RexxThreadContext_,
@@ -2060,8 +2062,8 @@ interface! {
         /// clause once the call returns, keeping the object's other entries in the condition object
         /// it gets. A null handle or one the call does not hold raises 93.911, an object that is
         /// not exactly a `Directory` raises 93.948, and one that describes no condition raises
-        /// 93.983. See r[native.calls.condition-object] and r[native.calls.condition-
-        /// object.checks].
+        /// 93.983. See r[native.calls.condition-object] and
+        /// r[native.calls.condition-object.checks].
         RaiseConditionObject: { call(*mut RexxThreadContext_, RexxDirectoryObject) },
         /// Throws the condition the condition object, a `Directory`, describes, as `Throw` does,
         /// but returns: the routine goes on and the condition is thrown when it returns. An object
@@ -2163,27 +2165,31 @@ interface! {
         SetGuardOffWhenUpdated: { call(*mut RexxMethodContext_, CSTRING) -> RexxObjectPtr },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
         /// substitutions, as `RaiseException0` does, but the call does not return: the method's
-        /// code after it does not run. Only the thread that runs the call may call it.
+        /// code after it does not run. Only the thread that runs the call may call it: from another
+        /// thread the process aborts.
         ThrowException0: { unwinds call(*mut RexxMethodContext_, usize) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
         /// its one substitution, as `RaiseException1` does, but the call does not return: the
-        /// method's code after it does not run. Only the thread that runs the call may call it.
+        /// method's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException1: { unwinds call(*mut RexxMethodContext_, usize, RexxObjectPtr) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
         /// as its substitutions, as `RaiseException2` does, but the call does not return: the
-        /// method's code after it does not run. Only the thread that runs the call may call it.
+        /// method's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException2: {
             unwinds call(*mut RexxMethodContext_, usize, RexxObjectPtr, RexxObjectPtr)
         },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
         /// items as its substitutions, as `RaiseException` does, but the call does not return: the
-        /// method's code after it does not run. Only the thread that runs the call may call it.
+        /// method's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException: { unwinds call(*mut RexxMethodContext_, usize, RexxArrayObject) },
         /// Raises the condition the name gives, with the description, additional object and result
         /// where given, as `RaiseCondition` does, but the call does not return. The result, where
         /// given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
         /// name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
-        /// that runs the call may call it.
+        /// that runs the call may call it: from another thread the process aborts.
         ThrowCondition: {
             unwinds call(
                 *mut RexxMethodContext_,
@@ -2197,7 +2203,7 @@ interface! {
         /// where given, at the clause that sent the message, and does not return. Available from
         /// `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
         /// r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-        /// call may call it.
+        /// call may call it: from another thread the process aborts.
         Throw: {
             unwinds call(
                 *mut RexxMethodContext_,
@@ -2274,27 +2280,31 @@ interface! {
         },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
         /// substitutions, as `RaiseException0` does, but the call does not return: the routine's
-        /// code after it does not run. Only the thread that runs the call may call it.
+        /// code after it does not run. Only the thread that runs the call may call it: from another
+        /// thread the process aborts.
         ThrowException0: { unwinds call(*mut RexxCallContext_, usize) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
         /// its one substitution, as `RaiseException1` does, but the call does not return: the
-        /// routine's code after it does not run. Only the thread that runs the call may call it.
+        /// routine's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException1: { unwinds call(*mut RexxCallContext_, usize, RexxObjectPtr) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
         /// as its substitutions, as `RaiseException2` does, but the call does not return: the
-        /// routine's code after it does not run. Only the thread that runs the call may call it.
+        /// routine's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException2: {
             unwinds call(*mut RexxCallContext_, usize, RexxObjectPtr, RexxObjectPtr)
         },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
         /// items as its substitutions, as `RaiseException` does, but the call does not return: the
-        /// routine's code after it does not run. Only the thread that runs the call may call it.
+        /// routine's code after it does not run. Only the thread that runs the call may call it:
+        /// from another thread the process aborts.
         ThrowException: { unwinds call(*mut RexxCallContext_, usize, RexxArrayObject) },
         /// Raises the condition the name gives, with the description, additional object and result
         /// where given, as `RaiseCondition` does, but the call does not return. The result, where
         /// given, is what the routine answers; where none is given, a function call raises error
         /// 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
-        /// Only the thread that runs the call may call it.
+        /// Only the thread that runs the call may call it: from another thread the process aborts.
         ThrowCondition: {
             unwinds call(
                 *mut RexxCallContext_,
@@ -2308,7 +2318,7 @@ interface! {
         /// where given, at the clause that called the routine, and does not return. Available from
         /// `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
         /// r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-        /// call may call it.
+        /// call may call it: from another thread the process aborts.
         Throw: {
             unwinds call(
                 *mut RexxCallContext_,
@@ -2336,10 +2346,10 @@ interface! {
         /// Answers the value of the variable the name gives, in any case, of the Rexx code the
         /// handler was called for, a compound name included, or `NULLOBJECT` where it has none. A
         /// constant symbol answers itself as a String (`.nil` gives the String `.NIL`), and a name
-        /// that is no symbol answers `NULLOBJECT`.
+        /// that is no symbol answers `NULLOBJECT`. See r[native.handlers.context].
         GetContextVariable: { call(*mut RexxExitContext_, CSTRING) -> RexxObjectPtr },
-        /// Drops the variable the name gives, in any case, of the Rexx code the handler was
-        /// called for, a stem or compound name included.
+        /// Drops the variable the name gives, in any case, of the Rexx code the handler was called
+        /// for, a stem or compound name included. See r[native.handlers.context].
         DropContextVariable: { call(*mut RexxExitContext_, CSTRING) },
         /// Answers a `Directory` of the variables of the Rexx code the handler was called for and
         /// their values.
