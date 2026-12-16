@@ -425,7 +425,11 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section("rexx.h", "pointers", typedefs(C_POINTER_TYPEDEFS)),
         section("rexx.h", "handlers", handler_typedefs(C_HANDLERS)),
         section("rexx.h", "constants", constants(CLASSIC_LIMITS)),
-        section("rexx.h", "exports", exports(Declared::In("rexx.h"))),
+        section(
+            "rexx.h",
+            "exports",
+            exports(Declared::In("rexx.h"), legacy_queue_time()),
+        ),
         section("rexxapidefs.h", "constants", constants(CLASSIC_CONSTANTS)),
         section("oorexxapi.h", "contexts", context_typedefs()),
         section("oorexxapi.h", "handlers", handler_typedefs(API_HANDLERS)),
@@ -437,7 +441,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section(
             "oorexxapi.h",
             "exports",
-            exports(Declared::In("oorexxapi.h")),
+            exports(Declared::In("oorexxapi.h"), legacy_queue_time()),
         ),
         section("oorexxerrors.h", "errors", error_codes(errors)),
     ];
@@ -456,7 +460,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         out.push(section(
             &format!("{dir}/rexxplatformapis.h"),
             "platform-exports",
-            exports(Declared::Platform).replace(legacy_queue_time(), platform.queue_time),
+            exports(Declared::Platform, platform.queue_time),
         ));
     }
     out
@@ -621,8 +625,9 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
     (
         "RXENDLST",
         &[
-            " The exit codes of a `RXSYSEXIT` list, which ends at an entry of `RXENDLST`.",
-            " `RXNOOFEXITS` is one more than the highest exit code.",
+            " The exit codes of a `RXSYSEXIT` list or a `RexxContextExit` list, each of",
+            " which ends at an entry of `RXENDLST`. `RXNOOFEXITS` is one more than the",
+            " highest exit code.",
         ],
     ),
     (
@@ -644,32 +649,36 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
         "RXSHV_OK",
         &[
             " The function codes a `SHVBLOCK` gives `RexxVariablePool` in `shvcode`, and the",
-            " return code bits the pool sets in each block's `shvret`. The pool answers the",
-            " blocks' codes OR'ed together, or `RXSHV_NOAVL` where it cannot be used. Some",
-            " function codes and return codes share a value.",
+            " bits the pool sets in each block's `shvret`. The pool answers every block's",
+            " `shvret` OR'ed together, or `RXSHV_NOAVL` where the calling thread runs no",
+            " external function, subcommand handler or exit. Some function codes and return",
+            " codes share a value.",
         ],
     ),
     (
         "RXSUBCOM_DROPPABLE",
         &[
-            " The registration flags and return codes of subcommand handlers, and the flags",
-            " a subcommand handler sets to report an error or a failure.",
-            " See r[native.header.classic-handlers].",
+            " The flags and return codes of the subcommand registration, drop and query",
+            " calls, and `RXSUBCOM_ISREG`, which a query writes to its flag word.",
+            " `RXSUBCOM_ERROR` and `RXSUBCOM_FAILURE` are the bits a subcommand handler sets",
+            " in its flags to report an error or a failure. See",
+            " r[native.header.classic-handlers].",
         ],
     ),
     (
         "RXEXIT_DROPPABLE",
         &[
-            " The registration flags and return codes of exit handlers, and the flags an",
-            " exit handler sets to report an error or a failure.",
-            " See r[native.header.classic-handlers].",
+            " The flags and return codes of the exit registration, drop and query calls, and",
+            " `RXEXIT_ISREG`, which a query writes to its flag word. Nothing reads",
+            " `RXEXIT_ERROR` or `RXEXIT_FAILURE`: an `RXCMD` exit reports an error or a",
+            " failure through `rxfcerr` and `rxfcfail`. See r[native.header.exit-flags].",
         ],
     ),
     (
         "RXFUNC_OK",
         &[
-            " The kinds and return codes of external function registration.",
-            " See r[native.header.classic-functions].",
+            " The kinds and return codes of the external function registration, drop and",
+            " query calls. See r[native.header.classic-functions].",
         ],
     ),
     (
@@ -695,47 +704,63 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
     ),
     (
         "RXARI_OK",
-        &[" The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`."],
+        &[
+            " The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`, which",
+            " answer `RXARI_OK` or `RXARI_NOT_FOUND`; none of them answers",
+            " `RXARI_PROCESSING_ERROR`.",
+        ],
     ),
     (
         "RXAUTOBUFLEN",
         &[
-            " The size in bytes of the result buffer the interface provides.",
-            " See r[native.header.classic-start].",
+            " The size in bytes of the result buffer handed to an external function and to a",
+            " subcommand handler, and of the `retc` buffer of the function and command",
+            " exits. See r[native.header.classic-start].",
         ],
     ),
     (
         "MAX_QUEUE_NAME_LENGTH",
         &[" The longest queue name, in bytes. See r[native.header.classic-queues]."],
     ),
-    ("RX_CB_OK", &[" The return codes of `RexxCallBack`."]),
+    (
+        "RX_CB_OK",
+        &[" The return codes of `RexxCallBack`, which never answers `RX_CB_TOOMANYP`."],
+    ),
     (
         "INSTANCE_INTERFACE_VERSION_4_0_0",
         &[
-            " The versions of each interface table: the unsuffixed name is the version",
-            " this interpreter's table has, and a suffixed one the version the table had in",
-            " that interpreter version. See r[native.header.versions].",
+            " The versions of each interface table. The name with no suffix, such as",
+            " `INSTANCE_INTERFACE_VERSION`, is the version of the table this interpreter",
+            " provides; a suffixed name is the version the table had in the interpreter",
+            " version the suffix names. See r[native.header.versions].",
         ],
     ),
     (
         "REXX_INTERPRETER_4_0_0",
         &[
-            " Interpreter versions, in the form `InterpreterVersion` answers.",
-            " See r[native.header.versions].",
+            " Interpreter versions, in the form `InterpreterVersion` answers: `0x00xxyyzz`",
+            " for version xx.yy.zz, each part a byte. `REXX_CURRENT_INTERPRETER_VERSION` is",
+            " this interpreter's. See r[native.header.versions].",
         ],
     ),
     (
         "REXX_LANGUAGE_6_03",
         &[
-            " Language levels, in the form `LanguageLevel` answers.",
+            " Language levels, in the form `LanguageLevel` answers: `0x0000xxyy` for level",
+            " xx.yy, each part a byte. `REXX_CURRENT_LANGUAGE_LEVEL` is this interpreter's.",
             " See r[native.header.versions].",
         ],
     ),
     (
         "REXX_OPTIONAL_ARGUMENT",
         &[
-            " The value codes that name the type of a declaration's parameter or result,",
-            " and the bit that marks a parameter optional. See r[native.header.value-codes].",
+            " The value codes that name the type of a declaration's parameter or result, and",
+            " the type of a `ValueDescriptor`'s value in its `type`.",
+            " `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each",
+            " `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit",
+            " set. The five names with a second underscore, such as `REXX_VALUE___int32_t`,",
+            " are second names of the codes without it, such as `REXX_VALUE_int32_t`. See",
+            " r[native.header.value-codes].",
         ],
     ),
     (
@@ -745,8 +770,9 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
     (
         "DIRECT_COMMAND_ENVIRONMENT",
         &[
-            " The kinds of command handler `AddCommandEnvironment` takes.",
-            " See r[native.handlers.add].",
+            " The kinds of command handler `AddCommandEnvironment` and",
+            " `StackCommandEnvironment` take: one that only gets the command, or one that",
+            " can also read and write the command's redirected input and output.",
         ],
     ),
     (
@@ -1188,13 +1214,15 @@ pub fn prototype(export: &Export) -> String {
 
 /// The exports declared where `declared` says: each prototype after its
 /// documentation, then the typedef of a pointer to each and the upper-case
-/// alias of each, where they have one.
-fn exports(declared: Declared) -> String {
+/// alias of each, where they have one. A queue time in a prototype or a
+/// typedef is `queue_time`; the documentation is left as written.
+fn exports(declared: Declared, queue_time: &str) -> String {
     let mine: Vec<&Export> = EXPORTS.iter().filter(|e| e.declared == declared).collect();
     let mut out = String::new();
     for export in &mine {
         c_doc(&mut out, export.docs);
-        writeln!(out, "{}", prototype(export)).unwrap();
+        let line = prototype(export).replace(legacy_queue_time(), queue_time);
+        writeln!(out, "{line}").unwrap();
     }
     if matches!(declared, Declared::In("rexx.h") | Declared::Platform) {
         out.push('\n');
@@ -1204,7 +1232,7 @@ fn exports(declared: Declared) -> String {
                 continue;
             }
             let (returns, parameters) = signature(&declaration);
-            let parameters = parameters.replace("RexxLegacyQueueTime", legacy_queue_time());
+            let parameters = parameters.replace("RexxLegacyQueueTime", queue_time);
             let exported = mine
                 .iter()
                 .find(|export| export.pointer == Some(name))
@@ -1238,10 +1266,8 @@ fn error_codes(errors: &[ErrorRow<'_>]) -> String {
     c_doc(
         &mut out,
         &[
-            " The number of each error whose major number is below 100, in the form",
-            " the `RaiseException` members take: the major number times 1000 plus the",
-            " minor number, where a minor number of 0 stands for the major error.",
-            " See r[native.header.error-codes].",
+            " Each is a number the `RaiseException` members take; one whose minor number",
+            " is 0 stands for the major error. See r[native.header.error-codes].",
         ],
     );
     for row in errors.iter().filter(|row| has_error_code(row.major)) {
