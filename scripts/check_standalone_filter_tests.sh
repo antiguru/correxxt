@@ -54,6 +54,10 @@ expect 1 'check_standalone_filter: not an entry of the filter: | test(=everywher
     "${filter/| test(=everywhere)/| test(=everywhere) or more}"
 expect 1 'check_standalone_filter: the filter must be `not (` entries `)`, one entry per line' \
     'binary_id(=a::wholly)'
+# A list made with colour codes is refused by name rather than as unresolved entries.
+printf 'a::wholly x\n\033[35ma::mixed\033[0m one\n' > colour.txt
+expect 1 'check_standalone_filter: the test list has terminal colour codes; list it with --color never' \
+    "$filter" colour.txt
 # It fails closed: an empty list finds nothing, and a config without the filter is refused.
 : > empty.txt
 expect 1 'The standalone filter names tests that are not in the list:' "$filter" empty.txt

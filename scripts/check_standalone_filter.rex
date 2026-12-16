@@ -176,6 +176,10 @@ failed:
   listed = .table~new
   do line over input~arrayIn
     if line == '' then iterate
+    /* CARGO_TERM_COLOR=always colours a oneline list unless it is made with
+       --color never, and a coloured name matches no entry. */
+    if pos('1b'x, line) > 0 then
+      call fail 'the test list has terminal colour codes; list it with --color never'
     parse var line binary ' ' test
     if binary == '' | test == '' then call fail 'not a line of a oneline test list:' line
     if \listed~hasIndex(binary) then listed[binary] = .set~new

@@ -91,7 +91,8 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/list"
           cargo nextest list --archive-file "$ARCHIVE" --extract-to "$RUNNER_TEMP/list" \
-            --workspace-remap . --run-ignored all --message-format oneline > "$RUNNER_TEMP/test-list.txt"
+            --workspace-remap . --run-ignored all --message-format oneline --color never \
+            > "$RUNNER_TEMP/test-list.txt"
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/check_standalone_filter_tests.sh
           target/debug/rexx scripts/check_standalone_filter.rex .config/nextest.toml \
