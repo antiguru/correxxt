@@ -174,6 +174,9 @@ pub struct GroupRun {
     /// The failure and error blocks of the run that ended normally, as
     /// [`failure_details`] cuts them from its `-V 2` detail.
     pub failure_details: Vec<String>,
+    /// The reason of the Excluded row that takes the group out of the gate
+    /// on this side, which every test's verdict then is.
+    pub excluded: Option<String>,
 }
 
 impl GroupRun {
@@ -193,12 +196,15 @@ impl GroupRun {
             tests_ran: None,
             took: Duration::ZERO,
             failure_details: Vec::new(),
+            excluded: None,
         }
     }
 
     /// What this side found of `test`.
     fn verdict(&self, test: &str) -> String {
-        if let Some(reason) = &self.blocked_at_load {
+        if let Some(reason) = &self.excluded {
+            format!("excluded: {reason}")
+        } else if let Some(reason) = &self.blocked_at_load {
             format!("blocked at load: {reason}")
         } else if let Some(reason) = self.blocked.get(test) {
             format!("blocked: {reason}")
@@ -376,11 +382,18 @@ pub fn crate_bin(run: &Path) -> PathBuf {
     bin
 }
 
-/// Copies the oracle `bin`'s Rexx class files (`*.cls`) and its directories,
-/// whole, into the crate side's `bin`, so a program searching `PATH` for one
-/// finds it on both sides. A package's own files sit in such a directory and
-/// are required by a path relative to it, as `parser.cls` requires
-/// `parser/DebugSettings.cls`.
+/// The oracle's class files the crate side does not get: `oosockets.cls`,
+/// the package of the ooSockets extension, which this crate does not ship
+/// (#1245). Lent, it would run ooRexx's native library under this crate's
+/// C API; the `extensions/sockets` groups are Excluded rows of
+/// `corpus/suite-not-run.txt` instead.
+pub const WITHHELD_CLASS_FILES: &[&str] = &["oosockets.cls"];
+
+/// Copies the oracle `bin`'s Rexx class files (`*.cls`) but
+/// [`WITHHELD_CLASS_FILES`], and its directories, whole, into the crate
+/// side's `bin`, so a program searching `PATH` for one finds it on both
+/// sides. A package's own files sit in such a directory and are required by
+/// a path relative to it, as `parser.cls` requires `parser/DebugSettings.cls`.
 fn lay_class_files(bin: &Path) {
     let from = oracle_root().join("bin");
     for entry in
@@ -388,9 +401,13 @@ fn lay_class_files(bin: &Path) {
     {
         let file = entry.expect("a directory entry").path();
         let to = bin.join(file.file_name().expect("a file name"));
+        let withheld = file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| WITHHELD_CLASS_FILES.contains(&name));
         if file.is_dir() {
             copy_tree(&file, &to);
-        } else if file.extension().is_some_and(|extension| extension == "cls") {
+        } else if !withheld && file.extension().is_some_and(|extension| extension == "cls") {
             fs::copy(&file, &to).unwrap_or_else(|e| panic!("cannot copy {}: {e}", file.display()));
         }
     }
@@ -792,7 +809,7 @@ fn failure_section(oracle: &GroupRun, ours: &GroupRun) -> String {
 /// Each test whose verdict differs between the sides, with both.
 pub fn oracle_differences(revision: &str, results: &[(GroupRun, GroupRun)]) -> String {
     let mut report = format!("# ootest revision {revision}\ngroup\ttest\toracle\tcrate\n");
-    for (oracle, ours) in results {
+    for (oracle, ours) in results.iter().filter(|(_, ours)| ours.excluded.is_none()) {
         let tests: BTreeSet<&String> = [oracle, ours]
             .iter()
             .flat_map(|run| run.started.iter().chain(run.blocked.keys()))
@@ -920,6 +937,27 @@ pub fn oracle_denominator(oracle: &GroupRun, rows: &[&Row]) -> String {
     }
 }
 
+/// A group's line of `verdicts.tsv` but its name and denominator: `green`,
+/// `red` with [`judge`]'s reasons, or, for a group an Excluded row takes out
+/// of the gate, `excluded` with the row's reason. An excluded group is red
+/// only when this crate's run of it is green, so the row is removed once its
+/// cause is gone.
+pub fn group_verdict(oracle: &GroupRun, ours: &GroupRun, rows: &[&Row]) -> (&'static str, String) {
+    let problems = judge(oracle, ours, rows);
+    match suite_rows::excluded(rows) {
+        Some(row) if problems.is_empty() => (
+            "red",
+            format!(
+                "{} excludes the group, yet it is green on this crate: remove the row",
+                row.at()
+            ),
+        ),
+        Some(row) => ("excluded", row.reason.clone()),
+        None if problems.is_empty() => ("green", String::new()),
+        None => ("red", problems.join(" | ")),
+    }
+}
+
 /// Every test either side started or blocked, or the group expects or rows,
 /// with its row's owner and each side's verdict.
 pub fn per_test(
@@ -940,12 +978,17 @@ pub fn per_test(
                     .chain(run.blocked.keys())
                     .chain(run.expected.iter())
             })
-            .chain(group_rows.iter().map(|row| &row.test))
+            .chain(
+                group_rows
+                    .iter()
+                    .filter(|row| row.owner != Owner::Excluded)
+                    .map(|row| &row.test),
+            )
             .collect();
         for test in tests {
             let owner = group_rows
                 .iter()
-                .find(|row| &row.test == test)
+                .find(|row| &row.test == test || row.owner == Owner::Excluded)
                 .map_or_else(|| "-".to_string(), |row| format!("{:?}", row.owner));
             let _ = writeln!(
                 report,
@@ -964,7 +1007,7 @@ pub fn per_test(
 /// sides, each judged against the row files. Writes the table, the
 /// oracle-difference report, the per-test record, `verdicts.tsv` and each
 /// red group's [`failure_section`] in `failures.txt` beside [`table_path`]
-/// before asserting every group green.
+/// before asserting every group green or excluded ([`group_verdict`]).
 #[test]
 fn l3_core_suite() {
     if !suite_gate() {
@@ -1000,6 +1043,9 @@ fn l3_core_suite() {
         }
         oracle.expected = expected.clone();
         ours.expected = expected;
+        // Judged by `group_verdict`, which reads the row itself; this marks
+        // the crate side's per-test verdicts.
+        ours.excluded = suite_rows::excluded(&group_rows).map(|row| row.reason.clone());
         (oracle, ours)
     };
     let (pooled, alone) = schedule(groups);
@@ -1025,20 +1071,22 @@ fn l3_core_suite() {
     let mut verdicts =
         format!("# ootest revision {revision}\ngroup\tverdict\tcrate\toracle denominator\n");
     let mut red = Vec::new();
+    let mut excluded = 0;
     let mut failures = format!("# ootest revision {revision}\n");
     for (oracle, ours) in &results {
         let group_rows = rows_of(&rows, &oracle.group);
-        let problems = judge(oracle, ours, &group_rows);
-        let verdict = if problems.is_empty() { "green" } else { "red" };
-        if !problems.is_empty() {
+        let (verdict, detail) = group_verdict(oracle, ours, &group_rows);
+        if verdict == "red" {
             red.push(oracle.group.clone());
             failures.push_str(&failure_section(oracle, ours));
         }
+        if verdict == "excluded" {
+            excluded += 1;
+        }
         let _ = writeln!(
             verdicts,
-            "{}\t{verdict}\t{}\t{}",
+            "{}\t{verdict}\t{detail}\t{}",
             oracle.group,
-            problems.join(" | "),
             oracle_denominator(oracle, &group_rows)
         );
     }
@@ -1046,7 +1094,7 @@ fn l3_core_suite() {
     fs::write(&verdict_path, verdicts).expect("cannot write the verdicts");
     fs::write(beside("failures.txt"), failures).expect("cannot write the failures");
     eprintln!(
-        "suite: {} groups, {} red, table {}, verdicts {}",
+        "suite: {} groups, {} red, {excluded} excluded, table {}, verdicts {}",
         results.len(),
         red.len(),
         path.display(),
@@ -1240,8 +1288,10 @@ mod rexxutil_groups {
 mod judging {
     use std::collections::BTreeSet;
 
-    use super::suite_rows::{Owner, Row};
-    use super::{CapKind, GroupRun, judge, oracle_denominator, renamed_out_by_rows};
+    use super::suite_rows::{Owner, Row, WHOLE_GROUP};
+    use super::{
+        CapKind, GroupRun, group_verdict, judge, oracle_denominator, per_test, renamed_out_by_rows,
+    };
 
     fn set(names: &[&str]) -> BTreeSet<String> {
         names.iter().map(|name| (*name).to_string()).collect()
@@ -1306,6 +1356,44 @@ mod judging {
         assert_eq!(judge(&oracle, &ours, &[&not_run]), Vec::<String>::new());
         let started = run(&["TEST_A"], &["TEST_A", "TEST_N"], &["TEST_A"]);
         assert_eq!(judge(&started, &ours, &[&not_run]).len(), 1);
+    }
+
+    /// An excluded group is not red for failing on this crate, but is for
+    /// passing there: the row then has to go.
+    #[test]
+    fn an_excluded_group_is_red_only_when_it_is_green_on_this_crate() {
+        let oracle = run(&["TEST_A"], &["TEST_A"], &["TEST_A"]);
+        let exclusion = row(WHOLE_GROUP, Owner::Excluded, "not shipped, #1245");
+        let mut blocked = run(&["TEST_A"], &[], &[]);
+        blocked.ended_normally = false;
+        blocked.blocked_at_load = Some("refusal".to_string());
+        assert_eq!(
+            group_verdict(&oracle, &blocked, &[&exclusion]),
+            ("excluded", "not shipped, #1245".to_string())
+        );
+        assert_eq!(group_verdict(&oracle, &blocked, &[]).0, "red");
+        let green = run(&["TEST_A"], &["TEST_A"], &["TEST_A"]);
+        assert_eq!(group_verdict(&oracle, &green, &[&exclusion]).0, "red");
+        assert_eq!(
+            group_verdict(&oracle, &green, &[]),
+            ("green", String::new())
+        );
+    }
+
+    /// The per-test record gives an excluded group's tests the Excluded owner
+    /// and, on this crate's side, the exclusion as their verdict.
+    #[test]
+    fn the_per_test_record_shows_an_excluded_group_as_excluded() {
+        let oracle = run(&["TEST_A"], &["TEST_A"], &["TEST_A"]);
+        let mut ours = run(&["TEST_A"], &[], &[]);
+        ours.excluded = Some("not shipped, #1245".to_string());
+        let exclusion = row(WHOLE_GROUP, Owner::Excluded, "not shipped, #1245");
+        let record = per_test("1", "# groups base/x/G", &[(oracle, ours)], &[exclusion]);
+        let lines: Vec<&str> = record.lines().skip(3).collect();
+        assert_eq!(
+            lines,
+            ["base/x/G\tTEST_A\tExcluded\tpassed\texcluded: not shipped, #1245"]
+        );
     }
 
     #[test]
@@ -1479,6 +1567,7 @@ mod row_checks {
         "doc/rexxref/chapter7/Section4",
         "samples/sfserver",
         "base/rexxutil/SysEventSem",
+        "extensions/sockets/TCPSocket",
     ];
 
     const PASSING: &[(&str, &str)] = &[
@@ -1523,6 +1612,10 @@ mod row_checks {
         (
             NOT_RUN,
             "doc/rexxref/chapter7/Section4\tTEST_BEEP_EXAMPLE_7_4_6\tNotRun\ttest type DOC_EXAMPLE_NOISE_TEST",
+        ),
+        (
+            NOT_RUN,
+            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)",
         ),
     ];
 
@@ -1686,6 +1779,32 @@ mod row_checks {
             NOT_RUN,
             "base/bif/CHAROUT\ttest_stdout_start\tNotRun\trestrictOS line 41",
         ),
+        // An exclusion of a group that is not there, of one test, with no
+        // issue, or in the licence file; and a whole-group row of another owner.
+        (
+            NOT_RUN,
+            "extensions/sockets/NoSuchGroup\t*\tExcluded\tnot shipped (#1245)",
+        ),
+        (
+            NOT_RUN,
+            "extensions/sockets/TCPSocket\tTEST_A_READ_TIMEOUT_OF_0_HAS_ITS_DESCRIPTION\tExcluded\tnot shipped (#1245)",
+        ),
+        (
+            NOT_RUN,
+            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped",
+        ),
+        (
+            NOT_RUN,
+            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#)",
+        ),
+        (
+            LICENCES,
+            "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)",
+        ),
+        (
+            NOT_RUN,
+            "extensions/sockets/TCPSocket\t*\tNotRun\tplatform windows",
+        ),
     ];
 
     #[test]
@@ -1731,6 +1850,23 @@ mod row_checks {
         };
         assert_eq!(file(&[line]), Vec::<String>::new());
         assert_eq!(file(&[line, line]).len(), 1, "a doubled row");
+    }
+
+    #[test]
+    fn an_excluded_group_with_another_row_is_a_problem() {
+        let context = context(&["extensions/sockets/TCPSocket"]);
+        let exclusion = "extensions/sockets/TCPSocket\t*\tExcluded\tnot shipped (#1245)";
+        let test = "extensions/sockets/TCPSocket\tTEST_A_READ_TIMEOUT_OF_0_HAS_ITS_DESCRIPTION\tNotRun\ttest type DOC_EXAMPLE_NOISE_TEST";
+        let (_, rows, malformed) = parse_rows(
+            NOT_RUN,
+            &format!("# ootest revision 13178\n{exclusion}\n{test}\n"),
+        );
+        assert_eq!(malformed, Vec::<String>::new());
+        let problems = check_rows(&rows, &context);
+        assert!(
+            problems.iter().any(|problem| problem.contains("excludes")),
+            "{problems:?}"
+        );
     }
 
     #[test]

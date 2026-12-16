@@ -1,6 +1,7 @@
 //! The two files of tests the suite gate does not require to pass, and each
 //! owner's check. A row is
-//! `dir/group<TAB>TEST<TAB>owner<TAB>reason`; `#` starts a comment line, and
+//! `dir/group<TAB>TEST<TAB>owner<TAB>reason`, or, for an Excluded row, which
+//! covers the whole group, `dir/group<TAB>*<TAB>Excluded<TAB>reason`; `#` starts a comment line, and
 //! each file holds one `# ootest revision N` line naming the revision its rows
 //! were derived at. Declared with `#[path]` beside `group_runner`.
 
@@ -18,7 +19,8 @@ use crate::group_runner::{
 
 /// The Deviation, Environment, Flaky and Unspecified rows.
 pub const LICENCES: &str = "corpus/suite-licences.txt";
-/// The tests the framework does not run on this host.
+/// The tests the framework does not run on this host, and the groups the gate
+/// does not judge on this crate.
 pub const NOT_RUN: &str = "corpus/suite-not-run.txt";
 pub const FILES: [&str; 2] = [LICENCES, NOT_RUN];
 
@@ -80,6 +82,12 @@ pub fn table_path() -> PathBuf {
 pub enum Owner {
     Deviation(u32),
     Environment,
+    /// The whole group is outside the gate on this crate: its row's test is
+    /// [`WHOLE_GROUP`] and its reason names the issue whose resolution ends
+    /// the exclusion, as `#N`. Both sides still run the group; the crate's
+    /// run gates only in that a green one reddens the group, so the row is
+    /// removed once the cause is gone.
+    Excluded,
     Flaky,
     NotRun,
     /// Assertions of the test check behaviour the specification leaves
@@ -103,6 +111,7 @@ impl Owner {
         }
         match text {
             "Environment" => Some(Owner::Environment),
+            "Excluded" => Some(Owner::Excluded),
             "Flaky" => Some(Owner::Flaky),
             "NotRun" => Some(Owner::NotRun),
             "Unspecified" => Some(Owner::Unspecified),
@@ -116,9 +125,19 @@ impl Owner {
             Owner::Deviation(_) | Owner::Environment | Owner::Flaky | Owner::Unspecified => {
                 LICENCES
             }
-            Owner::NotRun => NOT_RUN,
+            Owner::Excluded | Owner::NotRun => NOT_RUN,
         }
     }
+}
+
+/// An [`Owner::Excluded`] row's test: the row covers every test of its group.
+pub const WHOLE_GROUP: &str = "*";
+
+/// The Excluded row among `rows`, the rows of one group.
+pub fn excluded<'a>(rows: &[&'a Row]) -> Option<&'a Row> {
+    rows.iter()
+        .copied()
+        .find(|row| row.owner == Owner::Excluded)
 }
 
 /// One row.
@@ -359,12 +378,28 @@ pub fn skipped_types(text: &str) -> BTreeSet<String> {
     types
 }
 
-/// What is wrong with `rows` against `context`: each row's owner check, and a
-/// test with more than one row.
+/// What is wrong with `rows` against `context`: each row's owner check, a
+/// test with more than one row, and an excluded group with any other row.
 pub fn check_rows(rows: &[Row], context: &Context) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: BTreeMap<(&str, &str), &Row> = BTreeMap::new();
+    let excluded: BTreeMap<&str, &Row> = rows
+        .iter()
+        .filter(|row| row.owner == Owner::Excluded)
+        .map(|row| (row.group.as_str(), row))
+        .collect();
     for row in rows {
+        if let Some(exclusion) = excluded.get(row.group.as_str())
+            && row.owner != Owner::Excluded
+        {
+            problems.push(format!(
+                "{}: {} {} is in a group {} excludes",
+                row.at(),
+                row.group,
+                row.test,
+                exclusion.at()
+            ));
+        }
         if let Some(first) = seen.insert((&row.group, &row.test), row) {
             problems.push(format!(
                 "{}: {} {} has a row at {} too",
