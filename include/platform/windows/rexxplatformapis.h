@@ -20,9 +20,10 @@ extern "C" {
 
 /* BEGIN GENERATED platform-exports */
 /**
- * Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it
- * was added in this platform's date and time type: on Unix a `SYSTEMTIME` whose
- * `valid` is 1 and whose `hundredths` and `microseconds` are 0.
+ * Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it was
+ * added in this platform's date and time type: on Unix a `REXXDATETIME` whose `valid` is 1 and
+ * whose `hundredths` and `microseconds` are 0, on Windows a `SYSTEMTIME` whose `wMilliseconds`
+ * is 0.
  */
 RexxReturnCode REXXENTRY RexxPullQueue(CSTRING, RXSTRING *, SYSTEMTIME *, size_t);
 
