@@ -1,6 +1,7 @@
 ---
 element: "socket options"
 kind: concept
+deviations: [228]
 ---
 
 # Socket options
@@ -49,7 +50,8 @@ buffer size, for one. The name is required (`SYNTAX 93.901`) and must have a
 string value (`88.909`); a name that is not one of the names raises `88.917`.
 A value must be a whole number (`88.903`), `0` or `1` for an option that is on
 or off (`88.927`), and more than 0 for `TCP_KEEPCNT`, `TCP_KEEPIDLE` and
-`TCP_KEEPINTVL` (`88.905`). An option the system does not take raises
+`TCP_KEEPINTVL` (`88.905`); `IP_TOS` takes 0 to 255
+([the deviation rule](r:oosockets.options.deviation.228)). An option the system does not take raises
 `SYNTAX 48.3` with the option's name before the words of the error.
 
 ```rexx
@@ -351,4 +353,26 @@ caught: return
 ```output
 NOTREADY:TIMEOUT 0.3
 READY:
+```
+
+## Deviations
+
+r[oosockets.options.deviation.228]
+`IP_TOS` set to a value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`, a
+value the option cannot hold. ooRexx keeps the value's low byte there, so that
+the example below prints `44` ([Deviation 228](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+signal on syntax
+say c~option("IP_TOS", 300)
+signal done
+syntax: say condition("o")~code condition("o")~additional[2]
+done: c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 EINVAL
 ```

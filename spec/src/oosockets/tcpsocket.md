@@ -1,7 +1,7 @@
 ---
 element: "TCPSocket"
 kind: class
-deviations: [223, 224, 225]
+deviations: [223, 224, 225, 227]
 ---
 
 # TCPSocket
@@ -209,7 +209,8 @@ NOTREADY NOTREADY:EOF
 
 r[oosockets.tcpsocket.read]
 `read([max])` returns the bytes that have come, at most `max` of them (65536
-if omitted), waiting only until there is one. At the end of the stream it
+if omitted), waiting only until there is one; what has come since the bytes
+already taken in counts too ([the deviation rule](r:oosockets.tcpsocket.deviation.227)). At the end of the stream it
 returns the null string and raises `NOTREADY`. A `max` that is not a positive
 whole number raises `SYNTAX 93.907`.
 
@@ -762,8 +763,9 @@ c~close; srv~close
 ```
 
 r[oosockets.tcpsocket.deviation.224]
-A read or a write that waits while another activity closes the socket ends
-with `NOTREADY` and the description `NOTREADY:closed`. ooRexx's description
+A read or a write that waits while another activity closes the socket, by
+`close`, a `close` that lingers, or `abort`, ends with `NOTREADY` and the
+description `NOTREADY:closed`. ooRexx's description
 there is `ERROR:EBADF socket is closed`, so that the example below prints that
 in place of `NOTREADY:closed` ([Deviation 224](../deviations.md)).
 
@@ -809,4 +811,27 @@ c~close; srv~close
 
 ```output
 88.917
+```
+
+r[oosockets.tcpsocket.deviation.227]
+`read` takes, besides the bytes already taken in, what has come since, as far
+as it goes without waiting. ooRexx answers only the bytes it had taken in, so
+that the example below prints `45` there ([Deviation 227](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("12345")
+say s~readable(5) s~charIn(, 3)
+c~charOut("67")
+call SysSleep 0.2
+say s~read
+c~close; s~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1 123
+4567
 ```

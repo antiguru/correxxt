@@ -1,7 +1,7 @@
 ---
 element: "Network"
 kind: class
-deviations: [222]
+deviations: [222, 226]
 ---
 
 # Network and NetworkInterface
@@ -195,9 +195,10 @@ r[oosockets.network.select]
 is ready, and returns a new `Array` of those that are, in the order the
 collection's `allItems` gives them; an empty one when the timeout (`.nil`, the
 default, for as long as it takes) runs out first. The sockets are an `Array`
-or any other collection, and may be of any of the package's classes, mixed. A
-socket that is closed, also by another activity while `select` waits, is
-ready. A `HALT` ends the wait at the caller.
+or any other collection, and may be of any of the package's classes, mixed
+([the deviation rule](r:oosockets.network.deviation.226)). A socket that is
+closed, also by another activity while `select` waits, is ready. A `HALT` ends
+the wait at the caller.
 
 r[oosockets.network.select.mode]
 With mode `R`, the default, a connection is ready when a read would not wait:
@@ -279,4 +280,25 @@ syntax: say condition("o")~code
 
 ```output
 88.908
+```
+
+r[oosockets.network.deviation.226]
+`select` takes the sockets of a collection from its `allItems`, the items of a
+`Directory` or a `Stem` as well. ooRexx takes a `Directory`'s indexes and a
+`Stem`'s tails there, and raises `SYNTAX 88.917` for the index below, so that
+the example prints `88.917` ([Deviation 226](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+signal on syntax
+say .Network~select(.directory~of(("client", c)), 5, "W")~items
+signal done
+syntax: say condition("o")~code
+done: c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1
 ```
