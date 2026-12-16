@@ -249,6 +249,63 @@ fn every_marked_group_of_classic_constants_is_documented() {
     assert_eq!(heads, classic);
 }
 
+/// **Each documented group of the other constants starts at its head**: the first
+/// constant of the group's kind, in the order the header writes them, is the one its
+/// documentation is filed under, so the documentation opens the group rather than
+/// landing inside it. The interface versions, interpreter versions and language
+/// levels share one list, which is why each group's kind is told by its names.
+#[test]
+fn every_other_group_of_constants_starts_at_its_head() {
+    use correxxt_api::constants::{
+        API_VERSIONS, ENTRY_CONSTANTS, ENVIRONMENT_KINDS, OPTION_NAMES, value_codes,
+    };
+    let versions: Vec<&str> = API_VERSIONS.iter().map(|c| c.name.as_ref()).collect();
+    let first = |kind: &dyn Fn(&str) -> bool| -> &str {
+        let at = versions
+            .iter()
+            .position(|name| kind(name))
+            .expect("an empty group");
+        let run = versions[at..].iter().take_while(|name| kind(name)).count();
+        assert_eq!(
+            versions.iter().filter(|name| kind(name)).count(),
+            run,
+            "the group of {} is split",
+            versions[at]
+        );
+        versions[at]
+    };
+    let codes = value_codes();
+    let heads = [
+        first(&|name| name.contains("_INTERFACE_VERSION")),
+        first(&|name| {
+            name.starts_with("REXX_INTERPRETER_") || name.ends_with("INTERPRETER_VERSION")
+        }),
+        first(&|name| name.starts_with("REXX_LANGUAGE_") || name.ends_with("LANGUAGE_LEVEL")),
+        codes[0].name.as_ref(),
+        OPTION_NAMES[0].0,
+        ENVIRONMENT_KINDS[0].name.as_ref(),
+        ENTRY_CONSTANTS[0].name.as_ref(),
+    ];
+    let others: Vec<&str> = CONSTANT_GROUPS
+        .iter()
+        .copied()
+        .skip_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
+        .collect();
+    assert_eq!(heads.as_slice(), others.as_slice());
+    assert_eq!(
+        versions.len(),
+        versions
+            .iter()
+            .filter(|name| name.contains("_INTERFACE_VERSION")
+                || name.starts_with("REXX_INTERPRETER_")
+                || name.ends_with("INTERPRETER_VERSION")
+                || name.starts_with("REXX_LANGUAGE_")
+                || name.ends_with("LANGUAGE_LEVEL"))
+            .count(),
+        "a version constant belongs to none of the three groups"
+    );
+}
+
 /// The error codes of `oorexxerrors.h` come after their documentation.
 #[test]
 fn the_error_codes_are_documented() {
