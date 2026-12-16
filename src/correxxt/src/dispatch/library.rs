@@ -666,17 +666,19 @@ impl Interp {
     /// that a call that blocks does not stop them
     /// (`r[native.threads.blocking]`); a call that returns within the slice
     /// costs no thread. A trace delivery that holds a guard has none served
-    /// so ([`Interp::delivery_keeps_the_kernel`]). Otherwise, and before the
-    /// slice has passed, the first thread that recalls the baton from
-    /// elsewhere while it is vacated starts one
+    /// so ([`Interp::delivery_keeps_the_kernel`]), nor does a call made while
+    /// a thread serves a vacancy below it ([`Interp::serves_a_vacancy`]).
+    /// Otherwise, and before the slice has passed, the first thread that
+    /// recalls the baton from elsewhere while it is vacated starts one
     /// ([`crate::island::wait_served`]), and a call nobody calls back from
     /// elsewhere starts none.
     ///
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
-        let watch =
-            (self.others_live() && !self.delivery_keeps_the_kernel()).then(|| self.timer.handle());
+        let watched =
+            self.others_live() && !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
+        let watch = watched.then(|| self.timer.handle());
         self.push_vacancy(frame);
         Vacated {
             watch,

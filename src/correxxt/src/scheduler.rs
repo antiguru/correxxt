@@ -2945,6 +2945,17 @@ impl Interp {
         }
     }
 
+    /// Whether a thread serves a vacancy of this interpreter's already. A
+    /// call vacated within a served one, through a callback, is not watched
+    /// ([`Interp::vacated`]), so that a callback recursion does not start a
+    /// pool thread a level.
+    pub(crate) fn serves_a_vacancy(&self) -> bool {
+        self.activities
+            .vacancies
+            .iter()
+            .any(|vacancy| vacancy.served)
+    }
+
     /// Whether the running activity is pinned in a trace delivery, its own
     /// line's or another activity's, while an activation of it holds a
     /// guard. Such a delivery does not give the kernel to another activity

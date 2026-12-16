@@ -163,12 +163,13 @@ table, not guessed.
   another activity is alive as the call starts, and the call is not made in a trace delivery that
   holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
   thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
-  until the call returns; a call that returns within the slice costs no thread. A returned call
-  whose server runs an activity inside a nested construct waits for it to leave the construct
-  (Deviation 222). Before the slice, or without another activity, the first thread that calls back
-  from elsewhere meanwhile starts one, and a call nobody calls back from starts none, so a program
-  with one activity pays nothing. System exit handlers and the libraries built into the interpreter
-  run on the baton.
+  until the call returns; a call that returns within the slice costs no thread, and so does one made
+  while a thread already serves a vacancy below it, so that callback recursion does not start a
+  thread a level. A returned call whose server runs an activity inside a nested construct waits for
+  it to leave the construct (Deviation 222). Before the slice, or without another activity, the
+  first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
+  from starts none, so a program with one activity pays nothing. System exit handlers and the
+  libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
