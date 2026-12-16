@@ -361,8 +361,9 @@ c_struct! {
     pub struct CONSTRXSTRING {
         /// The length of the string in bytes.
         pub strlength: usize,
-        /// The address of the string's first byte, which the receiver only reads; NULL
-        /// stands for no string. See r[native.header.rxstring].
+        /// The address of the string's first byte, which the receiver only reads unless a request
+        /// says it writes it, as `RXSHV_NEXTV` writes `SHVBLOCK`'s `shvname`; NULL stands for no
+        /// string. See r[native.header.rxstring].
         pub strptr: *const c_char,
     }
 }
@@ -509,15 +510,16 @@ c_struct! {
         pub rxcmd_address: *const c_char,
         /// The length of `rxcmd_address` in bytes, without its NUL.
         pub rxcmd_addressl: c_ushort,
-        /// A library name, which the interpreter always sets to NULL.
+        /// Unused: the interpreter sets it to NULL and does not read it.
         pub rxcmd_dll: *const c_char,
-        /// The length of `rxcmd_dll`, which the interpreter always sets to 0.
+        /// Unused: the interpreter sets it to 0 and does not read it.
         pub rxcmd_dll_len: c_ushort,
         /// The command text, set by the interpreter.
         pub rxcmd_command: CONSTRXSTRING,
-        /// The command's return code as a string: on entry a 256-byte buffer the
-        /// interpreter supplies. The handler writes the code there or points it at a block
-        /// from `malloc`, which the interpreter frees.
+        /// The command's return code as a string: on entry a 256-byte buffer the interpreter
+        /// supplies. The handler writes the code there or points it at a block from `malloc`, which
+        /// the interpreter frees. Where the handler leaves `strptr` NULL, the command's result is
+        /// an empty string and RC is 0.
         pub rxcmd_retc: RXSTRING,
     }
 }
@@ -556,8 +558,8 @@ c_struct! {
         pub selector: RexxStringObject,
         /// The name the VALUE call gives, set by the interpreter.
         pub variable_name: RexxStringObject,
-        /// On entry the new value the VALUE call gives, or null where it gives none. The
-        /// handler replaces it with the old value, which VALUE answers.
+        /// On entry the new value the VALUE call gives, or null where it gives none. The handler
+        /// replaces it with the old value, which VALUE answers; a null it leaves stands for `.nil`.
         pub value: RexxObjectPtr,
     }
 }
@@ -569,8 +571,8 @@ c_struct! {
     pub struct RXVARNOVALUE_PARM {
         /// The name of the variable that has no value, set by the interpreter.
         pub variable_name: RexxStringObject,
-        /// The value the handler gives the variable, null on entry. The interpreter assigns
-        /// it to the variable and uses it.
+        /// The value the handler gives the variable, null on entry. The interpreter assigns it to
+        /// the variable and uses it, a null standing for `.nil`.
         pub value: RexxObjectPtr,
     }
 }
@@ -580,9 +582,10 @@ c_struct! {
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
     pub struct RXMSQPLL_PARM {
-        /// The line the handler pulls: on entry a 256-byte buffer the interpreter supplies.
-        /// The handler writes the line there or points it at a block from `malloc`, which
-        /// the interpreter frees.
+        /// The line the handler pulls: on entry a 256-byte buffer the interpreter supplies. The
+        /// handler writes the line there or points it at a block from `malloc`, which the
+        /// interpreter frees. Where the handler leaves `strptr` NULL, PULL and a LINEIN on the
+        /// queue read `.nil`.
         pub rxmsq_retc: RXSTRING,
     }
 }
@@ -604,8 +607,8 @@ c_struct! {
     #[derive(Clone, Copy, Debug)]
     pub struct RXMSQNAM_PARM {
         /// On entry the queue name that the `RXQUEUE` function's `Set` option was given, in a
-        /// buffer the interpreter supplies. The handler may write another name there or point it at a block from
-        /// `malloc`; the name it leaves is the one set.
+        /// buffer the interpreter supplies. The handler may write another name there or point it at
+        /// a block from `malloc`; the name it leaves is the one set.
         pub rxmsq_name: RXSTRING,
     }
 }
@@ -639,8 +642,9 @@ c_struct! {
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
     pub struct RXHLTTST_PARM {
-        /// The flag word, clear on entry. The handler sets `rxfhhalt` to have a HALT
-        /// condition raised. See r[native.header.exit-flags].
+        /// The flag word, clear on entry. For `RXHLTTST` the handler sets `rxfhhalt` to have a HALT
+        /// condition raised; `RXHLTCLR` gets the same block, where the flag does nothing. See
+        /// r[native.header.exit-flags].
         pub rxhlt_flags: RXHLT_FLAGS,
     }
 }
@@ -668,14 +672,14 @@ c_struct! {
         /// caller's buffer of `strlength` bytes or, where `strptr` is NULL, a block it
         /// allocates.
         pub shvname: CONSTRXSTRING,
-        /// The value: the caller sets it for a set request. For a fetch or `RXSHV_NEXTV`
-        /// the interpreter writes the value into the caller's buffer of `strlength` bytes,
-        /// setting the length written, or into a block it allocates where `strptr` is NULL.
+        /// The value: the caller sets it for a set request. For a fetch, `RXSHV_NEXTV` or
+        /// `RXSHV_PRIV` the interpreter writes the value into the caller's buffer of `strlength`
+        /// bytes, setting the length written, or into a block it allocates where `strptr` is NULL.
         pub shvvalue: RXSTRING,
-        /// The whole length of the name `RXSHV_NEXTV` answers, set by the interpreter.
-        /// Other requests do not read it.
+        /// The whole length of the name `RXSHV_NEXTV` answers, set by the interpreter. No request
+        /// reads it, and the others leave it as it was.
         pub shvnamelen: usize,
-        /// The whole length of the value a fetch or `RXSHV_NEXTV` answers, set by the
+        /// The whole length of the value a fetch, `RXSHV_NEXTV` or `RXSHV_PRIV` answers, set by the
         /// interpreter; it exceeds `shvvalue.strlength` where the value was truncated.
         pub shvvaluelen: usize,
         /// The request's function code, from `RXSHV_SET` to `RXSHV_PRIV`, set by the
@@ -763,8 +767,8 @@ c_struct! {
         /// The day of the year the item was queued, counted from 0. `RexxPullQueue` sets
         /// it.
         pub yearday: usize,
-        /// Whether the other fields hold a time; `RexxPullQueue` sets it to 1 when it hands
-        /// back an item.
+        /// `RexxPullQueue` sets it to 1 with the other fields when it hands back an item; a pull
+        /// that hands back none leaves the struct as it was.
         pub valid: u16,
     }
 }
@@ -1237,8 +1241,8 @@ c_struct! {
         /// thread context of one interpreter links the same instance. See
         /// r[native.threads.instance].
         pub instance: *mut RexxInstance_,
-        /// The thread context's interface table, set by the interpreter. Each C++ method of
-        /// the context calls the member of the same name. See
+        /// The thread context's interface table, set by the interpreter. Most C++ methods of the
+        /// context call a member of this table, not always the one of the same name. See
         /// r[native.header.context-methods].
         pub functions: *mut RexxThreadInterface,
     }
@@ -1251,8 +1255,8 @@ c_struct! {
         /// The thread context of the thread the method runs on, set by the interpreter. The
         /// context's thread context methods call through it.
         pub threadContext: *mut RexxThreadContext_,
-        /// The method context's interface table, set by the interpreter. Each C++ method of
-        /// the context calls the member of the same name. See
+        /// The method context's interface table, set by the interpreter. Most C++ methods of the
+        /// context call a member of this table, not always the one of the same name. See
         /// r[native.header.context-methods].
         pub functions: *mut MethodContextInterface,
         /// The descriptor array of the running call, the result in element 0 and then one
@@ -1269,8 +1273,8 @@ c_struct! {
         /// The thread context of the thread the call runs on, set by the interpreter. The
         /// context's thread context methods call through it.
         pub threadContext: *mut RexxThreadContext_,
-        /// The call context's interface table, set by the interpreter. Each C++ method of
-        /// the context calls the member of the same name. See
+        /// The call context's interface table, set by the interpreter. Most C++ methods of the
+        /// context call a member of this table, not always the one of the same name. See
         /// r[native.header.context-methods].
         pub functions: *mut CallContextInterface,
         /// The descriptor array of the running call, the result in element 0 and then one
@@ -1287,8 +1291,8 @@ c_struct! {
         /// The thread context of the thread the handler runs on, set by the interpreter.
         /// The context's thread context methods call through it.
         pub threadContext: *mut RexxThreadContext_,
-        /// The exit context's interface table, set by the interpreter. Each C++ method of
-        /// the context calls the member of the same name. See
+        /// The exit context's interface table, set by the interpreter. Most C++ methods of the
+        /// context call a member of this table, not always the one of the same name. See
         /// r[native.header.context-methods].
         pub functions: *mut ExitContextInterface,
         /// Unused by exits and command handlers; the interpreter leaves it NULL.

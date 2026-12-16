@@ -170,11 +170,11 @@ fn every_constant_group_doc_is_written() {
 }
 
 /// Every declaration a generated section writes has documentation right
-/// before it (#1131): a `#define` may instead follow another `#define` that
-/// has it, as the members of a group of constants do. The markers that open
-/// and close a Doxygen member group document nothing. Preprocessor lines, the
-/// lines that close a block and declarations of a struct tag alone declare
-/// nothing to document.
+/// before it (#1131): a constant may instead follow the constants of its
+/// group, whose documentation is on the group's first, as may an error code.
+/// The markers that open and close a Doxygen member group document nothing.
+/// Preprocessor lines, the lines that close a block and declarations of a
+/// struct tag alone declare nothing to document.
 #[test]
 fn every_generated_declaration_is_documented() {
     let table = error_table();
@@ -187,39 +187,146 @@ fn every_generated_declaration_is_documented() {
             symbol: &row.symbol,
         })
         .collect();
+    use correxxt_api::constants::{
+        API_VERSIONS, CLASSIC_CONSTANTS, CLASSIC_LIMITS, ENTRY_CONSTANTS, ENVIRONMENT_KINDS,
+        OPTION_NAMES, value_codes,
+    };
+    use correxxt_api::header::CONSTANT_DOCS;
+    let codes = value_codes();
+    let constants: Vec<&str> = [
+        CLASSIC_CONSTANTS,
+        CLASSIC_LIMITS,
+        API_VERSIONS,
+        ENVIRONMENT_KINDS,
+    ]
+    .into_iter()
+    .chain([ENTRY_CONSTANTS, codes.as_slice()])
+    .flatten()
+    .map(|constant| constant.name.as_ref())
+    .chain(OPTION_NAMES.iter().map(|(name, _)| *name))
+    .collect();
+    // `ARGUMENT_TYPE_<name>` and `ARGUMENT_TYPE_OPTIONAL_<name>`, one run under one
+    // documentation.
+    let argument_types: Vec<String> = correxxt_api::constants::ARGUMENT_TYPES
+        .iter()
+        .map(|(name, _)| format!("ARGUMENT_TYPE_{name}"))
+        .chain(
+            correxxt_api::constants::optional_argument_types()
+                .into_iter()
+                .map(|name| format!("ARGUMENT_TYPE_OPTIONAL_{name}")),
+        )
+        .collect();
+    let in_a_group = |name: &str| {
+        constants.contains(&name)
+            || name.starts_with("Rexx_")
+            || argument_types.iter().any(|known| known == name)
+    };
+    let defined = |code: &str| code.split_whitespace().nth(1).unwrap_or("").to_owned();
     let mut missing = Vec::new();
     for section in sections(&errors) {
         let mut documented = false;
         let mut in_doc = false;
+        // Whether the documentation in force is a group's, which the group's other
+        // constants, or the error codes, share.
+        let mut group = false;
+        let mut doc_ended = false;
         for line in section.text.lines() {
             let code = line.trim();
             if code == "/** @{ */" || code == "/** @} */" {
                 documented = false;
+                group = false;
                 continue;
             }
             if in_doc || code.starts_with("/**") {
                 in_doc = !code.ends_with("*/");
                 documented = true;
+                doc_ended = !in_doc;
                 continue;
             }
-            let declares = !(code.is_empty()
-                || code.starts_with("#if")
-                || code.starts_with("#else")
-                || code.starts_with("#endif")
-                || code.starts_with("#include")
-                || code.starts_with("extern \"C\"")
-                || code.starts_with('}')
-                || (code.starts_with("struct ") && code.ends_with(';') && !code.contains('{')));
-            if declares && !documented {
+            if doc_ended {
+                doc_ended = false;
+                let name = defined(code);
+                group = code.starts_with("#define")
+                    && (CONSTANT_DOCS.iter().any(|(head, _)| *head == name)
+                        || name.starts_with("Rexx_")
+                        || argument_types.first() == Some(&name));
+                if declares_something(code) {
+                    // Its own documentation; the next line is not in a group unless
+                    // this one opened one.
+                    documented = group;
+                    continue;
+                }
+            }
+            let declares = declares_something(code);
+            let carried = group && code.starts_with("#define") && in_a_group(&defined(code));
+            if declares && !documented && !carried {
                 missing.push(format!("{} {}: {code}", section.file, section.name));
             }
-            documented = declares && code.starts_with("#define") && documented;
+            if declares {
+                documented = false;
+                group = group && carried;
+            }
         }
     }
     assert!(
         missing.is_empty(),
         "these declarations have no documentation: {} of them, {missing:#?}",
         missing.len()
+    );
+}
+
+/// Whether a line of a generated section declares something to document: not a
+/// preprocessor condition or include, the opening of an `extern "C"` block, a line that
+/// closes a block, or a declaration of a struct tag alone.
+fn declares_something(code: &str) -> bool {
+    !(code.is_empty()
+        || code.starts_with("#if")
+        || code.starts_with("#else")
+        || code.starts_with("#endif")
+        || code.starts_with("#include")
+        || code.starts_with("extern \"C\"")
+        || code.starts_with('}')
+        || (code.starts_with("struct ") && code.ends_with(';') && !code.contains('{')))
+}
+
+/// Every entry of `DECL_DOCS` is written into a header, right before a line that
+/// declares its name, so that none is left over from a declaration that is gone.
+#[test]
+fn every_declaration_doc_is_used() {
+    use correxxt_api::header::DECL_DOCS;
+    let table = error_table();
+    let errors: Vec<ErrorRow<'_>> = table
+        .rows
+        .iter()
+        .map(|row| ErrorRow {
+            major: row.major,
+            sub: row.sub,
+            symbol: &row.symbol,
+        })
+        .collect();
+    let text: String = sections(&errors)
+        .iter()
+        .map(|section| section.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let lines: Vec<&str> = text.lines().collect();
+    let unused: Vec<&str> = DECL_DOCS
+        .iter()
+        .filter(|(name, docs)| {
+            let last = docs.last().map_or("", |line| line.trim());
+            !lines.windows(3).any(|w| {
+                w[0].trim() == format!("* {last}").trim()
+                    && w[1].trim() == "*/"
+                    && w[2]
+                        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .any(|word| word == *name || word.strip_prefix('_') == Some(*name))
+            })
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "these DECL_DOCS entries are not written: {unused:?}"
     );
 }
 
@@ -252,6 +359,63 @@ fn every_marked_group_of_classic_constants_is_documented() {
         .take_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
         .collect();
     assert_eq!(heads, classic);
+}
+
+/// **Each documented group of the other constants starts at its head**: the first
+/// constant of the group's kind, in the order the header writes them, is the one its
+/// documentation is filed under, so the documentation opens the group rather than
+/// landing inside it. The interface versions, interpreter versions and language
+/// levels share one list, which is why each group's kind is told by its names.
+#[test]
+fn every_other_group_of_constants_starts_at_its_head() {
+    use correxxt_api::constants::{
+        API_VERSIONS, ENTRY_CONSTANTS, ENVIRONMENT_KINDS, OPTION_NAMES, value_codes,
+    };
+    let versions: Vec<&str> = API_VERSIONS.iter().map(|c| c.name.as_ref()).collect();
+    let first = |kind: &dyn Fn(&str) -> bool| -> &str {
+        let at = versions
+            .iter()
+            .position(|name| kind(name))
+            .expect("an empty group");
+        let run = versions[at..].iter().take_while(|name| kind(name)).count();
+        assert_eq!(
+            versions.iter().filter(|name| kind(name)).count(),
+            run,
+            "the group of {} is split",
+            versions[at]
+        );
+        versions[at]
+    };
+    let codes = value_codes();
+    let heads = [
+        first(&|name| name.contains("_INTERFACE_VERSION")),
+        first(&|name| {
+            name.starts_with("REXX_INTERPRETER_") || name.ends_with("INTERPRETER_VERSION")
+        }),
+        first(&|name| name.starts_with("REXX_LANGUAGE_") || name.ends_with("LANGUAGE_LEVEL")),
+        codes[0].name.as_ref(),
+        OPTION_NAMES[0].0,
+        ENVIRONMENT_KINDS[0].name.as_ref(),
+        ENTRY_CONSTANTS[0].name.as_ref(),
+    ];
+    let others: Vec<&str> = CONSTANT_GROUPS
+        .iter()
+        .copied()
+        .skip_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
+        .collect();
+    assert_eq!(heads.as_slice(), others.as_slice());
+    assert_eq!(
+        versions.len(),
+        versions
+            .iter()
+            .filter(|name| name.contains("_INTERFACE_VERSION")
+                || name.starts_with("REXX_INTERPRETER_")
+                || name.ends_with("INTERPRETER_VERSION")
+                || name.starts_with("REXX_LANGUAGE_")
+                || name.ends_with("LANGUAGE_LEVEL"))
+            .count(),
+        "a version constant belongs to none of the three groups"
+    );
 }
 
 /// The error codes of `oorexxerrors.h` come after their documentation.

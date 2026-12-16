@@ -102,8 +102,8 @@ struct _REXXDATETIME {
      */
     size_t yearday;
     /**
-     * Whether the other fields hold a time; `RexxPullQueue` sets it to 1 when it hands
-     * back an item.
+     * `RexxPullQueue` sets it to 1 with the other fields when it hands back an item; a pull
+     * that hands back none leaves the struct as it was.
      */
     uint16_t valid;
 };

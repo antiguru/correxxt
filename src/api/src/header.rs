@@ -758,7 +758,7 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
             " the type of a `ValueDescriptor`'s value in its `type`.",
             " `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each",
             " `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit",
-            " set. The five names with a second underscore, such as `REXX_VALUE___int32_t`,",
+            " set. The five names with `__` before the type, such as `REXX_VALUE___int32_t`,",
             " are second names of the codes without it, such as `REXX_VALUE_int32_t`. See",
             " r[native.header.value-codes].",
         ],
@@ -813,7 +813,10 @@ pub const DECL_DOCS: &[(&str, &[&str])] = &[
     ),
     (
         "RexxReturnCode",
-        &[" The return code of a classic interface function. See r[native.header.scalars]."],
+        &[
+            " The return code of a classic interface function, and of `RexxCreateInterpreter`.",
+            " See r[native.header.scalars].",
+        ],
     ),
     (
         "RexxObjectPtr",
@@ -1008,8 +1011,8 @@ pub const DECL_DOCS: &[(&str, &[&str])] = &[
     (
         "BUFFER",
         &[
-            " The type of a special parameter that is an untyped address.",
-            " See r[native.header.special-types].",
+            " Another name of `POINTER`. No value code exists for it, so no declaration takes",
+            " a parameter of this type. See r[native.header.special-types].",
         ],
     ),
     (
@@ -1237,7 +1240,10 @@ fn exports(declared: Declared, queue_time: &str) -> String {
                 .iter()
                 .find(|export| export.pointer == Some(name))
                 .map_or(name, |export| export.name);
-            c_doc(&mut out, &[&format!(" A pointer to `{exported}`.")]);
+            c_doc(
+                &mut out,
+                &[&format!(" A pointer to a function of `{exported}`'s type.")],
+            );
             writeln!(
                 out,
                 "typedef {};",
@@ -1303,9 +1309,10 @@ fn handles() -> String {
             Some(base) => {
                 c_doc(
                     &mut out,
-                    &[&format!(
-                        " The object a `{handle}` refers to, which converts to `{base}`."
-                    )],
+                    &[
+                        &format!(" The object a `{handle}` refers to."),
+                        &format!(" A `{handle}` converts to `{base}`."),
+                    ],
                 );
                 assert!(
                     HANDLES[..at].iter().any(|(earlier, _)| earlier == base),
