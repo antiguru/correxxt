@@ -22,10 +22,12 @@ fn boolean(interp: &mut Interp, failed: bool) -> ObjRef {
 }
 
 impl Interp {
-    /// Whether a function `upper` names is loaded in this interpreter: an internal package's or
-    /// a loaded library's.
+    /// Whether a function `upper` names is loaded in this interpreter: a `REXXUTIL` routine or
+    /// a loaded library's. r[bif.rxfuncquery.answer]: the `REXX` package's routines share their
+    /// names with builtins, and a builtin's name is not one a library made available.
     fn function_loaded(&self, upper: &[u8]) -> bool {
-        internal_routines::lookup(upper).is_some_and(|row| row.body.is_some())
+        internal_routines::lookup(upper)
+            .is_some_and(|row| row.body.is_some() && row.package == Package::RexxUtil)
             || self.package_routine(upper).is_some()
     }
 }
@@ -48,8 +50,11 @@ pub(crate) fn rxfuncadd(
     if interp.function_loaded(&upper) || interp.classic_functions.contains_key(&upper) {
         return Ok(boolean(interp, false));
     }
+    // r[bif.rxfuncadd.rexx-package]: no routine of the `REXX` package is a
+    // function this call can make available.
     if let Some(package) = Package::named(&module) {
-        let found = internal_routines::package_routine(package, &upper).is_some();
+        let found = package == Package::RexxUtil
+            && internal_routines::package_routine(package, &upper).is_some();
         return Ok(boolean(interp, !found));
     }
     match interp.resolve_library(&module) {
@@ -112,12 +117,7 @@ pub(crate) fn rxfuncquery(
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
     let upper = required_string(interp, args, 1).to_ascii_uppercase();
-    // r[bif.rxfuncquery.answer]: the REXX package's routines share their names
-    // with builtins, and a builtin's name is not one a library made available.
-    let util_routine = internal_routines::lookup(&upper)
-        .is_some_and(|row| row.body.is_some() && row.package == Package::RexxUtil);
-    if util_routine
-        || interp.package_routine(&upper).is_some()
+    if interp.function_loaded(&upper)
         || interp.classic_functions.contains_key(&upper)
         || capi::registered_entry(Registry::Function, &upper).is_some()
     {
