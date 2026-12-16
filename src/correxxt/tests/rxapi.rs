@@ -370,6 +370,56 @@ fn a_quick_service_request_does_not_bury_its_activity_below_an_uninit() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// The second example of `instr.trace.delivery.others` with the service connected and stopped
+/// for a moment as two activities start: the first macro search for `SysSleep`, made in a
+/// delivery that holds the destination's guard, blocks for longer than a slice. The delivery gives
+/// no other activity a turn (`conc.locks.trace.deviation.14`), so the other activity's delivery,
+/// which waits for that guard, does not run on top of it.
+// spec: instr.trace.delivery.others, conc.locks.trace.deviation.14, native.threads.blocking
+#[test]
+fn a_guarded_delivery_whose_service_request_blocks_runs_no_other_activity() {
+    let service = Service::new();
+    let output = service.run(
+        "'true'\n\
+         s = .sink~new\n\
+         .traceoutput~destination(s)\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 0.3; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         a = .w~new~start('go', 'A')\n\
+         b = .w~new~start('go', 'B')\n\
+         say a~result b~result\n\
+         .traceoutput~destination(.output)\n\
+         say 'A' s~count('A') 'B' s~count('B')\n\
+         ::class w\n\
+         ::method go\n\
+           use arg n\n\
+           trace r\n\
+           x = n\n\
+           y = n\n\
+           trace off\n\
+           return n\n\
+         ::class sink\n\
+         ::method init\n\
+           expose lines\n\
+           lines = .array~new\n\
+         ::method lineout guarded\n\
+           expose lines\n\
+           call SysSleep 0.01\n\
+           lines~append(arg(1)~traceLine)\n\
+           return 0\n\
+         ::method count unguarded\n\
+           expose lines\n\
+           use arg n\n\
+           c = 0\n\
+           do l over lines\n\
+             if l~pos('\"'n'\"') > 0 then c += 1\n\
+           end\n\
+           return c\n",
+    );
+    assert_eq!(stdout(&output), "A B\nA 2 B 2\n", "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0));
+}
+
 /// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {

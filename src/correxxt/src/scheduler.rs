@@ -2956,18 +2956,16 @@ impl Interp {
             .any(|vacancy| vacancy.served)
     }
 
-    /// Whether the running activity is pinned in a trace delivery, its own
-    /// line's or another activity's, while an activation of it holds a
-    /// guard. Such a delivery does not give the kernel to another activity
+    /// Whether the running activity delivers another activity's trace line,
+    /// pinned, while an activation of it holds a guard. Such a delivery does
+    /// not give the kernel to another activity
     /// (`r[conc.locks.trace.deviation.14]`): one that ran meanwhile and traced
     /// into the same destination would wait for that guard on an activity
     /// buried below it. So its native calls and its requests of the API
     /// service do not have the vacated baton handed to a thread that runs the
     /// others once they have run a slice ([`Interp::vacated`]).
     pub(crate) fn delivery_keeps_the_kernel(&self) -> bool {
-        self.activity.pin_depth > 0
-            && ((self.activity.delivering && self.delivering_holds_a_guard())
-                || (self.activity.routing_trace && self.delivery_holds_a_guard()))
+        self.activity.pin_depth > 0 && self.activity.delivering && self.delivering_holds_a_guard()
     }
 
     /// Whether an activity other than the running one is alive.
