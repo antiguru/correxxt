@@ -109,11 +109,40 @@ fn every_declared_export_is_documented() {
     assert!(missing.is_empty(), "these have no description: {missing:?}");
 }
 
-/// Each documented group of constants has its documentation right before the
-/// `#define` of its first constant in a header (#1131).
+/// The first constant of each group of constants the headers document, in the order
+/// `CONSTANT_DOCS` lists them. A new group of constants is added here too.
+const CONSTANT_GROUPS: &[&str] = &[
+    "RXCOMMAND",
+    "RXENDLST",
+    "RXFNCCAL",
+    "RXEXIT_HANDLED",
+    "RXSHV_OK",
+    "RXSUBCOM_DROPPABLE",
+    "RXEXIT_DROPPABLE",
+    "RXFUNC_OK",
+    "RXMACRO_OK",
+    "RXQUEUE_FIFO",
+    "RXAPI_OK",
+    "RXARI_OK",
+    "RXAUTOBUFLEN",
+    "MAX_QUEUE_NAME_LENGTH",
+    "RX_CB_OK",
+    "INSTANCE_INTERFACE_VERSION_4_0_0",
+    "REXX_INTERPRETER_4_0_0",
+    "REXX_LANGUAGE_6_03",
+    "REXX_OPTIONAL_ARGUMENT",
+    "INITIAL_ADDRESS_ENVIRONMENT",
+    "DIRECT_COMMAND_ENVIRONMENT",
+    "REXX_ARGUMENT_TERMINATOR",
+];
+
+/// Each group of constants has its documentation, right before the `#define` of its first
+/// constant in a header (#1131).
 #[test]
 fn every_constant_group_doc_is_written() {
     use correxxt_api::header::CONSTANT_DOCS;
+    let documented: Vec<&str> = CONSTANT_DOCS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(documented, CONSTANT_GROUPS);
     let mut text = String::new();
     let mut dirs = vec![include_dir()];
     while let Some(dir) = dirs.pop() {
@@ -137,6 +166,57 @@ fn every_constant_group_doc_is_written() {
     assert!(
         missing.is_empty(),
         "these groups have no documentation before them: {missing:?}"
+    );
+}
+
+/// The classic constants mark each of their groups with a comment in `constants.rs`, and each
+/// marked group's first constant is the one its documentation names, so a group that moves
+/// keeps its documentation at its start.
+#[test]
+fn every_marked_group_of_classic_constants_is_documented() {
+    let source = include_str!("../src/constants.rs");
+    let mut heads = Vec::new();
+    for list in ["CLASSIC_CONSTANTS", "CLASSIC_LIMITS"] {
+        let start = source
+            .find(&format!("pub const {list}: &[CConstant] = &["))
+            .unwrap_or_else(|| panic!("no {list}"));
+        let body = &source[start..start + source[start..].find("\n];").unwrap()];
+        let mut marked = false;
+        for line in body.lines().skip(1) {
+            let line = line.trim();
+            if line.starts_with("//") {
+                marked = true;
+            } else if marked && let Some(name) = line.split('"').nth(1) {
+                heads.push(name);
+                marked = false;
+            }
+        }
+    }
+    let classic: Vec<&str> = CONSTANT_GROUPS
+        .iter()
+        .copied()
+        .take_while(|name| *name != "INSTANCE_INTERFACE_VERSION_4_0_0")
+        .collect();
+    assert_eq!(heads, classic);
+}
+
+/// The error codes of `oorexxerrors.h` come after their documentation.
+#[test]
+fn the_error_codes_are_documented() {
+    let sections = sections(&[]);
+    let errors = sections
+        .iter()
+        .find(|section| section.file == "oorexxerrors.h")
+        .expect("no error-code section");
+    let before: Vec<&str> = errors
+        .text
+        .lines()
+        .take_while(|line| !line.starts_with("#define"))
+        .collect();
+    assert!(
+        before.first().is_some_and(|line| line.starts_with("/**"))
+            && before.last().is_some_and(|line| *line == " */"),
+        "the error codes have no documentation before them: {before:?}"
     );
 }
 

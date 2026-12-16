@@ -6185,9 +6185,10 @@ struct RexxIORedirectorContext_ {
 
 /* BEGIN GENERATED constants */
 /**
- * The versions of each interface table: the unsuffixed name is the version
- * this interpreter's table has, and a suffixed one the version the table had in
- * that interpreter version. See r[native.header.versions].
+ * The versions of each interface table. The name with no suffix, such as
+ * `INSTANCE_INTERFACE_VERSION`, is the version of the table this interpreter
+ * provides; a suffixed name is the version the table had in the interpreter
+ * version the suffix names. See r[native.header.versions].
  */
 #define INSTANCE_INTERFACE_VERSION_4_0_0 100
 #define INSTANCE_INTERFACE_VERSION_5_0_0 101
@@ -6215,8 +6216,9 @@ struct RexxIORedirectorContext_ {
 #define REDIRECT_INTERFACE_VERSION_5_0_0 100
 #define REDIRECT_INTERFACE_VERSION 100
 /**
- * Interpreter versions, in the form `InterpreterVersion` answers.
- * See r[native.header.versions].
+ * Interpreter versions, in the form `InterpreterVersion` answers: `0x00xxyyzz`
+ * for version xx.yy.zz, each part a byte. `REXX_CURRENT_INTERPRETER_VERSION` is
+ * this interpreter's. See r[native.header.versions].
  */
 #define REXX_INTERPRETER_4_0_0 0x00040000
 #define REXX_INTERPRETER_4_0_1 0x00040001
@@ -6232,7 +6234,8 @@ struct RexxIORedirectorContext_ {
 #define REXX_INTERPRETER_5_3_0 0x00050300
 #define REXX_CURRENT_INTERPRETER_VERSION 0x00050300
 /**
- * Language levels, in the form `LanguageLevel` answers.
+ * Language levels, in the form `LanguageLevel` answers: `0x0000xxyy` for level
+ * xx.yy, each part a byte. `REXX_CURRENT_LANGUAGE_LEVEL` is this interpreter's.
  * See r[native.header.versions].
  */
 #define REXX_LANGUAGE_6_03 0x00000603
@@ -6243,8 +6246,13 @@ struct RexxIORedirectorContext_ {
 #define REXX_CURRENT_LANGUAGE_LEVEL 0x00000607
 
 /**
- * The value codes that name the type of a declaration's parameter or result,
- * and the bit that marks a parameter optional. See r[native.header.value-codes].
+ * The value codes that name the type of a declaration's parameter or result, and
+ * the type of a `ValueDescriptor`'s value in its `type`.
+ * `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each
+ * `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit
+ * set. The five names with a second underscore, such as `REXX_VALUE___int32_t`,
+ * are second names of the codes without it, such as `REXX_VALUE_int32_t`. See
+ * r[native.header.value-codes].
  */
 #define REXX_OPTIONAL_ARGUMENT 0x8000
 #define REXX_VALUE_ARGLIST 2
@@ -6333,8 +6341,9 @@ struct RexxIORedirectorContext_ {
 #define LOAD_REQUIRED_LIBRARY "LoadRequiredLibrary"
 #define REGISTER_LIBRARY "RegisterLibrary"
 /**
- * The kinds of command handler `AddCommandEnvironment` takes.
- * See r[native.handlers.add].
+ * The kinds of command handler `AddCommandEnvironment` and
+ * `StackCommandEnvironment` take: one that only gets the command, or one that
+ * can also read and write the command's redirected input and output.
  */
 #define DIRECT_COMMAND_ENVIRONMENT 1
 #define REDIRECTING_COMMAND_ENVIRONMENT 2

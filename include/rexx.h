@@ -403,7 +403,7 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
  */
 #define MAX_QUEUE_NAME_LENGTH 250
 /**
- * The return codes of `RexxCallBack`.
+ * The return codes of `RexxCallBack`, which never answers `RX_CB_TOOMANYP`.
  */
 #define RX_CB_OK 0
 #define RX_CB_BADP 1
