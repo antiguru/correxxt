@@ -76,10 +76,12 @@ unexposed; `.rexxinfo` is an instance, not a class). None of these programs refe
 `callgrind.sh NAME=BINARY NAME=BINARY...` runs every program here, `pingpong/*.rex` (named
 `pingmsg`, `pingsem`, `pingguard`) and `../rexxcps/rexxcps.rex` under callgrind on each binary and prints whole-process instruction
 counts, which the budget judges (`-B PCT`), beside the counts less libc.so.6 and ld-linux
-(`cgsum.py`). `layout-pad.py TREE COUNT` adds never-called functions to a tree's IR driver.
+(`tools/cgsum.rex`). The tables come from `tools/cgtable.rex` and `tools/walltable.rex`, which
+both scripts run with `REXX` (default: the checkout's `target/debug/rexx`).
+`rexx tools/layout-pad.rex TREE COUNT` adds never-called functions to a tree's IR driver.
 `wallclock.sh NAME=BINARY...` times the same programs, interleaved, or those `PROGRAMS` names
 (`PROGRAMS="pingpong/pingmsg pingpong/pingsem pingpong/pingguard"`). With `-x`, the oracle
 prints differently for `define` (an instance follows every change to its class, Deviation 110)
 and `hashdup` (a Relation answers and removes its oldest entry under an index, the rule
 Deviation 33 gives), so the script reports their stdout as differing.
-`cgdiff.py A B` prints per-function differences between two callgrind files.
+`rexx tools/cgdiff.rex A B` prints per-function differences between two callgrind files.
