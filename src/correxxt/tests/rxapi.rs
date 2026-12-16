@@ -246,6 +246,50 @@ fn other_activities_run_while_a_call_waits_for_the_service() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// A function call whose resolution waits for the service, while another activity adds a
+/// routine of that name to the program's package, finds the added routine on its next call:
+/// the call site does not keep the answer it got before the routine was added. With the daemon
+/// stopped for two seconds, main's `StaleProbe()` waits on its macro search and then resolves to
+/// the external file `staleprobe.rex`; meanwhile a started activity adds `STALEPROBE` through
+/// `Package~addRoutine`, which a package routine's place in the search puts ahead of the file.
+// spec: native.threads.blocking
+#[test]
+fn a_call_resolved_while_a_routine_is_added_finds_it_next_time() {
+    let service = Service::new();
+    let output = service.run(
+        "'true'\n\
+         call lineout 'staleprobe.rex', \"return 'file'\"\n\
+         call lineout 'staleprobe.rex'\n\
+         .local~added = .routine~new('added', \"return 'added'\")\n\
+         .local~stalling = 0\n\
+         t = .adder~new~start('add', .context~package)\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         .local~stalling = 1\n\
+         do i = 1 to 2\n\
+           say StaleProbe()\n\
+         end\n\
+         say t~result\n\
+         ::class adder\n\
+         ::method add\n\
+           use arg package\n\
+           do until .stalling = 1\n\
+           end\n\
+           call time 'R'\n\
+           do until time('E') > 0.5\n\
+           end\n\
+           package~addRoutine('STALEPROBE', .added)\n\
+           return 'added it'\n",
+    );
+    assert_eq!(
+        stdout(&output),
+        "file\nadded\nadded it\n",
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
 /// Runs `request` twice, the second time with the daemon stopped for two seconds, while a
 /// started activity stamps the time, after `setup` has run. The first run leaves each call site
 /// its resolution, so the second asks the service only what `request` itself asks. Answers

@@ -422,6 +422,10 @@ impl Interp {
             // The lines then move on the baton: an activity that ran while they were in
             // transit would find the session queue missing lines that are in neither place.
             let connected = self.api_request(&[], rxapi_client::client);
+            // Another activity's share, run while this one waited, has moved the lines already.
+            if self.queue.sharing != Sharing::Local {
+                return Ok(());
+            }
             match connected {
                 Ok(client) => {
                     // A line the service refuses raises 48.1, and that line and the ones after

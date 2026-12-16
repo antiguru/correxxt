@@ -88,27 +88,41 @@ impl Interp {
         if let Some(entry) = self.classic_functions.get(&upper) {
             return Some(*entry);
         }
+        let generation = self.routine_generation;
         let entry = self
             .resolve_classic(Registry::Function, &upper, false, held)
             .ok()
             .flatten()?;
-        self.classic_functions.insert(upper, entry);
+        self.keep_classic_function(upper, entry, generation);
         Some(entry)
     }
 
+    /// Keeps `entry` for `upper`, resolved by a lookup that began under
+    /// `generation`, unless a routine table moved meanwhile: the lookup gives
+    /// up the baton while it asks the service, and an `RXFUNCDROP` another
+    /// activity ran then removed what it would keep. The next call looks it up
+    /// again.
+    fn keep_classic_function(&mut self, upper: Vec<u8>, entry: ClassicEntry, generation: u32) {
+        if self.routine_generation == generation {
+            self.classic_functions.insert(upper, entry);
+        }
+    }
+
     /// Resolves `name` as `RxFuncAdd` does once it has registered it, starting a service if
-    /// needed, and keeps the handler. Whether it resolved.
-    pub(crate) fn resolve_classic_function(&mut self, upper: &[u8]) -> bool {
+    /// needed, and keeps the handler ([`Interp::keep_classic_function`]). The handler, where
+    /// it resolved.
+    pub(crate) fn resolve_classic_function(&mut self, upper: &[u8]) -> Option<ClassicEntry> {
         // Its callers hold no object across it that is not rooted elsewhere:
         // `RXFUNCADD`'s arguments wait in the value buffer, and installing a
         // registered `::ROUTINE` already gives up the baton where it loads a
         // library ([`Interp::resolve_library`]).
+        let generation = self.routine_generation;
         match self.resolve_classic(Registry::Function, upper, true, &[]) {
             Ok(Some(entry)) => {
-                self.classic_functions.insert(upper.to_vec(), entry);
-                true
+                self.keep_classic_function(upper.to_vec(), entry, generation);
+                Some(entry)
             }
-            _ => false,
+            _ => None,
         }
     }
 

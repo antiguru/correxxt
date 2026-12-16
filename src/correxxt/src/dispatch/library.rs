@@ -665,7 +665,10 @@ impl Interp {
     /// pool thread, which runs the other activities until it returns, so
     /// that a call that blocks does not stop them
     /// (`r[native.threads.blocking]`); a call that returns within the slice
-    /// costs no thread. A trace delivery that holds a guard has none served
+    /// costs no thread. Where none is, the slice starts once one is
+    /// ([`Interp::watch_vacancies_awaiting_others`]), as where a callback of
+    /// the call starts the activity the call then waits for; until then the
+    /// call costs the timer nothing. A trace delivery that holds a guard has none served
     /// so ([`Interp::delivery_keeps_the_kernel`]), nor does a call made while
     /// a thread serves a vacancy below it ([`Interp::serves_a_vacancy`]).
     /// Otherwise, and before the slice has passed, the first thread that
@@ -676,9 +679,8 @@ impl Interp {
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
-        let watched =
-            self.others_live() && !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
-        let watch = watched.then(|| self.timer.handle());
+        let watched = !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
+        let watch = watched.then(|| (self.timer.handle(), self.others_live()));
         self.push_vacancy(frame);
         Vacated {
             watch,
@@ -1963,10 +1965,11 @@ impl<'p> Recalling<'p> {
 /// taken, and recalls the baton from the thread serving the vacancy where one
 /// does, as a pool thread recalls it for a callback of its call.
 pub(crate) struct Vacated {
-    /// Where another activity is alive, the timer entry that hands the
-    /// vacancy to a pool thread once the call has run a slice
-    /// ([`crate::island::serve_late`]).
-    watch: Option<crate::timer::TimerHandle>,
+    /// Where the vacancy is to be watched, the timer entry that hands it to a
+    /// pool thread once the call has run a slice
+    /// ([`crate::island::serve_late`]), and whether another activity was
+    /// alive as the call began: where none was, the watch starts once one is.
+    watch: Option<(crate::timer::TimerHandle, bool)>,
     baton: Arc<InterpBaton>,
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
@@ -2023,15 +2026,12 @@ impl Vacated {
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
         let depth = match self.watch {
-            Some(watch) => {
-                let (depth, number) = self.baton.vacate_numbered(self.own);
-                watch.watch(crate::timer::Watch {
-                    baton: Arc::clone(&self.baton),
-                    depth,
-                    number,
-                });
+            Some((timer, true)) => {
+                let (depth, number) = self.baton.vacate_numbered(self.own, false);
+                timer.watch(Arc::clone(&self.baton), depth, number);
                 depth
             }
+            Some((_, false)) => self.baton.vacate_numbered(self.own, true).0,
             None => self.baton.vacate(self.own),
         };
         self.depth.set(Some(depth));

@@ -190,6 +190,10 @@ pub(super) const SHAPE: Shape = Shape {
 pub(super) struct Ran {
     pub(super) outcome: Outcome,
     pub(super) exits: u64,
+    /// The pool threads the run's pool spawned, from whichever thread reserved them.
+    pub(super) spawned: u64,
+    /// The vacancies the interpreter's thread had the timer watch.
+    pub(super) watched: u64,
     pub(super) beyond: u64,
     pub(super) thread: ThreadId,
     pub(super) takes: u64,
@@ -272,6 +276,8 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             Ran {
                 outcome,
                 exits: crate::scheduler::native_exits(),
+                spawned: crate::scheduler::threads_spawned(),
+                watched: crate::timer::vacancies_watched(),
                 beyond: crate::scheduler::threads_beyond_bound(),
                 thread: std::thread::current().id(),
                 takes: crate::dispatch::library::callback_takes(),
@@ -436,6 +442,119 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 0 other\n");
     assert_eq!(MEETINGS[3].outcome(), (2, 0));
+}
+
+/// A lone activity's pinned native calls, which run with the baton vacated, have the timer
+/// watch none of their vacancies, so a program with one activity costs the timer nothing; a
+/// callback that starts an activity has the call's vacancy watched from then on.
+// spec: native.threads.blocking
+#[test]
+fn a_lone_activitys_vacated_calls_have_no_watch() {
+    let lone = run(
+        "do 50\n  interpret 'call HERE'\nend\nsay 'done'\n::requires 'pooltest' LIBRARY\n",
+        None,
+    );
+    assert_eq!(lone.outcome.exit_code, 0, "{}", lone.stderr());
+    assert_eq!(lone.stdout(), "done\n");
+    assert_eq!(lone.watched, 0);
+    let path = awaited_file("lone-then-started");
+    let started = run(
+        &format!(
+            "interpret \"r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
+             say 'main' r .environment~t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method launch\n\
+               .environment~t = .t~new~start('other')\n\
+             ::class t\n\
+             ::method other\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(started.outcome.exit_code, 0, "{}", started.stderr());
+    assert!(started.watched >= 1, "{} watched", started.watched);
+}
+
+/// A file for a test to wait on, named for it and this process, removed first.
+fn awaited_file(test: &str) -> String {
+    let path = std::env::temp_dir().join(format!("correxxt-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path.to_string_lossy().into_owned()
+}
+
+/// A native call whose callback holds the baton for longer than a slice, and which then
+/// blocks until a started activity acts: the other activities run once the callback has
+/// returned. Main's pinned `SENDTHENAWAIT` sends `SLOW`, which runs for a while before it raises
+/// a flag, and then waits for a file that a started activity writes only once it has seen the
+/// flag. The slice after the call vacated the baton passes while the callback holds it, so
+/// the call's vacancy is watched again until the callback has given it up, and the timer
+/// thread then starts the pool thread that serves it, which the run's count of spawned threads
+/// sees.
+// spec: native.threads.blocking
+#[test]
+fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
+    let path = awaited_file("long-callback");
+    let ran = run(
+        &format!(
+            ".environment~flag = 0\n\
+             t = .t~new~start('other')\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'SLOW', '{path}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method slow\n\
+               call time 'R'\n\
+               do until time('E') > 0.2\n\
+               end\n\
+               .environment~flag = 1\n\
+             ::class t\n\
+             ::method other\n\
+               do until .environment~flag = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
+    assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
+}
+
+/// A native call made while no other activity is alive, whose callback starts one, and which
+/// then blocks until that activity acts: the started activity runs. Main's pinned
+/// `SENDTHENAWAIT` sends `LAUNCH`, which starts an activity that writes the file the call then
+/// waits for.
+// spec: native.threads.blocking
+#[test]
+fn a_vacated_call_that_blocks_on_an_activity_its_callback_started_runs_it() {
+    let path = awaited_file("started-in-callback");
+    let ran = run(
+        &format!(
+            "interpret \"r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
+             say 'main' r .environment~t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method launch\n\
+               .environment~t = .t~new~start('other')\n\
+             ::class t\n\
+             ::method other\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread

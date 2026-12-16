@@ -2566,10 +2566,7 @@ impl Interp {
                 }
                 LibraryLoad::Loaded(_) | LibraryLoad::Version => false,
             };
-            if classic_library
-                && self.resolve_classic_function(&upper)
-                && let Some(classic) = self.classic_functions.get(&upper).copied()
-            {
+            if classic_library && let Some(classic) = self.resolve_classic_function(&upper) {
                 self.routines_changed();
                 return Ok((Vec::new(), None, Some(classic)));
             }

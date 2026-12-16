@@ -66,7 +66,7 @@ pub(crate) fn rxfuncadd(
     // The service is asked through `Interp::api_request`; the arguments wait
     // rooted in the value buffer.
     let made = interp.api_request(&[], || register_function(&upper, &module, &procedure));
-    let resolved = interp.resolve_classic_function(&upper);
+    let resolved = interp.resolve_classic_function(&upper).is_some();
     if !resolved && made {
         interp.api_request(&[], || drop_function(&upper));
     }

@@ -160,10 +160,13 @@ table, not guessed.
   does every wait for an answer of the API service where another activity is alive
   (`Interp::api_request`), except the move of the session queue's lines to the service as a command
   starts, which stays on the baton so that no other activity sees the queue half moved. Where
-  another activity is alive as the call starts, and the call is not made in a trace delivery that
+  another activity is alive as the call starts, or once a callback of it starts one
+  (`Interp::watch_vacancies_awaiting_others`), and the call is not made in a trace delivery that
   holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
   thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
-  until the call returns; a call that returns within the slice costs no thread, and so does one made
+  until the call returns. A vacancy a callback has taken back is watched again each slice until it
+  is free or gone, and a timer entry keeps one watch per vacancy still on the stack. A call that
+  returns within the slice costs no thread, and so does one made
   while a thread already serves a vacancy below it, so that callback recursion does not start a
   thread a level. A returned call whose server runs an activity inside a nested construct waits for
   it to leave the construct (Deviation 230). Before the slice, or without another activity, the

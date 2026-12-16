@@ -801,6 +801,7 @@ impl Scheduler for Interp {
         if self.sim.is_some() {
             self.sim_spawned(id.index());
         }
+        self.watch_vacancies_awaiting_others();
         id
     }
 
@@ -2763,6 +2764,7 @@ impl Interp {
         table.idle[id.index()] = Some(idle);
         table.attached += 1;
         self.with_idle_activity(id, Interp::push_attached_frame);
+        self.watch_vacancies_awaiting_others();
         Some(id)
     }
 
@@ -2954,6 +2956,21 @@ impl Interp {
             .vacancies
             .iter()
             .any(|vacancy| vacancy.served)
+    }
+
+    /// Has the timer watch each vacancy of a native call that began while no
+    /// other activity was alive ([`Interp::vacated`]), now that one is: a
+    /// callback of such a call that starts an activity the call then waits
+    /// for does not leave the call stopping it. Costs nothing where no
+    /// vacancy is on the stack.
+    pub(crate) fn watch_vacancies_awaiting_others(&self) {
+        if self.activities.vacancies.is_empty() {
+            return;
+        }
+        let timer = self.timer.handle();
+        for (depth, number) in self.baton.take_awaiting_others() {
+            timer.watch(crate::sync::Arc::clone(&self.baton), depth, number);
+        }
     }
 
     /// Whether the running activity delivers another activity's trace line,
