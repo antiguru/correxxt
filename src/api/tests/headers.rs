@@ -63,3 +63,35 @@ fn headers_are_current() {
          REXX_HEADERS_REFRESH=1 and read the diff: {stale:?}"
     );
 }
+
+/// Every interface table, each of its members and each C++ method of a
+/// context carries a description into the header (#1131): a member added
+/// without one is named here rather than written undocumented.
+#[test]
+fn every_interface_member_is_documented() {
+    use correxxt_api::header::{CONTEXTS, TABLE_DOCS, TABLES, method_docs, methods};
+    let blank = |docs: &[&str]| docs.iter().all(|line| line.trim().is_empty());
+    let mut missing = Vec::new();
+    for ((table, members), (docs, member_docs)) in TABLES.iter().zip(TABLE_DOCS) {
+        if blank(docs) {
+            missing.push((*table).to_string());
+        }
+        assert_eq!(members.len(), member_docs.len(), "{table}");
+        for ((member, _), docs) in members.iter().zip(member_docs.iter()) {
+            if blank(docs) {
+                missing.push(format!("{table}.{member}"));
+            }
+        }
+    }
+    for (context, _) in CONTEXTS {
+        for method in methods(context) {
+            if blank(method_docs(context, &method)) {
+                missing.push(format!("{context}::{}", method.signature()));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "these have no description: {missing:#?}"
+    );
+}
