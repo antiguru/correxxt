@@ -99,6 +99,10 @@ struct State {
     /// Whether no thread is spawned beyond the bound.
     #[cfg(test)]
     fixed: bool,
+    /// How many of the next reservations fail as a thread that cannot be
+    /// spawned does ([`Pool::refuse`]).
+    #[cfg(test)]
+    refusals: usize,
     /// The counts of the thread that made the pool ([`COUNTS`]), which each
     /// spawn adds to whichever thread reserves it, the timer thread's late
     /// claims ([`crate::island::serve_late`]) among them.
@@ -150,6 +154,8 @@ impl Pool {
                     mode: Mode::Normal,
                     #[cfg(test)]
                     fixed: false,
+                    #[cfg(test)]
+                    refusals: 0,
                     #[cfg(test)]
                     counts: COUNTS.with(Arc::clone),
                 }),
@@ -216,6 +222,13 @@ impl Pool {
         );
     }
 
+    /// Has the next `reservations` reservations fail as where the system
+    /// refuses a thread, whether or not one is idle.
+    #[cfg(test)]
+    pub(crate) fn refuse(&self, reservations: usize) {
+        lock(&self.shared.state).refusals = reservations;
+    }
+
     fn reserve_for(&self, native: bool) -> Result<Option<Worker>, crate::Failure> {
         let mut state = lock(&self.shared.state);
         if state.bound == 0
@@ -223,6 +236,11 @@ impl Pool {
             || (state.mode == Mode::SimNative && !native)
         {
             return Ok(None);
+        }
+        #[cfg(test)]
+        if state.refusals > 0 {
+            state.refusals -= 1;
+            return Err(spawn_failed());
         }
         if let Some(worker) = state.idle.pop() {
             return Ok(Some(worker));

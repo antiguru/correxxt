@@ -399,7 +399,22 @@ fn new_pool() -> crate::scheduler::Pool {
     if POOL_FIXED.with(std::cell::Cell::get) {
         pool.fix_at_bound();
     }
+    pool.refuse(POOL_REFUSALS.with(std::cell::Cell::get));
     pool
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many reservations the pools of interpreters this thread makes
+    /// refuse first.
+    static POOL_REFUSALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Has the pools of interpreters this thread makes refuse their first
+/// `reservations` reservations, as where the system refuses a thread.
+#[cfg(test)]
+pub(crate) fn set_pool_refusals(reservations: usize) {
+    POOL_REFUSALS.with(|refusals| refusals.set(reservations));
 }
 
 #[cfg(test)]
@@ -5419,6 +5434,8 @@ fn execute_kept(
     let chunks_refused = interp.chunks_refused;
     #[cfg(test)]
     crate::dispatch::library::note_callback_takes(interp.baton.takes());
+    #[cfg(test)]
+    crate::timer::note_busy_claims(interp.baton.busy_claims());
     #[cfg(test)]
     crate::scheduler::note_abandoned_held(&interp.activities);
 

@@ -236,6 +236,7 @@ struct Live {
 /// has passed: the baton it was vacated on, at `depth`, as the vacancy
 /// numbered `number` ([`crate::baton::Baton::vacate_numbered`]), and the
 /// interpreter's entry, to watch it again from.
+#[derive(Clone)]
 pub(crate) struct Watch {
     handle: TimerHandle,
     baton: Arc<crate::island::InterpBaton>,
@@ -244,10 +245,13 @@ pub(crate) struct Watch {
 }
 
 impl Watch {
-    /// Serves the vacancy where it is free, and watches it for another slice
-    /// where it is busy ([`crate::island::serve_late`]).
+    /// Serves the vacancy where it is free, and has it watched again a
+    /// slice from now where no pool thread could be started for it, or once
+    /// it is free again where it is busy ([`crate::island::serve_late`]).
     fn run(self) {
-        if crate::island::serve_late(&self.baton, self.depth, self.number) {
+        let rewatch = self.clone();
+        let rewatch = move || rewatch.handle.arm(rewatch);
+        if crate::island::serve_late(&self.baton, self.depth, self.number, rewatch) {
             self.handle.arm(self);
         }
     }
@@ -301,6 +305,26 @@ std::thread_local! {
 #[cfg(all(test, not(loom)))]
 pub(crate) fn vacancies_watched() -> u64 {
     WATCHED.with(std::cell::Cell::get)
+}
+
+#[cfg(all(test, not(loom)))]
+std::thread_local! {
+    /// How many late claims found a vacancy of the interpreters this thread
+    /// ran busy ([`note_busy_claims`]).
+    static BUSY: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Adds an interpreter's count of late claims that found a vacancy busy to
+/// [`BUSY`], as it ends.
+#[cfg(all(test, not(loom)))]
+pub(crate) fn note_busy_claims(busy: u64) {
+    BUSY.with(|counted| counted.set(counted.get() + busy));
+}
+
+/// [`BUSY`]'s count.
+#[cfg(all(test, not(loom)))]
+pub(crate) fn busy_claims() -> u64 {
+    BUSY.with(std::cell::Cell::get)
 }
 
 /// Adds `watch`, due `at`, to `watches`, in place of one of the same vacancy.

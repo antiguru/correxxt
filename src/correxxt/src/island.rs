@@ -152,28 +152,39 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
 }
 
 /// On the timer thread, a slice after a native call vacated the baton at
-/// `depth` as the vacancy numbered `number` while another activity was alive:
-/// where the vacancy is still free, claims it and hands it to a pool thread it
-/// starts to run the other activities until the call returns
+/// `depth` as the vacancy numbered `number`, where another activity was alive
+/// then or has since been started by a callback of the call: where the
+/// vacancy is still free, claims it and hands it to a pool thread it starts to
+/// run the other activities until the call returns
 /// (`r[native.threads.blocking]`). A call that returned meanwhile, or whose
-/// vacancy a recall handed to a server, starts none. Answers whether the
-/// vacancy is still the call's but busy, so that it is to be watched for
-/// another slice: its call took it back for a callback, which may yet free it
-/// again and leave the call blocked.
-pub(crate) fn serve_late(baton: &InterpBaton, depth: usize, number: u64) -> bool {
-    let island = match baton.try_claim_vacancy(depth, number) {
+/// vacancy a recall handed to a server, starts none. Where the vacancy is
+/// still the call's but busy, as where its call took it back for a callback,
+/// it keeps `rewatch` for the thread that frees it again to run, which leaves
+/// the call blocked with the vacancy free. Answers whether the vacancy is to
+/// be watched for another slice: no pool thread could be started for it.
+pub(crate) fn serve_late(
+    baton: &InterpBaton,
+    depth: usize,
+    number: u64,
+    rewatch: impl FnOnce() + Send + 'static,
+) -> bool {
+    let island = match baton.try_claim_vacancy(depth, number, rewatch) {
         crate::baton::LateClaim::Claimed(island) => island,
-        crate::baton::LateClaim::Busy => return true,
-        crate::baton::LateClaim::Gone => return false,
+        crate::baton::LateClaim::Busy | crate::baton::LateClaim::Gone => return false,
     };
     // SAFETY: as in `wait_served`: the claim holds the baton, and the vacating
     // thread touches the interpreter again only once it has the vacancy back.
     let started = unsafe { island.0.as_ref() }.start_vacancy_server();
     match started {
-        Some(server) => baton.hand_vacancy(server),
-        None => baton.free_vacancy(),
+        Some(server) => {
+            baton.hand_vacancy(server);
+            false
+        }
+        None => {
+            baton.free_vacancy();
+            true
+        }
     }
-    false
 }
 
 /// Closes the baton it holds when it drops, as the interpreter holding it

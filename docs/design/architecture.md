@@ -164,8 +164,10 @@ table, not guessed.
   (`Interp::watch_vacancies_awaiting_others`), and the call is not made in a trace delivery that
   holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
   thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
-  until the call returns. A vacancy a callback has taken back is watched again each slice until it
-  is free or gone, and a timer entry keeps one watch per vacancy still on the stack. A call that
+  until the call returns. A vacancy the timer finds busy, as where a callback has taken it back,
+  keeps its watch for the thread that frees it to file again, so it is watched again a slice after
+  it is free; one for which the pool gives no thread is watched again a slice later; and a timer
+  entry keeps one watch per vacancy still on the stack. A call that
   returns within the slice costs no thread, and so does one made
   while a thread already serves a vacancy below it, so that callback recursion does not start a
   thread a level. A returned call whose server runs an activity inside a nested construct waits for

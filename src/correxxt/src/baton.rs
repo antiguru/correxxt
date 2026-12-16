@@ -26,6 +26,9 @@ pub(crate) struct Baton<L: Copy> {
     /// How many times a callback took it.
     #[cfg(all(test, not(loom)))]
     takes: std::sync::atomic::AtomicU64,
+    /// How many late claims found a vacancy busy ([`LateClaim::Busy`]).
+    #[cfg(all(test, not(loom)))]
+    busy: std::sync::atomic::AtomicU64,
 }
 
 struct State<L> {
@@ -56,6 +59,9 @@ struct Lend<L> {
     /// Whether the vacancy is to be watched once another activity starts
     /// ([`Baton::take_awaiting_others`]).
     awaits_others: bool,
+    /// What a late claim that found the vacancy busy left to run once it is
+    /// free again ([`Baton::try_claim_vacancy`]).
+    on_free: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// This thread's key, which no other thread of the process is given and
@@ -128,6 +134,8 @@ impl<L: Copy> Baton<L> {
             held_by: AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
             takes: std::sync::atomic::AtomicU64::new(0),
+            #[cfg(all(test, not(loom)))]
+            busy: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -142,6 +150,12 @@ impl<L: Copy> Baton<L> {
     #[cfg(all(test, not(loom)))]
     pub(crate) fn takes(&self) -> u64 {
         self.takes.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// How many late claims found a vacancy busy.
+    #[cfg(all(test, not(loom)))]
+    pub(crate) fn busy_claims(&self) -> u64 {
+        self.busy.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Makes `holder` the thread holding the baton.
@@ -270,6 +284,7 @@ impl<L: Copy> Baton<L> {
             claimed: false,
             number: 0,
             awaits_others: false,
+            on_free: None,
         });
         self.set_holder(&mut state, Some(to));
         // Not `notify`: the guard stays held to wait below.
@@ -383,6 +398,7 @@ impl<L: Copy> Baton<L> {
             claimed: false,
             number,
             awaits_others,
+            on_free: None,
         });
         self.set_holder(&mut state, None);
         self.notify(state);
@@ -409,8 +425,16 @@ impl<L: Copy> Baton<L> {
     /// claims one. [`LateClaim::Busy`] where it is still on the stack but not
     /// free now, and not handed to a thread that serves it: its vacating
     /// thread took it back for a callback, a lend stands above it, or a
-    /// recall's claim holds it, any of which may free it again.
-    pub(crate) fn try_claim_vacancy(&self, depth: usize, number: u64) -> LateClaim<L> {
+    /// recall's claim holds it, any of which may free it again. The vacancy
+    /// then keeps `on_free`, in place of any it kept, and the thread that
+    /// frees it next runs it ([`Baton::free_vacancy`]); one taken back for
+    /// good or handed on drops it.
+    pub(crate) fn try_claim_vacancy(
+        &self,
+        depth: usize,
+        number: u64,
+        on_free: impl FnOnce() + Send + 'static,
+    ) -> LateClaim<L> {
         let me = me().1;
         let mut state = lock(&self.state);
         let Some(lend) = state.lends.get(depth).filter(|lend| lend.number == number) else {
@@ -420,6 +444,9 @@ impl<L: Copy> Baton<L> {
             return LateClaim::Gone;
         }
         if state.holder.is_some() || state.lends.len() != depth + 1 || !lend.free() {
+            state.lends[depth].on_free = Some(Box::new(on_free));
+            #[cfg(all(test, not(loom)))]
+            self.busy.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             return LateClaim::Busy;
         }
         let lend = &mut state.lends[depth];
@@ -495,7 +522,8 @@ impl<L: Copy> Baton<L> {
     }
 
     /// Frees the vacancy this thread holds by a claim or a take, for the
-    /// next thread to take or claim.
+    /// next thread to take or claim, and then, without the baton's lock, runs
+    /// what a late claim that found it busy left for it.
     ///
     /// # Panics
     ///
@@ -515,8 +543,12 @@ impl<L: Copy> Baton<L> {
             .expect("a thread freed a vacancy it does not hold");
         lend.lendee = None;
         lend.claimed = false;
+        let on_free = lend.on_free.take();
         self.set_holder(&mut state, None);
         self.notify(state);
+        if let Some(on_free) = on_free {
+            on_free();
+        }
     }
 
     /// Hands the vacancy this thread claimed to `to`, which holds the baton
@@ -650,8 +682,11 @@ mod tests {
         assert_eq!(again, depth);
         std::thread::scope(|scope| {
             scope.spawn(|| {
-                assert_eq!(baton.try_claim_vacancy(depth, old), LateClaim::Gone);
-                assert_eq!(baton.try_claim_vacancy(depth, new), LateClaim::Claimed(2));
+                assert_eq!(baton.try_claim_vacancy(depth, old, || ()), LateClaim::Gone);
+                assert_eq!(
+                    baton.try_claim_vacancy(depth, new, || ()),
+                    LateClaim::Claimed(2)
+                );
                 baton.free_vacancy();
             });
         });
@@ -660,22 +695,33 @@ mod tests {
     }
 
     /// A late claim finds the vacancy busy while its vacating thread has
-    /// taken it back for a callback, and claims it once the callback has
-    /// freed it again; once taken back for good it is gone.
+    /// taken it back for a callback, leaves what it passed for the callback's
+    /// end to run, and claims it once the callback has freed it again; once
+    /// taken back for good it is gone.
     #[test]
     fn a_late_claim_finds_a_vacancy_taken_back_for_a_callback_busy() {
         let baton = Baton::<u8>::new();
         baton.acquire();
         let (depth, number) = baton.vacate_numbered(1, false);
         assert!(baton.take_vacancy(depth));
+        let (freed, ran) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
-            scope.spawn(|| assert_eq!(baton.try_claim_vacancy(depth, number), LateClaim::Busy));
+            scope.spawn(|| {
+                let freed = freed.clone();
+                let on_free = move || freed.send(()).expect("the test waits for the run");
+                assert_eq!(
+                    baton.try_claim_vacancy(depth, number, on_free),
+                    LateClaim::Busy
+                );
+            });
         });
+        assert!(ran.try_recv().is_err(), "ran while the vacancy was busy");
         baton.give_back_or_free();
+        assert!(ran.try_recv().is_ok(), "the callback's end did not run it");
         std::thread::scope(|scope| {
             scope.spawn(|| {
                 assert_eq!(
-                    baton.try_claim_vacancy(depth, number),
+                    baton.try_claim_vacancy(depth, number, || ()),
                     LateClaim::Claimed(1)
                 );
                 baton.free_vacancy();
@@ -683,7 +729,12 @@ mod tests {
         });
         assert!(baton.reclaim_free(depth));
         std::thread::scope(|scope| {
-            scope.spawn(|| assert_eq!(baton.try_claim_vacancy(depth, number), LateClaim::Gone));
+            scope.spawn(|| {
+                assert_eq!(
+                    baton.try_claim_vacancy(depth, number, || ()),
+                    LateClaim::Gone
+                )
+            });
         });
         baton.release();
     }

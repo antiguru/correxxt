@@ -164,6 +164,8 @@ pub(super) struct Shape {
     pub(super) stack: Option<usize>,
     pub(super) bound: Option<usize>,
     pub(super) fixed: bool,
+    /// How many reservations the pool refuses first, as where the system refuses a thread.
+    pub(super) refusals: usize,
     pub(super) deadline: Duration,
     pub(super) library: (&'static [u8], fn() -> correxxt_api::load::Library),
     pub(super) interpreter_stack: usize,
@@ -176,6 +178,7 @@ pub(super) const SHAPE: Shape = Shape {
     stack: None,
     bound: None,
     fixed: false,
+    refusals: 0,
     deadline: Duration::from_secs(60),
     library: (b"pooltest", library),
     interpreter_stack: crate::INTERPRETER_STACK_BYTES,
@@ -194,6 +197,8 @@ pub(super) struct Ran {
     pub(super) spawned: u64,
     /// The vacancies the interpreter's thread had the timer watch.
     pub(super) watched: u64,
+    /// How many times the timer found a vacancy of the run's busy.
+    pub(super) busy: u64,
     pub(super) beyond: u64,
     pub(super) thread: ThreadId,
     pub(super) takes: u64,
@@ -260,6 +265,7 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             if shape.fixed {
                 crate::set_pool_fixed();
             }
+            crate::set_pool_refusals(shape.refusals);
             if let Some(path) = shape.panic_at_call_end {
                 crate::set_panic_at_call_end(path);
             }
@@ -278,6 +284,7 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
                 exits: crate::scheduler::native_exits(),
                 spawned: crate::scheduler::threads_spawned(),
                 watched: crate::timer::vacancies_watched(),
+                busy: crate::timer::busy_claims(),
                 beyond: crate::scheduler::threads_beyond_bound(),
                 thread: std::thread::current().id(),
                 takes: crate::dispatch::library::callback_takes(),
@@ -491,9 +498,9 @@ fn awaited_file(test: &str) -> String {
 /// returned. Main's pinned `SENDTHENAWAIT` sends `SLOW`, which runs for a while before it raises
 /// a flag, and then waits for a file that a started activity writes only once it has seen the
 /// flag. The slice after the call vacated the baton passes while the callback holds it, so
-/// the call's vacancy is watched again until the callback has given it up, and the timer
+/// the call's vacancy is watched again once the callback has given it up, and the timer
 /// thread then starts the pool thread that serves it, which the run's count of spawned threads
-/// sees.
+/// sees. The timer finds the vacancy busy once, not at each slice the callback runs for.
 // spec: native.threads.blocking
 #[test]
 fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
@@ -522,6 +529,50 @@ fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
         ),
         None,
     );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
+    assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
+    assert!(
+        ran.busy <= 1,
+        "the vacancy was found busy {} times",
+        ran.busy
+    );
+}
+
+/// A native call that blocks where the system refuses the pool a thread runs the other
+/// activities once it gives one: the timer, finding no thread a slice after the call vacated
+/// the baton, looks again at each slice. The pool refuses its first reservations, while main's
+/// pinned `SENDTHENAWAIT` raises a flag and then waits for a file that a started activity writes
+/// only once it has seen the flag.
+// spec: native.threads.blocking
+#[test]
+fn a_vacated_call_that_blocks_where_a_thread_is_refused_runs_the_others_once_one_is_given() {
+    let path = awaited_file("refused-thread");
+    let ran = run_shaped(
+        &format!(
+            ".environment~flag = 0\n\
+             t = .t~new~start('other')\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'RAISE', '{path}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method raise\n\
+               .environment~flag = 1\n\
+             ::class t\n\
+             ::method other\n\
+               do until .environment~flag = 1\n\
+               end\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        Shape {
+            refusals: 3,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
     let _ = std::fs::remove_file(&path);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 1 other\n");
