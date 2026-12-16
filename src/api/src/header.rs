@@ -286,6 +286,96 @@ pub const TABLES: &[(&str, &[(&str, CMember)])] = &[
     ("IORedirectorInterface", IORedirectorInterface::C_DECLS),
 ];
 
+/// The documentation of each table of [`TABLES`], in the same order: the
+/// table's own and each member's, in the order of its members.
+pub const TABLE_DOCS: &[(&[&str], &[&[&str]])] = &[
+    (
+        RexxInstanceInterface::C_DOCS,
+        RexxInstanceInterface::MEMBER_DOCS,
+    ),
+    (
+        RexxThreadInterface::C_DOCS,
+        RexxThreadInterface::MEMBER_DOCS,
+    ),
+    (
+        MethodContextInterface::C_DOCS,
+        MethodContextInterface::MEMBER_DOCS,
+    ),
+    (
+        CallContextInterface::C_DOCS,
+        CallContextInterface::MEMBER_DOCS,
+    ),
+    (
+        ExitContextInterface::C_DOCS,
+        ExitContextInterface::MEMBER_DOCS,
+    ),
+    (
+        IORedirectorInterface::C_DOCS,
+        IORedirectorInterface::MEMBER_DOCS,
+    ),
+];
+
+/// The documentation of the instance fields the thread context reads
+/// ([`THREAD_INSTANCE_FIELDS`]), by the field's C name.
+const INSTANCE_FIELD_DOCS: &[(&str, &[&str])] = &[(
+    "applicationData",
+    &[
+        " The pointer the `APPLICATION_DATA` option of `RexxCreateInterpreter`",
+        " gave the instance, or null where it gave none.",
+    ],
+)];
+
+/// The documentation of member `member` of the table of context `context`.
+///
+/// # Panics
+/// If `context` is not one of [`CONTEXTS`] or its table has no member
+/// `member`.
+fn member_docs(context: &str, member: &str) -> &'static [&'static str] {
+    let at = CONTEXTS
+        .iter()
+        .position(|(tag, _)| *tag == context)
+        .unwrap_or_else(|| panic!("{context} is not a context struct"));
+    let place = TABLES[at]
+        .1
+        .iter()
+        .position(|(name, _)| *name == member)
+        .unwrap_or_else(|| panic!("{member} is not a member of {context}'s table"));
+    TABLE_DOCS[at].1[place]
+}
+
+/// The documentation of C++ method `method` of context `context`: that of
+/// the member or field it reaches.
+///
+/// # Panics
+/// If a forwarded method has no thread context method of its name and
+/// parameters, or an instance field has no documentation of its own.
+#[must_use]
+pub fn method_docs(context: &str, method: &Method) -> &'static [&'static str] {
+    match method.body {
+        Body::Table(member) | Body::Value(member) => member_docs(context, member),
+        Body::Instance(member) => member_docs("RexxInstance_", member),
+        Body::Thread => {
+            let forwarded = thread_methods()
+                .into_iter()
+                .find(|own| own.name == method.name && own.parameters == method.parameters)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{} forwards to no thread context method",
+                        method.signature()
+                    )
+                });
+            method_docs("RexxThreadContext_", &forwarded)
+        }
+        Body::InstanceField(field) => {
+            INSTANCE_FIELD_DOCS
+                .iter()
+                .find(|(name, _)| *name == field)
+                .unwrap_or_else(|| panic!("the instance field {field} has no documentation"))
+                .1
+        }
+    }
+}
+
 /// The generated text of one section of one file.
 pub struct Section {
     /// The file, relative to `include/`.
@@ -730,7 +820,20 @@ fn operators(out: &mut String, conversions: &[(&str, &str)], assignments: &[(&st
 
 /// Writes the Rust description as a Doxygen block before the definition.
 fn c_doc(out: &mut String, lines: &[&str]) {
-    out.push_str("/**\n");
+    c_doc_at(out, lines, "");
+}
+
+/// [`c_doc`], each line of the block after `indent`.
+///
+/// # Panics
+/// If `lines` is empty: every declaration the header documents has a
+/// description.
+fn c_doc_at(out: &mut String, lines: &[&str], indent: &str) {
+    assert!(
+        !lines.is_empty(),
+        "a documented declaration has no description"
+    );
+    writeln!(out, "{indent}/**").unwrap();
     for line in lines {
         assert!(
             !line.contains("*/"),
@@ -738,12 +841,12 @@ fn c_doc(out: &mut String, lines: &[&str]) {
         );
         let line = line.strip_prefix(' ').unwrap_or(line).trim_end();
         if line.is_empty() {
-            out.push_str(" *\n");
+            writeln!(out, "{indent} *").unwrap();
         } else {
-            writeln!(out, " * {line}").unwrap();
+            writeln!(out, "{indent} * {line}").unwrap();
         }
     }
-    out.push_str(" */\n");
+    writeln!(out, "{indent} */").unwrap();
 }
 
 /// Every struct of `list`: the typedefs of the tagged ones first, then each
@@ -815,15 +918,19 @@ fn context_typedefs() -> String {
     out
 }
 
-/// The interface tables: one function pointer per function member, in order.
+/// The interface tables: one function pointer per function member, in order,
+/// each documented as its Rust member is.
 fn tables() -> String {
     let mut out = String::new();
     for (at, (name, members)) in TABLES.iter().enumerate() {
         if at > 0 {
             out.push('\n');
         }
+        let (docs, member_docs) = TABLE_DOCS[at];
+        c_doc(&mut out, docs);
         out.push_str("typedef struct {\n");
-        for (member, decl) in *members {
+        for ((member, decl), docs) in members.iter().zip(member_docs) {
+            c_doc_at(&mut out, docs, "    ");
             match decl {
                 CMember::Value(tokens) => {
                     writeln!(out, "    {};", declarator(&c_type(tokens), member)).unwrap();
@@ -850,6 +957,7 @@ fn context_structs() -> String {
         fields(&mut out, members, &[], "    ");
         out.push_str("#ifdef __cplusplus\n");
         for method in methods(tag) {
+            c_doc_at(&mut out, method_docs(tag, &method), "    ");
             writeln!(out, "    {}", method.definition()).unwrap();
         }
         out.push_str("#endif\n");
