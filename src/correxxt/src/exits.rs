@@ -231,7 +231,7 @@ impl Interp {
     }
 
     /// The queue exit's pull: the line a handler returned, `Some(None)` where it returned
-    /// none, which reads as an empty queue.
+    /// none, which PULL and a LINEIN on the queue read as `.nil`.
     pub(crate) fn pull_exit(&mut self) -> Result<Option<Option<Vec<u8>>>, Failure> {
         Ok(self.exit_call(ExitRequest::Pull)?.map(|reply| reply.text))
     }

@@ -26,23 +26,59 @@ extern "C" {
 /* BEGIN GENERATED contexts */
 #ifdef __cplusplus
 struct RexxInstance_;
+/**
+ * The context `struct RexxInstance_` by its type name.
+ */
 typedef RexxInstance_ RexxInstance;
 struct RexxThreadContext_;
+/**
+ * The context `struct RexxThreadContext_` by its type name.
+ */
 typedef RexxThreadContext_ RexxThreadContext;
 struct RexxMethodContext_;
+/**
+ * The context `struct RexxMethodContext_` by its type name.
+ */
 typedef RexxMethodContext_ RexxMethodContext;
 struct RexxCallContext_;
+/**
+ * The context `struct RexxCallContext_` by its type name.
+ */
 typedef RexxCallContext_ RexxCallContext;
 struct RexxExitContext_;
+/**
+ * The context `struct RexxExitContext_` by its type name.
+ */
 typedef RexxExitContext_ RexxExitContext;
 struct RexxIORedirectorContext_;
+/**
+ * The context `struct RexxIORedirectorContext_` by its type name.
+ */
 typedef RexxIORedirectorContext_ RexxIORedirectorContext;
 #else
+/**
+ * In C, a pointer to the constant context `struct RexxInstance_`.
+ */
 typedef const struct RexxInstance_ *RexxInstance;
+/**
+ * In C, a pointer to the constant context `struct RexxThreadContext_`.
+ */
 typedef const struct RexxThreadContext_ *RexxThreadContext;
+/**
+ * In C, a pointer to the constant context `struct RexxMethodContext_`.
+ */
 typedef const struct RexxMethodContext_ *RexxMethodContext;
+/**
+ * In C, a pointer to the constant context `struct RexxCallContext_`.
+ */
 typedef const struct RexxCallContext_ *RexxCallContext;
+/**
+ * In C, a pointer to the constant context `struct RexxExitContext_`.
+ */
 typedef const struct RexxExitContext_ *RexxExitContext;
+/**
+ * In C, a pointer to the constant context `struct RexxIORedirectorContext_`.
+ */
 typedef const struct RexxIORedirectorContext_ *RexxIORedirectorContext;
 #endif
 /* END GENERATED contexts */
@@ -52,16 +88,47 @@ typedef void (RexxEntry *RexxPackageLoader)(RexxThreadContext *);
 typedef void (RexxEntry *RexxPackageUnloader)(RexxThreadContext *);
 
 /* BEGIN GENERATED handlers */
+/**
+ * An exit handler that takes the exit context before the function code, the
+ * subfunction code and the parameter block, and answers as a
+ * `RexxExitHandler` does. See r[native.header.handler-types].
+ */
 typedef int REXXENTRY RexxContextExitHandler(RexxExitContext *, int, int, PEXIT);
+/**
+ * A command handler: it takes the exit context, the name of the environment
+ * and the command, and answers the command's result object.
+ * See r[native.header.handler-types].
+ */
 typedef RexxObjectPtr REXXENTRY RexxContextCommandHandler(RexxExitContext *, RexxStringObject, RexxStringObject);
+/**
+ * A command handler of type `REDIRECTING_COMMAND_ENVIRONMENT`: it takes the
+ * exit context, the name of the environment, the command and the redirector
+ * context, and answers the command's result object.
+ * See r[native.header.handler-types].
+ */
 typedef RexxObjectPtr REXXENTRY RexxRedirectingCommandHandler(RexxExitContext *, RexxStringObject, RexxStringObject, RexxIORedirectorContext *);
 /* END GENERATED handlers */
 
 /* BEGIN GENERATED structs */
+/**
+ * The struct `_ValueDescriptor` by its type name; see its definition.
+ */
 typedef struct _ValueDescriptor ValueDescriptor;
+/**
+ * The struct `_RexxContextExit` by its type name; see its definition.
+ */
 typedef struct _RexxContextExit RexxContextExit;
+/**
+ * The struct `_RexxRoutineEntry` by its type name; see its definition.
+ */
 typedef struct _RexxRoutineEntry RexxRoutineEntry;
+/**
+ * The struct `_RexxMethodEntry` by its type name; see its definition.
+ */
 typedef struct _RexxMethodEntry RexxMethodEntry;
+/**
+ * The struct `_RexxPackageEntry` by its type name; see its definition.
+ */
 typedef struct _RexxPackageEntry RexxPackageEntry;
 
 /**
@@ -69,101 +136,468 @@ typedef struct _RexxPackageEntry RexxPackageEntry;
  * See r[native.header.descriptors].
  */
 struct _ValueDescriptor {
+    /**
+     * The value, in the union member that the type code names. The interpreter fills
+     * an argument's before the call, and the entry writes its result into element 0.
+     * See r[native.header.descriptors].
+     */
     union {
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_ARGLIST`.
+         */
         RexxArrayObject value_ARGLIST;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_NAME`.
+         */
         CSTRING value_NAME;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_SCOPE`.
+         */
         RexxObjectPtr value_SCOPE;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_CSELF`.
+         */
         POINTER value_CSELF;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OSELF`.
+         */
         RexxClassObject value_OSELF;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_SUPER`.
+         */
         RexxClassObject value_SUPER;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxObjectPtr`.
+         */
         RexxObjectPtr value_RexxObjectPtr;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxClassObject`.
+         */
         RexxClassObject value_RexxClassObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_int`.
+         */
         int value_int;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_wholenumber_t`.
+         */
         wholenumber_t value_wholenumber_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_stringsize_t`.
+         */
         stringsize_t value_stringsize_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_logical_t`.
+         */
         logical_t value_logical_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_double`.
+         */
         double value_double;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_CSTRING`.
+         */
         CSTRING value_CSTRING;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_POINTER`.
+         */
         POINTER value_POINTER;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxStringObject`.
+         */
         RexxStringObject value_RexxStringObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_float`.
+         */
         float value_float;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_int8_t`.
+         */
         int8_t value_int8_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_int16_t`.
+         */
         int16_t value_int16_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_int32_t`.
+         */
         int32_t value_int32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE___int32_t`.
+         */
         int32_t value___int32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_int64_t`.
+         */
         int64_t value_int64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE___int64_t`.
+         */
         int64_t value___int64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_uint8_t`.
+         */
         uint8_t value_uint8_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_uint16_t`.
+         */
         uint16_t value_uint16_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_uint32_t`.
+         */
         uint32_t value_uint32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE___uint32_t`.
+         */
         uint32_t value___uint32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_uint64_t`.
+         */
         uint64_t value_uint64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE___uint64_t`.
+         */
         uint64_t value___uint64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_intptr_t`.
+         */
         intptr_t value_intptr_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_uintptr_t`.
+         */
         uintptr_t value_uintptr_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE___uintptr_t`.
+         */
         uintptr_t value___uintptr_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_size_t`.
+         */
         size_t value_size_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_ssize_t`.
+         */
         ssize_t value_ssize_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxArrayObject`.
+         */
         RexxArrayObject value_RexxArrayObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxStemObject`.
+         */
         RexxStemObject value_RexxStemObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_POINTERSTRING`.
+         */
         POINTER value_POINTERSTRING;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxMutableBufferObject`.
+         */
         RexxMutableBufferObject value_RexxMutableBufferObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_RexxVariableReferenceObject`.
+         */
         RexxVariableReferenceObject value_RexxVariableReferenceObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_positive_wholenumber_t`.
+         */
         wholenumber_t value_positive_wholenumber_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_nonnegative_wholenumber_t`.
+         */
         wholenumber_t value_nonnegative_wholenumber_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxObjectPtr`.
+         */
         RexxObjectPtr value_OPTIONAL_RexxObjectPtr;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_int`.
+         */
         int value_OPTIONAL_int;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_wholenumber_t`.
+         */
         wholenumber_t value_OPTIONAL_wholenumber_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_stringsize_t`.
+         */
         stringsize_t value_OPTIONAL_stringsize_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_logical_t`.
+         */
         logical_t value_OPTIONAL_logical_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_double`.
+         */
         double value_OPTIONAL_double;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_CSTRING`.
+         */
         CSTRING value_OPTIONAL_CSTRING;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxClassObject`.
+         */
         RexxClassObject value_OPTIONAL_RexxClassObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_POINTER`.
+         */
         POINTER value_OPTIONAL_POINTER;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxStringObject`.
+         */
         RexxStringObject value_OPTIONAL_RexxStringObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_float`.
+         */
         float value_OPTIONAL_float;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_int8_t`.
+         */
         int8_t value_OPTIONAL_int8_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_int16_t`.
+         */
         int16_t value_OPTIONAL_int16_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_int32_t`.
+         */
         int32_t value_OPTIONAL_int32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_int64_t`.
+         */
         int64_t value_OPTIONAL_int64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_uint8_t`.
+         */
         uint8_t value_OPTIONAL_uint8_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_uint16_t`.
+         */
         uint16_t value_OPTIONAL_uint16_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_uint32_t`.
+         */
         uint32_t value_OPTIONAL_uint32_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_uint64_t`.
+         */
         uint64_t value_OPTIONAL_uint64_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_intptr_t`.
+         */
         intptr_t value_OPTIONAL_intptr_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_uintptr_t`.
+         */
         uintptr_t value_OPTIONAL_uintptr_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_ssize_t`.
+         */
         ssize_t value_OPTIONAL_ssize_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_size_t`.
+         */
         size_t value_OPTIONAL_size_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxArrayObject`.
+         */
         RexxArrayObject value_OPTIONAL_RexxArrayObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxStemObject`.
+         */
         RexxStemObject value_OPTIONAL_RexxStemObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_POINTERSTRING`.
+         */
         POINTER value_OPTIONAL_POINTERSTRING;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_RexxMutableBufferObject`.
+         */
         RexxMutableBufferObject value_OPTIONAL_RexxMutableBufferObject;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_positive_wholenumber_t`.
+         */
         wholenumber_t value_OPTIONAL_positive_wholenumber_t;
+        /**
+         * The value of a descriptor whose `type` is
+         * `REXX_VALUE_OPTIONAL_nonnegative_wholenumber_t`.
+         */
         wholenumber_t value_OPTIONAL_nonnegative_wholenumber_t;
     } value;
+    /**
+     * The value code of the member `value` holds, which whoever stores the value sets
+     * with it.
+     */
     uint16_t type;
+    /**
+     * The flags the interpreter sets before the call: `ARGUMENT_EXISTS` where the
+     * argument was given, and `SPECIAL_ARGUMENT` too for a special parameter. See
+     * r[native.header.entry-constants].
+     */
     uint16_t flags;
 #ifdef __cplusplus
+    /**
+     * The value in `value_RexxObjectPtr`, whatever `type` holds.
+     */
     operator RexxObjectPtr() { return value.value_RexxObjectPtr; }
+    /**
+     * The value in `value_RexxStringObject`, whatever `type` holds.
+     */
     operator RexxStringObject() { return value.value_RexxStringObject; }
+    /**
+     * The value in `value_RexxArrayObject`, whatever `type` holds.
+     */
     operator RexxArrayObject() { return value.value_RexxArrayObject; }
+    /**
+     * The value in `value_RexxStemObject`, whatever `type` holds.
+     */
     operator RexxStemObject() { return value.value_RexxStemObject; }
+    /**
+     * The value in `value_RexxMutableBufferObject`, whatever `type` holds.
+     */
     operator RexxMutableBufferObject() { return value.value_RexxMutableBufferObject; }
+    /**
+     * The value in `value_CSTRING`, whatever `type` holds.
+     */
     operator CSTRING() { return value.value_CSTRING; }
+    /**
+     * The value in `value_POINTER`, whatever `type` holds.
+     */
     operator POINTER() { return value.value_POINTER; }
+    /**
+     * The value in `value_wholenumber_t`, whatever `type` holds.
+     */
     operator wholenumber_t() { return value.value_wholenumber_t; }
+    /**
+     * The value in `value_stringsize_t`, whatever `type` holds.
+     */
     operator stringsize_t() { return value.value_stringsize_t; }
+    /**
+     * The value in `value_float`, whatever `type` holds.
+     */
     operator float() { return value.value_float; }
+    /**
+     * The value in `value_double`, whatever `type` holds.
+     */
     operator double() { return value.value_double; }
+    /**
+     * Stores the value in `value_RexxObjectPtr` and sets `type` to
+     * `REXX_VALUE_RexxObjectPtr`.
+     */
     void operator=(RexxObjectPtr v) { type = 11; value.value_RexxObjectPtr = v; }
+    /**
+     * Stores the value in `value_RexxStringObject` and sets `type` to
+     * `REXX_VALUE_RexxStringObject`.
+     */
     void operator=(RexxStringObject v) { type = 17; value.value_RexxStringObject = v; }
+    /**
+     * Stores the value in `value_RexxArrayObject` and sets `type` to
+     * `REXX_VALUE_RexxArrayObject`.
+     */
     void operator=(RexxArrayObject v) { type = 31; value.value_RexxArrayObject = v; }
+    /**
+     * Stores the value in `value_RexxStemObject` and sets `type` to
+     * `REXX_VALUE_RexxStemObject`.
+     */
     void operator=(RexxStemObject v) { type = 32; value.value_RexxStemObject = v; }
+    /**
+     * Stores the value in `value_RexxMutableBufferObject` and sets `type` to
+     * `REXX_VALUE_RexxMutableBufferObject`.
+     */
     void operator=(RexxMutableBufferObject v) { type = 37; value.value_RexxMutableBufferObject = v; }
+    /**
+     * Stores the value in `value_CSTRING` and sets `type` to
+     * `REXX_VALUE_CSTRING`.
+     */
     void operator=(CSTRING v) { type = 15; value.value_CSTRING = v; }
+    /**
+     * Stores the value in `value_POINTER` and sets `type` to
+     * `REXX_VALUE_POINTER`.
+     */
     void operator=(POINTER v) { type = 16; value.value_POINTER = v; }
+    /**
+     * Stores the value in `value_wholenumber_t` and sets `type` to
+     * `REXX_VALUE_wholenumber_t`.
+     */
     void operator=(wholenumber_t v) { type = 13; value.value_wholenumber_t = v; }
+    /**
+     * Stores the value in `value_float` and sets `type` to
+     * `REXX_VALUE_float`.
+     */
     void operator=(float v) { type = 19; value.value_float = v; }
+    /**
+     * Stores the value in `value_double` and sets `type` to
+     * `REXX_VALUE_double`.
+     */
     void operator=(double v) { type = 14; value.value_double = v; }
 #endif
 };
@@ -172,14 +606,44 @@ struct _ValueDescriptor {
  * The condition fields written by `DecodeConditionInfo`, with text in object handles.
  */
 typedef struct {
+    /**
+     * For SYNTAX, the error number from the CODE entry as its major number times 1000
+     * plus its minor number; 0 for any other condition.
+     */
     wholenumber_t code;
+    /**
+     * For SYNTAX, the error's major number. For any other condition, the RC entry
+     * where it is a whole number, else 0.
+     */
     wholenumber_t rc;
+    /**
+     * The line number from the POSITION entry, or 0 where it has none.
+     */
     size_t position;
+    /**
+     * The CONDITION entry, the condition's name, or null where the object has none.
+     */
     RexxStringObject conditionName;
+    /**
+     * The MESSAGE entry, or null where the object has none.
+     */
     RexxStringObject message;
+    /**
+     * The ERRORTEXT entry, or null where the object has none.
+     */
     RexxStringObject errortext;
+    /**
+     * The PROGRAM entry, or null where the object has none.
+     */
     RexxStringObject program;
+    /**
+     * The DESCRIPTION entry where it is a String, else null. See
+     * r[native.calls.deviation.173].
+     */
     RexxStringObject description;
+    /**
+     * The ADDITIONAL entry where it is an Array, else null.
+     */
     RexxArrayObject additional;
 } RexxCondition;
 
@@ -187,7 +651,15 @@ typedef struct {
  * A system exit callback and the exit code it serves.
  */
 struct _RexxContextExit {
+    /**
+     * The context exit handler the interpreter calls for this exit code. A null
+     * handler installs nothing.
+     */
     RexxContextExitHandler *handler;
+    /**
+     * The function code of the exit the handler serves, such as `RXFNC` or `RXSIO`.
+     * The entry whose code is `RXENDLST` ends the list.
+     */
     int sysexit_code;
 };
 
@@ -195,11 +667,31 @@ struct _RexxContextExit {
  * A row of a native package routine table. See r[native.header.tables].
  */
 struct _RexxRoutineEntry {
+    /**
+     * The row's style, `ROUTINE_TYPED_STYLE` or `ROUTINE_CLASSIC_STYLE`; 0 ends the
+     * table. See r[native.header.entry-constants].
+     */
     int style;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved1;
+    /**
+     * The NUL-terminated name the routine is found by. See r[native.header.tables].
+     */
     const char *name;
+    /**
+     * The function the interpreter calls: an entry a `RexxRoutine<N>` declaration
+     * defines for the typed style, a `RexxRoutineHandler` for the classic one.
+     */
     void *entryPoint;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved2;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved3;
 };
 
@@ -207,11 +699,31 @@ struct _RexxRoutineEntry {
  * A row of a native package method table. See r[native.header.tables].
  */
 struct _RexxMethodEntry {
+    /**
+     * The row's style, `METHOD_TYPED_STYLE`; 0 ends the table. See
+     * r[native.header.entry-constants].
+     */
     int style;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved1;
+    /**
+     * The NUL-terminated name the method is found by. See r[native.header.tables].
+     */
     const char *name;
+    /**
+     * The function the interpreter calls, an entry a `RexxMethod<N>` declaration
+     * defines.
+     */
     void *entryPoint;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved2;
+    /**
+     * Reserved. The table macros write 0 and the interpreter does not read it.
+     */
     int reserved3;
 };
 
@@ -220,14 +732,51 @@ struct _RexxMethodEntry {
  * See r[native.header.package].
  */
 struct _RexxPackageEntry {
+    /**
+     * The size of `RexxPackageEntry` in bytes, which `STANDARD_PACKAGE_HEADER` writes.
+     * The interpreter does not read it. See r[native.header.package].
+     */
     int size;
+    /**
+     * The package interface number, `REXX_PACKAGE_API_NO`, which
+     * `STANDARD_PACKAGE_HEADER` writes. The interpreter does not read it. See
+     * r[native.header.package].
+     */
     int apiVersion;
+    /**
+     * The oldest interpreter version the package works with, such as
+     * `REXX_INTERPRETER_5_0_0`, or 0 for any. A newer one than the running interpreter
+     * refuses the load. See r[native.loading.version].
+     */
     int requiredVersion;
+    /**
+     * The package's NUL-terminated name, set by the library.
+     */
     const char *packageName;
+    /**
+     * The package's NUL-terminated version, or NULL (`NO_VERSION_YET`) for none. See
+     * r[native.header.package].
+     */
     const char *packageVersion;
+    /**
+     * The hook the interpreter runs with a thread context when it first loads the
+     * library, or NULL for none. See r[native.loading.once].
+     */
     RexxPackageLoader loader;
+    /**
+     * The hook the interpreter runs when the last instance of the process is
+     * terminated, or NULL for none. See r[native.loading.unload].
+     */
     RexxPackageUnloader unloader;
+    /**
+     * The routine table, ending with a row of all zeros, or NULL for none. See
+     * r[native.header.tables].
+     */
     RexxRoutineEntry *routines;
+    /**
+     * The method table, ending with a row of all zeros, or NULL for none. See
+     * r[native.header.tables].
+     */
     RexxMethodEntry *methods;
 };
 
@@ -236,7 +785,15 @@ struct _RexxPackageEntry {
  * entry of the `DIRECT_ENVIRONMENTS` option.
  */
 typedef struct {
+    /**
+     * The handler the interpreter calls for each command sent to the environment. A
+     * null handler ends the list.
+     */
     RexxContextCommandHandler *handler;
+    /**
+     * The NUL-terminated name ADDRESS reaches the environment by. A null name ends the
+     * list.
+     */
     const char *name;
 } RexxContextEnvironment;
 
@@ -245,7 +802,15 @@ typedef struct {
  * handler and name, an entry of the `REDIRECTING_ENVIRONMENTS` option.
  */
 typedef struct {
+    /**
+     * The handler the interpreter calls for each command sent to the environment, with
+     * the redirector context for its input and output. A null handler ends the list.
+     */
     RexxRedirectingCommandHandler *handler;
+    /**
+     * The NUL-terminated name ADDRESS reaches the environment by. A null name ends the
+     * list.
+     */
     const char *name;
 } RexxRedirectingEnvironment;
 
@@ -255,7 +820,15 @@ typedef struct {
  * `REGISTERED_ENVIRONMENTS` option.
  */
 typedef struct {
+    /**
+     * The NUL-terminated name a subcommand handler was registered under with
+     * `RexxRegisterSubcomExe` or `RexxRegisterSubcomDll`. A null name ends the list.
+     */
     const char *registeredName;
+    /**
+     * The NUL-terminated environment name whose commands go to that handler, compared
+     * without regard to case. A null name ends the list.
+     */
     const char *name;
 } RexxRegisteredEnvironment;
 
@@ -264,7 +837,14 @@ typedef struct {
  * `REGISTER_LIBRARY` option.
  */
 typedef struct {
+    /**
+     * The NUL-terminated library name the package is registered under, which a later
+     * load of that name finds.
+     */
     const char *registeredName;
+    /**
+     * The package entry, as `RexxGetPackage` would answer it for a library on disk.
+     */
     RexxPackageEntry *table;
 } RexxLibraryPackage;
 
@@ -273,7 +853,15 @@ typedef struct {
  * value of the type the name implies.
  */
 typedef struct {
+    /**
+     * The option's name, such as `APPLICATION_DATA`; a null name ends the list. The
+     * interpreter stops reading the list at a name it does not know.
+     */
     const char *optionName;
+    /**
+     * The option's value, set by the caller. The interpreter reads it as a pointer,
+     * whatever its type code says.
+     */
     ValueDescriptor option;
 } RexxOption;
 /* END GENERATED structs */
@@ -1668,8 +2256,20 @@ typedef struct {
 /* END GENERATED tables */
 
 /* BEGIN GENERATED context-structs */
+/**
+ * `RexxInstance_`.
+ */
 struct RexxInstance_ {
+    /**
+     * The instance's interface table, set by the interpreter. Each C++ method of the
+     * context calls the member of the same name. See r[native.header.context-methods].
+     */
     RexxInstanceInterface *functions;
+    /**
+     * The pointer the `APPLICATION_DATA` option gave when the instance was created,
+     * else NULL. `GetApplicationData` answers it. See
+     * r[native.header.context-methods].
+     */
     void *applicationData;
 #ifdef __cplusplus
     /**
@@ -1724,8 +2324,21 @@ struct RexxInstance_ {
 #endif
 };
 
+/**
+ * `RexxThreadContext_`.
+ */
 struct RexxThreadContext_ {
+    /**
+     * The interpreter instance the thread belongs to, set by the interpreter. Every
+     * thread context of one interpreter links the same instance. See
+     * r[native.threads.instance].
+     */
     RexxInstance *instance;
+    /**
+     * The thread context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
+     * r[native.header.context-methods].
+     */
     RexxThreadInterface *functions;
 #ifdef __cplusplus
     /**
@@ -2745,9 +3358,26 @@ struct RexxThreadContext_ {
 #endif
 };
 
+/**
+ * `RexxMethodContext_`.
+ */
 struct RexxMethodContext_ {
+    /**
+     * The thread context of the thread the method runs on, set by the interpreter. The
+     * context's thread context methods call through it.
+     */
     RexxThreadContext *threadContext;
+    /**
+     * The method context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
+     * r[native.header.context-methods].
+     */
     MethodContextInterface *functions;
+    /**
+     * The descriptor array of the running call, the result in element 0 and then one
+     * per declared parameter, set by the interpreter while the entry runs and NULL
+     * otherwise. `argumentExists` reads it.
+     */
     ValueDescriptor *arguments;
 #ifdef __cplusplus
     /**
@@ -3906,9 +4536,26 @@ struct RexxMethodContext_ {
 #endif
 };
 
+/**
+ * `RexxCallContext_`.
+ */
 struct RexxCallContext_ {
+    /**
+     * The thread context of the thread the call runs on, set by the interpreter. The
+     * context's thread context methods call through it.
+     */
     RexxThreadContext *threadContext;
+    /**
+     * The call context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
+     * r[native.header.context-methods].
+     */
     CallContextInterface *functions;
+    /**
+     * The descriptor array of the running call, the result in element 0 and then one
+     * per declared parameter, set by the interpreter while the entry runs and NULL
+     * otherwise. `argumentExists` reads it.
+     */
     ValueDescriptor *arguments;
 #ifdef __cplusplus
     /**
@@ -5037,9 +5684,24 @@ struct RexxCallContext_ {
 #endif
 };
 
+/**
+ * `RexxExitContext_`.
+ */
 struct RexxExitContext_ {
+    /**
+     * The thread context of the thread the handler runs on, set by the interpreter.
+     * The context's thread context methods call through it.
+     */
     RexxThreadContext *threadContext;
+    /**
+     * The exit context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
+     * r[native.header.context-methods].
+     */
     ExitContextInterface *functions;
+    /**
+     * Unused by exits and command handlers; the interpreter leaves it NULL.
+     */
     ValueDescriptor *arguments;
 #ifdef __cplusplus
     /**
@@ -6113,7 +6775,15 @@ struct RexxExitContext_ {
 #endif
 };
 
+/**
+ * `RexxIORedirectorContext_`.
+ */
 struct RexxIORedirectorContext_ {
+    /**
+     * The redirector context's interface table, set by the interpreter. Each C++
+     * method of the context calls the member of the same name. See
+     * r[native.header.context-methods].
+     */
     IORedirectorInterface *functions;
 #ifdef __cplusplus
     /**
@@ -6362,6 +7032,11 @@ struct RexxIORedirectorContext_ {
 /* END GENERATED constants */
 
 /* BEGIN GENERATED argument-types */
+/**
+ * `ARGUMENT_TYPE_<name>` is the C type of a parameter or result declared with
+ * the value code `REXX_VALUE_<name>`, and `ARGUMENT_TYPE_OPTIONAL_<name>` the
+ * same type for the optional form. See r[native.header.value-codes].
+ */
 #define ARGUMENT_TYPE_ARGLIST RexxArrayObject
 #define ARGUMENT_TYPE_NAME CSTRING
 #define ARGUMENT_TYPE_SCOPE RexxObjectPtr
@@ -6434,12 +7109,40 @@ struct RexxIORedirectorContext_ {
 #define ARGUMENT_TYPE_OPTIONAL_nonnegative_wholenumber_t wholenumber_t
 #define ARGUMENT_TYPE_OPTIONAL_RexxVariableReferenceObject RexxVariableReferenceObject
 
+/**
+ * The type of a method's special parameter that is its receiver.
+ * See r[native.header.special-types].
+ */
 typedef RexxObjectPtr OSELF;
+/**
+ * The type of a method's special parameter that is the address its receiver's
+ * variable `CSELF` holds. See r[native.header.special-types].
+ */
 typedef POINTER CSELF;
+/**
+ * Another name of `POINTER`. No value code exists for it, so no declaration takes
+ * a parameter of this type. See r[native.header.special-types].
+ */
 typedef POINTER BUFFER;
+/**
+ * The type of a special parameter that is the Array of the call's arguments.
+ * See r[native.header.special-types].
+ */
 typedef RexxArrayObject ARGLIST;
+/**
+ * The type of a method's special parameter that is its scope.
+ * See r[native.header.special-types].
+ */
 typedef RexxObjectPtr SCOPE;
+/**
+ * The type of a method's special parameter that is the class its scope
+ * inherits from. See r[native.header.special-types].
+ */
 typedef RexxClassObject SUPER;
+/**
+ * The type of a special parameter that is the name the routine or method was
+ * called by. See r[native.header.special-types].
+ */
 typedef CSTRING NAME;
 /* END GENERATED argument-types */
 

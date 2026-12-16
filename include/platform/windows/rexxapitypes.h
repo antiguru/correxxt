@@ -19,8 +19,19 @@
 #include <limits.h>
 #include <windows.h>
 
+/**
+ * A signed size, as wide as `size_t`.
+ */
 typedef SSIZE_T ssize_t;
+/**
+ * The identifier of a process, as `RexxSetHalt`, `RexxSetTrace` and
+ * `RexxResetTrace` take it. See r[native.header.platform].
+ */
 typedef DWORD process_id_t;
+/**
+ * The identifier of a thread, as `RexxSetHalt`, `RexxSetTrace` and
+ * `RexxResetTrace` take it. See r[native.header.platform].
+ */
 typedef DWORD thread_id_t;
 /* END GENERATED platform-types */
 
