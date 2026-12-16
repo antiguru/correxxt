@@ -91,8 +91,11 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/list"
           cargo nextest list --archive-file "$ARCHIVE" --extract-to "$RUNNER_TEMP/list" \
-            --workspace-remap . --message-format json > "$RUNNER_TEMP/test-list.json"
-          python3 scripts/check_standalone_filter.py .config/nextest.toml < "$RUNNER_TEMP/test-list.json"
+            --workspace-remap . --run-ignored all --message-format oneline > "$RUNNER_TEMP/test-list.txt"
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/check_standalone_filter_tests.sh
+          target/debug/rexx scripts/check_standalone_filter.rex .config/nextest.toml \
+            < "$RUNNER_TEMP/test-list.txt"
       - name: Compile the headers in include/ as C and as C++
         # Each header on its own, with the warnings an embedder's build commonly turns on.
         # `-Wextern-c-compat` flags a C++ handle type declared inside an `extern "C"` block,

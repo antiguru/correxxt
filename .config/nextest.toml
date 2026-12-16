@@ -121,7 +121,7 @@ retries = 1
 # the filter, because a filterset takes no comments. The set comes from the measured run of the
 # archive with and without each tree (D0 of #388), not from reading test bodies. An entry added
 # only to turn the standalone run green needs a tier and a reason in this list; the build job
-# checks that every name below still exists (`scripts/check_standalone_filter.py`).
+# checks that every name below still exists (`scripts/check_standalone_filter.rex`).
 #
 # A test that needs `third_party/` fails loudly when it is absent. The filter keeps it out of this
 # profile; no test skips itself for lack of a tree. Tests gated by an environment variable

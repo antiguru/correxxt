@@ -7,8 +7,8 @@
    output without the lines that say which loops compiled and whether builtin calls took the
    quiet path: only the in-process test can see those. A platform where the library tests do
    not build (Windows) runs the cases this way, with a rexx built with the jit feature, so that
-   the code Cranelift generates there runs on every case. This script's own loops stay far below
-   the JIT's threshold, so it runs on the driver even in that rexx. */
+   the code Cranelift generates there runs on every case. This script itself runs on a rexx built
+   without the feature, so that its own loops are not compiled by what it tests. */
 parse arg rexx workdir files
 if files = '' then do
   .stderr~lineout('usage: jit-cases.rex REXX WORKDIR CASE_FILE...')
