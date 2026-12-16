@@ -102,14 +102,18 @@ by name
 
 r[oosockets.udpsocket.send.from]
 A datagram sent to one of the last 1,024 senders of datagrams to the socket
-leaves from the address that sender's last datagram came to, so that an
-answer comes from where the question was sent, unless that address was a
-group's or a broadcast address, or the system will not send from it; to
-anyone else, from the socket's first address of the destination's family on a
-socket made with an address or a name, and from the address the system
-chooses on a socket made without an address. On a system that does not tell
-where a datagram was sent to, the system chooses for a socket made without an
-address.
+leaves from the machine's address that sender's last datagram came to, so
+that an answer comes from where the question was sent. That holds as well on
+a socket made with `0.0.0.0` or `::`, whose `Datagram`s still give that
+address as [their `localAddress`](r:oosockets.datagram.localaddress). Where
+that datagram came to a group's or a broadcast address, or the system will
+not send from the address, the system chooses the address the answer leaves
+from, and the answer is sent all the same. A datagram to anyone else leaves
+from the socket's address of the destination's family on a socket made with
+an address or a name, and from the address the system chooses on a socket on
+every address, made without an address or with `0.0.0.0` or `::`. On a system
+that does not tell where a datagram was sent to, the system chooses for a
+socket on every address.
 
 r[oosockets.udpsocket.receive]
 `receive` waits for the next datagram and returns it as a
@@ -187,7 +191,8 @@ The NIL object
 r[oosockets.udpsocket.peek]
 `peek` waits as `receive` does and returns the same `Datagram` the next
 `receive` returns, without taking it: the next `receive` or `peek` returns that
-datagram again.
+datagram again. Where the system reported an error that `receive` would raise,
+`peek` raises it and leaves it: the next `receive` or `peek` raises it again.
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -204,6 +209,12 @@ a~close; b~close
 abc abc abc
 The NIL object
 ```
+
+r[oosockets.udpsocket.peek.activities]
+A datagram that `peek`, `available`, `readable` or `select` found, or an
+error, is the next `receive`'s in every activity: a `receive`, `peek`,
+`readable` or `select` that waits in another activity returns at once, as it
+would had the datagram just arrived.
 
 r[oosockets.udpsocket.available]
 `available` returns the size in bytes of the datagram the next `receive`
@@ -335,7 +346,7 @@ port 0.
 
 ```rexx
 u = .UDPSocket~new(0)
-say u~localAddress u~localAddresses~items
+say (wordpos(u~localAddress, ":: 0.0.0.0") > 0) u~localAddresses~items
 u~connect("127.0.0.1", 9)
 say u~localAddress
 u~close
@@ -344,7 +355,7 @@ say "["u~localAddress"]" u~localPort u~localAddresses~items
 ```
 
 ```output
-:: 1
+1 1
 127.0.0.1
 [] 0 0
 ```

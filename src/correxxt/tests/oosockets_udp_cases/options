@@ -18,7 +18,7 @@ end
 u~option("SO_BROADCAST", 1)
 say u~broadcast
 t = .UDPSocket~options
-say t["SO_TYPE"] t["SO_LINGER"] t["SO_REUSEADDR"] t["IPV6_V6ONLY"] (t["SO_RCVBUF"] >= 131072)
+say t["SO_TYPE"] t["SO_LINGER"] t["SO_REUSEADDR"] (t["SO_RCVBUF"] >= 131072)
 m = .MulticastSocket~new(0, "127.0.0.1")
 say m~option("SO_REUSEADDR") m~option("SO_REUSEPORT") m~options["SO_TYPE"]
 u~close; m~close
@@ -42,7 +42,7 @@ out> 88.936 SO_SNDTIMEO The NIL object
 out> 88.936 SO_REUSEADDR The NIL object
 out> 48.3 TCP_NODELAY:
 out> 1
-out> DGRAM 0 0 0 0 1
+out> DGRAM 0 0 0 1
 out> 1 1 DGRAM
 out> 48.3 the EBADF
 out> 48.3 the EBADF

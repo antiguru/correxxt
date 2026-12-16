@@ -34,13 +34,51 @@ fn programs(dir: &str) {
     assert!(cases > 0, "{dir} ran no case");
 }
 
-/// **The datagram sockets, run as programs**: a socket on several
-/// addresses, the options, and the interfaces of a `MulticastSocket`
-/// (spec: oosockets.udpsocket.several oosockets.options.datagram). They need
-/// `localhost` to resolve to both `::1` and `127.0.0.1`.
+/// **The datagram sockets, run as programs**: the options, the interfaces
+/// of a `MulticastSocket`, and the datagrams that several activities wait
+/// for (spec: oosockets.options.datagram oosockets.udpsocket.peek.activities).
+/// They need IPv4 alone.
 #[test]
 fn udp_programs() {
     programs("tests/oosockets_udp_cases");
+}
+
+/// What the IPv6 cases need that a host may lack: `::1` on the loopback
+/// interface, and `localhost` resolving to both `::1` and `127.0.0.1`.
+fn ipv6_missing() -> Option<String> {
+    use std::net::ToSocketAddrs as _;
+    if let Err(error) = std::net::UdpSocket::bind("[::1]:0") {
+        return Some(format!("no UDP socket can be made on ::1 ({error})"));
+    }
+    let found: Vec<std::net::IpAddr> = match ("localhost", 0).to_socket_addrs() {
+        Ok(found) => found.map(|address| address.ip()).collect(),
+        Err(error) => return Some(format!("localhost does not resolve ({error})")),
+    };
+    let wanted = [
+        std::net::IpAddr::V6(std::net::Ipv6Addr::LOCALHOST),
+        std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+    ];
+    wanted
+        .iter()
+        .find(|address| !found.contains(address))
+        .map(|address| format!("localhost resolves to {found:?}, without {address}"))
+}
+
+/// **The datagram sockets on IPv6 and IPv4 at once, run as programs**: a
+/// socket on several addresses, and one on every address (spec:
+/// oosockets.udpsocket.several oosockets.udpsocket.localaddress). A host
+/// without IPv6 on its loopback interface fails this test, saying so, rather
+/// than passing it untried.
+#[test]
+fn udp_ipv6_programs() {
+    if let Some(missing) = ipv6_missing() {
+        panic!(
+            "this host cannot run the IPv6 cases of tests/oosockets_udp_ipv6_cases: {missing}; \
+             they need ::1 on the loopback interface and localhost resolving to ::1 and \
+             127.0.0.1"
+        );
+    }
+    programs("tests/oosockets_udp_ipv6_cases");
 }
 
 /// **What only Linux has: every 127.x.y.z address, and a loopback interface

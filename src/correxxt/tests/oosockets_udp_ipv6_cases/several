@@ -1,6 +1,6 @@
 # spec: oosockets.udpsocket.several oosockets.udpsocket.receive.order
 # spec: oosockets.udpsocket.connect.name oosockets.udpsocket.localaddress
-# spec: oosockets.datagram.localaddress
+# spec: oosockets.datagram.localaddress oosockets.options.datagram
 # A UDPSocket made with a name that has an IPv6 and an IPv4 address: one
 # socket on both, which takes turns between them and, connected, receives on
 # the peer's family alone. "localhost" is ::1 and 127.0.0.1.
@@ -74,3 +74,16 @@ out> 127.0.0.1
 out> from the peer
 out> The NIL object
 out> on ::1
+
+# a new UDPSocket is on IPv6 and IPv4 alike
+program
+t = .UDPSocket~options
+say t["IPV6_V6ONLY"]
+u = .UDPSocket~new
+say u~localAddress u~option("IPV6_V6ONLY")
+u~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0
+out> :: 0

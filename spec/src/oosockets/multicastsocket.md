@@ -27,14 +27,15 @@ that address.
 
 ```rexx
 m = .MulticastSocket~new(0)
-say m~class~id m~localAddress (m~string = "a MulticastSocket on port" m~localPort)
+say m~class~id (wordpos(m~localAddress, ":: 0.0.0.0") > 0),
+  (m~string = "a MulticastSocket on port" m~localPort)
 say m~isA(.UDPSocket)
 m~close
 ::requires "oosockets.cls"
 ```
 
 ```output
-MULTICASTSOCKET :: 1
+MULTICASTSOCKET 1 1
 1
 ```
 

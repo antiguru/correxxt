@@ -10,10 +10,12 @@
 //! keeps no other waiting (`r[oosockets.udpsocket.receive.order]`). What
 //! `peek`, `available`, `readable` and `select` look at is taken from the
 //! system and kept, staged, so that the next receive answers that very
-//! datagram. A member made without an address asks the system where each of
-//! its datagrams was sent to; a datagram sent to one of the last senders
-//! leaves from the address that sender's last datagram came to
-//! (`r[oosockets.udpsocket.send.from]`).
+//! datagram, and a datagram staged so ends the waits of the other
+//! activities on the socket, which look again
+//! (`r[oosockets.udpsocket.peek.activities]`). A member on every address
+//! asks the system where each of its datagrams was sent to; a datagram sent
+//! to one of the last senders leaves from the machine's address that
+//! sender's last datagram came to (`r[oosockets.udpsocket.send.from]`).
 //!
 //! The DTLS classes sit on this layer: a [`Udp`] they make with
 //! [`Udp::on_every_address`] or [`Udp::on_addresses`], attached to no
@@ -70,8 +72,10 @@ pub(crate) struct Member {
     /// Whether the system tells where each of its datagrams was sent to.
     told: bool,
     /// Whether it was made with an address or a name: its datagrams then
-    /// came to `bound` (`r[oosockets.datagram.localaddress]`), what the
-    /// system tells serving only to drop the groups not joined.
+    /// show `bound` as where they came to
+    /// (`r[oosockets.datagram.localaddress]`), what the system tells serving
+    /// to drop the groups not joined and to choose where an answer leaves
+    /// from.
     given: bool,
 }
 
@@ -148,16 +152,17 @@ pub(crate) struct Peer {
 }
 
 /// The senders a socket remembers, with the member their last datagram came
-/// by and the address it was sent to.
+/// by and the machine's address it came to, `None` where it came to a group
+/// or a broadcast address or the system does not tell.
 #[derive(Debug, Default)]
 struct Senders {
-    at: HashMap<(Address, u16), (usize, Address, u64)>,
+    at: HashMap<(Address, u16), (usize, Option<Address>, u64)>,
     order: VecDeque<((Address, u16), u64)>,
     clock: u64,
 }
 
 impl Senders {
-    fn note(&mut self, from: (Address, u16), member: usize, to: Address) {
+    fn note(&mut self, from: (Address, u16), member: usize, to: Option<Address>) {
         self.clock += 1;
         self.at.insert(from, (member, to, self.clock));
         self.order.push_back((from, self.clock));
@@ -176,7 +181,7 @@ impl Senders {
         }
     }
 
-    fn find(&self, to: &(Address, u16)) -> Option<(usize, Address)> {
+    fn find(&self, to: &(Address, u16)) -> Option<(usize, Option<Address>)> {
         self.at.get(to).map(|&(member, local, _)| (member, local))
     }
 }
@@ -321,12 +326,31 @@ impl Udp {
     }
 
     /// What the next receive answers, taken from the system without waiting
-    /// where nothing is staged yet; `None` where nothing has come.
+    /// where nothing is staged yet; `None` where nothing has come. What it
+    /// stages ends the waits on the socket in every activity, as it is no
+    /// longer the system's to report (`r[oosockets.udpsocket.peek.activities]`).
     pub(crate) fn fetch_now(&mut self) -> Option<&Staged> {
         if self.staged.is_none() {
             self.staged = self.fetch_system();
+            if self.staged.is_some() {
+                self.wake_waits();
+            }
         }
         self.staged.as_ref()
+    }
+
+    /// Takes what the next receive answers: what is staged, or else what the
+    /// system has, without waiting.
+    fn take_now(&mut self) -> Option<Staged> {
+        self.staged.take().or_else(|| self.fetch_system())
+    }
+
+    /// Ends every parked wait on the socket's descriptors, in every
+    /// activity, leaving them open: each looks at the socket again.
+    fn wake_waits(&self) {
+        for member in &self.members {
+            crate::builtin::rxsock::end_waits_on(transport::raw(&member.socket), || ());
+        }
     }
 
     fn fetch_system(&mut self) -> Option<Staged> {
@@ -352,11 +376,12 @@ impl Udp {
             let index = active[(start + offset) % active.len()];
             while let Some(member) = self.members.get(index) {
                 match sys::receive(member, buffer) {
-                    Ok((length, from, to)) => {
+                    Ok(arrival) => {
+                        let from = arrival.from;
                         let mut received = Received {
-                            data: buffer.get(..length).unwrap_or_default().to_vec(),
+                            data: buffer.get(..arrival.length).unwrap_or_default().to_vec(),
                             from: (Address::of_socket(&from), from.port()),
-                            to: to.map_or(member.bound, Address::from),
+                            to: arrival.to.map_or(member.bound, Address::from),
                             member: index,
                         };
                         if !self.wanted(&received) {
@@ -366,7 +391,8 @@ impl Udp {
                             received.to = member.bound;
                         }
                         self.next = index + 1;
-                        self.senders.note(received.from, index, received.to);
+                        let own = arrival.own.map(Address::from);
+                        self.senders.note(received.from, index, own);
                         return Some(Staged::Datagram(received));
                     }
                     Err(errno) if errno == WOULD_BLOCK => break,
@@ -379,6 +405,7 @@ impl Udp {
     }
 
     /// Takes what [`Udp::fetch_now`] staged.
+    #[expect(dead_code, reason = "the DTLS classes use it")]
     pub(crate) fn take_staged(&mut self) -> Option<Staged> {
         self.staged.take()
     }
@@ -386,11 +413,10 @@ impl Udp {
     /// The member that sends to `to`, and the address the datagram leaves
     /// from where the socket chooses it (`r[oosockets.udpsocket.send.from]`).
     fn sender_for(&self, to: (Address, u16)) -> Result<(usize, Option<Address>), i32> {
-        if let Some((index, local)) = self.senders.find(&to)
+        if let Some((index, own)) = self.senders.find(&to)
             && let Some(member) = self.members.get(index)
         {
-            let chosen = (member.told && usable_source(local.ip)).then_some(local);
-            return Ok((index, chosen));
+            return Ok((index, own.filter(|_| member.told)));
         }
         self.members
             .iter()
@@ -512,19 +538,22 @@ impl Udp {
     }
 }
 
-/// Whether a datagram can leave from `ip`: not a group's, a broadcast or no
-/// address (`r[oosockets.udpsocket.send.from]`).
-fn usable_source(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => !(v4.is_multicast() || v4.is_broadcast() || v4.is_unspecified()),
-        IpAddr::V6(v6) => !(v6.is_multicast() || v6.is_unspecified()),
-    }
-}
-
 /// The calls that differ between systems: a receive that tells where the
 /// datagram was sent to, and a send from a chosen address.
 mod sys {
     use super::{IpAddr, Member, SocketAddr};
+
+    /// A datagram read into a buffer.
+    pub(super) struct Arrival {
+        pub(super) length: usize,
+        pub(super) from: SocketAddr,
+        /// Where it was sent to, where the system tells.
+        pub(super) to: Option<IpAddr>,
+        /// The machine's own address it came to, which an answer leaves from
+        /// (`r[oosockets.udpsocket.send.from]`): `None` where it was sent to a
+        /// group or a broadcast address, or the system does not tell.
+        pub(super) own: Option<IpAddr>,
+    }
 
     #[cfg(any(target_os = "linux", target_os = "android"))]
     use std::net::{Ipv4Addr, Ipv6Addr};
@@ -553,12 +582,8 @@ mod sys {
         std::io::Error::from(errno).raw_os_error().unwrap_or(0)
     }
 
-    /// One datagram of `member` without waiting, into `buffer`: its length,
-    /// its sender, and where it was sent to where the system tells.
-    pub(super) fn receive(
-        member: &Member,
-        buffer: &mut [u8],
-    ) -> Result<(usize, SocketAddr, Option<IpAddr>), i32> {
+    /// One datagram of `member` without waiting, into `buffer`.
+    pub(super) fn receive(member: &Member, buffer: &mut [u8]) -> Result<Arrival, i32> {
         #[cfg(any(target_os = "linux", target_os = "android"))]
         if member.told {
             return receive_told(member, buffer);
@@ -569,14 +594,20 @@ mod sys {
         let from = from
             .and_then(|from| SocketAddr::try_from(from).ok())
             .ok_or_else(|| rustix::io::Errno::AFNOSUPPORT.raw_os_error())?;
-        Ok((length, from, None))
+        Ok(Arrival {
+            length,
+            from,
+            to: None,
+            own: None,
+        })
     }
 
+    /// [`receive`] where the system tells where the datagram was sent to.
+    /// Of an IPv4 datagram, Linux tells the address in its header and the
+    /// machine's address an answer leaves from, which differ for one sent to
+    /// a group or a broadcast address and are the same otherwise.
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    fn receive_told(
-        member: &Member,
-        buffer: &mut [u8],
-    ) -> Result<(usize, SocketAddr, Option<IpAddr>), i32> {
+    fn receive_told(member: &Member, buffer: &mut [u8]) -> Result<Arrival, i32> {
         use nix::sys::socket::{
             ControlMessageOwned, MsgFlags, SockaddrStorage, cmsg_space, recvmsg,
         };
@@ -591,22 +622,35 @@ mod sys {
             MsgFlags::MSG_DONTWAIT,
         )
         .map_err(errno_of)?;
-        let mut to = None;
+        let mut v6 = None;
+        let mut v4 = None;
         if let Ok(messages) = message.cmsgs() {
             for control in messages {
                 match control {
                     ControlMessageOwned::Ipv6PacketInfo(info) => {
-                        to = Some(IpAddr::V6(Ipv6Addr::from(info.ipi6_addr.s6_addr)));
+                        v6 = Some(Ipv6Addr::from(info.ipi6_addr.s6_addr));
                     }
                     ControlMessageOwned::Ipv4PacketInfo(info) => {
-                        to.get_or_insert(IpAddr::V4(Ipv4Addr::from(u32::from_be(
-                            info.ipi_addr.s_addr,
-                        ))));
+                        let header = Ipv4Addr::from(u32::from_be(info.ipi_addr.s_addr));
+                        let local = Ipv4Addr::from(u32::from_be(info.ipi_spec_dst.s_addr));
+                        v4 = Some((header, local));
                     }
                     _ => {}
                 }
             }
         }
+        let to = v6
+            .map(IpAddr::V6)
+            .or_else(|| v4.map(|(header, _)| IpAddr::V4(header)));
+        let own = match (v4, v6) {
+            (Some((header, local)), _) => (header == local).then_some(IpAddr::V4(header)),
+            // An IPv4 datagram the system told of only as IPv6 cannot be
+            // told from one sent to a broadcast address.
+            (None, Some(v6)) => {
+                (!v6.is_multicast() && v6.to_ipv4_mapped().is_none()).then_some(IpAddr::V6(v6))
+            }
+            (None, None) => None,
+        };
         let from = message
             .address
             .and_then(|storage| {
@@ -619,7 +663,12 @@ mod sys {
                 }
             })
             .ok_or_else(|| rustix::io::Errno::AFNOSUPPORT.raw_os_error())?;
-        Ok((message.bytes, from, to))
+        Ok(Arrival {
+            length: message.bytes,
+            from,
+            to,
+            own,
+        })
     }
 
     /// Sends `data` to `to` from address `source`, through `member`.
@@ -1504,11 +1553,12 @@ fn receive_step(
             leave(shared);
             return Err(shared.borrow().closed_failure());
         }
-        let peeked = state.fetch_now().cloned();
-        match peeked {
-            Some(Staged::Datagram(received)) if receiving.peek => Some(Staged::Datagram(received)),
-            Some(_) => state.take_staged(),
-            None => None,
+        // A peek leaves what it found, an error as well, for the next
+        // receive (`r[oosockets.udpsocket.peek]`).
+        if receiving.peek {
+            state.fetch_now().cloned()
+        } else {
+            state.take_now()
         }
     };
     match found {
