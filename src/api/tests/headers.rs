@@ -108,3 +108,24 @@ fn every_declared_export_is_documented() {
         .collect();
     assert!(missing.is_empty(), "these have no description: {missing:?}");
 }
+
+/// Each platform's queue-time type is set in its prototypes and typedefs only, so the
+/// platform headers describe the platform exports in the same words.
+#[test]
+fn platform_exports_are_described_alike_on_every_platform() {
+    let sections = sections(&[]);
+    let docs = |file: &str| -> Vec<&str> {
+        let section = sections
+            .iter()
+            .find(|section| section.file.ends_with(file) && section.name == "platform-exports")
+            .unwrap_or_else(|| panic!("no platform exports in {file}"));
+        section
+            .text
+            .lines()
+            .filter(|line| line.trim_start().starts_with('*'))
+            .collect()
+    };
+    let unix = docs("unix/rexxplatformapis.h");
+    assert!(!unix.is_empty());
+    assert_eq!(unix, docs("windows/rexxplatformapis.h"));
+}
