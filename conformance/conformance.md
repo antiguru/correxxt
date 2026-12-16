@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `ab534f731067450f76624f8836d958f7aa710743`
+- Correxxt inventory commit `dac172f145dc90951133d7acb6bb7fcc8b2e7d52`
 - ooRexx pin `0029bd817c28769d09ffeae7d14bd7137974961c` from `third_party/ooRexx`
 - ooTest pin r13936
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1608 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 188 active and 34 withdrawn Deviations.
+- `deviations.tsv` lists 189 active and 34 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -18,20 +18,22 @@ These counts describe recorded coverage and exclusions.
 
 The suite inventory groups ooTest paths by area. Test licences describe why a test
 is outside the required pass set. Assertion allowances leave the test in that set.
-`suite-not-run.txt` records framework exclusions on the gate host.
+`suite-not-run.txt` records framework exclusions on the gate host, and the groups
+the gate excludes on correxxt, each with its reason.
 
-| ooTest area | Test licences | Assertion allowances | Framework exclusions |
-| --- | --- | --- | --- |
-| Built-in functions | 0 | 7 | 0 |
-| Classes | 36 | 0 | 0 |
-| Concurrency | 1 | 0 | 0 |
-| Directives | 0 | 3 | 0 |
-| Keywords | 6 | 37 | 0 |
-| Native API | 3 | 4 | 0 |
-| Other | 8 | 12 | 19 |
-| Platform extensions | 8 | 0 | 141 |
-| RexxUtil | 2 | 0 | 167 |
-| Streams | 2 | 0 | 0 |
+| ooTest area | Test licences | Assertion allowances | Framework exclusions | Excluded groups |
+| --- | --- | --- | --- | --- |
+| Built-in functions | 0 | 7 | 0 | 0 |
+| Classes | 36 | 0 | 0 | 0 |
+| Concurrency | 1 | 0 | 0 | 0 |
+| Directives | 0 | 3 | 0 | 0 |
+| Keywords | 6 | 37 | 0 | 0 |
+| Native API | 3 | 4 | 0 | 0 |
+| Other | 8 | 12 | 19 | 0 |
+| Platform extensions | 8 | 0 | 141 | 0 |
+| RexxUtil | 2 | 0 | 167 | 0 |
+| Streams | 2 | 0 | 0 | 0 |
+| ooSockets | 0 | 0 | 0 | 14 |
 
 ## Observed results
 
@@ -48,37 +50,40 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 ooTest r13936, all groups. These are per-test outcomes as recorded by the suite gate.
 A test blocked at load never started. A started test can lack a final verdict.
+An excluded test is outside the gate on that engine, for the reason its group's row records.
 
-| Area | Engine | Started | Passed | Failed | Blocked in test | Started without verdict | Blocked at load | Not started |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Built-in functions | correxxt | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 |
-| Built-in functions | ooRexx | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 |
-| Classes | correxxt | 11257 | 11221 | 36 | 0 | 0 | 0 | 0 |
-| Classes | ooRexx | 11257 | 11257 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | correxxt | 166 | 165 | 1 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 166 | 166 | 0 | 0 | 0 | 0 | 0 |
-| Directives | correxxt | 472 | 472 | 0 | 0 | 0 | 0 | 0 |
-| Directives | ooRexx | 472 | 472 | 0 | 0 | 0 | 0 | 0 |
-| Keywords | correxxt | 2537 | 2528 | 9 | 0 | 0 | 0 | 0 |
-| Keywords | ooRexx | 2537 | 2537 | 0 | 0 | 0 | 0 | 0 |
-| Native API | correxxt | 902 | 898 | 3 | 1 | 0 | 0 | 0 |
-| Native API | ooRexx | 902 | 902 | 0 | 0 | 0 | 0 | 0 |
-| Other | correxxt | 5261 | 5059 | 76 | 126 | 0 | 0 | 19 |
-| Other | ooRexx | 5261 | 5260 | 1 | 0 | 0 | 0 | 19 |
-| Platform extensions | correxxt | 31 | 23 | 8 | 0 | 0 | 0 | 141 |
-| Platform extensions | ooRexx | 31 | 31 | 0 | 0 | 0 | 0 | 141 |
-| RexxUtil | correxxt | 228 | 228 | 0 | 0 | 0 | 0 | 167 |
-| RexxUtil | ooRexx | 228 | 228 | 0 | 0 | 0 | 0 | 167 |
-| RxSock | correxxt | 38 | 38 | 0 | 0 | 0 | 0 | 0 |
-| RxSock | ooRexx | 38 | 38 | 0 | 0 | 0 | 0 | 0 |
-| Streams | correxxt | 258 | 258 | 0 | 0 | 0 | 0 | 0 |
-| Streams | ooRexx | 258 | 258 | 0 | 0 | 0 | 0 | 0 |
+| Area | Engine | Started | Passed | Failed | Blocked in test | Started without verdict | Blocked at load | Not started | Excluded |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Built-in functions | correxxt | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Built-in functions | ooRexx | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classes | correxxt | 11257 | 11221 | 36 | 0 | 0 | 0 | 0 | 0 |
+| Classes | ooRexx | 11257 | 11257 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | correxxt | 166 | 165 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 166 | 166 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Directives | correxxt | 472 | 472 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Directives | ooRexx | 472 | 472 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | correxxt | 2537 | 2528 | 9 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | ooRexx | 2537 | 2537 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Native API | correxxt | 902 | 899 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Native API | ooRexx | 902 | 902 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other | correxxt | 4724 | 4717 | 7 | 0 | 0 | 0 | 19 | 0 |
+| Other | ooRexx | 4724 | 4724 | 0 | 0 | 0 | 0 | 19 | 0 |
+| Platform extensions | correxxt | 31 | 23 | 8 | 0 | 0 | 0 | 141 | 0 |
+| Platform extensions | ooRexx | 31 | 31 | 0 | 0 | 0 | 0 | 141 | 0 |
+| RexxUtil | correxxt | 228 | 228 | 0 | 0 | 0 | 0 | 167 | 0 |
+| RexxUtil | ooRexx | 228 | 228 | 0 | 0 | 0 | 0 | 167 | 0 |
+| RxSock | correxxt | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
+| RxSock | ooRexx | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | correxxt | 258 | 258 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | ooRexx | 258 | 258 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ooSockets | correxxt | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 537 |
+| ooSockets | ooRexx | 537 | 536 | 1 | 0 | 0 | 0 | 0 | 0 |
 
 ## Recorded exclusions and allowances
 
 ### ooTest
 
-| Area | Category | Reason | Tests |
+| Area | Category | Reason | Rows |
 | --- | --- | --- | --- |
 | Built-in functions | Unspecified | assertions 117; the test compares the message text of error 40.927, whose wording is unspecified, r[conv.error.text] | 1 |
 | Built-in functions | Unspecified | assertions 188-195 199; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks | 1 |
@@ -178,6 +183,7 @@ A test blocked at load never started. A started test can lack a final verdict.
 | RexxUtil | NotRun | restrictOS line 44 | 15 |
 | Streams | Flaky | common.txt: CHAROUT.testGroup/TEST_STDOUT_START | 1 |
 | Streams | Flaky | common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT | 1 |
+| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 14 |
 
 ### Corpus programs outside the differential
 
