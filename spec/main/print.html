@@ -109492,17 +109492,19 @@ sent at most once: 1
 <code>GUARD ... WHEN</code> condition, for the post of an <code>EventSemaphore</code>, for a
 <code>MutexSemaphore</code>, or in <code>SysSleep</code>. The clause that waited finishes, with
 <code>wait</code> and <code>acquire</code> answering 0, and the activity takes the HALT at once
-(<a href="concurrency/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). It ends the wait
-for a command too, and RC is then <code>-4</code>. SIGINT and SIGTERM halt the program
-with <code>4.1</code> even when SIGHUP is ignored, as under <code>nohup</code>; ooRexx installs no
-handler then and the signal ends it, and no example tests that. A wait for the
-result or the end of a message, or for the lock of an object, is not ended. A
-<code>halt</code> of a message ends no wait (<a href="concurrency/halt.html#r-conc.halt.pending">the rule</a>). ooRexx
-ends none of these waits for a signal. The activity goes on waiting until its
-condition holds, the post or the release comes, or the time is up, and then
-takes the HALT, so that in the example, where nothing posts, releases or
-opens, it waits for ever. ooRexx's RC after a command that a signal
-interrupted is unpredictable.</p>
+(<a href="concurrency/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). The first such
+wait that the activity begins after the HALT was asked for and before it takes
+it, in the call it was running then, ends at once in the same way. The HALT
+ends the wait for a command too, and RC is then <code>-4</code>. SIGINT and SIGTERM halt
+the program with <code>4.1</code> even when SIGHUP is ignored, as under <code>nohup</code>; ooRexx
+installs no handler then and the signal ends it, and no example tests that. A
+wait for the result or the end of a message, or for the lock of an object, is
+not ended. A <code>halt</code> of a message ends no wait
+(<a href="concurrency/halt.html#r-conc.halt.pending">the rule</a>). ooRexx ends none of these waits for a
+signal. The activity goes on waiting until its condition holds, the post or the
+release comes, or the time is up, and then takes the HALT, so that in the
+example, where nothing posts, releases or opens, it waits for ever. ooRexx's RC
+after a command that a signal interrupted is unpredictable.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -111968,15 +111970,16 @@ h: how = 'halted'
 that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
 <code>EventSemaphore</code> or for a <code>MutexSemaphore</code> stops waiting and takes the HALT at
 once, as for <a href="native/../concurrency/halt.html#r-conc.halt.deviation.10">a HALT that a signal asks for</a>
-(<a href="native/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). ooRexx ends none
-of these waits for such a halt: the sleep runs its full time, the wait for a
-post or a release goes on until it comes or the time is up, and the guard
-waits until its condition holds, and only then does the activity take the
-HALT. In the examples the worker sleeps for three seconds, or waits up to
-three seconds for a post that never comes, waits for a guard condition that
-never holds, or waits up to three seconds for a mutex that the main activity
-holds, and the last word is 1 when the halt ended the wait before two seconds
-had passed.</p>
+(<a href="native/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). So does the first
+such wait that the activity begins after the halt was asked for and before it
+takes the HALT, in the call it was running then. ooRexx ends none of these
+waits for such a halt: the sleep runs its full time, the wait for a post or a
+release goes on until it comes or the time is up, and the guard waits until its
+condition holds, and only then does the activity take the HALT. In the examples
+the worker sleeps for three seconds, or waits up to three seconds for a post
+that never comes, waits for a guard condition that never holds, or waits up to
+three seconds for a mutex that the main activity holds, and the last word is 1
+when the halt ended the wait before two seconds had passed.</p>
 <pre><code class="language-rexx">w = .n3zqw~new
 w~start('nap')
 w~ready~wait

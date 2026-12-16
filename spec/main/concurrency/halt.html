@@ -1235,17 +1235,19 @@ sent at most once: 1
 <code>GUARD ... WHEN</code> condition, for the post of an <code>EventSemaphore</code>, for a
 <code>MutexSemaphore</code>, or in <code>SysSleep</code>. The clause that waited finishes, with
 <code>wait</code> and <code>acquire</code> answering 0, and the activity takes the HALT at once
-(<a href="../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). It ends the wait
-for a command too, and RC is then <code>-4</code>. SIGINT and SIGTERM halt the program
-with <code>4.1</code> even when SIGHUP is ignored, as under <code>nohup</code>; ooRexx installs no
-handler then and the signal ends it, and no example tests that. A wait for the
-result or the end of a message, or for the lock of an object, is not ended. A
-<code>halt</code> of a message ends no wait (<a href="#r-conc.halt.pending">the rule</a>). ooRexx
-ends none of these waits for a signal. The activity goes on waiting until its
-condition holds, the post or the release comes, or the time is up, and then
-takes the HALT, so that in the example, where nothing posts, releases or
-opens, it waits for ever. ooRexx's RC after a command that a signal
-interrupted is unpredictable.</p>
+(<a href="../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). The first such
+wait that the activity begins after the HALT was asked for and before it takes
+it, in the call it was running then, ends at once in the same way. The HALT
+ends the wait for a command too, and RC is then <code>-4</code>. SIGINT and SIGTERM halt
+the program with <code>4.1</code> even when SIGHUP is ignored, as under <code>nohup</code>; ooRexx
+installs no handler then and the signal ends it, and no example tests that. A
+wait for the result or the end of a message, or for the lock of an object, is
+not ended. A <code>halt</code> of a message ends no wait
+(<a href="#r-conc.halt.pending">the rule</a>). ooRexx ends none of these waits for a
+signal. The activity goes on waiting until its condition holds, the post or the
+release comes, or the time is up, and then takes the HALT, so that in the
+example, where nothing posts, releases or opens, it waits for ever. ooRexx's RC
+after a command that a signal interrupted is unpredictable.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line
