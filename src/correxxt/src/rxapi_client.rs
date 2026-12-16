@@ -133,6 +133,21 @@ pub(crate) fn running_client() -> Option<&'static ApiClient> {
     CLIENT.get()?.as_ref().ok()
 }
 
+/// Whether [`running_client`] could answer a client: the process is connected, or a service's
+/// socket is there to connect to. It asks the service nothing.
+pub(crate) fn service_present() -> bool {
+    match CLIENT.get() {
+        Some(client) => client.is_ok(),
+        None => {
+            #[cfg(unix)]
+            if !socket_path(&chosen_dir(), PROTOCOL_VERSION).exists() {
+                return false;
+            }
+            connections_allowed()
+        }
+    }
+}
+
 /// Whether this process may reach a service: a unit test may only through a private
 /// directory, so none reaches the user's own.
 fn connections_allowed() -> bool {
@@ -163,5 +178,24 @@ impl ApiClient {
     /// Ends the call `token` started, from any thread.
     pub(crate) fn cancel(&self, token: &CancelToken) {
         let _ = self.transport.cancel(token);
+    }
+}
+
+impl crate::Interp {
+    /// What `request` answers: a synchronous request of the API service, which touches nothing
+    /// of this interpreter's. Where another activity is alive it runs with the baton vacated
+    /// ([`crate::Interp::wait_vacated_holding`]), so that the other activities run while the
+    /// service answers, however long it takes (`r[native.threads.blocking]`); `held` are the
+    /// objects the caller uses once it has answered and roots nowhere else. A lone activity's
+    /// request runs on the baton, which costs a single-activity program nothing.
+    pub(crate) fn api_request<T>(
+        &mut self,
+        held: &[Option<correxxt_core::ObjRef>],
+        request: impl FnOnce() -> T,
+    ) -> T {
+        match self.others_live() {
+            true => self.wait_vacated_holding(held, request),
+            false => request(),
+        }
     }
 }

@@ -156,11 +156,25 @@ table, not guessed.
   native library has loaded or an outside host runs the program; after that it goes on, as
   **Waits nothing can end** says.
 * **External calls give up the baton.** Outside the simulation mode, a call into an external
-  library, or a classic handler, that runs on its activity's thread runs with the baton vacated. The
-  first thread that calls back from elsewhere meanwhile starts a pool thread, which runs the
-  scheduler until the call returns. A call nobody calls back from starts none, so a program with one
-  activity pays nothing. System exit handlers and the libraries built into the interpreter run on
-  the baton.
+  library, or a classic handler, that runs on its activity's thread runs with the baton vacated. So
+  does every wait for an answer of the API service where another activity is alive
+  (`Interp::api_request`), except the move of the session queue's lines to the service as a command
+  starts, which stays on the baton so that no other activity sees the queue half moved. Where
+  another activity is alive as the call starts, or once a callback of it starts one
+  (`Interp::watch_vacancies_awaiting_others`), and the call is not made in a trace delivery that
+  holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
+  thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
+  until the call returns. A vacancy the timer finds busy, as where a callback has taken it back,
+  keeps its watch for the thread that frees it to file again, so it is watched again a slice after
+  it is free; one for which the pool gives no thread is watched again a slice later; and a timer
+  entry keeps one watch per vacancy still on the stack. A call that
+  returns within the slice costs no thread, and so does one made
+  while a thread already serves a vacancy below it, so that callback recursion does not start a
+  thread a level. A returned call whose server runs an activity inside a nested construct waits for
+  it to leave the construct (Deviation 235). Before the slice, or without another activity, the
+  first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
+  from starts none, so a program with one activity pays nothing. System exit handlers and the
+  libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
