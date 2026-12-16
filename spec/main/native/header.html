@@ -452,8 +452,15 @@ exit handler's own disposition codes are also defined here:</p>
 <li><code>RXSUBCOM_DROPPABLE</code> / <code>RXEXIT_DROPPABLE</code>: <code>0x00</code>, any process may remove the registration.</li>
 <li><code>RXSUBCOM_NONDROP</code> / <code>RXEXIT_NONDROP</code>: <code>0x01</code>, only the registering process may remove it.</li>
 <li><code>RXSUBCOM_ISREG</code> / <code>RXEXIT_ISREG</code>: <code>0x01</code>, the queried name is registered.</li>
-<li><code>RXSUBCOM_ERROR</code> / <code>RXEXIT_ERROR</code>: <code>0x01</code>, the handler reports an error.</li>
-<li><code>RXSUBCOM_FAILURE</code> / <code>RXEXIT_FAILURE</code>: <code>0x02</code>, the handler reports failure.</li>
+<li><code>RXSUBCOM_ERROR</code>: <code>0x01</code>, the bit a subcommand handler sets in its flags so
+that the command raises <code>ERROR</code>.</li>
+<li><code>RXSUBCOM_FAILURE</code>: <code>0x02</code>, the bit a subcommand handler sets in its flags so
+that the command raises <code>FAILURE</code>, which it does where both bits are set.</li>
+<li><code>RXEXIT_ERROR</code>: <code>0x01</code>, the value of <code>RXSUBCOM_ERROR</code>, which nothing reads.</li>
+<li><code>RXEXIT_FAILURE</code>: <code>0x02</code>, the value of <code>RXSUBCOM_FAILURE</code>, which nothing
+reads either. An <code>RXCMD</code> exit reports an error or a failure through the
+<code>rxfcerr</code> and <code>rxfcfail</code> <a href="#r-native.header.exit-flags">flags</a> of its
+parameter block instead, whose bits are the other way round.</li>
 <li><code>RXSUBCOM_OK</code> / <code>RXEXIT_OK</code>: <code>0</code>, the operation succeeded.</li>
 <li><code>RXSUBCOM_DUP</code> / <code>RXEXIT_DUP</code>: <code>10</code>, registration completed for a name
 already in use.</li>
