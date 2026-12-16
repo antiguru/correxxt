@@ -1,0 +1,151 @@
+# A halt of every activity made at clause boundary K of the simulation mode
+# (`program halt=K`), the boundary that starts the clause holding the wait:
+# the HALT is queued for the end of that clause, so the wait begins with it
+# pending. A wait a halt ends ends at once
+# (r[native.threads.halt.deviation.10], r[conc.halt.deviation.10]). Time is
+# the simulation's virtual time, so a wait that ran its full time reads 0
+# where one that ended at once reads 1.
+
+# SysSleep
+program halt=3
+signal on halt name h
+call time 'r'
+call syssleep 3
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 1 3
+
+# the same sleep in an INTERPRET of the clause
+program halt=4
+signal on halt name h
+call time 'r'
+interpret 'call syssleep 3'
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 1 3
+
+# an EventSemaphore's wait
+program halt=4
+signal on halt name h
+s = .eventsemaphore~new
+call time 'r'
+s~wait(3)
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 1 4
+
+# SysWaitEventSem
+program halt=4
+signal on halt name h
+s = syscreateeventsem()
+call time 'r'
+call syswaiteventsem s, 3000
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 1 4
+
+# a MutexSemaphore that another activity holds throughout
+program halt=10
+m = .mutexsemaphore~new
+t = .t~new~start('hold', m)
+call syssleep 0.1
+signal on halt name h
+call time 'r'
+m~acquire(3)
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+::class t
+::method hold
+  use arg m
+  m~acquire
+  signal on halt name x
+  call syssleep 10
+  x: call syssleep 10
+----
+rc> 0
+out> halted 1 6
+
+# a GUARD WHEN condition that never holds
+program halt=7
+o = .t~new
+call time 'r'
+say o~m
+::class t
+::method m
+  expose go
+  signal on halt name h
+  go = 0
+  guard on when go
+  return 'not halted' (time('e') < 2)
+h: return 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 1 9
+
+# The halt ends one wait, as one made during the first sleep would: the
+# second sleep of the clause runs its full time.
+program halt=3
+signal on halt name h
+call time 'r'
+x = syssleep(3) + syssleep(3)
+say 'not halted'
+exit
+h: say 'halted' (time('e') > 2) (time('e') < 4) sigl
+----
+rc> 0
+out> halted 1 1 3
+
+# A halt for the clause that calls a routine is taken when the routine
+# returns (r[conc.halt.signal]): it does not end the routine's sleep.
+program halt=3
+signal on halt name h
+call time 'r'
+call nap
+say 'not halted' (time('e') < 2)
+exit
+h: say 'halted' (time('e') < 2) sigl
+exit
+nap:
+  r = syssleep(3)
+  say 'slept' r (time('e') < 2)
+  return
+----
+rc> 0
+out> slept 0 0
+out> halted 0 3
+
+# A message's halt ends no wait (r[conc.halt.pending]), also one that begins
+# after it was asked for.
+program
+o = .t~new
+m = .message~new(o, 'nap')
+o~m = m
+m~start
+m~wait
+say o~how
+::class t
+::attribute m
+::attribute how
+::method nap
+  signal on halt name h
+  call time 'r'
+  call syssleep 3 + 0 * self~m~halt
+  self~how = 'not halted' (time('e') < 2)
+  return
+h: self~how = 'halted' (time('e') < 2) sigl
+----
+rc> 0
+out> halted 0 13

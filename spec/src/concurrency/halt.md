@@ -1154,17 +1154,19 @@ A HALT that a signal asks for ends the wait of an activity that waits for a
 `GUARD ... WHEN` condition, for the post of an `EventSemaphore`, for a
 `MutexSemaphore`, or in `SysSleep`. The clause that waited finishes, with
 `wait` and `acquire` answering 0, and the activity takes the HALT at once
-([Deviation 10](../deviations.md#10-signals-halt-and-wake)). It ends the wait
-for a command too, and RC is then `-4`. SIGINT and SIGTERM halt the program
-with `4.1` even when SIGHUP is ignored, as under `nohup`; ooRexx installs no
-handler then and the signal ends it, and no example tests that. A wait for the
-result or the end of a message, or for the lock of an object, is not ended. A
-`halt` of a message ends no wait ([the rule](r:conc.halt.pending)). ooRexx
-ends none of these waits for a signal. The activity goes on waiting until its
-condition holds, the post or the release comes, or the time is up, and then
-takes the HALT, so that in the example, where nothing posts, releases or
-opens, it waits for ever. ooRexx's RC after a command that a signal
-interrupted is unpredictable.
+([Deviation 10](../deviations.md#10-signals-halt-and-wake)). The first such
+wait that the activity begins after the HALT was asked for and before it takes
+it, in the call it was running then, ends at once in the same way. The HALT
+ends the wait for a command too, and RC is then `-4`. SIGINT and SIGTERM halt
+the program with `4.1` even when SIGHUP is ignored, as under `nohup`; ooRexx
+installs no handler then and the signal ends it, and no example tests that. A
+wait for the result or the end of a message, or for the lock of an object, is
+not ended. A `halt` of a message ends no wait
+([the rule](r:conc.halt.pending)). ooRexx ends none of these waits for a
+signal. The activity goes on waiting until its condition holds, the post or the
+release comes, or the time is up, and then takes the HALT, so that in the
+example, where nothing posts, releases or opens, it waits for ever. ooRexx's RC
+after a command that a signal interrupted is unpredictable.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
