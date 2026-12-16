@@ -551,34 +551,66 @@ pub(crate) struct SocketWait {
     /// thread -- where something does.
     helper: Option<Helper>,
     /// Where a close of one of its sockets marks the wait, from any
-    /// interpreter instance of the process, once it is parked.
-    close: Option<Arc<CloseMark>>,
+    /// interpreter instance of the process, once it is parked, or where
+    /// another thread ends an external wait ([`park_external`]).
+    close: Option<Arc<EndMark>>,
 }
 
 impl SocketWait {
-    /// Whether a close of one of its sockets ended the wait.
+    /// Whether its mark was set: a close of one of its sockets, or the end
+    /// of an external wait, ended it.
     fn closed(&self) -> bool {
-        self.close
-            .as_ref()
-            .is_some_and(|close| close.closed.load(Ordering::Acquire))
+        self.close.as_ref().is_some_and(|close| close.ended())
     }
 }
 
-/// What a close of a socket finds of a parked wait on it: the sockets it
-/// waits on, the mark that it was closed, which the wait then ends on, and
-/// how its helper is told to stop, where it has one. A close in one
-/// interpreter instance ends the waits of every instance of the process,
-/// which share the descriptors (`r[rxsock.sockets.deviation.204]`).
-struct CloseMark {
+/// What ends a parked wait from outside it: the sockets a close of which
+/// ends it, the mark that it was ended, which the wait then ends on, and how
+/// its helper is told to stop, where it has one. A close in one interpreter
+/// instance ends the waits of every instance of the process, which share the
+/// descriptors (`r[rxsock.sockets.deviation.204]`). A mark made by
+/// [`EndMark::unregistered`] is found by no close; whoever holds it ends the
+/// wait with [`EndMark::end`], from any thread.
+pub(crate) struct EndMark {
     sockets: Box<[SocketId]>,
     closed: AtomicBool,
     stop: Mutex<Option<Arc<Stop>>>,
 }
 
-/// The parked socket waits of the process, each while its wait lives.
-static PARKED: Mutex<Vec<Weak<CloseMark>>> = Mutex::new(Vec::new());
+impl EndMark {
+    /// A mark no close of a socket finds.
+    pub(crate) fn unregistered() -> Arc<EndMark> {
+        Arc::new(EndMark {
+            sockets: Box::new([]),
+            closed: AtomicBool::new(false),
+            stop: Mutex::new(None),
+        })
+    }
 
-fn parked() -> MutexGuard<'static, Vec<Weak<CloseMark>>> {
+    /// Whether the wait was ended by its mark.
+    pub(crate) fn ended(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
+    }
+
+    /// Ends the wait: sets the mark and tells its helper to stop, where it
+    /// has one. A helper that starts later finds the mark set and stops at
+    /// once, so an end before the wait is parked is not lost.
+    pub(crate) fn end(&self) {
+        self.closed.store(true, Ordering::Release);
+        let stop = self
+            .stop
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(stop) = stop.as_ref() {
+            stop.cancel();
+        }
+    }
+}
+
+/// The parked socket waits of the process, each while its wait lives.
+static PARKED: Mutex<Vec<Weak<EndMark>>> = Mutex::new(Vec::new());
+
+fn parked() -> MutexGuard<'static, Vec<Weak<EndMark>>> {
     PARKED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -586,8 +618,8 @@ fn parked() -> MutexGuard<'static, Vec<Weak<CloseMark>>> {
 
 /// Registers a parked wait on `polls` with the process, for a close of one
 /// of them to find.
-fn mark_parked(polls: &[PollRequest]) -> Arc<CloseMark> {
-    let mark = Arc::new(CloseMark {
+pub(crate) fn mark_parked(polls: &[PollRequest]) -> Arc<EndMark> {
+    let mark = Arc::new(EndMark {
         sockets: polls.iter().map(|&(socket, _)| socket).collect(),
         closed: AtomicBool::new(false),
         stop: Mutex::new(None),
@@ -612,14 +644,7 @@ pub(crate) fn end_waits_on<T>(socket: SocketId, close: impl FnOnce() -> T) -> T 
             return false;
         };
         if mark.sockets.contains(&socket) {
-            mark.closed.store(true, Ordering::Release);
-            let stop = mark
-                .stop
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(stop) = stop.as_ref() {
-                stop.cancel();
-            }
+            mark.end();
         }
         true
     });
@@ -693,6 +718,10 @@ enum Pending {
     Select {
         sets: [Option<Set>; 3],
     },
+    /// A wait of another library's ([`park_external`]), whose continuation
+    /// is its own: over once its mark is set, its deadline has passed, or
+    /// any of its sockets answers. It holds what the continuation reads.
+    External(Box<dyn std::any::Any + Send>),
 }
 
 /// The readiness of `polls` now, each entry's received events; `None` where
@@ -829,6 +858,14 @@ pub(crate) fn helper_ended(activity: &mut crate::activity::Activity, token: u64)
     {
         helper.ended = true;
     }
+}
+
+/// Whether `activity` is parked in an external wait ([`park_external`]).
+pub(crate) fn waits_externally(activity: &crate::activity::Activity) -> bool {
+    activity
+        .socket_wait
+        .as_ref()
+        .is_some_and(|wait| matches!(wait.op, Pending::External(_)))
 }
 
 /// Tells `activity`'s socket wait's thread, if it has one, to stop.
@@ -995,6 +1032,84 @@ fn park(interp: &mut Interp, mut wait: SocketWait, stems: &[Option<ObjRef>]) -> 
     parked
 }
 
+/// How an external wait ([`park_external`]) ended, as its continuation finds
+/// it with [`take_external`]. More than one can hold: a halt that comes after
+/// the mark was set finds both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Ended {
+    /// A halt ended the wait; the `HALT` condition is raised after the
+    /// call that parked returns.
+    pub(crate) halted: bool,
+    /// Its mark was set: a close of one of its sockets, or whoever holds an
+    /// unregistered mark, ended it.
+    pub(crate) marked: bool,
+    /// Its deadline has passed.
+    pub(crate) timed_out: bool,
+}
+
+/// Parks the running call, a routine or method of a library this crate runs
+/// in Rust, until any of `polls` answers what it waits for, `deadline`
+/// passes, `mark` is set ([`EndMark::end`], or a close of a socket for a mark
+/// from [`mark_parked`]) or a halt comes; then the call answers what `resume`
+/// answers for `receiver`, which stays rooted meanwhile. `polls` may be empty:
+/// the wait is then for the mark, the deadline or a halt alone.
+///
+/// The wait runs off the baton as every `rxsock` wait does: on the process's
+/// reactor, a pool thread of its own, or a polling sleep. `resume` calls
+/// [`take_external`] first, which hands back `held`.
+pub(crate) fn park_external(
+    interp: &mut Interp,
+    polls: Vec<PollRequest>,
+    deadline: Option<Instant>,
+    mark: Arc<EndMark>,
+    held: Box<dyn std::any::Any + Send>,
+    receiver: ObjRef,
+    resume: crate::dispatch::NativeResume,
+) -> Result<ObjRef> {
+    let wait = SocketWait {
+        polls,
+        deadline,
+        op: Pending::External(held),
+        helper: None,
+        close: Some(mark),
+    };
+    interp.activity.socket_wait = Some(Box::new(wait));
+    let reason = if start_helper(interp) {
+        ParkReason::Socket
+    } else {
+        let now = interp.now();
+        let next = now + WAIT_POLL;
+        ParkReason::Sleep {
+            deadline: deadline.map_or(next, |deadline| deadline.min(next)),
+        }
+    };
+    let parked = interp.park_rust_routine(reason, resume, receiver);
+    if interp.activity.native_park.is_none() {
+        interp.activity.socket_wait = None;
+    }
+    parked
+}
+
+/// The running activity's external wait, taken off it by its continuation:
+/// how it ended, and what [`park_external`] was given to hold. `None` where
+/// the activity has no external wait, which no continuation of
+/// [`park_external`] finds.
+pub(crate) fn take_external(interp: &mut Interp) -> Option<(Ended, Box<dyn std::any::Any + Send>)> {
+    interp.activity.asleep = None;
+    let halted = std::mem::take(&mut interp.activity.woken_by_halt);
+    let wait = interp.activity.socket_wait.take()?;
+    let now = interp.now();
+    let ended = Ended {
+        halted,
+        marked: wait.closed(),
+        timed_out: wait.deadline.is_some_and(|deadline| now >= deadline),
+    };
+    match wait.op {
+        Pending::External(held) => Some((ended, held)),
+        _ => None,
+    }
+}
+
 /// The `index`th stem a parked call kept.
 fn kept_stem(interp: &Interp, receiver: ObjRef, index: usize) -> Option<ObjRef> {
     match &interp.heap.get(receiver)?.body {
@@ -1106,6 +1221,8 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             answer(interp, sent_in_all(sent, result))
         }
         Pending::Select { .. } if closed => answer(interp, Err(EBADF)),
+        // Never parked with this continuation; answered as a failed call.
+        Pending::External(_) => answer(interp, Err(EINTR)),
         Pending::Select { sets } => {
             let mut sets = sets;
             for (index, set) in sets.iter_mut().enumerate() {

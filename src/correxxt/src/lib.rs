@@ -1483,6 +1483,10 @@ struct Interp {
     /// edition, and the test harnesses run interpreters on threads in one
     /// process, so a write reaching the process would reach every other run.
     env: Vec<(Vec<u8>, Vec<u8>)>,
+    /// `oosockets`' `Network~lookupTimeout`, the limit of every lookup that has
+    /// none of its own (`r[oosockets.network.lookuptimeout]`): the value as
+    /// set, and the limit it reads as. `None` while it is `.nil`.
+    pub(crate) lookup_timeout: Option<(Vec<u8>, Option<std::time::Duration>)>,
     /// The clock reading `DATE` and `TIME` last took, and how many seconds the
     /// program's time zone was ahead of UTC then: the zone is read with the
     /// clock, so a `TZ` set later in the same clause does not move it.
@@ -2700,6 +2704,7 @@ impl Interp {
             library_search: library_search_of(&env),
             external_trace: external_trace_of(&env),
             env,
+            lookup_timeout: None,
             clock_zone: (0, 0),
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
@@ -4075,6 +4080,8 @@ impl Interp {
             // own environment, current directory and `SETLOCAL` snapshots are
             // not the collector's.
             env: _,
+            // Bytes and a duration.
+            lookup_timeout: _,
             clock_zone: _,
             zone_cache: _,
             library_search: _,

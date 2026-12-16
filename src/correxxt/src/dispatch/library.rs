@@ -85,9 +85,7 @@ impl Interp {
         if !entry.has_entry_point()
             && let Some(body) = crate::extensions::method_body(&binding.library, &entry.name)
         {
-            return self
-                .run_rust_method(body, owner, resolution, receiver, name, args, reserved)
-                .map(Started::Ran);
+            return self.run_rust_method(body, owner, resolution, receiver, name, args, reserved);
         }
         let held = HeldCall::Method(entry.held(), resolution.method);
         let exits = self.leaves_driver();
@@ -358,7 +356,9 @@ impl Interp {
 
     /// [`Interp::run_library_method`] for a method of a library this crate
     /// runs in Rust: the same frame, pin and guard as a native call, around
-    /// `body` in place of the stub.
+    /// `body` in place of the stub. A body that parked its activity
+    /// ([`Interp::park_rust_routine`]) answers `Entered`, its frame gone: its
+    /// continuation answers the send once the activity wakes.
     #[expect(
         clippy::too_many_arguments,
         reason = "the native call's own inputs, which run_library_method passes through"
@@ -372,7 +372,7 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
         reserved: bool,
-    ) -> Result<Option<ObjRef>, Failure> {
+    ) -> Result<Started<Option<ObjRef>>, Failure> {
         self.push_native_frame(owner, resolution.scope, Some(receiver), name, args, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let packaged = self.external_package_path(resolution.method).is_some();
@@ -406,7 +406,8 @@ impl Interp {
                 self.reraise_in_caller(&failure);
                 Err(failure)
             }
-            None => Ok(answered),
+            None if self.activity.native_park.is_some() => Ok(Started::Entered),
+            None => Ok(Started::Ran(answered)),
         }
     }
 

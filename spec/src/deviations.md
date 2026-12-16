@@ -2043,3 +2043,11 @@ A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
 looks in the macrospace, and installs a macro of that name that it finds there
 as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
 2026-12-15 (#864); #1673 revisits the choice.
+
+## 222. Network resolves no null string
+
+`resolve` of the `Network` class from the `oosockets.cls` package raises
+`SYNTAX 88.908` for a host that is the null string, as the ooSockets book says
+of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
+unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
+on 2026-12-15 (#1245).
