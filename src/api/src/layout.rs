@@ -603,8 +603,8 @@ c_struct! {
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
     pub struct RXMSQNAM_PARM {
-        /// On entry the queue name `RXQUEUE('Set')` was given, in a buffer the interpreter
-        /// supplies. The handler may write another name there or point it at a block from
+        /// On entry the queue name that the `RXQUEUE` function's `Set` option was given, in a
+        /// buffer the interpreter supplies. The handler may write another name there or point it at a block from
         /// `malloc`; the name it leaves is the one set.
         pub rxmsq_name: RXSTRING,
     }
