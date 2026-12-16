@@ -1120,6 +1120,52 @@ fn an_embedders_registered_library_serves_its_programs() {
     );
 }
 
+// spec: native.loading.classic-package
+/// `RexxRegisterFunctionDll` names a procedure of a library that has a package entry: a typed
+/// row's function is not found, however the row is named and whether it was found as spelled or
+/// in capitals, so the call raises 43.1, as does a row's name that no function has; a classic
+/// row's function and a function the table does not list are called as classic functions.
+/// Measured on the oracle with the same driver; ours called the typed routine as a classic
+/// handler and crashed.
+#[test]
+fn a_registered_function_naming_a_typed_routine_is_not_found() {
+    // The registrations come before any instance, so the service starts from `rxapi` on `PATH`.
+    let path = std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()])
+        .expect("a PATH")
+        .into_string()
+        .expect("a PATH in UTF-8");
+    let env = [("PATH", path.as_str())];
+    let output = run_binary_with(&driver("pkgreg"), "pkgreg", &[], &[], &env, |dir| {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/classic_api/pkgreglib.cpp");
+        let api = repository().join("include");
+        let built = Command::new("c++")
+            .args(["-shared", "-fPIC", "-Wall", "-Werror"])
+            .arg(format!("-I{}", api.display()))
+            .arg(format!("-I{}", api.join("platform/unix").display()))
+            .arg(&source)
+            .arg("-o")
+            .arg(dir.join(format!("libpkgreglib{}", std::env::consts::DLL_SUFFIX)))
+            .output()
+            .expect("c++ runs");
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+    });
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "RegTyped 0 SYNTAX 43.1\nRegTypedListed 0 SYNTAX 43.1\nRegTypedAlias 0 SYNTAX 43.1\n\
+         RegTypedCaps 0 SYNTAX 43.1\nRegClassic 0 classic REGCLASSIC 3\n\
+         RegClassicListed 0 listed REGCLASSICLISTED 3\nRegClassicAlias 0 SYNTAX 43.1\n\
+         RegPlain 0 plain REGPLAIN 3\nRegBoth 0 SYNTAX 43.1\nRegBothLower 0 both REGBOTHLOWER 3\n\
+         rexxstart 0\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 // spec: env.invocation.heap-limit, env.invocation.heap-limit.raise
 /// The C API reads the host's limit. In a later program, the halt exit sees
 /// the array assigned by the clause whose collection leaves a 5.0 pending.

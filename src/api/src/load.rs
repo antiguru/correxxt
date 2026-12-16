@@ -2436,6 +2436,31 @@ pub fn classic_procedure(
     search: &[PathBuf],
     cwd: &Path,
 ) -> Option<ClassicEntry> {
+    classic_entry(library, procedure, search, cwd, false)
+}
+
+/// [`classic_procedure`] for a function's registration: in a library with a package entry, a
+/// function that is a typed row's entry point in the package's routine table is not found,
+/// whatever the row's name (`r[native.loading.classic-package]`). The table is read without
+/// running the package's loader.
+#[must_use]
+pub fn classic_function(
+    library: &[u8],
+    procedure: &[u8],
+    search: &[PathBuf],
+    cwd: &Path,
+) -> Option<ClassicEntry> {
+    classic_entry(library, procedure, search, cwd, true)
+}
+
+/// [`classic_procedure`], and [`classic_function`] where `function`.
+fn classic_entry(
+    library: &[u8],
+    procedure: &[u8],
+    search: &[PathBuf],
+    cwd: &Path,
+    function: bool,
+) -> Option<ClassicEntry> {
     let name = std::str::from_utf8(library).ok()?;
     if name.len() > MAX_LIBRARY_NAME_LENGTH {
         return None;
@@ -2458,7 +2483,12 @@ pub fn classic_procedure(
                 .and_then(|address| ClassicEntry::new(*address))
         }
     };
-    let Some(entry) = lookup(procedure).or_else(|| lookup(&procedure.to_ascii_uppercase())) else {
+    // The spelling that finds a function decides: a typed routine found as spelled is not passed
+    // over for a function in capitals.
+    let entry = lookup(procedure)
+        .or_else(|| lookup(&procedure.to_ascii_uppercase()))
+        .filter(|entry| !(function && typed_routine(&handle, entry.address())));
+    let Some(entry) = entry else {
         // The file may be mapped for another use already, so a miss gives
         // up the handle without unmapping it.
         release(handle);
@@ -2469,6 +2499,47 @@ pub fn classic_procedure(
         .expect("the libraries' critical section cannot panic")
         .push(handle);
     Some(entry)
+}
+
+/// Whether `address` is the entry point of a [`ROUTINE_TYPED_STYLE`] row in the routine table of
+/// the package entry that the library `handle` holds exports. False for a library without one.
+/// The package's loader does not run.
+fn typed_routine(handle: &libloading::Library, address: *mut c_void) -> bool {
+    type GetPackage = unsafe extern "C" fn() -> *mut RexxPackageEntry;
+
+    // SAFETY: the symbol is read at the signature `OOREXX_GET_PACKAGE` expands to, as
+    // `package_of` reads it.
+    let symbol: Option<libloading::Symbol<'_, GetPackage>> =
+        unsafe { handle.get(GET_PACKAGE_SYMBOL) }.ok();
+    let Some(get_package) = symbol.map(|symbol| *symbol) else {
+        return false;
+    };
+    // SAFETY: as in `package_of`: the function, still mapped through `handle`, answers the
+    // address of a static in that library and does nothing else.
+    let entry = unsafe { get_package() };
+    if entry.is_null() {
+        return false;
+    }
+    // SAFETY: as in `package_of`, a non-null entry is the library's own `RexxPackageEntry`
+    // static, whose routine table is null or the array the extension declared, ended by
+    // `REXX_LAST_ROUTINE`.
+    let mut at = unsafe { (*entry).routines };
+    if at.is_null() {
+        return false;
+    }
+    loop {
+        // SAFETY: `at` starts at the table and advances only past a row that was not the
+        // terminator, so it stays inside it.
+        let row = unsafe { &*at };
+        if row.style == 0 {
+            return false;
+        }
+        if row.style == ROUTINE_TYPED_STYLE && row.entry_point == address {
+            return true;
+        }
+        // SAFETY: `at` was not the terminator, so a further row follows it.
+        at = unsafe { at.add(1) };
+    }
 }
 
 /// `DIRECT_COMMAND_ENVIRONMENT`.

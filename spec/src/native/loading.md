@@ -533,6 +533,24 @@ call rxfuncdrop 'MyJoin'
 MYJOIN:1:a MYJOIN:0:
 ```
 
+r[native.loading.classic-package]
+A function that a host registers through the interpreter's C interface with
+`RexxRegisterFunctionDll`, for a procedure of a library that has a package
+entry, is looked up when it is called as [for a library without
+one](r:native.loading.classic): the function that the library exports under the
+name of the procedure, as it is spelled and, when that finds nothing, in
+capitals. When the function found is the entry point of a typed row of the
+package's routine table, whatever the row's name, the registration resolves to
+nothing, and a typed routine found as spelled is not passed over for a function
+in capitals: a call raises `SYNTAX 43.1`, while RXFUNCQUERY answers `0`, since
+the registration is there. A name that only a row of the table carries, with no
+function exported under it, resolves to nothing as well. Any other function
+found, a classic row's or one that the table does not list, is called as [a
+classic function](r:native.loading.classic-call). Whether a registration that
+names the function of a row of the package's method table resolves is
+unspecified. A Rexx program cannot make such a registration, so the rule is told
+in words, and the tests that cite it use a test library of their own.
+
 r[native.loading.registered]
 A [`::ROUTINE`](r:dir.routine.external) directive with `EXTERNAL "REGISTERED
 library entry"` declares a classic function: when the package is installed,
