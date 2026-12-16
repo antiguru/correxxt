@@ -1,0 +1,27 @@
+var searchData=
+[
+  ['instance_0',['instance',['../structRexxThreadContext__.html#a8feeab477776e2ab6b9c29a976dfbabd',1,'RexxThreadContext_']]],
+  ['int32toobject_1',['Int32ToObject',['../structRexxThreadInterface.html#a7d138a370ed845de1d220b5bb67616e3',1,'RexxThreadInterface']]],
+  ['int64toobject_2',['Int64ToObject',['../structRexxThreadInterface.html#a57d64dbd35fe3ac0993854b0b4e0ee4f',1,'RexxThreadInterface']]],
+  ['interfaceversion_3',['interfaceVersion',['../structRexxInstanceInterface.html#a3e43b4691c79c6773e6cf01b1e339604',1,'RexxInstanceInterface::interfaceVersion'],['../structRexxThreadInterface.html#a1e222c277de451db09848b5812cc44d1',1,'RexxThreadInterface::interfaceVersion'],['../structMethodContextInterface.html#adff07972103fe5dd4f22c3d3f8b91032',1,'MethodContextInterface::interfaceVersion'],['../structCallContextInterface.html#a1e805b2294edd33ff40eaaf63031a802',1,'CallContextInterface::interfaceVersion'],['../structExitContextInterface.html#ac6e3fa35c4e875acca64fe2e86514108',1,'ExitContextInterface::interfaceVersion'],['../structIORedirectorInterface.html#af445fc135a073d1ea6fa135d7b3beeb7',1,'IORedirectorInterface::interfaceVersion']]],
+  ['interpreterversion_4',['InterpreterVersion',['../structRexxInstanceInterface.html#a1824959f6f48565f0af60d2bc2d644cf',1,'RexxInstanceInterface']]],
+  ['intptrtoobject_5',['IntptrToObject',['../structRexxThreadInterface.html#ae9ed8d08c9bdf5c566f9bfa72e27e861',1,'RexxThreadInterface']]],
+  ['invalidroutine_6',['InvalidRoutine',['../structCallContextInterface.html#ad739be1501b557ca1025319a5c3ba2b5',1,'CallContextInterface']]],
+  ['isarray_7',['IsArray',['../structRexxThreadInterface.html#a9d6d38b4b0c355c9d8246197ce4dd804',1,'RexxThreadInterface']]],
+  ['isbuffer_8',['IsBuffer',['../structRexxThreadInterface.html#ae2ce947eea13e82e7d60d161b20d972c',1,'RexxThreadInterface']]],
+  ['isdirectory_9',['IsDirectory',['../structRexxThreadInterface.html#aef3f065a1130949114a54db7ad299edd',1,'RexxThreadInterface']]],
+  ['iserrorredirected_10',['IsErrorRedirected',['../structIORedirectorInterface.html#ad8196bfba2c989efbb617a00cf170e08',1,'IORedirectorInterface']]],
+  ['isinputredirected_11',['IsInputRedirected',['../structIORedirectorInterface.html#ac75fa4bc03c4d2c69eb9b8081703377d',1,'IORedirectorInterface']]],
+  ['isinstanceof_12',['IsInstanceOf',['../structRexxThreadInterface.html#a78c509e4ebf269c55aa4c1821efd2aee',1,'RexxThreadInterface']]],
+  ['ismethod_13',['IsMethod',['../structRexxThreadInterface.html#aa0c426be4f6df2a5fda08e88a2373899',1,'RexxThreadInterface']]],
+  ['ismutablebuffer_14',['IsMutableBuffer',['../structRexxThreadInterface.html#a00c237ff4b810e9ec9738769e079ed8b',1,'RexxThreadInterface']]],
+  ['isoftype_15',['IsOfType',['../structRexxThreadInterface.html#a57b2031debda7e283491175f0f67c963',1,'RexxThreadInterface']]],
+  ['isoutputredirected_16',['IsOutputRedirected',['../structIORedirectorInterface.html#a9e3bc9eced086db25e188c4a1a41a2be',1,'IORedirectorInterface']]],
+  ['ispointer_17',['IsPointer',['../structRexxThreadInterface.html#a6bd26c3dadcdec8789c935ca0467c34c',1,'RexxThreadInterface']]],
+  ['isredirectionrequested_18',['IsRedirectionRequested',['../structIORedirectorInterface.html#a54ef4a4931cf13aab7e9c66a17199650',1,'IORedirectorInterface']]],
+  ['isroutine_19',['IsRoutine',['../structRexxThreadInterface.html#a7023126ae8275c8f59963f0c77cb3ac7',1,'RexxThreadInterface']]],
+  ['isstem_20',['IsStem',['../structRexxThreadInterface.html#a235d12ea27250f41091caf847bb57697',1,'RexxThreadInterface']]],
+  ['isstring_21',['IsString',['../structRexxThreadInterface.html#a99667dd81a649204767f91b8f9e8d795',1,'RexxThreadInterface']]],
+  ['isstringtable_22',['IsStringTable',['../structRexxThreadInterface.html#a9250cabcceaf29b28cf024b38ae95fb4',1,'RexxThreadInterface']]],
+  ['isvariablereference_23',['IsVariableReference',['../structRexxThreadInterface.html#a59300775a114554fd24f79190ac720ef',1,'RexxThreadInterface']]]
+];

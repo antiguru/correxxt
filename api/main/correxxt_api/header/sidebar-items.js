@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["CONTEXTS","PLATFORMS","PLATFORM_DIR","TABLES"],"enum":["Body","Tag"],"fn":["begin_marker","end_marker","files","methods","prototype","sections","splice"],"struct":["ErrorRow","Method","Platform","Section","Struct"]};
+window.SIDEBAR_ITEMS = {"constant":["CONSTANT_DOCS","CONTEXTS","DECL_DOCS","PLATFORMS","PLATFORM_DIR","TABLES","TABLE_DOCS"],"enum":["Body","Tag"],"fn":["begin_marker","end_marker","files","method_docs","methods","prototype","sections","splice"],"struct":["ErrorRow","Method","Platform","Section","Struct"]};

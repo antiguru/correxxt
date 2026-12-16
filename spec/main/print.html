@@ -112379,7 +112379,9 @@ receiver's variable <code>CSELF</code> holds as a Pointer or a Buffer. None of t
 valid as a result, and none of them consumes an argument of the call.</p>
 <div class="rule" id="r-native.header.queue-time"><a href="native/header.html#r-native.header.queue-time">[native.header.queue-time]</a></div>
 <p><code>RexxQueueTime</code> and the Unix <code>REXXDATETIME</code> each have a <code>uint16_t</code> member
-<code>hundredths</code> for the fraction of a second in hundredths.</p>
+<code>hundredths</code> for the fraction of a second in hundredths. The time a queue pull
+writes into either counts the month from 0 and the year from 1900, as C's
+<code>struct tm</code> does.</p>
 <h2 id="constants"><a class="header" href="#constants">Constants</a></h2>
 <div class="rule" id="r-native.header.value-codes"><a href="native/header.html#r-native.header.value-codes">[native.header.value-codes]</a></div>
 <p>A value code names the type of a declaration's parameter or result.

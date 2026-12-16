@@ -231,7 +231,7 @@
 <a href=#231 id=231 data-nosnippet>231</a>    }
 <a href=#232 id=232 data-nosnippet>232</a>
 <a href=#233 id=233 data-nosnippet>233</a>    <span class="doccomment">/// The queue exit's pull: the line a handler returned, `Some(None)` where it returned
-<a href=#234 id=234 data-nosnippet>234</a>    /// none, which reads as an empty queue.
+<a href=#234 id=234 data-nosnippet>234</a>    /// none, which PULL and a LINEIN on the queue read as `.nil`.
 <a href=#235 id=235 data-nosnippet>235</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pull_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;&gt;, Failure&gt; {
 <a href=#236 id=236 data-nosnippet>236</a>        <span class="prelude-val">Ok</span>(<span class="self">self</span>.exit_call(ExitRequest::Pull)<span class="question-mark">?</span>.map(|reply| reply.text))
 <a href=#237 id=237 data-nosnippet>237</a>    }
