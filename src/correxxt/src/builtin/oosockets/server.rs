@@ -258,7 +258,7 @@ pub(crate) fn port_of(socket: &OwnedFd) -> u16 {
 
 /// A failure to listen (or bind) that leaves an address of a name out: one
 /// not on this machine, or of a family it does not have.
-pub(crate) fn left_out(errno: i32) -> bool {
+fn left_out(errno: i32) -> bool {
     errno == rustix::io::Errno::ADDRNOTAVAIL.raw_os_error()
         || errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error()
 }

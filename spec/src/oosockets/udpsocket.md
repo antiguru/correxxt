@@ -115,8 +115,8 @@ r[oosockets.udpsocket.receive]
 `receive` waits for the next datagram and returns it as a
 [`Datagram`](datagram.md); where `receiveTimeout` runs out first, it returns
 `.nil`, which means nothing else. A socket that is closed, before the call or
-while it waits, raises `SYNTAX 48.3`. Receives from several activities take
-the datagrams in the order the calls came.
+while it waits, raises `SYNTAX 48.3`. Where receives wait in several
+activities at once, which of them takes the next datagram is not specified.
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -235,7 +235,9 @@ a~close
 
 r[oosockets.udpsocket.readable]
 `readable([timeout] [, mode])` is [`select`](r:oosockets.network.select) of
-this socket alone: in mode `R` it returns `.true` when a datagram waits, or the
+this socket alone. The `mode` argument goes beyond the ooSockets book, which
+gives a `UDPSocket`'s `readable` only the timeout; it is a `TCPSocket`'s
+`readable`'s, and ooRexx takes it too. In mode `R` it returns `.true` when a datagram waits, or the
 system reported an error a `receive` would raise, so that `receive` returns
 at once, and `.false` where the timeout runs out first. A closed socket is
 ready. While a `receive` waits in another activity, the socket is not ready

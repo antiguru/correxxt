@@ -1,4 +1,5 @@
 # spec: oosockets.udpsocket.send.from oosockets.multicastsocket.joined
+# spec: oosockets.udpsocket.connect
 # spec: oosockets.multicastsocket.interface oosockets.datagram.localaddress
 # What needs Linux: every 127.x.y.z address is the machine's, the loopback
 # interface is "lo", and a group's datagrams sent on it come back.
@@ -50,3 +51,26 @@ out> to 11 0.0.0.0
 out> The NIL object
 out> 0
 out> to 12
+
+# a connect the system refuses (broadcast without SO_BROADCAST) keeps the
+# old peer
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+p = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", p~localPort)
+do
+  u~connect("255.255.255.255", 9)
+catch c = syntax
+  say c~code c~additional[2]
+end
+say u~connected u~remoteAddress (u~remotePort = p~localPort)
+p~send("from the peer", "127.0.0.1", u~localPort)
+u~receiveTimeout = 2
+say u~receive
+u~close; p~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.3 EACCES
+out> 1 127.0.0.1 1
+out> from the peer

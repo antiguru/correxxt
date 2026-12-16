@@ -15,10 +15,12 @@
 //! leaves from the address that sender's last datagram came to
 //! (`r[oosockets.udpsocket.send.from]`).
 //!
-//! The DTLS classes sit on this layer: a [`Udp`] they own carries their
-//! records ([`Udp::fetch_now`], [`Udp::take_staged`], [`Udp::send_now`],
-//! [`Udp::receive_polls`], [`Udp::connect_to`]), and a DTLS server tells its
-//! clients apart by the sender of each [`Received`].
+//! The DTLS classes sit on this layer: a [`Udp`] they make with
+//! [`Udp::on_every_address`] or [`Udp::on_addresses`], attached to no
+//! object, carries their records ([`Udp::fetch_now`], [`Udp::take_staged`],
+//! [`Udp::send_now`], [`Udp::receive_polls`], [`Udp::connect_to`],
+//! [`Udp::close`]), and a DTLS server tells its clients apart by the sender of
+//! each [`Received`].
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -182,7 +184,7 @@ impl Senders {
 /// A UDP socket's state.
 #[derive(Debug)]
 pub(crate) struct Udp {
-    /// None once closed.
+    /// Empty once closed.
     members: Vec<Member>,
     port: u16,
     /// A `MulticastSocket`'s settings and groups.
@@ -195,6 +197,18 @@ pub(crate) struct Udp {
     /// The receives (and peeks) under way.
     receives: usize,
     senders: Senders,
+    /// Where datagrams are read into, made at the first read.
+    buffer: Buffer,
+}
+
+/// A buffer for the largest datagram, which `Debug` shows by its size.
+#[derive(Default)]
+struct Buffer(Vec<u8>);
+
+impl std::fmt::Debug for Buffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Buffer({} bytes)", self.0.len())
+    }
 }
 
 pub(crate) type SharedUdp = Rc<RefCell<Udp>>;
@@ -220,6 +234,7 @@ impl Udp {
             next: 0,
             receives: 0,
             senders: Senders::default(),
+            buffer: Buffer::default(),
         }
     }
 
@@ -323,11 +338,20 @@ impl Udp {
             .iter()
             .position(|&index| index >= self.next)
             .unwrap_or(0);
-        let mut buffer = vec![0u8; LARGEST];
+        let mut buffer = std::mem::take(&mut self.buffer.0);
+        buffer.resize(LARGEST, 0);
+        let found = self.read_from(&active, start, &mut buffer);
+        self.buffer.0 = buffer;
+        found
+    }
+
+    /// The first datagram any of `active` has, looking first at
+    /// `active[start]`, read through `buffer`.
+    fn read_from(&mut self, active: &[usize], start: usize, buffer: &mut [u8]) -> Option<Staged> {
         for offset in 0..active.len() {
             let index = active[(start + offset) % active.len()];
             while let Some(member) = self.members.get(index) {
-                match sys::receive(member, &mut buffer) {
+                match sys::receive(member, buffer) {
                     Ok((length, from, to)) => {
                         let mut received = Received {
                             data: buffer.get(..length).unwrap_or_default().to_vec(),
@@ -423,14 +447,15 @@ impl Udp {
             .iter()
             .position(|member| member.takes(to.0.ip))
             .ok_or_else(|| rustix::io::Errno::AFNOSUPPORT.raw_os_error())?;
+        let member = &self.members[index];
+        // A connect the system refuses changes nothing: the old peer stays.
+        rustix::net::connect(&member.socket, &member.destination(to.0.with_port(to.1)))
+            .map_err(|e| e.raw_os_error())?;
         if let Some(old) = self.peer.take()
             && old.member != index
         {
             self.disconnect_member(old.member);
         }
-        let member = &self.members[index];
-        rustix::net::connect(&member.socket, &member.destination(to.0.with_port(to.1)))
-            .map_err(|e| e.raw_os_error())?;
         self.peer = Some(Peer {
             host,
             address: to.0,
@@ -764,19 +789,75 @@ fn members_of(sockets: Vec<OwnedFd>, addresses: Vec<Address>, given: bool) -> Ve
         .collect()
 }
 
-fn made(
-    interp: &mut Interp,
-    receiver: ObjRef,
-    members: Vec<Member>,
-    port: u16,
-    multicast: bool,
-) -> Answered {
-    let mut state = Udp::closed();
-    state.members = members;
-    state.port = port;
-    state.multicast = multicast.then(multicast::Settings::default);
-    attach(interp, receiver, state)?;
-    Ok(None)
+impl Udp {
+    /// A socket of `members` on `port`, a `MulticastSocket`'s with
+    /// `multicast`.
+    fn of(members: Vec<Member>, port: u16, multicast: bool) -> Udp {
+        let mut state = Udp::closed();
+        state.members = members;
+        state.port = port;
+        state.multicast = multicast.then(multicast::Settings::default);
+        state
+    }
+
+    /// A socket on every address, IPv6 and IPv4 where the machine has IPv6,
+    /// on `port` (0 for one the system chooses), owned by its caller and
+    /// attached to no object: the errno where it cannot be made
+    /// (`r[oosockets.udpsocket.new]`).
+    pub(crate) fn on_every_address(port: u16, multicast: bool) -> Result<Udp, i32> {
+        let every = Address::from(IpAddr::V6(Ipv6Addr::UNSPECIFIED));
+        let any4 = Address::from(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+        let (socket, address) = match bind_on(every.with_port(port), multicast) {
+            Ok(socket) => (socket, every),
+            Err(errno) if errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error() => {
+                (bind_on(any4.with_port(port), multicast)?, any4)
+            }
+            Err(errno) => return Err(errno),
+        };
+        let chosen = server::port_of(&socket);
+        let members = members_of(vec![socket], vec![address], false);
+        Ok(Udp::of(members, chosen, multicast))
+    }
+
+    /// A socket on each of `addresses` (an address, or a name's), all on
+    /// one port, `port` or one the system chooses that is free on all of
+    /// them, owned by its caller and attached to no object
+    /// (`r[oosockets.udpsocket.new]`).
+    pub(crate) fn on_addresses(
+        addresses: &[Address],
+        port: u16,
+        multicast: bool,
+    ) -> Result<Udp, i32> {
+        let (sockets, used, chosen) =
+            server::on_every(addresses, port, |address| bind_on(address, multicast))?;
+        let members = members_of(sockets, used, true);
+        Ok(Udp::of(members, chosen, multicast))
+    }
+
+    /// The port the socket is on, 0 once closed.
+    pub(crate) fn port(&self) -> u16 {
+        if self.is_closed() { 0 } else { self.port }
+    }
+
+    /// The addresses the socket is on, as the system says; none once
+    /// closed.
+    pub(crate) fn local_addresses(&self) -> Vec<String> {
+        self.members
+            .iter()
+            .map(|member| {
+                member
+                    .local()
+                    .map_or(member.bound, |local| Address::of_socket(&local))
+                    .text()
+            })
+            .collect()
+    }
+
+    /// Closes every system socket, ending the waits on them in every
+    /// activity (`r[oosockets.udpsocket.close]`).
+    pub(crate) fn close(&mut self) {
+        self.close_now();
+    }
 }
 
 /// What an `init` holds while a name is looked up.
@@ -805,20 +886,10 @@ pub(crate) fn init_with(
         Some(value) => address::text_argument(interp, value)?,
     };
     if host.is_empty() {
-        let every = Address::from(IpAddr::V6(Ipv6Addr::UNSPECIFIED));
-        let any4 = Address::from(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
-        let bound = match bind_on(every.with_port(port), multicast) {
-            Ok(socket) => Ok((socket, every)),
-            Err(errno) if errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error() => {
-                bind_on(any4.with_port(port), multicast).map(|socket| (socket, any4))
-            }
-            Err(errno) => Err(errno),
-        };
-        return match bound {
-            Ok((socket, address)) => {
-                let chosen = server::port_of(&socket);
-                let members = members_of(vec![socket], vec![address], false);
-                made(interp, receiver, members, chosen, multicast)
+        return match Udp::on_every_address(port, multicast) {
+            Ok(state) => {
+                attach(interp, receiver, state)?;
+                Ok(None)
             }
             Err(errno) => {
                 let port_text = port.to_string().into_bytes();
@@ -890,10 +961,10 @@ fn bind_named(
     port: u16,
     multicast: bool,
 ) -> Answered {
-    match server::on_every(addresses, port, |address| bind_on(address, multicast)) {
-        Ok((sockets, used, chosen)) => {
-            let members = members_of(sockets, used, true);
-            made(interp, receiver, members, chosen, multicast)
+    match Udp::on_addresses(addresses, port, multicast) {
+        Ok(state) => {
+            attach(interp, receiver, state)?;
+            Ok(None)
         }
         Err(errno) => {
             let port_text = port.to_string().into_bytes();
@@ -1621,22 +1692,8 @@ pub(crate) fn close(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    udp(interp, receiver).borrow_mut().close_now();
+    udp(interp, receiver).borrow_mut().close();
     Ok(Some(interp.text(b"READY:")))
-}
-
-/// The addresses the socket is on, as the system says; none once closed.
-fn local_addresses_of(state: &Udp) -> Vec<String> {
-    state
-        .members
-        .iter()
-        .map(|member| {
-            member
-                .local()
-                .map_or(member.bound, |local| Address::of_socket(&local))
-                .text()
-        })
-        .collect()
 }
 
 /// `localAddress` (`r[oosockets.udpsocket.localaddress]`): while connected,
@@ -1674,7 +1731,7 @@ pub(crate) fn local_addresses(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    let all = local_addresses_of(&udp(interp, receiver).borrow());
+    let all = udp(interp, receiver).borrow().local_addresses();
     let frame = interp.roots.activity_mut().push_frame();
     let mut slots = Vec::with_capacity(all.len());
     for text in all {
@@ -1695,11 +1752,7 @@ pub(crate) fn local_port(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 0)?;
-    let port = {
-        let shared = udp(interp, receiver);
-        let state = shared.borrow();
-        if state.is_closed() { 0 } else { state.port }
-    };
+    let port = udp(interp, receiver).borrow().port();
     Ok(Some(interp.text(port.to_string().as_bytes())))
 }
 

@@ -205,6 +205,11 @@ what a program's objects hold, not the process, so it does not replace the cap. 
 limits a socket path to 104 bytes, and tests bind sockets under the target directory, so from a
 deep worktree set `CARGO_TARGET_DIR` to a shorter path.
 
+The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
+`127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on
+the loopback interface `lo`, as on a stock Linux system. Without them those tests fail, printing
+the addresses or datagrams they got; they do not skip.
+
 * Probe from a fresh empty directory, with absolute paths: the current directory is on the external
   routine search path, and a stray `.rex` there runs instead of a typo'd name.
 * Give each ooRexx run its own `XDG_RUNTIME_DIR`, so its `rxapi` daemon is private, and each

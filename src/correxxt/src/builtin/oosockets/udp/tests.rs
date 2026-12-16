@@ -36,7 +36,8 @@ fn programs(dir: &str) {
 
 /// **The datagram sockets, run as programs**: a socket on several
 /// addresses, the options, and the interfaces of a `MulticastSocket`
-/// (spec: oosockets.udpsocket.several oosockets.options.datagram).
+/// (spec: oosockets.udpsocket.several oosockets.options.datagram). They need
+/// `localhost` to resolve to both `::1` and `127.0.0.1`.
 #[test]
 fn udp_programs() {
     programs("tests/oosockets_udp_cases");
@@ -44,7 +45,8 @@ fn udp_programs() {
 
 /// **What only Linux has: every 127.x.y.z address, and a loopback interface
 /// that carries a group's datagrams** (spec: oosockets.udpsocket.send.from
-/// oosockets.multicastsocket.joined).
+/// oosockets.multicastsocket.joined). They need `127.0.0.2` to be local and
+/// IPv4 multicast on `lo`, as on a stock Linux system.
 #[cfg(target_os = "linux")]
 #[test]
 fn udp_linux_programs() {
