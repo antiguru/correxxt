@@ -3794,7 +3794,7 @@ impl Interp {
         {
             if self.heap.incremental_mark_active() {
                 self.incremental_mark_calls += 1;
-                if self.incremental_mark_calls % 32 == 0 {
+                if self.incremental_mark_calls.is_multiple_of(32) {
                     self.spike_mark_slice();
                 }
                 return;
@@ -3812,7 +3812,7 @@ impl Interp {
 
     #[cold]
     fn spike_begin_mark(&mut self) {
-        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
+        let stamp = self.gc_spike_timings.then(|| self.now());
         crate::scheduler::Scheduler::stop_the_world(self);
         if self.has_dropped_methods() {
             self.release_dropped_methods();
@@ -3823,7 +3823,10 @@ impl Interp {
         self.incremental_mark_calls = 0;
         self.incremental_mark_start = (self.heap.bytes_since(), self.heap.slot_capacity());
         if let Some(stamp) = stamp {
-            eprintln!("MARKSPIKE begin {}", stamp.elapsed().as_nanos());
+            eprintln!(
+                "MARKSPIKE begin {}",
+                self.now().saturating_duration_since(stamp).as_nanos()
+            );
         }
     }
 
@@ -3842,7 +3845,7 @@ impl Interp {
             self.collect_now();
             return;
         }
-        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
+        let stamp = self.gc_spike_timings.then(|| self.now());
         crate::scheduler::Scheduler::stop_the_world(self);
         let model = self.object_model.as_ref();
         let finished = self.heap.incremental_mark_slice(
@@ -3855,7 +3858,10 @@ impl Interp {
             self.incremental_mark_budget,
         );
         if let Some(stamp) = stamp {
-            eprintln!("MARKSPIKE slice {}", stamp.elapsed().as_nanos());
+            eprintln!(
+                "MARKSPIKE slice {}",
+                self.now().saturating_duration_since(stamp).as_nanos()
+            );
         }
         // The last slice and finish share a safepoint and one pause.
         if finished {
@@ -4249,7 +4255,7 @@ impl Interp {
 
     #[inline(never)]
     fn collect_now_impl(&mut self, incremental: bool) {
-        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
+        let stamp = self.gc_spike_timings.then(|| self.now());
         // Its key is a handle, and a collection frees the slots handles name.
         self.word_index.clear();
         // Nothing a collection reads is the running activity's resolution.
@@ -4347,7 +4353,10 @@ impl Interp {
         self.heap.sharing_pause(false);
         if let Some(stamp) = stamp {
             let phase = if incremental { "finish" } else { "full" };
-            eprintln!("MARKSPIKE {phase} {}", stamp.elapsed().as_nanos());
+            eprintln!(
+                "MARKSPIKE {phase} {}",
+                self.now().saturating_duration_since(stamp).as_nanos()
+            );
         }
     }
 
