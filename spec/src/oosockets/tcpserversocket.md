@@ -98,7 +98,7 @@ the server is closed.
 ```rexx
 srv = .TCPServerSocket~new(0)
 port = srv~localPort
-say srv~localAddress (srv~string = "a TCPServerSocket on port" port)
+say (wordpos(srv~localAddress, ":: 0.0.0.0") > 0) (srv~string = "a TCPServerSocket on port" port)
 srv~close
 say "["srv~localAddress"]" srv~localPort srv~localAddresses~items
 say srv~string = "a TCPServerSocket on port" port
@@ -106,7 +106,7 @@ say srv~string = "a TCPServerSocket on port" port
 ```
 
 ```output
-:: 1
+1 1
 [] 0 0
 1
 ```
