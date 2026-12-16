@@ -2,7 +2,6 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use super::{Answer, Begun, LIMIT, Outcome, Question, Ticket, begin, table};
-use crate::builtin::oosockets::error::NetError;
 use crate::builtin::oosockets::wait::EndMark;
 
 /// A name whose lookup blocks in the resolver until [`open_the_gate`].
@@ -266,6 +265,8 @@ fn a_panicking_resolver_answers_with_a_failure() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_failure_without_words_of_its_own_has_fixed_words() {
+    use crate::builtin::oosockets::error::NetError;
+
     let system = NetError::os(libc::EMFILE);
     assert_eq!(system.what, "system failure: Too many open files");
     assert_eq!(system.name, "EMFILE");
