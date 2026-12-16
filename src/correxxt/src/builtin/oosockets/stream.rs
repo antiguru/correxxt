@@ -46,10 +46,6 @@ pub(crate) enum Kind {
     Tcp,
     /// A Unix domain socket: the server's path. `client` is the end that
     /// connected to it, which has no path of its own.
-    #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "Unix domain sockets are Unix's")
-    )]
     Unix { path: Vec<u8>, client: bool },
 }
 

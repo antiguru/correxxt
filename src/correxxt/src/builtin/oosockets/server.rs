@@ -17,7 +17,7 @@ use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
 use rustix::event::PollFlags;
 use rustix::fd::{AsFd as _, OwnedFd};
-use rustix::net::{AddressFamily, SocketType};
+use rustix::net::AddressFamily;
 
 use super::address::{self, Address};
 use super::connect;
@@ -946,8 +946,9 @@ pub(crate) fn unix_init(
         None => {}
     }
     let made = (|| {
-        let socket = rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None)
-            .map_err(|e| e.raw_os_error())?;
+        let socket =
+            rustix::net::socket(AddressFamily::UNIX, rustix::net::SocketType::STREAM, None)
+                .map_err(|e| e.raw_os_error())?;
         rustix::io::ioctl_fionbio(&socket, true).map_err(|e| e.raw_os_error())?;
         rustix::io::fcntl_setfd(&socket, rustix::io::FdFlags::CLOEXEC)
             .map_err(|e| e.raw_os_error())?;

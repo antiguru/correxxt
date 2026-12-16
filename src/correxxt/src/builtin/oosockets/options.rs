@@ -962,11 +962,14 @@ pub(crate) fn option_method(
     answer(interp, found)
 }
 
+/// A visit that reads every option of one socket.
+type OptionValues<'v> = dyn FnMut(&mut OptionSocket<'_>) -> Vec<(Name, Value)> + 'v;
+
 /// `options` of a socket whose engine view `with` gives.
 pub(crate) fn options_method(
     interp: &mut Interp,
     args: &[Option<ObjRef>],
-    with: impl FnOnce(&mut dyn FnMut(&mut OptionSocket<'_>) -> Vec<(Name, Value)>) -> Vec<(Name, Value)>,
+    with: impl FnOnce(&mut OptionValues<'_>) -> Vec<(Name, Value)>,
 ) -> Answered {
     check_count(args, 0, 0)?;
     let found = with(&mut |socket| values(socket));
