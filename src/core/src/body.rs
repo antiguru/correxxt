@@ -1180,6 +1180,17 @@ impl ScopePools {
     /// [`leading`]: Self::leading
     #[inline]
     pub fn only<const N: usize>(&self, scope: ObjRef) -> Option<&[PoolEntry; N]> {
+        // **A run that opens the list is decided without searching**: an object
+        // whose first binding was in `scope`, as a hash store's is, has that run
+        // first, and since a scope's entries are contiguous it is the scope's whole
+        // run. It is `N` long where its first `N` entries are the scope's and the
+        // entry after them, if any, is not.
+        if let Some(first) = self.entries.first_chunk::<N>()
+            && first.first().is_some_and(|entry| entry.scope == scope)
+        {
+            let ends = self.entries.get(N).is_none_or(|next| next.scope != scope);
+            return (ends && first.iter().all(|entry| entry.scope == scope)).then_some(first);
+        }
         self.entries(scope).try_into().ok()
     }
 
