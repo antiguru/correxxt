@@ -1768,7 +1768,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Deletes the queue of the name with the lines it holds. </p>
-<p>Answers <span class="tt">RXQUEUE_OK</span>, <span class="tt">RXQUEUE_NOTREG</span> where there is no such queue, <span class="tt">RXQUEUE_ACCESS</span> where a pull waits on it, <span class="tt">RXQUEUE_BADQNAME</span> for an invalid name or <span class="tt">SESSION</span>, and <span class="tt">RXQUEUE_NOTINIT</span> where the service is unreachable. <span class="tt">NULL</span> names the queue <span class="tt">RexxOpenQueue</span> makes for <span class="tt">NULL</span>, not the session queue. </p>
+<p>Answers <span class="tt">RXQUEUE_OK</span>, <span class="tt">RXQUEUE_NOTREG</span> where there is no such queue, <span class="tt">RXQUEUE_ACCESS</span> where a pull waits on it, <span class="tt">RXQUEUE_BADQNAME</span> for an invalid name or for <span class="tt">NULL</span> or <span class="tt">SESSION</span>, which name the session queue, and <span class="tt">RXQUEUE_NOTINIT</span> where the service is unreachable. </p>
 
 </div>
 </div>
@@ -1949,7 +1949,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Opens the queue of the name, creating it where it does not exist, and sets the flag to 1 where it existed already and 0 where it was created. </p>
-<p><span class="tt">SESSION</span>, compared without regard to case, names the session queue. <span class="tt">NULL</span> does not: it names a queue of its own, apart from the session queue. That queue outlives the process and keeps the API service running until something deletes it. Answers <span class="tt">RXQUEUE_OK</span>, <span class="tt">RXQUEUE_BADQNAME</span> for an invalid name, and <span class="tt">RXQUEUE_NOTINIT</span> where the service is unreachable. </p>
+<p><span class="tt">NULL</span> or <span class="tt">SESSION</span>, compared without regard to case, names the session queue, which always exists, so the flag is 1. Answers <span class="tt">RXQUEUE_OK</span>, <span class="tt">RXQUEUE_BADQNAME</span> for an invalid name, and <span class="tt">RXQUEUE_NOTINIT</span> where the service is unreachable. </p>
 
 </div>
 </div>
@@ -2119,7 +2119,7 @@ char *&#160;</td><td class="memItemRight" valign="bottom"><b>RexxGetVersionInfor
 </div><div class="memdoc">
 
 <p>Answers <span class="tt">RXQUEUE_OK</span> where a queue of the name, compared without regard to case, exists, <span class="tt">RXQUEUE_NOTREG</span> where none does, <span class="tt">RXQUEUE_BADQNAME</span> for an invalid name, and <span class="tt">RXQUEUE_NOTINIT</span> where the service is unreachable. </p>
-<p><span class="tt">SESSION</span> names the session queue, for which it answers <span class="tt">RXQUEUE_OK</span>. <span class="tt">NULL</span> names the queue <span class="tt">RexxOpenQueue</span> makes for <span class="tt">NULL</span>, not the session queue. </p>
+<p><span class="tt">NULL</span> or <span class="tt">SESSION</span> names the session queue, for which it answers <span class="tt">RXQUEUE_OK</span>. </p>
 
 </div>
 </div>

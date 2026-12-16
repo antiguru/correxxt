@@ -324,170 +324,167 @@
 <a href=#324 id=324 data-nosnippet>324</a>    </span>RexxCreateQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXCREATEQUEUE
 <a href=#325 id=325 data-nosnippet>325</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(<span class="kw-2">*mut </span>c_char, usize, CSTRING, <span class="kw-2">*mut </span>usize) -&gt; RexxReturnCode;
 <a href=#326 id=326 data-nosnippet>326</a>    <span class="doccomment">/// Opens the queue of the name, creating it where it does not exist, and sets the flag to 1
-<a href=#327 id=327 data-nosnippet>327</a>    /// where it existed already and 0 where it was created. `SESSION`, compared without regard to
-<a href=#328 id=328 data-nosnippet>328</a>    /// case, names the session queue. `NULL` does not: it names a queue of its own, apart from the
-<a href=#329 id=329 data-nosnippet>329</a>    /// session queue. That queue outlives the process and keeps the API service running until
-<a href=#330 id=330 data-nosnippet>330</a>    /// something deletes it. Answers `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and
-<a href=#331 id=331 data-nosnippet>331</a>    /// `RXQUEUE_NOTINIT` where the service is unreachable.
-<a href=#332 id=332 data-nosnippet>332</a>    </span>RexxOpenQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXOPENQUEUE
-<a href=#333 id=333 data-nosnippet>333</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>usize) -&gt; RexxReturnCode;
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="doccomment">/// Answers `RXQUEUE_OK` where a queue of the name, compared without regard to case, exists,
-<a href=#335 id=335 data-nosnippet>335</a>    /// `RXQUEUE_NOTREG` where none does, `RXQUEUE_BADQNAME` for an invalid name, and
-<a href=#336 id=336 data-nosnippet>336</a>    /// `RXQUEUE_NOTINIT` where the service is unreachable. `SESSION` names the session queue, for
-<a href=#337 id=337 data-nosnippet>337</a>    /// which it answers `RXQUEUE_OK`. `NULL` names the queue `RexxOpenQueue` makes for `NULL`, not
-<a href=#338 id=338 data-nosnippet>338</a>    /// the session queue.
-<a href=#339 id=339 data-nosnippet>339</a>    </span>RexxQueueExists <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXQUEUEEXISTS = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
-<a href=#340 id=340 data-nosnippet>340</a>    <span class="doccomment">/// Deletes the queue of the name with the lines it holds. Answers `RXQUEUE_OK`,
-<a href=#341 id=341 data-nosnippet>341</a>    /// `RXQUEUE_NOTREG` where there is no such queue, `RXQUEUE_ACCESS` where a pull waits on it,
-<a href=#342 id=342 data-nosnippet>342</a>    /// `RXQUEUE_BADQNAME` for an invalid name or `SESSION`, and `RXQUEUE_NOTINIT` where the service
-<a href=#343 id=343 data-nosnippet>343</a>    /// is unreachable. `NULL` names the queue `RexxOpenQueue` makes for `NULL`, not the session
-<a href=#344 id=344 data-nosnippet>344</a>    /// queue.
-<a href=#345 id=345 data-nosnippet>345</a>    </span>RexxDeleteQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXDELETEQUEUE = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// Writes through the count pointer the number of lines the queue of the name holds, where
-<a href=#347 id=347 data-nosnippet>347</a>    /// `NULL` or `SESSION` names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` with a
-<a href=#348 id=348 data-nosnippet>348</a>    /// count of 0 where there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and
-<a href=#349 id=349 data-nosnippet>349</a>    /// `RXQUEUE_NOTINIT` where the service is unreachable.
-<a href=#350 id=350 data-nosnippet>350</a>    </span>RexxQueryQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXQUERYQUEUE
-<a href=#351 id=351 data-nosnippet>351</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>usize) -&gt; RexxReturnCode;
-<a href=#352 id=352 data-nosnippet>352</a>    <span class="doccomment">/// Adds the bytes the `CONSTRXSTRING` holds as a line of the queue of the name, at its back for
-<a href=#353 id=353 data-nosnippet>353</a>    /// `RXQUEUE_FIFO` and at its front for `RXQUEUE_LIFO`. `NULL` or `SESSION` names the session
-<a href=#354 id=354 data-nosnippet>354</a>    /// queue. Answers `RXQUEUE_OK`, `RXQUEUE_PRIORITY` for any other flag, `RXQUEUE_NOTREG` where
-<a href=#355 id=355 data-nosnippet>355</a>    /// there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where
-<a href=#356 id=356 data-nosnippet>356</a>    /// the service is unreachable.
-<a href=#357 id=357 data-nosnippet>357</a>    </span>RexxAddQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXADDQUEUE
-<a href=#358 id=358 data-nosnippet>358</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>CONSTRXSTRING, usize) -&gt; RexxReturnCode;
-<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// Takes the first line of the queue of the name (`NULL` or `SESSION`: the session queue) into
-<a href=#360 id=360 data-nosnippet>360</a>    /// the `RXSTRING`'s buffer, with no NUL after it, where it is shorter than that, else into a
-<a href=#361 id=361 data-nosnippet>361</a>    /// new NUL-terminated block for `RexxFreeMemory`. It writes the local time the line was added,
-<a href=#362 id=362 data-nosnippet>362</a>    /// months from 0 and years from 1900, with `hundredths` and `microseconds` 0. A `NULL`
-<a href=#363 id=363 data-nosnippet>363</a>    /// `RXSTRING` pointer takes the line and discards it. Answers `RXQUEUE_OK`; `RXQUEUE_EMPTY` for
-<a href=#364 id=364 data-nosnippet>364</a>    /// an empty queue under `RXQUEUE_NOWAIT`, where `RXQUEUE_WAIT` waits instead;
-<a href=#365 id=365 data-nosnippet>365</a>    /// `RXQUEUE_BADWAITFLAG` for any other flag; `RXQUEUE_NOTREG` where there is no such queue;
-<a href=#366 id=366 data-nosnippet>366</a>    /// `RXQUEUE_BADQNAME` for an invalid name; `RXQUEUE_NOTINIT` where the service is unreachable;
-<a href=#367 id=367 data-nosnippet>367</a>    /// and `RXQUEUE_MEMFAIL` where no block can be allocated, the line then being lost.
-<a href=#368 id=368 data-nosnippet>368</a>    </span>RexxPullFromQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXPULLFROMQUEUE
-<a href=#369 id=369 data-nosnippet>369</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>RXSTRING, <span class="kw-2">*mut </span>RexxQueueTime, usize) -&gt; RexxReturnCode;
-<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// Removes every line from the queue of the name, which stays in place; `NULL` or `SESSION`
-<a href=#371 id=371 data-nosnippet>371</a>    /// names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` where there is no such
-<a href=#372 id=372 data-nosnippet>372</a>    /// queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the service is
-<a href=#373 id=373 data-nosnippet>373</a>    /// unreachable.
-<a href=#374 id=374 data-nosnippet>374</a>    </span>RexxClearQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXCLEARQUEUE = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
-<a href=#375 id=375 data-nosnippet>375</a>    <span class="doccomment">/// Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it was
-<a href=#376 id=376 data-nosnippet>376</a>    /// added in this platform's date and time type: on Unix a `REXXDATETIME` whose `valid` is 1 and
-<a href=#377 id=377 data-nosnippet>377</a>    /// whose `hundredths` and `microseconds` are 0, on Windows a `SYSTEMTIME` whose `wMilliseconds`
-<a href=#378 id=378 data-nosnippet>378</a>    /// is 0. Both count the month from 0 and the year from 1900, as `RexxPullFromQueue` does,
-<a href=#379 id=379 data-nosnippet>379</a>    /// though a `SYSTEMTIME` reader expects the month from 1 and the whole year.
-<a href=#380 id=380 data-nosnippet>380</a>    </span>RexxPullQueue <span class="kw">in </span>platform pointer PFNREXXPULLQUEUE
-<a href=#381 id=381 data-nosnippet>381</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>RXSTRING, <span class="kw-2">*mut </span>RexxLegacyQueueTime, usize) -&gt; RexxReturnCode;
-<a href=#382 id=382 data-nosnippet>382</a>    <span class="doccomment">/// Allocates a block of the given number of bytes with the C library's `malloc`, so that
-<a href=#383 id=383 data-nosnippet>383</a>    /// `RexxFreeMemory` or `free` releases it. Answers `NULL` where the block cannot be
-<a href=#384 id=384 data-nosnippet>384</a>    /// allocated.
-<a href=#385 id=385 data-nosnippet>385</a>    </span>RexxAllocateMemory <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXALLOCATEMEMORY
-<a href=#386 id=386 data-nosnippet>386</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(usize) -&gt; <span class="kw-2">*mut </span>c_void;
-<a href=#387 id=387 data-nosnippet>387</a>    <span class="doccomment">/// Releases a block that `RexxAllocateMemory` answered, or that the API allocated for the
-<a href=#388 id=388 data-nosnippet>388</a>    /// caller, such as a pulled queue line too long for the caller's buffer. A `NULL` block
-<a href=#389 id=389 data-nosnippet>389</a>    /// is allowed. Answers 0.
-<a href=#390 id=390 data-nosnippet>390</a>    </span>RexxFreeMemory <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXFREEMEMORY
-<a href=#391 id=391 data-nosnippet>391</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(<span class="kw-2">*mut </span>c_void) -&gt; RexxReturnCode;
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="doccomment">/// Creates an interpreter instance and attaches the calling thread to it, writing the
-<a href=#393 id=393 data-nosnippet>393</a>    /// instance and the thread's context through the first two pointers where they are not
-<a href=#394 id=394 data-nosnippet>394</a>    /// `NULL`. The option list, which may be `NULL`, ends at an entry whose name is `NULL`,
-<a href=#395 id=395 data-nosnippet>395</a>    /// and an entry of an unknown name ends it too. Answers 1 on success and 0 where the
-<a href=#396 id=396 data-nosnippet>396</a>    /// interpreter did not start.
-<a href=#397 id=397 data-nosnippet>397</a>    </span>RexxCreateInterpreter <span class="kw">in </span><span class="string">"oorexxapi.h" </span>= <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw-2">*mut *mut </span>RexxInstance_,
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="kw-2">*mut *mut </span>RexxThreadContext_,
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw-2">*mut </span>RexxOption,
-<a href=#401 id=401 data-nosnippet>401</a>    ) -&gt; RexxReturnCode;
-<a href=#402 id=402 data-nosnippet>402</a>    <span class="doccomment">/// Translates a program file into an image file, encoded or not.
-<a href=#403 id=403 data-nosnippet>403</a>    </span>RexxCompileProgram <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, CSTRING, <span class="kw-2">*mut </span>c_void, bool) -&gt; RexxReturnCode;
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="doccomment">/// Writes the interpreter's image to a file.
-<a href=#405 id=405 data-nosnippet>405</a>    </span>RexxCreateInterpreterImage <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING);
-<a href=#406 id=406 data-nosnippet>406</a>    <span class="doccomment">/// The text of an error message, by its code.
-<a href=#407 id=407 data-nosnippet>407</a>    </span>RexxGetErrorMessage <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(c_int) -&gt; CSTRING;
-<a href=#408 id=408 data-nosnippet>408</a>    <span class="doccomment">/// The text of an error message, by its number.
-<a href=#409 id=409 data-nosnippet>409</a>    </span>RexxGetErrorMessageByNumber <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(c_int) -&gt; CSTRING;
-<a href=#410 id=410 data-nosnippet>410</a>    <span class="doccomment">/// Sorts the elements of a stem.
-<a href=#411 id=411 data-nosnippet>411</a>    </span>RexxStemSort <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(
-<a href=#412 id=412 data-nosnippet>412</a>        RexxStemObject,
-<a href=#413 id=413 data-nosnippet>413</a>        CSTRING,
-<a href=#414 id=414 data-nosnippet>414</a>        c_int,
-<a href=#415 id=415 data-nosnippet>415</a>        c_int,
+<a href=#327 id=327 data-nosnippet>327</a>    /// where it existed already and 0 where it was created. `NULL` or `SESSION`, compared without
+<a href=#328 id=328 data-nosnippet>328</a>    /// regard to case, names the session queue, which always exists, so the flag is 1. Answers
+<a href=#329 id=329 data-nosnippet>329</a>    /// `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the
+<a href=#330 id=330 data-nosnippet>330</a>    /// service is unreachable.
+<a href=#331 id=331 data-nosnippet>331</a>    </span>RexxOpenQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXOPENQUEUE
+<a href=#332 id=332 data-nosnippet>332</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>usize) -&gt; RexxReturnCode;
+<a href=#333 id=333 data-nosnippet>333</a>    <span class="doccomment">/// Answers `RXQUEUE_OK` where a queue of the name, compared without regard to case, exists,
+<a href=#334 id=334 data-nosnippet>334</a>    /// `RXQUEUE_NOTREG` where none does, `RXQUEUE_BADQNAME` for an invalid name, and
+<a href=#335 id=335 data-nosnippet>335</a>    /// `RXQUEUE_NOTINIT` where the service is unreachable. `NULL` or `SESSION` names the session
+<a href=#336 id=336 data-nosnippet>336</a>    /// queue, for which it answers `RXQUEUE_OK`.
+<a href=#337 id=337 data-nosnippet>337</a>    </span>RexxQueueExists <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXQUEUEEXISTS = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="doccomment">/// Deletes the queue of the name with the lines it holds. Answers `RXQUEUE_OK`,
+<a href=#339 id=339 data-nosnippet>339</a>    /// `RXQUEUE_NOTREG` where there is no such queue, `RXQUEUE_ACCESS` where a pull waits on it,
+<a href=#340 id=340 data-nosnippet>340</a>    /// `RXQUEUE_BADQNAME` for an invalid name or for `NULL` or `SESSION`, which name the session
+<a href=#341 id=341 data-nosnippet>341</a>    /// queue, and `RXQUEUE_NOTINIT` where the service is unreachable.
+<a href=#342 id=342 data-nosnippet>342</a>    </span>RexxDeleteQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXDELETEQUEUE = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="doccomment">/// Writes through the count pointer the number of lines the queue of the name holds, where
+<a href=#344 id=344 data-nosnippet>344</a>    /// `NULL` or `SESSION` names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` with a
+<a href=#345 id=345 data-nosnippet>345</a>    /// count of 0 where there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and
+<a href=#346 id=346 data-nosnippet>346</a>    /// `RXQUEUE_NOTINIT` where the service is unreachable.
+<a href=#347 id=347 data-nosnippet>347</a>    </span>RexxQueryQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXQUERYQUEUE
+<a href=#348 id=348 data-nosnippet>348</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>usize) -&gt; RexxReturnCode;
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="doccomment">/// Adds the bytes the `CONSTRXSTRING` holds as a line of the queue of the name, at its back for
+<a href=#350 id=350 data-nosnippet>350</a>    /// `RXQUEUE_FIFO` and at its front for `RXQUEUE_LIFO`. `NULL` or `SESSION` names the session
+<a href=#351 id=351 data-nosnippet>351</a>    /// queue. Answers `RXQUEUE_OK`, `RXQUEUE_PRIORITY` for any other flag, `RXQUEUE_NOTREG` where
+<a href=#352 id=352 data-nosnippet>352</a>    /// there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where
+<a href=#353 id=353 data-nosnippet>353</a>    /// the service is unreachable.
+<a href=#354 id=354 data-nosnippet>354</a>    </span>RexxAddQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXADDQUEUE
+<a href=#355 id=355 data-nosnippet>355</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>CONSTRXSTRING, usize) -&gt; RexxReturnCode;
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// Takes the first line of the queue of the name (`NULL` or `SESSION`: the session queue) into
+<a href=#357 id=357 data-nosnippet>357</a>    /// the `RXSTRING`'s buffer, with no NUL after it, where it is shorter than that, else into a
+<a href=#358 id=358 data-nosnippet>358</a>    /// new NUL-terminated block for `RexxFreeMemory`. It writes the local time the line was added,
+<a href=#359 id=359 data-nosnippet>359</a>    /// months from 0 and years from 1900, with `hundredths` and `microseconds` 0. A `NULL`
+<a href=#360 id=360 data-nosnippet>360</a>    /// `RXSTRING` pointer takes the line and discards it. Answers `RXQUEUE_OK`; `RXQUEUE_EMPTY` for
+<a href=#361 id=361 data-nosnippet>361</a>    /// an empty queue under `RXQUEUE_NOWAIT`, where `RXQUEUE_WAIT` waits instead;
+<a href=#362 id=362 data-nosnippet>362</a>    /// `RXQUEUE_BADWAITFLAG` for any other flag; `RXQUEUE_NOTREG` where there is no such queue;
+<a href=#363 id=363 data-nosnippet>363</a>    /// `RXQUEUE_BADQNAME` for an invalid name; `RXQUEUE_NOTINIT` where the service is unreachable;
+<a href=#364 id=364 data-nosnippet>364</a>    /// and `RXQUEUE_MEMFAIL` where no block can be allocated, the line then being lost.
+<a href=#365 id=365 data-nosnippet>365</a>    </span>RexxPullFromQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXPULLFROMQUEUE
+<a href=#366 id=366 data-nosnippet>366</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>RXSTRING, <span class="kw-2">*mut </span>RexxQueueTime, usize) -&gt; RexxReturnCode;
+<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// Removes every line from the queue of the name, which stays in place; `NULL` or `SESSION`
+<a href=#368 id=368 data-nosnippet>368</a>    /// names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` where there is no such
+<a href=#369 id=369 data-nosnippet>369</a>    /// queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the service is
+<a href=#370 id=370 data-nosnippet>370</a>    /// unreachable.
+<a href=#371 id=371 data-nosnippet>371</a>    </span>RexxClearQueue <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXCLEARQUEUE = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING) -&gt; RexxReturnCode;
+<a href=#372 id=372 data-nosnippet>372</a>    <span class="doccomment">/// Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it was
+<a href=#373 id=373 data-nosnippet>373</a>    /// added in this platform's date and time type: on Unix a `REXXDATETIME` whose `valid` is 1 and
+<a href=#374 id=374 data-nosnippet>374</a>    /// whose `hundredths` and `microseconds` are 0, on Windows a `SYSTEMTIME` whose `wMilliseconds`
+<a href=#375 id=375 data-nosnippet>375</a>    /// is 0. Both count the month from 0 and the year from 1900, as `RexxPullFromQueue` does,
+<a href=#376 id=376 data-nosnippet>376</a>    /// though a `SYSTEMTIME` reader expects the month from 1 and the whole year.
+<a href=#377 id=377 data-nosnippet>377</a>    </span>RexxPullQueue <span class="kw">in </span>platform pointer PFNREXXPULLQUEUE
+<a href=#378 id=378 data-nosnippet>378</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, <span class="kw-2">*mut </span>RXSTRING, <span class="kw-2">*mut </span>RexxLegacyQueueTime, usize) -&gt; RexxReturnCode;
+<a href=#379 id=379 data-nosnippet>379</a>    <span class="doccomment">/// Allocates a block of the given number of bytes with the C library's `malloc`, so that
+<a href=#380 id=380 data-nosnippet>380</a>    /// `RexxFreeMemory` or `free` releases it. Answers `NULL` where the block cannot be
+<a href=#381 id=381 data-nosnippet>381</a>    /// allocated.
+<a href=#382 id=382 data-nosnippet>382</a>    </span>RexxAllocateMemory <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXALLOCATEMEMORY
+<a href=#383 id=383 data-nosnippet>383</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(usize) -&gt; <span class="kw-2">*mut </span>c_void;
+<a href=#384 id=384 data-nosnippet>384</a>    <span class="doccomment">/// Releases a block that `RexxAllocateMemory` answered, or that the API allocated for the
+<a href=#385 id=385 data-nosnippet>385</a>    /// caller, such as a pulled queue line too long for the caller's buffer. A `NULL` block
+<a href=#386 id=386 data-nosnippet>386</a>    /// is allowed. Answers 0.
+<a href=#387 id=387 data-nosnippet>387</a>    </span>RexxFreeMemory <span class="kw">in </span><span class="string">"rexx.h" </span>pointer PFNREXXFREEMEMORY
+<a href=#388 id=388 data-nosnippet>388</a>        = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(<span class="kw-2">*mut </span>c_void) -&gt; RexxReturnCode;
+<a href=#389 id=389 data-nosnippet>389</a>    <span class="doccomment">/// Creates an interpreter instance and attaches the calling thread to it, writing the
+<a href=#390 id=390 data-nosnippet>390</a>    /// instance and the thread's context through the first two pointers where they are not
+<a href=#391 id=391 data-nosnippet>391</a>    /// `NULL`. The option list, which may be `NULL`, ends at an entry whose name is `NULL`,
+<a href=#392 id=392 data-nosnippet>392</a>    /// and an entry of an unknown name ends it too. Answers 1 on success and 0 where the
+<a href=#393 id=393 data-nosnippet>393</a>    /// interpreter did not start.
+<a href=#394 id=394 data-nosnippet>394</a>    </span>RexxCreateInterpreter <span class="kw">in </span><span class="string">"oorexxapi.h" </span>= <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw-2">*mut *mut </span>RexxInstance_,
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="kw-2">*mut *mut </span>RexxThreadContext_,
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="kw-2">*mut </span>RexxOption,
+<a href=#398 id=398 data-nosnippet>398</a>    ) -&gt; RexxReturnCode;
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="doccomment">/// Translates a program file into an image file, encoded or not.
+<a href=#400 id=400 data-nosnippet>400</a>    </span>RexxCompileProgram <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, CSTRING, <span class="kw-2">*mut </span>c_void, bool) -&gt; RexxReturnCode;
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// Writes the interpreter's image to a file.
+<a href=#402 id=402 data-nosnippet>402</a>    </span>RexxCreateInterpreterImage <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING);
+<a href=#403 id=403 data-nosnippet>403</a>    <span class="doccomment">/// The text of an error message, by its code.
+<a href=#404 id=404 data-nosnippet>404</a>    </span>RexxGetErrorMessage <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(c_int) -&gt; CSTRING;
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="doccomment">/// The text of an error message, by its number.
+<a href=#406 id=406 data-nosnippet>406</a>    </span>RexxGetErrorMessageByNumber <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(c_int) -&gt; CSTRING;
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="doccomment">/// Sorts the elements of a stem.
+<a href=#408 id=408 data-nosnippet>408</a>    </span>RexxStemSort <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(
+<a href=#409 id=409 data-nosnippet>409</a>        RexxStemObject,
+<a href=#410 id=410 data-nosnippet>410</a>        CSTRING,
+<a href=#411 id=411 data-nosnippet>411</a>        c_int,
+<a href=#412 id=412 data-nosnippet>412</a>        c_int,
+<a href=#413 id=413 data-nosnippet>413</a>        isize,
+<a href=#414 id=414 data-nosnippet>414</a>        isize,
+<a href=#415 id=415 data-nosnippet>415</a>        isize,
 <a href=#416 id=416 data-nosnippet>416</a>        isize,
-<a href=#417 id=417 data-nosnippet>417</a>        isize,
-<a href=#418 id=418 data-nosnippet>418</a>        isize,
-<a href=#419 id=419 data-nosnippet>419</a>        isize,
-<a href=#420 id=420 data-nosnippet>420</a>    ) -&gt; RexxReturnCode;
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="doccomment">/// Loads a subcommand handler's library.
-<a href=#422 id=422 data-nosnippet>422</a>    </span>RexxLoadSubcom <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, CSTRING) -&gt; RexxReturnCode;
-<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// Creates the session queue of this process.
-<a href=#424 id=424 data-nosnippet>424</a>    </span>RexxCreateSessionQueue <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>() -&gt; RexxReturnCode;
-<a href=#425 id=425 data-nosnippet>425</a>    <span class="doccomment">/// Deletes the session queue of this process.
-<a href=#426 id=426 data-nosnippet>426</a>    </span>RexxDeleteSessionQueue <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>() -&gt; RexxReturnCode;
-<a href=#427 id=427 data-nosnippet>427</a>}
-<a href=#428 id=428 data-nosnippet>428</a>
-<a href=#429 id=429 data-nosnippet>429</a><span class="doccomment">/// Defines each pointer typedef whose parameters are spelled other than its
-<a href=#430 id=430 data-nosnippet>430</a>/// function's, and beside them [`SPELLED_POINTERS`] and
-<a href=#431 id=431 data-nosnippet>431</a>/// [`spelled_pointer_types`].
-<a href=#432 id=432 data-nosnippet>432</a></span><span class="macro">macro_rules!</span> spelled_pointers {
-<a href=#433 id=433 data-nosnippet>433</a>    ($($(<span class="attr">#[<span class="macro-nonterminal">$meta</span>:meta]</span>)* <span class="macro-nonterminal">$name</span>:ident = <span class="kw">fn</span>($(<span class="macro-nonterminal">$arg</span>:ty),* $(,)<span class="question-mark">?</span>) $(-&gt; <span class="macro-nonterminal">$ret</span>:ty)<span class="question-mark">?</span>;)<span class="kw-2">*</span>) =&gt; {
-<a href=#434 id=434 data-nosnippet>434</a>        $( $(<span class="attr">#[<span class="macro-nonterminal">$meta</span>]</span>)* <span class="kw">pub type </span><span class="macro-nonterminal">$name </span>= <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn</span>($(<span class="macro-nonterminal">$arg</span>),<span class="kw-2">*</span>) $(-&gt; <span class="macro-nonterminal">$ret</span>)<span class="question-mark">?</span>; )*
-<a href=#435 id=435 data-nosnippet>435</a>
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="doccomment">/// Each pointer typedef whose parameters are spelled other than its
-<a href=#437 id=437 data-nosnippet>437</a>        /// function's, and its declaration's parts.
-<a href=#438 id=438 data-nosnippet>438</a>        </span><span class="kw">pub const </span>SPELLED_POINTERS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, CMember)] = <span class="kw-2">&amp;</span>[$((
-<a href=#439 id=439 data-nosnippet>439</a>            <span class="macro">stringify!</span>(<span class="macro-nonterminal">$name</span>),
-<a href=#440 id=440 data-nosnippet>440</a>            CMember::Function {
-<a href=#441 id=441 data-nosnippet>441</a>                returns: <span class="macro">exports!</span>(@option $(<span class="macro">stringify!</span>(<span class="macro-nonterminal">$ret</span>))<span class="question-mark">?</span>),
-<a href=#442 id=442 data-nosnippet>442</a>                parameters: <span class="kw-2">&amp;</span>[$(<span class="macro">stringify!</span>(<span class="macro-nonterminal">$arg</span>)),<span class="kw-2">*</span>],
-<a href=#443 id=443 data-nosnippet>443</a>            },
-<a href=#444 id=444 data-nosnippet>444</a>        )),<span class="kw-2">*</span>];
-<a href=#445 id=445 data-nosnippet>445</a>
-<a href=#446 id=446 data-nosnippet>446</a>        <span class="doccomment">/// Each of [`SPELLED_POINTERS`] and the Rust type it has.
-<a href=#447 id=447 data-nosnippet>447</a>        </span><span class="attr">#[must_use]
-<a href=#448 id=448 data-nosnippet>448</a>        </span><span class="kw">pub fn </span>spelled_pointer_types() -&gt; Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#449 id=449 data-nosnippet>449</a>            <span class="macro">vec!</span>[$((<span class="macro">stringify!</span>(<span class="macro-nonterminal">$name</span>), std::any::type_name::&lt;<span class="macro-nonterminal">$name</span>&gt;())),<span class="kw-2">*</span>]
-<a href=#450 id=450 data-nosnippet>450</a>        }
-<a href=#451 id=451 data-nosnippet>451</a>    };
-<a href=#452 id=452 data-nosnippet>452</a>}
-<a href=#453 id=453 data-nosnippet>453</a>
-<a href=#454 id=454 data-nosnippet>454</a><span class="macro">spelled_pointers!</span> {
-<a href=#455 id=455 data-nosnippet>455</a>    <span class="doccomment">/// `PFNREXXREGISTERSUBCOMDLL`: the user area is not constant.
-<a href=#456 id=456 data-nosnippet>456</a>    </span>PFNREXXREGISTERSUBCOMDLL = <span class="kw">fn</span>(CSTRING, CSTRING, CSTRING, <span class="kw-2">*mut </span>c_char, usize) -&gt; RexxReturnCode;
-<a href=#457 id=457 data-nosnippet>457</a>    <span class="doccomment">/// `PFNREXXREGISTERSUBCOMEXE`: the user area is not constant.
-<a href=#458 id=458 data-nosnippet>458</a>    </span>PFNREXXREGISTERSUBCOMEXE = <span class="kw">fn</span>(CSTRING, REXXPFN, <span class="kw-2">*mut </span>c_char) -&gt; RexxReturnCode;
-<a href=#459 id=459 data-nosnippet>459</a>    <span class="doccomment">/// `PFNREXXREGISTEREXITDLL`: the user area is not constant.
-<a href=#460 id=460 data-nosnippet>460</a>    </span>PFNREXXREGISTEREXITDLL = <span class="kw">fn</span>(CSTRING, CSTRING, CSTRING, <span class="kw-2">*mut </span>c_char, usize) -&gt; RexxReturnCode;
-<a href=#461 id=461 data-nosnippet>461</a>    <span class="doccomment">/// `PFNREXXREGISTEREXITEXE`: the user area is not constant.
-<a href=#462 id=462 data-nosnippet>462</a>    </span>PFNREXXREGISTEREXITEXE = <span class="kw">fn</span>(CSTRING, REXXPFN, <span class="kw-2">*mut </span>c_char) -&gt; RexxReturnCode;
-<a href=#463 id=463 data-nosnippet>463</a>    <span class="doccomment">/// `PFNREXXCREATEQUEUE`: the last parameter is a size, not a pointer to
-<a href=#464 id=464 data-nosnippet>464</a>    /// the flag the function sets.
-<a href=#465 id=465 data-nosnippet>465</a>    </span>PFNREXXCREATEQUEUE = <span class="kw">fn</span>(<span class="kw-2">*mut </span>c_char, usize, CSTRING, usize) -&gt; RexxReturnCode;
-<a href=#466 id=466 data-nosnippet>466</a>    <span class="doccomment">/// `PFNREXXOPENQUEUE`: the last parameter is a size, not a pointer to the
-<a href=#467 id=467 data-nosnippet>467</a>    /// flag the function sets.
-<a href=#468 id=468 data-nosnippet>468</a>    </span>PFNREXXOPENQUEUE = <span class="kw">fn</span>(CSTRING, usize) -&gt; RexxReturnCode;
-<a href=#469 id=469 data-nosnippet>469</a>}
-<a href=#470 id=470 data-nosnippet>470</a>
-<a href=#471 id=471 data-nosnippet>471</a><span class="doccomment">/// Each pointer typedef, its declaration's parts and the Rust type it has: a
-<a href=#472 id=472 data-nosnippet>472</a>/// pointer to its function, or the type [`SPELLED_POINTERS`] gives it.
-<a href=#473 id=473 data-nosnippet>473</a></span><span class="attr">#[must_use]
-<a href=#474 id=474 data-nosnippet>474</a></span><span class="kw">pub fn </span>pointer_types() -&gt; Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, CMember, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#475 id=475 data-nosnippet>475</a>    <span class="kw">let </span>spelled = spelled_pointer_types();
-<a href=#476 id=476 data-nosnippet>476</a>    EXPORTS
-<a href=#477 id=477 data-nosnippet>477</a>        .iter()
-<a href=#478 id=478 data-nosnippet>478</a>        .zip(export_types())
-<a href=#479 id=479 data-nosnippet>479</a>        .filter_map(|(export, (<span class="kw">_</span>, rust))| {
-<a href=#480 id=480 data-nosnippet>480</a>            <span class="kw">let </span>pointer = export.pointer<span class="question-mark">?</span>;
-<a href=#481 id=481 data-nosnippet>481</a>            <span class="prelude-val">Some</span>(
-<a href=#482 id=482 data-nosnippet>482</a>                <span class="kw">match </span>SPELLED_POINTERS
-<a href=#483 id=483 data-nosnippet>483</a>                    .iter()
-<a href=#484 id=484 data-nosnippet>484</a>                    .position(|(name, <span class="kw">_</span>)| <span class="kw-2">*</span>name == pointer)
-<a href=#485 id=485 data-nosnippet>485</a>                {
-<a href=#486 id=486 data-nosnippet>486</a>                    <span class="prelude-val">Some</span>(at) =&gt; (pointer, SPELLED_POINTERS[at].<span class="number">1</span>, spelled[at].<span class="number">1</span>),
-<a href=#487 id=487 data-nosnippet>487</a>                    <span class="prelude-val">None </span>=&gt; (pointer, export.declaration, rust),
-<a href=#488 id=488 data-nosnippet>488</a>                },
-<a href=#489 id=489 data-nosnippet>489</a>            )
-<a href=#490 id=490 data-nosnippet>490</a>        })
-<a href=#491 id=491 data-nosnippet>491</a>        .collect()
-<a href=#492 id=492 data-nosnippet>492</a>}
+<a href=#417 id=417 data-nosnippet>417</a>    ) -&gt; RexxReturnCode;
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// Loads a subcommand handler's library.
+<a href=#419 id=419 data-nosnippet>419</a>    </span>RexxLoadSubcom <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>(CSTRING, CSTRING) -&gt; RexxReturnCode;
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="doccomment">/// Creates the session queue of this process.
+<a href=#421 id=421 data-nosnippet>421</a>    </span>RexxCreateSessionQueue <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>() -&gt; RexxReturnCode;
+<a href=#422 id=422 data-nosnippet>422</a>    <span class="doccomment">/// Deletes the session queue of this process.
+<a href=#423 id=423 data-nosnippet>423</a>    </span>RexxDeleteSessionQueue <span class="kw">in </span>undeclared = <span class="kw">extern </span><span class="string">"C" </span><span class="kw">fn</span>() -&gt; RexxReturnCode;
+<a href=#424 id=424 data-nosnippet>424</a>}
+<a href=#425 id=425 data-nosnippet>425</a>
+<a href=#426 id=426 data-nosnippet>426</a><span class="doccomment">/// Defines each pointer typedef whose parameters are spelled other than its
+<a href=#427 id=427 data-nosnippet>427</a>/// function's, and beside them [`SPELLED_POINTERS`] and
+<a href=#428 id=428 data-nosnippet>428</a>/// [`spelled_pointer_types`].
+<a href=#429 id=429 data-nosnippet>429</a></span><span class="macro">macro_rules!</span> spelled_pointers {
+<a href=#430 id=430 data-nosnippet>430</a>    ($($(<span class="attr">#[<span class="macro-nonterminal">$meta</span>:meta]</span>)* <span class="macro-nonterminal">$name</span>:ident = <span class="kw">fn</span>($(<span class="macro-nonterminal">$arg</span>:ty),* $(,)<span class="question-mark">?</span>) $(-&gt; <span class="macro-nonterminal">$ret</span>:ty)<span class="question-mark">?</span>;)<span class="kw-2">*</span>) =&gt; {
+<a href=#431 id=431 data-nosnippet>431</a>        $( $(<span class="attr">#[<span class="macro-nonterminal">$meta</span>]</span>)* <span class="kw">pub type </span><span class="macro-nonterminal">$name </span>= <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn</span>($(<span class="macro-nonterminal">$arg</span>),<span class="kw-2">*</span>) $(-&gt; <span class="macro-nonterminal">$ret</span>)<span class="question-mark">?</span>; )*
+<a href=#432 id=432 data-nosnippet>432</a>
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="doccomment">/// Each pointer typedef whose parameters are spelled other than its
+<a href=#434 id=434 data-nosnippet>434</a>        /// function's, and its declaration's parts.
+<a href=#435 id=435 data-nosnippet>435</a>        </span><span class="kw">pub const </span>SPELLED_POINTERS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, CMember)] = <span class="kw-2">&amp;</span>[$((
+<a href=#436 id=436 data-nosnippet>436</a>            <span class="macro">stringify!</span>(<span class="macro-nonterminal">$name</span>),
+<a href=#437 id=437 data-nosnippet>437</a>            CMember::Function {
+<a href=#438 id=438 data-nosnippet>438</a>                returns: <span class="macro">exports!</span>(@option $(<span class="macro">stringify!</span>(<span class="macro-nonterminal">$ret</span>))<span class="question-mark">?</span>),
+<a href=#439 id=439 data-nosnippet>439</a>                parameters: <span class="kw-2">&amp;</span>[$(<span class="macro">stringify!</span>(<span class="macro-nonterminal">$arg</span>)),<span class="kw-2">*</span>],
+<a href=#440 id=440 data-nosnippet>440</a>            },
+<a href=#441 id=441 data-nosnippet>441</a>        )),<span class="kw-2">*</span>];
+<a href=#442 id=442 data-nosnippet>442</a>
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="doccomment">/// Each of [`SPELLED_POINTERS`] and the Rust type it has.
+<a href=#444 id=444 data-nosnippet>444</a>        </span><span class="attr">#[must_use]
+<a href=#445 id=445 data-nosnippet>445</a>        </span><span class="kw">pub fn </span>spelled_pointer_types() -&gt; Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
+<a href=#446 id=446 data-nosnippet>446</a>            <span class="macro">vec!</span>[$((<span class="macro">stringify!</span>(<span class="macro-nonterminal">$name</span>), std::any::type_name::&lt;<span class="macro-nonterminal">$name</span>&gt;())),<span class="kw-2">*</span>]
+<a href=#447 id=447 data-nosnippet>447</a>        }
+<a href=#448 id=448 data-nosnippet>448</a>    };
+<a href=#449 id=449 data-nosnippet>449</a>}
+<a href=#450 id=450 data-nosnippet>450</a>
+<a href=#451 id=451 data-nosnippet>451</a><span class="macro">spelled_pointers!</span> {
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="doccomment">/// `PFNREXXREGISTERSUBCOMDLL`: the user area is not constant.
+<a href=#453 id=453 data-nosnippet>453</a>    </span>PFNREXXREGISTERSUBCOMDLL = <span class="kw">fn</span>(CSTRING, CSTRING, CSTRING, <span class="kw-2">*mut </span>c_char, usize) -&gt; RexxReturnCode;
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// `PFNREXXREGISTERSUBCOMEXE`: the user area is not constant.
+<a href=#455 id=455 data-nosnippet>455</a>    </span>PFNREXXREGISTERSUBCOMEXE = <span class="kw">fn</span>(CSTRING, REXXPFN, <span class="kw-2">*mut </span>c_char) -&gt; RexxReturnCode;
+<a href=#456 id=456 data-nosnippet>456</a>    <span class="doccomment">/// `PFNREXXREGISTEREXITDLL`: the user area is not constant.
+<a href=#457 id=457 data-nosnippet>457</a>    </span>PFNREXXREGISTEREXITDLL = <span class="kw">fn</span>(CSTRING, CSTRING, CSTRING, <span class="kw-2">*mut </span>c_char, usize) -&gt; RexxReturnCode;
+<a href=#458 id=458 data-nosnippet>458</a>    <span class="doccomment">/// `PFNREXXREGISTEREXITEXE`: the user area is not constant.
+<a href=#459 id=459 data-nosnippet>459</a>    </span>PFNREXXREGISTEREXITEXE = <span class="kw">fn</span>(CSTRING, REXXPFN, <span class="kw-2">*mut </span>c_char) -&gt; RexxReturnCode;
+<a href=#460 id=460 data-nosnippet>460</a>    <span class="doccomment">/// `PFNREXXCREATEQUEUE`: the last parameter is a size, not a pointer to
+<a href=#461 id=461 data-nosnippet>461</a>    /// the flag the function sets.
+<a href=#462 id=462 data-nosnippet>462</a>    </span>PFNREXXCREATEQUEUE = <span class="kw">fn</span>(<span class="kw-2">*mut </span>c_char, usize, CSTRING, usize) -&gt; RexxReturnCode;
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="doccomment">/// `PFNREXXOPENQUEUE`: the last parameter is a size, not a pointer to the
+<a href=#464 id=464 data-nosnippet>464</a>    /// flag the function sets.
+<a href=#465 id=465 data-nosnippet>465</a>    </span>PFNREXXOPENQUEUE = <span class="kw">fn</span>(CSTRING, usize) -&gt; RexxReturnCode;
+<a href=#466 id=466 data-nosnippet>466</a>}
+<a href=#467 id=467 data-nosnippet>467</a>
+<a href=#468 id=468 data-nosnippet>468</a><span class="doccomment">/// Each pointer typedef, its declaration's parts and the Rust type it has: a
+<a href=#469 id=469 data-nosnippet>469</a>/// pointer to its function, or the type [`SPELLED_POINTERS`] gives it.
+<a href=#470 id=470 data-nosnippet>470</a></span><span class="attr">#[must_use]
+<a href=#471 id=471 data-nosnippet>471</a></span><span class="kw">pub fn </span>pointer_types() -&gt; Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, CMember, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
+<a href=#472 id=472 data-nosnippet>472</a>    <span class="kw">let </span>spelled = spelled_pointer_types();
+<a href=#473 id=473 data-nosnippet>473</a>    EXPORTS
+<a href=#474 id=474 data-nosnippet>474</a>        .iter()
+<a href=#475 id=475 data-nosnippet>475</a>        .zip(export_types())
+<a href=#476 id=476 data-nosnippet>476</a>        .filter_map(|(export, (<span class="kw">_</span>, rust))| {
+<a href=#477 id=477 data-nosnippet>477</a>            <span class="kw">let </span>pointer = export.pointer<span class="question-mark">?</span>;
+<a href=#478 id=478 data-nosnippet>478</a>            <span class="prelude-val">Some</span>(
+<a href=#479 id=479 data-nosnippet>479</a>                <span class="kw">match </span>SPELLED_POINTERS
+<a href=#480 id=480 data-nosnippet>480</a>                    .iter()
+<a href=#481 id=481 data-nosnippet>481</a>                    .position(|(name, <span class="kw">_</span>)| <span class="kw-2">*</span>name == pointer)
+<a href=#482 id=482 data-nosnippet>482</a>                {
+<a href=#483 id=483 data-nosnippet>483</a>                    <span class="prelude-val">Some</span>(at) =&gt; (pointer, SPELLED_POINTERS[at].<span class="number">1</span>, spelled[at].<span class="number">1</span>),
+<a href=#484 id=484 data-nosnippet>484</a>                    <span class="prelude-val">None </span>=&gt; (pointer, export.declaration, rust),
+<a href=#485 id=485 data-nosnippet>485</a>                },
+<a href=#486 id=486 data-nosnippet>486</a>            )
+<a href=#487 id=487 data-nosnippet>487</a>        })
+<a href=#488 id=488 data-nosnippet>488</a>        .collect()
+<a href=#489 id=489 data-nosnippet>489</a>}
 </code></pre></div></section></main></body></html>
