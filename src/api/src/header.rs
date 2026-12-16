@@ -813,7 +813,10 @@ pub const DECL_DOCS: &[(&str, &[&str])] = &[
     ),
     (
         "RexxReturnCode",
-        &[" The return code of a classic interface function. See r[native.header.scalars]."],
+        &[
+            " The return code of a classic interface function, and of `RexxCreateInterpreter`.",
+            " See r[native.header.scalars].",
+        ],
     ),
     (
         "RexxObjectPtr",
@@ -1008,8 +1011,8 @@ pub const DECL_DOCS: &[(&str, &[&str])] = &[
     (
         "BUFFER",
         &[
-            " The type of a special parameter that is an untyped address.",
-            " See r[native.header.special-types].",
+            " Another name of `POINTER`. No value code exists for it, so no declaration takes",
+            " a parameter of this type. See r[native.header.special-types].",
         ],
     ),
     (
@@ -1204,7 +1207,10 @@ fn exports(declared: Declared, queue_time: &str) -> String {
                 .iter()
                 .find(|export| export.pointer == Some(name))
                 .map_or(name, |export| export.name);
-            c_doc(&mut out, &[&format!(" A pointer to `{exported}`.")]);
+            c_doc(
+                &mut out,
+                &[&format!(" A pointer to a function of `{exported}`'s type.")],
+            );
             writeln!(
                 out,
                 "typedef {};",
@@ -1269,9 +1275,10 @@ fn handles() -> String {
             Some(base) => {
                 c_doc(
                     &mut out,
-                    &[&format!(
-                        " The object a `{handle}` refers to, which converts to `{base}`."
-                    )],
+                    &[
+                        &format!(" The object a `{handle}` refers to."),
+                        &format!(" A `{handle}` converts to `{base}`."),
+                    ],
                 );
                 assert!(
                     HANDLES[..at].iter().any(|(earlier, _)| earlier == base),

@@ -2335,8 +2335,8 @@ struct RexxThreadContext_ {
      */
     RexxInstance *instance;
     /**
-     * The thread context's interface table, set by the interpreter. Each C++ method of
-     * the context calls the member of the same name. See
+     * The thread context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
      * r[native.header.context-methods].
      */
     RexxThreadInterface *functions;
@@ -3368,8 +3368,8 @@ struct RexxMethodContext_ {
      */
     RexxThreadContext *threadContext;
     /**
-     * The method context's interface table, set by the interpreter. Each C++ method of
-     * the context calls the member of the same name. See
+     * The method context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
      * r[native.header.context-methods].
      */
     MethodContextInterface *functions;
@@ -4546,8 +4546,8 @@ struct RexxCallContext_ {
      */
     RexxThreadContext *threadContext;
     /**
-     * The call context's interface table, set by the interpreter. Each C++ method of
-     * the context calls the member of the same name. See
+     * The call context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
      * r[native.header.context-methods].
      */
     CallContextInterface *functions;
@@ -5694,8 +5694,8 @@ struct RexxExitContext_ {
      */
     RexxThreadContext *threadContext;
     /**
-     * The exit context's interface table, set by the interpreter. Each C++ method of
-     * the context calls the member of the same name. See
+     * The exit context's interface table, set by the interpreter. Most C++ methods of the
+     * context call a member of this table, not always the one of the same name. See
      * r[native.header.context-methods].
      */
     ExitContextInterface *functions;
@@ -7120,8 +7120,8 @@ typedef RexxObjectPtr OSELF;
  */
 typedef POINTER CSELF;
 /**
- * The type of a special parameter that is an untyped address.
- * See r[native.header.special-types].
+ * Another name of `POINTER`. No value code exists for it, so no declaration takes
+ * a parameter of this type. See r[native.header.special-types].
  */
 typedef POINTER BUFFER;
 /**

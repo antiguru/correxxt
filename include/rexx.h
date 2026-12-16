@@ -49,7 +49,8 @@ typedef const char *CSTRING;
  */
 typedef void *POINTER;
 /**
- * The return code of a classic interface function. See r[native.header.scalars].
+ * The return code of a classic interface function, and of `RexxCreateInterpreter`.
+ * See r[native.header.scalars].
  */
 typedef int RexxReturnCode;
 /* END GENERATED typedefs */
@@ -66,63 +67,78 @@ typedef char *PEXIT;
  */
 struct _RexxObjectPtr {};
 /**
- * The object a `RexxStringObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxStringObject` refers to.
+ * A `RexxStringObject` converts to `RexxObjectPtr`.
  */
 struct _RexxStringObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxBufferStringObject` refers to, which converts to `RexxStringObject`.
+ * The object a `RexxBufferStringObject` refers to.
+ * A `RexxBufferStringObject` converts to `RexxStringObject`.
  */
 struct _RexxBufferStringObject : public _RexxStringObject {};
 /**
- * The object a `RexxArrayObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxArrayObject` refers to.
+ * A `RexxArrayObject` converts to `RexxObjectPtr`.
  */
 struct _RexxArrayObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxBufferObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxBufferObject` refers to.
+ * A `RexxBufferObject` converts to `RexxObjectPtr`.
  */
 struct _RexxBufferObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxPointerObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxPointerObject` refers to.
+ * A `RexxPointerObject` converts to `RexxObjectPtr`.
  */
 struct _RexxPointerObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxMethodObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxMethodObject` refers to.
+ * A `RexxMethodObject` converts to `RexxObjectPtr`.
  */
 struct _RexxMethodObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxRoutineObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxRoutineObject` refers to.
+ * A `RexxRoutineObject` converts to `RexxObjectPtr`.
  */
 struct _RexxRoutineObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxPackageObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxPackageObject` refers to.
+ * A `RexxPackageObject` converts to `RexxObjectPtr`.
  */
 struct _RexxPackageObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxClassObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxClassObject` refers to.
+ * A `RexxClassObject` converts to `RexxObjectPtr`.
  */
 struct _RexxClassObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxDirectoryObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxDirectoryObject` refers to.
+ * A `RexxDirectoryObject` converts to `RexxObjectPtr`.
  */
 struct _RexxDirectoryObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxStringTableObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxStringTableObject` refers to.
+ * A `RexxStringTableObject` converts to `RexxObjectPtr`.
  */
 struct _RexxStringTableObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxSupplierObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxSupplierObject` refers to.
+ * A `RexxSupplierObject` converts to `RexxObjectPtr`.
  */
 struct _RexxSupplierObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxStemObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxStemObject` refers to.
+ * A `RexxStemObject` converts to `RexxObjectPtr`.
  */
 struct _RexxStemObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxMutableBufferObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxMutableBufferObject` refers to.
+ * A `RexxMutableBufferObject` converts to `RexxObjectPtr`.
  */
 struct _RexxMutableBufferObject : public _RexxObjectPtr {};
 /**
- * The object a `RexxVariableReferenceObject` refers to, which converts to `RexxObjectPtr`.
+ * The object a `RexxVariableReferenceObject` refers to.
+ * A `RexxVariableReferenceObject` converts to `RexxObjectPtr`.
  */
 struct _RexxVariableReferenceObject : public _RexxObjectPtr {};
 /**
@@ -311,8 +327,9 @@ struct _CONSTRXSTRING {
      */
     size_t strlength;
     /**
-     * The address of the string's first byte, which the receiver only reads; NULL
-     * stands for no string. See r[native.header.rxstring].
+     * The address of the string's first byte, which the receiver only reads unless a request
+     * says it writes it, as `RXSHV_NEXTV` writes `SHVBLOCK`'s `shvname`; NULL stands for no
+     * string. See r[native.header.rxstring].
      */
     const char *strptr;
 };
@@ -350,18 +367,18 @@ struct _SHVBLOCK {
      */
     CONSTRXSTRING shvname;
     /**
-     * The value: the caller sets it for a set request. For a fetch or `RXSHV_NEXTV`
-     * the interpreter writes the value into the caller's buffer of `strlength` bytes,
-     * setting the length written, or into a block it allocates where `strptr` is NULL.
+     * The value: the caller sets it for a set request. For a fetch, `RXSHV_NEXTV` or
+     * `RXSHV_PRIV` the interpreter writes the value into the caller's buffer of `strlength`
+     * bytes, setting the length written, or into a block it allocates where `strptr` is NULL.
      */
     RXSTRING shvvalue;
     /**
-     * The whole length of the name `RXSHV_NEXTV` answers, set by the interpreter.
-     * Other requests do not read it.
+     * The whole length of the name `RXSHV_NEXTV` answers, set by the interpreter. No request
+     * reads it, and the others leave it as it was.
      */
     size_t shvnamelen;
     /**
-     * The whole length of the value a fetch or `RXSHV_NEXTV` answers, set by the
+     * The whole length of the value a fetch, `RXSHV_NEXTV` or `RXSHV_PRIV` answers, set by the
      * interpreter; it exceeds `shvvalue.strlength` where the value was truncated.
      */
     size_t shvvaluelen;
@@ -739,11 +756,11 @@ struct _RXCMDHST_PARM {
      */
     unsigned short rxcmd_addressl;
     /**
-     * A library name, which the interpreter always sets to NULL.
+     * Unused: the interpreter sets it to NULL and does not read it.
      */
     const char *rxcmd_dll;
     /**
-     * The length of `rxcmd_dll`, which the interpreter always sets to 0.
+     * Unused: the interpreter sets it to 0 and does not read it.
      */
     unsigned short rxcmd_dll_len;
     /**
@@ -751,9 +768,10 @@ struct _RXCMDHST_PARM {
      */
     CONSTRXSTRING rxcmd_command;
     /**
-     * The command's return code as a string: on entry a 256-byte buffer the
-     * interpreter supplies. The handler writes the code there or points it at a block
-     * from `malloc`, which the interpreter frees.
+     * The command's return code as a string: on entry a 256-byte buffer the interpreter
+     * supplies. The handler writes the code there or points it at a block from `malloc`, which
+     * the interpreter frees. Where the handler leaves `strptr` NULL, the command's result is
+     * an empty string and RC is 0.
      */
     RXSTRING rxcmd_retc;
 };
@@ -805,8 +823,8 @@ struct _RXVARNOVALUE_PARM {
      */
     RexxStringObject variable_name;
     /**
-     * The value the handler gives the variable, null on entry. The interpreter assigns
-     * it to the variable and uses it.
+     * The value the handler gives the variable, null on entry. The interpreter assigns it to
+     * the variable and uses it, a null standing for `.nil`.
      */
     RexxObjectPtr value;
 };
@@ -824,8 +842,8 @@ struct _RXVALCALL_PARM {
      */
     RexxStringObject variable_name;
     /**
-     * On entry the new value the VALUE call gives, or null where it gives none. The
-     * handler replaces it with the old value, which VALUE answers.
+     * On entry the new value the VALUE call gives, or null where it gives none. The handler
+     * replaces it with the old value, which VALUE answers; a null it leaves stands for `.nil`.
      */
     RexxObjectPtr value;
 };
@@ -835,9 +853,10 @@ struct _RXVALCALL_PARM {
  */
 struct _RXMSQPLL_PARM {
     /**
-     * The line the handler pulls: on entry a 256-byte buffer the interpreter supplies.
-     * The handler writes the line there or points it at a block from `malloc`, which
-     * the interpreter frees.
+     * The line the handler pulls: on entry a 256-byte buffer the interpreter supplies. The
+     * handler writes the line there or points it at a block from `malloc`, which the
+     * interpreter frees. Where the handler leaves `strptr` NULL, PULL and a LINEIN on the
+     * queue read `.nil`.
      */
     RXSTRING rxmsq_retc;
 };
@@ -859,8 +878,8 @@ struct _RXMSQSIZ_PARM {
 struct _RXMSQNAM_PARM {
     /**
      * On entry the queue name that the `RXQUEUE` function's `Set` option was given, in a
-     * buffer the interpreter supplies. The handler may write another name there or point it at a block from
-     * `malloc`; the name it leaves is the one set.
+     * buffer the interpreter supplies. The handler may write another name there or point it at
+     * a block from `malloc`; the name it leaves is the one set.
      */
     RXSTRING rxmsq_name;
 };
@@ -894,8 +913,9 @@ struct _RXSIODTR_PARM {
  */
 struct _RXHLTTST_PARM {
     /**
-     * The flag word, clear on entry. The handler sets `rxfhhalt` to have a HALT
-     * condition raised. See r[native.header.exit-flags].
+     * The flag word, clear on entry. For `RXHLTTST` the handler sets `rxfhhalt` to have a HALT
+     * condition raised; `RXHLTCLR` gets the same block, where the flag does nothing. See
+     * r[native.header.exit-flags].
      */
     RXHLT_FLAGS rxhlt_flags;
 };
@@ -1328,167 +1348,167 @@ void *REXXENTRY RexxAllocateMemory(size_t);
 RexxReturnCode REXXENTRY RexxFreeMemory(void *);
 
 /**
- * A pointer to `RexxStart`.
+ * A pointer to a function of `RexxStart`'s type.
  */
 typedef int (REXXENTRY *PFNREXXSTART)(size_t, CONSTRXSTRING *, CSTRING, RXSTRING *, CSTRING, int, RXSYSEXIT *, short *, RXSTRING *);
 /**
- * A pointer to `RexxWaitForTermination`.
+ * A pointer to a function of `RexxWaitForTermination`'s type.
  */
 typedef void (REXXENTRY *PFNREXXWAITFORTERMINATION)(void);
 /**
- * A pointer to `RexxDidRexxTerminate`.
+ * A pointer to a function of `RexxDidRexxTerminate`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDIDREXXTERMINATE)(void);
 /**
- * A pointer to `RexxShutDownAPI`.
+ * A pointer to a function of `RexxShutDownAPI`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXSHUTDOWNAPI)(void);
 /**
- * A pointer to `RexxTranslateProgram`.
+ * A pointer to a function of `RexxTranslateProgram`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXTRANSLATEPROGRAM)(CSTRING, CSTRING, RXSYSEXIT *);
 /**
- * A pointer to `RexxTranslateInstoreProgram`.
+ * A pointer to a function of `RexxTranslateInstoreProgram`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXTRANSLATEINSTOREPROGRAM)(CSTRING, CONSTRXSTRING *, RXSTRING *);
 /**
- * A pointer to `RexxGetVersionInformation`.
+ * A pointer to a function of `RexxGetVersionInformation`'s type.
  */
 typedef char *(REXXENTRY *PFNGETVERSIONINFORMATION)(void);
 /**
- * A pointer to `RexxRegisterSubcomDll`.
+ * A pointer to a function of `RexxRegisterSubcomDll`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTERSUBCOMDLL)(CSTRING, CSTRING, CSTRING, char *, size_t);
 /**
- * A pointer to `RexxRegisterSubcomExe`.
+ * A pointer to a function of `RexxRegisterSubcomExe`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTERSUBCOMEXE)(CSTRING, REXXPFN, char *);
 /**
- * A pointer to `RexxQuerySubcom`.
+ * A pointer to a function of `RexxQuerySubcom`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUERYSUBCOM)(CSTRING, CSTRING, unsigned short *, char *);
 /**
- * A pointer to `RexxDeregisterSubcom`.
+ * A pointer to a function of `RexxDeregisterSubcom`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDEREGISTERSUBCOM)(CSTRING, CSTRING);
 /**
- * A pointer to `RexxVariablePool`.
+ * A pointer to a function of `RexxVariablePool`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXVARIABLEPOOL)(SHVBLOCK *);
 /**
- * A pointer to `RexxCallBack`.
+ * A pointer to a function of `RexxCallBack`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXCALLBACK)(CSTRING, size_t, CONSTRXSTRING *, short *, RXSTRING *);
 /**
- * A pointer to `RexxRegisterFunctionDll`.
+ * A pointer to a function of `RexxRegisterFunctionDll`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTERFUNCTIONDLL)(CSTRING, CSTRING, CSTRING);
 /**
- * A pointer to `RexxRegisterFunctionExe`.
+ * A pointer to a function of `RexxRegisterFunctionExe`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTERFUNCTIONEXE)(CSTRING, REXXPFN);
 /**
- * A pointer to `RexxDeregisterFunction`.
+ * A pointer to a function of `RexxDeregisterFunction`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDEREGISTERFUNCTION)(CSTRING);
 /**
- * A pointer to `RexxQueryFunction`.
+ * A pointer to a function of `RexxQueryFunction`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUERYFUNCTION)(CSTRING);
 /**
- * A pointer to `RexxRegisterExitDll`.
+ * A pointer to a function of `RexxRegisterExitDll`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTEREXITDLL)(CSTRING, CSTRING, CSTRING, char *, size_t);
 /**
- * A pointer to `RexxRegisterExitExe`.
+ * A pointer to a function of `RexxRegisterExitExe`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREGISTEREXITEXE)(CSTRING, REXXPFN, char *);
 /**
- * A pointer to `RexxDeregisterExit`.
+ * A pointer to a function of `RexxDeregisterExit`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDEREGISTEREXIT)(CSTRING, CSTRING);
 /**
- * A pointer to `RexxQueryExit`.
+ * A pointer to a function of `RexxQueryExit`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUERYEXIT)(CSTRING, CSTRING, unsigned short *, char *);
 /**
- * A pointer to `RexxSetHalt`.
+ * A pointer to a function of `RexxSetHalt`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXSETHALT)(process_id_t, thread_id_t);
 /**
- * A pointer to `RexxSetTrace`.
+ * A pointer to a function of `RexxSetTrace`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXSETTRACE)(process_id_t, thread_id_t);
 /**
- * A pointer to `RexxResetTrace`.
+ * A pointer to a function of `RexxResetTrace`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXRESETTRACE)(process_id_t, thread_id_t);
 /**
- * A pointer to `RexxAddMacro`.
+ * A pointer to a function of `RexxAddMacro`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXADDMACRO)(CSTRING, CSTRING, size_t);
 /**
- * A pointer to `RexxDropMacro`.
+ * A pointer to a function of `RexxDropMacro`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDROPMACRO)(CSTRING);
 /**
- * A pointer to `RexxSaveMacroSpace`.
+ * A pointer to a function of `RexxSaveMacroSpace`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXSAVEMACROSPACE)(size_t, CSTRING *, CSTRING);
 /**
- * A pointer to `RexxLoadMacroSpace`.
+ * A pointer to a function of `RexxLoadMacroSpace`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXLOADMACROSPACE)(size_t, CSTRING *, CSTRING);
 /**
- * A pointer to `RexxQueryMacro`.
+ * A pointer to a function of `RexxQueryMacro`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUERYMACRO)(CSTRING, unsigned short *);
 /**
- * A pointer to `RexxReorderMacro`.
+ * A pointer to a function of `RexxReorderMacro`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXREORDERMACRO)(CSTRING, size_t);
 /**
- * A pointer to `RexxClearMacroSpace`.
+ * A pointer to a function of `RexxClearMacroSpace`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXCLEARMACROSPACE)(void);
 /**
- * A pointer to `RexxCreateQueue`.
+ * A pointer to a function of `RexxCreateQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXCREATEQUEUE)(char *, size_t, CSTRING, size_t);
 /**
- * A pointer to `RexxOpenQueue`.
+ * A pointer to a function of `RexxOpenQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXOPENQUEUE)(CSTRING, size_t);
 /**
- * A pointer to `RexxQueueExists`.
+ * A pointer to a function of `RexxQueueExists`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUEUEEXISTS)(CSTRING);
 /**
- * A pointer to `RexxDeleteQueue`.
+ * A pointer to a function of `RexxDeleteQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXDELETEQUEUE)(CSTRING);
 /**
- * A pointer to `RexxQueryQueue`.
+ * A pointer to a function of `RexxQueryQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXQUERYQUEUE)(CSTRING, size_t *);
 /**
- * A pointer to `RexxAddQueue`.
+ * A pointer to a function of `RexxAddQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXADDQUEUE)(CSTRING, CONSTRXSTRING *, size_t);
 /**
- * A pointer to `RexxPullFromQueue`.
+ * A pointer to a function of `RexxPullFromQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXPULLFROMQUEUE)(CSTRING, RXSTRING *, RexxQueueTime *, size_t);
 /**
- * A pointer to `RexxClearQueue`.
+ * A pointer to a function of `RexxClearQueue`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXCLEARQUEUE)(CSTRING);
 /**
- * A pointer to `RexxAllocateMemory`.
+ * A pointer to a function of `RexxAllocateMemory`'s type.
  */
 typedef void *(REXXENTRY *PFNREXXALLOCATEMEMORY)(size_t);
 /**
- * A pointer to `RexxFreeMemory`.
+ * A pointer to a function of `RexxFreeMemory`'s type.
  */
 typedef RexxReturnCode (REXXENTRY *PFNREXXFREEMEMORY)(void *);
 
