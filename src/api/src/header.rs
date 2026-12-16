@@ -738,7 +738,7 @@ pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
             " the type of a `ValueDescriptor`'s value in its `type`.",
             " `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each",
             " `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit",
-            " set. The five names with a second underscore, such as `REXX_VALUE___int32_t`,",
+            " set. The five names with `__` before the type, such as `REXX_VALUE___int32_t`,",
             " are second names of the codes without it, such as `REXX_VALUE_int32_t`. See",
             " r[native.header.value-codes].",
         ],
