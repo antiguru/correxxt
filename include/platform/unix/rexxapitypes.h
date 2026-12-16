@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The types of the Rexx programming interface whose definition is this
  * platform's.
- *
+ */
+
+/*
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from the per-platform table of src/api/src/header.rs:
  * change that, then run the headers_are_current test of correxxt-api with

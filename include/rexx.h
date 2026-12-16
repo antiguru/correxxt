@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The classic Rexx programming interface: the scalar and object handle types,
  * the string, exit and shared-variable structures, the queue time stamp, the
  * system exit parameter blocks, the handler types, and the functions the
  * interpreter and the API libraries export.
- *
+ */
+
+/*
  * Each section between a BEGIN GENERATED and an END GENERATED line is written
  * from correxxt's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of correxxt-api with

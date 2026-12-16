@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The codes of the classic Rexx programming interface: how a program is
  * called, the exit function and subfunction codes, the shared-variable
  * request and answer codes, and the flags and return codes of registration,
  * the macrospace and the queues.
- *
+ */
+
+/*
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from correxxt's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of correxxt-api with

@@ -11,9 +11,10 @@ name: "Deploy documentation"
 # list for all, since tags deployed before a document was added have no
 # directory of it; the book's version picker reads `spec/versions.json`.
 # `spec/index.html`, `api/index.html` and `capi/index.html` redirect to that
-# document's newest tag, or to `main/` while it has none. Other documents get their own top-level
-# directory beside these: the gate workflow publishes the conformance summary to
-# `conformance/` (`gate.yml`), and the site root links it once it is there.
+# document's newest tag, or to `main/` while it has none. Other documents get
+# their own top-level directory beside these: the gate workflow publishes the
+# conformance summary to `conformance/` (`gate.yml`), and the site root links it
+# once it is there.
 on:
   push:
     branches:

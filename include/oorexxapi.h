@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The object-oriented Rexx programming interface: the context structures an
  * extension or an embedding program receives, the tables of functions each
  * context reaches, the structures those functions take, the interface
  * versions, value codes and option names, and the function that creates an
  * interpreter instance.
- *
+ */
+
+/*
  * Each section between a BEGIN GENERATED and an END GENERATED line is written
  * from correxxt's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of correxxt-api with
@@ -7392,7 +7395,7 @@ typedef CSTRING NAME;
 
 /**
  * Defines RexxGetPackage, the function the interpreter looks up in a library
- * and which answers the address of the package entry name##_package_entry.
+ * and which answers the address of the package entry `name##_package_entry`.
  */
 #define OOREXX_GET_PACKAGE(name) \
     BEGIN_EXTERN_C() \
