@@ -294,9 +294,10 @@ exit handler's own disposition codes are also defined here:
   that the command raises `ERROR`.
 * `RXSUBCOM_FAILURE`: `0x02`, the bit a subcommand handler sets in its flags so
   that the command raises `FAILURE`, which it does where both bits are set.
-* `RXEXIT_ERROR` and `RXEXIT_FAILURE`: `0x01` and `0x02`, the same values,
-  which nothing reads. An `RXCMD` exit reports an error or a failure through
-  the `rxfcerr` and `rxfcfail` [flags](r:native.header.exit-flags) of its
+* `RXEXIT_ERROR`: `0x01`, the value of `RXSUBCOM_ERROR`, which nothing reads.
+* `RXEXIT_FAILURE`: `0x02`, the value of `RXSUBCOM_FAILURE`, which nothing
+  reads either. An `RXCMD` exit reports an error or a failure through the
+  `rxfcerr` and `rxfcfail` [flags](r:native.header.exit-flags) of its
   parameter block instead, whose bits are the other way round.
 * `RXSUBCOM_OK` / `RXEXIT_OK`: `0`, the operation succeeded.
 * `RXSUBCOM_DUP` / `RXEXIT_DUP`: `10`, registration completed for a name
