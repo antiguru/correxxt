@@ -134,7 +134,7 @@ out> 1 1
 out> 1 0 0
 out> 0 0 1 0
 out> 1 0
-out> 48.3 SO_TYPE: the server socket is closed
+out> 48.3 SO_TYPE: socket is closed
 
 # the keep-alive numbers are .nil until set, and what was set after close
 program

@@ -178,8 +178,10 @@ Once the socket is closed, the options the package answers itself
 read as before, `SO_KEEPALIVE`, `TCP_NODELAY`, `SO_RCVBUF` and `SO_SNDBUF`
 read `0`, and `TCP_KEEPCNT`, `TCP_KEEPIDLE` and `TCP_KEEPINTVL` read what was
 set, or `.nil`. Any other option, and setting one of the system's, raises
-`SYNTAX 48.3` with `EBADF` and `socket is closed` (for a server, `the server
-socket is closed`).
+`SYNTAX 48.3` with `EBADF` and the option's name before `socket is closed`,
+for a server too. Setting an attribute of a closed server raises
+`the server socket is closed`, as its other methods do
+([the attributes](r:oosockets.options.attributes)).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

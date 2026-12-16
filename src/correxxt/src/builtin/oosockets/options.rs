@@ -258,12 +258,10 @@ impl OptionSocket<'_> {
         )
     }
 
+    /// The failure of a use of the closed socket; the same words for a
+    /// server, after the option's name (`r[oosockets.options.closed]`).
     fn closed_failure(&self, prefix: Option<Name>) -> Failure {
-        let mut error = closed_error();
-        if self.class.server() {
-            error.what = "the server socket is closed".to_owned();
-        }
-        self.failure(prefix, error)
+        self.failure(prefix, closed_error())
     }
 }
 
