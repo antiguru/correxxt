@@ -3,6 +3,8 @@
    usage: rexx scripts/shrink-sim-trace.rex [--rexx PATH] [--bounded-run PATH]
               [--timeout SECONDS] [--trials N] TRACE OUTPUT [--] PROGRAM [ARG]...
 
+   The options come before TRACE; --help prints the usage.
+
    --rexx         the interpreter under test (default target/debug/rexx)
    --bounded-run  the time limit each replay runs under (default: bounded-run
                   beside --rexx)
@@ -14,7 +16,11 @@
    input empty, through `bounded-run -s KILL`, which kills the replay's whole
    process group at the bound. A replay that was killed at the bound has no
    signature. Like a shell, bounded-run reports a run that a signal ended as
-   128 plus the signal, so such a run counts as a failure with that status. */
+   128 plus the signal, so such a run counts as a failure with that status.
+   A replay counts as killed when it answers 124 or 137 once the bound has
+   passed, timed around the shell and bounded-run too, so a program that
+   itself exits 124 or 137 within a few milliseconds of the bound is also
+   taken as killed. */
 signal on syntax name failed
 tmp = ''
 
@@ -27,6 +33,10 @@ i = 1
 do while i <= args~items
   arg = args[i]
   if \arg~startsWith('--') | arg == '--' then leave
+  if arg == '--help' then do
+    call showUsage .stdout
+    exit 0
+  end
   parse var arg option '=' attached
   if wordpos(option, '--rexx --bounded-run --timeout --trials') = 0 then
     call usage 'unrecognized argument:' arg
@@ -53,12 +63,22 @@ end
 if i + 1 > args~items then call usage 'the following arguments are required: trace, output'
 trace = args[i]
 output = args[i + 1]
+/* An option after TRACE, or a stray `--`, would otherwise be taken as a path. */
+if trace~startsWith('--') | output~startsWith('--') then
+  call usage 'the options come before TRACE:' trace output
 i += 2
-if i <= args~items then if args[i] == '--' then i += 1
+if i <= args~items then
+  if args[i] == '--' then i += 1
+  else if args[i]~startsWith('--') then
+    call usage 'the options come before TRACE, or put -- before PROGRAM:' args[i]
 if i > args~items then call usage 'supply the original rexx program and its arguments'
 if timeout <= 0 | trials <= 0 then call usage 'timeout and trials must be positive'
 if .file~new(output)~exists then call usage 'output already exists:' output
 if bounded == '' then bounded = filespec('location', rexx)'bounded-run'
+/* Checked here because a replay that cannot start answers 127, which would
+   read as a trace that did not replay. */
+call requireCommand rexx, '--rexx'
+call requireCommand bounded, '--bounded-run'
 command = quote(rexx)
 do i = i to args~items
   command = command quote(args[i])
@@ -71,14 +91,18 @@ address system 'mktemp -d "${TMPDIR:-/tmp}/rexx-sim-shrink-XXXXXX"' with output 
 if rc \= 0 | made.0 \= 1 then call fail 'cannot make a temporary directory'
 tmp = made.1
 shrunk = shrink(.file~new(trace)~absolutePath, tmp, command, bounded, timeout, trials, child)
+best = shrunk[1]
+staged = tmp'/best.trace'
+writer = .stream~new(staged)
+if writer~open('write replace') \= 'READY:' then call fail 'cannot write' staged
+if writer~charout(best) \= 0 then call fail 'cannot write' staged
+writer~close
+/* noclobber creates OUTPUT exclusively, as Python's "xb" did: an OUTPUT made
+   meanwhile, or a dangling symlink there, is refused. */
+address system 'set -C; cat' quote(staged) '>' quote(output)
+if rc \= 0 then call fail 'cannot create' output '(it may already exist)'
 call cleanUp tmp
 tmp = ''
-if .file~new(output)~exists then call fail 'output already exists:' output
-best = shrunk[1]
-writer = .stream~new(output)
-if writer~open('write replace') \= 'READY:' then call fail 'cannot write' output
-writer~charout(best)
-writer~close
 say shrunk[2] '->' splitLines(best)~items - 1 'recorded decisions in' shrunk[3] 'trials'
 exit 0
 
@@ -94,9 +118,23 @@ failed:
 
 ::routine usage
   use strict arg message
-  .stderr~say('usage: rexx scripts/shrink-sim-trace.rex [--rexx PATH] [--bounded-run PATH]' ,
-    '[--timeout SECONDS] [--trials N] TRACE OUTPUT [--] PROGRAM [ARG]...')
+  call showUsage .stderr
   raise syntax 93.900 array (message, 2)
+
+::routine showUsage
+  use strict arg stream
+  stream~say('usage: rexx scripts/shrink-sim-trace.rex [--rexx PATH] [--bounded-run PATH]' ,
+    '[--timeout SECONDS] [--trials N] TRACE OUTPUT [--] PROGRAM [ARG]...')
+
+/* Fails unless `path` names a program sh would run: an executable file, or a
+   bare name found on PATH. */
+::routine requireCommand
+  use strict arg path, option
+  if pos('/', path) = 0 then
+    address system 'command -v' quote(path) '> /dev/null 2>&1 || exit 1'
+  else
+    address system 'test -f' quote(path) '&& test -x' quote(path)
+  if rc \= 0 then call fail 'no program to run at' path '('option')'
 
 ::routine fail
   use strict arg message
@@ -147,7 +185,7 @@ failed:
 /* Whether `left` from its item `from` on is the same lines as `right`. */
 ::routine sameLines
   use strict arg left, from, right
-  if left~items - from + 1 \= right~items then return .false
+  if max(left~items - from + 1, 0) \= right~items then return .false
   do k = 1 to right~items
     if left[from + k - 1] \== right[k] then return .false
   end
