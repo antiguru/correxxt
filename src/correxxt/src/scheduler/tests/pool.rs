@@ -528,35 +528,6 @@ fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
     assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
 }
 
-/// A native call made while no other activity is alive, whose callback starts one, and which
-/// then blocks until that activity acts: the started activity runs. Main's pinned
-/// `SENDTHENAWAIT` sends `LAUNCH`, which starts an activity that writes the file the call then
-/// waits for.
-// spec: native.threads.blocking
-#[test]
-fn a_vacated_call_that_blocks_on_an_activity_its_callback_started_runs_it() {
-    let path = awaited_file("started-in-callback");
-    let ran = run(
-        &format!(
-            "interpret \"r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
-             say 'main' r .environment~t~result\n\
-             ::requires 'pooltest' LIBRARY\n\
-             ::class k\n\
-             ::method launch\n\
-               .environment~t = .t~new~start('other')\n\
-             ::class t\n\
-             ::method other\n\
-               call lineout '{path}', 'x'\n\
-               call lineout '{path}'\n\
-               return 'other'\n"
-        ),
-        None,
-    );
-    let _ = std::fs::remove_file(&path);
-    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
-    assert_eq!(ran.stdout(), "main 1 other\n");
-}
-
 /// Where the pool is disabled, a call runs on the releasing thread
 /// and the ready activity waits for the next thread that takes the baton:
 /// the calls run one after the other, and each gives up.
@@ -932,11 +903,12 @@ fn a_redirected_command_does_not_stop_another_activity() {
     assert_eq!(ran.stdout(), "w 1\nw 2\nw 3\nmain 0\n");
 }
 
-/// A lone activity's native call keeps the baton for its whole length,
-/// so an activity its callback starts runs only once the call
-/// has returned: the call waits for that activity's file in vain.
+/// A native call made while its activity is alone, whose callback starts an activity, and
+/// which then blocks until that activity acts: the started activity runs meanwhile, once the
+/// call has blocked for a slice, and writes the file the call waits for.
+// spec: native.threads.blocking
 #[test]
-fn a_lone_call_keeps_the_baton_after_its_callback_starts_an_activity() {
+fn a_lone_call_runs_an_activity_its_callback_starts() {
     let path = std::env::temp_dir().join(format!("rexx-pool-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let path = path.to_string_lossy().into_owned();
@@ -950,7 +922,7 @@ fn a_lone_call_keeps_the_baton_after_its_callback_starts_an_activity() {
     );
     let _ = std::fs::remove_file(&path);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
-    assert_eq!(ran.stdout(), "0\nw\n");
+    assert_eq!(ran.stdout(), "w\n1\n");
     assert_eq!(ran.exits, 0);
 }
 
