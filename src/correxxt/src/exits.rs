@@ -66,7 +66,7 @@ impl Interp {
         };
         for (code, name) in registered {
             let handler = self
-                .resolve_classic(Registry::Exit, name, true)
+                .resolve_classic(Registry::Exit, name, true, &[])
                 .ok()
                 .flatten()
                 .map(ExitHandler::Registered);

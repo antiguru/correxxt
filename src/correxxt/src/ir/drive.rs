@@ -2411,8 +2411,11 @@ impl Interp {
                 ExprView::Call { target, .. } => {
                     let (name, search_labels) = view_target_name(code, target);
                     spelling = name;
-                    let resolved = self.resolve_call(name, search_labels)?;
+                    // Read before resolving, which may give up the baton
+                    // while it asks the API service: a routine table another
+                    // activity writes meanwhile moves it past the answer.
                     let generation = self.routine_generation;
+                    let resolved = self.resolve_call(name, search_labels)?;
                     (
                         resolved,
                         self.missed_site(chunk, site, resolved, generation),

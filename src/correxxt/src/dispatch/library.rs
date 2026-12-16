@@ -660,16 +660,30 @@ impl Interp {
 
     /// The baton as the running activity's native call in the native frame
     /// `frame` vacates it, recorded ([`Interp::push_vacancy`]) until
-    /// [`Interp::pop_vacancy`]. The first thread that recalls the baton from
-    /// elsewhere while it is vacated starts a pool thread to serve it
-    /// ([`crate::island::wait_served`]). A call nobody calls back from
+    /// [`Interp::pop_vacancy`]. Where another activity is alive, a call that
+    /// has not returned a slice after it vacated has its vacancy handed to a
+    /// pool thread, which runs the other activities until it returns, so
+    /// that a call that blocks does not stop them
+    /// (`r[native.threads.blocking]`); a call that returns within the slice
+    /// costs no thread. Where none is, the slice starts once one is
+    /// ([`Interp::watch_vacancies_awaiting_others`]), as where a callback of
+    /// the call starts the activity the call then waits for; until then the
+    /// call costs the timer nothing. A trace delivery that holds a guard has none served
+    /// so ([`Interp::delivery_keeps_the_kernel`]), nor does a call made while
+    /// a thread serves a vacancy below it ([`Interp::serves_a_vacancy`]).
+    /// Otherwise, and before the slice has passed, the first thread that
+    /// recalls the baton from elsewhere while it is vacated starts one
+    /// ([`crate::island::wait_served`]), and a call nobody calls back from
     /// elsewhere starts none.
     ///
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
+        let watched = !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
+        let watch = watched.then(|| (self.timer.handle(), self.others_live()));
         self.push_vacancy(frame);
         Vacated {
+            watch,
             baton: Arc::clone(&self.baton),
             inbox: self.timer.inbox(),
             activity: self.running_activity(),
@@ -1001,19 +1015,33 @@ impl Interp {
     /// this interpreter meanwhile. A deterministic switch mode keeps the
     /// baton, as it does for every native call.
     pub(crate) fn wait_vacated(&mut self, wait: impl FnOnce()) {
-        self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.wait_vacated_holding(&[], wait);
+    }
+
+    /// [`Interp::wait_vacated`], with the objects in `held` rooted as the
+    /// arguments of the wait's native frame until it returns: objects its
+    /// caller uses once `wait` has run, which the other activities' collections
+    /// meanwhile must not free. Answers what `wait` answers.
+    pub(crate) fn wait_vacated_holding<R>(
+        &mut self,
+        held: &[Option<ObjRef>],
+        wait: impl FnOnce() -> R,
+    ) -> R {
+        self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", held, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        if self.switch.is_none() {
+        let answer = if self.switch.is_none() {
             let frame = self.native_token();
             let vacated = self.vacated(frame);
-            vacated.around(wait);
+            let answer = vacated.around(wait);
             drop(vacated);
             self.pop_vacancy(frame);
+            answer
         } else {
-            wait();
-        }
+            wait()
+        };
         let _ = self.pop_native_frame();
         pin_leave!(self);
+        answer
     }
 
     /// What a native call answers once its frame is off the stack: the value,
@@ -1937,6 +1965,11 @@ impl<'p> Recalling<'p> {
 /// taken, and recalls the baton from the thread serving the vacancy where one
 /// does, as a pool thread recalls it for a callback of its call.
 pub(crate) struct Vacated {
+    /// Where the vacancy is to be watched, the timer entry that hands it to a
+    /// pool thread once the call has run a slice
+    /// ([`crate::island::serve_late`]), and whether another activity was
+    /// alive as the call began: where none was, the watch starts once one is.
+    watch: Option<(crate::timer::TimerHandle, bool)>,
     baton: Arc<InterpBaton>,
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
@@ -1992,7 +2025,15 @@ impl Vacated {
     /// it is free, else once the thread it was handed to has seen the call
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
-        let depth = self.baton.vacate(self.own);
+        let depth = match self.watch {
+            Some((timer, true)) => {
+                let (depth, number) = self.baton.vacate_numbered(self.own, false);
+                timer.watch(Arc::clone(&self.baton), depth, number);
+                depth
+            }
+            Some((_, false)) => self.baton.vacate_numbered(self.own, true).0,
+            None => self.baton.vacate(self.own),
+        };
         self.depth.set(Some(depth));
         let answer = call();
         if !self.baton.reclaim_free(depth) {
