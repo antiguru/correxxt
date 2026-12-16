@@ -1,18 +1,20 @@
 name: "Deploy documentation"
-# Builds the language specification (spec/, an mdBook) and the API
-# documentation of the workspace's published libraries (rustdoc) and publishes
-# them to the gh-pages branch under `spec/` and `api/`, one directory per
+# Builds the language specification (spec/, an mdBook), the API
+# documentation of the workspace's published libraries (rustdoc) and the C and
+# C++ API reference of the headers in include/ (Doxygen) and publishes them to
+# the gh-pages branch under `spec/`, `api/` and `capi/`, one directory per
 # version: `<doc>/main/` for every push to main, `<doc>/<tag>/` for every `v*`
-# tag. The deploy starts from the published branch, deletes the two directories
-# of its own version and writes them afresh, so a page for an item that is gone
+# tag. The deploy starts from the published branch, deletes the directories of
+# its own version and writes them afresh, so a page for an item that is gone
 # goes too, while the other versions stay as they are. Each document's
 # `versions.json` lists the version directories it has, which is not the same
-# list for both, since tags deployed before the API documentation have no
-# `api/` directory; the book's version picker reads `spec/versions.json`.
-# `spec/index.html` and `api/index.html` redirect to that document's newest
-# tag, or to `main/` while it has none. Other documents get their own top-level
-# directory beside these: the gate workflow publishes the conformance summary to
-# `conformance/` (`gate.yml`), and the site root links it once it is there.
+# list for all, since tags deployed before a document was added have no
+# directory of it; the book's version picker reads `spec/versions.json`.
+# `spec/index.html`, `api/index.html` and `capi/index.html` redirect to that
+# document's newest tag, or to `main/` while it has none. Other documents get
+# their own top-level directory beside these: the gate workflow publishes the
+# conformance summary to `conformance/` (`gate.yml`), and the site root links it
+# once it is there.
 on:
   push:
     branches:
@@ -67,7 +69,7 @@ jobs:
           if git fetch --depth=1 origin gh-pages 2>/dev/null; then
             git archive FETCH_HEAD | tar -x -C "$site"
           fi
-          rm -rf "$site/spec/$VERSION" "$site/api/$VERSION"
+          rm -rf "$site/spec/$VERSION" "$site/api/$VERSION" "$site/capi/$VERSION"
       - name: Build the book
         run: mdbook build spec -d "$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
       - name: Build the API documentation
@@ -96,12 +98,20 @@ jobs:
           <link rel="canonical" href="correxxt/">
           <p><a href="correxxt/">correxxt API documentation</a></p>
           EOF
+      - name: Build the C API reference
+        # Doxygen, pinned in the script, as docs/capi/Doxyfile configures it.
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" "$VERSION"
+          mkdir -p "$RUNNER_TEMP/site/capi"
+          cp -r "$RUNNER_TEMP/capi/html" "$RUNNER_TEMP/site/capi/$VERSION"
       - name: Update the version lists and the redirects
         run: |
           site="$RUNNER_TEMP/site"
           # Each document's versions are the directories it has: main first, then tags newest
           # first by version order.
-          for doc in spec api; do
+          for doc in spec api capi; do
             all=$(find "$site/$doc" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -u)
             { printf '%s\n' "$all" | grep -x main || true
               printf '%s\n' "$all" | grep -vx main | sort -rV || true
@@ -120,6 +130,7 @@ jobs:
           latest() { jq -r '[.[] | select(. != "main")][0] // "main"' "$site/$1/versions.json"; }
           redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
           redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
+          redirect "$site/capi/index.html" "correxxt C and C++ API reference" "$(latest capi)"
           # The site root lists the documents.
           conformance=
           if [ -f "$site/conformance/index.html" ]; then
@@ -132,16 +143,17 @@ jobs:
           <ul>
           <li><a href="spec/">The correxxt Language Specification</a></li>
           <li><a href="api/">correxxt API documentation</a></li>
+          <li><a href="capi/">correxxt C and C++ API reference</a></li>
           $conformance
           </ul>
           EOF
           touch "$site/.nojekyll"
-          cat "$site/spec/versions.json" "$site/api/versions.json"
+          cat "$site/spec/versions.json" "$site/api/versions.json" "$site/capi/versions.json"
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           # The whole branch is replaced with the site, which holds what the branch had except
-          # this version's two directories.
+          # this version's directories.
           publish_dir: ${{ runner.temp }}/site
           keep_files: false

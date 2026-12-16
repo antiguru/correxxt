@@ -128,7 +128,9 @@ valid as a result, and none of them consumes an argument of the call.
 
 r[native.header.queue-time]
 `RexxQueueTime` and the Unix `REXXDATETIME` each have a `uint16_t` member
-`hundredths` for the fraction of a second in hundredths.
+`hundredths` for the fraction of a second in hundredths. The time a queue pull
+writes into either counts the month from 0 and the year from 1900, as C's
+`struct tm` does.
 
 ## Constants
 
