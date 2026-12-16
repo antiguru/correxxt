@@ -406,8 +406,9 @@ kept until 65536 bytes are, set to a positive whole number until that many
 are, and kept bytes are sent by a write that does not fit, by `flush`, by
 `close` and `shutdownOutput`, and by a read that has to wait for the peer. A
 read already waiting when bytes are kept does not send them. While another
-activity's write is under way or waiting, a write is not kept but waits its
-turn, so kept bytes never go out before an earlier write. Set to `.false`, which it
+activity's write is under way or waiting, or a read is sending what was kept, a
+write is not kept but waits its turn, so kept bytes never go out before an
+earlier write. Set to `.false`, which it
 is at first, what was kept is sent and writes are sent at once again. It
 returns `.true` or `.false`. Another value, `.nil` as well, raises `SYNTAX
 88.917` ([the deviation rule](r:oosockets.tcpsocket.deviation.225)).
@@ -586,9 +587,10 @@ return
 r[oosockets.tcpsocket.description]
 `description` returns the state the last read or write left: `READY:` where
 it succeeded; `NOTREADY:EOF` at the end of the stream; `NOTREADY:TIMEOUT`
-where a timeout ran out; `NOTREADY:closed` where a write found the socket
-closed by this program, or where a read or write was waiting when another
-activity closed it (a read of a socket already closed gives `NOTREADY:EOF`);
+where a timeout ran out; `NOTREADY:closed` where `charOut`, `lineOut`, `say`
+or `shutdownInput` found the socket closed by this program, or where a read or
+write was waiting when another activity closed it (a read of a socket already
+closed gives `NOTREADY:EOF`, and `shutdownOutput` `ERROR:EBADF`);
 `ERROR:` then the error's name, a
 blank and what failed, where the connection failed; and `UNKNOWN:` once the
 socket is closed. `state` returns the word before the colon.

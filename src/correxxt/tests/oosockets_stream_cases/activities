@@ -1,6 +1,6 @@
 # spec: oosockets.tcpsocket.close.others oosockets.tcpsocket.activities.order
 # spec: oosockets.tcpsocket.chars oosockets.tcpsocket.available oosockets.tcpsocket.readable
-# spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.shutdowninput
+# spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.shutdowninput oosockets.tcpsocket.bufferoutput
 # spec: oosockets.tcpserversocket.accept oosockets.tcpserversocket.close
 # A socket used from several activities: a close ends the waits of the
 # others, reads and accepts are made in the order they come, and the methods
@@ -164,3 +164,34 @@ c~close; s~close; srv~close
 ----
 rc> 0
 out> 1 1
+
+# a read already waiting when bytes are kept does not send them, even when it
+# wakes and waits again; chars answers 1 while a read is under way, which shows
+# the reader waiting
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("abcde")
+do until s~chars = 5; call SysSleep 0.01; end
+m = .Reader~new~start("read", s)
+do until s~chars = 1; call SysSleep 0.01; end
+s~bufferOutput = .true
+s~lineOut("kept")
+c~charOut("f")
+say c~readable(0.5)
+c~lineOut("")
+say m~result
+s~flush
+say c~lineIn
+s~close; c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  return s~lineIn
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0
+out> abcdef
+out> kept
