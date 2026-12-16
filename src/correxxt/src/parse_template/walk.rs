@@ -69,7 +69,9 @@ enum Opened {
 }
 
 /// One walk in hand: the parse string, the cursor over it, and for `PARSE
-/// ARG` the argument the next template reads.
+/// ARG` the argument the next template reads. Under a fold that changes the
+/// string, `source` is the folded copy in a pool buffer, and `value` is the
+/// unfolded string.
 struct Walk {
     value: ObjRef,
     source: SourceText,
@@ -101,11 +103,57 @@ impl Interp {
         }
     }
 
+    /// [`Interp::plain_parse_source`] under `parse`'s `UPPER` or `LOWER`: a
+    /// string the fold leaves as it is is still read in place, as
+    /// [`Interp::exec_parse`] reads it. One the fold changes is folded into a
+    /// handle of its own where it is short enough to be carried in one, which
+    /// a whole-string piece then assigns, and otherwise copied into a pool
+    /// buffer and folded there. A tagged integer, the one source with a
+    /// number to assign, has only digits and a sign, which no fold changes.
+    fn folded_parse_source(
+        &mut self,
+        parse: &Parse,
+        value: ObjRef,
+    ) -> Option<(SourceText, Option<ObjRef>)> {
+        let (source, origin) = self.plain_parse_source(value)?;
+        if !(parse.upper || parse.lower) || origin.is_some() {
+            return Some((source, origin));
+        }
+        let fold = |bytes: &mut [u8]| {
+            if parse.upper {
+                bytes.make_ascii_uppercase();
+            } else {
+                bytes.make_ascii_lowercase();
+            }
+        };
+        if let SourceText::Inline(inline) = &source {
+            if unfolded(parse, inline) {
+                return Some((source, origin));
+            }
+            let mut scratch = [0u8; 16];
+            let folded = scratch.get_mut(..inline.len())?;
+            folded.copy_from_slice(inline);
+            fold(folded);
+            let handle = ObjRef::inline_text(folded)?;
+            return match handle.decode() {
+                Decoded::Text(text) => Some((SourceText::Inline(text), Some(handle))),
+                _ => None,
+            };
+        }
+        if unfolded(parse, source.bytes(self)) {
+            return Some((source, origin));
+        }
+        let mut buffer = self.take_parse_buffer();
+        buffer.extend_from_slice(source.bytes(self));
+        fold(&mut buffer);
+        Some((SourceText::Owned(buffer), None))
+    }
+
     /// A walk over `value`, which [`Interp::plain_parse_source`] took, from
-    /// its origin.
-    fn walk_over(&self, value: ObjRef, next_argument: usize) -> Walk {
+    /// its origin, under `parse`'s fold.
+    fn walk_over(&mut self, parse: &Parse, value: ObjRef, next_argument: usize) -> Walk {
         let (source, origin) = self
-            .plain_parse_source(value)
+            .folded_parse_source(parse, value)
             .unwrap_or((SourceText::Owned(Vec::new()), None));
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
@@ -127,8 +175,11 @@ impl Interp {
     }
 
     /// Files `walk` in the registers from `base`, for the op that goes on
-    /// with it.
-    fn file_walk(registers: RegFrame<'_>, base: u16, walk: &Walk) {
+    /// with it. Under a fold the unfolded string is filed and a folded copy's
+    /// buffer goes back to the pool: [`Interp::filed_walk`] folds it again,
+    /// which costs a copy where filing the copy would cost a string.
+    fn file_walk(&mut self, registers: RegFrame<'_>, base: u16, walk: Walk) {
+        self.give_source(walk.source);
         let cursor = &walk.cursor;
         registers.set(base + SOURCE, walk.value);
         registers.set(base + ORIGIN, cursor.origin.unwrap_or(ObjRef::NIL));
@@ -137,10 +188,11 @@ impl Interp {
         registers.set(base + NEXT_ARGUMENT, position(walk.next_argument));
     }
 
-    /// The walk [`Interp::file_walk`] filed from `base`.
-    fn filed_walk(&self, registers: RegFrame<'_>, base: u16) -> Walk {
+    /// The walk [`Interp::file_walk`] filed from `base`, its string folded
+    /// again under `parse`'s fold.
+    fn filed_walk(&mut self, parse: &Parse, registers: RegFrame<'_>, base: u16) -> Walk {
         let value = registers.get(base + SOURCE);
-        let mut walk = self.walk_over(value, at(registers, base, NEXT_ARGUMENT));
+        let mut walk = self.walk_over(parse, value, at(registers, base, NEXT_ARGUMENT));
         let origin = registers.get(base + ORIGIN);
         walk.cursor.origin = (origin != ObjRef::NIL).then_some(origin);
         walk.cursor.pattern_start = at(registers, base, PATTERN_START);
@@ -178,7 +230,9 @@ impl Interp {
                     }
                     _ => ObjRef::inline_text(b"").unwrap_or(ObjRef::NIL),
                 };
-                *walk = self.walk_over(next, walk.next_argument);
+                let spent =
+                    std::mem::replace(walk, self.walk_over(parse, next, walk.next_argument));
+                self.give_source(spent.source);
                 continue;
             };
             match operand.take() {
@@ -215,8 +269,8 @@ impl Interp {
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
     /// clause and walks its entries up to `to`, and answers whether the
     /// compiled walk took the clause. It does not where a `>K>`, `>>>` or
-    /// `>=>` line will be traced, under a fold, for a source read as a line
-    /// or built by the interpreter, for `PARSE VAR` into words, or where a
+    /// `>=>` line will be traced, for a source read as a line or built by
+    /// the interpreter, for `PARSE VAR` into words, or where a
     /// parse string is not a string that is its own string value -- a number
     /// to render, an object to ask, a stem or a compound to read -- and
     /// [`Interp::exec_parse`] then runs the clause whole, with nothing done
@@ -267,7 +321,9 @@ impl Interp {
         let to = usize::from(to);
         self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
-            Self::file_walk(registers, base, &walk);
+            self.file_walk(registers, base, walk);
+        } else {
+            self.give_source(walk.source);
         }
         Ok(true)
     }
@@ -328,7 +384,7 @@ impl Interp {
             }
             _ => return Ok(Opened::Engine(evaluated)),
         };
-        Ok(match self.plain_parse_source(first) {
+        Ok(match self.folded_parse_source(parse, first) {
             Some((source, origin)) => Opened::Walk(first, source, origin),
             None => Opened::Engine(hand_over),
         })
@@ -354,7 +410,7 @@ impl Interp {
     ) -> Result<(), Failure> {
         let registers = regions.registers;
         let parse = parse_of(clause)?;
-        let mut walk = self.filed_walk(registers, base);
+        let mut walk = self.filed_walk(parse, registers, base);
         let value = registers.get(operand);
         let to = usize::from(to);
         self.walk_entries(
@@ -367,7 +423,9 @@ impl Interp {
             &mut walk,
         )?;
         if to < parse.template.len() {
-            Self::file_walk(registers, base, &walk);
+            self.file_walk(registers, base, walk);
+        } else {
+            self.give_source(walk.source);
         }
         Ok(())
     }

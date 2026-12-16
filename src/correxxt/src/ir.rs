@@ -473,9 +473,9 @@ impl ConditionKeyword {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub(crate) enum ParseOpening {
-    /// A fold, a source read as a line or built by the interpreter, `PARSE
-    /// VAR` into words or of a stem or a compound, or an `ARG` with more
-    /// strings than [`Op::ParseBegin`]'s count holds.
+    /// A source read as a line or built by the interpreter, `PARSE VAR` into
+    /// words or of a stem or a compound, or an `ARG` with more strings than
+    /// [`Op::ParseBegin`]'s count holds.
     Engine,
     /// `PARSE VALUE`, from the op's `src` or the null string.
     Value,

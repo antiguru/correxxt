@@ -2788,9 +2788,6 @@ fn push_condition<'a>(
 /// shape.
 fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> (ParseOpening, u8) {
     use correxxt_parse::TriggerKind;
-    if parse.upper || parse.lower {
-        return (ParseOpening::Engine, 0);
-    }
     match &parse.source {
         ParseSource::Value(_) => (ParseOpening::Value, 0),
         ParseSource::Var(id) => {
@@ -2823,8 +2820,8 @@ fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> (ParseOpening, u
 }
 
 /// Whether the template of `parse` is walked by [`Op::ParseBegin`] and its
-/// [`Op::ParseRun`]s: a source the compiled walk reads in place, no fold, and
-/// a template an op can count. `PARSE VAR name w1 ... rest` keeps the
+/// [`Op::ParseRun`]s: a source the compiled walk reads in place, folded or
+/// not, and a template an op can count. `PARSE VAR name w1 ... rest` keeps the
 /// template engine's own walk for that shape.
 fn compiled_template(parse: &correxxt_parse::Parse) -> bool {
     use correxxt_parse::TriggerKind;
@@ -2838,7 +2835,7 @@ fn compiled_template(parse: &correxxt_parse::Parse) -> bool {
             false
         }
     };
-    source && !(parse.upper || parse.lower) && u16::try_from(parse.template.len()).is_ok()
+    source && u16::try_from(parse.template.len()).is_ok()
 }
 
 /// The ops of a `PARSE`: the walk's opening, alone for an opening that hands
