@@ -77,7 +77,9 @@ unexposed; `.rexxinfo` is an instance, not a class). None of these programs refe
 `pingmsg`, `pingsem`, `pingguard`) and `../rexxcps/rexxcps.rex` under callgrind on each binary and prints whole-process instruction
 counts, which the budget judges (`-B PCT`), beside the counts less libc.so.6 and ld-linux
 (`tools/cgsum.rex`). The tables come from `tools/cgtable.rex` and `tools/walltable.rex`, which
-both scripts run with `REXX` (default: the checkout's `target/debug/rexx`).
+both scripts run with `REXX` (default: the checkout's `target/release/rexx`, from
+`cargo build --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx`;
+a debug build works but reads a large callgrind file several times slower).
 `rexx tools/layout-pad.rex TREE COUNT` adds never-called functions to a tree's IR driver.
 `wallclock.sh NAME=BINARY...` times the same programs, interleaved, or those `PROGRAMS` names
 (`PROGRAMS="pingpong/pingmsg pingpong/pingsem pingpong/pingguard"`). With `-x`, the oracle

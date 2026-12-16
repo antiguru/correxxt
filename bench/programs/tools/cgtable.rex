@@ -142,8 +142,10 @@ failed:
   end
   return least
 
-/* `value` with `places` decimals, a tie going to the even digit as Python's
-   formatting of a median of two counts does. */
+/* `value` with `places` decimals, an exact decimal tie going to the even
+   digit. For a median of two counts at no decimals that is what Python's
+   formatting gave; at more decimals Python rounded the nearest binary double,
+   so an exact decimal tie can come out one unit apart, either way. */
 ::routine fixed
   use strict arg value, places
   numeric digits 30

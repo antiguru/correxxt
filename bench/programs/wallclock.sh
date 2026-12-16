@@ -10,7 +10,7 @@
 #      ORACLE_ROOT   the oracle's build directory (default third_party/oracle)
 #      PROGRAMS      the programs to run (default: callgrind.sh's PROGRAMS)
 #      REXX          the rexx that runs tools/walltable.rex (default: the checkout's
-#                    target/debug/rexx)
+#                    target/release/rexx)
 #
 # OUTDIR/stage/rexx points to each binary before its run so it can find its
 # companion libraries. Bash's `time` times the interpreter process.
@@ -35,8 +35,9 @@ if [ $# -lt 1 ]; then
 fi
 oracle_root=${ORACLE_ROOT:-$(dirname "$0")/../../third_party/oracle}
 lib=${REXX_LIB_DIR:-$oracle_root/lib}
-rexx=${REXX:-$here/../../target/debug/rexx}
-[ -x "$rexx" ] || { echo "no rexx at $rexx to run tools/walltable.rex: cargo build -p correxxt --bin rexx, or set REXX" >&2; exit 2; }
+rexx=${REXX:-$here/../../target/release/rexx}
+# Run it once here, before the timed runs, rather than find it broken at the table.
+[ -x "$rexx" ] && "$rexx" -e 'exit 0' || { echo "no working rexx at $rexx to run tools/walltable.rex: cargo build --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx, or set REXX" >&2; exit 2; }
 [ -n "$out" ] || out=$(mktemp -d)
 mkdir -p "$out/stage"
 out=$(cd "$out" && pwd)
@@ -98,5 +99,6 @@ for p in $PROGRAMS; do
 done
 fi
 "$rexx" "$here/tools/walltable.rex" "$out/wall.tsv" "${names[@]}" oracle | tee "$out/table.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || status=1
 echo "# outputs in $out" >&2
 exit $status

@@ -10,7 +10,7 @@
 #   PCT     budget: a whole-process delta over PCT percent fails (flagged OVER)
 #   -T      print the table for OUTDIR's summary.tsv without running
 # env: REXX_LIB_DIR  put on LD_LIBRARY_PATH (default: the oracle's build/lib)
-#      REXX          the rexx that runs tools/*.rex (default: the checkout's target/debug/rexx)
+#      REXX          the rexx that runs tools/*.rex (default: the checkout's target/release/rexx)
 #
 # Table: the whole-process median per binary and its delta against the first binary,
 # which the budget judges; the libc-and-ld-subtracted median and delta; the
@@ -39,8 +39,10 @@ if [ $# -lt 1 ]; then
 fi
 lib=${REXX_LIB_DIR:-$(dirname "$0")/../../third_party/oracle/lib}
 [ -f "$lib/liborxfunction.so" ] || { echo "no liborxfunction.so in $lib; set REXX_LIB_DIR" >&2; exit 2; }
-rexx=${REXX:-$here/../../target/debug/rexx}
-[ -x "$rexx" ] || { echo "no rexx at $rexx to run tools/*.rex: cargo build -p correxxt --bin rexx, or set REXX" >&2; exit 2; }
+rexx=${REXX:-$here/../../target/release/rexx}
+# Run it once here: a rexx built without its interpreter library beside it
+# would otherwise fail only inside each cgsum row and at the table.
+[ -x "$rexx" ] && "$rexx" -e 'exit 0' || { echo "no working rexx at $rexx to run tools/*.rex: cargo build --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx, or set REXX" >&2; exit 2; }
 [ -n "$out" ] || out=$(mktemp -d)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)

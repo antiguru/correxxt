@@ -62,7 +62,8 @@ failed:
   use strict arg t
   numeric digits 30
   parse var t whole '.' fraction
-  if \datatype(whole, 'W') | fraction == '' then call fail 'not a time:' t
+  if \datatype(whole, 'W') | fraction == '' | pos('.', fraction) > 0 then
+    call fail 'not a time:' t
   total = whole
   do i = 1 to length(fraction)
     total += (c2d(substr(fraction, i, 1)) - 48) / 10 ** i
