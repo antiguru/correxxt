@@ -41,6 +41,10 @@
 // * `AtBuffers(target, count)` makes a buffer string of 100000 bytes, writes and finishes it, and
 //   releases it, `count` times on one attachment, and reports how many times every step answered
 //   as it should.
+// * `AtForeign(target)` starts a thread that attaches to nothing and sends `LENGTH` to `target`
+//   through the call's own thread context, and joins it before it returns. It answers 1 where
+//   that send answered nothing, 0 where it answered something, or -1 where the thread did not
+//   start.
 // * `AtTickJoin(target)` starts a thread that attaches, sends `TICK` to `target` and detaches, and
 //   joins it before it returns: the message runs while the call blocks.
 // * `AtSend(target, name)` sends the message `name`, with no arguments.
@@ -848,6 +852,34 @@ RexxRoutine0(int, AtDetachHere)
     return 1;
 }
 
+// What the thread `AtForeign` starts is given: the call's thread context, and the object it
+// sends `LENGTH` to through it.
+struct Foreign
+{
+    RexxThreadContext *thread;
+    RexxObjectPtr target;
+};
+
+static void *send_through_the_call(void *argument)
+{
+    Foreign *foreign = (Foreign *)argument;
+    RexxObjectPtr answer = foreign->thread->SendMessage0(foreign->target, "LENGTH");
+    return (void *)(intptr_t)(answer == NULLOBJECT);
+}
+
+RexxRoutine1(int, AtForeign, RexxObjectPtr, target)
+{
+    Foreign foreign = {context->threadContext, target};
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, send_through_the_call, &foreign) != 0)
+    {
+        return -1;
+    }
+    void *nothing = NULL;
+    pthread_join(thread, &nothing);
+    return (int)(intptr_t)nothing;
+}
+
 RexxRoutine0(int, AtJoin)
 {
     pthread_t thread;
@@ -1038,6 +1070,7 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtJoin, AtJoin),
     REXX_TYPED_ROUTINE(AtJoinString, AtJoinString),
     REXX_TYPED_ROUTINE(AtJoinCommand, AtJoinCommand),
+    REXX_TYPED_ROUTINE(AtForeign, AtForeign),
     REXX_TYPED_ROUTINE(AtIdle, AtIdle),
     REXX_TYPED_ROUTINE(AtSlow, AtSlow),
     REXX_TYPED_ROUTINE(AtCycles, AtCycles),

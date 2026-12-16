@@ -624,6 +624,20 @@ fn a_thread_a_native_call_joins_attaches_and_detaches() {
     );
 }
 
+/// A thread a native call of an external library starts, attached to nothing, sends a message
+/// through that call's own thread context while the call joins it: the send runs nothing, and the
+/// call raises 98.983 once it returns. The call has left the baton free as it waits, so the send
+/// takes it and asks the call whether it holds it, from a thread other than the call's. The oracle
+/// aborts the process, so it is not asked.
+// spec: native.threads.context.deviation.19
+#[test]
+fn a_send_through_a_joining_calls_context_from_its_thread_raises_98_983() {
+    assert_eq!(
+        run_ours("attach-foreign", "foreign.rex"),
+        ("trapped 98.983\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// A native call of a started activity starts a thread that attaches, makes a string through the
 /// context its attach answered and reads it back, and joins it: the thread attaches to an activity
 /// of its own, whether or not the main activity has made a native call (`joinstarted.rex`, where

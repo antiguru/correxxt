@@ -1949,10 +1949,12 @@ pub(crate) struct Vacated {
     /// The interpreter's root pointer, derived from the calling thread's own
     /// borrow, which reaches it until this drops.
     own: crate::island::Island,
-    /// The calling thread, the only one that reaches this: the activation
-    /// whose host this is is reached through that thread's own calls only,
-    /// and another thread's callback through the call's context is refused
-    /// (98.983).
+    /// The calling thread, the only one that finds this outside
+    /// [`Vacated::around`]. Another thread reaches the activation whose host
+    /// this is through a callback on the call's context
+    /// (`r[native.threads.context.deviation.19]`), which takes the baton
+    /// before it asks, and the calling thread holds the baton outside
+    /// `around`, so that callback finds this inside it.
     #[cfg(debug_assertions)]
     thread: std::thread::ThreadId,
 }
@@ -1963,13 +1965,13 @@ impl Vacated {
     /// arguments and its result, so those callbacks skip the baton's own
     /// check.
     fn held_outside_around(&self) -> bool {
+        let outside = self.depth.get().is_none();
         #[cfg(debug_assertions)]
-        debug_assert_eq!(
-            std::thread::current().id(),
-            self.thread,
-            "a vacated call's baton reached from another thread"
+        debug_assert!(
+            !outside || std::thread::current().id() == self.thread,
+            "a vacated call's baton reached from another thread outside `around`"
         );
-        self.depth.get().is_none()
+        outside
     }
 
     /// Whether the calling thread holds the baton, asking the baton only
