@@ -207,7 +207,8 @@ fn a_killed_daemon_gives_a_clean_error() {
 
 /// While a call's resolution waits for the service to say whether the name is a macro, the
 /// other activities run: with the daemon stopped for two seconds, a started activity stamps the
-/// time during the wait.
+/// time during the wait. The activity has returned from its first `SysSleep` before the daemon
+/// stops, since that call's own resolution asks the service too.
 // spec: native.threads.blocking
 #[test]
 fn other_activities_run_while_a_call_waits_for_the_service() {
@@ -217,6 +218,8 @@ fn other_activities_run_while_a_call_waits_for_the_service() {
          'true'\n\
          .local~go = .true; .local~stamps = .array~new\n\
          t = .beater~new~start('beat')\n\
+         do until .stamps~items > 1\n\
+         end\n\
          'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
          '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
          t0 = time('F')\n\
@@ -292,7 +295,9 @@ fn a_call_resolved_while_a_routine_is_added_finds_it_next_time() {
 
 /// Runs `request` twice, the second time with the daemon stopped for two seconds, while a
 /// started activity stamps the time, after `setup` has run. The first run leaves each call site
-/// its resolution, so the second asks the service only what `request` itself asks. Answers
+/// its resolution, so the second asks the service only what `request` itself asks, and the
+/// activity has returned from its first `SysSleep`, whose resolution asks the service too,
+/// before the daemon stops. Answers
 /// whether the second run waited for the daemon and whether the activity ran meanwhile.
 fn stall_with_a_beater(setup: &str, request: &str) -> String {
     let service = Service::new();
@@ -302,6 +307,8 @@ fn stall_with_a_beater(setup: &str, request: &str) -> String {
          {setup}\n\
          .local~go = .true; .local~stamps = .array~new\n\
          t = .beater~new~start('beat')\n\
+         do until .stamps~items > 1\n\
+         end\n\
          do i = 1 to 2\n\
            if i = 2 then do\n\
              'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
