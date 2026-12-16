@@ -1977,6 +1977,12 @@ struct Interp {
     /// which this keeps true: [`Interp::enable_stress_collect`] sets both and
     /// `collect_now` resets `collect_due` to this.
     stress_collect: bool,
+    // Nonzero only for the opt-in #1053 spike. Allocation hooks do one
+    // bounded batch of marking every 32 calls once a cycle is due.
+    incremental_mark_budget: usize,
+    incremental_mark_calls: u32,
+    incremental_mark_start: (usize, usize),
+    gc_spike_timings: bool,
     /// Whether the next allocation collects whatever the slot test says:
     /// always in the stress mode, and otherwise once the body bytes charged
     /// since the last collection reach `bytes_due`.
@@ -2852,6 +2858,14 @@ impl Interp {
             next_activation_id: 0,
             next_invocation: 0,
             stress_collect: false,
+            incremental_mark_budget: std::env::var("REXX_MARK_SPIKE")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0_usize)
+                .min(16_384),
+            incremental_mark_calls: 0,
+            incremental_mark_start: (0, 0),
+            gc_spike_timings: std::env::var_os("REXX_MARK_SPIKE_TIMINGS").is_some(),
             collect_due: false,
             uninit_ready: Vec::new(),
             processing_uninits: false,
@@ -3771,13 +3785,81 @@ impl Interp {
     /// The collection decision every allocation site makes, without the
     /// allocation.
     pub(crate) fn collect_if_due(&mut self) {
-        if self.collect_due
-            || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at)
+        let due = self.collect_due
+            || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at);
+        if self.incremental_mark_budget > 0
+            && !self.stress_collect
+            && self.heap_limit.is_none()
+            && self.sim.is_none()
         {
-            if self.sim_declines_collection() {
+            if self.heap.incremental_mark_active() {
+                self.incremental_mark_calls += 1;
+                if self.incremental_mark_calls % 32 == 0 {
+                    self.spike_mark_slice();
+                }
                 return;
             }
+            if due {
+                self.spike_begin_mark();
+                self.spike_mark_slice();
+                return;
+            }
+        }
+        if due && !self.sim_declines_collection() {
             self.collect_now();
+        }
+    }
+
+    #[cold]
+    fn spike_begin_mark(&mut self) {
+        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
+        crate::scheduler::Scheduler::stop_the_world(self);
+        if self.has_dropped_methods() {
+            self.release_dropped_methods();
+        }
+        let frame = self.push_collection_roots();
+        self.heap.begin_incremental_mark(&self.roots);
+        self.roots.activity_mut().pop_frame(frame);
+        self.incremental_mark_calls = 0;
+        self.incremental_mark_start = (self.heap.bytes_since(), self.heap.slot_capacity());
+        if let Some(stamp) = stamp {
+            eprintln!("MARKSPIKE begin {}", stamp.elapsed().as_nanos());
+        }
+    }
+
+    #[cold]
+    fn spike_mark_slice(&mut self) {
+        let (bytes, slots) = self.incremental_mark_start;
+        // Experimental backstop, not a heap limit or a latency promise.
+        // Check accumulated allocations as well as the arena's high-water mark.
+        if self.incremental_mark_calls >= 131_072
+            || self.heap.bytes_since().saturating_sub(bytes) >= 64 * 1024 * 1024
+            || self.heap.slot_capacity().saturating_sub(slots) >= 262_144
+        {
+            if self.gc_spike_timings {
+                eprintln!("MARKSPIKE debt_fallback 0");
+            }
+            self.collect_now();
+            return;
+        }
+        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
+        crate::scheduler::Scheduler::stop_the_world(self);
+        let model = self.object_model.as_ref();
+        let finished = self.heap.incremental_mark_slice(
+            &self.roots,
+            &mut |class, out| {
+                if let Some(model) = model {
+                    model.class_references(class, out);
+                }
+            },
+            self.incremental_mark_budget,
+        );
+        if let Some(stamp) = stamp {
+            eprintln!("MARKSPIKE slice {}", stamp.elapsed().as_nanos());
+        }
+        // The last slice and finish share a safepoint and one pause.
+        if finished {
+            self.collect_now_impl(true);
         }
     }
 
@@ -4046,6 +4128,10 @@ impl Interp {
             err_bound: _,
             out_lines: _,
             stress_collect: _,
+            incremental_mark_budget: _,
+            incremental_mark_calls: _,
+            incremental_mark_start: _,
+            gc_spike_timings: _,
             collect_due: _,
             // The collector's own resurrection flag holds each object until
             // its finalizer clears it.
@@ -4158,6 +4244,12 @@ impl Interp {
     /// that what an allocation pays when nothing is due is the test alone.
     #[inline(never)]
     fn collect_now(&mut self) {
+        self.collect_now_impl(false);
+    }
+
+    #[inline(never)]
+    fn collect_now_impl(&mut self, incremental: bool) {
+        let stamp = self.gc_spike_timings.then(std::time::Instant::now);
         // Its key is a handle, and a collection frees the slots handles name.
         self.word_index.clear();
         // Nothing a collection reads is the running activity's resolution.
@@ -4171,23 +4263,21 @@ impl Interp {
         if self.has_dropped_methods() {
             self.release_dropped_methods();
         }
-        // Everything the interpreter holds outside `RootSet`, handed to the
-        // collector as temporaries for the length of the sweep.
-        let mut anchor: Vec<ObjRef> = Vec::new();
-        self.object_roots(&mut anchor);
-        self.package_roots(&mut anchor);
-        let frame = self.roots.activity_mut().push_frame();
-        for object in anchor {
-            self.roots.activity_mut().push_temp(object);
-        }
+        let frame = self.push_collection_roots();
         // A class keeps its superclasses, mixins and metaclass alive through
         // the class graph, which names them outside the heap.
         let model = self.object_model.as_ref();
-        let stats = self.heap.collect_with(&self.roots, &mut |class, out| {
+        let mut class_refs = |class, out: &mut Vec<_>| {
             if let Some(model) = model {
                 model.class_references(class, out);
             }
-        });
+        };
+        let stats = if incremental {
+            self.heap
+                .finish_incremental_mark(&self.roots, &mut class_refs)
+        } else {
+            self.heap.collect_with(&self.roots, &mut class_refs)
+        };
         self.roots.activity_mut().pop_frame(frame);
         self.roots.release_cells(&stats.freed_cells);
         let heap = &self.heap;
@@ -4255,6 +4345,21 @@ impl Interp {
         self.collect_due = self.stress_collect || self.sim_collects_at_random();
         #[cfg(feature = "sharing")]
         self.heap.sharing_pause(false);
+        if let Some(stamp) = stamp {
+            let phase = if incremental { "finish" } else { "full" };
+            eprintln!("MARKSPIKE {phase} {}", stamp.elapsed().as_nanos());
+        }
+    }
+
+    fn push_collection_roots(&mut self) -> correxxt_core::FrameId {
+        let mut anchor = Vec::new();
+        self.object_roots(&mut anchor);
+        self.package_roots(&mut anchor);
+        let frame = self.roots.activity_mut().push_frame();
+        for object in anchor {
+            self.roots.activity_mut().push_temp(object);
+        }
+        frame
     }
 
     /// What a collection that found `live` body bytes owes a heap limit of

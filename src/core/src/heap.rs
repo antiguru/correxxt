@@ -49,11 +49,27 @@ pub struct CollectStats {
     pub live_bytes: usize,
 }
 
+/// State carried between slices of the experimental marker.
+#[derive(Default)]
+struct Mark {
+    work: Vec<ObjRef>,
+    reached: Vec<ObjRef>,
+    weak: Vec<u32>,
+    // These bodies have edges stored outside the heap. Revisit the current
+    // edges of the ones we have already scanned at the final safepoint.
+    external: Vec<ObjRef>,
+    // Keep writes out of the slice stack: repeatedly rewriting a wide
+    // object must not keep putting its edges ahead of the original work.
+    dirty: crate::NameMap<ObjRef, usize>,
+    bytes: usize,
+}
+
 pub struct Heap {
     slots: Vec<Slot>,
     free_head: Option<u32>,
     live: usize,
     marks: Vec<bool>,
+    incremental_mark: Option<Mark>,
     /// The slots this heap will never sweep, in allocation order.
     immortal: Vec<ObjRef>,
     /// Every handle [`Heap::set_uninit`] has flagged and no collection has
@@ -126,6 +142,7 @@ impl Heap {
             free_head: None,
             live: 0,
             marks: Vec::new(),
+            incremental_mark: None,
             immortal: Vec::new(),
             uninit: Vec::new(),
             collections: 0,
@@ -234,29 +251,98 @@ impl Heap {
         roots: &RootSet,
         class_refs: &mut dyn FnMut(ObjRef, &mut Vec<ObjRef>),
     ) -> CollectStats {
-        self.collections += 1;
-        self.marks.clear();
-        // Resized every time: the heap grows between collections.
-        self.marks.resize(self.slots.len(), false);
+        self.incremental_mark = None;
+        self.reset_marks();
+        let mut mark = Mark::default();
+        self.seed_mark(roots, &mut mark);
+        self.scan_mark::<false>(roots, class_refs, &mut mark, usize::MAX);
+        self.sweep_mark(roots, class_refs, mark)
+    }
 
-        // The caller's roots and this heap's own. See the `immortal` field for
-        // why an interned constant is a root here rather than a slot range or
-        // a flag.
-        let mut work: Vec<ObjRef> = roots.iter().chain(self.immortal.iter().copied()).collect();
-        let mut reached = Vec::new();
-        // The marked weak references, gathered here rather than by a walk of
-        // the arena afterwards. The mark loop visits each marked slot exactly
-        // once -- that is what the `replace` below guarantees -- so this ends
-        // up holding precisely the slots such a walk would have selected, at
-        // the cost of one discriminant test per marked object instead of a
-        // read of every slot in the table. Whether a *target* survived cannot
-        // be decided here, so the decision waits for the loop to finish.
-        let mut weak_marked: Vec<u32> = Vec::new();
-        // The survivors' body bytes, which become the running figure after
-        // the sweep. Summed here, the cost scales with the survivors rather
-        // than with the garbage the sweep frees.
-        let mut survivor_bytes = 0;
-        while let Some(r) = work.pop() {
+    fn reset_marks(&mut self) {
+        self.marks.clear();
+        self.marks.resize(self.slots.len(), false);
+    }
+
+    fn seed_mark(&self, roots: &RootSet, mark: &mut Mark) {
+        mark.work.extend(roots.iter());
+        mark.work.extend(self.immortal.iter().copied());
+    }
+
+    /// Seed a new opt-in cycle. The caller is at a complete root safepoint.
+    pub fn begin_incremental_mark(&mut self, roots: &RootSet) {
+        debug_assert!(self.incremental_mark.is_none());
+        self.reset_marks();
+        let mut mark = Mark::default();
+        self.seed_mark(roots, &mut mark);
+        self.incremental_mark = Some(mark);
+    }
+
+    /// Advance an active cycle by at most `budget` worklist pops. A pop
+    /// can still trace all the edges of a large body.
+    pub fn incremental_mark_slice(
+        &mut self,
+        roots: &RootSet,
+        class_refs: &mut dyn FnMut(ObjRef, &mut Vec<ObjRef>),
+        budget: usize,
+    ) -> bool {
+        let mut mark = self.incremental_mark.take().expect("begin the cycle first");
+        self.marks.resize(self.slots.len(), false);
+        self.scan_mark::<true>(roots, class_refs, &mut mark, budget);
+        let done = mark.work.is_empty();
+        self.incremental_mark = Some(mark);
+        done
+    }
+
+    /// Complete the closure against the current roots, then use the usual
+    /// sweep. Weak reachability and UNINIT need an exact (not conservative)
+    /// snapshot for this spike, so those cycles fall back to a fresh mark.
+    pub fn finish_incremental_mark(
+        &mut self,
+        roots: &RootSet,
+        class_refs: &mut dyn FnMut(ObjRef, &mut Vec<ObjRef>),
+    ) -> CollectStats {
+        let mut mark = self.incremental_mark.take().expect("begin the cycle first");
+        if !self.uninit.is_empty() || !mark.weak.is_empty() {
+            return self.collect_with(roots, class_refs);
+        }
+        self.marks.resize(self.slots.len(), false);
+        self.seed_mark(roots, &mut mark);
+        for (r, old_bytes) in std::mem::take(&mut mark.dirty) {
+            let slot = self.resolve(r).expect("no slots reclaimed during marking");
+            self.marks[slot] = false;
+            mark.bytes -= old_bytes;
+            mark.work.push(r);
+        }
+        for r in mark.external.drain(..) {
+            match self.peek(r).map(|o| &o.body) {
+                Some(Body::Cell(cell, _)) => mark.work.extend(roots.cell_value(*cell)),
+                Some(Body::Class { .. }) => class_refs(r, &mut mark.work),
+                _ => {}
+            }
+        }
+        self.scan_mark::<true>(roots, class_refs, &mut mark, usize::MAX);
+        if !mark.weak.is_empty() {
+            return self.collect_with(roots, class_refs);
+        }
+        self.sweep_mark(roots, class_refs, mark)
+    }
+
+    pub fn incremental_mark_active(&self) -> bool {
+        self.incremental_mark.is_some()
+    }
+
+    fn scan_mark<const INCREMENTAL: bool>(
+        &mut self,
+        roots: &RootSet,
+        class_refs: &mut dyn FnMut(ObjRef, &mut Vec<ObjRef>),
+        mark: &mut Mark,
+        budget: usize,
+    ) {
+        for _ in 0..budget {
+            let Some(r) = mark.work.pop() else {
+                break;
+            };
             let Some(slot) = self.resolve(r) else {
                 continue;
             };
@@ -275,27 +361,47 @@ impl Heap {
                 }
                 // A weak reference reaches nothing and holds no bytes.
                 Body::WeakRef(_) => {
-                    weak_marked.push(u32::try_from(slot).expect(SLOT_FITS));
+                    mark.weak.push(u32::try_from(slot).expect(SLOT_FITS));
                     0
                 }
                 // A cell's value is in the root set, which `trace` cannot see.
                 Body::Cell(cell, _) => {
-                    work.extend(roots.cell_value(*cell));
+                    if INCREMENTAL {
+                        mark.external.push(r);
+                    }
+                    mark.work.extend(roots.cell_value(*cell));
                     0
                 }
                 body => {
-                    reached.clear();
-                    body.trace(&mut reached);
+                    mark.reached.clear();
+                    body.trace(&mut mark.reached);
                     if let Body::Class { .. } = body {
-                        class_refs(r, &mut reached);
+                        if INCREMENTAL {
+                            mark.external.push(r);
+                        }
+                        class_refs(r, &mut mark.reached);
                     }
-                    work.extend(reached.iter().copied());
+                    mark.work.extend(mark.reached.iter().copied());
                     body.held_bytes()
                 }
             };
-            survivor_bytes += held;
+            mark.bytes += held;
         }
+    }
 
+    fn sweep_mark(
+        &mut self,
+        roots: &RootSet,
+        class_refs: &mut dyn FnMut(ObjRef, &mut Vec<ObjRef>),
+        mark: Mark,
+    ) -> CollectStats {
+        self.collections += 1;
+        let Mark {
+            mut reached,
+            weak: weak_marked,
+            bytes: mut survivor_bytes,
+            ..
+        } = mark;
         // Pass 1: clear weak references whose target did not survive.
         for slot in weak_marked {
             let slot = usize::cast_from(slot);
@@ -723,10 +829,27 @@ impl Heap {
         }
     }
 
+    /// A scanned object's outgoing edges and byte weight may both change.
+    /// Record it once for the final rescan, before lending its mutable body.
+    #[inline]
+    fn dirty_mark(&mut self, r: ObjRef, slot: usize) {
+        if let Some(mark) = &mut self.incremental_mark
+            && self.marks.get(slot) == Some(&true)
+        {
+            mark.dirty.entry(r).or_insert_with(|| {
+                let Slot::Live { object, .. } = &self.slots[slot] else {
+                    unreachable!("resolve rejects free slots")
+                };
+                object.body.held_bytes()
+            });
+        }
+    }
+
     /// [`Heap::get_mut`] for a walk of the interpreter's own tables, which
     /// the sharing instrument does not count, as [`Heap::peek`].
     pub fn peek_mut(&mut self, r: ObjRef) -> Option<&mut Object> {
         let slot = self.resolve(r)?;
+        self.dirty_mark(r, slot);
         match &mut self.slots[slot] {
             Slot::Live { object, .. } => Some(object),
             Slot::Free { .. } => unreachable!("resolve rejects free slots"),
@@ -741,6 +864,7 @@ impl Heap {
     /// holds for [`Heap::peek_mut`].
     pub fn get_mut(&mut self, r: ObjRef) -> Option<&mut Object> {
         let slot = self.resolve(r)?;
+        self.dirty_mark(r, slot);
         #[cfg(feature = "sharing")]
         self.resolved(slot);
         match &mut self.slots[slot] {
