@@ -37,7 +37,7 @@ pub(crate) struct FakeHost {
     pub(crate) globals: Vec<ObjRef>,
     /// The same objects as handles, which [`Host::resolve`] consults after
     /// the locals.
-    global_handles: Table,
+    pub(crate) global_handles: Table,
     /// The receiver's object variables, by pool name.
     pub(crate) object_variables: Vec<(Vec<u8>, ObjRef)>,
     /// The buffers [`Surface::allocate_object_memory`] made and not freed.

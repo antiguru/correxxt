@@ -7700,6 +7700,32 @@ mod tests {
         assert_eq!(name, b"FAKE");
     }
 
+    /// **`ReleaseGlobalReference` drops the hold `RequestGlobalReference`
+    /// took**, through the thread table's own members, so the global table
+    /// no longer roots the object.
+    #[test]
+    fn a_global_reference_released_through_the_table_is_no_longer_held() {
+        let mut host = FakeHost::new();
+        let object = host.text(b"a string held globally and then let go");
+        let local = host.locals.register(object);
+        let (global, refused) = with_thread(&mut host, |thread, t| {
+            // SAFETY: `thread` is live for the call and `local` is registered.
+            unsafe { (t.RequestGlobalReference)(thread, local.cast()) }
+        });
+        assert_eq!(refused, None);
+        assert!(host.global_handles.holds(object), "the request held nothing");
+        let ((), refused) = with_thread(&mut host, |thread, t| {
+            // SAFETY: `thread` is live for the call and `global` is the
+            // handle the request answered.
+            unsafe { (t.ReleaseGlobalReference)(thread, global) }
+        });
+        assert_eq!(refused, None);
+        assert!(
+            !host.global_handles.holds(object),
+            "the release left the object held"
+        );
+    }
+
     /// **Each number member makes an object and each reader writes the value
     /// back through its out-pointer**, at the width its type names.
     #[test]
