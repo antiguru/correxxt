@@ -398,7 +398,13 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
 /* END GENERATED handlers */
 
 /* BEGIN GENERATED constants */
+/**
+ * The longest queue name, in bytes. See r[native.header.classic-queues].
+ */
 #define MAX_QUEUE_NAME_LENGTH 250
+/**
+ * The return codes of `RexxCallBack`.
+ */
 #define RX_CB_OK 0
 #define RX_CB_BADP 1
 #define RX_CB_NOTSTARTED 2

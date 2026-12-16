@@ -16,11 +16,19 @@
 #define CORREXXT_REXXAPIDEFS_H
 
 /* BEGIN GENERATED constants */
+/**
+ * How `RexxStart` runs the program it is given: as a command, a subroutine, a
+ * function, a method or a script. See r[native.header.classic-start].
+ */
 #define RXCOMMAND 0
 #define RXSUBROUTINE 1
 #define RXFUNCTION 2
 #define RXMETHOD 3
 #define RXSCRIPT 4
+/**
+ * The exit codes of a `RXSYSEXIT` list, which ends at an entry of `RXENDLST`.
+ * `RXNOOFEXITS` is one more than the highest exit code.
+ */
 #define RXENDLST 0
 #define RXFNC 2
 #define RXCMD 3
@@ -35,6 +43,10 @@
 #define RXVALUE 14
 #define RXOFNC 15
 #define RXNOOFEXITS 16
+/**
+ * The subfunction codes an exit handler receives with its exit code, which say
+ * what the interpreter asks of it.
+ */
 #define RXFNCCAL 1
 #define RXCMDHST 1
 #define RXMSQPLL 1
@@ -55,9 +67,20 @@
 #define RXNOVALCALL 1
 #define RXVALUECALL 1
 #define RXOFNCCAL 1
+/**
+ * What an exit handler answers: it handled the request, it leaves the request
+ * to the interpreter, or it reports an error in handling it.
+ * See r[native.header.classic-handlers].
+ */
 #define RXEXIT_HANDLED 0
 #define RXEXIT_NOT_HANDLED 1
 #define RXEXIT_RAISE_ERROR (-1)
+/**
+ * The function codes a `SHVBLOCK` gives `RexxVariablePool` in `shvcode`, and the
+ * return code bits the pool sets in each block's `shvret`. The pool answers the
+ * blocks' codes OR'ed together, or `RXSHV_NOAVL` where it cannot be used. Some
+ * function codes and return codes share a value.
+ */
 #define RXSHV_OK 0x00
 #define RXSHV_SET 0x00
 #define RXSHV_FETCH 0x01
@@ -74,6 +97,11 @@
 #define RXSHV_MEMFL 0x10
 #define RXSHV_BADF 0x80
 #define RXSHV_NOAVL 144
+/**
+ * The registration flags and return codes of subcommand handlers, and the flags
+ * a subcommand handler sets to report an error or a failure.
+ * See r[native.header.classic-handlers].
+ */
 #define RXSUBCOM_DROPPABLE 0x00
 #define RXSUBCOM_OK 0
 #define RXSUBCOM_ERROR 0x01
@@ -90,6 +118,11 @@
 #define RXSUBCOM_NOEMEM 1002
 #define RXSUBCOM_BADTYPE 1003
 #define RXSUBCOM_NOTINIT 1004
+/**
+ * The registration flags and return codes of exit handlers, and the flags an
+ * exit handler sets to report an error or a failure.
+ * See r[native.header.classic-handlers].
+ */
 #define RXEXIT_DROPPABLE 0x00
 #define RXEXIT_OK 0
 #define RXEXIT_ERROR 0x01
@@ -106,6 +139,10 @@
 #define RXEXIT_NOEMEM 1002
 #define RXEXIT_BADTYPE 1003
 #define RXEXIT_NOTINIT 1004
+/**
+ * The kinds and return codes of external function registration.
+ * See r[native.header.classic-functions].
+ */
 #define RXFUNC_OK 0
 #define RXFUNC_DYNALINK 1
 #define RXFUNC_CALLENTRY 2
@@ -117,6 +154,10 @@
 #define RXFUNC_BADTYPE 70
 #define RXFUNC_NOEMEM 1002
 #define RXFUNC_NOTINIT 1004
+/**
+ * The search positions and return codes of the macrospace calls.
+ * See r[native.header.classic-macros].
+ */
 #define RXMACRO_OK 0
 #define RXMACRO_NO_STORAGE 1
 #define RXMACRO_SEARCH_BEFORE 1
@@ -129,6 +170,10 @@
 #define RXMACRO_SOURCE_NOT_FOUND 7
 #define RXMACRO_INVALID_POSITION 8
 #define RXMACRO_NOT_INIT 1004
+/**
+ * The flags and return codes of the queue calls.
+ * See r[native.header.classic-queues].
+ */
 #define RXQUEUE_FIFO 0
 #define RXQUEUE_NOWAIT 0
 #define RXQUEUE_OK 0
@@ -147,12 +192,23 @@
 #define RXQUEUE_MEMFAIL 1002
 #define RXQUEUE_NOEMEM 1002
 #define RXQUEUE_NOTINIT 1004
+/**
+ * The return codes of a call that uses the API service.
+ * See r[native.header.classic-service].
+ */
 #define RXAPI_OK 0
 #define RXAPI_MEMFAIL 1002
 #define RXAPI_NORXAPI 1004
+/**
+ * The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`.
+ */
 #define RXARI_OK 0
 #define RXARI_NOT_FOUND 1
 #define RXARI_PROCESSING_ERROR 2
+/**
+ * The size in bytes of the result buffer the interface provides.
+ * See r[native.header.classic-start].
+ */
 #define RXAUTOBUFLEN 256
 /* END GENERATED constants */
 

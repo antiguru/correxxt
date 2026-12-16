@@ -108,3 +108,34 @@ fn every_declared_export_is_documented() {
         .collect();
     assert!(missing.is_empty(), "these have no description: {missing:?}");
 }
+
+/// Each documented group of constants has its documentation right before the
+/// `#define` of its first constant in a header (#1131).
+#[test]
+fn every_constant_group_doc_is_written() {
+    use correxxt_api::header::CONSTANT_DOCS;
+    let mut text = String::new();
+    let mut dirs = vec![include_dir()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "h") {
+                text.push_str(&std::fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+    let missing: Vec<&str> = CONSTANT_DOCS
+        .iter()
+        .filter(|(name, docs)| {
+            let last = docs.last().map_or("", |line| line.trim());
+            !text.contains(&format!(" * {last}\n */\n#define {name} "))
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "these groups have no documentation before them: {missing:?}"
+    );
+}
