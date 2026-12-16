@@ -621,19 +621,26 @@ fn accept_resume(interp: &mut Interp, kept: ObjRef) -> Answered {
     let shared = server(interp, receiver);
     let closed = shared.borrow().sockets.is_empty();
     if let Some(mark) = accepting.queued.take() {
-        if closed {
-            return Err(shared.borrow().closed_failure());
-        }
         let handed = mark.ended();
-        if !handed {
-            shared.borrow_mut().accepts.forget(&mark);
-            if ended.halted {
-                return Ok(Some(ObjRef::NIL));
+        // A halt ends the wait at the call, a close that came with it as well
+        // (`r[oosockets.index.timeouts.halt]`).
+        if ended.halted {
+            if !closed {
+                let mut server = shared.borrow_mut();
+                if handed {
+                    server.accepts.leave();
+                } else {
+                    server.accepts.forget(&mark);
+                }
             }
             return Ok(Some(ObjRef::NIL));
         }
-        if ended.halted {
-            shared.borrow_mut().accepts.leave();
+        if closed {
+            return Err(shared.borrow().closed_failure());
+        }
+        if !handed {
+            // The time ran out before the call's turn came.
+            shared.borrow_mut().accepts.forget(&mark);
             return Ok(Some(ObjRef::NIL));
         }
         return accept_step(interp, kept, &shared, accepting);
