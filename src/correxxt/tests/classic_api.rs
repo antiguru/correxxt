@@ -606,6 +606,75 @@ fn a_classic_function_answers_while_another_activity_runs() {
     assert_eq!(stdout, "first 0\nreplied 0\n");
 }
 
+/// A classic function's lookup that an `RxFuncDrop` overtakes is not kept: once the drop has
+/// returned, a call does not reach the dropped function. With the daemon stopped, main's first
+/// call of `ZZDROPPED`, registered from C so that nothing has looked it up yet, waits on its macro
+/// search while a started activity, inside an `INTERPRET` that main's call waits to leave, lets
+/// the daemon answer and stops it again. Main's lookup of the registration then waits on the
+/// stopped daemon while the activity runs `RxFuncDrop`, whose request reaches the daemon after
+/// the lookup's. The lookup finds the registration, the drop removes it, and neither the first
+/// call nor a call after the drop runs the function.
+// spec: native.threads.blocking
+#[test]
+fn a_lookup_overtaken_by_a_drop_is_not_kept() {
+    let work = scratch().join("lookup-overtaken-by-drop");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).expect("a work directory");
+    // A short service directory: the daemon must take it for the program to stop it.
+    let api = std::env::temp_dir().join(format!("correxxt-overtaken-{}", std::process::id()));
+    std::fs::write(
+        work.join("program.rex"),
+        r#".local~phase = 0
+say 'registered' .reg~new~register('ZZDROPPED', 'orxclassic1', 'MyTestExtFunc')
+d = .dropper~new~start('run')
+'kill -STOP $(cat "$REXX_API_DIR"/rxapi.*.lock)'
+.local~phase = 1
+call try 'first'
+say 'dropped' d~result
+call try 'second'
+exit
+try:
+  signal on syntax name caught
+  say arg(1) ZZDROPPED()
+  return
+caught:
+  say arg(1) condition('o')~code
+  return
+::class reg
+::method register external "LIBRARY orxclassic TestRegisterFunctionDll"
+::class dropper
+::method run
+  do until .phase = 1
+  end
+  interpret "'kill -CONT $(cat ""$REXX_API_DIR""/rxapi.*.lock)'; call time 'R';",
+    "do until time('E') > 0.5; end;",
+    "'kill -STOP $(cat ""$REXX_API_DIR""/rxapi.*.lock)'"
+  call time 'R'
+  do until time('E') > 0.3
+  end
+  '(sleep 1; kill -CONT $(cat "$REXX_API_DIR"/rxapi.*.lock)) >/dev/null 2>&1 &'
+  return rxfuncdrop('ZZDROPPED')
+"#,
+    )
+    .expect("the program is written");
+    let output = rexx(&["program.rex"], &work, &api, library_path(true))
+        .output()
+        .expect("rexx runs");
+    stop_service(&api);
+    let _ = std::fs::remove_dir_all(&api);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "registered 0\nfirst 43.1\ndropped 0\nsecond 43.1\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// Runs `program` as `program.rex` in a fresh directory `name` holding `files`, with the
 /// compiled test libraries, against a private service it stops after. Its stdout.
 fn run_program(name: &str, program: &str, files: &[(&str, &str)]) -> String {

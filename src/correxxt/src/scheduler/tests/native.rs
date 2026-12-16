@@ -545,6 +545,49 @@ fn a_native_call_only_another_activity_can_end_is_refused_after_its_bound() {
     );
 }
 
+/// Main waits in a C `SockRecv` (`rxsockc`, the build's `librxsock.so`) under
+/// `INTERPRET`, which pins it, so the call runs with the baton vacated rather
+/// than leaving its driver. The bytes come from a started activity, which only
+/// a thread that runs the other activities during the call lets send them; a
+/// run where nothing does blocks until the harness's own timeout.
+// spec: native.threads.blocking
+#[test]
+fn a_pinned_external_call_runs_the_other_activities_while_it_waits() {
+    let routines = [
+        "SockSocket",
+        "SockSetSockOpt",
+        "SockBind",
+        "SockListen",
+        "SockAccept",
+        "SockConnect",
+        "SockSend",
+        "SockClose",
+    ]
+    .map(|name| format!("::routine {name} public external \"LIBRARY rxsockc {name}\"\n"))
+    .concat();
+    let port = 22_000 + 2 * (std::process::id() % 5_000);
+    let source = format!(
+        "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+         addr.family = 'AF_INET'; addr.port = {port}; addr.addr = '127.0.0.1'\n\
+         call SockSetSockOpt s, 'SOL_SOCKET', 'SO_REUSEADDR', 1\n\
+         call SockBind s, 'addr.'; call SockListen s, 1\n\
+         t = .peer~new~start('SERVE', s)\n\
+         c = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+         call SockConnect c, 'addr.'\n\
+         interpret 'n = SockRecv(c, \"data\", 4)'\n\
+         say 'read' data 'peer' t~result\n\
+         call SockClose c; call SockClose s\n\
+         ::class peer\n::method serve\n  use arg s\n  a = SockAccept(s)\n  \
+         call SockSend a, 'sent'\n  call SockClose a\n  return 'served'\n{routines}"
+    );
+    let began = std::time::Instant::now();
+    let run = counted(&source, false, bounded());
+    let took = began.elapsed();
+    assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
+    assert_eq!(run.stdout(), "read sent peer served\n");
+    assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+}
+
 /// The same server and client over this crate's Rust `rxsock`: its accept
 /// parks its activity rather than blocking the baton, so in the simulation
 /// mode too main connects and the run ends normally

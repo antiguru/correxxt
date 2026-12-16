@@ -99,6 +99,24 @@ struct State {
     /// Whether no thread is spawned beyond the bound.
     #[cfg(test)]
     fixed: bool,
+    /// How many of the next reservations fail as a thread that cannot be
+    /// spawned does ([`Pool::refuse`]).
+    #[cfg(test)]
+    refusals: usize,
+    /// The counts of the thread that made the pool ([`COUNTS`]), which each
+    /// spawn adds to whichever thread reserves it, the timer thread's late
+    /// claims ([`crate::island::serve_late`]) among them.
+    #[cfg(test)]
+    counts: Arc<Counts>,
+}
+
+/// How many pool threads the pools a thread made have spawned, and how many
+/// of those beyond their pool's bound.
+#[cfg(test)]
+#[derive(Default)]
+struct Counts {
+    spawned: std::sync::atomic::AtomicU64,
+    beyond: std::sync::atomic::AtomicU64,
 }
 
 /// A pool thread, idle or reserved for one job.
@@ -136,6 +154,10 @@ impl Pool {
                     mode: Mode::Normal,
                     #[cfg(test)]
                     fixed: false,
+                    #[cfg(test)]
+                    refusals: 0,
+                    #[cfg(test)]
+                    counts: COUNTS.with(Arc::clone),
                 }),
             }),
             stack,
@@ -200,6 +222,13 @@ impl Pool {
         );
     }
 
+    /// Has the next `reservations` reservations fail as where the system
+    /// refuses a thread, whether or not one is idle.
+    #[cfg(test)]
+    pub(crate) fn refuse(&self, reservations: usize) {
+        lock(&self.shared.state).refusals = reservations;
+    }
+
     fn reserve_for(&self, native: bool) -> Result<Option<Worker>, crate::Failure> {
         let mut state = lock(&self.shared.state);
         if state.bound == 0
@@ -207,6 +236,11 @@ impl Pool {
             || (state.mode == Mode::SimNative && !native)
         {
             return Ok(None);
+        }
+        #[cfg(test)]
+        if state.refusals > 0 {
+            state.refusals -= 1;
+            return Err(spawn_failed());
         }
         if let Some(worker) = state.idle.pop() {
             return Ok(Some(worker));
@@ -232,10 +266,12 @@ impl Pool {
             .map_err(|_| spawn_failed())?;
         let thread = spawned.thread().id();
         #[cfg(test)]
-        SPAWNED.with(|spawned| spawned.set(spawned.get() + 1));
-        #[cfg(test)]
-        if state.threads.len() >= state.bound {
-            BEYOND.with(|beyond| beyond.set(beyond.get() + 1));
+        {
+            use std::sync::atomic::Ordering::Relaxed;
+            state.counts.spawned.fetch_add(1, Relaxed);
+            if state.threads.len() >= state.bound {
+                state.counts.beyond.fetch_add(1, Relaxed);
+            }
         }
         state.threads.push((thread, spawned));
         Ok(Some(Worker { thread, mailbox }))
@@ -283,20 +319,14 @@ impl Worker {
 
 #[cfg(test)]
 thread_local! {
-    /// How many pool threads this thread has spawned.
-    static SPAWNED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// What the pools this thread made have spawned, from whichever thread.
+    static COUNTS: Arc<Counts> = Arc::default();
 }
 
-/// [`SPAWNED`]'s count.
+/// How many pool threads the pools this thread made have spawned.
 #[cfg(test)]
 pub(crate) fn threads_spawned() -> u64 {
-    SPAWNED.with(std::cell::Cell::get)
-}
-
-#[cfg(test)]
-thread_local! {
-    /// How many threads this thread has spawned beyond its pool's bound.
-    static BEYOND: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    COUNTS.with(|counts| counts.spawned.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 #[cfg(test)]
@@ -313,10 +343,10 @@ pub(crate) fn last_pool_held() -> Option<bool> {
     LAST_POOL.with_borrow(|last| last.as_ref().map(|pool| pool.strong_count() > 0))
 }
 
-/// [`BEYOND`]'s count.
+/// How many of [`threads_spawned`]'s threads were spawned beyond their pool's bound.
 #[cfg(test)]
 pub(crate) fn threads_beyond_bound() -> u64 {
-    BEYOND.with(std::cell::Cell::get)
+    COUNTS.with(|counts| counts.beyond.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// A pool thread: runs each job it is sent, then waits idle for the next,
