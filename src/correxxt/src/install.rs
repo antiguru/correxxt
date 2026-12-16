@@ -2540,11 +2540,15 @@ impl Interp {
             // routine is the function that resolves, kept for it whatever
             // RXFUNCDROP later removes.
             let entry = spec.entry.as_deref().unwrap_or(&routine.name);
-            let made = crate::builtin::registrations::register_function(
-                &routine.name,
-                &spec.library,
-                entry,
-            );
+            // Asked through `Interp::api_request`: an installation already
+            // gives up the baton where it loads a library.
+            let made = self.api_request(&[], || {
+                crate::builtin::registrations::register_function(
+                    &routine.name,
+                    &spec.library,
+                    entry,
+                )
+            });
             let upper = routine.name.to_ascii_uppercase();
             // Only a library without a package entry exports classic functions:
             // a packaged library's exports are its typed stubs, and an entry
@@ -2554,21 +2558,22 @@ impl Interp {
                 LibraryLoad::Raised(failure) => {
                     // No registration is left behind on this path either.
                     if made {
-                        crate::builtin::registrations::drop_function(&upper);
+                        self.api_request(&[], || {
+                            crate::builtin::registrations::drop_function(&upper);
+                        });
                     }
                     return Err(refuse(failure, true));
                 }
                 LibraryLoad::Loaded(_) | LibraryLoad::Version => false,
             };
-            if classic_library
-                && self.resolve_classic_function(&upper)
-                && let Some(classic) = self.classic_functions.get(&upper).copied()
-            {
+            if classic_library && let Some(classic) = self.resolve_classic_function(&upper) {
                 self.routines_changed();
                 return Ok((Vec::new(), None, Some(classic)));
             }
             if made {
-                crate::builtin::registrations::drop_function(&upper);
+                self.api_request(&[], || {
+                    crate::builtin::registrations::drop_function(&upper);
+                });
             }
             let raised = Raised::external_routine_not_found(entry);
             return Err(refuse(raised.into(), true));

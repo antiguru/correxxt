@@ -9,6 +9,8 @@
 # env: REXX_LIB_DIR  put on LD_LIBRARY_PATH (default: the oracle's build/lib)
 #      ORACLE_ROOT   the oracle's build directory (default third_party/oracle)
 #      PROGRAMS      the programs to run (default: callgrind.sh's PROGRAMS)
+#      REXX          the rexx that runs tools/walltable.rex (default: the checkout's
+#                    target/release/rexx)
 #
 # OUTDIR/stage/rexx points to each binary before its run so it can find its
 # companion libraries. Bash's `time` times the interpreter process.
@@ -33,6 +35,9 @@ if [ $# -lt 1 ]; then
 fi
 oracle_root=${ORACLE_ROOT:-$(dirname "$0")/../../third_party/oracle}
 lib=${REXX_LIB_DIR:-$oracle_root/lib}
+rexx=${REXX:-$here/../../target/release/rexx}
+# Run it once here, before the timed runs, rather than find it broken at the table.
+[ -x "$rexx" ] && "$rexx" -e 'exit 0' || { echo "no working rexx at $rexx to run tools/walltable.rex: cargo build --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx, or set REXX" >&2; exit 2; }
 [ -n "$out" ] || out=$(mktemp -d)
 mkdir -p "$out/stage"
 out=$(cd "$out" && pwd)
@@ -93,24 +98,7 @@ for p in $PROGRAMS; do
     done
 done
 fi
-python3 - "$out/wall.tsv" "${names[@]}" oracle <<'EOF' | tee "$out/table.txt"
-import statistics
-import sys
-rows = {}
-for line in open(sys.argv[1]):
-    a, p, r, t = line.rstrip("\n").split("\t")
-    # bash's `time` carries a rounded-up digit as the next character: "1.:00" is 2.000.
-    whole, frac = t.split(".")
-    secs = int(whole) + sum((ord(c) - 48) / 10 ** (i + 1) for i, c in enumerate(frac))
-    rows.setdefault(p, {}).setdefault(a, []).append(secs)
-arms = sys.argv[2:]
-print("\t".join(["program"] + [f"{a} median" for a in arms] + [f"{a} d%" for a in arms[1:]]))
-for p, d in rows.items():
-    mid = {a: statistics.median(d[a]) for a in arms if a in d}
-    base = mid[arms[0]]
-    cells = [p] + [f"{mid[a]:.3f}" if a in mid else "-" for a in arms]
-    cells += [f"{100 * (mid[a] - base) / base:+.2f}" if a in mid else "-" for a in arms[1:]]
-    print("\t".join(cells))
-EOF
+"$rexx" "$here/tools/walltable.rex" "$out/wall.tsv" "${names[@]}" oracle | tee "$out/table.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || status=1
 echo "# outputs in $out" >&2
 exit $status

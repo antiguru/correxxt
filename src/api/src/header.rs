@@ -275,6 +275,16 @@ pub const CONTEXTS: &[(&str, &[CField])] = &[
     ),
 ];
 
+/// The documentation of each context struct, in the order of [`CONTEXTS`].
+const CONTEXT_DOCS: &[&[&str]] = &[
+    RexxInstance_::C_LAYOUT.docs,
+    RexxThreadContext_::C_LAYOUT.docs,
+    RexxMethodContext_::C_LAYOUT.docs,
+    RexxCallContext_::C_LAYOUT.docs,
+    RexxExitContext_::C_LAYOUT.docs,
+    RexxIORedirectorContext_::C_LAYOUT.docs,
+];
+
 /// The interface tables, by name, in `oorexxapi.h`: each the `functions` of
 /// the context of the same place in [`CONTEXTS`].
 pub const TABLES: &[(&str, &[(&str, CMember)])] = &[
@@ -285,6 +295,96 @@ pub const TABLES: &[(&str, &[(&str, CMember)])] = &[
     ("ExitContextInterface", ExitContextInterface::C_DECLS),
     ("IORedirectorInterface", IORedirectorInterface::C_DECLS),
 ];
+
+/// The documentation of each table of [`TABLES`], in the same order: the
+/// table's own and each member's, in the order of its members.
+pub const TABLE_DOCS: &[(&[&str], &[&[&str]])] = &[
+    (
+        RexxInstanceInterface::C_DOCS,
+        RexxInstanceInterface::MEMBER_DOCS,
+    ),
+    (
+        RexxThreadInterface::C_DOCS,
+        RexxThreadInterface::MEMBER_DOCS,
+    ),
+    (
+        MethodContextInterface::C_DOCS,
+        MethodContextInterface::MEMBER_DOCS,
+    ),
+    (
+        CallContextInterface::C_DOCS,
+        CallContextInterface::MEMBER_DOCS,
+    ),
+    (
+        ExitContextInterface::C_DOCS,
+        ExitContextInterface::MEMBER_DOCS,
+    ),
+    (
+        IORedirectorInterface::C_DOCS,
+        IORedirectorInterface::MEMBER_DOCS,
+    ),
+];
+
+/// The documentation of the instance fields the thread context reads
+/// ([`THREAD_INSTANCE_FIELDS`]), by the field's C name.
+const INSTANCE_FIELD_DOCS: &[(&str, &[&str])] = &[(
+    "applicationData",
+    &[
+        " The pointer the `APPLICATION_DATA` option of `RexxCreateInterpreter`",
+        " gave the instance, or null where it gave none.",
+    ],
+)];
+
+/// The documentation of member `member` of the table of context `context`.
+///
+/// # Panics
+/// If `context` is not one of [`CONTEXTS`] or its table has no member
+/// `member`.
+fn member_docs(context: &str, member: &str) -> &'static [&'static str] {
+    let at = CONTEXTS
+        .iter()
+        .position(|(tag, _)| *tag == context)
+        .unwrap_or_else(|| panic!("{context} is not a context struct"));
+    let place = TABLES[at]
+        .1
+        .iter()
+        .position(|(name, _)| *name == member)
+        .unwrap_or_else(|| panic!("{member} is not a member of {context}'s table"));
+    TABLE_DOCS[at].1[place]
+}
+
+/// The documentation of C++ method `method` of context `context`: that of
+/// the member or field it reaches.
+///
+/// # Panics
+/// If a forwarded method has no thread context method of its name and
+/// parameters, or an instance field has no documentation of its own.
+#[must_use]
+pub fn method_docs(context: &str, method: &Method) -> &'static [&'static str] {
+    match method.body {
+        Body::Table(member) | Body::Value(member) => member_docs(context, member),
+        Body::Instance(member) => member_docs("RexxInstance_", member),
+        Body::Thread => {
+            let forwarded = thread_methods()
+                .into_iter()
+                .find(|own| own.name == method.name && own.parameters == method.parameters)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{} forwards to no thread context method",
+                        method.signature()
+                    )
+                });
+            method_docs("RexxThreadContext_", &forwarded)
+        }
+        Body::InstanceField(field) => {
+            INSTANCE_FIELD_DOCS
+                .iter()
+                .find(|(name, _)| *name == field)
+                .unwrap_or_else(|| panic!("the instance field {field} has no documentation"))
+                .1
+        }
+    }
+}
 
 /// The generated text of one section of one file.
 pub struct Section {
@@ -325,7 +425,11 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section("rexx.h", "pointers", typedefs(C_POINTER_TYPEDEFS)),
         section("rexx.h", "handlers", handler_typedefs(C_HANDLERS)),
         section("rexx.h", "constants", constants(CLASSIC_LIMITS)),
-        section("rexx.h", "exports", exports(Declared::In("rexx.h"))),
+        section(
+            "rexx.h",
+            "exports",
+            exports(Declared::In("rexx.h"), legacy_queue_time()),
+        ),
         section("rexxapidefs.h", "constants", constants(CLASSIC_CONSTANTS)),
         section("oorexxapi.h", "contexts", context_typedefs()),
         section("oorexxapi.h", "handlers", handler_typedefs(API_HANDLERS)),
@@ -337,7 +441,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section(
             "oorexxapi.h",
             "exports",
-            exports(Declared::In("oorexxapi.h")),
+            exports(Declared::In("oorexxapi.h"), legacy_queue_time()),
         ),
         section("oorexxerrors.h", "errors", error_codes(errors)),
     ];
@@ -356,7 +460,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         out.push(section(
             &format!("{dir}/rexxplatformapis.h"),
             "platform-exports",
-            exports(Declared::Platform).replace(legacy_queue_time(), platform.queue_time),
+            exports(Declared::Platform, platform.queue_time),
         ));
     }
     out
@@ -460,6 +564,15 @@ fn declarator(ty: &str, name: &str) -> String {
 fn typedefs(list: &[(&str, &str)]) -> String {
     let mut out = String::new();
     for (name, tokens) in list {
+        match tokens
+            .strip_prefix("*mut ")
+            .or_else(|| tokens.strip_prefix("*const "))
+        {
+            Some(pointee) if !DECL_DOCS.iter().any(|(key, _)| key == name) => {
+                c_doc(&mut out, &[&format!(" A pointer to a `{pointee}`.")]);
+            }
+            _ => decl_doc(&mut out, name, ""),
+        }
         writeln!(out, "typedef {};", declarator(&c_type(tokens), name)).unwrap();
     }
     out
@@ -493,18 +606,537 @@ fn handler_typedefs(list: &[(&str, CMember)]) -> String {
     let mut out = String::new();
     for (name, declaration) in list {
         let (returns, parameters) = signature(declaration);
+        decl_doc(&mut out, name, "");
         writeln!(out, "typedef {returns} REXXENTRY {name}({parameters});").unwrap();
     }
     out
 }
 
-/// A `#define` of each constant of `list`.
-fn constants(list: &[CConstant]) -> String {
+/// The documentation the header writes before a group of constants, by the
+/// name of the group's first constant.
+pub const CONSTANT_DOCS: &[(&str, &[&str])] = &[
+    (
+        "RXCOMMAND",
+        &[
+            " How `RexxStart` runs the program it is given: as a command, a subroutine, a",
+            " function, a method or a script. See r[native.header.classic-start].",
+        ],
+    ),
+    (
+        "RXENDLST",
+        &[
+            " The exit codes of a `RXSYSEXIT` list or a `RexxContextExit` list, each of",
+            " which ends at an entry of `RXENDLST`. `RXNOOFEXITS` is one more than the",
+            " highest exit code.",
+        ],
+    ),
+    (
+        "RXFNCCAL",
+        &[
+            " The subfunction codes an exit handler receives with its exit code, which say",
+            " what the interpreter asks of it.",
+        ],
+    ),
+    (
+        "RXEXIT_HANDLED",
+        &[
+            " What an exit handler answers: it handled the request, it leaves the request",
+            " to the interpreter, or it reports an error in handling it.",
+            " See r[native.header.classic-handlers].",
+        ],
+    ),
+    (
+        "RXSHV_OK",
+        &[
+            " The function codes a `SHVBLOCK` gives `RexxVariablePool` in `shvcode`, and the",
+            " bits the pool sets in each block's `shvret`. The pool answers every block's",
+            " `shvret` OR'ed together, or `RXSHV_NOAVL` where the calling thread runs no",
+            " external function, subcommand handler or exit. Some function codes and return",
+            " codes share a value.",
+        ],
+    ),
+    (
+        "RXSUBCOM_DROPPABLE",
+        &[
+            " The flags and return codes of the subcommand registration, drop and query",
+            " calls, and `RXSUBCOM_ISREG`, which a query writes to its flag word.",
+            " `RXSUBCOM_ERROR` and `RXSUBCOM_FAILURE` are the bits a subcommand handler sets",
+            " in its flags to report an error or a failure. See",
+            " r[native.header.classic-handlers].",
+        ],
+    ),
+    (
+        "RXEXIT_DROPPABLE",
+        &[
+            " The flags and return codes of the exit registration, drop and query calls, and",
+            " `RXEXIT_ISREG`, which a query writes to its flag word. Nothing reads",
+            " `RXEXIT_ERROR` or `RXEXIT_FAILURE`: an `RXCMD` exit reports an error or a",
+            " failure through `rxfcerr` and `rxfcfail`. See r[native.header.exit-flags].",
+        ],
+    ),
+    (
+        "RXFUNC_OK",
+        &[
+            " The kinds and return codes of the external function registration, drop and",
+            " query calls. See r[native.header.classic-functions].",
+        ],
+    ),
+    (
+        "RXMACRO_OK",
+        &[
+            " The search positions and return codes of the macrospace calls.",
+            " See r[native.header.classic-macros].",
+        ],
+    ),
+    (
+        "RXQUEUE_FIFO",
+        &[
+            " The flags and return codes of the queue calls.",
+            " See r[native.header.classic-queues].",
+        ],
+    ),
+    (
+        "RXAPI_OK",
+        &[
+            " The return codes of a call that uses the API service.",
+            " See r[native.header.classic-service].",
+        ],
+    ),
+    (
+        "RXARI_OK",
+        &[
+            " The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`, which",
+            " answer `RXARI_OK` or `RXARI_NOT_FOUND`; none of them answers",
+            " `RXARI_PROCESSING_ERROR`.",
+        ],
+    ),
+    (
+        "RXAUTOBUFLEN",
+        &[
+            " The size in bytes of the result buffer handed to an external function and to a",
+            " subcommand handler, and of the `retc` buffer of the function and command",
+            " exits. See r[native.header.classic-start].",
+        ],
+    ),
+    (
+        "MAX_QUEUE_NAME_LENGTH",
+        &[" The longest queue name, in bytes. See r[native.header.classic-queues]."],
+    ),
+    (
+        "RX_CB_OK",
+        &[" The return codes of `RexxCallBack`, which never answers `RX_CB_TOOMANYP`."],
+    ),
+    (
+        "INSTANCE_INTERFACE_VERSION_4_0_0",
+        &[
+            " The versions of each interface table. The name with no suffix, such as",
+            " `INSTANCE_INTERFACE_VERSION`, is the version of the table this interpreter",
+            " provides; a suffixed name is the version the table had in the interpreter",
+            " version the suffix names. See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_INTERPRETER_4_0_0",
+        &[
+            " Interpreter versions, in the form `InterpreterVersion` answers: `0x00xxyyzz`",
+            " for version xx.yy.zz, each part a byte. `REXX_CURRENT_INTERPRETER_VERSION` is",
+            " this interpreter's. See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_LANGUAGE_6_03",
+        &[
+            " Language levels, in the form `LanguageLevel` answers: `0x0000xxyy` for level",
+            " xx.yy, each part a byte. `REXX_CURRENT_LANGUAGE_LEVEL` is this interpreter's.",
+            " See r[native.header.versions].",
+        ],
+    ),
+    (
+        "REXX_OPTIONAL_ARGUMENT",
+        &[
+            " The value codes that name the type of a declaration's parameter or result, and",
+            " the type of a `ValueDescriptor`'s value in its `type`.",
+            " `REXX_OPTIONAL_ARGUMENT` is the bit that marks a parameter optional, and each",
+            " `REXX_VALUE_OPTIONAL_<name>` is the code `REXX_VALUE_<name>` with that bit",
+            " set. The five names with `__` before the type, such as `REXX_VALUE___int32_t`,",
+            " are second names of the codes without it, such as `REXX_VALUE_int32_t`. See",
+            " r[native.header.value-codes].",
+        ],
+    ),
+    (
+        "INITIAL_ADDRESS_ENVIRONMENT",
+        &[" The option names of the option list `RexxCreateInterpreter` takes."],
+    ),
+    (
+        "DIRECT_COMMAND_ENVIRONMENT",
+        &[
+            " The kinds of command handler `AddCommandEnvironment` and",
+            " `StackCommandEnvironment` take: one that only gets the command, or one that",
+            " can also read and write the command's redirected input and output.",
+        ],
+    ),
+    (
+        "REXX_ARGUMENT_TERMINATOR",
+        &[
+            " The constants of a package's entry tables and of an argument descriptor.",
+            " See r[native.header.entry-constants].",
+        ],
+    ),
+];
+
+/// The documentation the header writes before a declaration that no Rust doc
+/// comment describes, by the declared name; an exit flag's by the name of its
+/// word, a point and its own name.
+pub const DECL_DOCS: &[(&str, &[&str])] = &[
+    (
+        "wholenumber_t",
+        &[" A signed integer as wide as a pointer. See r[native.header.scalars]."],
+    ),
+    (
+        "stringsize_t",
+        &[" An unsigned size or count, as wide as `size_t`. See r[native.header.scalars]."],
+    ),
+    (
+        "logical_t",
+        &[
+            " A truth value as wide as `size_t`: 0 is false and anything else is true.",
+            " See r[native.header.scalars].",
+        ],
+    ),
+    (
+        "CSTRING",
+        &[" A pointer to a NUL-terminated string that is only read. See r[native.header.scalars]."],
+    ),
+    (
+        "POINTER",
+        &[" An untyped pointer. See r[native.header.scalars]."],
+    ),
+    (
+        "RexxReturnCode",
+        &[
+            " The return code of a classic interface function, and of `RexxCreateInterpreter`.",
+            " See r[native.header.scalars].",
+        ],
+    ),
+    (
+        "RexxObjectPtr",
+        &[" A reference to any Rexx object. See r[native.header.handles]."],
+    ),
+    (
+        "RexxStringObject",
+        &[" A reference to a String. See r[native.header.handles]."],
+    ),
+    (
+        "RexxBufferStringObject",
+        &[
+            " A reference to a String made by `NewBufferString`, whose bytes may be written",
+            " until it is finished. See r[native.header.handles].",
+        ],
+    ),
+    (
+        "RexxArrayObject",
+        &[" A reference to an Array. See r[native.header.handles]."],
+    ),
+    (
+        "RexxBufferObject",
+        &[" A reference to a Buffer, a block of bytes. See r[native.header.handles]."],
+    ),
+    (
+        "RexxPointerObject",
+        &[" A reference to a Pointer, which wraps an address. See r[native.header.handles]."],
+    ),
+    (
+        "RexxMethodObject",
+        &[" A reference to a Method. See r[native.header.handles]."],
+    ),
+    (
+        "RexxRoutineObject",
+        &[" A reference to a Routine. See r[native.header.handles]."],
+    ),
+    (
+        "RexxPackageObject",
+        &[" A reference to a Package. See r[native.header.handles]."],
+    ),
+    (
+        "RexxClassObject",
+        &[" A reference to a Class. See r[native.header.handles]."],
+    ),
+    (
+        "RexxDirectoryObject",
+        &[" A reference to a Directory. See r[native.header.handles]."],
+    ),
+    (
+        "RexxStringTableObject",
+        &[" A reference to a StringTable. See r[native.header.handles]."],
+    ),
+    (
+        "RexxSupplierObject",
+        &[" A reference to a Supplier. See r[native.header.handles]."],
+    ),
+    (
+        "RexxStemObject",
+        &[" A reference to a Stem. See r[native.header.handles]."],
+    ),
+    (
+        "RexxMutableBufferObject",
+        &[" A reference to a MutableBuffer. See r[native.header.handles]."],
+    ),
+    (
+        "RexxVariableReferenceObject",
+        &[" A reference to a VariableReference. See r[native.header.handles]."],
+    ),
+    (
+        "RexxSubcomHandler",
+        &[
+            " A classic subcommand handler: it takes the command, the flags word it sets to",
+            " report an error or a failure, and the `RXSTRING` for its return code string,",
+            " and answers a return code. See r[native.header.classic-handlers].",
+        ],
+    ),
+    (
+        "RexxRoutineHandler",
+        &[
+            " A classic external function: it takes the name it was called by, the number",
+            " of its arguments, the arguments, the name of the current queue and the",
+            " `RXSTRING` for its result, and answers 0 where it accepts the call.",
+            " See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RexxFunctionHandler",
+        &[
+            " The other name of `RexxRoutineHandler`, a classic external function.",
+            " See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RexxExitHandler",
+        &[
+            " A classic exit handler: it takes the exit's function code, its subfunction",
+            " code and its parameter block, and answers `RXEXIT_HANDLED`,",
+            " `RXEXIT_NOT_HANDLED` or `RXEXIT_RAISE_ERROR`.",
+            " See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RexxContextExitHandler",
+        &[
+            " An exit handler that takes the exit context before the function code, the",
+            " subfunction code and the parameter block, and answers as a",
+            " `RexxExitHandler` does. See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RexxContextCommandHandler",
+        &[
+            " A command handler: it takes the exit context, the name of the environment",
+            " and the command, and answers the command's result object.",
+            " See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RexxRedirectingCommandHandler",
+        &[
+            " A command handler of type `REDIRECTING_COMMAND_ENVIRONMENT`: it takes the",
+            " exit context, the name of the environment, the command and the redirector",
+            " context, and answers the command's result object.",
+            " See r[native.header.handler-types].",
+        ],
+    ),
+    (
+        "RXFNC_FLAGS",
+        &[" The flags of an external function exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXOFNC_FLAGS",
+        &[" The flags of an object function exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXEXF_FLAGS",
+        &[" The flags of a scripting function exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXCMD_FLAGS",
+        &[" The flags of a command exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXMSQ_FLAGS",
+        &[" The flags of a queue push exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXHLT_FLAGS",
+        &[" The flags of a halt test exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "RXTRC_FLAGS",
+        &[" The flags of a trace test exit's block. See r[native.header.exit-flags]."],
+    ),
+    (
+        "rxfferr",
+        &[" Set where the function was found but refused the call."],
+    ),
+    ("rxffnfnd", &[" Set where the function was not found."]),
+    (
+        "rxffsub",
+        &[" Set where the call is a CALL instruction, which needs no result."],
+    ),
+    (
+        "rxfcfail",
+        &[" Set where the command failed, which raises FAILURE."],
+    ),
+    (
+        "rxfcerr",
+        &[" Set where the command ended in error, which raises ERROR."],
+    ),
+    (
+        "rxfmlifo",
+        &[" Set where the line goes on the queue last in, first out."],
+    ),
+    ("rxfhhalt", &[" Set where a halt is to be raised."]),
+    ("rxftrace", &[" Set where interactive tracing is to be on."]),
+    (
+        "OSELF",
+        &[
+            " The type of a method's special parameter that is its receiver.",
+            " See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "CSELF",
+        &[
+            " The type of a method's special parameter that is the address its receiver's",
+            " variable `CSELF` holds. See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "BUFFER",
+        &[
+            " Another name of `POINTER`. No value code exists for it, so no declaration takes",
+            " a parameter of this type. See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "ARGLIST",
+        &[
+            " The type of a special parameter that is the Array of the call's arguments.",
+            " See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "SCOPE",
+        &[
+            " The type of a method's special parameter that is its scope.",
+            " See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "SUPER",
+        &[
+            " The type of a method's special parameter that is the class its scope",
+            " inherits from. See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "NAME",
+        &[
+            " The type of a special parameter that is the name the routine or method was",
+            " called by. See r[native.header.special-types].",
+        ],
+    ),
+    (
+        "REXXPFN",
+        &[
+            " The type of an entry point that the classic registration functions take.",
+            " See r[native.header.platform].",
+        ],
+    ),
+    (
+        "process_id_t",
+        &[
+            " The identifier of a process, as `RexxSetHalt`, `RexxSetTrace` and",
+            " `RexxResetTrace` take it. See r[native.header.platform].",
+        ],
+    ),
+    (
+        "thread_id_t",
+        &[
+            " The identifier of a thread, as `RexxSetHalt`, `RexxSetTrace` and",
+            " `RexxResetTrace` take it. See r[native.header.platform].",
+        ],
+    ),
+    ("ssize_t", &[" A signed size, as wide as `size_t`."]),
+    (
+        "REXXENTRY",
+        &[
+            " The calling convention of every function the interpreter calls or exports.",
+            " See r[native.header.platform].",
+        ],
+    ),
+    (
+        "REXXEXPORT",
+        &[
+            " Marks a function that a library exports by name.",
+            " See r[native.header.platform].",
+        ],
+    ),
+];
+
+/// The documentation [`DECL_DOCS`] has for `name`, written before its
+/// declaration, indented by `indent`; nothing where it has none, which the
+/// headers test names.
+fn decl_doc(out: &mut String, name: &str, indent: &str) {
+    if let Some((_, docs)) = DECL_DOCS.iter().find(|(key, _)| *key == name) {
+        c_doc_at(out, docs, indent);
+    }
+}
+
+/// The documentation of the group of constants that `name` begins, if it
+/// begins one, written before it.
+fn group_doc(name: &str) -> Option<&'static [&'static str]> {
+    CONSTANT_DOCS
+        .iter()
+        .find(|(first, _)| *first == name)
+        .map(|(_, docs)| *docs)
+}
+
+/// The `#define` lines of `items`, each a name and its line, in Doxygen member
+/// groups: an item that `doc` documents opens a group, which its documentation
+/// heads and the next such item or the end closes, so that the members after
+/// the first take the group's documentation.
+fn grouped<'a>(
+    items: impl IntoIterator<Item = (&'a str, String)>,
+    doc: impl Fn(&str) -> Option<&'static [&'static str]>,
+) -> String {
     let mut out = String::new();
-    for constant in list {
-        writeln!(out, "#define {} {}", constant.name, constant.text()).unwrap();
+    let mut open = false;
+    for (name, line) in items {
+        if let Some(docs) = doc(name) {
+            if open {
+                out.push_str("/** @} */\n");
+            }
+            out.push_str("/** @{ */\n");
+            c_doc(&mut out, docs);
+            open = true;
+        }
+        writeln!(out, "{line}").unwrap();
+    }
+    if open {
+        out.push_str("/** @} */\n");
     }
     out
+}
+
+/// A `#define` of each constant of `list`, each group after its documentation.
+fn constants(list: &[CConstant]) -> String {
+    grouped(
+        list.iter().map(|constant| {
+            (
+                &*constant.name,
+                format!("#define {} {}", constant.name, constant.text()),
+            )
+        }),
+        group_doc,
+    )
 }
 
 /// The constants of `oorexxapi.h`: the versions, the value codes, the option
@@ -514,9 +1146,12 @@ fn api_constants() -> String {
     out.push('\n');
     out.push_str(&constants(&value_codes()));
     out.push('\n');
-    for (name, text) in OPTION_NAMES {
-        writeln!(out, "#define {name} \"{text}\"").unwrap();
-    }
+    out.push_str(&grouped(
+        OPTION_NAMES
+            .iter()
+            .map(|(name, text)| (*name, format!("#define {name} \"{text}\""))),
+        group_doc,
+    ));
     out.push_str(&constants(ENVIRONMENT_KINDS));
     out.push('\n');
     out.push_str(&constants(ENTRY_CONSTANTS));
@@ -527,7 +1162,15 @@ fn api_constants() -> String {
 /// the C type of the argument an entry receives for it, then the typedef of
 /// each special argument's name.
 fn argument_types() -> String {
-    let mut out = String::new();
+    let mut out = String::from("/** @{ */\n");
+    c_doc(
+        &mut out,
+        &[
+            " `ARGUMENT_TYPE_<name>` is the C type of a parameter or result declared with",
+            " the value code `REXX_VALUE_<name>`, and `ARGUMENT_TYPE_OPTIONAL_<name>` the",
+            " same type for the optional form. See r[native.header.value-codes].",
+        ],
+    );
     for (name, tokens) in ARGUMENT_TYPES {
         writeln!(out, "#define ARGUMENT_TYPE_{name} {}", c_type(tokens)).unwrap();
     }
@@ -542,8 +1185,9 @@ fn argument_types() -> String {
         )
         .unwrap();
     }
-    out.push('\n');
+    out.push_str("/** @} */\n\n");
     for (name, tokens) in ARGUMENT_TYPEDEFS {
+        decl_doc(&mut out, name, "");
         writeln!(out, "typedef {};", declarator(&c_type(tokens), name)).unwrap();
     }
     out
@@ -571,14 +1215,17 @@ pub fn prototype(export: &Export) -> String {
     .replace("RexxLegacyQueueTime", legacy_queue_time())
 }
 
-/// The exports declared where `declared` says: each prototype, then the
-/// typedef of a pointer to each and the upper-case alias of each, where they
-/// have one.
-fn exports(declared: Declared) -> String {
+/// The exports declared where `declared` says: each prototype after its
+/// documentation, then the typedef of a pointer to each and the upper-case
+/// alias of each, where they have one. A queue time in a prototype or a
+/// typedef is `queue_time`; the documentation is left as written.
+fn exports(declared: Declared, queue_time: &str) -> String {
     let mine: Vec<&Export> = EXPORTS.iter().filter(|e| e.declared == declared).collect();
     let mut out = String::new();
     for export in &mine {
-        writeln!(out, "{}", prototype(export)).unwrap();
+        c_doc(&mut out, export.docs);
+        let line = prototype(export).replace(legacy_queue_time(), queue_time);
+        writeln!(out, "{line}").unwrap();
     }
     if matches!(declared, Declared::In("rexx.h") | Declared::Platform) {
         out.push('\n');
@@ -588,7 +1235,15 @@ fn exports(declared: Declared) -> String {
                 continue;
             }
             let (returns, parameters) = signature(&declaration);
-            let parameters = parameters.replace("RexxLegacyQueueTime", legacy_queue_time());
+            let parameters = parameters.replace("RexxLegacyQueueTime", queue_time);
+            let exported = mine
+                .iter()
+                .find(|export| export.pointer == Some(name))
+                .map_or(name, |export| export.name);
+            c_doc(
+                &mut out,
+                &[&format!(" A pointer to a function of `{exported}`'s type.")],
+            );
             writeln!(
                 out,
                 "typedef {};",
@@ -604,6 +1259,7 @@ fn exports(declared: Declared) -> String {
     if !aliases.is_empty() {
         out.push('\n');
         for (alias, name) in aliases {
+            c_doc(&mut out, &[&format!(" The other name of `{name}`.")]);
             writeln!(out, "#define {alias} {name}").unwrap();
         }
     }
@@ -612,7 +1268,14 @@ fn exports(declared: Declared) -> String {
 
 /// `Rexx_<symbol>` for every row of `errors` that has a code.
 fn error_codes(errors: &[ErrorRow<'_>]) -> String {
-    let mut out = String::new();
+    let mut out = String::from("/** @{ */\n");
+    c_doc(
+        &mut out,
+        &[
+            " Each is a number the `RaiseException` members take; one whose minor number",
+            " is 0 stands for the major error. See r[native.header.error-codes].",
+        ],
+    );
     for row in errors.iter().filter(|row| has_error_code(row.major)) {
         writeln!(
             out,
@@ -622,6 +1285,7 @@ fn error_codes(errors: &[ErrorRow<'_>]) -> String {
         )
         .unwrap();
     }
+    out.push_str("/** @} */\n");
     out
 }
 
@@ -638,8 +1302,18 @@ fn handles() -> String {
     out.push_str("}\n");
     for (at, (handle, base)) in HANDLES.iter().enumerate() {
         match base {
-            None => writeln!(out, "struct _{handle} {{}};").unwrap(),
+            None => {
+                c_doc(&mut out, &[&format!(" The object a `{handle}` refers to.")]);
+                writeln!(out, "struct _{handle} {{}};").unwrap();
+            }
             Some(base) => {
+                c_doc(
+                    &mut out,
+                    &[
+                        &format!(" The object a `{handle}` refers to."),
+                        &format!(" A `{handle}` converts to `{base}`."),
+                    ],
+                );
                 assert!(
                     HANDLES[..at].iter().any(|(earlier, _)| earlier == base),
                     "{handle} derives from {base}, which is not declared before it"
@@ -649,11 +1323,13 @@ fn handles() -> String {
         }
     }
     for (handle, _) in HANDLES {
+        decl_doc(&mut out, handle, "");
         writeln!(out, "typedef _{handle} *{handle};").unwrap();
     }
     out.push_str("extern \"C\" {\n");
     out.push_str("#else\n");
     for (handle, _) in HANDLES {
+        decl_doc(&mut out, handle, "");
         writeln!(out, "typedef struct _{handle} *{handle};").unwrap();
     }
     out.push_str("#endif\n");
@@ -663,6 +1339,18 @@ fn handles() -> String {
 /// The body lines of a struct or union with `fields`, indented by `indent`.
 fn fields(out: &mut String, fields: &[CField], retype: &[(&str, &str)], indent: &str) {
     for field in fields {
+        if let Some(code) = field.name.strip_prefix("value_")
+            && field.docs.is_empty()
+        {
+            let code = format!(" `REXX_VALUE_{code}`.");
+            c_doc_at(
+                out,
+                &[" The value of a descriptor whose `type` is", &code],
+                indent,
+            );
+        } else if !field.docs.is_empty() {
+            c_doc_at(out, field.docs, indent);
+        }
         match field.ty {
             CSpelling::Rust("ValueUnion") => {
                 writeln!(out, "{indent}union {{").unwrap();
@@ -712,12 +1400,25 @@ fn operators(out: &mut String, conversions: &[(&str, &str)], assignments: &[(&st
             ty,
             "operator {ty} reads {member}, which is not of that type"
         );
+        c_doc_at(
+            out,
+            &[&format!(" The value in `{member}`, whatever `type` holds.")],
+            "    ",
+        );
         writeln!(out, "    operator {ty}() {{ return value.{member}; }}").unwrap();
     }
     for (tokens, name) in assignments {
         let Some((code, _)) = rows().find(|(_, row)| row == name) else {
             panic!("the conversion table has no code {name}");
         };
+        c_doc_at(
+            out,
+            &[
+                &format!(" Stores the value in `value_{name}` and sets `type` to"),
+                &format!(" `REXX_VALUE_{name}`."),
+            ],
+            "    ",
+        );
         writeln!(
             out,
             "    void operator=({} v) {{ type = {code}; value.value_{name} = v; }}",
@@ -730,7 +1431,20 @@ fn operators(out: &mut String, conversions: &[(&str, &str)], assignments: &[(&st
 
 /// Writes the Rust description as a Doxygen block before the definition.
 fn c_doc(out: &mut String, lines: &[&str]) {
-    out.push_str("/**\n");
+    c_doc_at(out, lines, "");
+}
+
+/// [`c_doc`], each line of the block after `indent`.
+///
+/// # Panics
+/// If `lines` is empty: every declaration the header documents has a
+/// description.
+fn c_doc_at(out: &mut String, lines: &[&str], indent: &str) {
+    assert!(
+        !lines.is_empty(),
+        "a documented declaration has no description"
+    );
+    writeln!(out, "{indent}/**").unwrap();
     for line in lines {
         assert!(
             !line.contains("*/"),
@@ -738,12 +1452,12 @@ fn c_doc(out: &mut String, lines: &[&str]) {
         );
         let line = line.strip_prefix(' ').unwrap_or(line).trim_end();
         if line.is_empty() {
-            out.push_str(" *\n");
+            writeln!(out, "{indent} *").unwrap();
         } else {
-            writeln!(out, " * {line}").unwrap();
+            writeln!(out, "{indent} * {line}").unwrap();
         }
     }
-    out.push_str(" */\n");
+    writeln!(out, "{indent} */").unwrap();
 }
 
 /// Every struct of `list`: the typedefs of the tagged ones first, then each
@@ -752,6 +1466,12 @@ fn structs(list: &[Struct]) -> String {
     let mut out = String::new();
     for s in list {
         if let Tag::Named(tag) = s.tag {
+            c_doc(
+                &mut out,
+                &[&format!(
+                    " The struct `{tag}` by its type name; see its definition."
+                )],
+            );
             writeln!(out, "typedef struct {tag} {};", s.name).unwrap();
         }
     }
@@ -781,8 +1501,10 @@ fn classic_structs() -> String {
     let mut out = structs(CLASSIC_STRUCTS);
     out.push('\n');
     for (name, members) in EXIT_FLAG_BITS {
+        decl_doc(&mut out, name, "");
         writeln!(out, "typedef struct _{name} {{").unwrap();
         for (at, (member, bit)) in members.iter().enumerate() {
+            decl_doc(&mut out, member, "    ");
             assert_eq!(
                 usize::try_from(*bit).ok(),
                 Some(at),
@@ -805,25 +1527,39 @@ fn context_typedefs() -> String {
     out.push_str("#ifdef __cplusplus\n");
     for (tag, _) in CONTEXTS {
         writeln!(out, "struct {tag};").unwrap();
+        c_doc(
+            &mut out,
+            &[&format!(" The context `struct {tag}` by its type name.")],
+        );
         writeln!(out, "typedef {tag} {};", c_type(tag)).unwrap();
     }
     out.push_str("#else\n");
     for (tag, _) in CONTEXTS {
+        c_doc(
+            &mut out,
+            &[&format!(
+                " In C, a pointer to the constant context `struct {tag}`."
+            )],
+        );
         writeln!(out, "typedef const struct {tag} *{};", c_type(tag)).unwrap();
     }
     out.push_str("#endif\n");
     out
 }
 
-/// The interface tables: one function pointer per function member, in order.
+/// The interface tables: one function pointer per function member, in order,
+/// each documented as its Rust member is.
 fn tables() -> String {
     let mut out = String::new();
     for (at, (name, members)) in TABLES.iter().enumerate() {
         if at > 0 {
             out.push('\n');
         }
+        let (docs, member_docs) = TABLE_DOCS[at];
+        c_doc(&mut out, docs);
         out.push_str("typedef struct {\n");
-        for (member, decl) in *members {
+        for ((member, decl), docs) in members.iter().zip(member_docs) {
+            c_doc_at(&mut out, docs, "    ");
             match decl {
                 CMember::Value(tokens) => {
                     writeln!(out, "    {};", declarator(&c_type(tokens), member)).unwrap();
@@ -846,10 +1582,12 @@ fn context_structs() -> String {
         if at > 0 {
             out.push('\n');
         }
+        c_doc(&mut out, CONTEXT_DOCS[at]);
         writeln!(out, "struct {tag} {{").unwrap();
         fields(&mut out, members, &[], "    ");
         out.push_str("#ifdef __cplusplus\n");
         for method in methods(tag) {
+            c_doc_at(&mut out, method_docs(tag, &method), "    ");
             writeln!(out, "    {}", method.definition()).unwrap();
         }
         out.push_str("#endif\n");
@@ -1097,6 +1835,7 @@ fn platform_types(platform: &Platform) -> String {
     }
     out.push('\n');
     for (name, ty) in platform.typedefs {
+        decl_doc(&mut out, name, "");
         writeln!(out, "typedef {};", declarator(ty, name)).unwrap();
     }
     if !platform.structs.is_empty() {
@@ -1109,6 +1848,7 @@ fn platform_types(platform: &Platform) -> String {
 fn platform_defs(platform: &Platform) -> String {
     let mut out = String::new();
     for (name, expansion) in platform.defines {
+        decl_doc(&mut out, name, "");
         if expansion.is_empty() {
             writeln!(out, "#define {name}").unwrap();
         } else {

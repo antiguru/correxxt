@@ -173,14 +173,6 @@ fn session_and_null_names_follow_the_table() {
     assert_eq!(delete(&mut core, Some("SESSION")), QUEUE_BAD_NAME);
     assert!(core.is_empty(), "SESSION opened nothing");
 
-    assert_eq!(exists(&mut core, None), QUEUE_NOT_REGISTERED);
-    assert_eq!(
-        reply(&mut core, client(1), Request::OpenQueue { name: None }),
-        Reply::QueueOpened {
-            status: OK,
-            duplicate: Some(false)
-        }
-    );
     assert_eq!(exists(&mut core, None), OK);
     assert_eq!(
         reply(&mut core, client(1), Request::OpenQueue { name: None }),
@@ -189,8 +181,8 @@ fn session_and_null_names_follow_the_table() {
             duplicate: Some(true)
         }
     );
-    assert_eq!(delete(&mut core, None), OK);
-    assert_eq!(exists(&mut core, None), QUEUE_NOT_REGISTERED);
+    assert_eq!(delete(&mut core, None), QUEUE_BAD_NAME);
+    assert!(core.is_empty(), "NULL opened nothing");
 
     assert_eq!(status(&mut core, client(1), add(None, "a", FIFO)), OK);
     assert_eq!(

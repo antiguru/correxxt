@@ -228,10 +228,29 @@ run() {
 }
 
 # The lines of $1 with the words of each sorted: what output whose columns are reordered keeps.
+# Bytes, in byte order. A line ends at LF, CRLF or CR, and the words of a line are separated by
+# runs of space, tab, VT, FF, CR, the bytes 1C to 1F, 85 and A0.
 words() {
-    python3 -c 'import sys
-for line in open(sys.argv[1], encoding="latin-1"):
-    print(" ".join(sorted(line.split())))' "$1"
+    LC_ALL=C awk '
+        function emit(line,    count, w, i, j, held, out) {
+            gsub(/^[ \t\v\f\r\034\035\036\037\205\240]+/, "", line)
+            gsub(/[ \t\v\f\r\034\035\036\037\205\240]+$/, "", line)
+            count = line == "" ? 0 : split(line, w, /[ \t\v\f\r\034\035\036\037\205\240]+/)
+            for (i = 2; i <= count; i++) {
+                held = w[i]
+                for (j = i - 1; j >= 1 && (w[j] "") > (held ""); j--) w[j + 1] = w[j]
+                w[j + 1] = held
+            }
+            out = ""
+            for (i = 1; i <= count; i++) out = out (i > 1 ? " " : "") w[i]
+            print out
+        }
+        {
+            sub(/\r$/, "")
+            if ($0 == "") { emit(""); next }
+            pieces = split($0, part, "\r")
+            for (p = 1; p <= pieces; p++) emit(part[p])
+        }' "$1"
 }
 
 # The codes of the `Error` lines of standard error, one per line.

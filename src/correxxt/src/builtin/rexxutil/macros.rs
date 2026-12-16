@@ -1,6 +1,8 @@
 //! The macrospace routines, over the API service's macrospace.
 //! A macro's image is this crate's compiled form of its source. Reads ask only a service
-//! already running: with none, the macrospace is empty.
+//! already running: with none, the macrospace is empty. Every request goes through
+//! [`Interp::api_request`], and none holds an object across it: a routine's arguments are
+//! read into bytes first, and its answer is made once the service has answered.
 
 use correxxt_core::ObjRef;
 use correxxt_rxapi::macro_file;
@@ -108,14 +110,14 @@ pub(crate) fn add(
     let Some(image) = translate(&file, &name) else {
         return Ok(code(interp, SOURCE_NOT_FOUND));
     };
-    let status = match rxapi_client::client() {
+    let status = interp.api_request(&[], || match rxapi_client::client() {
         Ok(client) => status_of(client.call(Request::AddMacro {
             name,
             image,
             position,
         })),
         Err(status) => status,
-    };
+    });
     interp.routines_changed();
     Ok(code(interp, status))
 }
@@ -130,7 +132,9 @@ pub(crate) fn reorder(
     let name = required_c_string(interp, args, 1)?;
     let option = required_c_string(interp, args, 2)?;
     let position = order("SysReorderRexxMacro", &option)?;
-    let status = ask_running(Request::ReorderMacro { name, position }, MACRO_NOT_FOUND);
+    let status = interp.api_request(&[], || {
+        ask_running(Request::ReorderMacro { name, position }, MACRO_NOT_FOUND)
+    });
     interp.routines_changed();
     Ok(code(interp, status))
 }
@@ -143,7 +147,9 @@ pub(crate) fn drop_macro(
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 1)?;
     let name = required_c_string(interp, args, 1)?;
-    let status = ask_running(Request::DropMacro { name }, MACRO_NOT_FOUND);
+    let status = interp.api_request(&[], || {
+        ask_running(Request::DropMacro { name }, MACRO_NOT_FOUND)
+    });
     interp.routines_changed();
     Ok(code(interp, status))
 }
@@ -156,7 +162,7 @@ pub(crate) fn query(
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 1)?;
     let name = required_c_string(interp, args, 1)?;
-    let answer: &[u8] = match macro_position(&name) {
+    let answer: &[u8] = match interp.api_request(&[], || macro_position(&name)) {
         Some(BEFORE) => b"B",
         Some(_) => b"A",
         None => b"",
@@ -199,7 +205,7 @@ pub(crate) fn clear(
     args: &[Option<ObjRef>],
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 0)?;
-    let status = ask_running(Request::ClearMacroSpace, OK);
+    let status = interp.api_request(&[], || ask_running(Request::ClearMacroSpace, OK));
     interp.routines_changed();
     Ok(code(interp, status))
 }
@@ -213,10 +219,10 @@ pub(crate) fn save(
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 1)?;
     let file = file_argument(interp, args, 1)?;
-    let reply = match rxapi_client::running_client() {
+    let reply = interp.api_request(&[], || match rxapi_client::running_client() {
         Some(client) => client.call(Request::SaveMacros { names: None }),
         None => Err(MACRO_FILE_ERROR),
-    };
+    });
     let status = match reply {
         Ok(Reply::Macros { status: OK, macros }) => write_file(&file, &macro_file::write(&macros)),
         reply => status_of(reply),
@@ -259,7 +265,7 @@ pub(crate) fn load(
     let (status, macros) = macro_file::read(&bytes);
     let loaded = match macros.is_empty() {
         true => OK,
-        false => load_into(rxapi_client::client(), macros),
+        false => interp.api_request(&[], || load_into(rxapi_client::client(), macros)),
     };
     interp.routines_changed();
     Ok(code(interp, if status == OK { loaded } else { status }))

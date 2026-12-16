@@ -286,11 +286,14 @@ binary, or that it is alone.
 ## Shrinking a failing simulation trace
 
 Use the same interpreter build, working directory and program arguments that recorded the failing
-trace. Start from the repository root under the usual test memory cap.
+trace. Start from the repository root under the usual test memory cap. The shrinker runs each
+replay under `bounded-run`, which it looks for beside `--rexx` (default `target/debug/rexx`), so
+build both:
+`cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --bin bounded-run`.
 
 ```sh
 REXX_SWITCH_MODE=sim:7,uniform:0.3,trace=failed.trace target/debug/rexx example.rex
-python3 scripts/shrink-sim-trace.py failed.trace smaller.trace -- example.rex
+target/debug/rexx scripts/shrink-sim-trace.rex failed.trace smaller.trace -- example.rex
 REXX_SWITCH_MODE=sim:replay=smaller.trace target/debug/rexx example.rex
 ```
 

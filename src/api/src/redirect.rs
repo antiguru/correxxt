@@ -1,7 +1,8 @@
 //! What a redirecting command handler reads and writes through its
 //! `RexxIORedirectorContext`: the command's input, gathered before the call,
-//! and the lines it writes, which reach their targets after it (a recorded
-//! divergence).
+//! and the lines it writes, which reach their targets after it. Whether
+//! ooRexx delivers them during the call instead is not yet checked or
+//! recorded as a divergence.
 
 use std::cell::{Cell, OnceCell, RefCell};
 

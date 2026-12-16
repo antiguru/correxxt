@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 
-/*
+/**
+ * @file
  * The calling conventions of the Rexx programming interface on this platform.
- *
+ */
+
+/*
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from the per-platform table of src/api/src/header.rs:
  * change that, then run the headers_are_current test of correxxt-api with
@@ -13,7 +16,15 @@
 #define CORREXXT_REXXPLATFORMDEFS_H
 
 /* BEGIN GENERATED platform-defs */
+/**
+ * The calling convention of every function the interpreter calls or exports.
+ * See r[native.header.platform].
+ */
 #define REXXENTRY
+/**
+ * Marks a function that a library exports by name.
+ * See r[native.header.platform].
+ */
 #define REXXEXPORT
 /* END GENERATED platform-defs */
 

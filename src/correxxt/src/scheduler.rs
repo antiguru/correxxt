@@ -801,6 +801,7 @@ impl Scheduler for Interp {
         if self.sim.is_some() {
             self.sim_spawned(id.index());
         }
+        self.watch_vacancies_awaiting_others();
         id
     }
 
@@ -2763,6 +2764,7 @@ impl Interp {
         table.idle[id.index()] = Some(idle);
         table.attached += 1;
         self.with_idle_activity(id, Interp::push_attached_frame);
+        self.watch_vacancies_awaiting_others();
         Some(id)
     }
 
@@ -2943,6 +2945,44 @@ impl Interp {
         if self.activity.trace_request.is_some() {
             self.clause_exits = true;
         }
+    }
+
+    /// Whether a thread serves a vacancy of this interpreter's already. A
+    /// call vacated within a served one, through a callback, is not watched
+    /// ([`Interp::vacated`]), so that a callback recursion does not start a
+    /// pool thread a level.
+    pub(crate) fn serves_a_vacancy(&self) -> bool {
+        self.activities
+            .vacancies
+            .iter()
+            .any(|vacancy| vacancy.served)
+    }
+
+    /// Has the timer watch each vacancy of a native call that began while no
+    /// other activity was alive ([`Interp::vacated`]), now that one is: a
+    /// callback of such a call that starts an activity the call then waits
+    /// for does not leave the call stopping it. Costs nothing where no
+    /// vacancy is on the stack.
+    pub(crate) fn watch_vacancies_awaiting_others(&self) {
+        if self.activities.vacancies.is_empty() {
+            return;
+        }
+        let timer = self.timer.handle();
+        for (depth, number) in self.baton.take_awaiting_others() {
+            timer.watch(crate::sync::Arc::clone(&self.baton), depth, number);
+        }
+    }
+
+    /// Whether the running activity delivers another activity's trace line,
+    /// pinned, while an activation of it holds a guard. Such a delivery does
+    /// not give the kernel to another activity
+    /// (`r[conc.locks.trace.deviation.14]`): one that ran meanwhile and traced
+    /// into the same destination would wait for that guard on an activity
+    /// buried below it. So its native calls and its requests of the API
+    /// service do not have the vacated baton handed to a thread that runs the
+    /// others once they have run a slice ([`Interp::vacated`]).
+    pub(crate) fn delivery_keeps_the_kernel(&self) -> bool {
+        self.activity.pin_depth > 0 && self.activity.delivering && self.delivering_holds_a_guard()
     }
 
     /// Whether an activity other than the running one is alive.

@@ -203,11 +203,25 @@ impl Interp {
         name: &std::rc::Rc<[u8]>,
         value: ObjRef,
     ) {
-        let object = Interp::pool_object(&mut self.heap, owner);
-        if !object.watched() && Interp::pools_in(object).set_shared(scope, name, value) {
-            return;
+        if !Interp::set_pool_entry_shared(&mut self.heap, owner, scope, name, value) {
+            self.set_pool_variable(owner, scope, name, value);
         }
-        self.set_pool_variable(owner, scope, name, value);
+    }
+
+    /// [`Interp::set_pool_variable_shared`]'s write in place, over the heap
+    /// alone so that a caller can borrow `name` from another field of the
+    /// interpreter: answers whether it wrote, which it does not where the entry
+    /// is not found by identity or where a `GUARD WHEN` has watched `owner`.
+    #[inline]
+    pub(super) fn set_pool_entry_shared(
+        heap: &mut correxxt_core::Heap,
+        owner: ObjRef,
+        scope: ObjRef,
+        name: &std::rc::Rc<[u8]>,
+        value: ObjRef,
+    ) -> bool {
+        let object = Interp::pool_object(heap, owner);
+        !object.watched() && Interp::pools_in(object).set_shared(scope, name, value)
     }
 
     /// The value an accessor's or `DELEGATE`'s name holds in `scope`'s pool on

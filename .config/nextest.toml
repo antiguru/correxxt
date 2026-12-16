@@ -121,7 +121,7 @@ retries = 1
 # the filter, because a filterset takes no comments. The set comes from the measured run of the
 # archive with and without each tree (D0 of #388), not from reading test bodies. An entry added
 # only to turn the standalone run green needs a tier and a reason in this list; the build job
-# checks that every name below still exists (`scripts/check_standalone_filter.py`).
+# checks that every name below still exists (`scripts/check_standalone_filter.rex`).
 #
 # A test that needs `third_party/` fails loudly when it is absent. The filter keeps it out of this
 # profile; no test skips itself for lack of a tree. Tests gated by an environment variable
@@ -135,7 +135,7 @@ retries = 1
 # every binary: oracle: runs the oracle (the arity identity test compiled into about 40 binaries)
 # correxxt-capi::exports, correxxt-capi-rxapi::exports: oracle: compare the exported names with the oracle's librexx.so.4 and librexxapi.so.4 (fail loudly without them)
 # correxxt: source: reads the builtin function sources of the submodule (interpreter/expression) (1 test)
-# correxxt: oracle: loads extension libraries through build/lib (48 tests)
+# correxxt: oracle: loads extension libraries through build/lib (49 tests)
 # correxxt-api::context: oracle: loads oracle-built extension libraries through build/lib (10 tests)
 # correxxt-api::abi_dump: source: compiles a dump program against the api/ headers of the submodule (2 tests)
 # correxxt-api::layout: source: reads the api/ header of the submodule (5 tests)
@@ -186,6 +186,7 @@ not (
   | (binary_id(=correxxt::classic_api) & test(=the_rxsubcom_group_runs_its_library_tests))
   | (binary_id(=correxxt::classic_api) & test(=a_failing_classic_function_raises_40_1))
   | (binary_id(=correxxt::classic_api) & test(=a_classic_function_answers_while_another_activity_runs))
+  | (binary_id(=correxxt::classic_api) & test(=a_lookup_overtaken_by_a_drop_is_not_kept))
   | (binary_id(=correxxt::classic_api) & test(=a_group_signal_halts_both_interpreters_waiting_on_commands))
   | (binary_id(=correxxt::classic_api) & test(=a_group_signal_before_the_outer_command_halts_both_interpreters))
   | (binary_id(=correxxt::classic_api) & test(=a_macrospace_change_through_the_c_api_reaches_a_resolved_call_site))
@@ -247,6 +248,7 @@ not (
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_native_call_in_the_simulation_mode_spawns_no_pool_thread))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_native_call_only_another_activity_can_end_is_refused_after_its_bound))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_native_call_where_another_activity_lives_leaves_its_driver))
+  | (binary_id(=correxxt) & test(=scheduler::tests::native::a_pinned_external_call_runs_the_other_activities_while_it_waits))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_pinned_wait_is_satisfied_by_an_activity_returning_from_a_native_call))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_program_with_no_external_library_never_vacates_the_baton))
   | (binary_id(=correxxt) & test(=scheduler::tests::native::a_vacated_call_asks_its_baton_only_while_vacated))

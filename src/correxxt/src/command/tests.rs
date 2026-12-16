@@ -113,8 +113,8 @@ fn unquote_drops_quotes_and_escapes_one_byte() {
 #[test]
 fn an_externally_reaped_child_answers_minus_echild_as_an_error() {
     use rustix::process::{Pid, WaitOptions, waitpid};
-    let running = std::process::Command::new("python3")
-        .args(["-c", "raise SystemExit(5)"])
+    let running = std::process::Command::new("sh")
+        .args(["-c", "exit 5"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -137,8 +137,8 @@ fn an_externally_reaped_child_answers_minus_echild_as_an_error() {
 
 #[test]
 fn an_owned_child_keeps_its_status_and_error_mapping() {
-    let running = std::process::Command::new("python3")
-        .args(["-c", "raise SystemExit(5)"])
+    let running = std::process::Command::new("sh")
+        .args(["-c", "exit 5"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -235,8 +235,18 @@ fn a_reader_panic_preserves_the_other_reader_and_child_status() {
 #[test]
 fn a_real_reader_eof_preserves_the_other_pipes_large_output() {
     for first in [1, 2] {
-        let running = std::process::Command::new("python3")
-            .args(["-c", "import os,sys; first=int(sys.argv[1]); os.write(first,b'first'); os.close(first); other=3-first; data=b'x'*200000; stream=os.fdopen(other,'wb'); stream.write(data); stream.close()", &first.to_string()])
+        // The child writes `first` to descriptor `first`, closes it, and then
+        // writes 200,000 `x` to the other descriptor.
+        let other = 3 - first;
+        let running = std::process::Command::new("sh")
+            .args([
+                "-c",
+                "printf first >&\"$1\"; eval \"exec $1>&-\"; \
+                 head -c 200000 /dev/zero | tr '\\000' x >&\"$2\"",
+                "sh",
+                &first.to_string(),
+                &other.to_string(),
+            ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

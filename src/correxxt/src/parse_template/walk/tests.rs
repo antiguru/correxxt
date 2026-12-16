@@ -161,3 +161,32 @@ fn a_var_source_its_own_target_overwrites_stays_rooted() {
         String::from_utf8_lossy(&outcome.stdout)
     );
 }
+
+/// **The argument check judges a number as the walk takes it**, without
+/// rendering it: around each length a tagged integer's rendering can have,
+/// and on both sides of zero, `plain_parse_value` agrees with
+/// `plain_parse_source`.
+#[test]
+fn the_argument_check_agrees_with_the_walks_own_source() {
+    let interp = crate::Interp::new();
+    let mut numbers = vec![
+        0i64,
+        correxxt_core::SMALL_INT_MAX,
+        correxxt_core::SMALL_INT_MIN,
+    ];
+    let mut power = 1i64;
+    for _ in 0..18 {
+        for number in [power - 1, power, power + 1] {
+            numbers.extend([number, -number]);
+        }
+        power *= 10;
+    }
+    for number in numbers {
+        let value = correxxt_core::ObjRef::small_int(number).expect("in range");
+        assert_eq!(
+            interp.plain_parse_value(value),
+            interp.plain_parse_source(value).is_some(),
+            "{number}"
+        );
+    }
+}

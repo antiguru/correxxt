@@ -205,6 +205,272 @@ fn a_killed_daemon_gives_a_clean_error() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// While a call's resolution waits for the service to say whether the name is a macro, the
+/// other activities run: with the daemon stopped for two seconds, a started activity stamps the
+/// time during the wait. The activity has returned from its first `SysSleep` before the daemon
+/// stops, since that call's own resolution asks the service too.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_call_waits_for_the_service() {
+    let service = Service::new();
+    let output = service.run(
+        "numeric digits 20\n\
+         'true'\n\
+         .local~go = .true; .local~stamps = .array~new\n\
+         t = .beater~new~start('beat')\n\
+         do until .stamps~items > 1\n\
+         end\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         t0 = time('F')\n\
+         call tryExternal\n\
+         t1 = time('F')\n\
+         .local~go = .false\n\
+         t~result\n\
+         inside = 0\n\
+         do s over .stamps\n\
+           if s > t0 + 500000, s < t1 - 500000 then inside = inside + 1\n\
+         end\n\
+         say 'stalled' (t1 - t0 >= 1500000) 'ran' (inside > 0)\n\
+         exit\n\
+         tryExternal:\n\
+           signal on syntax name notFound\n\
+           call NoSuchRoutineAskedOfTheService\n\
+         notFound:\n\
+           return\n\
+         ::class beater\n\
+         ::method beat\n\
+           do while .go\n\
+             .stamps~append(time('F'))\n\
+             call SysSleep 0.05\n\
+           end\n",
+    );
+    assert_eq!(stdout(&output), "stalled 1 ran 1\n", "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0));
+}
+
+/// A function call whose resolution waits for the service, while another activity adds a
+/// routine of that name to the program's package, finds the added routine on its next call:
+/// the call site does not keep the answer it got before the routine was added. With the daemon
+/// stopped for two seconds, main's `StaleProbe()` waits on its macro search and then resolves to
+/// the external file `staleprobe.rex`; meanwhile a started activity adds `STALEPROBE` through
+/// `Package~addRoutine`, which a package routine's place in the search puts ahead of the file.
+// spec: native.threads.blocking
+#[test]
+fn a_call_resolved_while_a_routine_is_added_finds_it_next_time() {
+    let service = Service::new();
+    let output = service.run(
+        "'true'\n\
+         call lineout 'staleprobe.rex', \"return 'file'\"\n\
+         call lineout 'staleprobe.rex'\n\
+         .local~added = .routine~new('added', \"return 'added'\")\n\
+         .local~stalling = 0\n\
+         t = .adder~new~start('add', .context~package)\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         .local~stalling = 1\n\
+         do i = 1 to 2\n\
+           say StaleProbe()\n\
+         end\n\
+         say t~result\n\
+         ::class adder\n\
+         ::method add\n\
+           use arg package\n\
+           do until .stalling = 1\n\
+           end\n\
+           call time 'R'\n\
+           do until time('E') > 0.5\n\
+           end\n\
+           package~addRoutine('STALEPROBE', .added)\n\
+           return 'added it'\n",
+    );
+    assert_eq!(
+        stdout(&output),
+        "file\nadded\nadded it\n",
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+/// Runs `request` twice, the second time with the daemon stopped for two seconds, while a
+/// started activity stamps the time, after `setup` has run. The first run leaves each call site
+/// its resolution, so the second asks the service only what `request` itself asks, and the
+/// activity has returned from its first `SysSleep`, whose resolution asks the service too,
+/// before the daemon stops. Answers
+/// whether the second run waited for the daemon and whether the activity ran meanwhile.
+fn stall_with_a_beater(setup: &str, request: &str) -> String {
+    let service = Service::new();
+    let output = service.run(&format!(
+        "numeric digits 20\n\
+         'true'\n\
+         {setup}\n\
+         .local~go = .true; .local~stamps = .array~new\n\
+         t = .beater~new~start('beat')\n\
+         do until .stamps~items > 1\n\
+         end\n\
+         do i = 1 to 2\n\
+           if i = 2 then do\n\
+             'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+             '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+             t0 = time('F')\n\
+           end\n\
+           {request}\n\
+         end\n\
+         t1 = time('F')\n\
+         .local~go = .false\n\
+         t~result\n\
+         inside = 0\n\
+         do s over .stamps\n\
+           if s > t0 + 500000, s < t1 - 500000 then inside = inside + 1\n\
+         end\n\
+         say 'stalled' (t1 - t0 >= 1500000) 'ran' (inside > 0)\n\
+         exit\n\
+         ::class beater\n\
+         ::method beat\n\
+           do while .go\n\
+             .stamps~append(time('F'))\n\
+             call SysSleep 0.05\n\
+           end\n",
+    ));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    stdout(&output)
+}
+
+/// Other activities run while a queue operation waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_queue_operation_waits_for_the_service() {
+    let answer = stall_with_a_beater("q = .RexxQueue~new(.RexxQueue~create)", "q~queue('line')");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a registration query waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_registration_query_waits_for_the_service() {
+    let answer = stall_with_a_beater("nop", "call RxFuncQuery 'NoSuchFunctionAskedOfTheService'");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a macrospace routine waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_macrospace_routine_waits_for_the_service() {
+    let answer = stall_with_a_beater("nop", "call SysQueryRexxMacro 'NOSUCHMACRO'");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a macro's call waits for the service to hand over its image.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_macro_call_waits_for_its_image() {
+    let answer = stall_with_a_beater(
+        "call lineout 'macro.rex', 'return 1'; call lineout 'macro.rex'\n\
+         call SysAddRexxMacro 'STALLMACRO', 'macro.rex'",
+        "call StallMacro",
+    );
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// The first example of `conc.halt.uninit.runs` with the service connected, so that each of
+/// main's `SysSleep` calls asks it whether the name is a macro. An activity's `GC('FORCE')` runs an
+/// `UNINIT` that waits for main to set a flag. Main's quick request does not leave it below the
+/// `UNINIT`, which would hold it back until the method ended.
+// spec: conc.halt.uninit.runs, native.threads.blocking
+#[test]
+fn a_quick_service_request_does_not_bury_its_activity_below_an_uninit() {
+    let service = Service::new();
+    let output = service.run(
+        "q = rxqueue('create'); call rxqueue 'delete', q\n\
+         .environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         do 600 until .environment~started > 0\n\
+           call syssleep 0.01\n\
+         end\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+    );
+    assert_eq!(
+        stdout(&output),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n",
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+/// The second example of `instr.trace.delivery.others` with the service connected and stopped
+/// for a moment as two activities start: the first macro search for `SysSleep`, made in a
+/// delivery that holds the destination's guard, blocks for longer than a slice. The delivery gives
+/// no other activity a turn (`conc.locks.trace.deviation.14`), so the other activity's delivery,
+/// which waits for that guard, does not run on top of it.
+// spec: instr.trace.delivery.others, conc.locks.trace.deviation.14, native.threads.blocking
+#[test]
+fn a_guarded_delivery_whose_service_request_blocks_runs_no_other_activity() {
+    let service = Service::new();
+    let output = service.run(
+        "'true'\n\
+         s = .sink~new\n\
+         .traceoutput~destination(s)\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 0.3; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         a = .w~new~start('go', 'A')\n\
+         b = .w~new~start('go', 'B')\n\
+         say a~result b~result\n\
+         .traceoutput~destination(.output)\n\
+         say 'A' s~count('A') 'B' s~count('B')\n\
+         ::class w\n\
+         ::method go\n\
+           use arg n\n\
+           trace r\n\
+           x = n\n\
+           y = n\n\
+           trace off\n\
+           return n\n\
+         ::class sink\n\
+         ::method init\n\
+           expose lines\n\
+           lines = .array~new\n\
+         ::method lineout guarded\n\
+           expose lines\n\
+           call SysSleep 0.01\n\
+           lines~append(arg(1)~traceLine)\n\
+           return 0\n\
+         ::method count unguarded\n\
+           expose lines\n\
+           use arg n\n\
+           c = 0\n\
+           do l over lines\n\
+             if l~pos('\"'n'\"') > 0 then c += 1\n\
+           end\n\
+           return c\n",
+    );
+    assert_eq!(stdout(&output), "A B\nA 2 B 2\n", "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0));
+}
+
 /// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {

@@ -131,6 +131,12 @@ cranelift-native = { version = "=0.137.3", optional = true }
 name = "bounded-run"
 path = "tests/support/bounded_run.rs"
 
+# A test helper that execs a program with an exited, unreaped child
+# (`tests/support/owned_child.rs`).
+[[bin]]
+name = "owned-child"
+path = "tests/support/owned_child.rs"
+
 # The Debian package `cargo deb -p correxxt` builds, run from the repository root.
 #
 # Assets name `target/release/` whatever the real target directory is: cargo-deb
@@ -142,7 +148,7 @@ path = "tests/support/bounded_run.rs"
 # `librexx.so.4` in `NEEDED`, so each SONAME is a link to its library. The
 # library itself keeps the `.so` name because cargo-deb strips and splits debug
 # info only from files whose name ends in `.so`.
-# `bounded-run` is test support and stays out.
+# `bounded-run` and `owned-child` are test support and stay out.
 #
 # The release profile keeps full debug info for profiling. `dbgsym` moves it
 # into a separate `correxxt-dbgsym` package, so the main package ships

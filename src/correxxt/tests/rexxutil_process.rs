@@ -1,7 +1,6 @@
 //! `SysWait` and `SysQueryProcess('PGID')` in a process of their own.
 
 use std::os::unix::process::CommandExt as _;
-use std::path::Path;
 use std::process::Command;
 
 /// The address-space limit in KiB each run is under, which `bounded-run -v` sets.
@@ -163,8 +162,8 @@ fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
 fn waitable_child(mode: &str) -> std::process::Output {
     let (_, dir) = rexx(&format!("sys-wait-owned-{mode}"), "say SysWait()\n");
     let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
-        .args(["-v", MEMORY_LIMIT_KIB, "-k", "2", "15", "python3"])
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rexxutil_process/owned_child.py"))
+        .args(["-v", MEMORY_LIMIT_KIB, "-k", "2", "15"])
+        .arg(env!("CARGO_BIN_EXE_owned-child"))
         .arg(mode)
         .arg(env!("CARGO_BIN_EXE_rexx"))
         .arg(dir.join("p.rex"))
@@ -185,7 +184,7 @@ fn sys_wait_returns_the_raw_status_of_an_owned_child() {
 }
 
 #[test]
-fn dropping_a_waitable_popen_consumes_its_child_before_exec() {
+fn a_child_reaped_before_exec_leaves_sys_wait_none_to_wait_for() {
     let output = waitable_child("dropped");
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"-1\n");
