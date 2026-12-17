@@ -184,7 +184,7 @@ fn outcome(mut asking: Asking) -> Result<Vec<wire::Record>, Failed> {
             Step::Wait { polls, until } => {
                 let _ = rxsock_sys::poll(
                     polls.iter().copied(),
-                    Some(until.saturating_duration_since(now)),
+                    until.map(|until| until.saturating_duration_since(now)),
                     None,
                 );
             }
@@ -250,6 +250,34 @@ fn a_truncated_answer_is_asked_over_tcp() {
     let records = outcome(asking(&[server.address], SECOND, 1, None)).expect("records");
     assert_eq!(addresses(&records), ["192.0.2.1", "192.0.2.2"]);
     assert_eq!(server.asked(), ["udp+edns", "tcp+edns"]);
+}
+
+/// **Over TCP, a message that is not the answer to the question is a bad
+/// answer, and the next server is asked**: the connection carries the one
+/// question, so nothing else is waited for on it.
+#[test]
+fn a_tcp_answer_with_another_id_leaves_for_the_next_server() {
+    let first = Server::new(|question, how| {
+        let mut answer = reply(question, 0, how.starts_with("udp"), &[a_record(9)]);
+        if how.starts_with("tcp") {
+            answer[1] ^= 1;
+        }
+        vec![answer]
+    });
+    let second = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(1)])]);
+    let records =
+        outcome(asking(&[first.address, second.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
+    assert_eq!(first.asked(), ["udp+edns", "tcp+edns"]);
+}
+
+/// **A wait for each server longer than a clock holds is no limit**: the
+/// answer is still taken.
+#[test]
+fn a_wait_past_the_clock_is_no_limit() {
+    let server = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(1)])]);
+    let records = outcome(asking(&[server.address], Duration::MAX, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
 }
 
 /// **A datagram with another id is dropped, and the answer after it is

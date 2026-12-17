@@ -31,10 +31,11 @@ pub(crate) enum Failed {
 /// What [`Asking::step`] comes to.
 #[derive(Debug)]
 pub(crate) enum Step {
-    /// Wait for these, until then at the latest, and step again.
+    /// Wait for these, until then at the latest where there is a then, and
+    /// step again.
     Wait {
         polls: Vec<PollRequest>,
-        until: Instant,
+        until: Option<Instant>,
     },
     Answered(Vec<Record>),
     Failed(Failed),
@@ -61,8 +62,10 @@ struct Exchange {
     server: usize,
     id: u16,
     edns: bool,
-    /// When the server has been waited for long enough.
-    until: Instant,
+    /// When the server has been waited for long enough; `None` where that
+    /// time is past what a clock holds, so that only the lookup's limit ends
+    /// the wait.
+    until: Option<Instant>,
     way: Way,
 }
 
@@ -212,13 +215,14 @@ impl Asking {
             let server = exchange.server;
             match progress(&mut exchange) {
                 Progress::Pending(polls) => {
-                    if now >= exchange.until {
+                    if exchange.until.is_some_and(|until| now >= until) {
                         self.last = Some(Failed::Named(NetError::timed_out()));
                         continue;
                     }
-                    let until = self
-                        .deadline
-                        .map_or(exchange.until, |deadline| deadline.min(exchange.until));
+                    let until = match (self.deadline, exchange.until) {
+                        (Some(deadline), Some(until)) => Some(deadline.min(until)),
+                        (deadline, until) => deadline.or(until),
+                    };
                     self.exchange = Some(exchange);
                     return Step::Wait { polls, until };
                 }
@@ -228,7 +232,11 @@ impl Asking {
                     let over_udp = matches!(exchange.way, Way::Udp(_));
                     match wire::read_reply(&message, exchange.id, &self.labels, self.kind, over_udp)
                     {
-                        Reply::NotOurs => self.exchange = Some(exchange),
+                        Reply::NotOurs if over_udp => self.exchange = Some(exchange),
+                        // A TCP connection carries this question alone: what
+                        // comes back on it that is not its answer is a bad one,
+                        // and nothing else will come.
+                        Reply::NotOurs => self.last = Some(Failed::Named(unreadable())),
                         Reply::Unreadable => self.last = Some(Failed::Named(unreadable())),
                         Reply::Truncated => match self.open_tcp(server, exchange.edns, now) {
                             Ok(tcp) => self.exchange = Some(tcp),
@@ -288,7 +296,7 @@ impl Asking {
             server,
             id,
             edns,
-            until: now + self.wait,
+            until: now.checked_add(self.wait),
             way: Way::Udp(socket),
         })
     }
@@ -312,7 +320,7 @@ impl Asking {
             server,
             id,
             edns,
-            until: now + self.wait,
+            until: now.checked_add(self.wait),
             way: Way::Tcp(socket, Stage::Connecting(framed)),
         })
     }

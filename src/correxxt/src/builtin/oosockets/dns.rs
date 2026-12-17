@@ -145,7 +145,7 @@ fn drive(interp: &mut Interp, class: ObjRef, mut held: Box<Held>) -> Answered {
             interp,
             wait::Wait {
                 polls,
-                deadline: Some(until),
+                deadline: until,
                 mark: EndMark::unregistered(),
                 kept: class,
             },

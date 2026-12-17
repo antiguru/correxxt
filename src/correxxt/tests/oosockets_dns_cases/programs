@@ -248,7 +248,9 @@ out> 48.3 | the name server's answer could not be read (example.test) | BADANSWE
 out> 48.3 | timed out (example.test) | ETIMEDOUT | 0 |  | SOCKET
 out> 1
 
-# a socket's own error is about the server, its address and port
+# a socket's own error is about the server, its address and port: the
+# system reports the closed port to the connected socket (refused, or reset
+# where the system says so)
 program
 u = .UDPSocket~new(0, "127.0.0.1")
 port = u~localPort
@@ -261,7 +263,8 @@ x = .Network~lookup("example.test", "A")
 syntax:
   c = condition("o")
   a = c~additional
-  say c~code "|" (a[1] = "connection refused (127.0.0.1, port" port")" | a[2] == "ETIMEDOUT") "|" a[5]
+  tail = "(127.0.0.1, port" port")"
+  say c~code "|" (right(a[1], length(tail)) == tail) "|" a[5]
 ::requires "oosockets.cls"
 ----
 rc> 0
@@ -293,3 +296,65 @@ out> 93.902 Too many arguments for method; the maximum is 0.
 out> 93.902 Too many arguments for method; the maximum is 0.
 out> 93.902 Too many arguments for method; the maximum is 0.
 out> 93.902 Too many arguments for method; the maximum is 0.
+
+# a halt ends a lookup's wait for a silent server at once, and HALT is raised
+# at the call
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+.Network~nameServers = .array~of("127.0.0.1" u~localPort)
+.Network~nameServerTimeout = 30
+m = .Asker~new~start("ask")
+call SysSleep 0.3
+t = time("e")
+m~halt
+m~wait
+say m~result
+say "at once:" (time("e") - t < 1)
+::class Asker
+::method ask
+  do
+    x = .Network~lookup("example.test", "A")
+  catch halt
+    return "HALT at" sigl
+  end
+  return "answered"
+::requires "oosockets.cls"
+----
+rc> 0
+out> HALT at 14
+out> at once: 1
+
+# a wait for each server longer than a clock holds is no limit: the answer
+# is taken
+program
+s = .Dns~new
+.Network~nameServers = .array~of("127.0.0.1" s~port)
+.Network~nameServerTimeout = "1e400"
+say .Network~nameServerTimeout
+s~start("serve", 0, "C00C0001000100000E100004C0000201"x)
+say .Network~lookup("example.test", "A")[1]~address
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+::method port
+  expose u
+  return u~localPort
+::method serve unguarded
+  expose u
+  use arg code, records
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  count = 0
+  if records \== "" then count = 1
+  reply = q~left(2) || "81"x || (128 + code)~d2c || "0001"x || count~d2c(2) || "00000000"x
+  u~send(reply || q~substr(13, pos - 8) || records, d~address, d~port)
+----
+rc> 0
+out> 1e400
+out> 192.0.2.1
