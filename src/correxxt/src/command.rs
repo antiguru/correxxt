@@ -723,6 +723,42 @@ impl Blocked {
 /// as a signal's code is. DEVIATIONS entry 10.
 const INTERRUPTED: i32 = -4;
 
+/// What kills a simulation-mode command child's process group, which the
+/// child leads, once the child itself has been handed to a thread.
+struct ChildEnd {
+    #[cfg(unix)]
+    group: Option<rustix::process::Pid>,
+    #[cfg(windows)]
+    process: Option<std::os::windows::io::OwnedHandle>,
+}
+
+impl ChildEnd {
+    fn of(running: &std::process::Child) -> Self {
+        Self {
+            #[cfg(unix)]
+            group: i32::try_from(running.id())
+                .ok()
+                .and_then(rustix::process::Pid::from_raw),
+            #[cfg(windows)]
+            process: {
+                use std::os::windows::io::AsHandle as _;
+                running.as_handle().try_clone_to_owned().ok()
+            },
+        }
+    }
+
+    fn kill(&self) {
+        #[cfg(unix)]
+        if let Some(group) = self.group {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
+        #[cfg(windows)]
+        if let Some(process) = &self.process {
+            crate::host::terminate(process);
+        }
+    }
+}
+
 /// A started child, or what a command that started none answers.
 /// A command's worker reservation, returned if child creation or dispatch unwinds.
 pub(crate) struct ReservedWorker(Option<crate::scheduler::Worker>);
@@ -1000,9 +1036,40 @@ impl Interp {
                 running,
                 input,
                 merged,
-            } => self.collect_on_baton(running, input, merged, ends)?,
+            } => match self.sim_halt_ends_command(running) {
+                Ok(halted) => halted,
+                Err(running) => self.collect_on_baton(running, input, merged, ends)?,
+            },
         };
         self.command_ended(io, &spawned, None).map(Commanded::Done)
+    }
+
+    /// A command child of the simulation mode, where the command's wait is
+    /// made on the baton and never parks: a halt request that is owed a wait
+    /// ([`Interp::halt_owes_a_wait`]) ends this one at once, as it ends a
+    /// parked command's ([`Blocks::abandon`]): the command answers
+    /// [`INTERRUPTED`] and nothing it wrote. The child's process group is
+    /// killed, as a wait past `block=` kills it, so nothing it writes later
+    /// lands at a time the simulation does not choose. Answers `running`
+    /// back where no halt ends the wait.
+    fn sim_halt_ends_command(
+        &mut self,
+        mut running: std::process::Child,
+    ) -> Result<Waited, std::process::Child> {
+        if self.sim_block_bound().is_none() || !self.halt_owes_a_wait() {
+            return Err(running);
+        }
+        self.halt_ended_a_wait();
+        ChildEnd::of(&running).kill();
+        std::thread::spawn(move || {
+            crate::signal::block();
+            let _ = running.wait();
+        });
+        Ok(Waited {
+            rc: INTERRUPTED,
+            out: Vec::new(),
+            err: Vec::new(),
+        })
     }
 
     /// [`collect`] on the baton. In the simulation mode no other activity
@@ -1018,13 +1085,7 @@ impl Interp {
         let Some(bound) = self.sim_block_bound() else {
             return Ok(collect(running, input, merged, ends, None));
         };
-        #[cfg(unix)]
-        let pid = running.id();
-        #[cfg(windows)]
-        let process = {
-            use std::os::windows::io::AsHandle as _;
-            running.as_handle().try_clone_to_owned().ok()
-        };
+        let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             crate::signal::block();
@@ -1034,19 +1095,7 @@ impl Interp {
         match receiver.recv_timeout(bound) {
             Ok(waited) => Ok(waited),
             Err(_) => {
-                #[cfg(unix)]
-                let group = i32::try_from(pid)
-                    .ok()
-                    .and_then(rustix::process::Pid::from_raw);
-                #[cfg(unix)]
-                if let Some(group) = group {
-                    let _ =
-                        rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
-                }
-                #[cfg(windows)]
-                if let Some(process) = process {
-                    crate::host::terminate(&process);
-                }
+                end.kill();
                 Err(crate::Loud::sim_blocked_command().into())
             }
         }

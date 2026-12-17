@@ -220,7 +220,9 @@ table, not guessed.
 seam serves every clock read; virtual time starts at a seeded epoch, advances per clause and jumps
 to the next deadline when every activity waits. Each kind of decision (schedule, order, clock,
 collection, children, the hash seed) draws from its own stream, so a knob does not re-roll the
-schedule. By default native calls, commands and stdin reads run on the baton. The opt-in
+schedule. By default native calls, commands and stdin reads run on the baton. A command whose
+call is owed a halt when it starts ends at once with RC `-4`, as a parked command's wait does,
+and its child's process group is killed. The opt-in
 `pool=K` runs native calls that leave their driver on real pool workers. The interpreter
 serves each worker's own recalls and waits for its answer at launch. A separate seed stream
 then delays delivery to the calling activity by 1 to K clause boundaries. When all activities
