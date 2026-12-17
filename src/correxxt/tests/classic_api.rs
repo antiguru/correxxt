@@ -2823,7 +2823,9 @@ fn a_native_call_after_a_handler_meets_its_options_syntax() {
 /// (`r[instr.catch.options]`); a clause that does not match, or none, leaves the option to act.
 /// A `RaiseCondition` ERROR carries no return code, so a clause with a code does not match it;
 /// a `RaiseConditionObject` ERROR's code is its `RC` entry. The expected output follows the rule;
-/// the oracle's differs where a clause with a code does not match: it goes on after the block.
+/// the oracle's differs where a clause with a code does not match: it goes on after the block,
+/// neither caught nor escalated. That is an oracle defect, not followed (owner ruling on #1745,
+/// oracle-defects list entry `native-condition-coded-catch-falls-through`).
 #[test]
 fn catch_takes_a_native_condition_ahead_of_options_syntax() {
     let stdout = run_program(
