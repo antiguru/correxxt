@@ -1,0 +1,96 @@
+# spec: oosockets.tcpsocket.new.attempts oosockets.tcpsocket.new.self oosockets.tcpsocket.new
+# spec: oosockets.tcpsocket.new.error oosockets.unixsocket.new.full
+# Making a connection: the attempts on several addresses, a local address and
+# port, and what refuses.
+
+# a collection's addresses are tried in its order until one connects; the
+# string is the address connected to
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+port = srv~localPort
+t = time("e")
+c = oo:TCPSocket~new(.array~of("192.0.2.1", "127.0.0.1"), port, 5)
+say c~remoteAddress (c~string = "127.0.0.1:"port) (time("e") - t < 2)
+c~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 127.0.0.1 1 1
+
+# a local address and port are where the connection is made from; a local
+# address of the other family leaves no address to try
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+free = oo:TCPServerSocket~new(0, "127.0.0.1")
+lp = free~localPort
+free~close
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort, 5, "127.0.0.1", lp)
+say c~localAddress (c~localPort = lp)
+c~close
+signal on syntax
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort, 5, "::1")
+syntax:
+say condition("o")~code condition("o")~additional[2]
+srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 127.0.0.1 1
+out> 48.3 EAFNOSUPPORT
+
+# a connection from a port to the same address and port is refused, not
+# made to itself
+program
+free = oo:TCPServerSocket~new(0, "127.0.0.1")
+p = free~localPort
+free~close
+signal on syntax
+c = oo:TCPSocket~new("127.0.0.1", p, 5, "127.0.0.1", p)
+say "connected to itself"
+exit
+syntax:
+say condition("o")~code condition("o")~additional[2]
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 48.3 ECONNREFUSED
+
+# a Unix server whose queue is full refuses the next client at once
+program
+p = "/tmp/correxxt-stream-full-" || random(1, 99999) || ".sock"
+srv = oo:UnixServerSocket~new(p, .false, 1)
+made = .array~new
+outcome = "all connected"
+t = time("e")
+do i = 1 to 8
+  do
+    made~append(oo:UnixSocket~new(p, 5))
+  catch e = syntax
+    outcome = e~additional[2] (e~additional[1] = "connection refused (the server's queue is full) ("p")")
+    leave
+  end
+end
+say outcome (time("e") - t < 2)
+do c over made; c~close; end
+srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> ECONNREFUSED 1 1
+
+# a port given as a service name is looked up within the connectTimeout, and
+# the wait for it ends there
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 3000, "ENVIRONMENT"
+t = time("e")
+signal on syntax
+c = oo:TCPSocket~new("127.0.0.1", "http", 1)
+say "connected"
+exit
+syntax:
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", "", "ENVIRONMENT"
+say condition("o")~additional[2] (time("e") - t < 2)
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> ETIMEDOUT 1

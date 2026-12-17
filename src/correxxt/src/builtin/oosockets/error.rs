@@ -210,6 +210,9 @@ fn os_words(errno: i32) -> Option<&'static str> {
         libc::ENETUNREACH => "network is unreachable",
         libc::EACCES | libc::EPERM => "permission denied",
         libc::EPIPE => "broken pipe",
+        libc::EINVAL => "invalid argument",
+        libc::ENOPROTOOPT => "option not supported",
+        libc::EOPNOTSUPP => "operation not supported",
         _ => return None,
     })
 }
@@ -226,6 +229,9 @@ fn os_words(errno: i32) -> Option<&'static str> {
         wsa::WSAEHOSTUNREACH => "no route to host",
         wsa::WSAENETUNREACH => "network is unreachable",
         wsa::WSAEACCES => "permission denied",
+        wsa::WSAEINVAL => "invalid argument",
+        wsa::WSAENOPROTOOPT => "option not supported",
+        wsa::WSAEOPNOTSUPP => "operation not supported",
         _ => return None,
     })
 }

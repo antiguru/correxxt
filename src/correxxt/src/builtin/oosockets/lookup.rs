@@ -61,7 +61,6 @@ pub(crate) enum Question {
     Name(Address),
     /// The port of a service's name, for a stream socket or, with
     /// `datagram`, a datagram one.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
     Service { name: Vec<u8>, datagram: bool },
 }
 

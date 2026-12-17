@@ -356,7 +356,7 @@ Raised	too_many_external_arguments	body+send	src/correxxt/src/error.rs	agrees	ye
 Raised	too_many_internal_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	too_many_method_arguments	body+send	src/correxxt/src/error.rs	agrees	yes	93.902	o~hasMethod('M', 1, 2, 3)
 Raised	too_many_subscripts	send	src/correxxt/src/error.rs	agrees	yes	93.926	.array~new(2,2)~at(1,2,3)
-Raised	transient_positioning	send	src/correxxt/src/error.rs	agrees	yes	93.958	.Stream~new('/dev/null')~open('write') then ~seek('=1')
+Raised	transient_positioning	body+send	src/correxxt/src/error.rs	agrees	yes	93.958	.Stream~new('/dev/null')~open('write') then ~seek('=1')
 Raised	unassigned_variable	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	unbound_method	send	src/correxxt/src/lib.rs	agrees	no	no route: Interp::invocable finds every resolved MethodId in natives, method_bodies, generated_methods, native_externals or library_externals	every documented send with its required arguments and every scope-override send
 Loud	unfilled_slot	send	src/correxxt/src/lib.rs	agrees	no	no route: correxxt-api's no_populated_table_member_refuses compares every member of every populated interface table with its stub and finds none still refusing	say RxCalcSqrt(4) over ::requires 'rxmath' library, which calls GetContextDigits and DoubleToObjectWithPrecision through the populated call-context and thread tables (rxmath.cpp:122, :139): 2, rc 0 on both (the classic_style_routine row's probe)
