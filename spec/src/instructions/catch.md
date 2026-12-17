@@ -692,7 +692,8 @@ NOSTRING or LOSTDIGITS that a command handler raises, and for an ERROR,
 FAILURE, LOSTDIGITS, NOSTRING or NOTREADY that a native routine or method
 raises, ahead of the `::OPTIONS` for that condition. Such a condition has a
 return code for a clause to compare only where it is raised from a condition
-object with an `RC` entry, whose value is the code. A clause whose code does not
+object with an `RC` entry, whose value is the code, compared as a string or
+[as an object](r:instr.catch.code.object). A clause whose code does not
 match leaves the option to act. A FAILURE that no clause or trap takes becomes
 an ERROR as [the fallback rule](r:cond.error.fallback) says, unless
 `::OPTIONS FAILURE SYNTAX` makes a SYNTAX error of it first, and a CATCH ERROR

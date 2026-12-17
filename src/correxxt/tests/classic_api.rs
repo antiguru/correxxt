@@ -2822,7 +2822,9 @@ fn a_native_call_after_a_handler_meets_its_options_syntax() {
 /// that would make a SYNTAX error of it, for each of the five conditions those options name
 /// (`r[instr.catch.options]`); a clause that does not match, or none, leaves the option to act.
 /// A `RaiseCondition` ERROR carries no return code, so a clause with a code does not match it;
-/// a `RaiseConditionObject` ERROR's code is its `RC` entry. The expected output follows the rule;
+/// a `RaiseConditionObject` ERROR's code is its `RC` entry, compared by `==` where it is not a
+/// string, and a condition that `==` raises is raised in place of the ERROR
+/// (`r[instr.catch.code.object]`). The expected output follows the rule;
 /// the oracle's differs where a clause with a code does not match: it goes on after the block,
 /// neither caught nor escalated. That is an oracle defect, not followed (owner ruling on #1745,
 /// oracle-defects list entry `native-condition-coded-catch-falls-through`).
@@ -2859,6 +2861,9 @@ fn catch_takes_a_native_condition_ahead_of_options_syntax() {
          ERROR catch error 7: SYNTAX 98.970\n\
          object catch error 7: caught 7\n\
          object catch error 8: SYNTAX 98.970\n\
+         array catch error code: caught Array\n\
+         array catch error 7: SYNTAX 98.970\n\
+         array catch error by a failing ==: SYNTAX 42.3\n\
          internal call: caught\n"
     );
 }

@@ -98,11 +98,18 @@ impl Surface for Interp {
         }
         let description = description.map(|text| self.unsent_string_value_text(text));
         // The condition carries no return code (`r[instr.catch.code]`).
-        if let Some(escalated) =
-            self.options_escalation(&name, description.as_deref(), result, None)
-        {
-            self.hold_raised(escalated, None, None, None);
-            return;
+        let code = crate::ir::drive::RaisedCode::None;
+        let keep: Vec<ObjRef> = [additional, result].into_iter().flatten().collect();
+        match self.options_escalation(&name, description.as_deref(), result, code, &keep) {
+            Ok(None) => {}
+            Ok(Some(escalated)) => {
+                self.hold_raised(escalated, None, None, None);
+                return;
+            }
+            Err(failure) => {
+                self.hold_native_condition(failure);
+                return;
+            }
         }
         let raised = Raised {
             description,
@@ -945,16 +952,34 @@ impl Surface for Interp {
             }
         } else {
             // The `RC` object goes on to the condition object as it is
-            // (`r[native.calls.condition-object]`), and its text is the code
-            // a CATCH clause compares (`r[instr.catch.code]`).
+            // (`r[native.calls.condition-object]`). An ERROR or FAILURE
+            // carries it as the code a CATCH clause compares: its text where
+            // it is a string, the object itself where it is not
+            // (`r[instr.catch.code]`, `r[instr.catch.code.object]`).
             rc_object = entry(self, b"RC");
             let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
-            if !thrown
-                && let Some(escalated) =
-                    self.options_escalation(&name, description.as_deref(), result, rc.as_deref())
-            {
-                self.hold_raised(escalated, None, None, None);
-                return true;
+            if !thrown {
+                let code = match name.as_slice() {
+                    b"ERROR" | b"FAILURE" => self.return_code(rc_object, rc.as_deref()),
+                    _ => crate::ir::drive::RaisedCode::None,
+                };
+                let keep: Vec<ObjRef> = [rc_object, result, additional, description_object]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                match self.options_escalation(&name, description.as_deref(), result, code, &keep) {
+                    Ok(None) => {}
+                    Ok(Some(escalated)) => {
+                        self.hold_raised(escalated, None, None, None);
+                        return true;
+                    }
+                    // A condition the clause's `==` raises is raised in place
+                    // of this one (`r[instr.catch.code.object]`).
+                    Err(failure) => {
+                        self.hold_native_condition(failure);
+                        return true;
+                    }
+                }
             }
             // The condition object keeps a description that is not a string
             // as the object it is; a thrown condition carries no text for
@@ -1115,17 +1140,20 @@ impl Interp {
     /// the `SYNTAX` error the calling activation's `::OPTIONS` make of the
     /// condition `name` a native call raises, with its description and, for
     /// `ERROR` and `FAILURE`, its result as the return code. A CATCH clause
-    /// that takes the condition, raised with the return code `code`, answers
-    /// it first, and the option does not act (`r[instr.catch.options]`). A
-    /// command handler's condition is left to the command, which asks the
-    /// CATCH clauses itself.
+    /// that takes the condition, raised with the code `code`, answers it
+    /// first, and the option does not act (`r[instr.catch.options]`); a
+    /// condition that a clause's `==` raises while the clauses are asked is
+    /// the error instead (`r[instr.catch.code.object]`). `keep` are the
+    /// values the caller holds while `==` runs. A command handler's
+    /// condition is left to the command, which asks the CATCH clauses itself.
     fn options_escalation(
         &mut self,
         name: &[u8],
         description: Option<&[u8]>,
         result: Option<ObjRef>,
-        code: Option<&[u8]>,
-    ) -> Option<Raised> {
+        code: crate::ir::drive::RaisedCode<'_>,
+        keep: &[ObjRef],
+    ) -> Result<Option<Raised>, Failure> {
         let options = matches!(
             name,
             b"ERROR" | b"FAILURE" | b"LOSTDIGITS" | b"NOSTRING" | b"NOTREADY"
@@ -1134,9 +1162,9 @@ impl Interp {
             || self.native_callerless()
             || self.native_frame().handler
             || !self.condition_raises_syntax(name)
-            || self.caught_by_catch(name, code)
+            || self.caught_by_catch(name, code, keep)?
         {
-            return None;
+            return Ok(None);
         }
         let rc = match result {
             Some(result) if matches!(name, b"ERROR" | b"FAILURE") => {
@@ -1144,11 +1172,11 @@ impl Interp {
             }
             _ => Vec::new(),
         };
-        Some(crate::command::escalated(
+        Ok(Some(crate::command::escalated(
             name,
             description.unwrap_or_default(),
             &rc,
-        ))
+        )))
     }
 
     /// `buffer`'s state, lent to the innermost native call: its storage is
