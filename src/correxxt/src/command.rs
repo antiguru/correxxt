@@ -1044,8 +1044,9 @@ impl Interp {
         self.command_ended(io, &spawned, None).map(Commanded::Done)
     }
 
-    /// A command child of the simulation mode, where the command's wait is
-    /// made on the baton and never parks: a halt request that is owed a wait
+    /// A command child of the simulation mode, issued directly or forwarded
+    /// (`r[class.nativecommandhandler.command]`), whose wait is made on the
+    /// baton and never parks: a halt request that is owed a wait
     /// ([`Interp::halt_owes_a_wait`]) ends this one at once, as it ends a
     /// parked command's ([`Blocks::abandon`]): the command answers
     /// [`INTERRUPTED`] and nothing it wrote. The child's process group is
