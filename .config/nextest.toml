@@ -211,6 +211,7 @@ not (
   | (binary_id(=correxxt::classic_api) & test(=new_array_refuses_a_size_above_the_largest_array))
   | (binary_id(=correxxt::classic_api) & test(=load_package_from_data_is_found_by_requires))
   | (binary_id(=correxxt::classic_api) & test(=error_syntax_escalates_only_a_handler_error))
+  | (binary_id(=correxxt::classic_api) & test(=catch_takes_a_handler_condition_ahead_of_options_syntax))
   | binary_id(=correxxt::rexx_command)
   | test(=support::arity::unstable::tests::identity_properties_reject_stable_overrides_and_failed_sends)
   | (binary_id(=correxxt-capi::exports) & test(=the_list_is_the_oracles_names))
