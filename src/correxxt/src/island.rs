@@ -74,6 +74,13 @@ impl Island {
         Islanded(NonNull::from(interp))
     }
 
+    /// A root pointer that reaches nothing, for a test whose baton no thread
+    /// is lent.
+    #[cfg(test)]
+    pub(crate) fn dangling() -> Island {
+        Islanded(NonNull::dangling())
+    }
+
     /// The interpreter as the API reaches it.
     pub(crate) fn host(self) -> NonNull<dyn correxxt_api::values::Host> {
         self.0
@@ -122,9 +129,13 @@ impl Drop for Lent<'_> {
 /// ([`crate::baton::Baton::vacate`]) and nobody serves that recall, this
 /// thread claims the vacancy and hands it to a pool thread it starts to run
 /// the interpreter until the call returns, which serves the recall. Where
-/// the pool gives none, the vacancy is freed again and this thread waits for
-/// the vacating thread to serve it. `None` where `unless_closed` and the
-/// interpreter is gone first, so nothing will lend the baton ([`Closing`]).
+/// the pool gives none, this thread serves its recall itself in the vacancy,
+/// as a callback takes a free baton ([`Interp::serve_own_recall`]), and frees
+/// the vacancy once its callback gives the baton back: the vacating thread's
+/// call may be waiting for that callback. Only where its recall is not the
+/// next to serve is the vacancy freed at once, for this thread to wait to be
+/// served. `None` where `unless_closed` and the interpreter is gone first, so
+/// nothing will lend the baton ([`Closing`]).
 pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Lent<'_>> {
     let mut claim = true;
     loop {
@@ -139,20 +150,50 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
                 // claim. No other thread holds the baton meanwhile. The borrow
                 // ends before the vacancy is handed on or freed below.
                 let started = unsafe { island.0.as_ref() }.start_vacancy_server();
-                match started {
-                    Some(server) => baton.hand_vacancy(server),
-                    None => {
-                        baton.free_vacancy();
-                        claim = false;
-                    }
+                if let Some(server) = started {
+                    baton.hand_vacancy(server);
+                    continue;
                 }
+                // SAFETY: as above; this thread still holds the vacancy by its
+                // claim, and the borrow ends before the lend below.
+                let mut root = island.0;
+                if unsafe { root.as_mut() }.serve_own_recall() {
+                    baton.lend_to_self(island, move || {
+                        // The whole island moves here, not its pointer alone.
+                        let mut root = { island }.0;
+                        // SAFETY: run by `give_back` on this thread, which
+                        // holds the vacancy by its claim again, as above; the
+                        // borrow ends before the vacancy is freed.
+                        let baton = unsafe { root.as_mut() }.leave_own_recall();
+                        baton.free_vacancy();
+                    });
+                    return Some(Lent { baton, island });
+                }
+                baton.free_vacancy();
+                claim = false;
             }
         }
     }
 }
 
-/// On the timer thread, a slice after a native call vacated the baton at
-/// `depth` as the vacancy numbered `number`, where another activity was alive
+/// On a thread that lent the baton for a callback and was handed a vacancy
+/// the callback's thread made above that lend, vacated with `island`
+/// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does
+/// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its base and
+/// room as before the lend, and gives it back.
+pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, usize)) {
+    let mut root = island.take(baton);
+    // SAFETY: as in `wait_served`: this thread holds the baton by the vacancy
+    // handed to it, and the vacating thread touches the interpreter again
+    // only once it has the vacancy back, which this thread gives back only
+    // after the borrow ends. The lender's own borrow is idle meanwhile, as it
+    // is while its lend runs.
+    unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1);
+    baton.give_back();
+}
+
+/// On the timer thread, a slice after a native call vacated the baton as the
+/// vacancy numbered `number`, where another activity was alive
 /// then or has since been started by a callback of the call: where the
 /// vacancy is still free, claims it and hands it to a pool thread it starts to
 /// run the other activities until the call returns
@@ -164,11 +205,10 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
 /// be watched for another slice: no pool thread could be started for it.
 pub(crate) fn serve_late(
     baton: &InterpBaton,
-    depth: usize,
     number: u64,
     rewatch: impl FnOnce() + Send + 'static,
 ) -> bool {
-    let island = match baton.try_claim_vacancy(depth, number, rewatch) {
+    let island = match baton.try_claim_vacancy(number, rewatch) {
         crate::baton::LateClaim::Claimed(island) => island,
         crate::baton::LateClaim::Busy | crate::baton::LateClaim::Gone => return false,
     };
