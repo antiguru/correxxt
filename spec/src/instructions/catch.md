@@ -211,7 +211,9 @@ error or a condition `THROW` throws, is raised in place of the condition the
 clause was matching, where that one was raised, and the CATCH clauses that
 could take that one are offered it. A condition that a `RAISE` in it raises in
 its caller is raised nowhere, and `==` answers the value of the `RAISE`'s
-`RETURN` or `EXIT`, if any.
+`RETURN` or `EXIT`, if any. A condition raised in `==` and taken there leaves
+the condition being matched as it was: the clause that takes that one sees its
+own `RC`, `ADDITIONAL` and traceback.
 
 ```rexx
 obj = .object~new
@@ -271,6 +273,36 @@ by == Array
 a string 4
 matched
 syntax 42.3
+```
+
+```rexx
+picky = .picky~new
+do
+  call fail .array~of(7)
+catch error picky
+  o = condition('o')
+  say rc~class~id o~additional~class~id o~traceback~items
+end
+::routine fail
+  use arg rc
+  raise error (rc) additional (.array~of(1))
+::class picky
+::method '=='
+  do
+    x = 1 / 0
+  catch syntax
+    nop
+  end
+  do
+    throw user inner additional (.directory~new)
+  catch user inner
+    nop
+  end
+  return .true
+```
+
+```output
+Array Array 2
 ```
 
 r[instr.catch.order]

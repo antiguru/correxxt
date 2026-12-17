@@ -70,19 +70,7 @@ impl Pending {
 /// traceback and its objects as they were.
 pub(crate) struct HeldFailure {
     failure: Failure,
-    site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
-    frame: Option<ObjRef>,
-    frames: Vec<ObjRef>,
-    origin: Option<(Package, Option<usize>)>,
-    propagated: crate::activity::Propagated,
-    reraised: bool,
-    propagate_absorb: usize,
-    reraise_leaving: usize,
-    /// `pending_additional`, `pending_result`, `pending_description`,
-    /// `pending_rc`, `pending_entries`, `reraised_object` and
-    /// `traceback_object`.
-    objects: [Option<ObjRef>; 7],
+    state: FailureState,
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
     /// The failing clause and the indentation it is echoed at, which this
@@ -96,6 +84,105 @@ pub(crate) struct HeldFailure {
     claim: Option<ClaimedTrap>,
     /// Calls queued before the SIGNAL that triggered this cleanup.
     calls: Vec<crate::PendingTrap>,
+}
+
+/// The activity's state that describes a failure on its way out: its
+/// traceback and the objects its condition object is built from. Rexx code
+/// that runs while the failure is held starts with it cleared, so that a
+/// condition raised and taken there neither takes nor changes it, and gets
+/// it back once that code ends.
+pub(crate) struct FailureState {
+    site: Option<FailureSite>,
+    sites: Vec<FailureSite>,
+    frame: Option<ObjRef>,
+    frames: Vec<ObjRef>,
+    origin: Option<(Package, Option<usize>)>,
+    propagated: crate::activity::Propagated,
+    reraised: bool,
+    propagate_absorb: usize,
+    reraise_leaving: usize,
+    /// `pending_additional`, `pending_result`, `pending_description`,
+    /// `pending_rc`, `pending_entries`, `reraised_object` and
+    /// `traceback_object`.
+    objects: [Option<ObjRef>; 7],
+}
+
+impl FailureState {
+    /// The objects the state holds, which live while it is held.
+    pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        out.extend(self.frame);
+        out.extend(self.frames.iter().copied());
+        out.extend(self.objects.iter().flatten().copied());
+    }
+}
+
+impl crate::activity::Activity {
+    /// The state describing the failure on its way out, leaving it cleared.
+    pub(crate) fn take_failure_state(&mut self) -> FailureState {
+        FailureState {
+            site: self.failure_site.take(),
+            sites: std::mem::take(&mut self.failure_sites),
+            frame: self.failure_frame.take(),
+            frames: std::mem::take(&mut self.failure_frames),
+            origin: self.failure_origin.take(),
+            propagated: std::mem::take(&mut self.failure_propagated),
+            reraised: std::mem::take(&mut self.failure_reraised),
+            propagate_absorb: std::mem::take(&mut self.propagate_absorb),
+            reraise_leaving: std::mem::take(&mut self.reraise_leaving),
+            objects: [
+                self.pending_additional.take(),
+                self.pending_result.take(),
+                self.pending_description.take(),
+                self.pending_rc.take(),
+                self.pending_entries.take(),
+                self.reraised_object.take(),
+                self.traceback_object.take(),
+            ],
+        }
+    }
+
+    /// Puts back the state [`Activity::take_failure_state`] took.
+    ///
+    /// [`Activity::take_failure_state`]: crate::activity::Activity::take_failure_state
+    pub(crate) fn restore_failure_state(&mut self, state: FailureState) {
+        let FailureState {
+            site,
+            sites,
+            frame,
+            frames,
+            origin,
+            propagated,
+            reraised,
+            propagate_absorb,
+            reraise_leaving,
+            objects:
+                [
+                    additional,
+                    result,
+                    description,
+                    rc,
+                    entries,
+                    reraised_object,
+                    traceback,
+                ],
+        } = state;
+        self.failure_site = site;
+        self.failure_sites = sites;
+        self.failure_frame = frame;
+        self.failure_frames = frames;
+        self.failure_origin = origin;
+        self.failure_propagated = propagated;
+        self.failure_reraised = reraised;
+        self.propagate_absorb = propagate_absorb;
+        self.reraise_leaving = reraise_leaving;
+        self.pending_additional = additional;
+        self.pending_result = result;
+        self.pending_description = description;
+        self.pending_rc = rc;
+        self.pending_entries = entries;
+        self.reraised_object = reraised_object;
+        self.traceback_object = traceback;
+    }
 }
 
 /// A trap of an activation that a failure on its way out of a block with a
@@ -142,9 +229,7 @@ impl Frame {
                     out.push(value);
                 }
                 out.extend(held.calls.iter().filter_map(|call| call.object));
-                out.extend(held.frame);
-                out.extend(held.frames.iter().copied());
-                out.extend(held.objects.iter().flatten().copied());
+                held.state.object_roots(out);
             }
         }
     }
@@ -179,24 +264,7 @@ impl Interp {
         Box::new(HeldFailure {
             calls,
             failure,
-            site: activity.failure_site.take(),
-            sites: std::mem::take(&mut activity.failure_sites),
-            frame: activity.failure_frame.take(),
-            frames: std::mem::take(&mut activity.failure_frames),
-            origin: activity.failure_origin.take(),
-            propagated: std::mem::take(&mut activity.failure_propagated),
-            reraised: std::mem::take(&mut activity.failure_reraised),
-            propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
-            reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
-            objects: [
-                activity.pending_additional.take(),
-                activity.pending_result.take(),
-                activity.pending_description.take(),
-                activity.pending_rc.take(),
-                activity.pending_entries.take(),
-                activity.reraised_object.take(),
-                activity.traceback_object.take(),
-            ],
+            state: activity.take_failure_state(),
             line: activity.clause_state.line(),
             clause: activity.clause_state.clause_index(),
             indent: activity.clause_state.current_value_indent,
@@ -209,25 +277,7 @@ impl Interp {
     pub(super) fn restore_failure(&mut self, held: Box<HeldFailure>) -> Failure {
         let HeldFailure {
             failure,
-            site,
-            sites,
-            frame,
-            frames,
-            origin,
-            propagated,
-            reraised,
-            propagate_absorb,
-            reraise_leaving,
-            objects:
-                [
-                    additional,
-                    result,
-                    description,
-                    rc,
-                    entries,
-                    reraised_object,
-                    traceback,
-                ],
+            state,
             line,
             clause,
             indent,
@@ -239,22 +289,7 @@ impl Interp {
             call.boundary = crate::TrapBoundary::AfterTransfer;
             activity.pending_traps.push_front(call);
         }
-        activity.failure_site = site;
-        activity.failure_sites = sites;
-        activity.failure_frame = frame;
-        activity.failure_frames = frames;
-        activity.failure_origin = origin;
-        activity.failure_propagated = propagated;
-        activity.failure_reraised = reraised;
-        activity.propagate_absorb = propagate_absorb;
-        activity.reraise_leaving = reraise_leaving;
-        activity.pending_additional = additional;
-        activity.pending_result = result;
-        activity.pending_description = description;
-        activity.pending_rc = rc;
-        activity.pending_entries = entries;
-        activity.reraised_object = reraised_object;
-        activity.traceback_object = traceback;
+        activity.restore_failure_state(state);
         activity.clause_state.relocate(line);
         activity.clause_state.current_clause_index = clause;
         activity.clause_state.current_value_indent = indent;

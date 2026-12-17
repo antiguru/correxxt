@@ -245,6 +245,10 @@ struct CompareLevel {
     answers: Vec<(ObjRef, Option<bool>)>,
     /// The activation that was running when `==` was sent, while it runs.
     sender: Option<ActivationId>,
+    /// The state describing the condition being matched, held while `==`
+    /// runs: a condition `==` raises and takes itself does not take the
+    /// condition's `RC`, `ADDITIONAL` or traceback in its place.
+    held: Option<super::finally::FailureState>,
 }
 
 impl CatchCompares {
@@ -253,6 +257,9 @@ impl CatchCompares {
             out.push(level.rc);
             out.extend(level.keep.iter().copied());
             out.extend(level.answers.iter().map(|(code, _)| *code));
+            if let Some(held) = &level.held {
+                held.object_roots(out);
+            }
         }
     }
 }
@@ -467,6 +474,7 @@ impl Interp {
             keep: keep.to_vec(),
             answers: Vec::new(),
             sender: None,
+            held: None,
         });
         let resolved = loop {
             let answer = search(self);
@@ -474,18 +482,26 @@ impl Interp {
                 break Ok(answer);
             };
             let sender = self.running_activation().map(|running| running.id);
+            let held = self.activity.take_failure_state();
             let level = self.activity.catch_compares.levels.last_mut();
             let level = level.expect("the level this search pushed");
             level.answers.push((code, None));
             let at = level.answers.len() - 1;
             level.sender = sender;
+            level.held = Some(held);
             let caller = self.caller();
             let sent = self.send_message(code, b"==", None, &[Some(rc)], caller);
             let level = self.activity.catch_compares.levels.last_mut();
             let level = level.expect("the level this search pushed");
             level.sender = None;
+            let held = level.held.take().expect("the state held while `==` ran");
             match sent {
-                Ok(answer) => level.answers[at].1 = Some(answer == Some(crate::eval::LOGICAL_TRUE)),
+                Ok(answer) => {
+                    level.answers[at].1 = Some(answer == Some(crate::eval::LOGICAL_TRUE));
+                    self.activity.restore_failure_state(held);
+                }
+                // The condition that left `==` replaces the one being
+                // matched, and its own state replaces the held one.
                 Err(failure) => break Err(failure),
             }
         };
