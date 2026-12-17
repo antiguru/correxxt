@@ -44,16 +44,13 @@ fn fold(parse: &Parse, bytes: &mut [u8]) {
     // is the bit `0x20`, two below the high bit.
     let at_least_first = ONES * u64::from(0x80 - first);
     let past_last = ONES * u64::from(0x7f - last);
-    let mut words = bytes.chunks_exact_mut(8);
-    for chunk in &mut words {
-        let mut word = [0u8; 8];
-        word.copy_from_slice(chunk);
-        let word = u64::from_ne_bytes(word);
+    let (words, rest) = bytes.as_chunks_mut::<8>();
+    for chunk in words {
+        let word = u64::from_ne_bytes(*chunk);
         let low = word & !HIGH;
         let letters = (low + at_least_first) & !(low + past_last) & !word & HIGH;
-        chunk.copy_from_slice(&(word ^ (letters >> 2)).to_ne_bytes());
+        *chunk = (word ^ (letters >> 2)).to_ne_bytes();
     }
-    let rest = words.into_remainder();
     if parse.upper {
         rest.make_ascii_uppercase();
     } else {
