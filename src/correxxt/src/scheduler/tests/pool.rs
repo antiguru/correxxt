@@ -697,7 +697,9 @@ fn a_call_on_a_pool_thread_with_no_thread_free_runs_on_its_lend() {
     .expect("the run did not panic");
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "ok 4\n");
-    assert_eq!(ran.beyond, 0);
+    // A fixed pool refuses to spawn past its bound, so `beyond` stays zero whatever the run
+    // does; the threads spawned are what a call that took a new thread over its lend moves.
+    assert_eq!(ran.spawned, 2);
 }
 
 /// With every pool thread busy, a command whose child waits for another
