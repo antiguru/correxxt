@@ -1014,8 +1014,10 @@ rule](r:class.collection.operand.list) says, an instance of a subclass of
 while that answers true `index` and `item`, then `next`: `union`, `difference`
 and `subset` send `item` before `index`, `intersection` and `xor` `index`
 before `item`. An argument that `isA` does not report as ordered or as a map
-and that has no `makeArray` method, `.nil` included, raises `SYNTAX 93.948`,
-and so does a supplier that is `.nil`. The five work on the object that `copy`
+and that has neither a `makeArray` method nor an `unknown` method, `.nil`
+included, raises `SYNTAX 93.948`, and so does a supplier that is `.nil`. An
+`unknown` method stands in for the `makeArray` that the argument lacks, and the
+argument is not asked what it understands. The five work on the object that `copy`
 of the receiver answers, and `intersection` and `xor` also on the one that
 `new` of its class answers ([their rule](r:class.relation.setops.sends)), so
 the answers are instances of the class of the receiver unless a subclass
@@ -1172,6 +1174,36 @@ r~union(.pk~new(.object~new))  => 98.913
 r~xor(.ord~new) => 98.913
 .nocopy~new~union(.array~of(1)) => 93.948
 r~union(.noitem~new) => 93.948
+```
+
+```rexx
+do op over 'union difference intersection xor subset'~makeArray(' ')
+  .local~log = ''
+  say op '=>' try(op) .local~log
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .relation~new~send(op, .quiet~new)
+  return 'ok'
+bad: return condition('o')~code
+::class quiet
+::method hasMethod
+  .local~log = space(.local~log 'hasMethod')
+  return .false
+::method unknown
+  .local~log = space(.local~log arg(1))
+  if arg(1) == 'MAKEARRAY' then return .array~of('x')
+  return .nil
+```
+
+```output
+union => ok MAKEARRAY
+difference => ok MAKEARRAY
+intersection => ok MAKEARRAY
+xor => ok MAKEARRAY
+subset => ok MAKEARRAY
 ```
 
 r[class.relation.union]

@@ -1093,10 +1093,12 @@ disjoint a YES => ok
 r[class.collection.operand.error]
 Each of the seven operations takes exactly one argument: none raises
 `SYNTAX 93.901` and a second raises `SYNTAX 93.902`. An argument that `isA`
-does not report as ordered or as a map and that has no `makeArray` method,
-`.nil` and an object of a class with no such method included, raises
-`SYNTAX 93.948` from `union`, `difference`, `intersection`, `xor`, `subset`
-and `disjoint`. `equivalent` sends `items` to the argument first, and raises
+does not report as ordered or as a map and that has neither a `makeArray`
+method nor an `unknown` method, `.nil` and an object of a class with neither
+included, raises `SYNTAX 93.948` from `union`, `difference`, `intersection`,
+`xor`, `subset` and `disjoint`. An `unknown` method stands in for the
+`makeArray` that the argument lacks, for each of the six, and the argument is
+not asked what it understands. `equivalent` sends `items` to the argument first, and raises
 `SYNTAX 97.1` for the same objects. A string is read by its `makeArray`, so
 `union`, `intersection`, `xor` and `disjoint` read a string without line ends
 as a list of one element. A string has no `items` method, which `difference`
@@ -1165,6 +1167,49 @@ a~difference("b c") => 93.948
 a~subset("b") => 93.948
 a~equivalent("b") => 97.1
 3
+```
+
+```rexx
+do kind over .array~of(.table, .directory)
+  say kind~id
+  do op over 'union difference intersection xor subset disjoint'~makearray(' ')
+    .local~log = ''
+    say ' ' op '=>' try(kind, op) .local~log
+  end
+end
+exit
+try: procedure
+  use arg kind, op
+  signal on syntax name bad
+  r = kind~new~send(op, .quiet~new)
+  return 'ok'
+bad: return condition('o')~code
+::class quiet
+::method hasMethod
+  .local~log = space(.local~log 'hasMethod')
+  return .false
+::method unknown
+  .local~log = space(.local~log arg(1))
+  if arg(1) == 'MAKEARRAY' then return .array~of('x')
+  if arg(1) == 'ITEMS' then return 1
+  return .nil
+```
+
+```output
+Table
+  union => ok MAKEARRAY
+  difference => ok MAKEARRAY ITEMS
+  intersection => ok MAKEARRAY
+  xor => ok MAKEARRAY
+  subset => ok MAKEARRAY ITEMS
+  disjoint => ok MAKEARRAY
+Directory
+  union => ok MAKEARRAY
+  difference => ok MAKEARRAY ITEMS
+  intersection => ok MAKEARRAY
+  xor => ok MAKEARRAY
+  subset => ok MAKEARRAY ITEMS
+  disjoint => ok MAKEARRAY
 ```
 
 r[class.collection.union]

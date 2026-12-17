@@ -111,7 +111,7 @@ asarray: procedure
   if other~isA(.OrderedCollection) then answer = other~allItems
   else if other~isA(.MapCollection) then answer = other~allIndexes
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     answer = other~makeArray
   end
   copy = self~copy
@@ -158,7 +158,7 @@ require: procedure
     return made
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -218,7 +218,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -270,7 +270,7 @@ asarray: procedure
     if \ \ isSet then setlike = 1
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     answer = other~makeArray
   end
   copy = self~copy
@@ -462,7 +462,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -524,7 +524,7 @@ asarray: procedure
     return made
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -595,7 +595,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -661,7 +661,7 @@ asarray: procedure
     return copy~isEmpty
   end
   else do
-    if \ other~hasMethod:.object('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
