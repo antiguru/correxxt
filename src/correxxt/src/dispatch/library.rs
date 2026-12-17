@@ -2056,7 +2056,8 @@ impl correxxt_api::values::Baton for Vacated {
             return false;
         }
         // A thread that claimed the vacancy may find no pool thread to hand it
-        // to and free it again. Only a thread that serves the vacancy, or
+        // to and free it again, at once or once the callback it runs in it
+        // has returned. Only a thread that serves the vacancy, or
         // holds a lend above it, serves a recall, so the recall is posted only
         // then, and this thread, whose call the vacancy is, never claims it.
         if let Some(depth) = self.depth.get()

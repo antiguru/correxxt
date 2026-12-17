@@ -65,6 +65,9 @@ struct Lend<L> {
     /// Whether its lender may be handed a vacancy made directly above it
     /// ([`Baton::lend_serving`]).
     serves_above: bool,
+    /// What runs once a lend a thread made to itself is given back
+    /// ([`Baton::lend_to_self`]).
+    on_give_back: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// This thread's key, which no other thread of the process is given and
@@ -306,6 +309,7 @@ impl<L: Copy> Baton<L> {
             awaits_others: false,
             on_free: None,
             serves_above: serve.is_some(),
+            on_give_back: None,
         });
         self.set_holder(&mut state, Some(to));
         // Not `notify`: the guard stays held to wait below.
@@ -353,6 +357,36 @@ impl<L: Copy> Baton<L> {
         .then_some(below.lender)
     }
 
+    /// Lends the baton this thread holds to this thread itself with `lent`,
+    /// without waiting: the thread holds it by the lend until it gives it
+    /// back ([`Baton::give_back`]), which then runs `on_give_back`, holding
+    /// the baton as before, without the baton's lock.
+    ///
+    /// # Panics
+    ///
+    /// If this thread does not hold it.
+    pub(crate) fn lend_to_self(&self, lent: L, on_give_back: impl FnOnce() + Send + 'static) {
+        let me = me().1;
+        let mut state = lock(&self.state);
+        assert_eq!(
+            state.holder,
+            Some(me),
+            "a thread lent a baton it does not hold"
+        );
+        state.lends.push(Lend {
+            lender: me,
+            lendee: Some(me),
+            lent,
+            vacancy: false,
+            claimed: false,
+            number: 0,
+            awaits_others: false,
+            on_free: None,
+            serves_above: false,
+            on_give_back: Some(Box::new(on_give_back)),
+        });
+    }
+
     /// Blocks until the baton is lent to this thread, and answers what was
     /// lent with it.
     pub(crate) fn await_lend(&self) -> L {
@@ -389,7 +423,8 @@ impl<L: Copy> Baton<L> {
         }
     }
 
-    /// Gives the baton lent to this thread back to its lender.
+    /// Gives the baton lent to this thread back to its lender, and runs what
+    /// a lend to itself left to run ([`Baton::lend_to_self`]).
     ///
     /// # Panics
     ///
@@ -413,6 +448,9 @@ impl<L: Copy> Baton<L> {
         );
         self.set_holder(&mut state, Some(lend.lender));
         self.notify(state);
+        if let Some(on_give_back) = lend.on_give_back {
+            on_give_back();
+        }
     }
 
     /// Vacates the baton this thread holds, with `lent`, and answers the
@@ -457,6 +495,7 @@ impl<L: Copy> Baton<L> {
             awaits_others,
             on_free: None,
             serves_above: false,
+            on_give_back: None,
         });
         self.set_holder(&mut state, None);
         self.notify(state);
@@ -517,10 +556,12 @@ impl<L: Copy> Baton<L> {
 
     /// Takes the vacancy at `depth` back for this thread, which vacated it,
     /// where it is free and innermost, until [`Baton::give_back_or_free`]:
-    /// whether it took it. While a thread holds the vacancy by its claim, it
-    /// first blocks until that thread hands it on or frees it. It answers
-    /// `false` where a thread holds the baton otherwise, by the vacancy
-    /// handed to it or by a lend above it.
+    /// whether it took it. While a thread holds the vacancy by its claim,
+    /// also where that thread has lent the baton on from it, as to itself
+    /// for its own callback ([`Baton::lend_to_self`]), it first blocks until
+    /// that thread hands it on or frees it. It answers `false` where a thread
+    /// holds the baton otherwise, by the vacancy handed to it or by a lend
+    /// above it that the vacancy's server made.
     pub(crate) fn take_vacancy(&self, depth: usize) -> bool {
         let me = me().1;
         let mut state = lock(&self.state);
@@ -528,13 +569,13 @@ impl<L: Copy> Baton<L> {
             if self.take_vacancy_locked(&mut state, depth, me) {
                 return true;
             }
-            let claimed = state.lends.len() == depth + 1
-                && state.lends.last().is_some_and(|lend| lend.claimed);
+            let claimed = state.lends.get(depth).is_some_and(|lend| lend.claimed);
             if !claimed {
                 return false;
             }
-            // A claimer either hands the vacancy on or frees it, whatever this
-            // thread does, so the wait never waits for this thread itself.
+            // A claimer hands the vacancy on or frees it, at the latest once
+            // the callback it serves in it has returned
+            // ([`crate::island::wait_served`]), whatever this thread does.
             state = self.await_change(state);
         }
     }
@@ -794,6 +835,52 @@ mod tests {
                 )
             });
         });
+        baton.release();
+    }
+
+    /// A thread that claimed the vacancy and lent the baton to itself, as one
+    /// that finds no pool thread serves its own callback in it, holds the
+    /// vacancy until it gives that lend back: the give-back runs what the
+    /// lend left, with the baton held, and only once that has freed the
+    /// vacancy does the vacating thread, taking it back meanwhile for a
+    /// callback of its own, get it.
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the lend is held while the vacating thread comes to wait it out"
+    )]
+    fn a_vacating_thread_waits_out_a_claimer_serving_itself() {
+        let baton = std::sync::Arc::new(Baton::<u8>::new());
+        let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        baton.acquire();
+        let depth = baton.vacate(1);
+        let (claimed, seen) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                let (hook_baton, hook_ended) =
+                    (std::sync::Arc::clone(&baton), std::sync::Arc::clone(&ended));
+                baton.lend_to_self(2, move || {
+                    assert!(hook_baton.held_here());
+                    assert_eq!(hook_baton.lent(), Some(1));
+                    hook_ended.store(true, std::sync::atomic::Ordering::SeqCst);
+                    hook_baton.free_vacancy();
+                });
+                assert_eq!(baton.lent(), Some(2));
+                claimed.send(()).expect("the test waits for the claim");
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                baton.give_back();
+                assert!(!baton.held_here());
+            });
+            seen.recv().expect("the claimer lends to itself");
+            assert!(baton.take_vacancy(depth));
+            assert!(ended.load(std::sync::atomic::Ordering::SeqCst));
+            baton.give_back_or_free();
+        });
+        assert!(baton.reclaim_free(depth));
         baton.release();
     }
 

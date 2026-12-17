@@ -122,9 +122,13 @@ impl Drop for Lent<'_> {
 /// ([`crate::baton::Baton::vacate`]) and nobody serves that recall, this
 /// thread claims the vacancy and hands it to a pool thread it starts to run
 /// the interpreter until the call returns, which serves the recall. Where
-/// the pool gives none, the vacancy is freed again and this thread waits for
-/// the vacating thread to serve it. `None` where `unless_closed` and the
-/// interpreter is gone first, so nothing will lend the baton ([`Closing`]).
+/// the pool gives none, this thread serves its recall itself in the vacancy,
+/// as a callback takes a free baton ([`Interp::serve_own_recall`]), and frees
+/// the vacancy once its callback gives the baton back: the vacating thread's
+/// call may be waiting for that callback. Only where its recall is not the
+/// next to serve is the vacancy freed at once, for this thread to wait to be
+/// served. `None` where `unless_closed` and the interpreter is gone first, so
+/// nothing will lend the baton ([`Closing`]).
 pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Lent<'_>> {
     let mut claim = true;
     loop {
@@ -139,13 +143,27 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
                 // claim. No other thread holds the baton meanwhile. The borrow
                 // ends before the vacancy is handed on or freed below.
                 let started = unsafe { island.0.as_ref() }.start_vacancy_server();
-                match started {
-                    Some(server) => baton.hand_vacancy(server),
-                    None => {
-                        baton.free_vacancy();
-                        claim = false;
-                    }
+                if let Some(server) = started {
+                    baton.hand_vacancy(server);
+                    continue;
                 }
+                // SAFETY: as above; this thread still holds the vacancy by its
+                // claim, and the borrow ends before the lend below.
+                let mut root = island.0;
+                if unsafe { root.as_mut() }.serve_own_recall() {
+                    baton.lend_to_self(island, move || {
+                        // The whole island moves here, not its pointer alone.
+                        let mut root = { island }.0;
+                        // SAFETY: run by `give_back` on this thread, which
+                        // holds the vacancy by its claim again, as above; the
+                        // borrow ends before the vacancy is freed.
+                        let baton = unsafe { root.as_mut() }.leave_own_recall();
+                        baton.free_vacancy();
+                    });
+                    return Some(Lent { baton, island });
+                }
+                baton.free_vacancy();
+                claim = false;
             }
         }
     }

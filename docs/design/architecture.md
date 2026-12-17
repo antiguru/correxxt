@@ -174,7 +174,10 @@ table, not guessed.
   callback recursion whose calls block does not start a thread a level. A returned call whose server runs an activity inside a nested construct waits for
   it to leave the construct (Deviation 235). Before the slice, or without another activity, the
   first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
-  from starts none, so a program with one activity pays nothing. System exit handlers and the
+  from starts none, so a program with one activity pays nothing. A thread that calls back and finds
+  the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton
+  (`Interp::serve_own_recall`), and frees the vacancy once the callback returns, so a blocked call
+  that waits for that callback does not wait for itself. System exit handlers and the
   libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
