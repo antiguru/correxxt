@@ -768,7 +768,9 @@ An activity that waits does not hold up another. The waits are: `result` and
 an object that another activity holds, an `EventSemaphore`'s `wait`, a
 `MutexSemaphore`'s `acquire` that has to wait, `lineIn` of a `RexxQueue` that
 holds no line, a command that runs without redirection, and the waits of the
-semaphore functions and `SysSleep` of the RexxUtil library; an activity in one
+semaphore functions and `SysSleep` of the RexxUtil library, and a load of a
+package whose prologue another activity runs ([rule](r:env.search.required));
+an activity in one
 of them goes on to its next clause only when what it waits for has happened (a
 `GUARD ... WHEN` evaluates its expression again meanwhile, as [the rule on
 WHEN](r:conc.locks.when) says), and every other activity that is not itself

@@ -460,9 +460,18 @@ other activities run ([rule](r:native.threads.blocking)), and a load that
 another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
 and run its prologue once ([the rule of Deviation
-236](r:env.search.required.deviation.236)). The macro is installed as the
-package, and the name as it was given, with no ending added, is the name of the
-package and the name that its own `::REQUIRES` directives search from.
+236](r:env.search.required.deviation.236)). While an activity installs a package
+and runs its prologue, a load of that package by `new` or `loadPackage` in
+another activity, from a clause that is not inside a nested construct such as
+INTERPRET or the prologue of a package, waits until the prologue has ended,
+whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
+answers the package, which is not run again; a subclass of `Package` makes the
+package its instance and sends it `INIT` after the wait. A load of the package
+from inside its own prologue, in the activity that runs it, is answered at once.
+A wait of this kind that would close a ring of waits is refused as [the deadlock
+rule](r:conc.locks.deadlock) says. The macro is installed as the package, and
+the name as it was given, with no ending added, is the name of the package and
+the name that its own `::REQUIRES` directives search from.
 In the first example, the file `a3zqrd/a3zqrreq.rex` requires the file
 `a3zqrsib` that stands beside it and not in the current directory, where the
 file is `a3zqrsib.cls` and not the file `a3zqrsib.rex`. A package that is made
@@ -474,7 +483,10 @@ second example a macro of each order is added from a file that is then deleted.
 The macro of `B` is run although a file of its name stands in the current
 directory, the file is run for the name of the macro of `A`, and the macro of
 `A` that has no file is run for a `::REQUIRES` that writes its name in mixed
-case, which names its package; `findProgram` does not find the macro.
+case, which names its package; `findProgram` does not find the macro. In the
+third example a started message loads a file whose prologue sleeps, and the
+program loads the same file while that prologue runs: its load answers only
+once the prologue has ended, with the same package.
 
 ```rexx
 call sysmkdir 'a3zqrd'
@@ -555,6 +567,29 @@ a3zqmra.cls
 macro A3zqmrN
 A3zqmrN
 The NIL object
+```
+
+```rexx
+.local~a3zqwlog = .array~new
+call sysfiledelete 'a3zqw.rex'
+call lineout 'a3zqw.rex', 'call SysSleep 1'
+call lineout 'a3zqw.rex', ".local~a3zqwlog~append('the prologue ends')"
+call lineout 'a3zqw.rex'
+m = .a3zqwloader~new~start('load')
+call SysSleep 0.3
+p = .package~new('a3zqw.rex')
+.local~a3zqwlog~append('the second load answers')
+say m~result == p
+say .local~a3zqwlog~makeString('L', '; ')
+call sysfiledelete 'a3zqw.rex'
+::class a3zqwloader
+::method load
+  return .package~new('a3zqw.rex')
+```
+
+```output
+1
+the prologue ends; the second load answers
 ```
 
 ## The program of the command

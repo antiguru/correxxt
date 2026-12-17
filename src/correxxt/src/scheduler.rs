@@ -116,6 +116,9 @@ pub(crate) enum ParkReason {
     MessageResult(MessageId),
     /// `~wait`, until the message's send completes.
     MessageWait(MessageId),
+    /// A load of a package whose prologue another activity runs, until that
+    /// prologue ends (`r[env.search.required]`).
+    Prologue(crate::plan::ProgramId),
     /// `SysSleep`, until `deadline`.
     Sleep { deadline: Instant },
     /// A timer's wait, until `deadline` or a post to `cancel`.
@@ -141,6 +144,7 @@ impl ParkReason {
             ParkReason::Guard(_) => "a guard",
             ParkReason::GuardWhen => "a guard's WHEN",
             ParkReason::MessageResult(_) | ParkReason::MessageWait(_) => "a message's completion",
+            ParkReason::Prologue(_) => "a package's prologue",
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
@@ -371,6 +375,12 @@ pub(crate) struct Activities {
     /// The parked activities waiting on each message, in the order they
     /// parked.
     waiters: FxHashMap<MessageId, Vec<ActivityId>>,
+    /// The activity running the prologue of each package a load installed,
+    /// for as long as that prologue runs.
+    prologues: FxHashMap<crate::plan::ProgramId, ActivityId>,
+    /// The parked activities waiting for each package's prologue to end, in
+    /// the order they parked.
+    prologue_waiters: FxHashMap<crate::plan::ProgramId, Vec<ActivityId>>,
     /// Each activity delivering a trace line, by the activity that wrote the
     /// line, whose guards and mutexes it holds as its own
     /// (`r[instr.trace.delivery.owner]`).
@@ -556,6 +566,8 @@ impl Activities {
             next_message: 0,
             senders: FxHashMap::default(),
             waiters: FxHashMap::default(),
+            prologues: FxHashMap::default(),
+            prologue_waiters: FxHashMap::default(),
             delivery_owners: FxHashMap::default(),
             handoff: None,
             retired: Vec::new(),
@@ -860,6 +872,12 @@ impl Scheduler for Interp {
                 table
                     .guards
                     .set_waiting(running, crate::guards::Waiting::Message(id));
+            }
+            ParkReason::Prologue(id) => {
+                table.prologue_waiters.entry(id).or_default().push(running);
+                table
+                    .guards
+                    .set_waiting(running, crate::guards::Waiting::Prologue(id));
             }
             ParkReason::Sleep { deadline } => {
                 table.next_sleeper += 1;
@@ -1413,6 +1431,7 @@ impl Interp {
                 .iter()
                 .find(|(_, waited)| **waited == id)
                 .and_then(|(message, _)| self.message_runner(*message)),
+            crate::guards::Waiting::Prologue(id) => self.activities.prologues.get(&id).copied(),
         }
     }
 
@@ -1429,6 +1448,7 @@ impl Interp {
             ParkReason::MessageResult(id) | ParkReason::MessageWait(id) => {
                 self.waits_on(crate::guards::Waiting::Message(id))
             }
+            ParkReason::Prologue(id) => self.waits_on(crate::guards::Waiting::Prologue(id)),
             _ => None,
         };
         for _ in 0..self.activities.idle.len() {
@@ -1593,6 +1613,35 @@ impl Interp {
         }
     }
 
+    /// Records the running activity as the one running `package`'s prologue.
+    pub(crate) fn prologue_started(&mut self, package: crate::plan::ProgramId) {
+        let running = self.activities.running;
+        self.activities.prologues.insert(package, running);
+    }
+
+    /// Wakes every activity waiting for `package`'s prologue, which has ended,
+    /// whether it returned or raised.
+    pub(crate) fn prologue_ended(&mut self, package: crate::plan::ProgramId) {
+        self.activities.prologues.remove(&package);
+        let mark = self.activities.ready.len();
+        for waiter in (self.activities.prologue_waiters.remove(&package)).unwrap_or_default() {
+            self.unpark(waiter);
+        }
+        if self.sim.is_some() {
+            self.sim_order_event(mark);
+        }
+    }
+
+    /// The activity other than the running one that runs `package`'s
+    /// prologue now, which a load of `package` waits for.
+    pub(crate) fn prologue_runner_elsewhere(
+        &self,
+        package: crate::plan::ProgramId,
+    ) -> Option<ActivityId> {
+        let runner = self.activities.prologues.get(&package).copied()?;
+        (runner != self.activities.running).then_some(runner)
+    }
+
     /// Puts the running activity's state into `next`'s record and runs
     /// `next`; the outgoing activity stays filed under its handle, or is
     /// retired where it has `ended`.
@@ -1678,7 +1727,8 @@ impl Interp {
             .sleepers
             .iter()
             .map(|Reverse((_, _, sleeper))| *sleeper);
-        let waiters = table.waiters.values().flatten().copied();
+        let waiters = (table.waiters.values().flatten().copied())
+            .chain(table.prologue_waiters.values().flatten().copied());
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
                 *mark = true;
@@ -1859,6 +1909,9 @@ impl Interp {
         self.activity.guard_waits.retain(|wait| !wait.queued);
         self.activity.guarded_send = None;
         for waiters in self.activities.waiters.values_mut() {
+            waiters.retain(|waiter| *waiter != running);
+        }
+        for waiters in self.activities.prologue_waiters.values_mut() {
             waiters.retain(|waiter| *waiter != running);
         }
         self.activities.semaphores.withdraw(running);
@@ -2186,7 +2239,8 @@ impl Interp {
             ParkReason::Guard(_)
             | ParkReason::GuardWhen
             | ParkReason::MessageResult(_)
-            | ParkReason::MessageWait(_) => true,
+            | ParkReason::MessageWait(_)
+            | ParkReason::Prologue(_) => true,
             ParkReason::Semaphore(wait) => wait.deadline.is_none(),
             _ => false,
         };

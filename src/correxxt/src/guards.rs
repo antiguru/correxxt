@@ -24,6 +24,7 @@ pub(crate) struct GuardKey {
 pub(crate) enum Waiting {
     Guard(GuardKey),
     Message(MessageId),
+    Prologue(crate::plan::ProgramId),
 }
 
 struct Lock {

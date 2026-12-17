@@ -358,3 +358,176 @@ fn noprolog_suppresses_a_required_files_prologue_and_not_a_programs_own() {
         "the keyword suppressed the leading section of the program itself"
     );
 }
+
+/// A program that starts `T` on a load of `prologue`, written to a fresh
+/// directory as `slow.rex`, loads the same file itself while its prologue
+/// runs, and prints the log the prologue, the loads and `extra`'s classes
+/// append to. `load` is the load's expression, with `PATH` for the file's
+/// path. Run on virtual time under the simulation's first schedule.
+fn second_load(name: &str, prologue: &str, load: &str, extra: &str) -> correxxt::Outcome {
+    let dir = fresh_root(name).join("prog");
+    let file = dir.join("slow.rex");
+    fs::write(&file, prologue).unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
+    let load = load.replace("PATH", &format!("'{}'", file.display()));
+    let source = format!(
+        ".local~log = .array~new\n\
+         t = .loader~new~start('go', 'T')\n\
+         call SysSleep 0.3\n\
+         p = .loader~new~go('main')\n\
+         signal on syntax name raised\n\
+         r = t~result\n\
+         say 'same' (p == r)\n\
+         say .local~log~makeString('l', ' | ')\n\
+         exit\n\
+         raised: say 'T raised' condition('o')~code\n\
+         say .local~log~makeString('l', ' | ')\n\
+         exit\n\
+         ::class loader\n\
+         ::method go\n\
+         \x20 use arg who\n\
+         \x20 if who = 'T' then p = .Package~new(PATH_T)\n\
+         \x20 else p = {load}\n\
+         \x20 .local~log~append(who 'answered')\n\
+         \x20 return p\n\
+         {extra}"
+    )
+    .replace("PATH_T", &format!("'{}'", file.display()));
+    let invocation = correxxt::Invocation::none()
+        .with_deadline(std::time::Duration::from_secs(60))
+        .with_switch_mode(correxxt::SwitchMode::Sim(
+            correxxt::SimConfig::parse("sim:1").expect("a sim spec"),
+        ));
+    let program = dir.join("main.rex");
+    correxxt::run_program(&program.to_string_lossy(), source.into_bytes(), invocation)
+}
+
+/// A prologue that sleeps a second between two lines of the log.
+const SLOW_PROLOGUE: &str = ".local~log~append('prologue starts')\n\
+    call SysSleep 1\n\
+    .local~log~append('prologue ends')\n";
+
+/// `second_load`'s output, its exit code checked.
+fn second_load_output(name: &str, prologue: &str, load: &str, extra: &str) -> String {
+    let run = second_load(name, prologue, load, extra);
+    assert_eq!(
+        run.exit_code,
+        0,
+        "{name}: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    String::from_utf8_lossy(&run.stdout).into_owned()
+}
+
+/// A load by `Package~new` of a file whose prologue another activity runs
+/// waits until the prologue ends, and answers the same package
+/// (`r[env.search.required]`), as ooRexx does.
+#[test]
+fn package_new_waits_for_a_prologue_another_activity_runs() {
+    assert_eq!(
+        second_load_output("wait-new", SLOW_PROLOGUE, ".Package~new(PATH)", ""),
+        "same 1\nprologue starts | prologue ends | T answered | main answered\n"
+    );
+}
+
+/// `loadPackage` waits as `Package~new` does.
+#[test]
+fn load_package_waits_for_a_prologue_another_activity_runs() {
+    assert_eq!(
+        second_load_output(
+            "wait-loadpackage",
+            SLOW_PROLOGUE,
+            ".context~package~loadPackage(PATH)",
+            ""
+        ),
+        "same 1\nprologue starts | prologue ends | T answered | main answered\n"
+    );
+}
+
+/// A load that waited for a prologue that raised answers the package, as an
+/// earlier load of a package that failed in its prologue is answered, and
+/// does not run the prologue again.
+#[test]
+fn a_load_that_waited_for_a_prologue_that_raised_answers_the_package() {
+    let prologue = ".local~log~append('prologue starts')\n\
+        call SysSleep 1\n\
+        .local~log~append('prologue raises')\n\
+        x = 1 + 'a'\n";
+    let out = second_load_output("wait-raised", prologue, ".Package~new(PATH)~class~id", "");
+    assert_eq!(
+        out,
+        "T raised 41.1\nprologue starts | prologue raises | main answered\n"
+    );
+}
+
+/// A subclass of `Package` makes the package its instance and sends it
+/// `INIT` once the prologue it waited for has ended, not before: the
+/// package is the other activity's too.
+#[test]
+fn a_waiting_package_subclass_takes_the_package_after_the_prologue() {
+    let out = second_load_output(
+        "wait-subclass",
+        SLOW_PROLOGUE,
+        ".mypkg~new(PATH, , 'x')",
+        "::class mypkg subclass package\n\
+         ::method init\n\
+         \x20 .local~log~append('init' arg() arg(1))\n",
+    );
+    assert_eq!(
+        out,
+        "same 1\nprologue starts | prologue ends | T answered | init 1 x | main answered\n"
+    );
+}
+
+/// A load whose wait for a prologue would close a ring of waits is refused
+/// with 98.905 (`r[conc.locks.deadlock]`), as ooRexx refuses it: the
+/// prologue waits for a guard lock that the loading activity holds. The
+/// prologue then goes on, and the load that ran it answers.
+#[test]
+fn a_load_that_would_close_a_ring_of_waits_raises_98_905() {
+    let dir = fresh_root("wait-ring").join("prog");
+    let file = dir.join("ring.rex");
+    fs::write(
+        &file,
+        ".local~log~append('prologue starts')\n\
+         call SysSleep 0.3\n\
+         .local~log~append('prologue pokes')\n\
+         .local~o~poke\n\
+         .local~log~append('prologue ends')\n",
+    )
+    .unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
+    let source = ".local~log = .array~new\n\
+         .local~o = .obj~new\n\
+         m = .local~o~start('hold')\n\
+         call SysSleep 0.1\n\
+         p = .Package~new(PATH)\n\
+         .local~log~append('main answered')\n\
+         r = m~result\n\
+         say .local~log~makeString('l', ' | ')\n\
+         ::class obj\n\
+         ::method hold\n\
+         \x20 .local~log~append('W holds')\n\
+         \x20 call SysSleep 0.6\n\
+         \x20 signal on syntax name refused\n\
+         \x20 p = .Package~new(PATH)\n\
+         \x20 .local~log~append('W answered')\n\
+         \x20 return p\n\
+         refused:\n\
+         \x20 .local~log~append('W raised' condition('o')~code)\n\
+         \x20 return .nil\n\
+         ::method poke\n\
+         \x20 .local~log~append('poked')\n"
+        .replace("PATH", &format!("'{}'", file.display()));
+    let invocation = correxxt::Invocation::none()
+        .with_deadline(std::time::Duration::from_secs(60))
+        .with_switch_mode(correxxt::SwitchMode::Sim(
+            correxxt::SimConfig::parse("sim:1").expect("a sim spec"),
+        ));
+    let program = dir.join("main.rex");
+    let run = correxxt::run_program(&program.to_string_lossy(), source.into_bytes(), invocation);
+    assert_eq!(run.exit_code, 0, "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        "W holds | prologue starts | prologue pokes | W raised 98.905 | poked | prologue ends | \
+         main answered\n"
+    );
+}

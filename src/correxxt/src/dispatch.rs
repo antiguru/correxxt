@@ -1680,6 +1680,7 @@ impl ObjectModel {
                 RESUMABLE_METHODS
                     .iter()
                     .chain(executable::RESUMABLE_METHODS)
+                    .chain(package::RESUMABLE_METHODS)
                     .map(|(class_id, method_name, arity, begin)| {
                         (class_id, method_name, arity, NativeBody::Begin(*begin))
                     }),

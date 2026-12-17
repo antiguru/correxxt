@@ -777,11 +777,12 @@ ran
 r[conc.locks.deadlock]
 An activity waits for another when it asks for a lock that the other holds, or
 when it waits, with [`result`](r:class.message.result) or
-[`wait`](r:class.message.wait), for a message that the other runs. A wait of
-either kind that would close a ring of such waits, with the waiting activity
-in it, could never end, and it is refused: it raises `SYNTAX 98.905` in the
-activity that was about to wait, at the clause that asked for the lock or at
-the `result` or `wait` of the message. A guarded method asks for its lock when
+[`wait`](r:class.message.wait), for a message that the other runs, or when it
+loads a package whose prologue the other runs ([rule](r:env.search.required)).
+A wait of any of these kinds that would close a ring of such waits, with the
+waiting activity in it, could never end, and it is refused: it raises `SYNTAX
+98.905` in the activity that was about to wait, at the clause that asked for
+the lock, at the `result` or `wait` of the message, or at the load. A guarded method asks for its lock when
 it starts, so a refused guarded method does not run: the sender sees the
 error, or the message keeps it when the message was started, and
 [`result`](r:class.message.result) raises it again. The lock that `GUARD ON`

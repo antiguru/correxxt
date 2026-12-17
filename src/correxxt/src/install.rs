@@ -770,8 +770,10 @@ impl Interp {
                 .running_activation()
                 .map(|activation| activation.settings.clone()),
         };
-        if let Err(failure) = self.run_loaded(parsed, required, CallType::Requires, None, requirer)
-        {
+        let ran = self.run_prologue_of(required, |interp| {
+            interp.run_loaded(parsed, required, CallType::Requires, None, requirer)
+        });
+        if let Err(failure) = ran {
             // `getRequiresFile` caches a package only once it has translated,
             // so a later ask for one whose translation raised translates it
             // again; a package that failed to install or in its prologue
@@ -1140,8 +1142,56 @@ impl Interp {
         let running = self
             .running_activation()
             .map(|activation| activation.settings.clone());
-        self.run_loaded(parsed, id, CallType::Requires, None, running)?;
+        match requires {
+            true => self.run_prologue_of(id, |interp| {
+                interp.run_loaded(parsed, id, CallType::Requires, None, running)
+            })?,
+            false => self.run_loaded(parsed, id, CallType::Requires, None, running)?,
+        };
         Ok(id)
+    }
+
+    /// `run`, the install and prologue of `package`, which a load of it from
+    /// another activity meanwhile waits for (`r[env.search.required]`).
+    fn run_prologue_of<T>(
+        &mut self,
+        package: ProgramId,
+        run: impl FnOnce(&mut Interp) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        self.prologue_started(package);
+        let ran = run(self);
+        self.prologue_ended(package);
+        ran
+    }
+
+    /// Waits, where another activity runs the prologue of `package`, until
+    /// that prologue ends, whether it returns or raises; a load from inside
+    /// the prologue on its own activity answers at once. 98.905 where the
+    /// wait would close a ring of waits (`r[conc.locks.deadlock]`).
+    /// `receiver` is the primitive method's, and `resume` what it answers once
+    /// woken where no Rust frame pins the activity ([`Interp::park_native`]).
+    pub(crate) fn await_prologue(
+        &mut self,
+        package: ProgramId,
+        resume: crate::dispatch::NativeResume,
+        receiver: ObjRef,
+    ) -> Result<Option<crate::dispatch::NativeStarted>, Failure> {
+        let Some(runner) = self.prologue_runner_elsewhere(package) else {
+            return Ok(None);
+        };
+        // **A load that Rust frames pin answers at once.** A prologue runs
+        // pinned, so an activity that runs on this thread meanwhile runs
+        // above it on the stack, and a pinned wait there would be refused as
+        // inverted.
+        if self.activity.pin_depth > 0 {
+            return Ok(None);
+        }
+        if self.deadlocks(runner) {
+            return Err(Raised::deadlock().into());
+        }
+        park_point!(self, crate::pinning::ParkKind::Prologue);
+        let reason = crate::scheduler::ParkReason::Prologue(package);
+        self.park_native(reason, resume, receiver).map(Some)
     }
 
     /// Moves what the first walk recorded for one `::CLASS` and for the
