@@ -815,30 +815,38 @@
 <a href=#815 id=815 data-nosnippet>815</a>                merged,
 <a href=#816 id=816 data-nosnippet>816</a>            } =&gt; {
 <a href=#817 id=817 data-nosnippet>817</a>                drop(worker);
-<a href=#818 id=818 data-nosnippet>818</a>                <span class="self">self</span>.collect_on_baton(running, input, merged, [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]])<span class="question-mark">?
-<a href=#819 id=819 data-nosnippet>819</a>            </span>}
-<a href=#820 id=820 data-nosnippet>820</a>        };
-<a href=#821 id=821 data-nosnippet>821</a>        <span class="self">self</span>.adopt_input_offset();
-<a href=#822 id=822 data-nosnippet>822</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self
-<a href=#823 id=823 data-nosnippet>823</a>            </span>.environments
-<a href=#824 id=824 data-nosnippet>824</a>            .states
-<a href=#825 id=825 data-nosnippet>825</a>            .get_mut(at)
-<a href=#826 id=826 data-nosnippet>826</a>            .and_then(|state| state.io.as_mut())
-<a href=#827 id=827 data-nosnippet>827</a>        {
-<a href=#828 id=828 data-nosnippet>828</a>            <span class="kw">if </span>redirects[<span class="number">0</span>] {
-<a href=#829 id=829 data-nosnippet>829</a>                io.out.extend(split_lines(<span class="kw-2">&amp;</span>waited.out));
-<a href=#830 id=830 data-nosnippet>830</a>            }
-<a href=#831 id=831 data-nosnippet>831</a>            <span class="kw">if </span>redirects[<span class="number">1</span>] &amp;&amp; !io.context.shares_one_target() {
-<a href=#832 id=832 data-nosnippet>832</a>                io.err.extend(split_lines(<span class="kw-2">&amp;</span>waited.err));
-<a href=#833 id=833 data-nosnippet>833</a>            }
-<a href=#834 id=834 data-nosnippet>834</a>        }
-<a href=#835 id=835 data-nosnippet>835</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
-<a href=#836 id=836 data-nosnippet>836</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
-<a href=#837 id=837 data-nosnippet>837</a>        }
-<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
-<a href=#839 id=839 data-nosnippet>839</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
-<a href=#840 id=840 data-nosnippet>840</a>        }
-<a href=#841 id=841 data-nosnippet>841</a>        <span class="prelude-val">Ok</span>(CommandOutcome::of(waited.rc))
-<a href=#842 id=842 data-nosnippet>842</a>    }
-<a href=#843 id=843 data-nosnippet>843</a>}
+<a href=#818 id=818 data-nosnippet>818</a>                <span class="kw">match </span><span class="self">self</span>.sim_halt_ends_command(running) {
+<a href=#819 id=819 data-nosnippet>819</a>                    <span class="prelude-val">Ok</span>(halted) =&gt; halted,
+<a href=#820 id=820 data-nosnippet>820</a>                    <span class="prelude-val">Err</span>(running) =&gt; <span class="self">self</span>.collect_on_baton(
+<a href=#821 id=821 data-nosnippet>821</a>                        running,
+<a href=#822 id=822 data-nosnippet>822</a>                        input,
+<a href=#823 id=823 data-nosnippet>823</a>                        merged,
+<a href=#824 id=824 data-nosnippet>824</a>                        [!redirects[<span class="number">0</span>], !redirects[<span class="number">1</span>]],
+<a href=#825 id=825 data-nosnippet>825</a>                    )<span class="question-mark">?</span>,
+<a href=#826 id=826 data-nosnippet>826</a>                }
+<a href=#827 id=827 data-nosnippet>827</a>            }
+<a href=#828 id=828 data-nosnippet>828</a>        };
+<a href=#829 id=829 data-nosnippet>829</a>        <span class="self">self</span>.adopt_input_offset();
+<a href=#830 id=830 data-nosnippet>830</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="self">self
+<a href=#831 id=831 data-nosnippet>831</a>            </span>.environments
+<a href=#832 id=832 data-nosnippet>832</a>            .states
+<a href=#833 id=833 data-nosnippet>833</a>            .get_mut(at)
+<a href=#834 id=834 data-nosnippet>834</a>            .and_then(|state| state.io.as_mut())
+<a href=#835 id=835 data-nosnippet>835</a>        {
+<a href=#836 id=836 data-nosnippet>836</a>            <span class="kw">if </span>redirects[<span class="number">0</span>] {
+<a href=#837 id=837 data-nosnippet>837</a>                io.out.extend(split_lines(<span class="kw-2">&amp;</span>waited.out));
+<a href=#838 id=838 data-nosnippet>838</a>            }
+<a href=#839 id=839 data-nosnippet>839</a>            <span class="kw">if </span>redirects[<span class="number">1</span>] &amp;&amp; !io.context.shares_one_target() {
+<a href=#840 id=840 data-nosnippet>840</a>                io.err.extend(split_lines(<span class="kw-2">&amp;</span>waited.err));
+<a href=#841 id=841 data-nosnippet>841</a>            }
+<a href=#842 id=842 data-nosnippet>842</a>        }
+<a href=#843 id=843 data-nosnippet>843</a>        <span class="kw">if </span>!redirects[<span class="number">0</span>] {
+<a href=#844 id=844 data-nosnippet>844</a>            <span class="self">self</span>.write_out(<span class="kw-2">&amp;</span>waited.out);
+<a href=#845 id=845 data-nosnippet>845</a>        }
+<a href=#846 id=846 data-nosnippet>846</a>        <span class="kw">if </span>!redirects[<span class="number">1</span>] {
+<a href=#847 id=847 data-nosnippet>847</a>            <span class="self">self</span>.write_err(<span class="kw-2">&amp;</span>waited.err);
+<a href=#848 id=848 data-nosnippet>848</a>        }
+<a href=#849 id=849 data-nosnippet>849</a>        <span class="prelude-val">Ok</span>(CommandOutcome::of(waited.rc))
+<a href=#850 id=850 data-nosnippet>850</a>    }
+<a href=#851 id=851 data-nosnippet>851</a>}
 </code></pre></div></section></main></body></html>

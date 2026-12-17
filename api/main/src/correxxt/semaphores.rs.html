@@ -228,9 +228,9 @@
 <a href=#228 id=228 data-nosnippet>228</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>retest_semaphore(<span class="kw-2">&amp;mut </span><span class="self">self</span>, wait: SemaphoreWait) -&gt; <span class="prelude-ty">Option</span>&lt;SemaphoreWait&gt; {
 <a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">let </span>me = <span class="self">self</span>.running_activity();
 <a href=#230 id=230 data-nosnippet>230</a>        <span class="self">self</span>.activities.semaphores.withdraw(me);
-<a href=#231 id=231 data-nosnippet>231</a>        <span class="comment">// A halt withdrew the wait: an untimed `Sys*Sem` wait answers `0`, as
-<a href=#232 id=232 data-nosnippet>232</a>        // `sem_wait` interrupted does, and every other wait answers that it
-<a href=#233 id=233 data-nosnippet>233</a>        // took nothing.
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="comment">// A halt withdrew the wait: an untimed `Sys*Sem` wait answers `0` and
+<a href=#232 id=232 data-nosnippet>232</a>        // every other wait answers that it took nothing
+<a href=#233 id=233 data-nosnippet>233</a>        // (r[util.syseventsem.wait], r[util.sysmutexsem.request]).
 <a href=#234 id=234 data-nosnippet>234</a>        </span><span class="kw">if </span>std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.woken_by_halt) {
 <a href=#235 id=235 data-nosnippet>235</a>            <span class="kw">let </span>answer = wait.kind == WaitKind::Counting;
 <a href=#236 id=236 data-nosnippet>236</a>            <span class="self">self</span>.activities.semaphores.answers.insert(me, answer);

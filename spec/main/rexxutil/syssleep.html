@@ -299,7 +299,11 @@ e: say condition('o')~code
 <div class="rule" id="r-util.syssleep.answer"><a href="#r-util.syssleep.answer">[util.syssleep.answer]</a></div>
 <p>The call answers <code>0</code>, and not before at least <code>delay</code> seconds have gone by. It
 is a lower bound: the program may be resumed later than that, and how much
-later is not specified.</p>
+later is not specified. A pause that a HALT ends before its time (<a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule
+for the waits a HALT ends</a>) answers <code>4</code> instead, at
+once, and the clause that made the call finishes with that answer before the
+HALT is taken: <code>r = SysSleep(3)</code> assigns <code>4</code> to <code>r</code>, which a <code>SIGNAL ON HALT</code>
+or <code>CALL ON HALT</code> trap can read.</p>
 <pre><code class="language-rexx">call time 'R'
 say SysSleep(0.3) (time('E') &gt;= 0.3)
 call time 'R'

@@ -88374,7 +88374,7 @@ deregistered SAME sent:
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
-<p class="deviations">Deviations: D206</p>
+<p class="deviations">Deviations: D206, D237</p>
 <p>Some command environments are not written in Rexx: the environment <code>SYSTEM</code>,
 which runs commands in the host's shell, the environments that name a shell,
 and those that an application that hosts the interpreter adds. A
@@ -88653,6 +88653,66 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 </code></pre>
+<div class="rule" id="r-class.nativecommandhandler.deviation.237"><a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">[class.nativecommandhandler.deviation.237]</a></div>
+<p><code>command</code> is a method written in Rexx, and a HALT reaches it as it reaches any
+other (<a href="classes/../deviations.html#237-a-halt-during-a-forwarded-command-is-taken-in-the-method-that-forwards-it">Deviation 237</a>).
+A HALT that a signal asks for while it waits for the command it forwards ends
+the wait as it ends the wait for a command issued directly (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.10">the
+rule</a>), and is taken in <code>command</code>. The method does
+not trap it, so it becomes <code>SYNTAX 4.1</code> in the code that called <code>command</code>, the
+handler written in Rexx, which can trap it there. The return code of the
+command, <code>-4</code>, is RC of the command that <code>caller</code> stands for, with the ERROR
+that a return code other than zero raises, whatever the handler answers (<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command">the
+rule</a>). The code that issued the command
+takes no HALT for that signal. A signal that comes while the clause that issues
+the command is evaluated asks for a HALT of the code running it (<a href="classes/../concurrency/halt.html#r-conc.halt.signal">the
+rule</a>): it ends no wait inside the handler or inside
+<code>command</code>, so the command runs to its end, and that code takes the HALT when the
+handler has returned. ooRexx's <code>command</code> is native: a signal while it waits ends
+the wait, RC is <code>0</code>, the handler sees no condition, and the code that issued
+the command takes the HALT as it does for a command issued directly, so that in
+the example ooRexx prints <code>rc 0</code> and then <code>halted at 4</code>.</p>
+<pre><code class="language-rexx">f = SysTempFileName('nch-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt name h
+x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
+address system 'kill -INT $PPID; sleep 1'
+say 'rc' rc
+exit
+h: say 'halted at' sigl
+return
+::class fwd inherit CommandHandler
+::method init
+  expose below
+  use arg below
+::method command
+  expose below
+  use arg command, caller
+  signal on syntax name stopped
+  return below~command(command, caller)
+stopped:
+  say 'the handler took' condition('o')~code
+  return 'stopped'
+::END
+</code></pre>
+<pre><code class="language-output">the handler took 4.1
+rc -4
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> As in the examples of <a href="classes/../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a
+second interpreter runs the program that sends the signal; its text is the
+<code>::RESOURCE</code>. The command sends the signal to that interpreter, its parent,
+and then sleeps, so that the signal comes while <code>command</code> waits for it.</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandcontext"><a class="header" href="#commandcontext">CommandContext</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandContext Class; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]=; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; dropVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; environment; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; error; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; getVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; hasVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; input; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isRedirected; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isValid; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; output; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raise; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseError; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseFailure; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; setVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; variables</p>
 <p class="deviations">Deviations: D109, D183, D206</p>
@@ -109490,21 +109550,34 @@ sent at most once: 1
 <div class="rule" id="r-conc.halt.deviation.10"><a href="concurrency/halt.html#r-conc.halt.deviation.10">[conc.halt.deviation.10]</a></div>
 <p>A HALT that a signal asks for ends the wait of an activity that waits for a
 <code>GUARD ... WHEN</code> condition, for the post of an <code>EventSemaphore</code>, for a
-<code>MutexSemaphore</code>, or in <code>SysSleep</code>. The clause that waited finishes, with
-<code>wait</code> and <code>acquire</code> answering 0, and the activity takes the HALT at once
+<code>MutexSemaphore</code>, in <code>SysWaitEventSem</code> or <code>SysRequestMutexSem</code>, or in
+<code>SysSleep</code>. The clause that waited finishes, with <code>wait</code> and <code>acquire</code>
+answering 0, <code>SysWaitEventSem</code> and <code>SysRequestMutexSem</code> answering <code>0</code> with no
+limit and <code>121</code> with one (<a href="concurrency/../rexxutil/syseventsem.html#r-util.syseventsem.wait">the event rule</a>, <a href="concurrency/../rexxutil/sysmutexsem.html#r-util.sysmutexsem.request">the
+mutex rule</a>), and <code>SysSleep</code> answering <code>4</code> (<a href="concurrency/../rexxutil/syssleep.html#r-util.syssleep.answer">the
+rule</a>), and the activity takes the HALT at once
 (<a href="concurrency/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
-ends the wait for a command too, and RC is then <code>-4</code>. SIGINT and SIGTERM halt
-the program with <code>4.1</code> even when SIGHUP is ignored, as under <code>nohup</code>; ooRexx
-installs no handler then and the signal ends it, and no example tests that. A
-wait for the result or the end of a message, or for the lock of an object, is
+ends the wait for a command too, and RC is then <code>-4</code>; for a command that a
+handler written in Rexx forwards, that wait is in the method <code>command</code> of
+<code>NativeCommandHandler</code>, which is written in Rexx and takes the HALT itself
+(<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">Deviation 237</a>). SIGINT and
+SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
+<code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
+example tests that. A wait for the result or the end of a message, or for the lock of an object, is
 not ended. A <code>halt</code> of a message ends no wait
-(<a href="concurrency/halt.html#r-conc.halt.pending">the rule</a>). ooRexx ends none of these waits for a
-signal. The activity goes on waiting until its condition holds, the post or the
-release comes, or the time is up, and then takes the HALT, so that in the
-example, where nothing posts, releases or opens, it waits for ever. ooRexx's RC
-after a command that a signal interrupted is unpredictable.</p>
+(<a href="concurrency/halt.html#r-conc.halt.pending">the rule</a>). ooRexx ends some of these waits for a
+signal, and only on the activity that the <code>rexx</code> command began the program on:
+there the wait in <code>SysSleep</code>, the wait with no limit in <code>SysWaitEventSem</code> or
+<code>SysRequestMutexSem</code>, and the wait for a command end at once. It ends no wait
+of an activity that a message started, no wait of that activity for a
+<code>GUARD ... WHEN</code> condition, a post or a <code>MutexSemaphore</code>, and no wait that
+begins after the signal came. Such an activity goes on waiting until its
+condition holds, the post or the release comes, or the time is up, and then
+takes the HALT, so that in the example, where nothing posts, releases or opens,
+it waits for ever. ooRexx's RC after a command that a signal interrupted is
+unpredictable.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -112014,18 +112087,23 @@ h: how = 'halted'
 <div class="rule" id="r-native.threads.halt.deviation.10"><a href="native/threads.html#r-native.threads.halt.deviation.10">[native.threads.halt.deviation.10]</a></div>
 <p>When native code asks the interpreter to halt every activity, an activity
 that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
-<code>EventSemaphore</code> or for a <code>MutexSemaphore</code> stops waiting and takes the HALT at
-once, as for <a href="native/../concurrency/halt.html#r-conc.halt.deviation.10">a HALT that a signal asks for</a>
-(<a href="native/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). So does the first
-such wait that the activity begins after the halt was asked for and before it
-takes the HALT, in the call it was running then. ooRexx ends none of these
+<code>EventSemaphore</code>, for a <code>MutexSemaphore</code>, or in <code>SysWaitEventSem</code> or
+<code>SysRequestMutexSem</code> stops waiting and takes the HALT at once, as for <a href="native/../concurrency/halt.html#r-conc.halt.deviation.10">a HALT
+that a signal asks for</a> (<a href="native/../deviations.html#10-signals-halt-and-wake">Deviation
+10</a>). So does the first such wait
+that the activity begins after the halt was asked for and before it takes the
+HALT, in the call it was running then. A <code>SysWaitEventSem</code> or
+<code>SysRequestMutexSem</code> that the halt ends answers <code>0</code> with no limit and <code>121</code>
+with one (<a href="native/../rexxutil/syseventsem.html#r-util.syseventsem.wait">the event rule</a>, <a href="native/../rexxutil/sysmutexsem.html#r-util.sysmutexsem.request">the mutex
+rule</a>). ooRexx ends none of these
 waits for such a halt: the sleep runs its full time, the wait for a post or a
 release goes on until it comes or the time is up, and the guard waits until its
 condition holds, and only then does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
-when the halt ended the wait before two seconds had passed.</p>
+when the halt ended the wait before two seconds had passed. The last two wait
+in <code>SysWaitEventSem</code> and <code>SysRequestMutexSem</code>, and show their answer too.</p>
 <pre><code class="language-rexx">w = .n3zqw~new
 w~start('nap')
 w~ready~wait
@@ -112162,6 +112240,76 @@ h: how = 'halted'
   done~post
 </code></pre>
 <pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  never = SysCreateEventSem()
+  ready~post
+  r = SysWaitEventSem(never, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 121 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+call SysRequestMutexSem w~lock
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = SysCreateMutexSem()
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  r = SysRequestMutexSem(lock, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 121 1
 </code></pre>
 <h2 id="tracing-2"><a class="header" href="#tracing-2">Tracing</a></h2>
 <div class="rule" id="r-native.threads.trace"><a href="native/threads.html#r-native.threads.trace">[native.threads.trace]</a></div>
@@ -120361,7 +120509,11 @@ e: say condition('o')~code
 <div class="rule" id="r-util.syssleep.answer"><a href="rexxutil/syssleep.html#r-util.syssleep.answer">[util.syssleep.answer]</a></div>
 <p>The call answers <code>0</code>, and not before at least <code>delay</code> seconds have gone by. It
 is a lower bound: the program may be resumed later than that, and how much
-later is not specified.</p>
+later is not specified. A pause that a HALT ends before its time (<a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule
+for the waits a HALT ends</a>) answers <code>4</code> instead, at
+once, and the clause that made the call finishes with that answer before the
+HALT is taken: <code>r = SysSleep(3)</code> assigns <code>4</code> to <code>r</code>, which a <code>SIGNAL ON HALT</code>
+or <code>CALL ON HALT</code> trap can read.</p>
 <pre><code class="language-rexx">call time 'R'
 say SysSleep(0.3) (time('E') &gt;= 0.3)
 call time 'R'
@@ -120604,7 +120756,12 @@ handle. A <code>timeout</code> that is <code>0</code> or omitted sets no limit: 
 when a post is there. A <code>timeout</code> above <code>0</code> is a limit, and the call does not
 answer <code>121</code> before at least that long has gone by; how much longer it takes
 is not specified. A <code>timeout</code> below <code>0</code> makes the call answer <code>0</code> at once,
-without a wait and without using a post, whether the semaphore has one or not.</p>
+without a wait and without using a post, whether the semaphore has one or not.
+A wait that a HALT ends (<a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a>) ends at once without using a post: with no
+limit it answers <code>0</code>, as ooRexx's does when a signal ends it, and with a limit
+it answers <code>121</code>, as a wait whose time ran out does. The clause that made the
+call finishes with that answer before the HALT is taken.</p>
 <pre><code class="language-rexx">numeric digits 20
 h = SysCreateEventSem()
 call time 'R'
@@ -121023,7 +121180,13 @@ it, so a second request by that activity waits for its whole <code>timeout</code
 a number of milliseconds from <code>-2147483648</code> to <code>2147483647</code>, where <code>0</code> or no
 <code>timeout</code> sets no limit, a value above <code>0</code> is a limit that the call does not
 answer <code>121</code> before, and a value below <code>0</code> answers <code>0</code> at once without a wait
-and without taking the lock. Any other value raises <code>SYNTAX 88.907</code>.</p>
+and without taking the lock. Any other value raises <code>SYNTAX 88.907</code>. A wait
+that a HALT ends (<a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a>) ends at once without taking the lock, which
+stays with whoever held it: with no limit it answers <code>0</code>, as ooRexx's does when
+a signal ends it, and with a limit it answers <code>121</code>, as a wait whose time ran
+out does. The clause that made the call finishes with that answer before the
+HALT is taken.</p>
 <pre><code class="language-rexx">numeric digits 20
 m = SysCreateMutexSem('')
 say SysRequestMutexSem(m)
@@ -144133,11 +144296,13 @@ ooRexx a collection reclaims the old storage and the routine reads garbage.</p>
 <p>SIGINT and SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as
 under <code>nohup</code>; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
-WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
-wait for the result or the end of a message, or for a lock, is not woken. A
-halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
-When native code asks for a halt of every activity, that halt wakes the same
-waits, and ooRexx leaves them waiting as it does for a signal.</p>
+WHEN condition or for a semaphore; a wait for the result or the end of a
+message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
+SysWaitEventSem or SysRequestMutexSem with no time limit and the wait for a
+command of the activity that the program began on, and can leave the other
+waits waiting for ever. A halted wait for a command sets RC to -4, where
+ooRexx's RC is unpredictable. When native code asks for a halt of every
+activity, that halt wakes the same waits, and ooRexx ends none of them.</p>
 <h2 id="11-sigpipe-in-a-commands-child"><a class="header" href="#11-sigpipe-in-a-commands-child">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
@@ -145658,6 +145823,28 @@ runs each activity on its own thread, so the call's activity goes on as soon as
 the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.</p>
+<h2 id="237-a-halt-during-a-forwarded-command-is-taken-in-the-method-that-forwards-it"><a class="header" href="#237-a-halt-during-a-forwarded-command-is-taken-in-the-method-that-forwards-it">237. A HALT during a forwarded command is taken in the method that forwards it</a></h2>
+<p>The classes of the interpreter that correxxt writes in Rexx behave as methods
+written in Rexx do in all that a program can see apart from their speed: the
+conditions they raise or leave untrapped, the HALT they take at their own
+clause boundaries, and the lines they add to a traceback. A HALT that a signal
+asks for while one of their methods runs is taken in that method and, where the
+method does not trap it, becomes <code>SYNTAX 4.1</code> in the code that sent the
+message. The method <code>command</code> of <code>NativeCommandHandler</code> is one of them
+(<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">rule</a>): a HALT that a signal asks
+for while it waits for the command it forwards ends that wait, and RC is <code>-4</code>,
+as for a command issued directly, but the HALT is taken in <code>command</code> and becomes
+<code>SYNTAX 4.1</code> in the handler that called it. The code that issued the command
+takes no HALT. So is the method <code>init</code> of the <code>CommandContext</code> that the
+interpreter makes for a command before it sends it to a handler written in
+Rexx: a HALT asked for while it runs becomes <code>SYNTAX 4.1</code> of the clause that
+issued the command. ooRexx's methods are native: the wait ends, RC is <code>0</code>, the
+handler sees nothing, and the code that issued the command takes the HALT, as
+it does for a command issued directly. A signal that comes while the clause that
+issues the command is evaluated, before any of these methods has been entered,
+asks for a HALT of the code that issued it in both: the forwarded command runs
+to its end, and that code takes the HALT afterwards. Ruled by the owner on
+2026-12-17 (#1799).</p>
 
                     </main>
 

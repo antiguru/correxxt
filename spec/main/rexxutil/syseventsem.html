@@ -300,7 +300,12 @@ handle. A <code>timeout</code> that is <code>0</code> or omitted sets no limit: 
 when a post is there. A <code>timeout</code> above <code>0</code> is a limit, and the call does not
 answer <code>121</code> before at least that long has gone by; how much longer it takes
 is not specified. A <code>timeout</code> below <code>0</code> makes the call answer <code>0</code> at once,
-without a wait and without using a post, whether the semaphore has one or not.</p>
+without a wait and without using a post, whether the semaphore has one or not.
+A wait that a HALT ends (<a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a>) ends at once without using a post: with no
+limit it answers <code>0</code>, as ooRexx's does when a signal ends it, and with a limit
+it answers <code>121</code>, as a wait whose time ran out does. The clause that made the
+call finishes with that answer before the HALT is taken.</p>
 <pre><code class="language-rexx">numeric digits 20
 h = SysCreateEventSem()
 call time 'R'
