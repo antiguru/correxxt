@@ -919,12 +919,13 @@ err 98.905
 
 r[conc.locks.deviation.14]
 An activity that waits inside a nested construct, such as the code of an
-INTERPRET or a method that [`run`](r:class.object.run) runs, for something,
-such as a lock, a result or the change of a variable, that only an activity
-that is suspended beneath it can provide is refused, and the program ends with
-exit code 120. ooRexx runs each activity on a thread of its own, so the
-activity that waits is not in the way of the one that must go on, and the
-program ends normally.
+INTERPRET, a method that [`run`](r:class.object.run) runs, a package's
+prologue or the installation of a `::REQUIRES`, for something, such as a lock,
+a result, the change of a variable or the end of a package's prologue
+([rule](r:env.search.required)), that only an activity that is suspended
+beneath it can provide is refused, and the program ends with exit code 120.
+ooRexx runs each activity on a thread of its own, so the activity that waits
+is not in the way of the one that must go on, and the program ends normally.
 The refusal comes once nothing else can run, and only where the wait provably
 never ends: while no native code from outside the interpreter can run, as
 [the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.

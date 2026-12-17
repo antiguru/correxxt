@@ -484,7 +484,33 @@ fn a_waiting_package_subclass_takes_the_package_after_the_prologue() {
 /// prologue then goes on, and the load that ran it answers.
 #[test]
 fn a_load_that_would_close_a_ring_of_waits_raises_98_905() {
-    let dir = fresh_root("wait-ring").join("prog");
+    assert_eq!(
+        ring_output("wait-ring", ".Package~new(PATH)"),
+        "W holds | prologue starts | prologue pokes | W raised 98.905 | poked | prologue ends | \
+         main answered\n"
+    );
+}
+
+/// The installation of a `::REQUIRES` whose wait for a prologue would close
+/// a ring of waits is refused with 98.905 as a load by `Package~new` is,
+/// before it would wait pinned.
+#[test]
+fn a_requires_that_would_close_a_ring_of_waits_raises_98_905() {
+    assert_eq!(
+        ring_output(
+            "wait-ring-requires",
+            ".Package~new('src', '::requires \"' || PATH || '\"')"
+        ),
+        "W holds | prologue starts | prologue pokes | W raised 98.905 | poked | prologue ends | \
+         main answered\n"
+    );
+}
+
+/// The output of a program whose prologue, run by the main program's load,
+/// waits for a guard lock that activity `W` holds while `W` loads the same
+/// file by `w_load`, with `PATH` for the file's path.
+fn ring_output(name: &str, w_load: &str) -> String {
+    let dir = fresh_root(name).join("prog");
     let file = dir.join("ring.rex");
     fs::write(
         &file,
@@ -508,7 +534,7 @@ fn a_load_that_would_close_a_ring_of_waits_raises_98_905() {
          \x20 .local~log~append('W holds')\n\
          \x20 call SysSleep 0.6\n\
          \x20 signal on syntax name refused\n\
-         \x20 p = .Package~new(PATH)\n\
+         \x20 p = W_LOAD\n\
          \x20 .local~log~append('W answered')\n\
          \x20 return p\n\
          refused:\n\
@@ -516,6 +542,7 @@ fn a_load_that_would_close_a_ring_of_waits_raises_98_905() {
          \x20 return .nil\n\
          ::method poke\n\
          \x20 .local~log~append('poked')\n"
+        .replace("W_LOAD", w_load)
         .replace("PATH", &format!("'{}'", file.display()));
     let invocation = correxxt::Invocation::none()
         .with_deadline(std::time::Duration::from_secs(60))
@@ -524,10 +551,68 @@ fn a_load_that_would_close_a_ring_of_waits_raises_98_905() {
         ));
     let program = dir.join("main.rex");
     let run = correxxt::run_program(&program.to_string_lossy(), source.into_bytes(), invocation);
-    assert_eq!(run.exit_code, 0, "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(
-        String::from_utf8_lossy(&run.stdout),
-        "W holds | prologue starts | prologue pokes | W raised 98.905 | poked | prologue ends | \
-         main answered\n"
+        run.exit_code,
+        0,
+        "{name}: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    String::from_utf8_lossy(&run.stdout).into_owned()
+}
+
+/// `second_load` for a load that Rust frames pin: it is refused as an
+/// inverted wait, exit code 120, because the prologue it waits for runs
+/// pinned below it (Deviation 14), where ooRexx waits.
+fn assert_pinned_load_refused(name: &str, load: &str, extra: &str) {
+    let run = second_load(name, SLOW_PROLOGUE, load, extra);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert_eq!(run.exit_code, 120, "{name}: {stderr}");
+    assert!(
+        stderr.contains(
+            "a pinned wait for a package's prologue that only an activity pinned below it can end"
+        ),
+        "{name}: {stderr}"
+    );
+    assert!(
+        !String::from_utf8_lossy(&run.stdout).contains("main answered"),
+        "{name}: the load answered"
+    );
+}
+
+/// A load inside INTERPRET of a file whose prologue another activity runs
+/// is refused (Deviation 14).
+#[test]
+fn a_load_inside_interpret_waiting_for_a_prologue_is_refused() {
+    assert_pinned_load_refused(
+        "pinned-interpret",
+        "viainterpret(PATH)",
+        "::routine viainterpret\n\
+         \x20 interpret 'return .Package~new(arg(1))'\n",
+    );
+}
+
+/// A load inside another package's prologue of a file whose prologue
+/// another activity runs is refused (Deviation 14).
+#[test]
+fn a_load_inside_a_prologue_waiting_for_a_prologue_is_refused() {
+    assert_pinned_load_refused(
+        "pinned-prologue",
+        "viaprologue(PATH)",
+        "::routine viaprologue\n\
+         \x20 .local~slow = arg(1)\n\
+         \x20 return .Package~new('inner', 'q = .Package~new(.local~slow)')\n",
+    );
+}
+
+/// The installation of a `::REQUIRES` of a file whose prologue another
+/// activity runs is refused (Deviation 14): it finds the package already
+/// cached and waits pinned there.
+#[test]
+fn a_requires_waiting_for_a_prologue_is_refused() {
+    assert_pinned_load_refused(
+        "pinned-requires",
+        "viarequires(PATH)",
+        "::routine viarequires\n\
+         \x20 return .Package~new('src', '::requires \"' || arg(1) || '\"')\n",
     );
 }

@@ -466,8 +466,11 @@ another activity, from a clause that is not inside a nested construct such as
 INTERPRET or the prologue of a package, waits until the prologue has ended,
 whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
 answers the package, which is not run again; a subclass of `Package` makes the
-package its instance and sends it `INIT` after the wait. A load of the package
-from inside its own prologue, in the activity that runs it, is answered at once.
+package its instance and sends it `INIT` after the wait. Such a load inside a
+nested construct, and the installation of a `::REQUIRES` that names the
+package, wait for a prologue that runs beneath them, and the wait is refused as
+[Deviation 14](r:conc.locks.deviation.14) says. A load of the package from
+inside its own prologue, in the activity that runs it, is answered at once.
 A wait of this kind that would close a ring of waits is refused as [the deadlock
 rule](r:conc.locks.deadlock) says. The macro is installed as the package, and
 the name as it was given, with no ending added, is the name of the package and

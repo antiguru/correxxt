@@ -782,7 +782,11 @@ line of a queue or a mutex, is not specified. Some blocking operations of the
 library hold every activity, and some busy-waiting code in nested constructs
 does not end; they are the cases of [Deviation
 16](../deviations.md#16-blocking-operations-hold-every-activity) and
-[Deviation 18](r:conc.activities.deviation.18).
+[Deviation 18](r:conc.activities.deviation.18). A wait inside a nested
+construct that only an activity suspended beneath it can end is refused, as
+[Deviation 14](r:conc.locks.deviation.14) says; the load of a package whose
+prologue another activity runs, made inside INTERPRET, inside the prologue of
+another package or by the installation of a `::REQUIRES`, is such a wait.
 
 ```rexx
 g = .gate~new

@@ -604,7 +604,32 @@ impl Interp {
         if let Some(package) = self.program_package(loaded) {
             self.roots.activity_mut().push_temp(package);
         }
+        // **A `::REQUIRES` being installed waits pinned** for a prologue
+        // another activity runs (`r[env.search.required]`): the install is
+        // half done, so it cannot park and be entered again. The prologue
+        // runs pinned below this activity, so the wait is inverted
+        // (Deviation 14).
+        if directive {
+            self.await_prologue_pinned(loaded)?;
+        }
         Ok(loaded)
+    }
+
+    /// Waits on this Rust stack until no other activity runs `package`'s
+    /// prologue; 98.905 where the wait would close a ring of waits
+    /// (`r[conc.locks.deadlock]`).
+    fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
+        while let Some(runner) = self.prologue_runner_elsewhere(package) {
+            if self.deadlocks(runner) {
+                return Err(Raised::deadlock().into());
+            }
+            park_point!(self, crate::pinning::ParkKind::Prologue);
+            if let Some(failure) = self.pinned_wait(crate::scheduler::ParkReason::Prologue(package))
+            {
+                return Err(failure);
+            }
+        }
+        Ok(())
     }
 
     /// [`Interp::load_requires`]'s lookup and load.
@@ -1170,6 +1195,8 @@ impl Interp {
     /// wait would close a ring of waits (`r[conc.locks.deadlock]`).
     /// `receiver` is the primitive method's, and `resume` what it answers once
     /// woken where no Rust frame pins the activity ([`Interp::park_native`]).
+    /// Where one does, the wait is pinned, and the prologue runs pinned below
+    /// it: an inverted wait (Deviation 14).
     pub(crate) fn await_prologue(
         &mut self,
         package: ProgramId,
@@ -1179,13 +1206,6 @@ impl Interp {
         let Some(runner) = self.prologue_runner_elsewhere(package) else {
             return Ok(None);
         };
-        // **A load that Rust frames pin answers at once.** A prologue runs
-        // pinned, so an activity that runs on this thread meanwhile runs
-        // above it on the stack, and a pinned wait there would be refused as
-        // inverted.
-        if self.activity.pin_depth > 0 {
-            return Ok(None);
-        }
         if self.deadlocks(runner) {
             return Err(Raised::deadlock().into());
         }
