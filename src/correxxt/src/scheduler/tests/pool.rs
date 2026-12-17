@@ -60,7 +60,8 @@ impl Meeting {
     }
 }
 
-static MEETINGS: [Meeting; 4] = [
+static MEETINGS: [Meeting; 5] = [
+    Meeting::new(),
     Meeting::new(),
     Meeting::new(),
     Meeting::new(),
@@ -68,11 +69,12 @@ static MEETINGS: [Meeting; 4] = [
 ];
 
 /// How long the meeting in each slot waits for its second call.
-const PATIENCE: [Duration; 4] = [
+const PATIENCE: [Duration; 5] = [
     Duration::from_secs(10),
     Duration::from_millis(300),
     Duration::from_secs(2),
     Duration::from_secs(10),
+    Duration::from_secs(5),
 ];
 
 extern "C-unwind" fn meet<const SLOT: usize>(
@@ -125,6 +127,8 @@ fn library() -> correxxt_api::load::Library {
         ("MEETBRIEFLY", meet::<1>),
         ("MEETATFULLPOOL", meet::<2>),
         ("MEETNESTED", meet::<3>),
+        ("MEETAGAIN", meet::<4>),
+        ("AWAITTHENSEND", correxxt_api::load::await_then_send),
         ("NAP", nap),
         ("HERE", here),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
@@ -449,6 +453,61 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 0 other\n");
     assert_eq!(MEETINGS[3].outcome(), (2, 0));
+}
+
+/// A native call that blocks, made by a callback of another native call whose vacancy a thread
+/// serves already: the other activities run while it blocks. Main's pinned `AWAITTHENSEND`
+/// waits for a file that the started `T` writes, which it does only once a thread serves the
+/// call's vacancy, and then sends `INNER`, which raises a flag and waits in `MEETAGAIN` for the
+/// started `W`, which waits on the flag under a guard and so runs only while `INNER` blocks.
+/// `T` goes on running until main is done, so that it, not `W`, is the activity that ran last
+/// when the callback began, which stays stopped until the callback returns (#1701).
+// spec: native.threads.blocking
+#[test]
+fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {
+    MEETINGS[4].reset();
+    let path = awaited_file("served-then-nested");
+    let ran = run(
+        &format!(
+            ".environment~done = 0\n\
+             .environment~w = .w~new\n\
+             u = .environment~w~start('awaitflag')\n\
+             t = .t~new~start('other')\n\
+             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             .environment~done = 1\n\
+             say 'main' u~result t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method inner\n\
+               .environment~w~raise\n\
+               call MEETAGAIN\n\
+             ::class w\n\
+             ::method init\n\
+               expose flag\n\
+               flag = 0\n\
+             ::method raise\n\
+               expose flag\n\
+               flag = 1\n\
+             ::method awaitflag\n\
+               expose flag\n\
+               guard on when flag = 1\n\
+               call MEETAGAIN\n\
+               return 'w'\n\
+             ::class t\n\
+             ::method other\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               do until .environment~done = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+               return 't'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main w t\n");
+    assert_eq!(MEETINGS[4].outcome(), (2, 0));
 }
 
 /// A lone activity's pinned native calls, which run with the baton vacated, have the timer
