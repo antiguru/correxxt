@@ -7,6 +7,9 @@ use correxxt_inventory::errors::expand;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+#[path = "support/api_socket.rs"]
+mod api_socket;
+
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
 fn repository() -> PathBuf {
@@ -29,11 +32,8 @@ fn scratch(name: &str) -> PathBuf {
 /// `rexx` running `arguments` in `cwd` with a service of its own, which is
 /// stopped after; `library_path`, where given, is the run's library path.
 fn run_rexx(arguments: &[&str], cwd: &Path, library_path: Option<&Path>) -> Output {
-    let api = cwd.join("api");
-    std::fs::create_dir_all(&api).expect("the service directory");
-    // The service refuses a directory that others can use, and says so.
-    std::fs::set_permissions(&api, std::os::unix::fs::PermissionsExt::from_mode(0o700))
-        .expect("a private service directory");
+    let service = api_socket::private_service();
+    let api = service.dir();
     let bin = Path::new(REXX).parent().expect("rexx has a directory");
     let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
@@ -45,7 +45,7 @@ fn run_rexx(arguments: &[&str], cwd: &Path, library_path: Option<&Path>) -> Outp
         .arg(REXX)
         .args(arguments)
         .current_dir(cwd)
-        .env("REXX_API_DIR", &api)
+        .env("REXX_API_DIR", api)
         .env("PATH", path)
         .env_remove("LD_LIBRARY_PATH")
         .env_remove("REXX_SWITCH_MODE")
@@ -56,7 +56,7 @@ fn run_rexx(arguments: &[&str], cwd: &Path, library_path: Option<&Path>) -> Outp
     let output = command.output().expect("rexx runs");
     let _ = Command::new(bin.join("rxapi"))
         .arg("--stop")
-        .env("REXX_API_DIR", &api)
+        .env("REXX_API_DIR", api)
         .output();
     output
 }

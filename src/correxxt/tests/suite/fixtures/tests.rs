@@ -208,6 +208,9 @@ fn the_crate_side_loads_a_package_that_requires_its_own_directory() {
     let run = scratch_run("package-directory");
     fs::create_dir_all(&run).expect("the run directory");
     let bin = crate_bin(&run);
+    let [rxapi, _, _] = service_binaries();
+    let service = super::PrivateService::new(super::Side::Crate, Some(rxapi))
+        .expect("a private API service directory");
     let program = run.join("requires-parser.rex");
     fs::write(&program, "say .Rexx.Parser~id\n::requires 'parser.cls'\n").expect("the program");
     let output = std::process::Command::new(bin.join("rexx"))
@@ -219,7 +222,7 @@ fn the_crate_side_loads_a_package_that_requires_its_own_directory() {
                 .into_iter()
                 .map(|(name, value)| (OsString::from_vec(name), OsString::from_vec(value))),
         )
-        .env("REXX_API_DIR", run.join("api"))
+        .env("REXX_API_DIR", service.dir())
         .output()
         .expect("the crate's rexx runs");
     assert_eq!(

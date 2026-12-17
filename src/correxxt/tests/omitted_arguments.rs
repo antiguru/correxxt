@@ -192,7 +192,7 @@ fn run(name: usize, program: &str, oracle: bool) -> String {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a case directory");
     std::fs::write(dir.join("probe.rex"), program).expect("the program");
-    let api = rexx_service::service_dir(&root, name);
+    let api = rexx_service::service(oracle);
     let mut command = rexx_service::with_service(
         Command::new(if oracle {
             rexx_service::oracle_rexx()
@@ -200,7 +200,7 @@ fn run(name: usize, program: &str, oracle: bool) -> String {
             rexx_service::own_rexx().to_path_buf()
         }),
         oracle,
-        &api,
+        api.dir(),
     );
     let output = command
         .arg("probe.rex")
@@ -208,9 +208,7 @@ fn run(name: usize, program: &str, oracle: bool) -> String {
         .stdin(Stdio::null())
         .output()
         .expect("rexx runs");
-    if !oracle {
-        rexx_service::stop_own_service(&api);
-    }
+    drop(api);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         output.status.code(),

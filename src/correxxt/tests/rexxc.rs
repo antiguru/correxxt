@@ -8,6 +8,8 @@
 //! bytes of the file [`output_name`] spells after the run, the part of an
 //! image both sides write alike, and removes it.
 
+#[path = "support/api_socket.rs"]
+mod api_socket;
 #[path = "support/banner.rs"]
 mod banner;
 #[path = "support/error_text.rs"]
@@ -350,28 +352,23 @@ fn rows() -> Vec<Row> {
 
 /// Runs this crate's `rexxc FILE -s` on `program`, from a fresh directory
 /// below `root`. A `REGISTERED` directive registers its function with the
-/// API service in `root`'s own service directory, which [`stop_service`]
-/// ends.
+/// API service of `root`'s run ([`api_socket::api_dir`]), which
+/// [`stop_service`] ends.
 fn compile(root: &Path, name: &str, program: &[u8]) -> std::process::Output {
     let dir = root.join(name);
     std::fs::create_dir_all(&dir).expect("a row directory");
     std::fs::write(dir.join("p.rex"), program).expect("the program");
     command(Path::new(env!("CARGO_BIN_EXE_rexxc")), &dir, false)
         .args(["p.rex", "-s"])
-        .env("REXX_API_DIR", root.join("api"))
+        .env("REXX_API_DIR", api_socket::api_dir(root))
         .output()
         .expect("rexxc starts")
 }
 
-/// Stops the API service [`compile`] may have started below `root`.
+/// Stops the API service [`compile`] may have started for `root`'s run and
+/// removes its directory.
 fn stop_service(root: &Path) {
-    let rxapi = Path::new(env!("CARGO_BIN_EXE_rexxc")).with_file_name("rxapi");
-    if rxapi.is_file() {
-        let _ = Command::new(rxapi)
-            .arg("--stop")
-            .env("REXX_API_DIR", root.join("api"))
-            .output();
-    }
+    api_socket::end_api_dir(root);
 }
 
 /// How this crate's `rexxc` answer for a row stands against the recorded one.
