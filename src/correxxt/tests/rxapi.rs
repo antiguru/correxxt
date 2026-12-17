@@ -383,6 +383,54 @@ fn other_activities_run_while_a_macro_call_waits_for_its_image() {
     assert_eq!(answer, "stalled 1 ran 1\n");
 }
 
+/// Two activities load the macro `HELDPKG`, added with `order`, by `load` while the daemon is
+/// stopped for two seconds, so that each waits for the macrospace before either installs the
+/// package. Answers how many times the package's prologue ran and whether both loads answered
+/// the same package.
+fn load_a_macro_twice_at_once(order: &str, load: &str) -> String {
+    let service = Service::new();
+    let output = service.run(&format!(
+        "'true'\n\
+         call lineout 'heldpkg.txt', '.local~prologues = .local~prologues + 1'\n\
+         call lineout 'heldpkg.txt'\n\
+         call SysAddRexxMacro 'HELDPKG', 'heldpkg.txt', '{order}'\n\
+         call SysFileDelete 'heldpkg.txt'\n\
+         .local~prologues = 0\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         t = .loader~new~start('load')\n\
+         p = .loader~new~load\n\
+         say 'prologues' .local~prologues 'same' (p == t~result)\n\
+         exit\n\
+         ::class loader\n\
+         ::method load\n\
+           return {load}\n",
+    ));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    stdout(&output)
+}
+
+/// A macro of the order `B` that two activities load by `new` of `Package` while both wait for
+/// the macrospace is installed once: the load that installs second answers the first's package.
+// spec: env.search.required, native.threads.blocking
+#[test]
+fn a_macro_loaded_by_two_activities_at_once_runs_its_prologue_once() {
+    let answer = load_a_macro_twice_at_once("B", ".Package~new('HELDPKG')");
+    assert_eq!(answer, "prologues 1 same 1\n");
+}
+
+/// As above for a macro of the order `A`, which is looked for once no file is found, required by
+/// a `::REQUIRES` of a package each activity makes from source.
+// spec: env.search.required, native.threads.blocking
+#[test]
+fn a_macro_required_by_two_activities_at_once_runs_its_prologue_once() {
+    let answer = load_a_macro_twice_at_once(
+        "A",
+        ".Package~new('requirer', .array~of('::requires \"HELDPKG\"'))~importedPackages[1]",
+    );
+    assert_eq!(answer, "prologues 1 same 1\n");
+}
+
 /// The first example of `conc.halt.uninit.runs` with the service connected, so that each of
 /// main's `SysSleep` calls asks it whether the name is a macro. An activity's `GC('FORCE')` runs an
 /// `UNINIT` that waits for main to set a flag. Main's quick request does not leave it below the

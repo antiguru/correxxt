@@ -454,16 +454,21 @@ name in [the macrospace](r:env.search.macro) is found as well, though not by
 `findProgram`, its name matched without regard to case: one added with the
 order `B` before the file, and one added with `A` when no file is found. A
 package that was loaded before under the name, or from the file that the name
-finds, is answered first, and no macro is looked for. The macro is installed as
-the package, and the name as it was given, with no ending added, is the name of
-the package and the name that its own `::REQUIRES` directives search from. In
-the first example, the file `a3zqrd/a3zqrreq.rex` requires the file `a3zqrsib`
-that stands beside it and not in the current directory, where the file is
-`a3zqrsib.cls` and not the file `a3zqrsib.rex`. A package that is made from the
-file finds the file by `loadPackage` and by `findProgram` but not by `new`, and
-`findProgram` does not take the `.cls` file. A source package finds no file
-beside it. A file `a3zqpd.x.cls` stands in the current directory without the
-file `a3zqpd.x`, and `new` does not find it for the name `a3zqpd.x`. In the
+finds, is answered first, and no macro is looked for. Looking for a macro lets
+other activities run ([rule](r:native.threads.blocking)), and a load that
+another activity makes of the name or of the file meanwhile is answered in the
+same way, so that two activities that load one name at once install one package
+and run its prologue once ([Deviation
+22](../deviations.md#22-one-schedule-for-racing-activities)). The macro is
+installed as the package, and the name as it was given, with no ending added, is
+the name of the package and the name that its own `::REQUIRES` directives search
+from. In the first example, the file `a3zqrd/a3zqrreq.rex` requires the file
+`a3zqrsib` that stands beside it and not in the current directory, where the
+file is `a3zqrsib.cls` and not the file `a3zqrsib.rex`. A package that is made
+from the file finds the file by `loadPackage` and by `findProgram` but not by
+`new`, and `findProgram` does not take the `.cls` file. A source package finds
+no file beside it. A file `a3zqpd.x.cls` stands in the current directory without
+the file `a3zqpd.x`, and `new` does not find it for the name `a3zqpd.x`. In the
 second example a macro of each order is added from a file that is then deleted.
 The macro of `B` is run although a file of its name stands in the current
 directory, the file is run for the name of the macro of `A`, and the macro of

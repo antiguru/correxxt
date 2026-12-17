@@ -210,7 +210,10 @@ Activities switch only at slice ends, waits and ends, chosen by one
 scheduler, so a program whose ooRexx output depends on thread timing gets
 one order here, which ooRexx may give rarely or not at all. This covers how
 a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands.
+from another activity lands. It also covers two activities that load one
+package at once ([the required rule](r:env.search.required)): here one
+installs it and runs its prologue, and the other is answered that package.
+ooRexx may install it twice, or run its prologue twice.
 
 ## 23. Threads of native calls
 
