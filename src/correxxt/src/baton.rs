@@ -1180,6 +1180,85 @@ mod tests {
         baton.release();
     }
 
+    /// Where the vacancy made above a claimer serving itself was handed on,
+    /// so that the claimed vacancy's strand is set aside, the vacating
+    /// thread's take does not claim that vacancy, though it is free and
+    /// innermost on the strand in force: it is not above the claimed one.
+    /// The take waits until the strand set aside is in force again and the
+    /// claimer's lend to itself frees the claimed vacancy.
+    ///
+    /// The claimer and the server are not scoped, so that a take that answers
+    /// [`Took::Above`] fails the test rather than leaving it hanging on them.
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the handed vacancy stays held while the vacating thread comes to wait"
+    )]
+    fn a_vacating_thread_does_not_claim_a_vacancy_on_another_strand() {
+        let baton = std::sync::Arc::new(Baton::<u8>::new());
+        baton.acquire();
+        let vacancy = baton.vacate(1);
+        let (vacated, seen) = std::sync::mpsc::channel();
+        let (resume, resumed) = std::sync::mpsc::channel::<()>();
+        let (handed, held) = std::sync::mpsc::channel();
+        let claimer = std::thread::spawn({
+            let baton = std::sync::Arc::clone(&baton);
+            move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                let hook_baton = std::sync::Arc::clone(&baton);
+                baton.lend_to_self(2, move || hook_baton.free_vacancy());
+                let above = baton.vacate(3);
+                vacated.send(()).expect("the test hands the vacancy on");
+                // Not waiting on the baton meanwhile, so as not to take the
+                // vacancy back once its server frees it.
+                resumed.recv().expect("the server gives the vacancy back");
+                assert_eq!(baton.await_return(above), Returned::Back);
+                assert_eq!(baton.lent(), Some(2));
+                baton.give_back();
+            }
+        });
+        seen.recv().expect("the claimer vacates above its lend");
+        let server = std::thread::spawn({
+            let baton = std::sync::Arc::clone(&baton);
+            move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(false, false),
+                    Awaited::Lent(3)
+                ));
+                handed.send(()).expect("the test takes meanwhile");
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                baton.free_vacancy();
+                // Left free while the take, woken by the free, looks at it.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(3)
+                ));
+                baton.give_back();
+                resume.send(()).expect("the claimer waits for its strand");
+            }
+        });
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(3)
+                ));
+                baton.hand_vacancy(server.thread().id());
+            });
+        });
+        held.recv().expect("the server holds the handed vacancy");
+        assert_eq!(baton.take_vacancy(vacancy), Took::Back);
+        server.join().expect("the server ends");
+        claimer.join().expect("the claimer ends");
+        baton.give_back_or_free();
+        assert!(baton.reclaim_free(vacancy));
+        baton.release();
+    }
+
     /// A vacancy made by a callback that a claimer serves in its claimed
     /// vacancy by lending the baton to itself is not handed back to that
     /// claimer ([`Baton::lender_serving_below`]): it waits for no lend, so it
