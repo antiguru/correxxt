@@ -1303,6 +1303,48 @@ fn an_exit_raises_a_condition_object_with_its_rc_object() {
     );
 }
 
+// spec: instr.trace.setting.commands.options
+/// A classic subcommand handler and a command exit report a command's FAILURE in their flags, so
+/// under `::OPTIONS FAILURE SYNTAX` the command is traced and sets `.RS` before the SYNTAX error.
+/// Measured on the oracle with the same driver and program.
+#[test]
+fn a_failure_reported_in_flags_is_traced_before_options_syntax() {
+    let output = run_driver(
+        "status_failure",
+        &[(
+            "status_failure.rex",
+            ".traceoutput~destination(.output)\n\
+             call send 'CLS'\n\
+             call send 'EXT'\n\
+             exit\n\
+             send: procedure\n\
+             \x20 signal on syntax\n\
+             \x20 address value arg(1)\n\
+             \x20 'fail'\n\
+             \x20 say 'went on' rc .rs\n\
+             \x20 return\n\
+             syntax: say condition('o')~code rc .rs\n\
+             \x20 return\n\
+             ::options failure syntax\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "     8 *-*   'fail'\n\
+         \x20      >>>     \"fail\"\n\
+         \x20      +++     \"RC(5)\"\n\
+         98.971 98 -1\n\
+         \x20    8 *-*   'fail'\n\
+         \x20      >>>     \"fail\"\n\
+         \x20      +++     \"RC(6)\"\n\
+         98.971 98 -1\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// A native `+` that assigns its receiver's object variable `K` with `SetObjectVariable`, sent
 /// from `t.k = t.k + 1` in a method of the same class that exposes `k`: the write takes its tail
 /// from `k` as the native left it, so it lands on `t.B` and `t.A` keeps the stem's default.
