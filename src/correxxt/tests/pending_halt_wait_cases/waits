@@ -381,6 +381,38 @@ out> handler took 4.1
 out> rc -4
 out> 1
 
+# A halt queued as the clause that issues a forwarded command starts is the
+# issuing call's (r[conc.halt.signal]): the handler written in Rexx and the
+# native handler's `command` are called methods, so it ends no wait inside
+# them (r[class.nativecommandhandler.deviation.237]). The forwarded command
+# runs to its end, touching the file, and the issuing code takes the HALT
+# after the handler has returned, with the command's RC. K is the boundary
+# that starts the issuing clause; a command issued directly in the same place
+# ends at once, as the two command cases above show.
+program halt=17
+signal on halt name h
+x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
+f = systempfilename('/tmp/correxxt-halted-????????')
+address system 'sleep 0.3; touch' f
+say 'not halted'
+exit
+h: say 'halted' sigl rc (stream(f, 'c', 'query exists') \== '')
+call sysfiledelete f
+exit
+::class fwd inherit CommandHandler
+::method init
+  expose below
+  use arg below
+::method command
+  expose below
+  use arg command, caller
+  say 'in handler'
+  return below~command(command, caller)
+----
+rc> 0
+out> in handler
+out> halted 4 0 1
+
 # A halt for the clause that calls a routine is taken when the routine
 # returns (r[conc.halt.signal]): it does not end the routine's sleep.
 program halt=3

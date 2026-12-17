@@ -2068,3 +2068,27 @@ runs each activity on its own thread, so the call's activity goes on as soon as
 the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.
+
+## 237. A HALT during a forwarded command is taken in the method that forwards it
+
+The classes of the interpreter that correxxt writes in Rexx behave as methods
+written in Rexx do in all that a program can see apart from their speed: the
+conditions they raise or leave untrapped, the HALT they take at their own
+clause boundaries, and the lines they add to a traceback. A HALT that a signal
+asks for while one of their methods runs is taken in that method and, where the
+method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
+message. The method `command` of `NativeCommandHandler` is one of them
+([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
+for while it waits for the command it forwards ends that wait, and RC is `-4`,
+as for a command issued directly, but the HALT is taken in `command` and becomes
+`SYNTAX 4.1` in the handler that called it. The code that issued the command
+takes no HALT. So is the method `init` of the `CommandContext` that the
+interpreter makes for a command before it sends it to a handler written in
+Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
+issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
+handler sees nothing, and the code that issued the command takes the HALT, as
+it does for a command issued directly. A signal that comes while the clause that
+issues the command is evaluated, before any of these methods has been entered,
+asks for a HALT of the code that issued it in both: the forwarded command runs
+to its end, and that code takes the HALT afterwards. Ruled by the owner on
+2026-12-17 (#1799).

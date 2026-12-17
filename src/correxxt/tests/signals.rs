@@ -613,6 +613,35 @@ fn sigint_ends_a_forwarded_command_wait() {
     );
 }
 
+/// A halt that ends the wait of a forwarded command is taken in the native
+/// handler's `command`, a method written in Rexx: there it becomes `4.1`,
+/// which the handler that called it traps, and the code that issued the
+/// command takes no HALT though it has a trap for one; RC is the forward's
+/// `-4`. The pause puts the signal inside the wait. The oracle's method is
+/// native and prints `a`, `rc 0` and `halted 5` (DEVIATIONS entry 237).
+// spec: class.nativecommandhandler.deviation.237
+#[test]
+fn sigint_during_a_forwarded_command_is_taken_in_the_native_handler() {
+    halts_after(
+        "forwardedtaken",
+        "call on halt name halted\n\
+         x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
+         say 'a'\naddress system 'sleep 5'\nsay 'rc' rc\nexit\nhalted: say 'halted' sigl\nreturn\n\
+         ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
+         ::method command\n  expose below\n  use arg command, caller\n\
+         signal on syntax name stopped\n  return below~command(command, caller)\n\
+         stopped:\n  say 'the handler took' condition('o')~code\n  return 'stopped'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nthe handler took 4.1\nrc -4\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A forwarded command's output, piped back to an embedding's own sinks, is
 /// written as it arrives, and what the child writes after a halt ended the
 /// wait is written still, to output and error, as a direct command's is
