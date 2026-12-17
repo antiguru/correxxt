@@ -22,102 +22,102 @@
 <a href=#22 id=22 data-nosnippet>22</a>}
 <a href=#23 id=23 data-nosnippet>23</a>
 <a href=#24 id=24 data-nosnippet>24</a><span class="kw">impl </span>Interp {
-<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// Whether a function `upper` names is loaded in this interpreter: an internal package's or
-<a href=#26 id=26 data-nosnippet>26</a>    /// a loaded library's.
-<a href=#27 id=27 data-nosnippet>27</a>    </span><span class="kw">fn </span>function_loaded(<span class="kw-2">&amp;</span><span class="self">self</span>, upper: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
-<a href=#28 id=28 data-nosnippet>28</a>        internal_routines::lookup(upper).is_some_and(|row| row.body.is_some())
-<a href=#29 id=29 data-nosnippet>29</a>            || <span class="self">self</span>.package_routine(upper).is_some()
-<a href=#30 id=30 data-nosnippet>30</a>    }
-<a href=#31 id=31 data-nosnippet>31</a>}
-<a href=#32 id=32 data-nosnippet>32</a>
-<a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// `RXFUNCADD(name, module [, procedure])`: 0 where the function is callable, 1 otherwise.
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>rxfuncadd(
-<a href=#35 id=35 data-nosnippet>35</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#36 id=36 data-nosnippet>36</a>    _name: <span class="kw-2">&amp;</span>[u8],
-<a href=#37 id=37 data-nosnippet>37</a>    args: Args&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#38 id=38 data-nosnippet>38</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#39 id=39 data-nosnippet>39</a>    <span class="kw">let </span>name = required_string(interp, args, <span class="number">1</span>);
-<a href=#40 id=40 data-nosnippet>40</a>    <span class="kw">let </span>upper = name.to_ascii_uppercase();
-<a href=#41 id=41 data-nosnippet>41</a>    <span class="kw">let </span>module = required_string(interp, args, <span class="number">2</span>);
-<a href=#42 id=42 data-nosnippet>42</a>    <span class="comment">// r[native.loading.classic]: an omitted procedure is the name as it is
-<a href=#43 id=43 data-nosnippet>43</a>    // spelled, which the lookup tries before its capitals.
-<a href=#44 id=44 data-nosnippet>44</a>    </span><span class="kw">let </span>procedure = <span class="kw">match </span>arg(args, <span class="number">3</span>) {
-<a href=#45 id=45 data-nosnippet>45</a>        <span class="prelude-val">Some</span>(value) =&gt; interp.to_text(value).into_owned(),
-<a href=#46 id=46 data-nosnippet>46</a>        <span class="prelude-val">None </span>=&gt; name,
-<a href=#47 id=47 data-nosnippet>47</a>    };
-<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">if </span>interp.function_loaded(<span class="kw-2">&amp;</span>upper) || interp.classic_functions.contains_key(<span class="kw-2">&amp;</span>upper) {
-<a href=#49 id=49 data-nosnippet>49</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, <span class="bool-val">false</span>));
-<a href=#50 id=50 data-nosnippet>50</a>    }
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(package) = Package::named(<span class="kw-2">&amp;</span>module) {
-<a href=#52 id=52 data-nosnippet>52</a>        <span class="kw">let </span>found = internal_routines::package_routine(package, <span class="kw-2">&amp;</span>upper).is_some();
-<a href=#53 id=53 data-nosnippet>53</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, !found));
-<a href=#54 id=54 data-nosnippet>54</a>    }
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">match </span>interp.resolve_library(<span class="kw-2">&amp;</span>module) {
-<a href=#56 id=56 data-nosnippet>56</a>        LibraryLoad::Loaded(<span class="kw">_</span>) =&gt; {
-<a href=#57 id=57 data-nosnippet>57</a>            <span class="kw">let </span>loaded = interp.function_loaded(<span class="kw-2">&amp;</span>upper);
-<a href=#58 id=58 data-nosnippet>58</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, !loaded));
-<a href=#59 id=59 data-nosnippet>59</a>        }
-<a href=#60 id=60 data-nosnippet>60</a>        LibraryLoad::Raised(failure) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(failure),
-<a href=#61 id=61 data-nosnippet>61</a>        <span class="comment">// r[native.loading.version]: a first load of a library that needs a
-<a href=#62 id=62 data-nosnippet>62</a>        // newer interpreter is refused here as everywhere else.
-<a href=#63 id=63 data-nosnippet>63</a>        </span>LibraryLoad::Version =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::library_version(<span class="kw-2">&amp;</span>module).into()),
-<a href=#64 id=64 data-nosnippet>64</a>        LibraryLoad::Missing =&gt; {}
-<a href=#65 id=65 data-nosnippet>65</a>    }
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="comment">// The service is asked through `Interp::api_request`; the arguments wait
-<a href=#67 id=67 data-nosnippet>67</a>    // rooted in the value buffer.
-<a href=#68 id=68 data-nosnippet>68</a>    </span><span class="kw">let </span>made = interp.api_request(<span class="kw-2">&amp;</span>[], || register_function(<span class="kw-2">&amp;</span>upper, <span class="kw-2">&amp;</span>module, <span class="kw-2">&amp;</span>procedure));
-<a href=#69 id=69 data-nosnippet>69</a>    <span class="kw">let </span>resolved = interp.resolve_classic_function(<span class="kw-2">&amp;</span>upper).is_some();
-<a href=#70 id=70 data-nosnippet>70</a>    <span class="kw">if </span>!resolved &amp;&amp; made {
-<a href=#71 id=71 data-nosnippet>71</a>        interp.api_request(<span class="kw-2">&amp;</span>[], || drop_function(<span class="kw-2">&amp;</span>upper));
-<a href=#72 id=72 data-nosnippet>72</a>    }
-<a href=#73 id=73 data-nosnippet>73</a>    interp.routines_changed();
-<a href=#74 id=74 data-nosnippet>74</a>    <span class="prelude-val">Ok</span>(boolean(interp, !resolved))
-<a href=#75 id=75 data-nosnippet>75</a>}
-<a href=#76 id=76 data-nosnippet>76</a>
-<a href=#77 id=77 data-nosnippet>77</a><span class="doccomment">/// Registers `name` as `library`'s `procedure` with the service, and answers
-<a href=#78 id=78 data-nosnippet>78</a>/// whether this call made the registration, rather than finding one there.
-<a href=#79 id=79 data-nosnippet>79</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>register_function(name: <span class="kw-2">&amp;</span>[u8], library: <span class="kw-2">&amp;</span>[u8], procedure: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(client) = rxapi_client::client() <span class="kw">else </span>{
-<a href=#81 id=81 data-nosnippet>81</a>        <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#82 id=82 data-nosnippet>82</a>    };
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span>reply = client.call(Request::Register {
-<a href=#84 id=84 data-nosnippet>84</a>        registry: Registry::Function,
-<a href=#85 id=85 data-nosnippet>85</a>        name: name.to_ascii_uppercase(),
-<a href=#86 id=86 data-nosnippet>86</a>        library: library.to_vec(),
-<a href=#87 id=87 data-nosnippet>87</a>        procedure: procedure.to_vec(),
-<a href=#88 id=88 data-nosnippet>88</a>        user_area: <span class="prelude-val">None</span>,
-<a href=#89 id=89 data-nosnippet>89</a>        owner_only: <span class="bool-val">true</span>,
-<a href=#90 id=90 data-nosnippet>90</a>    });
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="macro">matches!</span>(
-<a href=#92 id=92 data-nosnippet>92</a>        reply,
-<a href=#93 id=93 data-nosnippet>93</a>        <span class="prelude-val">Ok</span>(Reply::Status(OK) | Reply::Registration { status: OK, .. })
-<a href=#94 id=94 data-nosnippet>94</a>    )
-<a href=#95 id=95 data-nosnippet>95</a>}
-<a href=#96 id=96 data-nosnippet>96</a>
-<a href=#97 id=97 data-nosnippet>97</a><span class="doccomment">/// Drops the registration of `name` that a call just made, when the function
-<a href=#98 id=98 data-nosnippet>98</a>/// it names cannot be resolved: a failed registration leaves nothing
-<a href=#99 id=99 data-nosnippet>99</a>/// registered (`r[bif.rxfuncadd.unknown-library]`).
-<a href=#100 id=100 data-nosnippet>100</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>drop_function(name: <span class="kw-2">&amp;</span>[u8]) {
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let _ </span>= registry_status(Request::Deregister {
-<a href=#102 id=102 data-nosnippet>102</a>        registry: Registry::Function,
-<a href=#103 id=103 data-nosnippet>103</a>        name: name.to_ascii_uppercase(),
-<a href=#104 id=104 data-nosnippet>104</a>        library: Vec::new(),
-<a href=#105 id=105 data-nosnippet>105</a>    });
-<a href=#106 id=106 data-nosnippet>106</a>}
-<a href=#107 id=107 data-nosnippet>107</a>
-<a href=#108 id=108 data-nosnippet>108</a><span class="doccomment">/// `RXFUNCQUERY(name)`: 0 where the function is loaded here or registered, 1 otherwise.
-<a href=#109 id=109 data-nosnippet>109</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>rxfuncquery(
-<a href=#110 id=110 data-nosnippet>110</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#111 id=111 data-nosnippet>111</a>    _name: <span class="kw-2">&amp;</span>[u8],
-<a href=#112 id=112 data-nosnippet>112</a>    args: Args&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#113 id=113 data-nosnippet>113</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span>upper = required_string(interp, args, <span class="number">1</span>).to_ascii_uppercase();
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="comment">// r[bif.rxfuncquery.answer]: the REXX package's routines share their names
-<a href=#116 id=116 data-nosnippet>116</a>    // with builtins, and a builtin's name is not one a library made available.
-<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">let </span>util_routine = internal_routines::lookup(<span class="kw-2">&amp;</span>upper)
-<a href=#118 id=118 data-nosnippet>118</a>        .is_some_and(|row| row.body.is_some() &amp;&amp; row.package == Package::RexxUtil);
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">if </span>util_routine
-<a href=#120 id=120 data-nosnippet>120</a>        || interp.package_routine(<span class="kw-2">&amp;</span>upper).is_some()
+<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// Whether a function `upper` names is loaded in this interpreter: a `REXXUTIL` routine or
+<a href=#26 id=26 data-nosnippet>26</a>    /// a loaded library's. r[bif.rxfuncquery.answer]: the `REXX` package's routines share their
+<a href=#27 id=27 data-nosnippet>27</a>    /// names with builtins, and a builtin's name is not one a library made available.
+<a href=#28 id=28 data-nosnippet>28</a>    </span><span class="kw">fn </span>function_loaded(<span class="kw-2">&amp;</span><span class="self">self</span>, upper: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
+<a href=#29 id=29 data-nosnippet>29</a>        internal_routines::lookup(upper)
+<a href=#30 id=30 data-nosnippet>30</a>            .is_some_and(|row| row.body.is_some() &amp;&amp; row.package == Package::RexxUtil)
+<a href=#31 id=31 data-nosnippet>31</a>            || <span class="self">self</span>.package_routine(upper).is_some()
+<a href=#32 id=32 data-nosnippet>32</a>    }
+<a href=#33 id=33 data-nosnippet>33</a>}
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a><span class="doccomment">/// `RXFUNCADD(name, module [, procedure])`: 0 where the function is callable, 1 otherwise.
+<a href=#36 id=36 data-nosnippet>36</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>rxfuncadd(
+<a href=#37 id=37 data-nosnippet>37</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#38 id=38 data-nosnippet>38</a>    _name: <span class="kw-2">&amp;</span>[u8],
+<a href=#39 id=39 data-nosnippet>39</a>    args: Args&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#40 id=40 data-nosnippet>40</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="kw">let </span>name = required_string(interp, args, <span class="number">1</span>);
+<a href=#42 id=42 data-nosnippet>42</a>    <span class="kw">let </span>upper = name.to_ascii_uppercase();
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">let </span>module = required_string(interp, args, <span class="number">2</span>);
+<a href=#44 id=44 data-nosnippet>44</a>    <span class="comment">// r[native.loading.classic]: an omitted procedure is the name as it is
+<a href=#45 id=45 data-nosnippet>45</a>    // spelled, which the lookup tries before its capitals.
+<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="kw">let </span>procedure = <span class="kw">match </span>arg(args, <span class="number">3</span>) {
+<a href=#47 id=47 data-nosnippet>47</a>        <span class="prelude-val">Some</span>(value) =&gt; interp.to_text(value).into_owned(),
+<a href=#48 id=48 data-nosnippet>48</a>        <span class="prelude-val">None </span>=&gt; name,
+<a href=#49 id=49 data-nosnippet>49</a>    };
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">if </span>interp.function_loaded(<span class="kw-2">&amp;</span>upper) || interp.classic_functions.contains_key(<span class="kw-2">&amp;</span>upper) {
+<a href=#51 id=51 data-nosnippet>51</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, <span class="bool-val">false</span>));
+<a href=#52 id=52 data-nosnippet>52</a>    }
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="comment">// r[bif.rxfuncadd.rexx-package]: no routine of the `REXX` package is a
+<a href=#54 id=54 data-nosnippet>54</a>    // function this call can make available.
+<a href=#55 id=55 data-nosnippet>55</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(package) = Package::named(<span class="kw-2">&amp;</span>module) {
+<a href=#56 id=56 data-nosnippet>56</a>        <span class="kw">let </span>found = package == Package::RexxUtil
+<a href=#57 id=57 data-nosnippet>57</a>            &amp;&amp; internal_routines::package_routine(package, <span class="kw-2">&amp;</span>upper).is_some();
+<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, !found));
+<a href=#59 id=59 data-nosnippet>59</a>    }
+<a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">match </span>interp.resolve_library(<span class="kw-2">&amp;</span>module) {
+<a href=#61 id=61 data-nosnippet>61</a>        LibraryLoad::Loaded(<span class="kw">_</span>) =&gt; {
+<a href=#62 id=62 data-nosnippet>62</a>            <span class="kw">let </span>loaded = interp.function_loaded(<span class="kw-2">&amp;</span>upper);
+<a href=#63 id=63 data-nosnippet>63</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(boolean(interp, !loaded));
+<a href=#64 id=64 data-nosnippet>64</a>        }
+<a href=#65 id=65 data-nosnippet>65</a>        LibraryLoad::Raised(failure) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(failure),
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="comment">// r[native.loading.version]: a first load of a library that needs a
+<a href=#67 id=67 data-nosnippet>67</a>        // newer interpreter is refused here as everywhere else.
+<a href=#68 id=68 data-nosnippet>68</a>        </span>LibraryLoad::Version =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::library_version(<span class="kw-2">&amp;</span>module).into()),
+<a href=#69 id=69 data-nosnippet>69</a>        LibraryLoad::Missing =&gt; {}
+<a href=#70 id=70 data-nosnippet>70</a>    }
+<a href=#71 id=71 data-nosnippet>71</a>    <span class="comment">// The service is asked through `Interp::api_request`; the arguments wait
+<a href=#72 id=72 data-nosnippet>72</a>    // rooted in the value buffer.
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">let </span>made = interp.api_request(<span class="kw-2">&amp;</span>[], || register_function(<span class="kw-2">&amp;</span>upper, <span class="kw-2">&amp;</span>module, <span class="kw-2">&amp;</span>procedure));
+<a href=#74 id=74 data-nosnippet>74</a>    <span class="kw">let </span>resolved = interp.resolve_classic_function(<span class="kw-2">&amp;</span>upper).is_some();
+<a href=#75 id=75 data-nosnippet>75</a>    <span class="kw">if </span>!resolved &amp;&amp; made {
+<a href=#76 id=76 data-nosnippet>76</a>        interp.api_request(<span class="kw-2">&amp;</span>[], || drop_function(<span class="kw-2">&amp;</span>upper));
+<a href=#77 id=77 data-nosnippet>77</a>    }
+<a href=#78 id=78 data-nosnippet>78</a>    interp.routines_changed();
+<a href=#79 id=79 data-nosnippet>79</a>    <span class="prelude-val">Ok</span>(boolean(interp, !resolved))
+<a href=#80 id=80 data-nosnippet>80</a>}
+<a href=#81 id=81 data-nosnippet>81</a>
+<a href=#82 id=82 data-nosnippet>82</a><span class="doccomment">/// Registers `name` as `library`'s `procedure` with the service, and answers
+<a href=#83 id=83 data-nosnippet>83</a>/// whether this call made the registration, rather than finding one there.
+<a href=#84 id=84 data-nosnippet>84</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>register_function(name: <span class="kw-2">&amp;</span>[u8], library: <span class="kw-2">&amp;</span>[u8], procedure: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(client) = rxapi_client::client() <span class="kw">else </span>{
+<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#87 id=87 data-nosnippet>87</a>    };
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">let </span>reply = client.call(Request::Register {
+<a href=#89 id=89 data-nosnippet>89</a>        registry: Registry::Function,
+<a href=#90 id=90 data-nosnippet>90</a>        name: name.to_ascii_uppercase(),
+<a href=#91 id=91 data-nosnippet>91</a>        library: library.to_vec(),
+<a href=#92 id=92 data-nosnippet>92</a>        procedure: procedure.to_vec(),
+<a href=#93 id=93 data-nosnippet>93</a>        user_area: <span class="prelude-val">None</span>,
+<a href=#94 id=94 data-nosnippet>94</a>        owner_only: <span class="bool-val">true</span>,
+<a href=#95 id=95 data-nosnippet>95</a>    });
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="macro">matches!</span>(
+<a href=#97 id=97 data-nosnippet>97</a>        reply,
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="prelude-val">Ok</span>(Reply::Status(OK) | Reply::Registration { status: OK, .. })
+<a href=#99 id=99 data-nosnippet>99</a>    )
+<a href=#100 id=100 data-nosnippet>100</a>}
+<a href=#101 id=101 data-nosnippet>101</a>
+<a href=#102 id=102 data-nosnippet>102</a><span class="doccomment">/// Drops the registration of `name` that a call just made, when the function
+<a href=#103 id=103 data-nosnippet>103</a>/// it names cannot be resolved: a failed registration leaves nothing
+<a href=#104 id=104 data-nosnippet>104</a>/// registered (`r[bif.rxfuncadd.unknown-library]`).
+<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>drop_function(name: <span class="kw-2">&amp;</span>[u8]) {
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">let _ </span>= registry_status(Request::Deregister {
+<a href=#107 id=107 data-nosnippet>107</a>        registry: Registry::Function,
+<a href=#108 id=108 data-nosnippet>108</a>        name: name.to_ascii_uppercase(),
+<a href=#109 id=109 data-nosnippet>109</a>        library: Vec::new(),
+<a href=#110 id=110 data-nosnippet>110</a>    });
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// `RXFUNCQUERY(name)`: 0 where the function is loaded here or registered, 1 otherwise.
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>rxfuncquery(
+<a href=#115 id=115 data-nosnippet>115</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#116 id=116 data-nosnippet>116</a>    _name: <span class="kw-2">&amp;</span>[u8],
+<a href=#117 id=117 data-nosnippet>117</a>    args: Args&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#118 id=118 data-nosnippet>118</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">let </span>upper = required_string(interp, args, <span class="number">1</span>).to_ascii_uppercase();
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="kw">if </span>interp.function_loaded(<span class="kw-2">&amp;</span>upper)
 <a href=#121 id=121 data-nosnippet>121</a>        || interp.classic_functions.contains_key(<span class="kw-2">&amp;</span>upper)
 <a href=#122 id=122 data-nosnippet>122</a>        || capi::registered_entry(Registry::Function, <span class="kw-2">&amp;</span>upper).is_some()
 <a href=#123 id=123 data-nosnippet>123</a>    {

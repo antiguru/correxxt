@@ -137671,6 +137671,54 @@ say rxcalclog(1)
 1 0
 0
 </code></pre>
+<div class="rule" id="r-bif.rxfuncadd.builtin-name"><a href="builtins/rxfuncadd.html#r-bif.rxfuncadd.builtin-name">[bif.rxfuncadd.builtin-name]</a></div>
+<p>The name of a builtin function, <code>BEEP</code>, <code>DIRECTORY</code> and <code>FILESPEC</code> included,
+is not a name that is available in the sense of <a href="builtins/rxfuncadd.html#r-bif.rxfuncadd.provided">the rule
+above</a>, since <a href="builtins/rxfuncquery.html#r-bif.rxfuncquery.answer">RXFUNCQUERY</a>
+answers <code>1</code> for it. RXFUNCADD of such a name is decided by <code>module</code> and
+<code>procedure</code> as for any other name: a library that does not provide the name
+answers <code>1</code>, even when it is loaded by the call, and a registration for a
+library that exports the procedure answers <code>0</code>. A call of the name still runs
+the builtin.</p>
+<pre><code class="language-rexx">say rxfuncadd('Filespec', 'specclassic', 'FxClassicJoin') rxfuncquery('Filespec')
+say filespec('name', '/a/b.c')
+say rxfuncdrop('Filespec') rxfuncquery('Filespec')
+say rxfuncadd('Filespec', 'specclassic', 'FxNoSuch') rxfuncquery('Filespec')
+</code></pre>
+<pre><code class="language-output">0 0
+b.c
+0 1
+1 1
+</code></pre>
+<div class="rule" id="r-bif.rxfuncadd.rexx-package"><a href="builtins/rxfuncadd.html#r-bif.rxfuncadd.rexx-package">[bif.rxfuncadd.rexx-package]</a></div>
+<p>The library <code>REXX</code>, whose routines a <a href="builtins/../directives/routine.html#r-dir.routine.external"><code>::ROUTINE</code></a>
+directive with <code>EXTERNAL "LIBRARY REXX ..."</code> can bind, provides no function
+to RXFUNCADD: a call with <code>module</code> <code>REXX</code>, in capitals, answers <code>1</code> for every
+name that is not <a href="builtins/rxfuncadd.html#r-bif.rxfuncadd.provided">already available</a>, the names of
+its own routines <code>Beep</code>, <code>Directory</code> and <code>Filespec</code> included, and registers
+nothing.</p>
+<pre><code class="language-rexx">say rxfuncadd('Beep', 'REXX') rxfuncadd('directory', 'REXX', 'Directory')
+say rxfuncadd('FILESPEC', 'REXX') rxfuncadd('spec_rxfuncadd_rexx', 'REXX', 'Beep')
+say rxfuncquery('Beep') rxfuncquery('spec_rxfuncadd_rexx')
+say rxfuncdrop('Beep') rxfuncdrop('spec_rxfuncadd_rexx')
+say rxfuncadd('SysSleep', 'REXX')
+say rxfuncadd('Filespec', 'no_such_library_spec') rxfuncquery('Filespec')
+say rxfuncquery('RxCalcArcSin')
+say rxfuncadd('Beep', 'rxmath')
+say rxfuncquery('Beep') rxfuncquery('RxCalcArcSin')
+say filespec('name', '/a/b.c')
+</code></pre>
+<pre><code class="language-output">1 1
+1 1
+1 1
+1 1
+0
+1 1
+1
+1
+1 0
+b.c
+</code></pre>
 <div class="rule" id="r-bif.rxfuncadd.unknown-library"><a href="builtins/rxfuncadd.html#r-bif.rxfuncadd.unknown-library">[bif.rxfuncadd.unknown-library]</a></div>
 <p>A <code>module</code> that names no library the interpreter can load, because there is
 none of that name or because the name is spelled with another case, makes the
