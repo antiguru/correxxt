@@ -180,8 +180,11 @@ pub(crate) enum RaisedCode<'a> {
     None,
     /// A `SYNTAX` condition's error number.
     Syntax(u16, u16),
-    /// An `ERROR` or `FAILURE` condition's return code.
+    /// An `ERROR` or `FAILURE` condition's return code, a string.
     Text(&'a [u8]),
+    /// An `ERROR` or `FAILURE` condition's return code, an object that is
+    /// not a string (`r[instr.catch.code.object]`).
+    Object(ObjRef),
 }
 
 impl<'a> RaisedCode<'a> {
@@ -189,11 +192,67 @@ impl<'a> RaisedCode<'a> {
     pub(crate) fn of(raised: &'a Raised) -> RaisedCode<'a> {
         match raised.condition.as_ref() {
             "SYNTAX" => RaisedCode::Syntax(raised.number, raised.sub),
-            "ERROR" | "FAILURE" => match &raised.rc {
-                Some(rc) => RaisedCode::Text(rc),
-                None => RaisedCode::None,
+            "ERROR" | "FAILURE" => match (raised.rc_object(), &raised.rc) {
+                (Some(object), _) => RaisedCode::Object(object),
+                (None, Some(rc)) => RaisedCode::Text(rc),
+                (None, None) => RaisedCode::None,
             },
             _ => RaisedCode::None,
+        }
+    }
+}
+
+/// The code a CATCH clause names, as it is compared.
+enum ClauseValue<'a> {
+    /// A literal, or a variable whose value is a string or that has none.
+    Text(&'a [u8]),
+    /// A variable whose value is not a string.
+    Object(ObjRef),
+}
+
+/// A code variable's value as a clause compares it.
+enum VariableValue {
+    Text(Vec<u8>),
+    Object(ObjRef),
+}
+
+impl VariableValue {
+    fn as_clause(&self) -> ClauseValue<'_> {
+        match self {
+            VariableValue::Text(text) => ClauseValue::Text(text),
+            VariableValue::Object(object) => ClauseValue::Object(*object),
+        }
+    }
+}
+
+/// The answers `==` gave in the CATCH searches being resolved
+/// (`r[instr.catch.code.object]`): one level per search, innermost last, as
+/// a `==` may raise a condition that is searched for in turn.
+#[derive(Default)]
+pub(crate) struct CatchCompares {
+    levels: Vec<CompareLevel>,
+    /// The first code the search running at the innermost level has no
+    /// answer for, which ends that search.
+    needed: std::cell::Cell<Option<ObjRef>>,
+}
+
+struct CompareLevel {
+    /// The return code the codes are compared with.
+    rc: ObjRef,
+    /// Values the searching site holds while `==` runs.
+    keep: Vec<ObjRef>,
+    /// Each code compared, with `==`'s answer, `None` while it runs.
+    answers: Vec<(ObjRef, Option<bool>)>,
+    /// The activation that was running when `==` was sent, while it runs.
+    sender: Option<ActivationId>,
+}
+
+impl CatchCompares {
+    pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        for level in &self.levels {
+            out.push(level.rc);
+            out.extend(level.keep.iter().copied());
+            out.extend(level.answers.iter().map(|(code, _)| *code));
         }
     }
 }
@@ -208,10 +267,25 @@ pub(crate) enum Caught {
 
 /// Whether the clause code `want` matches `code`: the major number alone or
 /// the whole error number for `SYNTAX`, the return code compared as a string
-/// for `ERROR` and `FAILURE` (`r[instr.catch.code]`).
-fn code_matches(want: &[u8], code: RaisedCode<'_>) -> bool {
+/// for `ERROR` and `FAILURE` (`r[instr.catch.code]`). Where neither is a
+/// string, `objects` answers; where one is, they do not match
+/// (`r[instr.catch.code.object]`).
+fn code_matches(
+    want: ClauseValue<'_>,
+    code: RaisedCode<'_>,
+    objects: &dyn Fn(ObjRef, ObjRef) -> bool,
+) -> bool {
+    let want = match want {
+        ClauseValue::Text(want) => want,
+        ClauseValue::Object(want) => {
+            return match code {
+                RaisedCode::Object(rc) => objects(want, rc),
+                _ => false,
+            };
+        }
+    };
     match code {
-        RaisedCode::None => false,
+        RaisedCode::None | RaisedCode::Object(_) => false,
         RaisedCode::Text(text) => want == text,
         RaisedCode::Syntax(number, sub) => {
             let mut parts = want.splitn(2, |&byte| byte == b'.');
@@ -241,12 +315,14 @@ fn whole(text: &[u8]) -> Option<u32> {
 
 /// Whether the clause naming `names` takes `condition` with `code`.
 /// `variable` reads the code variable it is given the name of, as the clause
-/// compares it.
+/// compares it, and `objects` answers for a code and a return code neither of
+/// which is a string.
 fn clause_takes(
     names: &[CatchName],
     condition: &[u8],
     code: RaisedCode<'_>,
-    variable: &mut dyn FnMut(&[u8]) -> Vec<u8>,
+    variable: &mut dyn FnMut(&[u8]) -> VariableValue,
+    objects: &dyn Fn(ObjRef, ObjRef) -> bool,
 ) -> bool {
     names.iter().any(|name| {
         if *name.name != *b"ANY" && *name.name != *condition {
@@ -254,8 +330,10 @@ fn clause_takes(
         }
         match &name.code {
             None => true,
-            Some(ClauseCode::Literal(want)) => code_matches(want, code),
-            Some(ClauseCode::Variable(name)) => code_matches(&variable(name), code),
+            Some(ClauseCode::Literal(want)) => code_matches(ClauseValue::Text(want), code, objects),
+            Some(ClauseCode::Variable(name)) => {
+                code_matches(variable(name).as_clause(), code, objects)
+            }
         }
     })
 }
@@ -284,9 +362,9 @@ impl Interp {
         self.activity.frames.guards_open()
     }
 
-    /// The code variable `name`'s value in `activation`, as text: its own
-    /// name where it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
-    fn code_variable(&self, activation: &Activation, name: &[u8]) -> Vec<u8> {
+    /// The code variable `name`'s value in `activation`: its own name where
+    /// it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
+    fn code_variable(&self, activation: &Activation, name: &[u8]) -> VariableValue {
         let slot = activation
             .plan
             .slot_of(name)
@@ -298,10 +376,121 @@ impl Interp {
             true => self.variable(activation.frame, slot),
             false => self.roots.frame_slot(activation.frame, slot),
         });
-        match value.and_then(|value| self.plain_code_text(value)) {
-            Some(text) => text,
-            None => name.to_vec(),
+        self.code_value(value, name)
+    }
+
+    /// A code variable named `name` with `value` as a clause compares it.
+    fn code_value(&self, value: Option<ObjRef>, name: &[u8]) -> VariableValue {
+        match value {
+            Some(value) if !self.is_plain_string(value) => VariableValue::Object(value),
+            Some(value) => match self.plain_code_text(value) {
+                Some(text) => VariableValue::Text(text),
+                None => VariableValue::Text(name.to_vec()),
+            },
+            None => VariableValue::Text(name.to_vec()),
         }
+    }
+
+    /// `rc` where it is an object that is not a string, which a CATCH clause
+    /// compares as it is (`r[instr.catch.code.object]`).
+    pub(crate) fn rc_object(&self, rc: Option<ObjRef>) -> Option<ObjRef> {
+        rc.filter(|rc| !self.is_plain_string(*rc))
+    }
+
+    /// The code an `ERROR` or `FAILURE` whose return code is `rc`, and the
+    /// string `text` where that is one, carries (`r[instr.catch.code]`).
+    pub(crate) fn return_code<'a>(
+        &self,
+        rc: Option<ObjRef>,
+        text: Option<&'a [u8]>,
+    ) -> RaisedCode<'a> {
+        match (rc, text) {
+            (Some(rc), _) if !self.is_plain_string(rc) => RaisedCode::Object(rc),
+            (_, Some(text)) => RaisedCode::Text(text),
+            _ => RaisedCode::None,
+        }
+    }
+
+    /// Whether the code `code` matches the return code `rc`, neither a
+    /// string: the answer `==` gave in the search being resolved. Where it
+    /// has given none yet, `code` is noted for [`Interp::resolve_catch`] to
+    /// send it to, and the search ends here, answering `true` so that it
+    /// stops.
+    fn objects_match(&self, code: ObjRef, rc: ObjRef) -> bool {
+        let compares = &self.activity.catch_compares;
+        let Some(level) = compares.levels.last().filter(|level| level.rc == rc) else {
+            debug_assert!(false, "a CATCH search compared objects unresolved");
+            return false;
+        };
+        match level.answers.iter().find(|(known, _)| *known == code) {
+            Some((_, answer)) => answer.unwrap_or(false),
+            None => {
+                if compares.needed.get().is_none() {
+                    compares.needed.set(Some(code));
+                }
+                true
+            }
+        }
+    }
+
+    /// Whether `caller` is the activation a CATCH search was running in when
+    /// it sent the `==` that is running: the search, not `caller`, is the
+    /// method's caller, so a condition its `RAISE` raises in its caller is
+    /// raised nowhere (`r[instr.catch.code.object]`).
+    pub(crate) fn sent_by_catch_search(&self, caller: ActivationId) -> bool {
+        self.activity
+            .catch_compares
+            .levels
+            .iter()
+            .any(|level| level.sender == Some(caller))
+    }
+
+    /// `search`'s answer for a condition with `code`, once `==` has been sent
+    /// for each pair of codes it compares that are not strings, in the order
+    /// it compares them, stopping at the clause that matches
+    /// (`r[instr.catch.code.object]`). A condition `==` raises that leaves it
+    /// is the answer instead. `keep` are values the caller holds meanwhile.
+    pub(crate) fn resolve_catch<R>(
+        &mut self,
+        code: RaisedCode<'_>,
+        keep: &[ObjRef],
+        search: impl Fn(&Self) -> R,
+    ) -> Result<R, Failure> {
+        let RaisedCode::Object(rc) = code else {
+            return Ok(search(self));
+        };
+        if !self.guards_open() {
+            return Ok(search(self));
+        }
+        self.activity.catch_compares.levels.push(CompareLevel {
+            rc,
+            keep: keep.to_vec(),
+            answers: Vec::new(),
+            sender: None,
+        });
+        let resolved = loop {
+            let answer = search(self);
+            let Some(code) = self.activity.catch_compares.needed.take() else {
+                break Ok(answer);
+            };
+            let sender = self.running_activation().map(|running| running.id);
+            let level = self.activity.catch_compares.levels.last_mut();
+            let level = level.expect("the level this search pushed");
+            level.answers.push((code, None));
+            let at = level.answers.len() - 1;
+            level.sender = sender;
+            let caller = self.caller();
+            let sent = self.send_message(code, b"==", None, &[Some(rc)], caller);
+            let level = self.activity.catch_compares.levels.last_mut();
+            let level = level.expect("the level this search pushed");
+            level.sender = None;
+            match sent {
+                Ok(answer) => level.answers[at].1 = Some(answer == Some(crate::eval::LOGICAL_TRUE)),
+                Err(failure) => break Err(failure),
+            }
+        };
+        self.activity.catch_compares.levels.pop();
+        resolved
     }
 
     /// `value`'s bytes where it is a string the heap holds as one, which is
@@ -344,9 +533,13 @@ impl Interp {
                         && matches!(guard.state, GuardState::Body) =>
                 {
                     guard.info.catches.iter().any(|catch| {
-                        clause_takes(&catch.names, condition, code, &mut |name| {
-                            self.code_variable(activation, name)
-                        })
+                        clause_takes(
+                            &catch.names,
+                            condition,
+                            code,
+                            &mut |name| self.code_variable(activation, name),
+                            &|want, rc| self.objects_match(want, rc),
+                        )
                     })
                 }
                 _ => false,
@@ -424,6 +617,59 @@ impl Interp {
         false
     }
 
+    /// Walking out from the innermost guard down to `base`: the first guard
+    /// with a CATCH clause that takes `condition` with `code`, where the
+    /// condition is `offered`, and the index of that clause; or the guard
+    /// owing a FINALLY clause that comes before any such.
+    #[expect(
+        clippy::type_complexity,
+        reason = "the guard and clause found, and the FINALLY owed"
+    )]
+    fn catching_guard(
+        &self,
+        base: usize,
+        offered: bool,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> (Option<(usize, Rc<GuardInfo>, usize)>, Option<usize>) {
+        let frames = self.activity.frames.len();
+        for at in (base..frames).rev() {
+            let FrameKind::Guard(guard) = &self.activity.frames[at].kind else {
+                continue;
+            };
+            // The failure leaves this FINALLY clause, and what it held is
+            // lost; a trap that took a condition it held stays off.
+            if let GuardState::Finally(_) = &guard.state {
+                continue;
+            }
+            if offered && matches!(guard.state, GuardState::Body) {
+                let info = Rc::clone(&guard.info);
+                let activation = guard.activation;
+                let clause = info.catches.iter().position(|catch| {
+                    clause_takes(
+                        &catch.names,
+                        condition,
+                        code,
+                        &mut |name| match self.running_activation() {
+                            Some(running) if running.id == activation => {
+                                self.running_code_variable(name)
+                            }
+                            _ => VariableValue::Text(name.to_vec()),
+                        },
+                        &|want, rc| self.objects_match(want, rc),
+                    )
+                });
+                if let Some(clause) = clause {
+                    return (Some((at, info, clause)), None);
+                }
+            }
+            if guard.info.finally.is_some() {
+                return (None, Some(at));
+            }
+        }
+        (None, None)
+    }
+
     /// Where `failure`, which has left a clause of this level, goes while a
     /// guard this level opened above `base` is open. A CATCH clause of one of
     /// them that takes it closes the frames above that guard, takes the
@@ -472,47 +718,23 @@ impl Interp {
             ),
             _ => (false, false),
         };
-        let mut found = None;
-        let mut owed = None;
-        let frames = self.activity.frames.len();
-        for at in (base..frames).rev() {
-            let FrameKind::Guard(guard) = &self.activity.frames[at].kind else {
-                continue;
-            };
-            // The failure leaves this FINALLY clause, and what it held is
-            // lost; a trap that took a condition it held stays off.
-            if let GuardState::Finally(_) = &guard.state {
-                continue;
-            }
-            if offered
-                && !claimed
-                && matches!(guard.state, GuardState::Body)
-                && let Failure::Raised(raised) = &failure
-            {
-                let info = Rc::clone(&guard.info);
-                let activation = guard.activation;
-                let condition = raised.condition.as_bytes();
-                let code_of = RaisedCode::of(raised);
-                let clause = info.catches.iter().position(|catch| {
-                    clause_takes(&catch.names, condition, code_of, &mut |name| match self
-                        .running_activation()
-                    {
-                        Some(running) if running.id == activation => {
-                            self.running_code_variable(name)
-                        }
-                        _ => name.to_vec(),
-                    })
-                });
-                if let Some(clause) = clause {
-                    found = Some((at, info, clause));
-                    break;
-                }
-            }
-            if guard.info.finally.is_some() {
-                owed = Some(at);
-                break;
-            }
-        }
+        let code_of = match &failure {
+            Failure::Raised(raised) if offered && !claimed => RaisedCode::of(raised),
+            _ => RaisedCode::None,
+        };
+        let condition = match &failure {
+            Failure::Raised(raised) => raised.condition.as_bytes(),
+            _ => b"",
+        };
+        let searched = self.resolve_catch(code_of, &[], |interp| {
+            interp.catching_guard(base, offered && !claimed, condition, code_of)
+        });
+        let (found, owed) = match searched {
+            Ok(searched) => searched,
+            // A condition `==` raised replaces the one it was comparing for,
+            // and is offered here in its place (`r[instr.catch.code.object]`).
+            Err(replaced) => return self.catch_failure(code, source, base, replaced),
+        };
         if let Some((at, info, clause)) = found {
             let Failure::Raised(raised) = failure else {
                 unreachable!("only a raised condition is offered to a CATCH clause")
@@ -576,7 +798,10 @@ impl Interp {
             raised.delivery.marks.clear_stopped_clause();
         }
         let claim = match claimed {
-            false if offered && !stopped => self.claim_trap(&mut failure),
+            false if offered && !stopped => match self.claim_trap(&mut failure) {
+                Ok(claim) => claim,
+                Err(replaced) => return self.catch_failure(code, source, base, replaced),
+            },
             false => None,
             true => self.claim_in_flight(&failure),
         };
@@ -677,15 +902,12 @@ impl Interp {
         })
     }
 
-    /// The running activation's code variable `name`, as text.
-    fn running_code_variable(&self, name: &[u8]) -> Vec<u8> {
+    /// The running activation's code variable `name`.
+    fn running_code_variable(&self, name: &[u8]) -> VariableValue {
         let value = self
             .bound_slot_of(name)
             .and_then(|slot| self.variable(self.activation().frame, slot));
-        match value.and_then(|value| self.plain_code_text(value)) {
-            Some(text) => text,
-            None => name.to_vec(),
-        }
+        self.code_value(value, name)
     }
 
     /// What a `Flow` leaving the guarded block `guard` does to it: a `LEAVE`

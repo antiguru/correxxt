@@ -932,7 +932,12 @@ impl Surface for Interp {
             }
             Raised {
                 description,
-                original_code: code.map(|code| Box::new(Bytes::from_vec(code))),
+                rare: code.map(|code| {
+                    Box::new(crate::error::RaisedRare {
+                        original_code: Some(Bytes::from_vec(code)),
+                        rc_object: None,
+                    })
+                }),
                 ..Raised::syntax_named(major, minor, substitutions)
             }
         } else {

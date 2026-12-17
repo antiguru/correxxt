@@ -464,15 +464,25 @@ impl Interp {
 
     /// Takes the running activation's `SIGNAL ON` trap that takes `failure`,
     /// if one does, before the FINALLY clauses the failure leaves run: the
-    /// trap is off while they run (`r[instr.finally.replace]`).
-    pub(super) fn claim_trap(&mut self, failure: &mut Failure) -> Option<ClaimedTrap> {
+    /// trap is off while they run (`r[instr.finally.replace]`). A condition
+    /// a CATCH clause's `==` raises on the way is the error instead
+    /// (`r[instr.catch.code.object]`).
+    pub(super) fn claim_trap(
+        &mut self,
+        failure: &mut Failure,
+    ) -> Result<Option<ClaimedTrap>, Failure> {
         let Failure::Raised(raised) = failure else {
-            return None;
+            return Ok(None);
         };
         let code = super::RaisedCode::of(raised);
-        let trap = self.trap_or_catch_for(raised.condition.as_bytes(), code)?;
+        let trap = self.resolve_catch(code, &[], |interp| {
+            interp.trap_or_catch_for(raised.condition.as_bytes(), code)
+        })?;
+        let Some(trap) = trap else {
+            return Ok(None);
+        };
         if trap.call || trap.catch {
-            return None;
+            return Ok(None);
         }
         let condition = raised.condition.as_bytes();
         let activation = self.activation().id;
@@ -483,11 +493,11 @@ impl Interp {
         };
         traps.remove(&name);
         raised.delivery.marks.set_claimed(true);
-        Some(ClaimedTrap {
+        Ok(Some(ClaimedTrap {
             activation,
             name,
             trap,
-        })
+        }))
     }
 
     /// The trap that took `failure`, a failure of the running activation a
