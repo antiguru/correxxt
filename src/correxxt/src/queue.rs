@@ -220,6 +220,7 @@ impl Interp {
                 true => self.queue.push(line),
                 false => self.queue.queue(line),
             }
+            self.queue_line_added();
             return OK;
         }
         self.remote_status(Request::AddQueue {
@@ -354,6 +355,25 @@ impl Interp {
         })
     }
 
+    /// What the running activity's wait for a line parks for. A wait for the session queue held
+    /// in process parks until an activity adds a line to it, as no other process can, so that a
+    /// wait nothing left to run can end is found as such (`r[conc.activities.deviation.20]`),
+    /// and so is a pinned one that only an activity suspended beneath it could end
+    /// (`r[conc.locks.deviation.14]`). A wait for a queue in the service polls it, as another
+    /// process may add the line.
+    pub(crate) fn queue_wait_reason(&self) -> crate::scheduler::ParkReason {
+        let local = self
+            .activity
+            .queue_wait
+            .as_ref()
+            .is_some_and(|wait| wait.remote.is_none() && self.queue_is_local(&wait.name));
+        if local {
+            return crate::scheduler::ParkReason::QueueLine;
+        }
+        let deadline = self.now() + crate::dispatch::queue_methods::WAIT_POLL;
+        crate::scheduler::ParkReason::Sleep { deadline }
+    }
+
     /// Whether the running activity waits for a line that has not arrived.
     pub(crate) fn queue_wait_pending(&mut self) -> bool {
         let Some(mut wait) = self.activity.queue_wait.take() else {
@@ -437,6 +457,8 @@ impl Interp {
                     })
                     .map_err(queue_failure)?;
                     self.queue.sharing = Sharing::Remote;
+                    // A wait for a line held here polls the service from now on.
+                    self.queue_line_added();
                 }
                 Err(_) if self.queue.lines.is_empty() => return Ok(()),
                 Err(status) => return Err(queue_failure(status).into()),
