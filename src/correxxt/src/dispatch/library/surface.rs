@@ -1110,7 +1110,9 @@ impl Interp {
 
     /// the `SYNTAX` error the calling activation's `::OPTIONS` make of the
     /// condition `name` a native call raises, with its description and, for
-    /// `ERROR` and `FAILURE`, its result as the return code.
+    /// `ERROR` and `FAILURE`, its result as the return code. A command
+    /// handler's condition is left to the command, where a CATCH clause that
+    /// takes it comes first (`r[instr.catch.options]`).
     fn options_escalation(
         &mut self,
         name: &[u8],
@@ -1121,7 +1123,11 @@ impl Interp {
             name,
             b"ERROR" | b"FAILURE" | b"LOSTDIGITS" | b"NOSTRING" | b"NOTREADY"
         );
-        if !options || self.native_callerless() || !self.condition_raises_syntax(name) {
+        if !options
+            || self.native_callerless()
+            || self.native_frame().handler
+            || !self.condition_raises_syntax(name)
+        {
             return None;
         }
         let rc = match result {

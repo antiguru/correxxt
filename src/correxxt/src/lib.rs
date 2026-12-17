@@ -2540,6 +2540,10 @@ struct NativeFrame {
     packaged: bool,
     /// Whether a method's call holds its guard lock.
     reserved: bool,
+    /// Whether the frame is a registered command handler's, whose condition
+    /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
+    /// the CATCH clauses (`r[instr.catch.options]`).
+    handler: bool,
     /// The temporaries' length when the call began, below which
     /// `register_local` pops nothing.
     temps_floor: usize,

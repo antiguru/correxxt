@@ -879,6 +879,7 @@ impl Interp {
         let issued = self.text(command);
         self.roots.activity_mut().push_temp(issued);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.native_frame_mut().handler = true;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
@@ -1285,6 +1286,7 @@ impl Interp {
                 id: 0,
                 packaged: false,
                 reserved: false,
+                handler: false,
                 temps_floor: 0,
             })
         });
@@ -1301,6 +1303,7 @@ impl Interp {
         frame.id = self.next_native_id();
         frame.packaged = false;
         frame.reserved = false;
+        frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
         frame.arguments.extend_from_slice(args);
