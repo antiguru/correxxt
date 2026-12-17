@@ -362,12 +362,12 @@ impl Interp {
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
     /// clause and walks its entries up to `to`, and answers whether the
     /// compiled walk took the clause. It does not where a `>K>`, `>>>` or
-    /// `>=>` line will be traced, for a source read as a line or built by
-    /// the interpreter, or for `PARSE VAR` into words or of a stem or a
-    /// compound, and [`Interp::exec_parse`] then runs the clause whole, with
-    /// nothing done that it would do again. A parse string that is not a
+    /// `>=>` line will be traced, or for `PARSE VAR` into words or of a stem
+    /// or a compound, and [`Interp::exec_parse`] then runs the clause whole,
+    /// with nothing done that it would do again. A parse string that is not a
     /// string is asked for its string value here, as the template engine asks
-    /// for it, which can run a `makeString` method.
+    /// for it, which can run a `makeString` method, and a line is read or
+    /// built here.
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
