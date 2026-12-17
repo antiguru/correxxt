@@ -2225,12 +2225,6 @@ impl Driven<'_, '_> {
         let source = self.source;
         let top = self.top;
         let stale = false;
-        let mut regions = ClauseRegions {
-            chunk,
-            registers,
-            index,
-            source,
-        };
         let Some(clause) = code.body.instructions.get(index) else {
             return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
         };
@@ -2247,7 +2241,6 @@ impl Driven<'_, '_> {
                         chunk,
                         registers,
                         source,
-                        &mut regions,
                         clause,
                         index,
                         stale,

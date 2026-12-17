@@ -1218,13 +1218,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
-/// A `PARSE` pattern operand runs from its value region where the compiled
-/// walk has no run for it -- a clause the compiler hands the template engine,
-/// a fold, which the opening walks whole, and under `TRACE I` -- and from its
-/// ops otherwise; each part of a message-term target of `PARSE` and `USE ARG`
-/// runs from its value region.
+/// A `PARSE` pattern operand, folded or traced, and each part of a
+/// message-term target of `PARSE` and `USE ARG` run from their ops, and none
+/// runs a value region.
 #[test]
-fn parse_operands_and_message_targets_run_from_their_value_regions() {
+fn parse_operands_and_message_targets_run_their_ops() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = value_region_runs();
         let outcome = execute(
@@ -1243,16 +1241,16 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("s.1 = 'a-b'\nparse var s.1 x (f()) y\nsay x y\n{f}"),
             "a b\n"
         ),
-        1,
-        "the template engine's pattern"
+        0,
+        "a compound source"
     );
     assert_eq!(
         runs(
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
-        1,
-        "a fold is walked whole by its opening, which runs its pattern's region"
+        0,
+        "a folded source, filed past its operand"
     );
     // A parse string that is not a string is asked for its string value by
     // the walk's opening, which then runs the pattern's ops: an object, a
@@ -1290,13 +1288,46 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
         0,
         "an object argument past a comma"
     );
+    // A line read or built by the interpreter is walked by the opening too.
+    assert_eq!(
+        runs(
+            &format!("queue 'a-b'\nparse pull x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a pulled line"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse linein x (f()) y\nsay x '|' y\n{f}"),
+            " | \n"
+        ),
+        0,
+        "a line from LINEIN"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse version x (f()) y (f()) .\nsay x\n{f}"),
+            "REXX\n"
+        ),
+        0,
+        "the version string"
+    );
+    assert_eq!(
+        runs(
+            "parse source x (f()) .\nsay x\nexit\nf: return ' '\n",
+            "LINUX\n"
+        ),
+        0,
+        "the source string"
+    );
     assert_eq!(
         runs(
             &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),
             "a b c\n"
         ),
-        2,
-        "under TRACE I, a literal pattern runs from its region too"
+        0,
+        "under TRACE I, the operand from its ops and a literal pattern read in place"
     );
     assert_eq!(
         runs(
@@ -1304,7 +1335,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              k: return 'K'\n",
             "a b\n"
         ),
-        3,
+        0,
         "the compiled walk's message-term targets: two receivers and an argument"
     );
     assert_eq!(
@@ -1313,8 +1344,8 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              r: use arg d~a, d[k()] = 'z'\nreturn\nk: return 'K'\n",
             "1 z\n"
         ),
-        5,
-        "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
+        0,
+        "USE ARG's message-term targets, bound, defaulted and omitted"
     );
 }
 
@@ -1348,13 +1379,13 @@ fn the_compiled_walk_folds_its_source() {
     );
 }
 
-/// A value region's registers lie above the ones the `PARSE` step function
-/// holds while it runs: the register the parse string was evaluated into is
-/// all that roots it while the walk reads it in place, so a region that
-/// reused it would leave the string to a collection inside the target's
-/// setter, and the pieces after the target would read a dead string.
+/// A message-term target's parts are evaluated into registers apart from the
+/// walk's own: the walk's filed parse string is all that roots it while the
+/// walk reads it in place, so a part that reused its register would leave the
+/// string to a collection inside the target's setter, and the pieces after
+/// the target would read a dead string.
 #[test]
-fn a_parse_target_region_leaves_the_parse_string_rooted() {
+fn a_parse_target_leaves_the_parse_string_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ns = copies('ab', 20)\n\
@@ -1374,12 +1405,11 @@ fn a_parse_target_region_leaves_the_parse_string_rooted() {
     );
 }
 
-/// A `USE ARG` message-term target's regions may reuse the register its
-/// default was evaluated into, so the binder roots the default itself across
-/// the regions and the setter: a call in the target's argument collects, and
-/// the setter must still be sent the default.
+/// A `USE ARG` message-term target's value, the argument or its default, is
+/// held in a register the target's parts do not reuse: a call in the target's
+/// argument collects, and the setter must still be sent the default.
 #[test]
-fn a_use_arg_target_region_leaves_the_default_rooted() {
+fn a_use_arg_target_leaves_the_default_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ncall r\nsay d['K']\nexit\n\

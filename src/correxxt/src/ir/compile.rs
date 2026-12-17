@@ -1292,12 +1292,10 @@ fn compile_attempt(
                         }
                         _ => None,
                     };
-                    // Whether a line is traced is the opening's to ask when it
-                    // runs: a clause that may trace, because something in the
-                    // body can change the setting, is still walked while it does
-                    // not. Its operands get no ops, since those carry no echoes.
-                    let opening = parse_opening(parse, plan);
-                    let runs = !echoes_values && !echoes_keyword;
+                    // Whether a line is traced is the walk's to ask as it goes:
+                    // the operands' ops carry the echoes a clause that may trace
+                    // owes, as any other expression's do.
+                    let opening = parse_opening(&body.exprs, parse, plan);
                     let known_traced = matches!(pool, super::trace_flow::Setting::Known(setting)
                     if setting.results() || setting.intermediates());
                     if !known_traced
@@ -1343,28 +1341,7 @@ fn compile_attempt(
                             instruction_index(index)?,
                             src,
                             opening,
-                            runs,
-                        )?;
-                    }
-                    // Every pattern operand and every part of a message-term
-                    // target gets a value region, above the source's register
-                    // and the walk's, which the step functions hold while one
-                    // runs: the template engine evaluates them wherever it has
-                    // the clause, and the walk hands it the clause at run time
-                    // where a line will be traced, whatever was compiled here.
-                    for root in parse_region_roots(&body.exprs, parse) {
-                        compile_value_region(
-                            &mut value_ops,
-                            &mut value_regions,
                             echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            root,
                         )?;
                     }
                     close_region(&mut ops, at)?;
@@ -2062,6 +2039,60 @@ fn compile_attempt(
                         let Some(target) = target else { continue };
                         let slot = u16::try_from(slot).expect("the targets fit u16");
                         let bind = op_index(&ops)?;
+                        // A message-term target holds its argument, or its
+                        // default, in a register of its own, and its parts'
+                        // ops and the assignment follow: its `Hold` skips its
+                        // default's ops where the argument is there, and, with
+                        // no default, the rest where it is not.
+                        if message_target(&body.exprs, target.target) {
+                            let mark = registers.mark();
+                            let held = registers.alloc()?;
+                            ops.push(Op::UseArg(UseArgOp::Hold {
+                                slot,
+                                held,
+                                skip: 0,
+                            }));
+                            if let Some(default) = &target.default {
+                                compile_slot(
+                                    &mut ops,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    *default,
+                                    held,
+                                )?;
+                                ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src: held }));
+                            }
+                            let defaulted = op_index(&ops)?;
+                            push_target_assignment(
+                                &mut ops,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                target.target,
+                                held,
+                            )?;
+                            let skip = if target.default.is_some() {
+                                defaulted
+                            } else {
+                                op_index(&ops)?
+                            } - bind
+                                - 1;
+                            ops[usize::cast_from(bind)] =
+                                Op::UseArg(UseArgOp::Hold { slot, held, skip });
+                            registers.release(mark);
+                            continue;
+                        }
                         ops.push(Op::UseArg(UseArgOp::Bind { slot, skip: 0 }));
                         if let Some(default) = &target.default {
                             let mark = registers.mark();
@@ -2083,21 +2114,6 @@ fn compile_attempt(
                             let skip = op_index(&ops)? - bind - 1;
                             ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
                             registers.release(mark);
-                        }
-                        for root in message_target_parts(&body.exprs, target.target) {
-                            compile_value_region(
-                                &mut value_ops,
-                                &mut value_regions,
-                                echoes_values,
-                                &mut consts,
-                                &mut registers,
-                                &mut hints,
-                                &mut calls,
-                                &mut stack,
-                                plan,
-                                &body.exprs,
-                                root,
-                            )?;
                         }
                     }
                     close_region(&mut ops, at)?;
@@ -2659,24 +2675,36 @@ fn compile_value_region<'a>(
     Ok(())
 }
 
-/// The roots of the value regions a `PARSE` clause's step functions run:
-/// every pattern operand, a literal or a simple variable included, and the
-/// parts of every message-term target.
-fn parse_region_roots(exprs: &Exprs, parse: &correxxt_parse::Parse) -> Vec<ExprId> {
-    let mut roots = Vec::new();
-    for trigger in parse.template.iter().flatten() {
-        roots.extend(trigger.value);
-        for &target in trigger.targets.iter().flatten() {
-            roots.extend(message_target_parts(exprs, target));
-        }
-    }
-    roots
+/// Whether `target` is a message term, whose parts the stream evaluates
+/// when it is assigned.
+fn message_target(exprs: &Exprs, target: ExprId) -> bool {
+    matches!(exprs.get(target).kind(), ExprView::Message { .. })
 }
 
-/// The receiver, the scope and each present argument of the target `target`
-/// where it is a message term, in the order they are evaluated; none for a
-/// name.
-fn message_target_parts(exprs: &Exprs, target: ExprId) -> Vec<ExprId> {
+/// The ops that assign the value in register `value` through the
+/// message-term target `target` of a `PARSE` or `USE ARG`: its receiver's,
+/// its scope's and each argument's, in that order, each into a register of
+/// its own and each argument's followed by the `>>>` line it owes, and the
+/// [`Op::AssignTarget`] that sends the setter. They run when the target is
+/// assigned, after the targets before it (`r[parse.templates.targets]`,
+/// `r[instr.use.message]`).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the emission sinks, the plan a read resolves against, the target and its value"
+)]
+fn push_target_assignment<'a>(
+    ops: &mut Vec<Op>,
+    echoes_values: bool,
+    consts: &mut Constants<'a>,
+    registers: &mut Registers,
+    hints: &mut Hints,
+    calls: &mut Calls,
+    stack: &mut Vec<Pending>,
+    plan: &Plan,
+    exprs: &'a Exprs,
+    target: ExprId,
+    value: u16,
+) -> Result<(), Emit> {
     let ExprView::Message {
         target: receiver,
         super_class,
@@ -2684,12 +2712,53 @@ fn message_target_parts(exprs: &Exprs, target: ExprId) -> Vec<ExprId> {
         ..
     } = exprs.get(target).kind()
     else {
-        return Vec::new();
+        unreachable!("push_target_assignment is given a message term");
     };
-    std::iter::once(receiver.id())
-        .chain(super_class.map(|scope| scope.id()))
-        .chain(args.iter().flatten().map(|arg| arg.id()))
-        .collect()
+    let first = 1 + usize::from(super_class.is_some());
+    let count = u16::try_from(first + args.len()).map_err(|_| Width::CallArguments)?;
+    let mark = registers.mark();
+    let parts = registers.alloc()?;
+    for _ in 1..count {
+        registers.alloc()?;
+    }
+    let roots = std::iter::once(Some(receiver.id()))
+        .chain(super_class.map(|scope| Some(scope.id())))
+        .chain(args.iter().map(|arg| arg.map(|arg| arg.id())));
+    for (at, root) in roots.enumerate() {
+        let dst = parts + u16::try_from(at).expect("the parts fit u16");
+        match root {
+            Some(root) => compile_slot(
+                ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                stack,
+                plan,
+                exprs,
+                root,
+                dst,
+            )?,
+            None => {
+                ops.push(Op::TargetArgument {
+                    src: Op::ARG_OMITTED,
+                });
+                continue;
+            }
+        }
+        if at >= first {
+            ops.push(Op::TargetArgument { src: dst });
+        }
+    }
+    ops.push(Op::AssignTarget {
+        node: target,
+        value,
+        parts,
+        count,
+    });
+    registers.release(mark);
+    Ok(())
 }
 
 /// Whether the slot rooted at `root` is built from reads, literals and
@@ -2782,61 +2851,70 @@ fn push_condition<'a>(
 /// How the opening of `parse` takes it, from what the template and the plan
 /// already say. A `PARSE VAR` name with a dot in it is a stem or a compound,
 /// which the plan splits; `PARSE VAR name w1 ... rest` keeps the engine's own
-/// walk for that shape.
-fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
-    use correxxt_parse::TriggerKind;
+/// walk for that shape, whatever the name, unless a target is a message term.
+fn parse_opening(exprs: &Exprs, parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
     match &parse.source {
         ParseSource::Value(_) => ParseOpening::Value,
         ParseSource::Var(id) => {
-            let words = matches!(
-                parse.template.as_slice(),
-                [Some(trigger)] if trigger.kind == TriggerKind::End
-            );
-            if words || plan.compound(*id).is_some() {
+            if engine_words(exprs, parse) {
                 ParseOpening::Engine
+            } else if plan.compound(*id).is_some() {
+                ParseOpening::Compound
             } else {
                 ParseOpening::Var
             }
         }
         ParseSource::Arg => ParseOpening::Arg,
         ParseSource::LineIn | ParseSource::Pull | ParseSource::Source | ParseSource::Version => {
-            ParseOpening::Engine
+            ParseOpening::Line
         }
     }
+}
+
+/// Whether `parse` is `PARSE VAR name w1 ... rest` with no message-term
+/// target, which the template engine has a walk of its own for.
+fn engine_words(exprs: &Exprs, parse: &correxxt_parse::Parse) -> bool {
+    use correxxt_parse::TriggerKind;
+    matches!(
+        parse.template.as_slice(),
+        [Some(trigger)] if trigger.kind == TriggerKind::End
+            && !trigger.targets.iter().flatten().any(|&target| message_target(exprs, target))
+    )
 }
 
 /// Whether the template of `parse` is walked by [`Op::ParseBegin`] and its
 /// [`Op::ParseRun`]s: a source the compiled walk reads in place, folded or
 /// not, and a template an op can count. `PARSE VAR name w1 ... rest` keeps the
-/// template engine's own walk for that shape.
-fn compiled_template(parse: &correxxt_parse::Parse) -> bool {
-    use correxxt_parse::TriggerKind;
+/// template engine's own walk for that shape where no target is a message
+/// term.
+fn compiled_template(exprs: &Exprs, parse: &correxxt_parse::Parse) -> bool {
     let source = match &parse.source {
-        ParseSource::Value(_) | ParseSource::Arg => true,
-        ParseSource::Var(_) => !matches!(
-            parse.template.as_slice(),
-            [Some(trigger)] if trigger.kind == TriggerKind::End
-        ),
-        ParseSource::LineIn | ParseSource::Pull | ParseSource::Source | ParseSource::Version => {
-            false
-        }
+        ParseSource::Var(_) => !engine_words(exprs, parse),
+        ParseSource::Value(_)
+        | ParseSource::Arg
+        | ParseSource::LineIn
+        | ParseSource::Pull
+        | ParseSource::Source
+        | ParseSource::Version => true,
     };
     source && u16::try_from(parse.template.len()).is_ok()
 }
 
 /// The ops of a `PARSE`: the walk's opening, alone for an opening that hands
-/// the clause to the engine
-/// and otherwise, for a template [`compiled_template`] accepts, the opening,
-/// which walks the entries up to the first with an operand that is not a
-/// literal, and per such entry its operand's ops and the run from it to the
-/// next. An operand's ops follow the run before it, because it is evaluated
-/// after the earlier pieces' targets are assigned
-/// (`r[parse.patterns.variable]`). A literal or a simple variable is read
-/// where its run reaches it, as the template engine reads it.
+/// the clause to the engine and otherwise, for a template
+/// [`compiled_template`] accepts, the opening, which walks the entries up to
+/// the first with an operand that is not a literal, and per such entry its
+/// operand's ops and the run from it to the next. An operand's ops follow the
+/// run before it, because it is evaluated after the earlier pieces' targets
+/// are assigned (`r[parse.patterns.variable]`). A literal or a simple
+/// variable is read where its run reaches it, as the template engine reads
+/// it. A message-term target stops the run it is in the same way: its parts'
+/// ops and the setter's [`Op::AssignTarget`] follow, then a run that goes on
+/// from the target after it.
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks, the plan an operand's reads resolve against, the clause the \
-              ops name, how its opening takes it, and whether its operands may get ops"
+              ops name, how its opening takes it, and whether its operands' ops echo"
 )]
 fn push_template<'a>(
     body: &'a CodeBody,
@@ -2851,16 +2929,9 @@ fn push_template<'a>(
     index: u32,
     src: Option<u16>,
     opening: ParseOpening,
-    untraced: bool,
+    echoes: bool,
 ) -> Result<(), Emit> {
-    // A folding clause is walked whole by its opening: between two ops its
-    // folded copy would have to be filed as a string of its own or folded
-    // again at each op, and either costs more than the template engine's
-    // one fold.
-    let runs = untraced
-        && opening != ParseOpening::Engine
-        && compiled_template(parse)
-        && !(parse.upper || parse.lower);
+    let runs = opening != ParseOpening::Engine && compiled_template(&body.exprs, parse);
     /// The operand of `entry` that the stream evaluates: one that is not a
     /// literal or a simple variable, which the walk reads where it reaches
     /// it, as the template engine reads them.
@@ -2880,22 +2951,53 @@ fn push_template<'a>(
             })
     }
     let width = |at: usize| u16::try_from(at).map_err(|_| Width::Template);
-    // The entries whose operand the stream evaluates, each the start of a
-    // run, and the template's end. A template the walk runs whole has none.
-    let starts: Vec<usize> = if runs {
-        (parse.template.iter().enumerate())
-            .filter(|(_, entry)| evaluated(body, entry).is_some())
-            .map(|(at, _)| at)
-            .collect()
-    } else {
-        Vec::new()
-    };
+    /// Where the walk stops for the stream: at an entry whose operand the
+    /// stream evaluates, which a run then starts at, and at a message-term
+    /// target, whose parts the stream evaluates and assigns before a run
+    /// goes on from the target after it.
+    enum Stop<'a> {
+        Operand(usize, ExprRef<'a>),
+        Target(usize, ExprId),
+    }
+    // The walk's stops in the order it reaches them, and the template's end.
+    // A template the walk runs whole has none.
+    let mut stops = Vec::new();
+    if runs {
+        for (at, entry) in parse.template.iter().enumerate() {
+            if let Some(operand) = evaluated(body, entry) {
+                stops.push(Stop::Operand(at, operand));
+            }
+            let targets = entry
+                .iter()
+                .flat_map(|trigger| trigger.targets.iter().flatten());
+            for &target in targets {
+                if message_target(&body.exprs, target) {
+                    stops.push(Stop::Target(at, target));
+                }
+            }
+        }
+    }
     let end = parse.template.len();
-    let base = if starts.is_empty() {
+    // Where the run from stop `at` on ends: the next entry whose operand the
+    // stream evaluates, or the template's end. A run ends early, at a
+    // message-term target, where it reaches one.
+    let to = |at: usize| {
+        let next = stops[at..].iter().find_map(|stop| match stop {
+            Stop::Operand(entry, _) => Some(*entry),
+            Stop::Target(..) => None,
+        });
+        width(next.unwrap_or(end))
+    };
+    let base = if stops.is_empty() {
         Op::ARG_OMITTED
     } else {
+        let kept = if stops.iter().any(|stop| matches!(stop, Stop::Target(..))) {
+            crate::parse_template::STOPPING_WALK_REGISTERS
+        } else {
+            crate::parse_template::WALK_REGISTERS
+        };
         let base = registers.alloc()?;
-        for _ in 1..crate::parse_template::WALK_REGISTERS {
+        for _ in 1..kept {
             registers.alloc()?;
         }
         base
@@ -2904,36 +3006,59 @@ fn push_template<'a>(
         index,
         src: src.unwrap_or(Op::ARG_OMITTED),
         base,
-        to: width(starts.first().copied().unwrap_or(end))?,
+        to: to(0)?,
         opening,
     });
-    for (run, &from) in starts.iter().enumerate() {
-        let Some(operand) = evaluated(body, &parse.template[from]) else {
-            continue;
-        };
-        let mark = registers.mark();
-        let dst = registers.alloc()?;
-        compile_slot(
-            ops,
-            false,
-            consts,
-            registers,
-            hints,
-            calls,
-            stack,
-            plan,
-            &body.exprs,
-            operand.id(),
-            dst,
-        )?;
-        registers.release(mark);
-        ops.push(Op::ParseRun {
-            index,
-            base,
-            from: width(from)?,
-            to: width(starts.get(run + 1).copied().unwrap_or(end))?,
-            operand: dst,
-        });
+    for (at, stop) in stops.iter().enumerate() {
+        match *stop {
+            Stop::Operand(from, operand) => {
+                let mark = registers.mark();
+                let dst = registers.alloc()?;
+                compile_slot(
+                    ops,
+                    echoes,
+                    consts,
+                    registers,
+                    hints,
+                    calls,
+                    stack,
+                    plan,
+                    &body.exprs,
+                    operand.id(),
+                    dst,
+                )?;
+                registers.release(mark);
+                ops.push(Op::ParseRun {
+                    index,
+                    base,
+                    from: width(from)?,
+                    to: to(at + 1)?,
+                    operand: dst,
+                });
+            }
+            Stop::Target(from, target) => {
+                push_target_assignment(
+                    ops,
+                    echoes,
+                    consts,
+                    registers,
+                    hints,
+                    calls,
+                    stack,
+                    plan,
+                    &body.exprs,
+                    target,
+                    base + crate::parse_template::HELD,
+                )?;
+                ops.push(Op::ParseRun {
+                    index,
+                    base,
+                    from: width(from)?,
+                    to: to(at + 1)?,
+                    operand: Op::ARG_OMITTED,
+                });
+            }
+        }
     }
     Ok(())
 }

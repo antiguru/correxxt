@@ -53,6 +53,8 @@ impl Root {
             | Op::CallDynamic { .. }
             | Op::PushArg { .. }
             | Op::TraceArgument { .. }
+            | Op::TargetArgument { .. }
+            | Op::AssignTarget { .. }
             | Op::TraceKeyword { .. }
             | Op::LoopHeaderValue { .. }
             | Op::LoopRun { .. }

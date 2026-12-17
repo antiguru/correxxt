@@ -698,9 +698,7 @@ fn the_recorded_chunks_render_as_committed() {
 /// the entries before the first operand the stream evaluates, then per such
 /// operand its ops and the run from its entry to the next, with the walk's
 /// registers below the operand's. A simple variable, like a literal, is read
-/// where the walk reaches it. Every operand also has a value region, above
-/// the walk's registers, which the template engine runs when it has the
-/// clause.
+/// where the walk reaches it. No operand has a value region.
 #[test]
 fn a_parse_template_compiles_to_its_walk() {
     let chunk =
@@ -712,24 +710,11 @@ fn a_parse_template_compiles_to_its_walk() {
          2: Load read=Simple at=4 dst=5\n\
          3: LoadConstant dst=6\n\
          4: Arith op=+ hint=0 lhs=5 rhs=6 dst=5\n\
-         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n\
-         value node=1:\n\
-         6: Load read=Simple at=1 dst=5\n\
-         7: Answer src=5\n\
-         value node=3:\n\
-         8: Const dst=5 konst=0\n\
-         9: Answer src=5\n\
-         value node=7:\n\
-         10: Load read=Simple at=4 dst=5\n\
-         11: LoadConstant dst=6\n\
-         12: Arith op=+ hint=1 lhs=5 rhs=6 dst=5\n\
-         13: Answer src=5\n"
+         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n"
     );
 }
 
-/// A template with no operand to evaluate is walked whole by its opening;
-/// its literal operands still have value regions, above the source's
-/// register, for the template engine.
+/// A template with no operand to evaluate is walked whole by its opening.
 #[test]
 fn a_template_of_literals_is_one_parse_begin() {
     let chunk = compile_for_test(b"parse value v with a +5 b ',' c, d\n").expect("the chunk fits");
@@ -737,13 +722,7 @@ fn a_template_of_literals_is_one_parse_begin() {
         render(&chunk),
         "0: Clause index=0 end=3\n\
          1: Load read=Simple at=0 dst=0\n\
-         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value\n\
-         value node=2:\n\
-         3: LoadConstant dst=1\n\
-         4: Answer src=1\n\
-         value node=4:\n\
-         5: Const dst=1 konst=0\n\
-         6: Answer src=1\n"
+         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value\n"
     );
 }
 
@@ -808,6 +787,33 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
     }
 }
 
+/// **A clause that traces, or may, has its runs**, and its operands' ops
+/// echo as any other expression's do; so does a clause that folds, and one
+/// with an operand that can change its TRACE setting.
+#[test]
+fn a_traced_or_folding_template_has_its_runs() {
+    let normal = || ChunkTrace::of(TraceMode::NORMAL);
+    for (source, trace, echoes) in [
+        (&b"parse value v with a (p + 1) b\n"[..], traced(), false),
+        (b"parse value v with a (p + 1) b\n", intermediates(), true),
+        (b"parse upper value v with a (p + 1) b\n", normal(), false),
+        (b"parse var s a (trace('I')) b\n", normal(), true),
+    ] {
+        let rendered = render(&compile_for_test_under(source, trace).expect("the chunk fits"));
+        let ops = rendered.split("value node=").next().unwrap_or_default();
+        let operand = ops
+            .split_once("ParseBegin")
+            .and_then(|(_, rest)| rest.split_once("ParseRun"))
+            .map(|(operand, _)| operand)
+            .unwrap_or_default();
+        assert!(
+            ops.matches("ParseRun").count() == 1 && operand.contains(": Trace") == echoes,
+            "{}\n{rendered}",
+            String::from_utf8_lossy(source)
+        );
+    }
+}
+
 #[test]
 fn parse_trigger_calls_name_their_own_template_entries() {
     let source = b"parse value input() with a ' ' b (separator(a)) c, d +(position(c)) e\n";
@@ -823,24 +829,16 @@ fn parse_trigger_calls_name_their_own_template_entries() {
 }
 
 /// The shapes the walk takes no runs for are its opening alone, with no
-/// walk registers, and the opening names the ones it hands to the template
-/// engine whole: a source read as a line, `PARSE VAR` into words or of a
-/// compound. A clause that may trace is walked whole while it does not,
-/// including an operand that can change the clause's TRACE setting.
+/// walk registers, and the opening names the one it hands to the template
+/// engine whole: `PARSE VAR` into words alone.
 #[test]
 fn a_template_with_no_runs_is_its_opening_alone() {
     let normal = || ChunkTrace::of(TraceMode::NORMAL);
     for (source, trace, opening) in [
-        (&b"parse value v with a (p + 1) b\n"[..], traced(), "Value"),
-        (
-            b"parse value v with a (p + 1) b\n",
-            intermediates(),
-            "Value",
-        ),
-        (b"parse pull a (p + 1) b\n", normal(), "Engine"),
+        (&b"parse pull a ' ' b\n"[..], normal(), "Line"),
         (b"parse var s a b c\n", normal(), "Engine"),
-        (b"parse var s.i a ' ' b\n", normal(), "Engine"),
-        (b"parse var s a (trace('I')) b\n", normal(), "Var"),
+        (b"parse var s a b c\n", intermediates(), "Engine"),
+        (b"parse var s.i a ' ' b\n", normal(), "Compound"),
         (b"parse arg a ' ' b, c, d\n", normal(), "Arg"),
     ] {
         let rendered = render(&compile_for_test_under(source, trace).expect("the chunk fits"));
