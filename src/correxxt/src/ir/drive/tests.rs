@@ -1219,8 +1219,8 @@ fn a_value_region_lookup_that_misses_is_loud() {
 }
 
 /// A `PARSE` pattern operand runs from its value region where the compiled
-/// walk has no run for it -- a clause the compiler hands the template engine,
-/// a fold, which the opening walks whole, and under `TRACE I` -- and from its
+/// walk has no run for it -- a fold, which the opening walks whole, and under
+/// `TRACE I` -- and from its
 /// ops otherwise; each part of a message-term target of `PARSE` and `USE ARG`
 /// runs from its value region.
 #[test]
@@ -1243,8 +1243,8 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("s.1 = 'a-b'\nparse var s.1 x (f()) y\nsay x y\n{f}"),
             "a b\n"
         ),
-        1,
-        "the template engine's pattern"
+        0,
+        "a compound source"
     );
     assert_eq!(
         runs(

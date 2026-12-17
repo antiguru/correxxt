@@ -2278,21 +2278,23 @@ value node=3:
 registers: 1
 consts:
 
-# a PARSE the compiler hands the template engine runs its operands from value regions
-# `PARSE VAR` of a compound is the engine's: the opening alone in the
-# stream, and a region per pattern operand, the literal one included.
+# a PARSE VAR of a compound is walked, with a run after its computed operand
+# `PARSE VAR` of a compound is read by the walk's opening, which walks it on
+# to the computed operand; a region per pattern operand stays for a traced line.
 compile
 parse var s.i x (f()) y ' ' z
 ----
-0: Clause index=0 end=2
-1: ParseBegin index=0 src=omitted base=omitted to=3 opening=Engine
+0: CallingClause index=0 end=4
+1: ParseBegin index=0 src=omitted base=0 to=0 opening=Compound
+2: CallArgs node=1 site=0 argc=0 dst=5
+3: ParseRun index=0 base=0 from=0 to=3 operand=5
 value node=1:
-2: CallArgs node=1 site=0 argc=0 dst=0
-3: Answer src=0
+4: CallArgs node=1 site=1 argc=0 dst=5
+5: Answer src=5
 value node=3:
-4: Const dst=0 konst=0
-5: Answer src=0
-registers: 1
+6: Const dst=5 konst=0
+7: Answer src=5
+registers: 6
 consts: ' '
 
 # a fold is walked compiled, whole by its opening

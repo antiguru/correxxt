@@ -2782,7 +2782,7 @@ fn push_condition<'a>(
 /// How the opening of `parse` takes it, from what the template and the plan
 /// already say. A `PARSE VAR` name with a dot in it is a stem or a compound,
 /// which the plan splits; `PARSE VAR name w1 ... rest` keeps the engine's own
-/// walk for that shape.
+/// walk for that shape, whatever the name.
 fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
     use correxxt_parse::TriggerKind;
     match &parse.source {
@@ -2792,8 +2792,10 @@ fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
                 parse.template.as_slice(),
                 [Some(trigger)] if trigger.kind == TriggerKind::End
             );
-            if words || plan.compound(*id).is_some() {
+            if words {
                 ParseOpening::Engine
+            } else if plan.compound(*id).is_some() {
+                ParseOpening::Compound
             } else {
                 ParseOpening::Var
             }

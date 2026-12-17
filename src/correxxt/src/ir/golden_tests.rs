@@ -824,7 +824,7 @@ fn parse_trigger_calls_name_their_own_template_entries() {
 
 /// The shapes the walk takes no runs for are its opening alone, with no
 /// walk registers, and the opening names the ones it hands to the template
-/// engine whole: `PARSE VAR` into words or of a compound. A clause that may trace is walked whole while it does not,
+/// engine whole: `PARSE VAR` into words alone. A clause that may trace is walked whole while it does not,
 /// including an operand that can change the clause's TRACE setting.
 #[test]
 fn a_template_with_no_runs_is_its_opening_alone() {
@@ -838,7 +838,7 @@ fn a_template_with_no_runs_is_its_opening_alone() {
         ),
         (b"parse pull a ' ' b\n", normal(), "Line"),
         (b"parse var s a b c\n", normal(), "Engine"),
-        (b"parse var s.i a ' ' b\n", normal(), "Engine"),
+        (b"parse var s.i a ' ' b\n", normal(), "Compound"),
         (b"parse var s a (trace('I')) b\n", normal(), "Var"),
         (b"parse arg a ' ' b, c, d\n", normal(), "Arg"),
     ] {

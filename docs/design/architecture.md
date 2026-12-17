@@ -68,8 +68,8 @@ shape the parser never builds and the image decoder refuses.
 * **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
-  engine whole (`PARSE VAR` into words or of a stem or compound), or the walk over a value,
-  a simple variable, the arguments, or a line read or built by the interpreter. The walk
+  engine whole (`PARSE VAR` into words alone), or the walk over a value, a simple variable,
+  a stem or compound, the arguments, or a line read or built by the interpreter. The walk
   goes up to the first operand the stream computes; in a clause that cannot trace, each
   such operand's ops are followed by a `ParseRun` that walks on to the next, except where
   the clause folds case, which the opening walks whole. Literals and simple variables are
