@@ -206,7 +206,8 @@ clause matches when the answer is `1`, `.true` or an object that converts to
 `1`, does not match when it is `0`, and any other answer raises
 `SYNTAX 34.1`, as a condition that leaves `==` does
 ([Deviation 239](r:instr.catch.deviation.239)). An `==` that answers nothing is
-no match and raises nothing. The clauses are tried as [the order
+no match and raises nothing, where an IF raises `SYNTAX 91.999`, as [the truth
+rule](r:expr.logical.truth) says. The clauses are tried as [the order
 rule](r:instr.catch.order) says and the search stops at the first that matches,
 so `==` is not sent to a code after it; how many times it is sent to one code
 while one condition is raised is unspecified. `==` runs with no caller. A

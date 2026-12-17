@@ -224,10 +224,12 @@ and a CATCH code send, the `available` of `DO ... OVER`, a security manager's
 answer, the lookups of a collection by `==`, and what a collection operation
 asks its argument with `isA` or the receiver with `hasIndex`. A message that
 answers nothing is not a truth value, and the rule of each instruction or
-method says what it does then. The logical operators do not read their left
-operand this way: an operator is a message to its left operand, as [the
-object rule](r:expr.logical.object) says, so an object there is sent the
-operator, and one that does not define it raises `SYNTAX 97.1`.
+method says what it does then. Here CATCH does not read as an IF does: an IF
+raises `SYNTAX 91.999`, and the `==` that a CATCH code is sent is [no
+match](r:instr.catch.code.object) when it answers nothing. The logical operators
+do not read their left operand this way: an operator is a message to its left
+operand, as [the object rule](r:expr.logical.object) says, so an object there is
+sent the operator, and one that does not define it raises `SYNTAX 97.1`.
 
 ```rexx
 answers = .array~of(.true, '1', '0', ' 1', '1.0', .nil, .one~new)
