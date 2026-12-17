@@ -1529,3 +1529,50 @@ fn an_untraced_body_that_runs_off_its_end_allocates_no_cold_part() {
         more - few
     );
 }
+
+/// A SYNTAX error that a CATCH clause's `==` raises while a FINALLY clause
+/// is owed takes the place of the ERROR it was matching
+/// (`r[instr.catch.code.object]`): the search at the raise has the clause
+/// take the ERROR, and the one that claims a trap before the inner block's
+/// FINALLY clause runs gets 42.3 from `==`, which the same block's
+/// `CATCH SYNTAX` takes after the FINALLY clause has run. ooRexx prints the
+/// same.
+#[test]
+fn a_syntax_error_from_eq_while_a_finally_is_owed_replaces_the_error() {
+    let program = "\
+.local~calls = 0
+flaky = .flaky~new
+do
+  do
+    call fail .object~new
+  finally
+    say 'finally'
+  end
+catch error flaky
+  say 'caught error'
+catch c = syntax
+  say 'syntax' c~code 'after' .calls 'calls'
+end
+exit
+::routine fail
+  use arg rc
+  raise error (rc)
+::class flaky
+::method '=='
+  .local~calls = .calls + 1
+  if .calls = 1 then return .true
+  return 1/0
+";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "finally\nsyntax 42.3 after 2 calls\n"
+    );
+}

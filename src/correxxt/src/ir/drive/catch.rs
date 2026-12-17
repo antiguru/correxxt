@@ -501,6 +501,19 @@ impl Interp {
             Decoded::Text(inline) => Some(inline.to_vec()),
             Decoded::Heap { .. } => match self.heap.get(value).map(|object| &object.body) {
                 Some(Body::Text { bytes, .. }) => Some(bytes.to_vec()),
+                // A number's string value, under the settings it was made
+                // with, whether or not it has been asked for yet.
+                Some(Body::Num {
+                    value,
+                    created_digits,
+                    created_form,
+                    text,
+                }) => Some(match text {
+                    Some(text) => text.clone(),
+                    None => value
+                        .format_form(u64::from(*created_digits), *created_form)
+                        .into_bytes(),
+                }),
                 _ => None,
             },
             Decoded::Nil => None,

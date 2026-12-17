@@ -168,6 +168,32 @@ caught 42.3
 major 42.3
 ```
 
+> A code variable whose value is the result of arithmetic compares that
+> value's string, as the settings it was computed under spell it.
+
+```rexx
+third = 1 / 3
+big = 2 ** 40
+do
+  call fail '0.333333333'
+catch error third
+  say 'third'
+end
+do
+  call fail '1.09951163E+12'
+catch error big
+  say 'big'
+end
+::routine fail
+  use arg rc
+  raise error (rc)
+```
+
+```output
+third
+big
+```
+
 r[instr.catch.code.object]
 The return code of an ERROR or FAILURE can be an object that is not a string,
 from a command handler or a `RAISE`, and a code variable can hold one. An
