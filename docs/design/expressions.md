@@ -395,8 +395,8 @@ with its echo ops among them. What an expression runs as depends on where it is 
   reaches, found by the slot's root and run by `Interp::run_value` on the step function's Rust
   stack, pinned. These are a `GUARD ... WHEN` condition (from the side table of conditions instead
   while `TRACE` shows no intermediates and `value_only` holds for it); a `WHILE` or `UNTIL`
-  condition that neither the side table nor the loop's test region takes; every pattern operand of
-  a `PARSE` template; each part of a message-term target of `PARSE` and `USE ARG`; and an
+  condition that neither the side table nor the loop's test region takes; each part of a
+  message-term target of `PARSE` and `USE ARG`; and an
   `ADDRESS` command's own `WITH` redirections. A lookup that finds no region is a compiler defect,
   which `Loud::value_region_missing` reports.
 * **An expression outside any body's chunk** runs as a value chunk (`ir::compile_value`), a chunk

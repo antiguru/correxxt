@@ -306,6 +306,63 @@ fn a_compound_source_its_own_target_overwrites_stays_rooted() {
     );
 }
 
+/// **A traced clause is walked with the template engine's lines**: the
+/// source's `>K>` and each string's folded `>>>`, at the opening and at a
+/// comma, the operand's own lines and `>>>`, then each target's, and an
+/// operand that turns the trace off leaves the lines after it out.
+#[test]
+fn a_traced_clause_is_walked_with_the_engines_lines() {
+    let outcome = run_program(
+        TEST_PATH,
+        b"trace r\n\
+          v = 'ab-cd ef'\n\
+          parse upper var v a (f()) b, c (f()) d\n\
+          call g 'k-l', 'm n'\n\
+          exit\n\
+          f: trace o; return '-'\n\
+          g: trace i\n\
+          arg x (f()) y, z\n\
+          return\n"
+            .to_vec(),
+        Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stderr),
+        "     2 *-* v = 'ab-cd ef'\n\
+         \x20      >>>   \"ab-cd ef\"\n\
+         \x20    3 *-* parse upper var v a (f()) b, c (f()) d\n\
+         \x20      >K>   \"VAR\" => \"ab-cd ef\"\n\
+         \x20      >>>   \"AB-CD EF\"\n\
+         \x20    6 *-*   f:\n\
+         \x20    6 *-*   trace o;\n\
+         \x20      >>>   \"-\"\n\
+         \x20      >>>   \"AB\"\n\
+         \x20      >>>   \"CD EF\"\n\
+         \x20      >>>   \"\"\n\
+         \x20    6 *-*   f:\n\
+         \x20    6 *-*   trace o;\n\
+         \x20      >>>   \"-\"\n\
+         \x20      >>>   \"\"\n\
+         \x20      >>>   \"\"\n\
+         \x20    4 *-* call g 'k-l', 'm n'\n\
+         \x20    7 *-*   g:\n\
+         \x20    7 *-*   trace i\n\
+         \x20    8 *-*   arg x (f()) y, z\n\
+         \x20      >>>     \"K-L\"\n\
+         \x20    6 *-*     f:\n\
+         \x20    6 *-*     trace o;\n\
+         \x20      >F>     F => \"-\"\n\
+         \x20      >>>     \"-\"\n\
+         \x20      >=>     X <= \"K\"\n\
+         \x20      >=>     Y <= \"L\"\n\
+         \x20      >>>     \"M N\"\n\
+         \x20      >=>     Z <= \"M N\"\n\
+         \x20    9 *-*   return\n\
+         \x20    5 *-* exit\n"
+    );
+}
+
 /// `SOURCE` and `VERSION` build their strings in the opening, which walks
 /// them on past a computed operand, and a comma past the line parses the
 /// null string.

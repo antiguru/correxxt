@@ -294,9 +294,10 @@ pub(crate) enum Op {
     /// the [`Op::ParseRun`]s after it; a template with none has `base`
     /// [`Op::ARG_OMITTED`]. A parse string that is not a string is asked for
     /// its string value here, and `PULL` or `LINEIN` reads its line here. A
-    /// clause the walk does not take -- a line will be traced, `PARSE VAR`
-    /// into words alone -- is run whole by `Interp::exec_parse`, and the
-    /// runs after this op are not driven.
+    /// clause the walk does not take -- `PARSE VAR` into words alone, or
+    /// literal pieces the plan prepared where a line will be traced -- is run
+    /// whole by `Interp::exec_parse`, and the ops after this one are not
+    /// driven.
     ParseBegin {
         index: u32,
         src: u16,
@@ -468,8 +469,8 @@ impl ConditionKeyword {
 
 /// How an [`Op::ParseBegin`] takes its clause, as far as the compiler can
 /// tell: the template engine whole, or the walk over its source's string
-/// value, which the opening still hands back to the engine where a line will
-/// be traced.
+/// value, which traces the lines the engine would. The literal pieces the
+/// plan prepared go back to the engine where a line will be traced.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub(crate) enum ParseOpening {
