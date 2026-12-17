@@ -441,14 +441,13 @@ fn selected_pages<'p>(
 
 /// Points this process's API connection at a service of its own, so the
 /// examples that use external data queues never reach the user's service, and
-/// starts a watcher that stops that service and removes its directory once this
-/// process has ended. The directory is directly under the temp directory, so the
-/// service's socket path does not depend on where the checkout is; a temp
-/// directory long enough to put that path past the platform's limit is an
-/// error. The daemon is built first when the target directory lacks it or the
-/// `rxqueue` next to it, not when either is stale: a developer machine can run
-/// the examples against an old `rxqueue` filter until the next build (CI
-/// builds fresh).
+/// starts [`start_cleanup`]'s watcher. The directory is directly under the temp
+/// directory, so the service's socket path does not depend on where the
+/// checkout is; a temp directory long enough to put that path past the
+/// platform's limit is an error. The daemon is built first when the target
+/// directory lacks it or the `rxqueue` next to it, not when either is stale: a
+/// developer machine can run the examples against an old `rxqueue` filter until
+/// the next build (CI builds fresh).
 ///
 /// # Panics
 /// If the socket path is too long or the daemon cannot be built; every later
@@ -469,29 +468,53 @@ fn private_service() {
                 socket.display()
             ));
         }
-        let daemon = Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi");
+        let daemon = daemon_path();
         if !daemon.is_file() || !daemon.with_file_name("rxqueue").is_file() {
             build_daemon(&daemon)?;
         }
         correxxt::use_api_service(&dir, &daemon);
-        let _ = Command::new("sh")
-            .arg("-c")
-            .arg(
-                "while kill -0 \"$0\" 2>/dev/null; do sleep 1; done; \
-                 REXX_API_DIR=\"$1\" \"$2\" --stop >/dev/null 2>&1; rm -rf \"$1\"",
-            )
-            .arg(std::process::id().to_string())
-            .arg(&dir)
-            .arg(&daemon)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+        start_cleanup();
         Ok(())
     });
     if let Err(message) = chosen {
         panic!("{message}");
     }
+}
+
+/// The `rxapi` binary beside the interpreter binary.
+fn daemon_path() -> PathBuf {
+    Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi")
+}
+
+/// Starts, once per process, a watcher that stops this process's API service and removes its
+/// directory and its scratch directories once this process has ended. The watcher is no
+/// descendant of this process and has a process group of its own: a run stopped by killing the
+/// test process and its descendants (a tool's stop, a timeout) kills the test but not the
+/// watcher, which then still cleans up.
+fn start_cleanup() {
+    use std::os::unix::process::CommandExt;
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        // The shell starts the watcher in the background and exits, so the watcher's parent is
+        // no longer this process. A scratch directory is `correxxt-spec-<what>-<pid>-<n>`.
+        let _ = Command::new("sh")
+            .arg("-c")
+            .arg(
+                "( while kill -0 \"$0\" 2>/dev/null; do sleep 1; done; \
+                 [ -d \"$1\" ] && REXX_API_DIR=\"$1\" \"$2\" --stop >/dev/null 2>&1; \
+                 rm -rf \"$1\"; \
+                 for d in \"$3\"/correxxt-spec-*-\"$0\"-*; do rm -rf \"$d\"; done ) &",
+            )
+            .arg(std::process::id().to_string())
+            .arg(service_dir())
+            .arg(daemon_path())
+            .arg(std::env::temp_dir())
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .process_group(0)
+            .status();
+    });
 }
 
 /// Builds `correxxt-rxapi`'s `rxapi` and `rxqueue` binaries next to `daemon`,
@@ -629,7 +652,12 @@ fn run_example(
 /// makes the interpreter use, and the one a command's `rexx` and `rxqueue` are
 /// told to use through `REXX_API_DIR`, so that they reach the same queues.
 fn service_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("correxxt-spec-api-{}", std::process::id()))
+    service_dir_of(std::process::id())
+}
+
+/// The service directory of the test process `pid`.
+fn service_dir_of(pid: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("correxxt-spec-api-{pid}"))
 }
 
 /// The process's environment with the directory of `rexx`, which also holds
@@ -731,6 +759,7 @@ impl Scratch {
     }
 
     fn new(what: &str) -> Scratch {
+        start_cleanup();
         let n = Scratch::next();
         let dir =
             std::env::temp_dir().join(format!("correxxt-spec-{what}-{}-{n}", std::process::id()));
@@ -809,6 +838,85 @@ fn check_example(rexx: &str, output: &str) -> Vec<Problem> {
 /// specification, which a fixture tree does not hold.
 fn check_fixture(spec_root: &Path) -> Vec<Problem> {
     check(spec_root, &repo_root(), &Citations::new(), None)
+}
+
+/// The child half of `a_killed_test_process_tree_leaves_no_directory_behind`: the service
+/// directory with a file in it, a scratch directory, then a line on stdout and a wait for the kill.
+#[test]
+#[ignore = "the child half of a test, run by a_killed_test_process_tree_leaves_no_directory_behind"]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a wait to be killed, not a clock"
+)]
+fn child_makes_its_directories_and_waits() {
+    private_service();
+    fs::create_dir_all(service_dir()).expect("the service directory");
+    fs::write(service_dir().join("socket"), "").expect("a file in it");
+    let scratch = Scratch::new("child");
+    fs::write(scratch.0.join("file"), "").expect("a file in the scratch directory");
+    println!("ran");
+    std::thread::sleep(std::time::Duration::from_secs(60));
+}
+
+/// A run can be stopped by killing its processes and their descendants (a tool's stop button, a
+/// timeout): the test process's service directory and scratch directories are removed anyway,
+/// since the watcher that removes them is no descendant of the test process.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a real watcher's real cleanup, polled"
+)]
+fn a_killed_test_process_tree_leaves_no_directory_behind() {
+    use std::io::BufRead;
+    let mut child = Command::new(std::env::current_exe().expect("the test binary"))
+        .args([
+            "--exact",
+            "child_makes_its_directories_and_waits",
+            "--ignored",
+            "--nocapture",
+        ])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("the child runs");
+    let pid = child.id();
+    let service = service_dir_of(pid);
+    let scratch = std::env::temp_dir().join(format!("correxxt-spec-child-{pid}-0"));
+    // The harness writes lines of its own around the child's.
+    let ran = std::io::BufReader::new(child.stdout.take().expect("the child's stdout"))
+        .lines()
+        .any(|line| line.is_ok_and(|line| line == "ran"));
+    if !ran {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(ran, "the child did not reach its wait");
+    assert!(
+        service.is_dir() && scratch.is_dir(),
+        "the child made no directories"
+    );
+    let mut tree = support::process_tree::descendants(pid);
+    tree.push(pid);
+    let killed = Command::new("kill")
+        .arg("-KILL")
+        .args(tree.iter().map(u32::to_string))
+        .status()
+        .expect("kill runs");
+    assert!(killed.success(), "killing {tree:?} failed");
+    child.wait().expect("the child ends");
+    let removed = (0..100).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        !service.exists() && !scratch.exists()
+    });
+    // Not left behind for the next run.
+    let _ = fs::remove_dir_all(&service);
+    let _ = fs::remove_dir_all(&scratch);
+    assert!(
+        removed,
+        "{} or {} outlived its killed test process tree",
+        service.display(),
+        scratch.display()
+    );
 }
 
 #[test]

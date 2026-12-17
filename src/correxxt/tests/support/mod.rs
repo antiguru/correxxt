@@ -69,6 +69,9 @@ pub mod deviations;
 /// nextest the run, ends.
 pub mod oracle_runtime;
 
+/// The descendants of a process, read from `ps`.
+pub mod process_tree;
+
 /// What a corpus program runs with besides its own text, read and laid out the
 /// same way by every harness that runs corpus programs.
 pub mod sidecar;

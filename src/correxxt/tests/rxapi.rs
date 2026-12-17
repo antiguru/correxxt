@@ -4,6 +4,8 @@
 
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
+#[path = "support/process_tree.rs"]
+mod process_tree;
 
 use correxxt_inventory::errors::expand;
 use std::path::{Path, PathBuf};
@@ -536,20 +538,29 @@ fn character_builtins_refuse_the_queue() {
     }
 }
 
-/// Every process cargo runs reaches a service below the target directory, never the user's:
-/// in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's daemon
-/// through `XDG_RUNTIME_DIR`.
+/// Every process cargo runs reaches a service below the checkout's `target` directory, never the
+/// user's: in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's
+/// daemon through `XDG_RUNTIME_DIR`. `.cargo/config.toml` names that directory relative to the
+/// checkout, so it is the same when `CARGO_TARGET_DIR` puts the build elsewhere, and then does
+/// not exist: the checkout is compared, not the directory.
 #[test]
 fn tests_reach_only_private_services() {
-    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target");
-    let target = std::fs::canonicalize(&target).expect("the target directory exists");
+    let checkout = std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .expect("the checkout exists");
     for name in ["REXX_API_DIR", "XDG_RUNTIME_DIR"] {
         let value = std::env::var_os(name).unwrap_or_default();
-        let parent = Path::new(&value).parent().map(std::fs::canonicalize);
+        let target = Path::new(&value).parent();
+        let in_checkout = target.is_some_and(|target| {
+            target.file_name().is_some_and(|last| last == "target")
+                && target
+                    .parent()
+                    .and_then(|root| std::fs::canonicalize(root).ok())
+                    .is_some_and(|root| root == checkout)
+        });
         assert!(
-            matches!(parent, Some(Ok(ref dir)) if *dir == target),
+            in_checkout,
             "{name} is {value:?}, not a directory in {}",
-            target.display()
+            checkout.join("target").display()
         );
     }
 }
@@ -793,32 +804,6 @@ fn the_oracles_daemon_stops_with_its_test_process() {
     );
 }
 
-/// The pids of `pid`'s descendants, read from `/proc`.
-fn descendants(pid: u32) -> Vec<u32> {
-    let parents: Vec<(u32, u32)> = std::fs::read_dir("/proc")
-        .expect("/proc is readable")
-        .flatten()
-        .filter_map(|entry| {
-            let child = entry.file_name().to_str()?.parse().ok()?;
-            let stat = std::fs::read_to_string(entry.path().join("stat")).ok()?;
-            // The parent is the second field after the parenthesised command name.
-            let parent = stat.rsplit_once(") ")?.1.split(' ').nth(1)?.parse().ok()?;
-            Some((child, parent))
-        })
-        .collect();
-    let mut found = vec![];
-    let mut frontier = vec![pid];
-    while let Some(parent) = frontier.pop() {
-        for &(child, of) in &parents {
-            if of == parent {
-                found.push(child);
-                frontier.push(child);
-            }
-        }
-    }
-    found
-}
-
 /// A run can be stopped by killing its processes and their descendants (a tool's stop button, a
 /// timeout): the test process's daemon then still stops, since it and its watcher are no
 /// descendants of the test process.
@@ -856,7 +841,7 @@ fn the_oracles_daemon_stops_when_its_test_process_tree_is_killed() {
         oracle_daemon_in(&dir),
         "the child's oracle run started no daemon"
     );
-    let mut tree = descendants(child.id());
+    let mut tree = process_tree::descendants(child.id());
     tree.push(child.id());
     let killed = Command::new("kill")
         .arg("-KILL")
