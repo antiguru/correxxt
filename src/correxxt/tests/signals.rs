@@ -1084,6 +1084,103 @@ fn sigint_keeps_what_a_redirected_command_wrote() {
     );
 }
 
+/// As above, with the error redirected too: each target keeps the lines
+/// the command wrote to it before the halt. The bytes are this crate's, as
+/// above.
+// spec: conc.halt.deviation.12
+#[test]
+fn sigint_keeps_what_a_redirected_command_wrote_to_both_stems() {
+    halts_after(
+        "redirectedboth",
+        "signal on halt name stopped\ns.0 = 5; e.0 = 5; e.1 = 'old'\nsay 'a'\n\
+         address system 'echo first; echo bad >&2; sleep 5; echo late; echo worse >&2' \
+         with output stem s. error stem e.\n\
+         exit\nstopped: say 'stopped' rc s.0 s.1 e.0 e.1\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped -4 1 first 1 bad\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// A halt that comes after the command wrote to its error and before it
+/// wrote any output leaves the error array that line and the output array
+/// none. The bytes are this crate's, as above.
+// spec: conc.halt.deviation.12
+#[test]
+fn sigint_keeps_what_a_redirected_command_wrote_to_its_error_array() {
+    halts_after(
+        "redirectederrarray",
+        "signal on halt name stopped\no = .array~new; e = .array~new\nsay 'a'\n\
+         address system 'echo bad >&2; sleep 5; echo late; echo worse >&2' \
+         with output using (o) error using (e)\n\
+         exit\nstopped: say 'stopped' rc o~items e~items e[1]\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped -4 0 1 bad\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// As above, with the error going to a stream: the file holds the line the
+/// command wrote to its error before the halt. The bytes are this crate's,
+/// as above.
+// spec: conc.halt.deviation.12
+#[test]
+fn sigint_keeps_what_a_redirected_command_wrote_to_its_error_stream() {
+    halts_after(
+        "redirectederrstream",
+        "signal on halt name stopped\ncall SysFileDelete 'err.txt'\nsay 'a'\n\
+         address system 'echo bad >&2; sleep 5; echo worse >&2' with error stream 'err.txt'\n\
+         exit\nstopped: call stream 'err.txt', 'c', 'close'\n\
+         say 'stopped' rc linein('err.txt') lines('err.txt')\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped -4 bad 0\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// As [`sigint_keeps_what_a_forwarded_redirected_command_wrote`], with the
+/// error redirected too: each target keeps the lines the forwarded command
+/// wrote to it before the halt. The bytes are this crate's, as above.
+// spec: conc.halt.deviation.12
+#[test]
+fn sigint_keeps_what_a_forwarded_redirected_command_wrote_to_both_stems() {
+    halts_after(
+        "forwardedboth",
+        "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
+         say 'a'\n\
+         address system 'echo first; echo bad >&2; sleep 5; echo late; echo worse >&2' \
+         with output stem s. error stem e.\n\
+         say 'b' rc s.0 s.1 e.0 e.1\nexit\n\
+         ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
+         ::method command\n  expose below\n  use arg command, caller\n\
+         signal on syntax name stopped\n  return below~command(command, caller)\n\
+         stopped:\n  return 'stopped'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nb -4 1 first 1 bad\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A halt ending a wait whose target raised answers as Deviation 12
 /// licenses: 4.1 at the clause, so the `SIGNAL ON HALT` handler runs and the
 /// target's 42.3 is dropped. These bytes are this crate's; the oracle raises

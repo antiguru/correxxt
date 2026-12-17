@@ -163,10 +163,12 @@ pub(crate) enum Posted {
         ended: crate::command::Waited,
     },
     /// What `activity`'s redirected command, posted under `token`, wrote to
-    /// its output target, which the parked clause writes.
+    /// its output target, which the parked clause writes, or with `error` to
+    /// its error target, which the clause keeps until the wait ends.
     Captured {
         activity: ActivityId,
         token: u64,
+        error: bool,
         bytes: Vec<u8>,
     },
     /// `activity`'s socket wait, started under `token`, has ended: its
@@ -1029,6 +1031,13 @@ impl Scheduler for Interp {
                             crate::command::Piece::Captured => Posted::Captured {
                                 activity,
                                 token,
+                                error: false,
+                                bytes,
+                            },
+                            crate::command::Piece::CapturedError => Posted::Captured {
+                                activity,
+                                token,
+                                error: true,
                                 bytes,
                             },
                         });
@@ -2499,13 +2508,17 @@ impl Interp {
                 Posted::Captured {
                     activity,
                     token,
+                    error,
                     bytes,
                 } => {
                     // Recorded for the wait wherever it is; the activity is
                     // woken only where it is parked on that wait, since any
-                    // other park it is in keeps its own wake.
+                    // other park it is in keeps its own wake, and only for
+                    // output, which it writes as it arrives.
                     let woken = self.record_of(activity).is_some_and(|record| {
-                        record.blocked.capture(token, bytes) && record.parked_block == Some(token)
+                        record.blocked.capture(token, error, bytes)
+                            && !error
+                            && record.parked_block == Some(token)
                     });
                     if woken {
                         self.unpark(activity);
