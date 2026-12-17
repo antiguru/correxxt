@@ -233,14 +233,13 @@ struct Live {
 }
 
 /// A native call's vacancy for the timer thread to have served once a slice
-/// has passed: the baton it was vacated on, at `depth`, as the vacancy
-/// numbered `number` ([`crate::baton::Baton::vacate_numbered`]), and the
+/// has passed: the baton it was vacated on, as the vacancy numbered `number`
+/// ([`crate::baton::Baton::vacate_awaiting`]), and the
 /// interpreter's entry, to watch it again from.
 #[derive(Clone)]
 pub(crate) struct Watch {
     handle: TimerHandle,
     baton: Arc<crate::island::InterpBaton>,
-    depth: usize,
     number: u64,
 }
 
@@ -251,7 +250,7 @@ impl Watch {
     fn run(self) {
         let rewatch = self.clone();
         let rewatch = move || rewatch.handle.arm(rewatch);
-        if crate::island::serve_late(&self.baton, self.depth, self.number, rewatch) {
+        if crate::island::serve_late(&self.baton, self.number, rewatch) {
             self.handle.arm(self);
         }
     }
@@ -264,16 +263,14 @@ pub(crate) struct TimerHandle {
 }
 
 impl TimerHandle {
-    /// Has the timer thread serve the vacancy numbered `number`, at `depth`
-    /// of `baton`, once a slice from now is due, unless the interpreter is
-    /// gone by then.
-    pub(crate) fn watch(self, baton: Arc<crate::island::InterpBaton>, depth: usize, number: u64) {
+    /// Has the timer thread serve the vacancy numbered `number` of `baton`,
+    /// once a slice from now is due, unless the interpreter is gone by then.
+    pub(crate) fn watch(self, baton: Arc<crate::island::InterpBaton>, number: u64) {
         #[cfg(all(test, not(loom)))]
         WATCHED.with(|watched| watched.set(watched.get() + 1));
         self.arm(Watch {
             handle: self,
             baton,
-            depth,
             number,
         });
     }
@@ -328,11 +325,15 @@ pub(crate) fn busy_claims() -> u64 {
 }
 
 /// Adds `watch`, due `at`, to `watches`, in place of one of the same vacancy.
-/// A vacancy at its depth or above with a lower number was taken back before
-/// it was made, so the watches of those are dropped: a call that vacates over
-/// and over, as a loop of requests does, keeps one.
+/// The watches of the same baton's vacancies made before it that are taken
+/// back are dropped: a call that vacates over and over, as a loop of requests
+/// does, keeps one.
 fn file_watch(watches: &mut Vec<(Instant, Watch)>, at: Instant, watch: Watch) {
-    watches.retain(|(_, kept)| kept.depth < watch.depth || kept.number > watch.number);
+    watches.retain(|(_, kept)| {
+        !Arc::ptr_eq(&kept.baton, &watch.baton)
+            || kept.number > watch.number
+            || (kept.number < watch.number && kept.baton.has_vacancy(kept.number))
+    });
     watches.push((at, watch));
 }
 
@@ -646,33 +647,47 @@ fn run_timer() {
 mod tests {
     use super::{Arc, TimerHandle, Watch, file_watch, now};
 
-    /// A watch drops the older watches at its depth and above, whose
-    /// vacancies were taken back before its own was made, and one of its own
-    /// vacancy, and keeps those below it and those numbered after it.
+    /// A watch drops the older watches of vacancies taken back before its
+    /// own was made, and one of its own vacancy, and keeps those of
+    /// vacancies still made and those numbered after it.
     #[test]
     fn a_watch_drops_the_watches_of_vacancies_taken_back_before_it() {
         let baton = Arc::new(crate::island::InterpBaton::new());
-        let watch = |depth, number| Watch {
+        let watch = |number| Watch {
             handle: TimerHandle { id: 0 },
             baton: Arc::clone(&baton),
-            depth,
             number,
         };
         let at = now();
         let mut watches = Vec::new();
         let filed = |watches: &Vec<(_, Watch)>| {
-            let mut filed: Vec<_> = watches.iter().map(|(_, w)| (w.depth, w.number)).collect();
+            let mut filed: Vec<_> = watches.iter().map(|(_, w)| w.number).collect();
             filed.sort_unstable();
             filed
         };
-        file_watch(&mut watches, at, watch(0, 1));
-        file_watch(&mut watches, at, watch(1, 2));
-        file_watch(&mut watches, at, watch(1, 3));
-        assert_eq!(filed(&watches), [(0, 1), (1, 3)]);
+        // The baton's island is never reached: nothing claims the vacancies.
+        let island = |_: &crate::island::InterpBaton| crate::island::Island::dangling();
+        baton.acquire();
+        let outer = baton.vacate(island(&baton));
+        // A callback takes the outer vacancy back and vacates again, twice.
+        assert!(baton.take_vacancy(outer));
+        let first = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(outer));
+        file_watch(&mut watches, at, watch(first));
+        assert!(baton.reclaim_free(first));
+        let second = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(second));
+        assert_eq!(filed(&watches), [outer, second]);
         // The outer call's watch filed again: the inner one stays.
-        file_watch(&mut watches, at, watch(0, 1));
-        assert_eq!(filed(&watches), [(0, 1), (1, 3)]);
-        file_watch(&mut watches, at, watch(0, 4));
-        assert_eq!(filed(&watches), [(0, 4)]);
+        file_watch(&mut watches, at, watch(outer));
+        assert_eq!(filed(&watches), [outer, second]);
+        assert!(baton.reclaim_free(second));
+        baton.give_back_or_free();
+        assert!(baton.reclaim_free(outer));
+        let later = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(later));
+        assert_eq!(filed(&watches), [later]);
+        assert!(baton.reclaim_free(later));
+        baton.release();
     }
 }

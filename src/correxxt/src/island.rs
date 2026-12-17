@@ -74,6 +74,13 @@ impl Island {
         Islanded(NonNull::from(interp))
     }
 
+    /// A root pointer that reaches nothing, for a test whose baton no thread
+    /// is lent.
+    #[cfg(test)]
+    pub(crate) fn dangling() -> Island {
+        Islanded(NonNull::dangling())
+    }
+
     /// The interpreter as the API reaches it.
     pub(crate) fn host(self) -> NonNull<dyn correxxt_api::values::Host> {
         self.0
@@ -173,7 +180,7 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
 /// the callback's thread made above that lend, vacated with `island`
 /// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does
 /// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its base and
-/// room as before the lend.
+/// room as before the lend, and gives it back.
 pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, usize)) {
     let mut root = island.take(baton);
     // SAFETY: as in `wait_served`: this thread holds the baton by the vacancy
@@ -182,10 +189,11 @@ pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, u
     // after the borrow ends. The lender's own borrow is idle meanwhile, as it
     // is while its lend runs.
     unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1);
+    baton.give_back();
 }
 
-/// On the timer thread, a slice after a native call vacated the baton at
-/// `depth` as the vacancy numbered `number`, where another activity was alive
+/// On the timer thread, a slice after a native call vacated the baton as the
+/// vacancy numbered `number`, where another activity was alive
 /// then or has since been started by a callback of the call: where the
 /// vacancy is still free, claims it and hands it to a pool thread it starts to
 /// run the other activities until the call returns
@@ -197,11 +205,10 @@ pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, u
 /// be watched for another slice: no pool thread could be started for it.
 pub(crate) fn serve_late(
     baton: &InterpBaton,
-    depth: usize,
     number: u64,
     rewatch: impl FnOnce() + Send + 'static,
 ) -> bool {
-    let island = match baton.try_claim_vacancy(depth, number, rewatch) {
+    let island = match baton.try_claim_vacancy(number, rewatch) {
         crate::baton::LateClaim::Claimed(island) => island,
         crate::baton::LateClaim::Busy | crate::baton::LateClaim::Gone => return false,
     };
