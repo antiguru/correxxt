@@ -133,7 +133,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("X2B", 49, 49, 0),
     ("X2C", 31, 31, 0),
     ("X2D", 66, 66, 0),
-    ("XRANGE", 87, 51, 0),
+    ("XRANGE", 87, 52, 0),
 ];
 
 /// Conservation, per group and in total. The property the whole extractor is
@@ -179,7 +179,7 @@ fn base_bif_yields_the_measured_counts() {
     let raises: usize = measured.iter().map(|r| r.3).sum();
     assert_eq!(
         (calls, rows, raises, calls - rows),
-        (6445, 5066, 189, 1379),
+        (6445, 5067, 189, 1378),
         "the totals moved.{}",
         provenance()
     );
@@ -201,7 +201,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         (DropReason::NumericNotConstant, 9, 14),
         (DropReason::UnresolvedFixture, 121, 121),
         (DropReason::InFileRoutine, 3, 8),
-        (DropReason::NoValueUnderOptions, 13, 41),
+        (DropReason::NoValueUnderOptions, 12, 40),
         (DropReason::OtherExpectation, 0, 0),
         (DropReason::NonUtf8Source, 6, 11),
         (DropReason::SideEffectingAssertion, 1, 6),
@@ -240,7 +240,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         provenance()
     );
     let dropped: usize = measured.values().map(|v| v.1).sum();
-    assert_eq!(dropped, 1379, "the drop total moved.{}", provenance());
+    assert_eq!(dropped, 1378, "the drop total moved.{}", provenance());
 }
 
 /// A real lower bound on the rows side, so that conservation cannot be
@@ -390,6 +390,72 @@ fn a_message_name_is_not_a_variable_read() {
             .sum::<usize>(),
         1
     );
+}
+
+/// A message named like a builtin whose call is special-cased -- `random`,
+/// `date`, `time`, `value` -- is a send to the receiver, not a call of the
+/// builtin, so it is neither a clock read nor a variable assignment.
+#[test]
+fn a_message_named_like_a_special_builtin_is_not_the_builtin() {
+    for operand in [
+        ".stringy~new~random(5)",
+        ".stringy~new~date",
+        ".stringy~new~date('S')",
+        ".stringy~new~time('L')",
+        ".stringy~new ~~ time('L')",
+    ] {
+        let source =
+            format!("::method 'test_send'\n   self~assertSame(1, {operand})\n::class stringy\n");
+        let extraction = extract_bif("SYNTHETIC", &source);
+        assert_eq!(
+            extraction.rows.len(),
+            1,
+            "{operand}: a message was taken for a clock read: {:?}",
+            extraction.blocked
+        );
+    }
+
+    // The setter form of `VALUE` blocks what follows it; a message named
+    // `value` with two arguments assigns nothing and blocks nothing.
+    let source = "::method 'test_value'\n   self~assertSame(1, .stringy~new~value(n,'abc'))\n   \
+                  self~assertSame(1, n)\n::class stringy\n";
+    let extraction = extract_bif("SYNTHETIC", source);
+    assert_eq!(extraction.rows.len(), 2, "{:?}", extraction.blocked);
+
+    // The adjacent drop: the same names as plain calls are still special.
+    let call = "::method 'test_call'\n   self~assertSame(1, random(5))\n";
+    assert!(extract_bif("SYNTHETIC", call).rows.is_empty());
+}
+
+/// A block comment between `~` and the message name does not make the name a
+/// variable read: it is still a message, and the words inside the comment are
+/// not symbols at all.
+#[test]
+fn a_comment_between_the_tilde_and_the_message_name_is_skipped() {
+    for operand in [
+        ".stringy~/* c */new~items",
+        ".stringy~ /* a /* nested */ b */ new~items",
+        ".stringy~/* one */ /* two */new~items",
+    ] {
+        let source = format!(
+            "::options novalue error\n::method 'test_send'\n   \
+             self~assertSame(0, {operand})\n::class stringy\n"
+        );
+        let extraction = extract_bif("SYNTHETIC", &source);
+        assert_eq!(
+            extraction.rows.len(),
+            1,
+            "{operand}: a commented message send was dropped: {:?}",
+            extraction.blocked
+        );
+    }
+
+    // The adjacent drop: a comment word is not what keeps an unassigned
+    // receiver from being a read.
+    let receiver = "::options novalue error\n::method 'test_send'\n   \
+                    self~assertSame(3, nv~/* c */length)\n";
+    let extraction = extract_bif("SYNTHETIC", receiver);
+    assert!(extraction.rows.is_empty(), "{:?}", extraction.rows);
 }
 
 /// A `.local` fixture is substituted stem-aware, and a name the file sets twice

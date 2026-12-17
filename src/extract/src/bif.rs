@@ -830,7 +830,7 @@ struct SymbolRun {
     /// `(x)`.
     is_call: bool,
     /// The run is the message name of a `~` or `~~` send: the last
-    /// non-blank character before it is `~`. A message term names a method
+    /// character before it that is neither blank nor inside a comment is `~`. A message term names a method
     /// to look up on the receiver, not a variable to read, so neither NOVALUE
     /// nor the file's routines apply to it (`r[expr.messages.name]`). Blanks
     /// beside `~` are not significant: `'abc' ~ length` is a send.
@@ -843,8 +843,32 @@ fn symbol_runs(text: &str) -> Vec<SymbolRun> {
     let mut out = Vec::new();
     let mut at = 0usize;
     let mut just_closed_quote = false;
+    // The last byte that is neither blank nor part of a comment, which is what
+    // decides whether a symbol names a message.
+    let mut previous: Option<u8> = None;
     while at < bytes.len() {
         let byte = bytes[at];
+        if byte == b'/' && bytes.get(at + 1) == Some(&b'*') {
+            // A block comment nests, and is a blank between tokens: what is
+            // written inside it is not a symbol.
+            let mut depth = 0usize;
+            while at < bytes.len() {
+                if bytes[at] == b'/' && bytes.get(at + 1) == Some(&b'*') {
+                    depth += 1;
+                    at += 2;
+                } else if bytes[at] == b'*' && bytes.get(at + 1) == Some(&b'/') {
+                    depth -= 1;
+                    at += 2;
+                    if depth == 0 {
+                        break;
+                    }
+                } else {
+                    at += 1;
+                }
+            }
+            just_closed_quote = false;
+            continue;
+        }
         if byte == b'\'' || byte == b'"' {
             at += 1;
             while at < bytes.len() {
@@ -861,11 +885,15 @@ fn symbol_runs(text: &str) -> Vec<SymbolRun> {
                 at += 1;
             }
             just_closed_quote = true;
+            previous = Some(byte);
             continue;
         }
         if !is_symbol_char(char::from(byte)) {
             at += 1;
             just_closed_quote = false;
+            if !byte.is_ascii_whitespace() {
+                previous = Some(byte);
+            }
             continue;
         }
         let start = at;
@@ -876,14 +904,11 @@ fn symbol_runs(text: &str) -> Vec<SymbolRun> {
             && at - start == 1
             && matches!(bytes[start], b'x' | b'X' | b'b' | b'B');
         just_closed_quote = false;
+        let is_message = previous == Some(b'~');
+        previous = Some(bytes[at - 1]);
         if is_suffix {
             continue;
         }
-        let is_message = bytes[..start]
-            .iter()
-            .rev()
-            .find(|byte| !byte.is_ascii_whitespace())
-            == Some(&b'~');
         out.push(SymbolRun {
             start,
             end: at,
@@ -942,7 +967,8 @@ fn call_arguments(text: &str, open: usize) -> Option<Vec<&str>> {
 /// arguments.
 fn clock_dependent(text: &str) -> bool {
     for run in symbol_runs(text) {
-        if !run.is_call {
+        // A message named `random` or `date` is a send, not the builtin.
+        if !run.is_call || run.is_message {
             continue;
         }
         let name = text[run.start..run.end].to_ascii_lowercase();
@@ -966,6 +992,7 @@ fn clock_dependent(text: &str) -> bool {
 fn assigns_via_value(text: &str) -> bool {
     symbol_runs(text).into_iter().any(|run| {
         run.is_call
+            && !run.is_message
             && text[run.start..run.end].eq_ignore_ascii_case("value")
             && call_arguments(text, run.end).is_some_and(|args| args.len() >= 2)
     })
