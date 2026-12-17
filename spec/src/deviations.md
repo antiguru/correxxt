@@ -2203,3 +2203,12 @@ issues the command is evaluated, before any of these methods has been entered,
 asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).
+
+## 240. A short escape in a DNS name is refused
+
+A name given to `Network~lookup` of the `oosockets.cls` package in which a
+`\` is followed by one or two digits and not a third raises `SYNTAX 88.917`,
+as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
+the label's text and asks for the name
+([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
+(#1245).

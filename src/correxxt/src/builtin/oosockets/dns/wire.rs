@@ -68,8 +68,8 @@ pub(crate) fn type_name(number: u16) -> Option<&'static str> {
 /// that decimal value, `\` before any other character that character
 /// (`\.` a dot, `\\` a backslash); every other byte is itself. An empty
 /// label, a label past 63 bytes, a name past 255 on the wire, a `\` at the
-/// end and a `\` with fewer than three digits or a value past 255 are not
-/// names.
+/// end and a `\` with fewer than three digits
+/// (`r[oosockets.dns.deviation.240]`) or a value past 255 are not names.
 pub(crate) fn parse_name(text: &[u8]) -> Option<Labels> {
     if text == b"." {
         return Some(Vec::new());

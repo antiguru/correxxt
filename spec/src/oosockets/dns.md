@@ -1,7 +1,7 @@
 ---
 element: "DNSRecord"
 kind: class
-deviations: [223, 230, 231, 232]
+deviations: [223, 230, 231, 232, 240]
 ---
 
 # Network~lookup and DNSRecord
@@ -101,7 +101,8 @@ character for that character (`\.` a dot that is part of the label, `\\` a
 backslash); every other byte stands for itself. The null string raises
 `88.908`. A name with an empty label, a label longer than 63 bytes, more than
 255 bytes as the DNS carries it, a `\` at its end, or a `\` followed by fewer
-than three digits or by a value above 255 raises `88.917`.
+than three digits ([the deviation rule](r:oosockets.dns.deviation.240)) or by
+a value above 255 raises `88.917`.
 
 ```rexx
 s = .Dns~new
@@ -672,4 +673,26 @@ say .Network~lookup("example.test", "AAAA")[1]~address
 
 ```output
 ::ffff:1.2.3.4
+```
+
+r[oosockets.dns.deviation.240]
+A `\` followed by one or two digits, and not a third, in a name given to
+`lookup` is not a name: `SYNTAX 88.917` is raised before any server is asked,
+as for any other escape that is not one. ooRexx takes such a name and asks
+for it, so that the example below raises `48.3` there, about the closed port
+it asks ([Deviation 240](../deviations.md)).
+
+```rexx
+u = .UDPSocket~new(0, "127.0.0.1")       -- a port where no server listens
+.Network~nameServers = .array~of("127.0.0.1" u~localPort)
+.Network~nameServerAttempts = 1
+u~close
+signal on syntax
+x = .Network~lookup("a\12.example", "A")
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+88.917
 ```
