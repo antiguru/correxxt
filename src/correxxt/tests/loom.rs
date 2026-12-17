@@ -4,6 +4,8 @@
 //! Empty unless built with `RUSTFLAGS="--cfg loom"`.
 
 #![cfg(loom)]
+// The sources hold more than the models drive.
+#![allow(dead_code)]
 
 #[path = "../src/baton.rs"]
 mod baton;
@@ -11,6 +13,23 @@ mod baton;
 mod sync;
 #[path = "../src/timer.rs"]
 mod timer;
+
+/// What the timer's watches name of `island.rs`, which needs the whole
+/// interpreter to build. No model has the timer serve a vacancy late
+/// ([`timer::TimerHandle::watch`]); the models below claim one late through
+/// the baton itself, as `island::serve_late` does.
+mod island {
+    pub(crate) type InterpBaton = crate::baton::Baton<u32>;
+
+    pub(crate) fn serve_late(
+        _baton: &InterpBaton,
+        _depth: usize,
+        _number: u64,
+        _rewatch: impl FnOnce() + Send + 'static,
+    ) -> bool {
+        unreachable!("no loom model has the timer serve a vacancy late")
+    }
+}
 
 use std::time::Duration;
 
@@ -562,4 +581,197 @@ fn a_panic_posted_under_a_lend_is_drained_when_the_lend_returns() {
         baton.release();
         pool.join().expect("the pool thread");
     });
+}
+
+/// What became of the `on_free` a late claim left with a busy vacancy:
+/// [`PENDING`] until the thread that frees the vacancy runs it ([`RAN`]) or
+/// the vacancy drops it ([`DROPPED`]).
+const PENDING: usize = 0;
+const RAN: usize = 1;
+const DROPPED: usize = 2;
+
+/// The `on_free` of [`late_claim_race`]'s late claim, which records what
+/// became of it.
+struct Rewatch {
+    fate: Arc<AtomicUsize>,
+    ran: bool,
+}
+
+impl Rewatch {
+    fn run(mut self) {
+        self.fate.store(RAN, Ordering::SeqCst);
+        self.ran = true;
+    }
+}
+
+impl Drop for Rewatch {
+    fn drop(&mut self) {
+        if !self.ran {
+            self.fate.store(DROPPED, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Which outcomes of a late claim, claimed, busy and gone, some
+/// interleaving of [`late_claim_race`] reached, so that a model that reaches
+/// none of one fails rather than passing for want of it. Outside `loom`'s
+/// view: it spans the interleavings.
+type Seen = std::sync::Arc<[std::sync::atomic::AtomicBool; 3]>;
+
+fn see(seen: &Seen, outcome: usize) {
+    seen[outcome].store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How a pool thread recalls the baton in [`late_claim_race`].
+#[derive(Clone, Copy)]
+enum Recall {
+    /// No pool thread recalls it.
+    None,
+    /// A pool thread claims the vacancy and frees it.
+    Frees,
+    /// A pool thread claims the vacancy and hands it to a third thread.
+    HandsOn,
+}
+
+/// A native call's thread vacates the baton and comes back by `back`, while
+/// the timer thread claims the vacancy late, as `island::serve_late` does,
+/// and `recall` may claim it first. Where the late claim finds the vacancy
+/// busy, it waits for the vacancy's `on_free` to run or be dropped and
+/// claims again, as the timer does once the rewatch it left runs. In every
+/// interleaving with at most three preemptions, no two threads touch
+/// interpreter state at once, no thread is left waiting, an `on_free` is
+/// dropped only with a vacancy that is gone, and the native call's thread
+/// holds the baton again once it has waited the vacancy out. Across the
+/// interleavings, the late claim claims the vacancy, finds it busy and finds
+/// it gone. The bound is as in [`vacancy_race`].
+fn late_claim_race(back: Back, recall: Recall) {
+    let seen = Seen::default();
+    let seen_here = std::sync::Arc::clone(&seen);
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(move || {
+        let seen = std::sync::Arc::clone(&seen_here);
+        let baton = Arc::new(Baton::<u32>::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        baton.acquire();
+        let server = matches!(recall, Recall::HandsOn).then(|| {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                if let baton::Awaited::Lent(lent) = baton.await_lend_or_vacancy(false, true) {
+                    assert_eq!(lent, 3);
+                    touch(&inside);
+                    baton.give_back();
+                }
+            })
+        });
+        let to = server.as_ref().map(|server| server.thread().id());
+        let claimer = (!matches!(recall, Recall::None)).then(|| {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                if let baton::Awaited::Vacancy(lent) = baton.await_lend_or_vacancy(true, true) {
+                    assert_eq!(lent, 3);
+                    touch(&inside);
+                    match to {
+                        Some(to) => baton.hand_vacancy(to),
+                        None => baton.free_vacancy(),
+                    }
+                }
+            })
+        });
+        let (depth, number) = baton.vacate_numbered(3, false);
+        let timer = {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                loop {
+                    let rewatch = Arc::new(AtomicUsize::new(PENDING));
+                    let on_free = Rewatch {
+                        fate: Arc::clone(&rewatch),
+                        ran: false,
+                    };
+                    match baton.try_claim_vacancy(depth, number, move || on_free.run()) {
+                        baton::LateClaim::Claimed(lent) => {
+                            see(&seen, 0);
+                            assert_eq!(lent, 3);
+                            assert!(baton.held_here());
+                            touch(&inside);
+                            // No pool thread could be started for it.
+                            baton.free_vacancy();
+                            return;
+                        }
+                        baton::LateClaim::Gone => {
+                            see(&seen, 2);
+                            return;
+                        }
+                        baton::LateClaim::Busy => {
+                            see(&seen, 1);
+                            while rewatch.load(Ordering::SeqCst) == PENDING {
+                                thread::yield_now();
+                            }
+                            if rewatch.load(Ordering::SeqCst) == DROPPED {
+                                assert!(matches!(
+                                    baton.try_claim_vacancy(depth, number, || ()),
+                                    baton::LateClaim::Gone
+                                ));
+                                return;
+                            }
+                        }
+                    }
+                }
+            })
+        };
+        let held = match back {
+            Back::Callback => {
+                if baton.take_vacancy(depth) {
+                    assert!(baton.held_here());
+                    touch(&inside);
+                    baton.give_back_or_free();
+                }
+                false
+            }
+            Back::Reclaim => baton.reclaim_free(depth),
+        };
+        if !held {
+            baton.await_return(depth);
+        }
+        assert!(baton.held_here());
+        touch(&inside);
+        baton.close();
+        baton.release();
+        timer.join().expect("the timer thread");
+        if let Some(claimer) = claimer {
+            claimer.join().expect("the claiming thread");
+        }
+        if let Some(server) = server {
+            server.join().expect("the served thread");
+        }
+    });
+    for (outcome, name) in ["claimed", "busy", "gone"].into_iter().enumerate() {
+        assert!(
+            seen[outcome].load(std::sync::atomic::Ordering::Relaxed),
+            "no interleaving found the vacancy {name}"
+        );
+    }
+}
+
+/// The timer claims a vacancy late while its native call's callback takes
+/// it back: the late claim finds it busy while the callback holds it, and
+/// claims it again once the callback frees it.
+#[test]
+fn a_late_claim_races_a_callback_taking_the_vacancy() {
+    late_claim_race(Back::Callback, Recall::None);
+}
+
+/// The timer claims a vacancy late while a recall claims it and frees it,
+/// and the native call reclaims it once free.
+#[test]
+fn a_late_claim_races_a_recall_that_frees_the_vacancy() {
+    late_claim_race(Back::Reclaim, Recall::Frees);
+}
+
+/// The timer claims a vacancy late while a recall claims it and hands it to
+/// a third thread: the `on_free` the late claim left is dropped with the
+/// vacancy once that thread gives it back.
+#[test]
+fn a_late_claim_races_a_recall_that_hands_the_vacancy_on() {
+    late_claim_race(Back::Reclaim, Recall::HandsOn);
 }
