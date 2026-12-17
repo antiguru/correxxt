@@ -25,10 +25,10 @@ pub struct KeywordBody {
     pub group: String,
     pub method: String,
     /// The method's own source, verbatim, with every `self~assertSame`
-    /// replaced by its `SAY`, followed by every `::routine` of its group (see
-    /// [`group_routines`]). Comments are **kept** -- see `rewrite_body` for
-    /// the measurement that says removing one changes what the code around
-    /// it means.
+    /// replaced by its `SAY`, followed by every `::routine` and `::options`
+    /// of its group (see [`group_directives`]). Comments are **kept** -- see
+    /// `rewrite_body` for the measurement that says removing one changes what
+    /// the code around it means.
     pub program: String,
     /// How many `self~assertSame` calls this program checks -- statically,
     /// as written. A loop can execute one of them many times.
@@ -164,7 +164,7 @@ pub(crate) fn is_symbol_char(c: char) -> bool {
 pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
     let mut out = KeywordExtraction::default();
     let mut accounted = 0usize;
-    let routines = group_routines(source);
+    let directives = group_directives(source);
 
     for method in crate::extract(source) {
         let raw = count_assert_same(&method.body);
@@ -196,7 +196,7 @@ pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
             Ok((program, assertions)) => out.bodies.push(KeywordBody {
                 group: group.to_string(),
                 method: method.name,
-                program: program + &routines,
+                program: program + &directives,
                 assertions,
             }),
             Err((reason, detail)) => out.blocked.push(BlockedBody {
@@ -224,17 +224,20 @@ pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
     out
 }
 
-/// Every `::routine` directive of `source` with the lines that follow it up
-/// to the next directive, verbatim and in file order, so a lifted body can
-/// still call the routines its group defines. In the group file they sit in
-/// the same package as the method; a body run alone without them raises
-/// 43.1 on its first call to one. `::resource` data is skipped: a
-/// `::routine` written inside it is data, not a directive
-/// (`r[dir.resource.section]`), and the data runs up to the first line that
-/// starts with the end delimiter (`r[dir.resource.delimiter]`).
-pub fn group_routines(source: &str) -> String {
+/// Every `::routine` and `::options` directive of `source` with the lines
+/// that follow it up to the next directive, verbatim and in file order, so a
+/// lifted body runs in a package like its group's. In the group file the
+/// routines sit in the same package as the method, and a body run alone
+/// without them raises 43.1 on its first call to one. The options are the
+/// starting values of all the package's code wherever the directive stands
+/// (`r[dir.options.scope]`), so carried after the body they still reach it
+/// as they reach the method. `::resource` data is skipped: a directive
+/// written inside it is data, not a directive (`r[dir.resource.section]`),
+/// and the data runs up to the first line that starts with the end delimiter
+/// (`r[dir.resource.delimiter]`).
+pub fn group_directives(source: &str) -> String {
     let mut out = String::new();
-    let mut in_routine = false;
+    let mut carried = false;
     let mut resource_end: Option<String> = None;
     for line in source.lines() {
         if let Some(end) = &resource_end {
@@ -245,21 +248,27 @@ pub fn group_routines(source: &str) -> String {
         }
         let lower = line.trim_start().to_ascii_lowercase();
         if lower.starts_with("::") {
-            in_routine = lower.starts_with("::routine")
-                && !lower["::routine".len()..]
-                    .chars()
-                    .next()
-                    .is_some_and(is_symbol_char);
+            carried = is_directive(&lower, "::routine") || is_directive(&lower, "::options");
             if lower.starts_with("::resource") {
                 resource_end = Some(resource_delimiter(line.trim_start()));
             }
         }
-        if in_routine {
+        if carried {
             out.push_str(line);
             out.push('\n');
         }
     }
     out
+}
+
+/// Whether the lowercased, left-trimmed `line` starts with the directive
+/// `keyword` as a whole word, so `::routines` is not `::routine`.
+fn is_directive(line: &str, keyword: &str) -> bool {
+    line.starts_with(keyword)
+        && !line[keyword.len()..]
+            .chars()
+            .next()
+            .is_some_and(is_symbol_char)
 }
 
 /// The end delimiter a `::resource` directive line names: the string or

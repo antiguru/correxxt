@@ -442,6 +442,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::CallingClause { .. } => "CallingClause",
         Op::TraceClause { .. } => "TraceClause",
         Op::PushArg { .. } => "PushArg",
+        Op::TargetArgument { .. } => "TargetArgument",
+        Op::AssignTarget { .. } => "AssignTarget",
         Op::TraceArgument { .. } => "TraceArgument",
         Op::CallArgs { .. } => "CallArgs",
         Op::TraceFunction { .. } => "TraceFunction",
@@ -541,7 +543,6 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         source: Option<&ProgramSource>,
-        regions: &mut ClauseRegions<'_>,
         clause: &Instruction,
         index: usize,
         stale: bool,
@@ -1257,7 +1258,6 @@ impl Interp {
                                     base,
                                     to,
                                     opening,
-                                    strings,
                                 } => {
                                     debug_assert_names_the_clause(
                                         code,
@@ -1265,9 +1265,8 @@ impl Interp {
                                         clause,
                                         "ParseBegin",
                                     );
-                                    regions.index = usize::cast_from(*index);
                                     match self.parse_begin(
-                                        code, clause, regions, *src, *base, *to, *opening, *strings,
+                                        code, clause, registers, *src, *base, *to, *opening,
                                     ) {
                                         Ok(true) => {}
                                         Ok(false) => break 'cold Ok(RegionEnd::Flowed(Flow::Next)),
@@ -1286,9 +1285,27 @@ impl Interp {
                                     operand,
                                 } => {
                                     debug_assert_names_the_clause(code, *index, clause, "ParseRun");
-                                    regions.index = usize::cast_from(*index);
                                     if let Err(failure) = self.parse_run(
-                                        code, clause, regions, *base, *from, *to, *operand,
+                                        code, clause, registers, *base, *from, *to, *operand,
+                                    ) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::TargetArgument { src } => {
+                                    let value =
+                                        (*src != Op::ARG_OMITTED).then(|| registers.get(*src));
+                                    if let Err(failure) = self.trace_target_argument(value) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::AssignTarget {
+                                    node,
+                                    value,
+                                    parts,
+                                    count,
+                                } => {
+                                    if let Err(failure) = self.assign_target(
+                                        code, registers, *node, *value, *parts, *count,
                                     ) {
                                         break 'cold Err(failure);
                                     }
@@ -1772,8 +1789,7 @@ impl Interp {
                                     }
                                 }
                                 Op::UseArg(step) => {
-                                    regions.index = index;
-                                    match self.use_arg_op(code, clause, regions, *step) {
+                                    match self.use_arg_op(code, clause, registers, *step) {
                                         Ok(0) => {}
                                         Ok(skip) => {
                                             if remaining.nth(skip - 1).is_none() {
@@ -2123,7 +2139,6 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         source: Option<&ProgramSource>,
-        regions: &mut ClauseRegions<'_>,
         clause_pc: u32,
         index: usize,
         clause: &Instruction,
@@ -2163,8 +2178,8 @@ impl Interp {
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
                         match self.region_ops(
-                            code, chunk, registers, source, regions, clause, index, stale, header,
-                            end, ops, from, top,
+                            code, chunk, registers, source, clause, index, stale, header, end, ops,
+                            from, top,
                         ) {
                             RegionExit::Done => end,
                             RegionExit::Next(next) => next,
@@ -3274,12 +3289,6 @@ impl Interp {
             return Err(Loud::chunk_map_too_short().into());
         };
         let stale = false;
-        let mut regions = ClauseRegions {
-            chunk,
-            registers,
-            index,
-            source,
-        };
         let ran: Result<RegionEnd, Failure> = 'cold: {
             let next: u32 = 'region: {
                 let mut header: Option<LoopHeaderValues> = None;
@@ -3289,7 +3298,6 @@ impl Interp {
                         chunk,
                         registers,
                         source,
-                        &mut regions,
                         clause,
                         index,
                         stale,
@@ -4988,15 +4996,6 @@ impl Interp {
         // A parked region to resume starts the counter past `stop`, so the
         // bound check every op already makes is what finds it.
         let mut pc = if resume.is_some() { u32::MAX } else { at };
-        // The value regions of the clauses this loop runs: every field but
-        // the clause's index is the loop's, so it is built once here and an
-        // op that hands it to a step function sets the index.
-        let mut regions = ClauseRegions {
-            chunk,
-            registers,
-            index: 0,
-            source,
-        };
         'ops: loop {
             let (flow, next) = 'step: {
                 // An `Op::CallingClause` region's state, opened here or resumed:
@@ -5118,21 +5117,8 @@ impl Interp {
                             let from = opened.from;
                             let end = region_end;
                             match self.clause_region(
-                                code,
-                                chunk,
-                                registers,
-                                source,
-                                &mut regions,
-                                clause_pc,
-                                index,
-                                clause,
-                                stale,
-                                debugging,
-                                entry,
-                                end,
-                                from,
-                                &mut None,
-                                TOP,
+                                code, chunk, registers, source, clause_pc, index, clause, stale,
+                                debugging, entry, end, from, &mut None, TOP,
                             )? {
                                 ClauseExit::At(next) => {
                                     pc = next;
@@ -5351,7 +5337,6 @@ impl Interp {
                     chunk,
                     registers,
                     source,
-                    &mut regions,
                     clause_pc,
                     index,
                     clause,
@@ -5974,7 +5959,7 @@ pub(crate) struct ClauseRegions<'a> {
     pub(crate) source: Option<&'a ProgramSource>,
 }
 
-pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
+pub(crate) use catch::{CatchCompares, Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;
 

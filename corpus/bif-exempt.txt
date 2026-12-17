@@ -16,8 +16,8 @@
 # MISMATCH, RAISE-MISMATCH and ANOMALY name neither an owner nor a construct, so
 # a row carrying one is a divergence nothing is holding. MISMATCH is the sharp
 # one: both renderings produced output and they differ.
-# `every_exempt_attribution_is_a_known_phase_or_a_declared_outcome` pins them
-# at 28, 0 and 3. If it goes red, rule on the row first -- give it an owner, or
+# `every_exempt_attribution_is_a_declared_outcome` pins them
+# at 28, 0 and 4. If it goes red, rule on the row first -- give it an owner, or
 # record it as a known gap -- and then move the number to match.
 #
 # SETLOCAL::test_endlocal_no_setlocal#1 is ANOMALY because the row's operand is
@@ -26,6 +26,15 @@
 # SELF is an unassigned symbol whose value is the string `SELF`, and sending it
 # `run` raises 97.2 (a private method) on ooRexx as well, so the row cannot pass
 # outside the group; the group itself passes on both interpreters.
+#
+# ERRORTEXT::test_ERRORTEXT_values#7, #8 and #13 are ANOMALY because their
+# operands are `.stringy~new`, `.myArray~of('x')` and `.myString~new('sub')`,
+# sends to classes the group file defines with its own `::class` directives.
+# Lifted out of the file, none of the classes exists, so `.STRINGY`, `.MYARRAY`
+# and `.MYSTRING` are the strings of those names, and sending them `new` and
+# `of` raises 97.1 on ooRexx as well. With the `::class` directives appended,
+# ooRexx prints the expected text and correxxt prints the text the MISMATCH rows
+# of the same method print.
 #
 ERRORTEXT::test_ERRORTEXT#22	MISMATCH
 ERRORTEXT::test_ERRORTEXT#27	MISMATCH
@@ -42,15 +51,16 @@ ERRORTEXT::test_ERRORTEXT_subcode#7	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#1	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#10	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#11	MISMATCH
-ERRORTEXT::test_ERRORTEXT_values#12	ANOMALY
-ERRORTEXT::test_ERRORTEXT_values#13	MISMATCH
+ERRORTEXT::test_ERRORTEXT_values#12	MISMATCH
+ERRORTEXT::test_ERRORTEXT_values#13	ANOMALY
+ERRORTEXT::test_ERRORTEXT_values#14	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#2	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#3	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#4	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#5	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#6	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values#7	ANOMALY
-ERRORTEXT::test_ERRORTEXT_values#8	MISMATCH
+ERRORTEXT::test_ERRORTEXT_values#8	ANOMALY
 ERRORTEXT::test_ERRORTEXT_values#9	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values_rules#1	MISMATCH
 ERRORTEXT::test_ERRORTEXT_values_rules#2	MISMATCH

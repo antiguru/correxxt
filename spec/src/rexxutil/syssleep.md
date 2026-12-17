@@ -146,7 +146,11 @@ e: say condition('o')~code
 r[util.syssleep.answer]
 The call answers `0`, and not before at least `delay` seconds have gone by. It
 is a lower bound: the program may be resumed later than that, and how much
-later is not specified.
+later is not specified. A pause that a HALT ends before its time ([the rule
+for the waits a HALT ends](r:conc.halt.deviation.10)) answers `4` instead, at
+once, and the clause that made the call finishes with that answer before the
+HALT is taken: `r = SysSleep(3)` assigns `4` to `r`, which a `SIGNAL ON HALT`
+or `CALL ON HALT` trap can read.
 
 ```rexx
 call time 'R'

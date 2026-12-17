@@ -682,9 +682,15 @@ impl Interp {
             Some(trap) => trap,
             None => {
                 let code = crate::ir::drive::RaisedCode::of(raised);
-                match self.trap_or_catch_for(raised.condition.as_bytes(), code) {
-                    Some(trap) => trap,
-                    None => return Err(failure),
+                let searched = self.resolve_catch(code, &[], |interp| {
+                    interp.trap_or_catch_for(raised.condition.as_bytes(), code)
+                });
+                match searched {
+                    Ok(Some(trap)) => trap,
+                    Ok(None) => return Err(failure),
+                    // A condition `==` raised replaces this one
+                    // (`r[instr.catch.code.object]`).
+                    Err(replaced) => return self.offer_to_trap(replaced),
                 }
             }
         };

@@ -2278,91 +2278,73 @@ value node=3:
 registers: 1
 consts:
 
-# a PARSE the compiler hands the template engine runs its operands from value regions
-# `PARSE VAR` of a compound is the engine's: the opening alone in the
-# stream, and a region per pattern operand, the literal one included.
+# a PARSE VAR of a compound is walked, with a run after its computed operand
+# `PARSE VAR` of a compound is read by the walk's opening, which walks it on
+# to the computed operand.
 compile
 parse var s.i x (f()) y ' ' z
 ----
-0: Clause index=0 end=2
-1: ParseBegin index=0 src=omitted base=omitted to=3 opening=Engine strings=0
-value node=1:
-2: CallArgs node=1 site=0 argc=0 dst=0
-3: Answer src=0
-value node=3:
-4: Const dst=0 konst=0
-5: Answer src=0
-registers: 1
-consts: ' '
+0: CallingClause index=0 end=4
+1: ParseBegin index=0 src=omitted base=0 to=0 opening=Compound
+2: CallArgs node=1 site=0 argc=0 dst=5
+3: ParseRun index=0 base=0 from=0 to=3 operand=5
+registers: 6
+consts:
 
-# a fold is walked compiled, whole by its opening
-# `UPPER` folds the parse string as the walk opens it. The walk is not
-# filed between ops, which would mean filing the folded copy or folding
-# again at each op, so the pattern operand runs from its value region as
-# the opening reaches it.
+# a fold is walked compiled, with its runs
+# `UPPER` folds the parse string as the walk opens it, and each run folds
+# again the unfolded string the walk was filed with.
 compile
 parse upper value 'a b' with x (f()) y ' ' z
 ----
-0: Clause index=0 end=3
+0: CallingClause index=0 end=5
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=3 opening=Value strings=0
-value node=2:
-3: CallArgs node=2 site=0 argc=0 dst=1
-4: Answer src=1
-value node=4:
-5: Const dst=1 konst=1
-6: Answer src=1
-registers: 2
-consts: 'a b' ' '
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
+3: CallArgs node=2 site=0 argc=0 dst=6
+4: ParseRun index=0 base=1 from=0 to=3 operand=6
+registers: 7
+consts: 'a b'
 
-# a PARSE compiled to the walk keeps its inline operand ops and has value regions too
-# The walk hands the clause to the engine at run time where the parse
-# string is not plain text or a line will be traced, so every operand has a
-# region after the body, above the walk's registers.
+# a PARSE compiled to the walk has its operand's ops and no value region
+# The walk takes the clause whatever its parse string and whether or not a
+# line will be traced, so no pattern operand has a region.
 compile
 parse value 'a b' with x (f()) y
 ----
 0: CallingClause index=0 end=5
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=1 to=0 opening=Value strings=0
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
 3: CallArgs node=2 site=0 argc=0 dst=6
 4: ParseRun index=0 base=1 from=0 to=2 operand=6
-value node=2:
-5: CallArgs node=2 site=1 argc=0 dst=6
-6: Answer src=6
 registers: 7
 consts: 'a b'
 
-# a PARSE's message-term targets run their parts from value regions
+# a PARSE's message-term targets stop the walk, and their parts and setter are ops
 # Each target's receiver, scope and arguments, in that order.
 compile
 parse value 'a b' with d~x d[k(), 2] self~y:super
 ----
-0: Clause index=0 end=3
+0: CallingClause index=0 end=17
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=1 opening=Value strings=0
-value node=1:
-3: Load read=Simple at=0 dst=1
-4: Answer src=1
-value node=3:
-5: Load read=Simple at=0 dst=1
-6: Answer src=1
-value node=4:
-7: CallArgs node=4 site=0 argc=0 dst=1
-8: Answer src=1
-value node=5:
-9: LoadConstant dst=1
-10: Answer src=1
-value node=7:
-11: Load read=Simple at=1 dst=1
-12: Answer src=1
-value node=8:
-13: Load read=Simple at=2 dst=1
-14: Answer src=1
-registers: 2
+2: ParseBegin index=0 src=0 base=1 to=1 opening=Value
+3: Load read=Simple at=0 dst=11
+4: AssignTarget node=2 value=10 parts=11 count=1
+5: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+6: Load read=Simple at=0 dst=11
+7: CallArgs node=4 site=0 argc=0 dst=12
+8: TargetArgument src=12
+9: LoadConstant dst=13
+10: TargetArgument src=13
+11: AssignTarget node=6 value=10 parts=11 count=3
+12: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+13: Load read=Simple at=1 dst=11
+14: Load read=Simple at=2 dst=12
+15: AssignTarget node=9 value=10 parts=11 count=2
+16: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+registers: 14
 consts: 'a b'
 
-# a USE ARG's message-term targets run their parts from value regions
+# a USE ARG's message-term targets hold the argument, and their parts and setter are ops
 # The clause binds from its `UseArg` ops, one per target, defaults or
 # none; a target's regions may reuse its default's register, which the
 # binder has read before they run.
@@ -2370,31 +2352,25 @@ compile
 use arg d~x, e[k()]
 use arg d~x, e[k()] = 'z'
 ----
-0: Clause index=0 end=3
-1: UseArg Bind { slot: 0, skip: 0 }
-2: UseArg Bind { slot: 1, skip: 0 }
-3: Clause index=1 end=8
-4: UseArg Bind { slot: 0, skip: 0 }
-5: UseArg Bind { slot: 1, skip: 2 }
-6: Const dst=0 konst=0
-7: UseArg BindDefault { slot: 1, src: 0 }
-value node=0:
-8: Load read=Simple at=0 dst=0
-9: Answer src=0
-value node=2:
-10: Load read=Simple at=1 dst=0
-11: Answer src=0
-value node=3:
-12: CallArgs node=3 site=0 argc=0 dst=0
-13: Answer src=0
-value node=5:
-14: Load read=Simple at=0 dst=0
-15: Answer src=0
-value node=7:
-16: Load read=Simple at=1 dst=0
-17: Answer src=0
-value node=8:
-18: CallArgs node=8 site=1 argc=0 dst=0
-19: Answer src=0
-registers: 1
+0: CallingClause index=0 end=9
+1: UseArg Hold { slot: 0, held: 0, skip: 2 }
+2: Load read=Simple at=0 dst=1
+3: AssignTarget node=1 value=0 parts=1 count=1
+4: UseArg Hold { slot: 1, held: 0, skip: 4 }
+5: Load read=Simple at=1 dst=1
+6: CallArgs node=3 site=0 argc=0 dst=2
+7: TargetArgument src=2
+8: AssignTarget node=4 value=0 parts=1 count=2
+9: CallingClause index=1 end=20
+10: UseArg Hold { slot: 0, held: 0, skip: 2 }
+11: Load read=Simple at=0 dst=1
+12: AssignTarget node=6 value=0 parts=1 count=1
+13: UseArg Hold { slot: 1, held: 0, skip: 2 }
+14: Const dst=0 konst=0
+15: UseArg BindDefault { slot: 1, src: 0 }
+16: Load read=Simple at=1 dst=1
+17: CallArgs node=8 site=1 argc=0 dst=2
+18: TargetArgument src=2
+19: AssignTarget node=9 value=0 parts=1 count=2
+registers: 3
 consts: 'z'

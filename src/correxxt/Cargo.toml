@@ -137,6 +137,12 @@ path = "tests/support/bounded_run.rs"
 name = "owned-child"
 path = "tests/support/owned_child.rs"
 
+# A test helper that runs a program behind output sinks of an embedding's own
+# (`tests/support/sinks_run.rs`).
+[[bin]]
+name = "sinks-run"
+path = "tests/support/sinks_run.rs"
+
 # The Debian package `cargo deb -p correxxt` builds, run from the repository root.
 #
 # Assets name `target/release/` whatever the real target directory is: cargo-deb
@@ -148,7 +154,7 @@ path = "tests/support/owned_child.rs"
 # `librexx.so.4` in `NEEDED`, so each SONAME is a link to its library. The
 # library itself keeps the `.so` name because cargo-deb strips and splits debug
 # info only from files whose name ends in `.so`.
-# `bounded-run` and `owned-child` are test support and stay out.
+# `bounded-run`, `owned-child` and `sinks-run` are test support and stay out.
 #
 # The release profile keeps full debug info for profiling. `dbgsym` moves it
 # into a separate `correxxt-dbgsym` package, so the main package ships

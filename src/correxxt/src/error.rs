@@ -177,9 +177,8 @@ pub(crate) struct Raised {
     pub(crate) condition: Cow<'static, str>,
     pub(crate) number: u16,
     pub(crate) sub: u16,
-    /// The supplied `CODE` spelling from `RaiseConditionObject`, boxed to keep
-    /// this error payload small.
-    pub(crate) original_code: Option<Box<Bytes>>,
+    /// What few conditions carry, boxed to keep this error payload small.
+    pub(crate) rare: Option<Box<RaisedRare>>,
     /// What `&1`, `&2`, ... in this error's catalogue entry stand for.
     pub(crate) additional: Vec<Substitution>,
     /// What a trapping handler reads back from `RC`, or `None` to leave `RC`
@@ -211,6 +210,22 @@ pub(crate) struct Raised {
     pub(crate) delivery: Delivery,
 }
 
+/// The parts of a [`Raised`] that few conditions have.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RaisedRare {
+    /// The supplied `CODE` spelling from `RaiseConditionObject`.
+    pub(crate) original_code: Option<Bytes>,
+    /// The return code of an `ERROR` or `FAILURE` where it is an object that
+    /// is not a string, which a CATCH clause compares as it is
+    /// (`r[instr.catch.code.object]`); [`Raised::rc`] then has its string
+    /// value, or nothing. What roots it is what roots the `RC` of the
+    /// condition object to be: [`Activity::pending_rc`] from the raise, the
+    /// condition object once one is built.
+    ///
+    /// [`Activity::pending_rc`]: crate::activity::Activity::pending_rc
+    pub(crate) rc_object: Option<ObjRef>,
+}
+
 /// Which of the two grouped digit notations a validation error is about.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Notation {
@@ -219,6 +234,25 @@ pub(crate) enum Notation {
 }
 
 impl Raised {
+    /// [`RaisedRare::rc_object`].
+    pub(crate) fn rc_object(&self) -> Option<ObjRef> {
+        self.rare.as_ref().and_then(|rare| rare.rc_object)
+    }
+
+    /// Sets [`RaisedRare::rc_object`].
+    pub(crate) fn set_rc_object(&mut self, rc_object: Option<ObjRef>) {
+        match (&mut self.rare, rc_object) {
+            (Some(rare), _) => rare.rc_object = rc_object,
+            (None, None) => {}
+            (rare @ None, Some(_)) => {
+                *rare = Some(Box::new(RaisedRare {
+                    rc_object,
+                    ..RaisedRare::default()
+                }));
+            }
+        }
+    }
+
     /// The `SYNTAX` condition `msg` names, with exactly its catalogue's
     /// inserts.
     pub(crate) fn raise<const N: usize>(
@@ -249,7 +283,7 @@ impl Raised {
             condition: Cow::Borrowed("SYNTAX"),
             number,
             sub,
-            original_code: None,
+            rare: None,
             additional,
             rc: Some(number.to_string().into_bytes()),
             description: None,
@@ -265,7 +299,7 @@ impl Raised {
             condition: name,
             number: 0,
             sub: 0,
-            original_code: None,
+            rare: None,
             additional: Vec::new(),
             rc: None,
             description: None,

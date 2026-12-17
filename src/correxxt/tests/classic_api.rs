@@ -1303,6 +1303,48 @@ fn an_exit_raises_a_condition_object_with_its_rc_object() {
     );
 }
 
+// spec: instr.trace.setting.commands.options
+/// A classic subcommand handler and a command exit report a command's FAILURE in their flags, so
+/// under `::OPTIONS FAILURE SYNTAX` the command is traced and sets `.RS` before the SYNTAX error.
+/// Measured on the oracle with the same driver and program.
+#[test]
+fn a_failure_reported_in_flags_is_traced_before_options_syntax() {
+    let output = run_driver(
+        "status_failure",
+        &[(
+            "status_failure.rex",
+            ".traceoutput~destination(.output)\n\
+             call send 'CLS'\n\
+             call send 'EXT'\n\
+             exit\n\
+             send: procedure\n\
+             \x20 signal on syntax\n\
+             \x20 address value arg(1)\n\
+             \x20 'fail'\n\
+             \x20 say 'went on' rc .rs\n\
+             \x20 return\n\
+             syntax: say condition('o')~code rc .rs\n\
+             \x20 return\n\
+             ::options failure syntax\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "     8 *-*   'fail'\n\
+         \x20      >>>     \"fail\"\n\
+         \x20      +++     \"RC(5)\"\n\
+         98.971 98 -1\n\
+         \x20    8 *-*   'fail'\n\
+         \x20      >>>     \"fail\"\n\
+         \x20      +++     \"RC(6)\"\n\
+         98.971 98 -1\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// A native `+` that assigns its receiver's object variable `K` with `SetObjectVariable`, sent
 /// from `t.k = t.k + 1` in a method of the same class that exposes `k`: the write takes its tail
 /// from `k` as the native left it, so it lands on `t.B` and `t.A` keeps the stem's default.
@@ -2578,6 +2620,20 @@ fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
     );
 }
 
+/// An `ERROR` that native code raises with `RaiseConditionObject` and an `RC` that is not a
+/// string is matched by a CATCH clause through `==` on the object, also where a `CALL ON ERROR`
+/// trap is in force, and not by a code that is its string value
+/// (`r[instr.catch.code.object]`). The expected output is the oracle's.
+#[test]
+fn a_native_error_with_an_object_rc_is_caught_by_that_object() {
+    let stdout = run_program(
+        "catch-native-object-rc",
+        include_str!("classic_api/catch_native_object_rc.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(stdout, "plain: object code\ncall on: object code\nend\n");
+}
+
 /// `RaiseCondition` and `RaiseConditionObject` as the oracle raises them: an untrapped `HALT`
 /// or `NOMETHOD` is an error, `SYNTAX` cannot be raised by name, the call answers the
 /// condition's `RESULT` or else its own return value, the object raised is a copy of the one
@@ -2700,5 +2756,114 @@ fn error_syntax_escalates_only_a_handler_error() {
          6 SYNTAX 98.974\n\
          7 SYNTAX 98.970\n\
          8 7\n"
+    );
+}
+
+/// A matching CATCH clause takes a condition a native command handler raises ahead of the
+/// `::OPTIONS` that would make a SYNTAX error of it (`r[instr.catch.options]`); a clause that
+/// does not match, or none, leaves the option to act. The expected output is the oracle's.
+#[test]
+fn catch_takes_a_handler_condition_ahead_of_options_syntax() {
+    let stdout = run_program(
+        "handler-condition-catch",
+        include_str!("classic_api/handler_condition_catch.rex"),
+        &[("FUNCTIONPackage.cls", &function_package())],
+    );
+    assert_eq!(
+        stdout,
+        "ERROR catch: caught 7\n\
+         ERROR catch any: caught 7\n\
+         ERROR catch user: SYNTAX 98.970\n\
+         ERROR none: SYNTAX 98.970\n\
+         FAILURE catch: caught 7\n\
+         FAILURE catch any: caught 7\n\
+         FAILURE catch user: SYNTAX 98.971\n\
+         FAILURE none: SYNTAX 98.971\n\
+         LOSTDIGITS catch: caught 7\n\
+         LOSTDIGITS catch any: caught 7\n\
+         LOSTDIGITS catch user: SYNTAX 98.972\n\
+         LOSTDIGITS none: SYNTAX 98.972\n\
+         NOSTRING catch: caught 7\n\
+         NOSTRING catch any: caught 7\n\
+         NOSTRING catch user: SYNTAX 98.973\n\
+         NOSTRING none: SYNTAX 98.973\n\
+         NOTREADY catch: caught 7\n\
+         NOTREADY catch any: caught 7\n\
+         NOTREADY catch user: SYNTAX 98.974\n\
+         NOTREADY none: SYNTAX 98.974\n\
+         FAILURE catch error: caught 7\n\
+         ERROR catch error 7: caught 7\n\
+         ERROR catch error 8: SYNTAX 98.970\n"
+    );
+}
+
+/// A native method that runs in the frame a command handler ran in before it still meets
+/// `::OPTIONS NOTREADY SYNTAX` when it raises NOTREADY: the frame no longer counts as a
+/// handler's, whose condition the command would escalate instead. The expected output is the
+/// oracle's.
+#[test]
+fn a_native_call_after_a_handler_meets_its_options_syntax() {
+    let stdout = run_program(
+        "native-frame-after-handler",
+        include_str!("classic_api/native_frame_after_handler.rex"),
+        &[
+            ("FUNCTIONPackage.cls", &function_package()),
+            ("METHODPackage.cls", &method_package()),
+        ],
+    );
+    assert_eq!(
+        stdout,
+        "before: SYNTAX 98.974\n\
+         after a handler: SYNTAX 98.974\n"
+    );
+}
+
+/// A matching CATCH clause takes a condition a native method raises ahead of the `::OPTIONS`
+/// that would make a SYNTAX error of it, for each of the five conditions those options name
+/// (`r[instr.catch.options]`); a clause that does not match, or none, leaves the option to act.
+/// A `RaiseCondition` ERROR carries no return code, so a clause with a code does not match it;
+/// a `RaiseConditionObject` ERROR's code is its `RC` entry, compared by `==` where it is not a
+/// string, and a condition that `==` raises is raised in place of the ERROR
+/// (`r[instr.catch.code.object]`). The expected output follows the rule;
+/// the oracle's differs where a clause with a code does not match: it goes on after the block,
+/// neither caught nor escalated. That is an oracle defect, not followed (owner ruling on #1745,
+/// oracle-defects list entry `native-condition-coded-catch-falls-through`).
+#[test]
+fn catch_takes_a_native_condition_ahead_of_options_syntax() {
+    let stdout = run_program(
+        "native-condition-catch",
+        include_str!("classic_api/native_condition_catch.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "ERROR catch: caught ERROR\n\
+         ERROR catch any: caught ERROR\n\
+         ERROR catch user: SYNTAX 98.970\n\
+         ERROR none: SYNTAX 98.970\n\
+         FAILURE catch: caught FAILURE\n\
+         FAILURE catch any: caught FAILURE\n\
+         FAILURE catch user: SYNTAX 98.971\n\
+         FAILURE none: SYNTAX 98.971\n\
+         LOSTDIGITS catch: caught LOSTDIGITS\n\
+         LOSTDIGITS catch any: caught LOSTDIGITS\n\
+         LOSTDIGITS catch user: SYNTAX 98.972\n\
+         LOSTDIGITS none: SYNTAX 98.972\n\
+         NOSTRING catch: caught NOSTRING\n\
+         NOSTRING catch any: caught NOSTRING\n\
+         NOSTRING catch user: SYNTAX 98.973\n\
+         NOSTRING none: SYNTAX 98.973\n\
+         NOTREADY catch: caught NOTREADY\n\
+         NOTREADY catch any: caught NOTREADY\n\
+         NOTREADY catch user: SYNTAX 98.974\n\
+         NOTREADY none: SYNTAX 98.974\n\
+         FAILURE catch error: SYNTAX 98.971\n\
+         ERROR catch error 7: SYNTAX 98.970\n\
+         object catch error 7: caught 7\n\
+         object catch error 8: SYNTAX 98.970\n\
+         array catch error code: caught Array\n\
+         array catch error 7: SYNTAX 98.970\n\
+         array catch error by a failing ==: SYNTAX 42.3\n\
+         internal call: caught\n"
     );
 }

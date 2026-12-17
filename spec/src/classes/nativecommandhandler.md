@@ -1,7 +1,7 @@
 ---
 element: "NativeCommandHandler"
 kind: class
-deviations: [206]
+deviations: [206, 237]
 rexxref: "Builtin Classes > Utility Classes > NativeCommandHandler Class; Builtin Classes > Utility Classes > NativeCommandHandler Class > command; Builtin Classes > Utility Classes > NativeCommandHandler Class > kind; Builtin Classes > Utility Classes > NativeCommandHandler Class > name"
 ---
 
@@ -325,3 +325,67 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 ```
+
+r[class.nativecommandhandler.deviation.237]
+`command` is a method written in Rexx, and a HALT reaches it as it reaches any
+other ([Deviation 237](../deviations.md#237-a-halt-during-a-forwarded-command-is-taken-in-the-method-that-forwards-it)).
+A HALT that a signal asks for while it waits for the command it forwards ends
+the wait as it ends the wait for a command issued directly ([the
+rule](r:conc.halt.deviation.10)), and is taken in `command`. The method does
+not trap it, so it becomes `SYNTAX 4.1` in the code that called `command`, the
+handler written in Rexx, which can trap it there. The return code of the
+command, `-4`, is RC of the command that `caller` stands for, with the ERROR
+that a return code other than zero raises, whatever the handler answers ([the
+rule](r:class.nativecommandhandler.command)). The code that issued the command
+takes no HALT for that signal. A signal that comes while the clause that issues
+the command is evaluated asks for a HALT of the code running it ([the
+rule](r:conc.halt.signal)): it ends no wait inside the handler or inside
+`command`, so the command runs to its end, and that code takes the HALT when the
+handler has returned. ooRexx's `command` is native: a signal while it waits ends
+the wait, RC is `0`, the handler sees no condition, and the code that issued
+the command takes the HALT as it does for a command issued directly, so that in
+the example ooRexx prints `rc 0` and then `halted at 4`.
+
+```rexx
+f = SysTempFileName('nch-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt name h
+x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
+address system 'kill -INT $PPID; sleep 1'
+say 'rc' rc
+exit
+h: say 'halted at' sigl
+return
+::class fwd inherit CommandHandler
+::method init
+  expose below
+  use arg below
+::method command
+  expose below
+  use arg command, caller
+  signal on syntax name stopped
+  return below~command(command, caller)
+stopped:
+  say 'the handler took' condition('o')~code
+  return 'stopped'
+::END
+```
+
+```output
+the handler took 4.1
+rc -4
+```
+
+> **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
+> second interpreter runs the program that sends the signal; its text is the
+> `::RESOURCE`. The command sends the signal to that interpreter, its parent,
+> and then sleeps, so that the signal comes while `command` waits for it.

@@ -151,6 +151,22 @@ by the caller because the gate records do not contain it. The renderer checks
 it against the inventory commit, checks the suite revision when supplied, and
 prints the tracked inventory separately from observed results.
 
+The suite tables group ooTest tests into areas. A test the concurrency list
+([`derived-list.txt`](../../src/correxxt/tests/concurrency_tests/derived-list.txt))
+names belongs to Concurrency, whichever group holds it; its group's other tests
+stay in the group's area. Every other test takes its group's area from the
+directory layout under the ooTest root: `api/` is Native API; under `base/`,
+`bif` is Built-in functions (Streams for the stream functions), `class` is
+Classes, `directives`, `expressions`, `keyword` and `rexxutil` are the areas
+of those names, and `runtime.objects`, `security.manager`, `source.file` and
+`special.variables` together are Runtime and source; under `extensions/`,
+`platform`, `rxsock` and `sockets` are Platform extensions, RxSock and
+ooSockets and the rest are Other extensions; `samples/`, `utilities/`,
+`regressions/` and `doc/` are Samples, Utilities, Regressions and
+Documentation examples. Other holds what is left. A group excluded whole has
+no test to name, so it takes its group's area. A row of the concurrency list
+that does not have the form group, test, reason stops the renderer.
+
 Run `bash scripts/conformance_summary_tests.sh` under the same memory
 cap as the interpreter tests. Set `REXX` to select a specific built
 interpreter.

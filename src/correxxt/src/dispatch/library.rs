@@ -668,9 +668,11 @@ impl Interp {
     /// costs no thread. Where none is, the slice starts once one is
     /// ([`Interp::watch_vacancies_awaiting_others`]), as where a callback of
     /// the call starts the activity the call then waits for; until then the
-    /// call costs the timer nothing. A trace delivery that holds a guard has none served
-    /// so ([`Interp::delivery_keeps_the_kernel`]), nor does a call made while
-    /// a thread serves a vacancy below it ([`Interp::serves_a_vacancy`]).
+    /// call costs the timer nothing. A call made by a callback that a thread
+    /// lent the baton for, as one that serves a vacancy below does, is
+    /// served by that thread rather than a pool thread
+    /// ([`Interp::start_vacancy_server`]). A trace delivery that holds a
+    /// guard has none served so ([`Interp::delivery_keeps_the_kernel`]).
     /// Otherwise, and before the slice has passed, the first thread that
     /// recalls the baton from elsewhere while it is vacated starts one
     /// ([`crate::island::wait_served`]), and a call nobody calls back from
@@ -679,7 +681,7 @@ impl Interp {
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
-        let watched = !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
+        let watched = !self.delivery_keeps_the_kernel();
         let watch = watched.then(|| (self.timer.handle(), self.others_live()));
         self.push_vacancy(frame);
         Vacated {
@@ -689,7 +691,7 @@ impl Interp {
             activity: self.running_activity(),
             frame,
             stack: (self.stack_base, self.stack_room),
-            depth: std::cell::Cell::new(None),
+            vacancy: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
             thread: std::thread::current().id(),
@@ -879,6 +881,7 @@ impl Interp {
         let issued = self.text(command);
         self.roots.activity_mut().push_temp(issued);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.native_frame_mut().handler = true;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
@@ -1113,7 +1116,7 @@ impl Interp {
         returned: Option<ObjRef>,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
-        let (raised, additional, result, rc, entries) = held;
+        let (mut raised, additional, result, rc, entries) = held;
         let answer = result.or(returned);
         let condition = match &raised {
             Failure::Raised(held) if !held.travels() => held.condition.to_string(),
@@ -1125,10 +1128,23 @@ impl Interp {
                 return Err(raised);
             }
         };
+        if let Failure::Raised(held) = &mut raised
+            && matches!(condition.as_str(), "ERROR" | "FAILURE")
+        {
+            held.set_rc_object(self.rc_object(rc));
+        }
         let Failure::Raised(held) = &raised else {
             unreachable!("matched as a raise above")
         };
-        match self.trap_or_catch_for(condition.as_bytes(), crate::ir::drive::RaisedCode::of(held)) {
+        let code = crate::ir::drive::RaisedCode::of(held);
+        let keep: Vec<ObjRef> = [additional, result, rc, entries, returned, trapped]
+            .into_iter()
+            .flatten()
+            .collect();
+        let trap = self.resolve_catch(code, &keep, |interp| {
+            interp.trap_or_catch_for(condition.as_bytes(), code)
+        })?;
+        match trap {
             Some(trap) if trap.call => {
                 let object = match trapped {
                     Some(object) => object,
@@ -1200,19 +1216,22 @@ impl Interp {
         let Some(Failure::Raised(held)) = &self.native_frame().raised else {
             return Ok(None);
         };
-        // The trap `raise_held_condition` hands the condition to, so a CATCH
-        // clause that comes first keeps the `RC` object and the entries.
-        if held.travels()
-            || !self
-                .trap_or_catch_for(
-                    held.condition.as_bytes(),
-                    crate::ir::drive::RaisedCode::of(held),
-                )
-                .is_some_and(|trap| trap.call)
-        {
+        if held.travels() {
             return Ok(None);
         }
-        let held = held.clone();
+        let mut held = held.clone();
+        if matches!(held.condition.as_ref(), "ERROR" | "FAILURE") {
+            held.set_rc_object(self.rc_object(self.native_frame().rc));
+        }
+        // The trap `raise_held_condition` hands the condition to, so a CATCH
+        // clause that comes first keeps the `RC` object and the entries.
+        let code = crate::ir::drive::RaisedCode::of(&held);
+        let trap = self.resolve_catch(code, &[], |interp| {
+            interp.trap_or_catch_for(held.condition.as_bytes(), code)
+        })?;
+        if !trap.is_some_and(|trap| trap.call) {
+            return Ok(None);
+        }
         // The `RC` object goes to this condition object, and to no other.
         let rc = self.native_frame_mut().rc.take();
         let entries = self.native_frame_mut().entries.take();
@@ -1269,6 +1288,7 @@ impl Interp {
                 id: 0,
                 packaged: false,
                 reserved: false,
+                handler: false,
                 temps_floor: 0,
             })
         });
@@ -1285,6 +1305,7 @@ impl Interp {
         frame.id = self.next_native_id();
         frame.packaged = false;
         frame.reserved = false;
+        frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
         frame.arguments.extend_from_slice(args);
@@ -1977,10 +1998,10 @@ pub(crate) struct Vacated {
     /// The calling thread's stack base and room, for Rexx code a callback
     /// runs under the serving thread's lend.
     stack: (usize, usize),
-    /// The vacancy's depth while the stub runs, and `None` outside
+    /// The vacancy's number while the stub runs, and `None` outside
     /// [`Vacated::around`], where the calling thread holds the baton: it held
     /// it to make this, and `around` takes it back before it returns.
-    depth: std::cell::Cell<Option<usize>>,
+    vacancy: std::cell::Cell<Option<u64>>,
     /// The interpreter's root pointer, derived from the calling thread's own
     /// borrow, which reaches it until this drops.
     own: crate::island::Island,
@@ -2000,7 +2021,7 @@ impl Vacated {
     /// arguments and its result, so those callbacks skip the baton's own
     /// check.
     fn held_outside_around(&self) -> bool {
-        let outside = self.depth.get().is_none();
+        let outside = self.vacancy.get().is_none();
         #[cfg(debug_assertions)]
         debug_assert!(
             !outside || std::thread::current().id() == self.thread,
@@ -2025,25 +2046,29 @@ impl Vacated {
     /// it is free, else once the thread it was handed to has seen the call
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
-        let depth = match self.watch {
+        let vacancy = match self.watch {
             Some((timer, true)) => {
-                let (depth, number) = self.baton.vacate_numbered(self.own, false);
-                timer.watch(Arc::clone(&self.baton), depth, number);
-                depth
+                let vacancy = self.baton.vacate(self.own);
+                timer.watch(Arc::clone(&self.baton), vacancy);
+                vacancy
             }
-            Some((_, false)) => self.baton.vacate_numbered(self.own, true).0,
+            Some((_, false)) => self.baton.vacate_awaiting(self.own, true),
             None => self.baton.vacate(self.own),
         };
-        self.depth.set(Some(depth));
+        self.vacancy.set(Some(vacancy));
         let answer = call();
-        if !self.baton.reclaim_free(depth) {
+        if !self.baton.reclaim_free(vacancy) {
             self.inbox.post(Posted::Returned {
                 activity: self.activity,
                 frame: self.frame,
             });
-            self.baton.await_return(depth);
+            let returned = self.baton.await_return(vacancy);
+            assert!(
+                matches!(returned, crate::baton::Returned::Back),
+                "a vacated call was handed a turn"
+            );
         }
-        self.depth.set(None);
+        self.vacancy.set(None);
         answer
     }
 }
@@ -2054,11 +2079,12 @@ impl correxxt_api::values::Baton for Vacated {
             return false;
         }
         // A thread that claimed the vacancy may find no pool thread to hand it
-        // to and free it again. Only a thread that serves the vacancy, or
+        // to and free it again, at once or once the callback it runs in it
+        // has returned. Only a thread that serves the vacancy, or
         // holds a lend above it, serves a recall, so the recall is posted only
         // then, and this thread, whose call the vacancy is, never claims it.
-        if let Some(depth) = self.depth.get()
-            && self.baton.take_vacancy(depth)
+        if let Some(vacancy) = self.vacancy.get()
+            && self.baton.take_vacancy(vacancy)
         {
             return true;
         }
@@ -2086,7 +2112,7 @@ impl correxxt_api::values::Baton for Vacated {
     /// The host lent with a lend above the vacancy, a serving thread's for a
     /// callback, else the calling thread's own.
     fn host(&self) -> Option<std::ptr::NonNull<dyn correxxt_api::values::Host>> {
-        let lent = (self.depth.get()).and_then(|depth| self.baton.lent_above(depth));
+        let lent = (self.vacancy.get()).and_then(|vacancy| self.baton.lent_above(vacancy));
         Some(lent.unwrap_or(self.own).host())
     }
 }

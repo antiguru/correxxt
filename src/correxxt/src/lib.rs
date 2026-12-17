@@ -1095,6 +1095,17 @@ impl Loud {
         }
     }
 
+    /// The template engine reached a `PARSE` pattern operand it does not
+    /// read in place, or a message-term target, both of which the compiled
+    /// walk takes -- a gap in the compiler, never a program error.
+    fn parse_part_not_walked() -> Loud {
+        Loud {
+            message: "the template engine reached a PARSE operand or target that the compiled \
+                      walk takes"
+                .to_string(),
+        }
+    }
+
     /// The driver reached an op it has no arm for.
     fn op_not_driven(what: &'static str) -> Loud {
         Loud {
@@ -2540,6 +2551,10 @@ struct NativeFrame {
     packaged: bool,
     /// Whether a method's call holds its guard lock.
     reserved: bool,
+    /// Whether the frame is a registered command handler's, whose condition
+    /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
+    /// the CATCH clauses (`r[instr.catch.options]`).
+    handler: bool,
     /// The temporaries' length when the call began, below which
     /// `register_local` pops nothing.
     temps_floor: usize,

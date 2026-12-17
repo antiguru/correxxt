@@ -1,5 +1,4 @@
 use super::*;
-use crate::ir::ClauseRegions;
 use correxxt_parse::{ExprRef, ExprView};
 
 impl Interp {
@@ -8,7 +7,6 @@ impl Interp {
     pub(super) fn apply_trigger(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         trigger: &ParseTrigger,
         source: &SourceText,
         cursor: &mut Cursor,
@@ -52,7 +50,7 @@ impl Interp {
             }
             return Ok(());
         }
-        let value = self.trigger_operand(code, regions, operand)?;
+        let value = self.trigger_operand(code, operand)?;
         self.apply_trigger_value(trigger, value, source, cursor, indent)
     }
 
@@ -149,16 +147,15 @@ impl Interp {
         }
     }
 
-    /// A trigger's operand value: its value region's, with a leaf read
-    /// directly where `TRACE I` will not show it. Every operand of every
-    /// `PARSE` has a region, since a clause compiled to the walk is handed to
-    /// this engine at run time too; one that has none is a compiler gap, which
-    /// [`Interp::run_value`] reports.
+    /// A trigger's operand value where it is a literal, a constant or a
+    /// simple variable, read in place, and echoed under `TRACE I`. Any other
+    /// operand is the stream's to evaluate, before the run that takes it: the
+    /// engine takes a clause whole only where it has none, and one that
+    /// reaches here is reported as a compiler gap.
     #[inline(always)]
     fn trigger_operand(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         operand: ExprRef<'_>,
     ) -> Result<ObjRef, Failure> {
         if !self.tracing_intermediates() {
@@ -173,19 +170,30 @@ impl Interp {
                 _ => {}
             }
         }
-        self.operand_region(code, regions, operand)
+        self.traced_operand(code, operand)
     }
 
-    /// [`Interp::trigger_operand`] for an operand it does not read in place:
-    /// out of line, so that the walks that inline the trigger stay small.
+    /// [`Interp::trigger_operand`] under `TRACE I`, out of line: a literal
+    /// and a simple variable are read in place and echoed as the stream's
+    /// `TraceLiteral` and `TraceRead` echo them, rooted first, since a trace
+    /// line can run Rexx code that collects.
     #[cold]
     #[inline(never)]
-    fn operand_region(
-        &mut self,
-        code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
-        operand: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        self.run_region(code, regions, operand.id())
+    fn traced_operand(&mut self, code: &Code<'_>, operand: ExprRef<'_>) -> Result<ObjRef, Failure> {
+        let value = match operand.kind() {
+            ExprView::Literal(bytes) => self.literal(bytes),
+            ExprView::Constant(id) => self.literal(code.symbols.name(id).as_bytes()),
+            ExprView::Variable(id) => {
+                let value =
+                    self.read_symbol(code, None, crate::eval::SymbolRead::Simple, id, None)?;
+                self.roots.activity_mut().push_temp(value);
+                self.echo_symbol_read(code, id, value)?;
+                return Ok(value);
+            }
+            _ => return Err(Loud::parse_part_not_walked().into()),
+        };
+        self.roots.activity_mut().push_temp(value);
+        self.echo_literal(value);
+        Ok(value)
     }
 }

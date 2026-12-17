@@ -26,7 +26,18 @@ impl ValidOps {
                 | Op::Store { src, .. }
                 | Op::Answer { src }
                 | Op::ListTest { src, .. } => inside(src),
-                Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
+                Op::PushArg { src } | Op::TraceArgument { src } | Op::TargetArgument { src } => {
+                    arg(src)
+                }
+                Op::AssignTarget {
+                    value,
+                    parts,
+                    count,
+                    ..
+                } => {
+                    inside(value)
+                        && (count == 0 || parts.checked_add(count - 1).is_some_and(inside))
+                }
                 Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }
@@ -54,7 +65,8 @@ impl ValidOps {
                 | Op::ExecWith { src, .. }
                 | Op::CallTarget { src, .. }
                 | Op::CallDynamic { src, .. }
-                | Op::UseArg(UseArgOp::BindDefault { src, .. }) => inside(src),
+                | Op::UseArg(UseArgOp::BindDefault { src, .. })
+                | Op::UseArg(UseArgOp::Hold { held: src, .. }) => inside(src),
                 // An item's register, or an omitted position.
                 Op::RaisePart {
                     part: crate::run::RaisePart::Item,
@@ -84,11 +96,15 @@ impl ValidOps {
                                 .is_some_and(inside))
                 }
                 Op::ParseStore { scratch, .. } => inside(scratch),
+                // A run that resumes after a message-term target reads the
+                // rest of a stopping walk's registers.
                 Op::ParseRun { base, operand, .. } => {
-                    inside(operand)
-                        && base
-                            .checked_add(crate::parse_template::WALK_REGISTERS - 1)
-                            .is_some_and(inside)
+                    let kept = if operand == Op::ARG_OMITTED {
+                        crate::parse_template::STOPPING_WALK_REGISTERS
+                    } else {
+                        crate::parse_template::WALK_REGISTERS
+                    };
+                    arg(operand) && base.checked_add(kept - 1).is_some_and(inside)
                 }
                 Op::Clause { .. }
                 | Op::CallingClause { .. }
