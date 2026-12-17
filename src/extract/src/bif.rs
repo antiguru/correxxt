@@ -830,10 +830,11 @@ struct SymbolRun {
     /// `(x)`.
     is_call: bool,
     /// The run is the message name of a `~` or `~~` send: the last
-    /// character before it that is neither blank nor inside a comment is `~`. A message term names a method
-    /// to look up on the receiver, not a variable to read, so neither NOVALUE
-    /// nor the file's routines apply to it (`r[expr.messages.name]`). Blanks
-    /// beside `~` are not significant: `'abc' ~ length` is a send.
+    /// character before it that is neither blank nor inside a comment is `~`.
+    /// A message term names a method to look up on the receiver, not a
+    /// variable to read, so neither NOVALUE nor the file's routines apply to
+    /// it (`r[expr.messages.name]`). Blanks beside `~` are not significant:
+    /// `'abc' ~ length` is a send.
     is_message: bool,
 }
 
