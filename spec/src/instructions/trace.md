@@ -780,6 +780,94 @@ cmds: procedure
        +++     "RC(30)"
 ```
 
+r[instr.trace.setting.commands.options]
+Where [::OPTIONS](r:dir.options.condition) makes a SYNTAX error of a
+command's ERROR or FAILURE, what the command shows depends on when the
+condition is raised. The interpreter's own environments ([the
+shells](r:env.commands.shell), [`PATH`](r:env.commands.path) and [the
+commands it runs itself](r:env.commands.inprocess)) and a handler written in C
+that raises the condition through its context raise it before the command
+returns: the SYNTAX error ends the clause there, so the command shows no `+++`
+line, under `E`, `F` and `N` no line at all, and `.RS` keeps the value it
+had. A command sent to an environment that does not exist, and one whose
+condition a handler written in Rexx, a classic subcommand handler, a command
+exit or a security manager reports, has the condition raised when it returns:
+the command is shown with its lines as the setting says, `RC` and `.RS` are
+set, and then the SYNTAX error is raised. A handler written in Rexx that
+raises any other condition, NOTREADY for one, has it raised as itself, and
+`::OPTIONS` does not act on it.
+
+```rexx
+.traceoutput~destination(.output)
+.commandhandler~register('REXXSIDE', .rexxside~new)
+.commandhandler~register('QUIET', .quiet~new)
+call send 'system', 'exit 3'
+call send 'system', 'a4zq_none_cmd'
+call send 'nosuchenv', 'echo x'
+call send 'rexxside', 'y'
+call send 'quiet', 'z'
+exit
+send: procedure
+  signal on syntax
+  trace e
+  address value arg(1)
+  (arg(2))
+  trace n
+  say 'went on' rc .rs
+  return
+syntax:
+  trace n
+  say condition('o')~code rc .rs
+  return
+::options error syntax failure syntax notready syntax
+::class rexxside subclass commandhandler
+::method command
+  use arg command, context
+  context~raiseFailure(9)
+::class quiet subclass commandhandler
+::method command
+  use arg command, context
+  return context~raise('NotReady', 4, '')
+```
+
+```output
+98.970 98 .RS
+98.971 98 .RS
+    14 *-*   (arg(2))
+       >>>     "echo x"
+       +++     "RC(30)"
+98.971 98 -1
+    14 *-*   (arg(2))
+       >>>     "y"
+       +++     "RC(9)"
+98.971 98 -1
+went on 4 0
+```
+
+```rexx
+.traceoutput~destination(.output)
+source = .array~of("signal on syntax", "address foo 'hello'", "exit",,
+  "syntax: say condition('o')~code rc .rs", "::options failure syntax")
+r = .routine~new('inner', source)
+r~setSecurityManager(.manager~new)
+r~call
+::class manager
+::method unknown
+  return 0
+::method command
+  use arg info
+  info~rc = 5
+  info~failure = .true
+  return 1
+```
+
+```output
+     2 *-* address foo 'hello'
+       >>>   "hello"
+       +++   "RC(5)"
+98.971 98 -1
+```
+
 r[instr.trace.setting.labels]
 `L` shows a label clause when control reaches it: by running into it, by a
 CALL of the routine it names, or by a SIGNAL to it. It shows no other clause.

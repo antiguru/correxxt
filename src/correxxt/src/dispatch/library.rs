@@ -879,6 +879,7 @@ impl Interp {
         let issued = self.text(command);
         self.roots.activity_mut().push_temp(issued);
         self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.native_frame_mut().handler = true;
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
         let mut strings = CStringPool::new();
         let thread = self.thread_context();
@@ -1113,7 +1114,7 @@ impl Interp {
         returned: Option<ObjRef>,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
-        let (raised, additional, result, rc, entries) = held;
+        let (mut raised, additional, result, rc, entries) = held;
         let answer = result.or(returned);
         let condition = match &raised {
             Failure::Raised(held) if !held.travels() => held.condition.to_string(),
@@ -1125,10 +1126,23 @@ impl Interp {
                 return Err(raised);
             }
         };
+        if let Failure::Raised(held) = &mut raised
+            && matches!(condition.as_str(), "ERROR" | "FAILURE")
+        {
+            held.set_rc_object(self.rc_object(rc));
+        }
         let Failure::Raised(held) = &raised else {
             unreachable!("matched as a raise above")
         };
-        match self.trap_or_catch_for(condition.as_bytes(), crate::ir::drive::RaisedCode::of(held)) {
+        let code = crate::ir::drive::RaisedCode::of(held);
+        let keep: Vec<ObjRef> = [additional, result, rc, entries, returned, trapped]
+            .into_iter()
+            .flatten()
+            .collect();
+        let trap = self.resolve_catch(code, &keep, |interp| {
+            interp.trap_or_catch_for(condition.as_bytes(), code)
+        })?;
+        match trap {
             Some(trap) if trap.call => {
                 let object = match trapped {
                     Some(object) => object,
@@ -1200,19 +1214,22 @@ impl Interp {
         let Some(Failure::Raised(held)) = &self.native_frame().raised else {
             return Ok(None);
         };
-        // The trap `raise_held_condition` hands the condition to, so a CATCH
-        // clause that comes first keeps the `RC` object and the entries.
-        if held.travels()
-            || !self
-                .trap_or_catch_for(
-                    held.condition.as_bytes(),
-                    crate::ir::drive::RaisedCode::of(held),
-                )
-                .is_some_and(|trap| trap.call)
-        {
+        if held.travels() {
             return Ok(None);
         }
-        let held = held.clone();
+        let mut held = held.clone();
+        if matches!(held.condition.as_ref(), "ERROR" | "FAILURE") {
+            held.set_rc_object(self.rc_object(self.native_frame().rc));
+        }
+        // The trap `raise_held_condition` hands the condition to, so a CATCH
+        // clause that comes first keeps the `RC` object and the entries.
+        let code = crate::ir::drive::RaisedCode::of(&held);
+        let trap = self.resolve_catch(code, &[], |interp| {
+            interp.trap_or_catch_for(held.condition.as_bytes(), code)
+        })?;
+        if !trap.is_some_and(|trap| trap.call) {
+            return Ok(None);
+        }
         // The `RC` object goes to this condition object, and to no other.
         let rc = self.native_frame_mut().rc.take();
         let entries = self.native_frame_mut().entries.take();
@@ -1269,6 +1286,7 @@ impl Interp {
                 id: 0,
                 packaged: false,
                 reserved: false,
+                handler: false,
                 temps_floor: 0,
             })
         });
@@ -1285,6 +1303,7 @@ impl Interp {
         frame.id = self.next_native_id();
         frame.packaged = false;
         frame.reserved = false;
+        frame.handler = false;
         frame.temps_floor = self.roots.activity().temps_len();
         frame.name.extend_from_slice(name);
         frame.arguments.extend_from_slice(args);

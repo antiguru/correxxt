@@ -5973,7 +5973,7 @@ pub(crate) struct ClauseRegions<'a> {
     pub(crate) source: Option<&'a ProgramSource>,
 }
 
-pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
+pub(crate) use catch::{CatchCompares, Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;
 

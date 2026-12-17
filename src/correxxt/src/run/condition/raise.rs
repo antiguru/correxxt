@@ -590,11 +590,15 @@ impl Interp {
             b"ERROR" | b"FAILURE" => rc_text,
             _ => None,
         };
-        let code = match &rc {
-            Some(rc) => crate::ir::drive::RaisedCode::Text(rc),
-            None => crate::ir::drive::RaisedCode::None,
+        let compared = self.rc_object(rc_object);
+        let code = self.return_code(compared, rc.as_deref());
+        let keep: Vec<ObjRef> = [result, description_object].into_iter().flatten().collect();
+        let trap = match caller {
+            Some(_) => self.resolve_catch(code, &keep, |interp| {
+                interp.trap_at_depth(sender.depth, &name, code)
+            })?,
+            None => None,
         };
-        let trap = caller.and_then(|_| self.trap_at_depth(sender.depth, &name, code));
         let refused = trap
             .as_ref()
             .is_some_and(|trap| trap.call && sender.reply_issued && result.is_some());
@@ -674,6 +678,7 @@ impl Interp {
             Some(_) => {
                 let mut raised = Raised::condition(condition_name(&name));
                 raised.rc = rc;
+                raised.set_rc_object(compared);
                 raised.description = description;
                 // Captured here, where the raising activation is still
                 // current: it is popped by the `Flow::Return` this branch
@@ -775,6 +780,7 @@ impl Interp {
             b"ERROR" | b"FAILURE" => rc_text,
             _ => None,
         };
+        raised.set_rc_object(self.rc_object(rc_object));
         raised.description = description_object.map(|object| self.to_text(object).to_vec());
         raised.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
         raised.delivery.search = Search::Here;
@@ -1086,10 +1092,16 @@ impl Interp {
             return Ok(finish(result));
         }
         let name = raised.condition.as_bytes();
-        let trap = caller.and_then(|caller| {
-            let code = crate::ir::drive::RaisedCode::of(raised);
-            Some((caller, self.trap_at_depth(sender.depth, name, code)?))
-        });
+        let code = crate::ir::drive::RaisedCode::of(raised);
+        let keep: Vec<ObjRef> = [result, object].into_iter().flatten().collect();
+        let trap = match caller {
+            Some(caller) => self
+                .resolve_catch(code, &keep, |interp| {
+                    interp.trap_at_depth(sender.depth, name, code)
+                })?
+                .map(|trap| (caller, trap)),
+            None => None,
+        };
         let refused = trap
             .as_ref()
             .is_some_and(|(_, trap)| trap.call && sender.reply_issued && result.is_some());
@@ -1222,7 +1234,8 @@ impl Interp {
         let activation = self
             .frame_at(depth)
             .map(|activation| activation.id)
-            .filter(|_| !replied && !api);
+            .filter(|_| !replied && !api)
+            .filter(|&caller| !self.sent_by_catch_search(caller));
         Sender {
             top,
             depth,

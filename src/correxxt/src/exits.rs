@@ -227,6 +227,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition: None,
+            raised_before_return: false,
         }))
     }
 
