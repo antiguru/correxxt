@@ -2800,7 +2800,7 @@ fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
         }
         ParseSource::Arg => ParseOpening::Arg,
         ParseSource::LineIn | ParseSource::Pull | ParseSource::Source | ParseSource::Version => {
-            ParseOpening::Engine
+            ParseOpening::Line
         }
     }
 }
@@ -2812,14 +2812,16 @@ fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
 fn compiled_template(parse: &correxxt_parse::Parse) -> bool {
     use correxxt_parse::TriggerKind;
     let source = match &parse.source {
-        ParseSource::Value(_) | ParseSource::Arg => true,
         ParseSource::Var(_) => !matches!(
             parse.template.as_slice(),
             [Some(trigger)] if trigger.kind == TriggerKind::End
         ),
-        ParseSource::LineIn | ParseSource::Pull | ParseSource::Source | ParseSource::Version => {
-            false
-        }
+        ParseSource::Value(_)
+        | ParseSource::Arg
+        | ParseSource::LineIn
+        | ParseSource::Pull
+        | ParseSource::Source
+        | ParseSource::Version => true,
     };
     source && u16::try_from(parse.template.len()).is_ok()
 }

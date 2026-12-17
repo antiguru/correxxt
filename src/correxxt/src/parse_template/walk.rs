@@ -60,13 +60,23 @@ fn parse_of(clause: &Instruction) -> Result<&Parse, Failure> {
     }
 }
 
+/// The first parse string a compiled walk takes, as its opening has it.
+enum Opened {
+    /// A value, asked for its string value where it is not one.
+    Value(ObjRef),
+    /// A line read or built by the interpreter, in a pool buffer.
+    Line(Vec<u8>),
+}
+
 /// One walk in hand: the parse string, the cursor over it, and for `PARSE
 /// ARG` the argument the next template reads. Under a fold that changes the
 /// string, `source` is the folded copy in a pool buffer, and `value` is the
 /// unfolded string. Such a walk is never filed: a folding clause has no runs,
 /// and its opening walks it whole. A parse string rendered from a number or
 /// an object is in a pool buffer too, with `value` the value rendered, which
-/// is what is filed: each op renders it again, which sends nothing.
+/// is what is filed: each op renders it again, which sends nothing. A line
+/// read or built by the interpreter is in a pool buffer with `value` `.nil`
+/// until the walk is filed, which makes it a string of its own.
 struct Walk {
     value: ObjRef,
     source: SourceText,
@@ -352,12 +362,12 @@ impl Interp {
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
     /// clause and walks its entries up to `to`, and answers whether the
     /// compiled walk took the clause. It does not where a `>K>`, `>>>` or
-    /// `>=>` line will be traced, for a source read as a line or built by
-    /// the interpreter, or for `PARSE VAR` into words or of a stem or a
-    /// compound, and [`Interp::exec_parse`] then runs the clause whole, with
-    /// nothing done that it would do again. A parse string that is not a
+    /// `>=>` line will be traced, or for `PARSE VAR` into words or of a stem
+    /// or a compound, and [`Interp::exec_parse`] then runs the clause whole,
+    /// with nothing done that it would do again. A parse string that is not a
     /// string is asked for its string value here, as the template engine asks
-    /// for it, which can run a `makeString` method.
+    /// for it, which can run a `makeString` method, and a line is read or
+    /// built here.
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
@@ -384,14 +394,22 @@ impl Interp {
             }
             return Ok(true);
         }
-        let Some(first) = self.walked_source(code, parse, evaluated, opening)? else {
-            self.exec_parse(code, regions, parse, evaluated)?;
-            return Ok(false);
+        let mut walk = match self.walked_source(code, parse, evaluated, opening)? {
+            Some(Opened::Value(first)) => self.walk_from(parse, first, 1)?,
+            Some(Opened::Line(line)) => Self::line_walk(parse, line),
+            None => {
+                self.exec_parse(code, regions, parse, evaluated)?;
+                return Ok(false);
+            }
         };
-        let mut walk = self.walk_from(parse, first, 1)?;
         let to = usize::from(to);
         self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
+            if walk.value == ObjRef::NIL
+                && let SourceText::Owned(line) = &walk.source
+            {
+                walk.value = self.line_value(line);
+            }
             Self::file_walk(registers, base, &walk);
         }
         self.give_source(walk.source);
@@ -409,7 +427,7 @@ impl Interp {
         parse: &Parse,
         evaluated: Option<ObjRef>,
         opening: ParseOpening,
-    ) -> Result<Option<ObjRef>, Failure> {
+    ) -> Result<Option<Opened>, Failure> {
         if opening == ParseOpening::Engine {
             return Ok(None);
         }
@@ -438,9 +456,46 @@ impl Interp {
             }
             // Held by the call's own argument list.
             (ParseOpening::Arg, _) => self.argument_parse_value(0),
+            // Read or built here, after the trace check, so a clause the
+            // engine takes reads its line once, there.
+            (ParseOpening::Line, source) => {
+                let (_, line) = self.source_line(source)?;
+                return Ok(Some(Opened::Line(line)));
+            }
             _ => return Ok(None),
         };
-        Ok(Some(first))
+        Ok(Some(Opened::Value(first)))
+    }
+
+    /// A walk over `line`, a parse string in a pool buffer that no value
+    /// holds yet, under `parse`'s fold.
+    fn line_walk(parse: &Parse, mut line: Vec<u8>) -> Walk {
+        if parse.upper {
+            line.make_ascii_uppercase();
+        } else if parse.lower {
+            line.make_ascii_lowercase();
+        }
+        let source = SourceText::Owned(line);
+        Walk {
+            value: ObjRef::NIL,
+            cursor: Cursor::new(source.len()),
+            source,
+            next_argument: 1,
+        }
+    }
+
+    /// The string a line walk files: a folding clause has no runs, so the
+    /// line is as it was read.
+    #[cold]
+    #[inline(never)]
+    fn line_value(&mut self, line: &[u8]) -> ObjRef {
+        if let Some(inline) = ObjRef::inline_text(line) {
+            return inline;
+        }
+        let length = line.len();
+        let value = self.text_bytes(Bytes::from_slice(line));
+        self.charge_text(length);
+        value
     }
 
     /// [`crate::ir::Op::ParseRun`]: template entries `from..to` of the
