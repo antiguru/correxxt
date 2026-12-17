@@ -708,7 +708,7 @@ fn a_parse_template_compiles_to_its_walk() {
     assert_eq!(
         render(&chunk),
         "0: Clause index=0 end=6\n\
-         1: ParseBegin index=0 src=omitted base=0 to=2 opening=Var strings=0\n\
+         1: ParseBegin index=0 src=omitted base=0 to=2 opening=Var\n\
          2: Load read=Simple at=4 dst=5\n\
          3: LoadConstant dst=6\n\
          4: Arith op=+ hint=0 lhs=5 rhs=6 dst=5\n\
@@ -737,7 +737,7 @@ fn a_template_of_literals_is_one_parse_begin() {
         render(&chunk),
         "0: Clause index=0 end=3\n\
          1: Load read=Simple at=0 dst=0\n\
-         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value strings=0\n\
+         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value\n\
          value node=2:\n\
          3: LoadConstant dst=1\n\
          4: Answer src=1\n\
@@ -841,7 +841,7 @@ fn a_template_with_no_runs_is_its_opening_alone() {
         (b"parse var s a b c\n", normal(), "Engine"),
         (b"parse var s.i a ' ' b\n", normal(), "Engine"),
         (b"parse var s a (trace('I')) b\n", normal(), "Var"),
-        (b"parse arg a ' ' b, c, d\n", normal(), "Arg strings=3"),
+        (b"parse arg a ' ' b, c, d\n", normal(), "Arg"),
     ] {
         let rendered = render(&compile_for_test_under(source, trace).expect("the chunk fits"));
         assert!(

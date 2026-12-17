@@ -18,11 +18,10 @@ fn stdout_of(text: &str) -> String {
     String::from_utf8(outcome.stdout).expect("the test programs print text")
 }
 
-/// **A source that is not its own string value is the template engine's**,
-/// asked for its string value once. The walk hands the clause back before it
-/// has sent anything, and the driver goes on past the steps it skipped.
+/// **A source that is not its own string value is asked for it once**, by
+/// the walk's opening, which then walks the answer.
 #[test]
-fn an_object_source_is_parsed_by_the_engine_and_asked_once() {
+fn an_object_source_is_asked_for_its_string_value_once() {
     let printed = stdout_of(
         ".local~sent = 0\n\
          parse value .thing~new with p q\n\
@@ -35,12 +34,28 @@ fn an_object_source_is_parsed_by_the_engine_and_asked_once() {
     assert_eq!(printed, "p|q|1\n");
 }
 
-/// A number held as an object renders before it parses, which the walk
-/// leaves to the engine as well.
+/// A number held as an object renders before it parses.
 #[test]
-fn a_number_object_source_is_parsed_by_the_engine() {
+fn a_number_object_source_renders_before_it_parses() {
     let printed = stdout_of("x = 2**70\nparse var x p +3 q\nsay p'|'q\n");
     assert_eq!(printed, "1.1|8059162E+21\n");
+}
+
+/// **A whole-string piece of a rendered number is the number**, past a run
+/// as at the opening.
+#[test]
+fn a_whole_rendered_number_piece_is_the_number_past_a_run() {
+    let printed = stdout_of(
+        "x = 2**70\n\
+         t = .identityTable~new\n\
+         t[x] = 'same'\n\
+         parse value x with a =(one()) b\n\
+         parse value x with c\n\
+         say t[a] t[b] t[c]\n\
+         exit\n\
+         one: return 1\n",
+    );
+    assert_eq!(printed, "same same same\n");
 }
 
 /// `PARSE ARG` reads the next argument at each comma, and an absent one is
@@ -58,23 +73,24 @@ fn each_comma_of_parse_arg_steps_to_the_next_argument() {
     assert_eq!(printed, "a|b|c d||e||\n");
 }
 
-/// An argument past a comma that is not its own string value sends the
-/// clause to the engine as the first does, since it is judged before the
-/// first is taken.
+/// An argument past a comma that is not its own string value is asked for
+/// it at its comma, after the targets before it are assigned.
 #[test]
-fn a_later_object_argument_is_parsed_by_the_engine() {
+fn a_later_object_argument_is_asked_at_its_comma() {
     let printed = stdout_of(
-        "call show 'a b', .thing~new\n\
+        ".local~p = 'unset'\n\
+         call show 'a b', .thing~new\n\
          exit\n\
          show:\n\
-         parse arg p, q\n\
-         say p'|'q'|'\n\
+         parse arg .local~p, q\n\
+         say .local~p'|'q'|'.local~seen'|'\n\
          return\n\
          ::class thing\n\
          ::method string\n\
+         .local~seen = .local~p\n\
          return 'from string'\n",
     );
-    assert_eq!(printed, "a b|from string|\n");
+    assert_eq!(printed, "a b|from string|a b|\n");
 }
 
 /// **An operand is evaluated after the targets before it are assigned**,
@@ -97,11 +113,10 @@ fn a_computed_operand_reads_a_target_the_template_assigned_before_it() {
 }
 
 /// **An unset source's `NOVALUE` hook is sent once** when the walk reads the
-/// variable and then hands the clause to the engine: the hook's answer, a
-/// number object, is not its own string value, and the engine takes the
-/// value the walk read rather than reading the variable again.
+/// variable, and its answer, a number object, is rendered rather than the
+/// variable read again.
 #[test]
-fn a_var_source_handed_to_the_engine_sends_the_novalue_hook_once() {
+fn a_var_source_sends_the_novalue_hook_once() {
     let printed = stdout_of(
         ".local~sent = 0\n\
          .local~novalue = .hook~new\n\
@@ -160,33 +175,4 @@ fn a_var_source_its_own_target_overwrites_stays_rooted() {
         "{}",
         String::from_utf8_lossy(&outcome.stdout)
     );
-}
-
-/// **The argument check judges a number as the walk takes it**, without
-/// rendering it: around each length a tagged integer's rendering can have,
-/// and on both sides of zero, `plain_parse_value` agrees with
-/// `plain_parse_source`.
-#[test]
-fn the_argument_check_agrees_with_the_walks_own_source() {
-    let interp = crate::Interp::new();
-    let mut numbers = vec![
-        0i64,
-        correxxt_core::SMALL_INT_MAX,
-        correxxt_core::SMALL_INT_MIN,
-    ];
-    let mut power = 1i64;
-    for _ in 0..18 {
-        for number in [power - 1, power, power + 1] {
-            numbers.extend([number, -number]);
-        }
-        power *= 10;
-    }
-    for number in numbers {
-        let value = correxxt_core::ObjRef::small_int(number).expect("in range");
-        assert_eq!(
-            interp.plain_parse_value(value),
-            interp.plain_parse_source(value).is_some(),
-            "{number}"
-        );
-    }
 }

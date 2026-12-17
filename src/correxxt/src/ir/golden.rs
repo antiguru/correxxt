@@ -58,11 +58,9 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                 base,
                 to,
                 opening,
-                strings,
             } => {
                 out.push_str(&format!(
-                    "{index}: ParseBegin index={at} src={} base={} to={to} opening={opening:?} \
-                     strings={strings}\n",
+                    "{index}: ParseBegin index={at} src={} base={} to={to} opening={opening:?}\n",
                     render_arg(*src),
                     render_arg(*base)
                 ));

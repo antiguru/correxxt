@@ -12,7 +12,6 @@
 
 use super::*;
 use crate::ir::{ClauseRegions, ParseOpening};
-use correxxt_cast::CastFrom;
 use correxxt_core::RegFrame;
 use correxxt_parse::Instruction;
 use correxxt_parse::InstructionKind;
@@ -61,19 +60,13 @@ fn parse_of(clause: &Instruction) -> Result<&Parse, Failure> {
     }
 }
 
-/// What the opening found: the walk's parse string, in place, with the
-/// number a whole-string piece assigns, or the clause for the template
-/// engine with the source value already in hand.
-enum Opened {
-    Walk(ObjRef, SourceText, Option<ObjRef>),
-    Engine(Option<ObjRef>),
-}
-
 /// One walk in hand: the parse string, the cursor over it, and for `PARSE
 /// ARG` the argument the next template reads. Under a fold that changes the
 /// string, `source` is the folded copy in a pool buffer, and `value` is the
 /// unfolded string. Such a walk is never filed: a folding clause has no runs,
-/// and its opening walks it whole.
+/// and its opening walks it whole. A parse string rendered from a number or
+/// an object is in a pool buffer too, with `value` the value rendered, which
+/// is what is filed: each op renders it again, which sends nothing.
 struct Walk {
     value: ObjRef,
     source: SourceText,
@@ -85,8 +78,7 @@ impl Interp {
     /// `value` as a parse string read in place, and the number a whole-string
     /// piece assigns: what [`Interp::source_text`] answers for a string that
     /// is its own string value and needs no rendering, or `None` for any
-    /// other value. Asking sends nothing and changes nothing, so a `None` can
-    /// still hand the clause to [`Interp::exec_parse`].
+    /// other value, which [`Interp::converted_parse_source`] renders.
     fn plain_parse_source(&self, value: ObjRef) -> Option<(SourceText, Option<ObjRef>)> {
         match value.decode() {
             Decoded::Text(inline) => Some((SourceText::Inline(inline), None)),
@@ -102,23 +94,6 @@ impl Interp {
                 )
             }),
             _ => None,
-        }
-    }
-
-    /// Whether [`Interp::plain_parse_source`] takes `value`, judged without
-    /// rendering a number.
-    fn plain_parse_value(&self, value: ObjRef) -> bool {
-        match value.decode() {
-            Decoded::Text(_) => true,
-            Decoded::SmallInt(number) => {
-                let digits = number
-                    .unsigned_abs()
-                    .checked_ilog10()
-                    .map_or(1, |at| at + 1);
-                usize::cast_from(digits) + usize::from(number < 0) <= correxxt_core::INLINE_TEXT
-            }
-            Decoded::Heap { .. } => self.heap.body_text(value).is_some(),
-            _ => false,
         }
     }
 
@@ -184,12 +159,48 @@ impl Interp {
         Some((SourceText::Owned(buffer), None))
     }
 
-    /// A walk over `value`, which [`Interp::plain_parse_source`] took, from
-    /// its origin, under `parse`'s fold.
+    /// `value`, a string value already asked for, as a parse string under
+    /// `parse`'s fold, and the number a whole-string piece assigns: read in
+    /// place where [`Interp::folded_parse_source`] takes it, and otherwise
+    /// rendered into a pool buffer as [`Interp::source_text`] renders it, a
+    /// number to its digits and an object to the text a clear
+    /// required-string latch vouches for. Nothing here sends a message.
+    fn converted_parse_source(
+        &mut self,
+        parse: &Parse,
+        value: ObjRef,
+    ) -> (SourceText, Option<ObjRef>) {
+        if let Some(found) = self.folded_parse_source(parse, value) {
+            return found;
+        }
+        self.rendered_parse_source(parse, value)
+    }
+
+    /// [`Interp::converted_parse_source`] for a value it does not read in
+    /// place, out of line since a parse string is nearly always a string.
+    #[cold]
+    #[inline(never)]
+    fn rendered_parse_source(
+        &mut self,
+        parse: &Parse,
+        value: ObjRef,
+    ) -> (SourceText, Option<ObjRef>) {
+        let fold = (parse.upper || parse.lower).then_some(parse);
+        let (mut source, origin) = self.rendered_source(value, fold);
+        if let SourceText::Owned(buffer) = &mut source {
+            if parse.upper {
+                buffer.make_ascii_uppercase();
+            } else if parse.lower {
+                buffer.make_ascii_lowercase();
+            }
+        }
+        (source, origin)
+    }
+
+    /// A walk over `value`, a string value already asked for, from its
+    /// origin, under `parse`'s fold.
     fn walk_over(&mut self, parse: &Parse, value: ObjRef, next_argument: usize) -> Walk {
-        let (source, origin) = self
-            .folded_parse_source(parse, value)
-            .unwrap_or((SourceText::Owned(Vec::new()), None));
+        let (source, origin) = self.converted_parse_source(parse, value);
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
         Walk {
@@ -198,6 +209,43 @@ impl Interp {
             cursor,
             next_argument,
         }
+    }
+
+    /// A walk over `value`, a parse string as the clause has it, from its
+    /// origin: read in place where it is a string, and otherwise asked for
+    /// its string value first, as the template engine asks for it, which can
+    /// run a `makeString` method.
+    #[inline(always)]
+    fn walk_from(
+        &mut self,
+        parse: &Parse,
+        value: ObjRef,
+        next_argument: usize,
+    ) -> Result<Walk, Failure> {
+        let Some((source, origin)) = self.folded_parse_source(parse, value) else {
+            return self.walk_asked(parse, value, next_argument);
+        };
+        let mut cursor = Cursor::new(source.len());
+        cursor.origin = origin;
+        Ok(Walk {
+            value,
+            source,
+            cursor,
+            next_argument,
+        })
+    }
+
+    /// [`Interp::walk_from`] for a value that is not a string.
+    #[cold]
+    #[inline(never)]
+    fn walk_asked(
+        &mut self,
+        parse: &Parse,
+        value: ObjRef,
+        next_argument: usize,
+    ) -> Result<Walk, Failure> {
+        let converted = self.required_string_value(value)?;
+        Ok(self.walk_over(parse, converted, next_argument))
     }
 
     /// The argument `PARSE ARG` reads for template `at`, as a parse string:
@@ -254,7 +302,10 @@ impl Interp {
         for entry in parse.template.get(from..to).unwrap_or(&[]) {
             let Some(trigger) = entry else {
                 // The next argument for `PARSE ARG`, and the null string for
-                // every other source, parsed from its first character.
+                // every other source, parsed from its first character. An
+                // argument that is not a string is asked for its string value
+                // here, at its comma, after the targets before it are
+                // assigned, as the template engine asks for it.
                 let next = match parse.source {
                     ParseSource::Arg => {
                         walk.next_argument += 1;
@@ -262,8 +313,8 @@ impl Interp {
                     }
                     _ => ObjRef::inline_text(b"").unwrap_or(ObjRef::NIL),
                 };
-                let spent =
-                    std::mem::replace(walk, self.walk_over(parse, next, walk.next_argument));
+                let next = self.walk_from(parse, next, walk.next_argument)?;
+                let spent = std::mem::replace(walk, next);
                 self.give_source(spent.source);
                 continue;
             };
@@ -302,11 +353,11 @@ impl Interp {
     /// clause and walks its entries up to `to`, and answers whether the
     /// compiled walk took the clause. It does not where a `>K>`, `>>>` or
     /// `>=>` line will be traced, for a source read as a line or built by
-    /// the interpreter, for `PARSE VAR` into words, or where a
-    /// parse string is not a string that is its own string value -- a number
-    /// to render, an object to ask, a stem or a compound to read -- and
-    /// [`Interp::exec_parse`] then runs the clause whole, with nothing done
-    /// that it would do again.
+    /// the interpreter, or for `PARSE VAR` into words or of a stem or a
+    /// compound, and [`Interp::exec_parse`] then runs the clause whole, with
+    /// nothing done that it would do again. A parse string that is not a
+    /// string is asked for its string value here, as the template engine asks
+    /// for it, which can run a `makeString` method.
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
@@ -321,7 +372,6 @@ impl Interp {
         base: u16,
         to: u16,
         opening: ParseOpening,
-        strings: u8,
     ) -> Result<bool, Failure> {
         let registers = regions.registers;
         let parse = parse_of(clause)?;
@@ -334,22 +384,11 @@ impl Interp {
             }
             return Ok(true);
         }
-        let (first, source, origin) =
-            match self.walked_source(code, parse, evaluated, opening, strings)? {
-                Opened::Walk(first, source, origin) => (first, source, origin),
-                Opened::Engine(evaluated) => {
-                    self.exec_parse(code, regions, parse, evaluated)?;
-                    return Ok(false);
-                }
-            };
-        let mut cursor = Cursor::new(source.len());
-        cursor.origin = origin;
-        let mut walk = Walk {
-            value: first,
-            source,
-            cursor,
-            next_argument: 1,
+        let Some(first) = self.walked_source(code, parse, evaluated, opening)? else {
+            self.exec_parse(code, regions, parse, evaluated)?;
+            return Ok(false);
         };
+        let mut walk = self.walk_from(parse, first, 1)?;
         let to = usize::from(to);
         self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
@@ -359,34 +398,31 @@ impl Interp {
         Ok(true)
     }
 
-    /// The first parse string the compiled walk takes, read in place, and
-    /// the number a whole-string piece assigns; or, for a clause it hands to
-    /// the template engine, the source value already in hand, which the engine
-    /// takes rather than evaluating or reading it again. The engine has the
-    /// clause where the compiler handed it over, where a line will be traced,
-    /// and where the parse string is not its own string value.
+    /// The first parse string the compiled walk takes; or `None` for a clause
+    /// it hands to the template engine, with the source value, if any, already
+    /// in `evaluated`, which the engine takes rather than evaluating or reading
+    /// it again. The engine has the clause where the compiler handed it over
+    /// and where a line will be traced.
     fn walked_source(
         &mut self,
         code: &Code<'_>,
         parse: &Parse,
         evaluated: Option<ObjRef>,
         opening: ParseOpening,
-        strings: u8,
-    ) -> Result<Opened, Failure> {
+    ) -> Result<Option<ObjRef>, Failure> {
         if opening == ParseOpening::Engine {
-            return Ok(Opened::Engine(evaluated));
+            return Ok(None);
         }
         let traced = self.traced_mode();
         if traced.results || traced.intermediates {
-            return Ok(Opened::Engine(evaluated));
+            return Ok(None);
         }
-        let (first, hand_over) = match (opening, &parse.source) {
+        let first = match (opening, &parse.source) {
             // Held by the register the stream evaluated it into, for the
             // whole clause.
-            (ParseOpening::Value, _) => (
-                evaluated.unwrap_or_else(|| ObjRef::inline_text(b"").unwrap_or(ObjRef::NIL)),
-                evaluated,
-            ),
+            (ParseOpening::Value, _) => {
+                evaluated.unwrap_or_else(|| ObjRef::inline_text(b"").unwrap_or(ObjRef::NIL))
+            }
             // A simple name, which the compiler judged: its read is the
             // variable's value and `NOVALUE` for an unset one, whose
             // `.local~novalue` hook the read has then sent. Read once, here,
@@ -398,26 +434,13 @@ impl Interp {
                 let (value, novalue) = self.read(code, *id);
                 self.novalue_check(novalue, value)?;
                 self.roots.activity_mut().push_temp(value);
-                (value, Some(value))
+                value
             }
-            // Every argument a template of this clause will read, judged
-            // before the first is taken, since a later one that needs
-            // rendering could no longer hand the clause back. Held by the
-            // call's own argument list.
-            (ParseOpening::Arg, _) => {
-                if (0..usize::from(strings))
-                    .any(|at| !self.plain_parse_value(self.argument_parse_value(at)))
-                {
-                    return Ok(Opened::Engine(evaluated));
-                }
-                (self.argument_parse_value(0), evaluated)
-            }
-            _ => return Ok(Opened::Engine(evaluated)),
+            // Held by the call's own argument list.
+            (ParseOpening::Arg, _) => self.argument_parse_value(0),
+            _ => return Ok(None),
         };
-        Ok(match self.folded_parse_source(parse, first) {
-            Some((source, origin)) => Opened::Walk(first, source, origin),
-            None => Opened::Engine(hand_over),
-        })
+        Ok(Some(first))
     }
 
     /// [`crate::ir::Op::ParseRun`]: template entries `from..to` of the

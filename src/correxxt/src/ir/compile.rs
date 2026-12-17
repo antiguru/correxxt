@@ -1323,7 +1323,6 @@ fn compile_attempt(
                             base: Op::ARG_OMITTED,
                             to: 0,
                             opening: ParseOpening::Literal,
-                            strings: 0,
                         });
                         ops.extend(writes.iter().map(|&(slot, value)| Op::ParseStore {
                             slot,
@@ -1352,8 +1351,7 @@ fn compile_attempt(
                     // and the walk's, which the step functions hold while one
                     // runs: the template engine evaluates them wherever it has
                     // the clause, and the walk hands it the clause at run time
-                    // where its parse string is not plain text or a line will
-                    // be traced, whatever was compiled here.
+                    // where a line will be traced, whatever was compiled here.
                     for root in parse_region_roots(&body.exprs, parse) {
                         compile_value_region(
                             &mut value_ops,
@@ -2782,39 +2780,27 @@ fn push_condition<'a>(
 }
 
 /// How the opening of `parse` takes it, from what the template and the plan
-/// already say, and for `PARSE ARG` how many parse strings it reads. A
-/// `PARSE VAR` name with a dot in it is a stem or a compound, which the plan
-/// splits; `PARSE VAR name w1 ... rest` keeps the engine's own walk for that
-/// shape.
-fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> (ParseOpening, u8) {
+/// already say. A `PARSE VAR` name with a dot in it is a stem or a compound,
+/// which the plan splits; `PARSE VAR name w1 ... rest` keeps the engine's own
+/// walk for that shape.
+fn parse_opening(parse: &correxxt_parse::Parse, plan: &Plan) -> ParseOpening {
     use correxxt_parse::TriggerKind;
     match &parse.source {
-        ParseSource::Value(_) => (ParseOpening::Value, 0),
+        ParseSource::Value(_) => ParseOpening::Value,
         ParseSource::Var(id) => {
             let words = matches!(
                 parse.template.as_slice(),
                 [Some(trigger)] if trigger.kind == TriggerKind::End
             );
             if words || plan.compound(*id).is_some() {
-                (ParseOpening::Engine, 0)
+                ParseOpening::Engine
             } else {
-                (ParseOpening::Var, 0)
+                ParseOpening::Var
             }
         }
-        ParseSource::Arg => {
-            let strings = parse
-                .template
-                .iter()
-                .filter(|entry| entry.is_none())
-                .count()
-                + 1;
-            match u8::try_from(strings) {
-                Ok(strings) => (ParseOpening::Arg, strings),
-                Err(_) => (ParseOpening::Engine, 0),
-            }
-        }
+        ParseSource::Arg => ParseOpening::Arg,
         ParseSource::LineIn | ParseSource::Pull | ParseSource::Source | ParseSource::Version => {
-            (ParseOpening::Engine, 0)
+            ParseOpening::Engine
         }
     }
 }
@@ -2864,7 +2850,7 @@ fn push_template<'a>(
     parse: &'a correxxt_parse::Parse,
     index: u32,
     src: Option<u16>,
-    (opening, strings): (ParseOpening, u8),
+    opening: ParseOpening,
     untraced: bool,
 ) -> Result<(), Emit> {
     // A folding clause is walked whole by its opening: between two ops its
@@ -2920,7 +2906,6 @@ fn push_template<'a>(
         base,
         to: width(starts.first().copied().unwrap_or(end))?,
         opening,
-        strings,
     });
     for (run, &from) in starts.iter().enumerate() {
         let Some(operand) = evaluated(body, &parse.template[from]) else {
