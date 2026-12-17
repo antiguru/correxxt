@@ -354,7 +354,7 @@ out> halted 0 3 3
 # class library, and the output tells that boundary from the others: RC is
 # the forward's -4, from the ERROR it leaves pending, only where the halt ended
 # the forwarded wait.
-program halt=40
+program halt=39
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 f = systempfilename('/tmp/correxxt-halted-????????')
 address system 'sleep 0.3; touch' f
@@ -389,7 +389,7 @@ out> 1
 # after the handler has returned, with the command's RC. K is the boundary
 # that starts the issuing clause; a command issued directly in the same place
 # ends at once, as the two command cases above show.
-program halt=17
+program halt=16
 signal on halt name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 f = systempfilename('/tmp/correxxt-halted-????????')
