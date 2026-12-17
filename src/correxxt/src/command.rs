@@ -723,6 +723,11 @@ impl Blocked {
 /// as a signal's code is. DEVIATIONS entry 10.
 const INTERRUPTED: i32 = -4;
 
+/// How long a command's wait on the baton goes between looks for a posted
+/// halt ([`Interp::collect_on_baton`]): the halt ends the wait at most this
+/// much after it arrives.
+const HALT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+
 /// What kills a simulation-mode command child's process group, which the
 /// child leads, once the child itself has been handed to a thread.
 struct ChildEnd {
@@ -1073,31 +1078,61 @@ impl Interp {
         })
     }
 
-    /// [`collect`] on the baton. In the simulation mode no other activity
-    /// runs meanwhile, so a wait past [`Interp::sim_block_bound`]'s real time
-    /// is abandoned, its child's process group killed, and refused.
+    /// [`collect`] on the baton, made on a thread of its own while this one
+    /// waits for its answer.
+    ///
+    /// In the simulation mode no other activity runs meanwhile, so a wait
+    /// past [`Interp::sim_block_bound`]'s real time is abandoned, its child's
+    /// process group killed, and refused.
+    ///
+    /// Otherwise a halt ends the wait as it ends a parked command's
+    /// ([`Blocks::abandon`], `r[conc.halt.deviation.10]`): one owed a wait
+    /// when it begins ([`Interp::halt_owes_a_wait`]), or one posted while it
+    /// lasts, which this thread serves as the drive loop would. The command
+    /// answers [`INTERRUPTED`] and nothing it wrote, and its child runs on
+    /// unwaited for, as a parked command's does.
     fn collect_on_baton(
-        &self,
+        &mut self,
         running: std::process::Child,
         input: Option<Vec<u8>>,
         merged: Option<std::io::PipeReader>,
         ends: [bool; 2],
     ) -> Result<Waited, Failure> {
-        let Some(bound) = self.sim_block_bound() else {
-            return Ok(collect(running, input, merged, ends, None));
-        };
         let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        let collector = std::thread::spawn(move || {
             crate::signal::block();
             let waited = crate::signal::unblocked(|| collect(running, input, merged, ends, None));
             let _ = sender.send(waited);
         });
-        match receiver.recv_timeout(bound) {
-            Ok(waited) => Ok(waited),
-            Err(_) => {
-                end.kill();
-                Err(crate::Loud::sim_blocked_command().into())
+        if let Some(bound) = self.sim_block_bound() {
+            return match receiver.recv_timeout(bound) {
+                Ok(waited) => Ok(waited),
+                Err(_) => {
+                    end.kill();
+                    Err(crate::Loud::sim_blocked_command().into())
+                }
+            };
+        }
+        loop {
+            if self.halt_owes_a_wait() {
+                self.halt_ended_a_wait();
+                return Ok(Waited {
+                    rc: INTERRUPTED,
+                    out: Vec::new(),
+                    err: Vec::new(),
+                });
+            }
+            match receiver.recv_timeout(HALT_POLL) {
+                Ok(waited) => return Ok(waited),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => self.serve_signal_now(),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    // The collector ended without an answer: it panicked.
+                    match collector.join() {
+                        Err(panic) => std::panic::resume_unwind(panic),
+                        Ok(()) => unreachable!("the collector answers before it ends"),
+                    }
+                }
             }
         }
     }

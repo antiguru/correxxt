@@ -577,6 +577,35 @@ fn sigint_ends_a_command_wait() {
     );
 }
 
+/// A command that a handler written in Rexx forwards to the native SYSTEM
+/// handler (`r[class.nativecommandhandler.command]`) waits for its child on
+/// the baton; a signal during that wait ends it as it ends a command's issued
+/// directly (`r[conc.halt.deviation.10]`), and the program's trap is taken at
+/// once. The pause puts the signal inside the wait. The oracle takes the HALT
+/// at the clause that issued the command and correxxt in the native handler's
+/// method, where it is untrapped and becomes `4.1`, so the program traps both
+/// with one label; the bytes are the oracle's.
+#[test]
+fn sigint_ends_a_forwarded_command_wait() {
+    halts_after(
+        "forwarded",
+        "signal on halt name stopped\nsignal on syntax name stopped\n\
+         x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
+         say 'a'\naddress system 'sleep 5'\nsay 'b' rc\nexit\nstopped:\nsay 'stopped'\n\
+         ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
+         ::method command\n  expose below\n  use arg command, caller\n\
+         return below~command(command, caller)\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A listening socket with nothing to accept, for the `rxsock` witnesses
 /// below; `n.` is its address.
 const LISTENING: &str = "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
