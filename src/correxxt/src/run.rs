@@ -1030,9 +1030,8 @@ impl Interp {
                     self.exec_use_local(code, variables, first_instruction)?;
                     Ok(Flow::Next)
                 }
-                // A `USE ARG` runs from its ops (`Op::UseArg`), which hand the
-                // binder the chunk its targets' value regions are in, so
-                // nothing reaches this arm with one.
+                // A `USE ARG` runs from its ops (`Op::UseArg`), so nothing
+                // reaches this arm with one.
                 Use::Arg { .. } => Err(Loud::instruction(&instruction.kind).into()),
             },
 
@@ -1045,8 +1044,7 @@ impl Interp {
             InstructionKind::Throw(raise) => self.exec_raise(instruction, raise, true),
 
             // `PARSE`, `ARG` and `PULL` run from their ops (`Op::ParseBegin`),
-            // which hand the template engine the chunk their value regions are
-            // in, so nothing reaches this arm with one.
+            // so nothing reaches this arm with one.
             InstructionKind::Parse(_) | InstructionKind::Arg(_) | InstructionKind::Pull(_) => {
                 Err(Loud::instruction(&instruction.kind).into())
             }

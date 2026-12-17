@@ -1,5 +1,6 @@
 use super::*;
-use crate::ir::ClauseRegions;
+use correxxt_core::RegFrame;
+use correxxt_parse::ExprId;
 
 impl Interp {
     /// Everything one assignment does once its value has been evaluated:
@@ -155,67 +156,72 @@ impl Interp {
         }
     }
 
-    /// Writes `value` through the `PARSE` or `USE ARG` target `target`, and
-    /// traces the write. A message term's parts -- the receiver, the scope
-    /// and each argument, in that order -- are evaluated here, when the
-    /// target is assigned (`r[parse.templates.targets]`,
-    /// `r[instr.use.message]`), each from its value region in `regions`, and
-    /// each argument traced as a result; then its setter is sent.
+    /// [`crate::ir::Op::AssignTarget`]: writes the value in register `value`
+    /// through the message-term target at `node` of a `PARSE` or `USE ARG`,
+    /// and traces the write. The term's parts -- the receiver, the scope and
+    /// each argument, in that order -- are in the `count` registers from
+    /// `parts`, where the ops before this one evaluated them when the target
+    /// is assigned (`r[parse.templates.targets]`, `r[instr.use.message]`),
+    /// each argument traced as a result; an omitted argument's register is
+    /// not read.
     pub(crate) fn assign_target(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
-        target: ExprId,
-        value: ObjRef,
-        indent: usize,
+        registers: RegFrame<'_>,
+        node: ExprId,
+        value: u16,
+        parts: u16,
+        count: u16,
     ) -> Result<(), Failure> {
-        let target = code.body.expr(target);
+        let target = code.body.expr(node);
         let ExprView::Message {
-            target: receiver,
             name,
             super_class,
             args,
             ..
         } = target.kind()
         else {
-            return self.assign_expr_target(code, target, value, indent, None);
+            return Err(Loud::expression(target.kind()).into());
         };
-        // Rooted here across the regions and the setter, which run Rexx code
-        // and so can collect: a `USE ARG` default's register is the clause's,
-        // and a target's regions may reuse it.
-        self.roots.activity_mut().push_temp(value);
-        let receiver = self.run_region(code, regions, receiver.id())?;
-        self.roots.activity_mut().push_temp(receiver);
+        // The op's own `count` bounds every read: the registers past it are
+        // not the ones the chunk's validation checked.
+        let part = |at: usize| match u16::try_from(at) {
+            Ok(at) if at < count => Ok(registers.get(parts + at)),
+            _ => Err(Failure::from(Loud::expression(target.kind()))),
+        };
+        let receiver = part(0)?;
         let scope = match super_class {
-            Some(super_class) => {
-                let scope = self.run_region(code, regions, super_class.id())?;
-                self.roots.activity_mut().push_temp(scope);
-                Some(scope)
-            }
+            Some(_) => Some(part(1)?),
             None => None,
         };
-        let mut values = vec![Some(value)];
-        for arg in args.iter() {
-            let evaluated = match arg {
-                Some(expr) => {
-                    let evaluated = self.run_region(code, regions, expr.id())?;
-                    self.roots.activity_mut().push_temp(evaluated);
-                    Some(evaluated)
-                }
+        let first = 1 + usize::from(scope.is_some());
+        let mut values = vec![Some(registers.get(value))];
+        for (at, arg) in args.iter().enumerate() {
+            values.push(match arg {
+                Some(_) => Some(part(first + at)?),
                 None => None,
-            };
-            if let Some(shown) = evaluated
-                .map(|value| self.result_text(value))
-                .transpose()?
-                .flatten()
-            {
-                self.trace_result(indent, &shown);
-            } else if evaluated.is_none() {
-                self.trace_result(indent, b"");
-            }
-            values.push(evaluated);
+            });
         }
+        let indent = self.activity.clause_state.current_value_indent;
         self.assign_message_target(receiver, name, scope, &values, indent)
+    }
+
+    /// [`crate::ir::Op::TargetArgument`]: the `>>>` line a message-term
+    /// target's argument owes once its ops have evaluated it, for `value`,
+    /// or the empty line an omitted one owes.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn trace_target_argument(&mut self, value: Option<ObjRef>) -> Result<(), Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        match value {
+            Some(value) => {
+                if let Some(shown) = self.result_text(value)? {
+                    self.trace_result(indent, &shown);
+                }
+            }
+            None => self.trace_result(indent, b""),
+        }
+        Ok(())
     }
 
     /// Sends `name=` to `receiver`, scoped to `scope`, with `values`: the

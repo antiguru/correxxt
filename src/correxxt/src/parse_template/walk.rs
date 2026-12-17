@@ -2,22 +2,30 @@
 //! takes the first parse string and walks the entries up to the first whose
 //! operand the stream evaluates, and each [`Op::ParseRun`] walks one such
 //! entry, with its operand from a register, and the entries after it up to
-//! the next. Inside one op the walk is the template engine's own loop, with
-//! the cursor in locals; between two ops it lives in registers of the
-//! clause's own frame, so it is rooted, it is the frame's to move and to drop,
-//! and a nested activation that parses has a walk of its own.
+//! the next. A walk also stops at each message-term target it reaches, whose
+//! parts the stream evaluates and [`Op::AssignTarget`] assigns, and a run
+//! goes on from the target after it. Inside one op the walk is the template
+//! engine's own loop, with the cursor in locals; between two ops it lives in
+//! registers of the clause's own frame, so it is rooted, it is the frame's to
+//! move and to drop, and a nested activation that parses has a walk of its
+//! own.
 //!
 //! [`Op::ParseBegin`]: crate::ir::Op::ParseBegin
 //! [`Op::ParseRun`]: crate::ir::Op::ParseRun
+//! [`Op::AssignTarget`]: crate::ir::Op::AssignTarget
 
 use super::*;
-use crate::ir::{ClauseRegions, ParseOpening};
+use crate::ir::ParseOpening;
 use correxxt_core::RegFrame;
 use correxxt_parse::Instruction;
 use correxxt_parse::InstructionKind;
 
 /// How many registers one compiled walk keeps, from its base.
 pub(crate) const WALK_REGISTERS: u16 = 5;
+/// How many a walk keeps that can stop at a message-term target: the
+/// filed section, the place to resume and the piece held, past the
+/// [`WALK_REGISTERS`].
+pub(crate) const STOPPING_WALK_REGISTERS: u16 = 10;
 
 /// The parse string: a string that is its own string value.
 const SOURCE: u16 = 0;
@@ -25,13 +33,74 @@ const SOURCE: u16 = 0;
 /// string assigns, or `.nil`.
 const ORIGIN: u16 = 1;
 /// Where the last match began and one past where it ended, as small
-/// integers: all of [`Cursor`] an op hands the next. The section and the word
-/// position are not filed, because the entry a run starts at is a trigger,
-/// and every movement and search sets them afresh from these two.
+/// integers: all of [`Cursor`] a run that starts at a trigger needs, since
+/// every movement and search sets the section and the word position afresh
+/// from these two.
 const PATTERN_START: u16 = 2;
 const PATTERN_END: u16 = 3;
 /// `PARSE ARG`: the argument the next template reads.
 const NEXT_ARGUMENT: u16 = 4;
+/// Filed only where the walk stopped at a message-term target: the section
+/// its trigger's targets are carved from and how far the carving has got.
+const SECTION_START: u16 = 5;
+const SECTION_END: u16 = 6;
+const SUBCURRENT: u16 = 7;
+/// Filed with them: the target after the one stopped at, and the trace
+/// setting taken for the trigger's targets ([`Resume`]).
+const RESUME: u16 = 8;
+/// The piece the target stopped at is assigned.
+pub(crate) const HELD: u16 = 9;
+
+/// How a walk takes the first trigger of the entries it is given: its
+/// pattern as the template has it, with an operand the stream evaluated, or
+/// past the targets a stopped walk already assigned.
+#[derive(Clone, Copy)]
+enum Start {
+    Pattern,
+    Operand(ObjRef),
+    Resume(Resume),
+}
+
+/// Where a run picks up a walk that stopped at a message-term target: the
+/// target after it, in the trigger the walk was in, and the trace setting
+/// the walk took for that trigger's targets, which the rest of them keep
+/// (`Interp::assign_targets`).
+#[derive(Clone, Copy)]
+pub(super) struct Resume {
+    pub(super) target: usize,
+    pub(super) traced: TraceMode,
+}
+
+impl Resume {
+    /// The small integer [`RESUME`] holds: the target, and the two trace
+    /// flags below it.
+    fn filed(self) -> ObjRef {
+        position(
+            self.target << 2
+                | usize::from(self.traced.results) << 1
+                | usize::from(self.traced.intermediates),
+        )
+    }
+
+    /// The resume [`Resume::filed`] filed at `base`.
+    fn read(registers: RegFrame<'_>, base: u16) -> Resume {
+        let filed = at(registers, base, RESUME);
+        let mut traced = TraceMode::OFF;
+        traced.results = filed & 2 != 0;
+        traced.intermediates = filed & 1 != 0;
+        Resume {
+            target: filed >> 2,
+            traced,
+        }
+    }
+}
+
+/// Where a walk stopped at a message-term target: where it picks up again,
+/// and the target's piece.
+pub(super) struct Stop {
+    resume: Resume,
+    value: ObjRef,
+}
 
 /// A position or count as the small integer a register holds. A string is
 /// far shorter than the range a small integer covers.
@@ -257,14 +326,58 @@ impl Interp {
     }
 
     /// Files `walk` in the registers from `base`, for the op that goes on
-    /// with it.
-    fn file_walk(registers: RegFrame<'_>, base: u16, walk: &Walk) {
+    /// with it, and, where it `stopped` at a message-term target, the rest of
+    /// its cursor, where it picks up again and the target's piece.
+    #[inline]
+    fn file_walk(
+        registers: RegFrame<'_>,
+        base: u16,
+        walk: &Walk,
+        stopped: Option<Stop>,
+    ) -> Result<(), Failure> {
+        if let Some(stop) = stopped {
+            return Self::file_stop(registers, base, walk, stop);
+        }
+        Self::file_cursor(registers, base, walk);
+        Ok(())
+    }
+
+    /// The [`WALK_REGISTERS`] of [`Interp::file_walk`]: the parse string and
+    /// where in it the walk is.
+    #[inline]
+    fn file_cursor(registers: RegFrame<'_>, base: u16, walk: &Walk) {
         let cursor = &walk.cursor;
         registers.set(base + SOURCE, walk.value);
         registers.set(base + ORIGIN, cursor.origin.unwrap_or(ObjRef::NIL));
         registers.set(base + PATTERN_START, position(cursor.pattern_start));
         registers.set(base + PATTERN_END, position(cursor.pattern_end));
         registers.set(base + NEXT_ARGUMENT, position(walk.next_argument));
+    }
+
+    /// [`Interp::file_walk`] for a walk that stopped at a target: the
+    /// cursor, then where in the section it stopped and what it holds.
+    #[cold]
+    fn file_stop(
+        registers: RegFrame<'_>,
+        base: u16,
+        walk: &Walk,
+        stop: Stop,
+    ) -> Result<(), Failure> {
+        // The validator answers for the [`WALK_REGISTERS`] alone: it cannot
+        // see which templates stop, so a stop checks the rest here.
+        if base == crate::ir::Op::ARG_OMITTED
+            || u32::from(base) + u32::from(STOPPING_WALK_REGISTERS) > u32::from(registers.len())
+        {
+            return Err(Loud::parse_part_not_walked().into());
+        }
+        Self::file_cursor(registers, base, walk);
+        let cursor = &walk.cursor;
+        registers.set(base + SECTION_START, position(cursor.start));
+        registers.set(base + SECTION_END, position(cursor.end));
+        registers.set(base + SUBCURRENT, position(cursor.subcurrent));
+        registers.set(base + RESUME, stop.resume.filed());
+        registers.set(base + HELD, stop.value);
+        Ok(())
     }
 
     /// The walk [`Interp::file_walk`] filed from `base`, its parse string
@@ -280,23 +393,20 @@ impl Interp {
     }
 
     /// Template entries `from..to` of `parse` applied to `walk`, the first
-    /// with `operand` where the stream evaluated it: a trigger and then its
+    /// trigger as `start` says: with the operand the stream evaluated, or
+    /// from the target after the one the walk stopped at: a trigger and then its
     /// targets, or a comma, which steps to the next parse string
-    /// (`r[parse.multiple.comma]`).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the clause's regions and template, the entries to walk, and the walk in hand"
-    )]
+    /// (`r[parse.multiple.comma]`). Stops at the first message-term target
+    /// it reaches, and answers where.
     fn walk_entries(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         parse: &Parse,
         from: usize,
         to: usize,
-        mut operand: Option<ObjRef>,
+        mut start: Start,
         walk: &mut Walk,
-    ) -> Result<(), Failure> {
+    ) -> Result<Option<Stop>, Failure> {
         let indent = self.activity.clause_state.current_value_indent;
         for entry in parse.template.get(from..to).unwrap_or(&[]) {
             let Some(trigger) = entry else {
@@ -320,38 +430,52 @@ impl Interp {
                 }
                 continue;
             };
-            match operand.take() {
-                Some(value) => self.apply_trigger_value(
-                    trigger,
-                    value,
-                    &walk.source,
-                    &mut walk.cursor,
-                    indent,
-                )?,
-                None => {
-                    self.apply_trigger(
-                        code,
-                        regions,
-                        trigger,
-                        &walk.source,
-                        &mut walk.cursor,
-                        indent,
-                    )?;
+            let (first, traced) = match std::mem::replace(&mut start, Start::Pattern) {
+                Start::Resume(resume) => (resume.target, resume.traced),
+                start => {
+                    match start {
+                        Start::Operand(value) => self.apply_trigger_value(
+                            trigger,
+                            value,
+                            &walk.source,
+                            &mut walk.cursor,
+                            indent,
+                        )?,
+                        _ => {
+                            self.apply_trigger(
+                                code,
+                                trigger,
+                                &walk.source,
+                                &mut walk.cursor,
+                                indent,
+                            )?;
+                        }
+                    }
+                    // A refused line of the pattern stops the clause before
+                    // the targets to its left are assigned.
+                    self.raise_refused_trace()?;
+                    (0, self.traced_mode())
                 }
-            }
-            // A refused line of the pattern stops the clause before the
-            // targets to its left are assigned.
-            self.raise_refused_trace()?;
-            self.assign_targets(
+            };
+            if let Some((target, value)) = self.assign_targets(
                 code,
-                regions,
                 trigger,
                 &walk.source,
                 &mut walk.cursor,
                 indent,
-            )?;
+                first,
+                traced,
+            )? {
+                return Ok(Some(Stop {
+                    resume: Resume {
+                        target: target + 1,
+                        traced,
+                    },
+                    value,
+                }));
+            }
         }
-        Ok(())
+        Ok(None)
     }
 
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
@@ -367,25 +491,24 @@ impl Interp {
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
-        reason = "the op's own fields, beside the clause and the regions and frame they index"
+        reason = "the op's own fields, beside the clause and the frame they index"
     )]
     pub(crate) fn parse_begin(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
-        regions: &ClauseRegions<'_>,
+        registers: RegFrame<'_>,
         src: u16,
         base: u16,
         to: u16,
         opening: ParseOpening,
     ) -> Result<bool, Failure> {
-        let registers = regions.registers;
         let parse = parse_of(clause)?;
         let evaluated = (src != crate::ir::Op::ARG_OMITTED).then(|| registers.get(src));
         if opening == ParseOpening::Literal {
             let traced = self.traced_mode();
             if traced.results || traced.intermediates {
-                self.exec_parse(code, regions, parse, evaluated)?;
+                self.exec_parse(code, parse, evaluated)?;
                 return Ok(false);
             }
             return Ok(true);
@@ -394,7 +517,7 @@ impl Interp {
             Some(Opened::Value(first)) => self.walk_from(parse, first, 1)?,
             Some(Opened::Line(line)) => Self::line_walk(parse, line),
             None => {
-                self.exec_parse(code, regions, parse, evaluated)?;
+                self.exec_parse(code, parse, evaluated)?;
                 return Ok(false);
             }
         };
@@ -402,14 +525,14 @@ impl Interp {
             self.trace_walk_source(&walk)?;
         }
         let to = usize::from(to);
-        self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
-        if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
+        let stopped = self.walk_entries(code, parse, 0, to, Start::Pattern, &mut walk)?;
+        if stopped.is_some() || (to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED) {
             if walk.value == ObjRef::NIL
                 && let SourceText::Owned(line) = &walk.source
             {
                 walk.value = self.line_value(line);
             }
-            Self::file_walk(registers, base, &walk);
+            Self::file_walk(registers, base, &walk, stopped)?;
         }
         self.give_source(walk.source);
         Ok(true)
@@ -561,41 +684,65 @@ impl Interp {
 
     /// [`crate::ir::Op::ParseRun`]: template entries `from..to` of the
     /// clause applied to the walk filed from `base`, entry `from` with its
-    /// operand in register `operand`.
+    /// operand in register `operand`, or, where that is
+    /// [`crate::ir::Op::ARG_OMITTED`], from the target after the one the walk
+    /// stopped at in it.
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
-        reason = "the op's own fields, beside the clause and the regions and frame they index"
+        reason = "the op's own fields, beside the clause and the frame they index"
     )]
     pub(crate) fn parse_run(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
-        regions: &ClauseRegions<'_>,
+        registers: RegFrame<'_>,
         base: u16,
         from: u16,
         to: u16,
         operand: u16,
     ) -> Result<(), Failure> {
-        let registers = regions.registers;
         let parse = parse_of(clause)?;
         let mut walk = self.filed_walk(parse, registers, base);
-        let value = registers.get(operand);
+        let start = if operand == crate::ir::Op::ARG_OMITTED {
+            Start::Resume(self.resumed_walk(registers, base, &mut walk)?)
+        } else {
+            Start::Operand(registers.get(operand))
+        };
         let to = usize::from(to);
-        self.walk_entries(
-            code,
-            regions,
-            parse,
-            usize::from(from),
-            to,
-            Some(value),
-            &mut walk,
-        )?;
-        if to < parse.template.len() {
-            Self::file_walk(registers, base, &walk);
+        let stopped = self.walk_entries(code, parse, usize::from(from), to, start, &mut walk)?;
+        if stopped.is_some() || to < parse.template.len() {
+            Self::file_walk(registers, base, &walk, stopped)?;
         }
         self.give_source(walk.source);
         Ok(())
+    }
+
+    /// The rest of a walk [`Interp::file_walk`] filed from `base` where it
+    /// stopped at a message-term target, which the stream has since
+    /// assigned: the section and the word position, and the `>>>` line the
+    /// target's piece owes under `TRACE R`, after its setter's lines, as the
+    /// template engine traces a target, which stops the clause where the
+    /// destination refuses it.
+    #[cold]
+    #[inline(never)]
+    fn resumed_walk(
+        &mut self,
+        registers: RegFrame<'_>,
+        base: u16,
+        walk: &mut Walk,
+    ) -> Result<Resume, Failure> {
+        walk.cursor.start = at(registers, base, SECTION_START);
+        walk.cursor.end = at(registers, base, SECTION_END);
+        walk.cursor.subcurrent = at(registers, base, SUBCURRENT);
+        let resume = Resume::read(registers, base);
+        if resume.traced.results && !resume.traced.intermediates {
+            let indent = self.activity.clause_state.current_value_indent;
+            let piece = self.to_text(registers.get(base + HELD)).to_vec();
+            self.trace_result(indent, &piece);
+            self.raise_refused_trace()?;
+        }
+        Ok(resume)
     }
 }
 

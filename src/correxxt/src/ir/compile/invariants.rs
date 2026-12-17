@@ -313,6 +313,8 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::Jump { .. }
                 | Op::PushArg { .. }
                 | Op::TraceArgument { .. }
+                | Op::TargetArgument { .. }
+                | Op::AssignTarget { .. }
                 | Op::CallArgs { .. }
                 | Op::UseArg(..)
                 | Op::ParseStore { .. }
