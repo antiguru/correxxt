@@ -148,3 +148,18 @@ fn the_question_is_the_name_and_type() {
     let root = super::question(7, &[], 2, false);
     assert_eq!(&root[12..], b"\x00\x00\x02\x00\x01");
 }
+
+/// **A name whose pointer leads back to its own start is unreadable**: its
+/// labels repeat until the name is longer than 255 bytes
+/// (`r[oosockets.dns.lookup.asking]`).
+#[test]
+fn a_pointer_loop_is_unreadable() {
+    let labels = vec![b"example".to_vec(), b"test".to_vec()];
+    let message = hex("1234 8180 0001 0001 0000 0000
+         07 6578616D706C65 04 74657374 00 0001 0001
+         03 616263 C01E 0001 0001 0000003C 0004 C0000201");
+    assert_eq!(
+        read_reply(&message, 0x1234, &labels, 1, true),
+        Reply::Unreadable
+    );
+}

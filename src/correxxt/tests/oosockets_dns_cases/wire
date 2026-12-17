@@ -279,21 +279,14 @@ reply kind=1
 ----
 unreadable
 
-# hostile messages: a header cut short is no answer to the question; a name
-# whose pointer leads back to itself, a pointer forward (to a root name the
-# reading would otherwise take), a name of 257 bytes and data running past the
-# message cannot be read
+# hostile messages: a header cut short is no answer to the question; a pointer
+# forward (to a root name the reading would otherwise take), a name of 257
+# bytes and data running past the message cannot be read (a pointer loop is
+# a_pointer_loop_is_unreadable, apart, as without the bound it never ends)
 reply kind=1
 1234 8180 0001
 ----
 not ours
-
-reply kind=1
-1234 8180 0001 0001 0000 0000
-07 6578616D706C65 04 74657374 00 0001 0001
-03 616263 C01E 0001 0001 0000003C 0004 C0000201
-----
-unreadable
 
 reply kind=1
 1234 8180 0001 0001 0000 0000
@@ -315,3 +308,19 @@ reply kind=1
 C00C 0001 0001 0000003C 0004 C000
 ----
 unreadable
+
+# an A record with a byte past its address, and an answer to the question of
+# class CH, are not taken
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0005 C0000201FF
+----
+unreadable
+
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0003
+C00C 0001 0001 0000003C 0004 C0000201
+----
+not ours
