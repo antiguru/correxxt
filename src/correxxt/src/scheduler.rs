@@ -4344,19 +4344,33 @@ impl Interp {
     /// called another is taken in that call (`r[conc.halt.signal]`), and ends
     /// no wait of the one it called.
     fn wake_for_pending_halt(&mut self) {
-        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
-            return;
-        };
-        let owed =
-            |pending: &PendingTrap| pending.request && pending.wakes && pending.activation == here;
-        if !self.activity.pending_traps.iter().any(owed) {
+        if !self.halt_owes_a_wait() {
             return;
         }
         let running = self.activities.running;
         if self.wake_for_halt(running) {
-            for pending in self.activity.pending_traps.iter_mut() {
-                pending.wakes = false;
-            }
+            self.halt_ended_a_wait();
+        }
+    }
+
+    /// Whether a halt request queued for the running call has yet to end a
+    /// wait, which the next wait a halt ends that the call begins does
+    /// ([`Interp::wake_for_pending_halt`]).
+    pub(crate) fn halt_owes_a_wait(&self) -> bool {
+        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
+            return false;
+        };
+        self.activity
+            .pending_traps
+            .iter()
+            .any(|pending| pending.request && pending.wakes && pending.activation == here)
+    }
+
+    /// Records that the running activity's halt requests have ended their
+    /// one wait.
+    pub(crate) fn halt_ended_a_wait(&mut self) {
+        for pending in self.activity.pending_traps.iter_mut() {
+            pending.wakes = false;
         }
     }
 

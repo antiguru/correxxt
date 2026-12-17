@@ -108,6 +108,47 @@ h: say 'halted' (time('e') > 2) (time('e') < 4) sigl
 rc> 0
 out> halted 1 1 3
 
+# a command, whose wait the halt abandons as one made during it does: its RC
+# is -4 (r[conc.halt.deviation.10])
+program halt=3
+signal on halt name h
+call time 'r'
+'sleep 3'
+say 'not halted' (time('e') < 2) rc
+exit
+h: say 'halted' (time('e') < 2) sigl rc
+----
+rc> 0
+out> halted 1 3 -4
+
+# The command's child ends with its wait, so nothing it would do later is
+# done at a time the simulation did not choose.
+program halt=3
+signal on halt name h
+f = systempfilename('/tmp/correxxt-halted-????????')
+'sleep 0.3; touch' f
+exit
+h: r = rc
+'sleep 1'
+say 'halted' r (stream(f, 'c', 'query exists') == '')
+call sysfiledelete f
+----
+rc> 0
+out> halted -4 1
+
+# The sleep in a command's expression is the first wait, and takes the halt:
+# the command runs to its end.
+program halt=3
+signal on halt name h
+call time 'r'
+'exit' 3 + 0 * syssleep(3)
+say 'not halted'
+exit
+h: say 'halted' (time('e') > 2) sigl rc
+----
+rc> 0
+out> halted 0 3 3
+
 # A halt for the clause that calls a routine is taken when the routine
 # returns (r[conc.halt.signal]): it does not end the routine's sleep.
 program halt=3
