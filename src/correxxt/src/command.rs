@@ -1796,7 +1796,7 @@ impl Interp {
     /// (`r[instr.catch.precedence]`).
     /// `keep` are values the caller holds while a clause's `==` runs
     /// (`r[instr.catch.code.object]`).
-    fn caught_by_catch(
+    pub(crate) fn caught_by_catch(
         &mut self,
         condition: &[u8],
         code: crate::ir::drive::RaisedCode<'_>,
