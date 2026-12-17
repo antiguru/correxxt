@@ -96,7 +96,13 @@ it, so a second request by that activity waits for its whole `timeout`.
 a number of milliseconds from `-2147483648` to `2147483647`, where `0` or no
 `timeout` sets no limit, a value above `0` is a limit that the call does not
 answer `121` before, and a value below `0` answers `0` at once without a wait
-and without taking the lock. Any other value raises `SYNTAX 88.907`.
+and without taking the lock. Any other value raises `SYNTAX 88.907`. A wait
+that a HALT ends ([the rule for the waits a HALT
+ends](r:conc.halt.deviation.10)) ends at once without taking the lock, which
+stays with whoever held it: with no limit it answers `0`, as ooRexx's does when
+a signal ends it, and with a limit it answers `121`, as a wait whose time ran
+out does. The clause that made the call finishes with that answer before the
+HALT is taken.
 
 ```rexx
 numeric digits 20

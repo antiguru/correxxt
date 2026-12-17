@@ -1152,9 +1152,12 @@ sent at most once: 1
 r[conc.halt.deviation.10]
 A HALT that a signal asks for ends the wait of an activity that waits for a
 `GUARD ... WHEN` condition, for the post of an `EventSemaphore`, for a
-`MutexSemaphore`, or in `SysSleep`. The clause that waited finishes, with
-`wait` and `acquire` answering 0 and `SysSleep` answering `4`
-([the rule](r:util.syssleep.answer)), and the activity takes the HALT at once
+`MutexSemaphore`, in `SysWaitEventSem` or `SysRequestMutexSem`, or in
+`SysSleep`. The clause that waited finishes, with `wait` and `acquire`
+answering 0, `SysWaitEventSem` and `SysRequestMutexSem` answering `0` with no
+limit and `121` with one ([the event rule](r:util.syseventsem.wait), [the
+mutex rule](r:util.sysmutexsem.request)), and `SysSleep` answering `4` ([the
+rule](r:util.syssleep.answer)), and the activity takes the HALT at once
 ([Deviation 10](../deviations.md#10-signals-halt-and-wake)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
@@ -1163,9 +1166,10 @@ the program with `4.1` even when SIGHUP is ignored, as under `nohup`; ooRexx
 installs no handler then and the signal ends it, and no example tests that. A
 wait for the result or the end of a message, or for the lock of an object, is
 not ended. A `halt` of a message ends no wait
-([the rule](r:conc.halt.pending)). ooRexx ends two of these waits for a signal,
-and only on the activity that the `rexx` command began the program on: there
-the wait in `SysSleep` and the wait for a command end at once. It ends no wait
+([the rule](r:conc.halt.pending)). ooRexx ends some of these waits for a
+signal, and only on the activity that the `rexx` command began the program on:
+there the wait in `SysSleep`, the wait with no limit in `SysWaitEventSem` or
+`SysRequestMutexSem`, and the wait for a command end at once. It ends no wait
 of an activity that a message started, no wait of that activity for a
 `GUARD ... WHEN` condition, a post or a `MutexSemaphore`, and no wait that
 begins after the signal came. Such an activity goes on waiting until its
