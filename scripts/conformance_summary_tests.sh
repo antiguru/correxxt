@@ -11,7 +11,7 @@ esac
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 repo="$scratch/inventory checkout"
-mkdir -p "$repo/scripts" "$repo/corpus"
+mkdir -p "$repo/scripts" "$repo/corpus" "$repo/src/correxxt/tests/concurrency_tests"
 mkdir -m 700 "$scratch/api"
 
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
@@ -27,17 +27,30 @@ cat > suite-licences.txt <<'TSV'
 # ootest revision 13624
 base/bif/LENGTH	TEST_A	Unspecified	Wording is unspecified
 base/class/Stream	TEST_B	Deviation 1	Stream differs
+base/keyword/GUARD	TEST_G	Deviation 1	Guard differs
+base/keyword/GUARD	TEST_H	Deviation 1	Guard differs
 TSV
 cat > suite-not-run.txt <<'TSV'
 # ootest revision 13624
 base/rexxutil/platform/windows/SysIni	TEST_C	NotRun	restrictOS line 12
 extensions/platform/windows/ole/OLEObject	TEST_D	NotRun	platform windows
+utilities/rexx/rexx	TEST_U	NotRun	no terminal
+samples/windows/sample	TEST_S	NotRun	platform windows
+extensions/json/JSON	TEST_J	NotRun	platform windows
+base/expressions/ARITH	TEST_X	NotRun	platform windows
+base/source.file/SOURCE	TEST_Y	NotRun	platform windows
 extensions/sockets/TCPSocket	*	Excluded	not shipped (#1245)
 extensions/sockets/UDPSocket	*	Excluded	not shipped (#1245)
 TSV
+# The concurrency list names tests, not groups: GUARD's TEST_G and Stream's TEST_F move to the
+# Concurrency area, and the other tests of those groups stay where their directory puts them.
+cat > "$repo/src/correxxt/tests/concurrency_tests/derived-list.txt" <<'LIST'
+base/class/Stream.testGroup TEST_F SysSleep
+base/keyword/GUARD.testGroup TEST_G GUARD,REPLY
+LIST
 cd "$repo"
 git init -q --object-format=sha1
-git add scripts corpus
+git add scripts corpus src
 pin=1111111111111111111111111111111111111111
 git update-index --add --cacheinfo "160000,$pin,third_party/ooRexx"
 git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm Inventory
@@ -48,13 +61,16 @@ printf '%s\n' 'uncommitted inventory edit' >> corpus/differential.txt
 cd "$scratch"
 cat > 'suite results.tsv' <<'TSV'
 # ootest revision 13624
-# groups base/class/Stream,API/oo/METHOD,extensions/sockets/TCPSocket
+# groups base/class/Stream,API/oo/METHOD,base/keyword/GUARD,extensions/sockets/TCPSocket
 group	test	row	oracle	crate
 base/class/Stream	TEST_A	-	passed	passed
 base/class/Stream	TEST_B	Deviation(1)	passed	not started
 base/class/Stream	TEST_C	-	passed	failed
 base/class/Stream	TEST_D	-	passed	blocked: timeout
 base/class/Stream	TEST_E	-	passed	started
+base/class/Stream	TEST_F	-	passed	passed
+base/keyword/GUARD	TEST_G	-	passed	failed
+base/keyword/GUARD	TEST_H	-	passed	passed
 API/oo/METHOD	TEST_A	-	passed	blocked at load: no summary
 extensions/sockets/TCPSocket	TEST_A	Excluded	passed	excluded: not shipped (#1245)
 extensions/sockets/TCPSocket	TEST_B	Excluded	failed	excluded: not shipped (#1245)
@@ -98,6 +114,13 @@ shows '- `deviations.tsv` lists 2 active (1 of them untestable) and 1 withdrawn 
 shows '| later-level | 1 | BEEP |'
 shows '| Built-in functions | 0 | 1 | 0 | 0 |'
 shows '| Streams | 1 | 0 | 0 | 0 |'
+shows '| Concurrency | 1 | 0 | 0 | 0 |'
+shows '| Keywords | 1 | 0 | 0 | 0 |'
+shows '| Utilities | 0 | 0 | 1 | 0 |'
+shows '| Samples | 0 | 0 | 1 | 0 |'
+shows '| Other extensions | 0 | 0 | 1 | 0 |'
+shows '| Expressions | 0 | 0 | 1 | 0 |'
+shows '| Runtime and source | 0 | 0 | 1 | 0 |'
 shows '| RexxUtil | 0 | 0 | 1 | 0 |'
 shows '| Platform extensions | 0 | 0 | 1 | 0 |'
 shows '| ooSockets | 0 | 0 | 0 | 2 |'
@@ -112,10 +135,13 @@ render --run-commit="$commit" --corpus-log 'corpus first.log' --suite-report 'su
 clean_stderr
 shows 'Strict differential reports cover 1 of 2 shards.'
 shows '| 2 | 1 | 1 |'
-shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD,extensions/sockets/TCPSocket). These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD,base/keyword/GUARD,extensions/sockets/TCPSocket). These are per-test outcomes as recorded by the suite gate.'
 shows '| Streams | correxxt | 4 | 1 | 1 | 1 | 1 | 0 | 1 | 0 |'
 shows '| Streams | ooRexx | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |'
 shows '| Native API | correxxt | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |'
+shows '| Concurrency | correxxt | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |'
+shows '| Concurrency | ooRexx | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |'
+shows '| Keywords | correxxt | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |'
 shows '| ooSockets | correxxt | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |'
 shows '| ooSockets | ooRexx | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |'
 
@@ -153,6 +179,11 @@ rejects 'incomplete shard report' --run-commit "$commit" --corpus-log invalid.lo
 { cat 'corpus first.log'; shard 1 1 1 | sed '3s/.*/output from another process/'; } > invalid.log
 rejects 'malformed shard report' --run-commit "$commit" --corpus-log invalid.log
 rejects 'cannot read' --run-commit "$commit" --suite-report missing.tsv
+
+printf 'base/keyword/GUARD.testGroup TEST_Z\n' >> "$repo/src/correxxt/tests/concurrency_tests/derived-list.txt"
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    commit -qm 'Invalid concurrency row' -- src/correxxt/tests/concurrency_tests/derived-list.txt
+rejects 'derived-list.txt has a malformed row'
 
 printf '4\tretired\t-\t-\n' >> "$repo/corpus/deviations.tsv"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
