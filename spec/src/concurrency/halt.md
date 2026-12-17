@@ -1153,7 +1153,8 @@ r[conc.halt.deviation.10]
 A HALT that a signal asks for ends the wait of an activity that waits for a
 `GUARD ... WHEN` condition, for the post of an `EventSemaphore`, for a
 `MutexSemaphore`, or in `SysSleep`. The clause that waited finishes, with
-`wait` and `acquire` answering 0, and the activity takes the HALT at once
+`wait` and `acquire` answering 0 and `SysSleep` answering `4`
+([the rule](r:util.syssleep.answer)), and the activity takes the HALT at once
 ([Deviation 10](../deviations.md#10-signals-halt-and-wake)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
