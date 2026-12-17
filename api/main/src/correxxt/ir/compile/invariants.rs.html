@@ -313,115 +313,117 @@
 <a href=#313 id=313 data-nosnippet>313</a>                | Op::Jump { .. }
 <a href=#314 id=314 data-nosnippet>314</a>                | Op::PushArg { .. }
 <a href=#315 id=315 data-nosnippet>315</a>                | Op::TraceArgument { .. }
-<a href=#316 id=316 data-nosnippet>316</a>                | Op::CallArgs { .. }
-<a href=#317 id=317 data-nosnippet>317</a>                | Op::UseArg(..)
-<a href=#318 id=318 data-nosnippet>318</a>                | Op::ParseStore { .. }
-<a href=#319 id=319 data-nosnippet>319</a>                | Op::Answer { .. }
-<a href=#320 id=320 data-nosnippet>320</a>                | Op::ListTest { .. }
-<a href=#321 id=321 data-nosnippet>321</a>                | Op::JumpUnless { .. } =&gt; <span class="prelude-val">None</span>,
-<a href=#322 id=322 data-nosnippet>322</a>            };
-<a href=#323 id=323 data-nosnippet>323</a>            <span class="macro">assert!</span>(
-<a href=#324 id=324 data-nosnippet>324</a>                named.is_none_or(|named| named == <span class="kw-2">*</span>index),
-<a href=#325 id=325 data-nosnippet>325</a>                <span class="string">"the op at {} names instruction {} inside the region of clause {index}, so the \
-<a href=#326 id=326 data-nosnippet>326</a>                 driver would hand it the wrong instruction"</span>,
-<a href=#327 id=327 data-nosnippet>327</a>                at + <span class="number">1 </span>+ inside,
-<a href=#328 id=328 data-nosnippet>328</a>                named.unwrap_or_default()
-<a href=#329 id=329 data-nosnippet>329</a>            );
-<a href=#330 id=330 data-nosnippet>330</a>        }
-<a href=#331 id=331 data-nosnippet>331</a>    }
-<a href=#332 id=332 data-nosnippet>332</a>}
-<a href=#333 id=333 data-nosnippet>333</a>
-<a href=#334 id=334 data-nosnippet>334</a><span class="doccomment">/// **A value region is entered only by `Interp::run_value`.** The regions
-<a href=#335 id=335 data-nosnippet>335</a>/// tile the ops past the body's end (`body_end`, where the driver's range
-<a href=#336 id=336 data-nosnippet>336</a>/// over the body stops), so no fall-through reaches one; no op of the body
-<a href=#337 id=337 data-nosnippet>337</a>/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`] and
-<a href=#338 id=338 data-nosnippet>338</a>/// [`Op::ListTest`] stand only in a region, a region ending in an `Answer`
-<a href=#339 id=339 data-nosnippet>339</a>/// or a last `ListTest` and holding nothing but an expression slot's ops
-<a href=#340 id=340 data-nosnippet>340</a>/// otherwise. Every node a region's op names lies in the slot rooted at the
-<a href=#341 id=341 data-nosnippet>341</a>/// region's root.
-<a href=#342 id=342 data-nosnippet>342</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>assert_value_regions_stand_apart(
-<a href=#343 id=343 data-nosnippet>343</a>    exprs: <span class="kw-2">&amp;</span>Exprs,
-<a href=#344 id=344 data-nosnippet>344</a>    ops: <span class="kw-2">&amp;</span>[Op],
-<a href=#345 id=345 data-nosnippet>345</a>    body_end: u32,
-<a href=#346 id=346 data-nosnippet>346</a>    regions: <span class="kw-2">&amp;</span>[ValueRegion],
-<a href=#347 id=347 data-nosnippet>347</a>) {
-<a href=#348 id=348 data-nosnippet>348</a>    <span class="kw">let </span>body_end = usize::cast_from(body_end);
-<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">for </span>(at, op) <span class="kw">in </span>ops[..body_end].iter().enumerate() {
-<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">let </span>past = <span class="kw">match </span><span class="kw-2">*</span>op {
-<a href=#351 id=351 data-nosnippet>351</a>            Op::Jump { target }
-<a href=#352 id=352 data-nosnippet>352</a>            | Op::JumpUnless { target, .. }
-<a href=#353 id=353 data-nosnippet>353</a>            | Op::ConditionJump { target, .. } =&gt; target,
-<a href=#354 id=354 data-nosnippet>354</a>            Op::Clause { end, .. } | Op::CallingClause { end, .. } | Op::LoopTest { end, .. } =&gt; {
-<a href=#355 id=355 data-nosnippet>355</a>                end
-<a href=#356 id=356 data-nosnippet>356</a>            }
-<a href=#357 id=357 data-nosnippet>357</a>            Op::Answer { .. } | Op::ListTest { .. } =&gt; {
-<a href=#358 id=358 data-nosnippet>358</a>                <span class="macro">panic!</span>(<span class="string">"the op at {at} ends a value region inside the body"</span>)
-<a href=#359 id=359 data-nosnippet>359</a>            }
-<a href=#360 id=360 data-nosnippet>360</a>            <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
-<a href=#361 id=361 data-nosnippet>361</a>        };
-<a href=#362 id=362 data-nosnippet>362</a>        <span class="macro">assert!</span>(
-<a href=#363 id=363 data-nosnippet>363</a>            usize::cast_from(past) &lt;= body_end,
-<a href=#364 id=364 data-nosnippet>364</a>            <span class="string">"the op at {at} leads past the body's end into its value regions"
-<a href=#365 id=365 data-nosnippet>365</a>        </span>);
-<a href=#366 id=366 data-nosnippet>366</a>    }
-<a href=#367 id=367 data-nosnippet>367</a>    <span class="kw">let </span><span class="kw-2">mut </span>ranges: Vec&lt;<span class="kw">_</span>&gt; = regions
-<a href=#368 id=368 data-nosnippet>368</a>        .iter()
-<a href=#369 id=369 data-nosnippet>369</a>        .map(|region| {
-<a href=#370 id=370 data-nosnippet>370</a>            (
-<a href=#371 id=371 data-nosnippet>371</a>                usize::cast_from(region.start),
-<a href=#372 id=372 data-nosnippet>372</a>                usize::cast_from(region.end),
-<a href=#373 id=373 data-nosnippet>373</a>                region.root,
-<a href=#374 id=374 data-nosnippet>374</a>            )
-<a href=#375 id=375 data-nosnippet>375</a>        })
-<a href=#376 id=376 data-nosnippet>376</a>        .collect();
-<a href=#377 id=377 data-nosnippet>377</a>    ranges.sort_unstable_by_key(|<span class="kw-2">&amp;</span>(start, ..)| start);
-<a href=#378 id=378 data-nosnippet>378</a>    <span class="kw">let </span><span class="kw-2">mut </span>next = body_end;
-<a href=#379 id=379 data-nosnippet>379</a>    <span class="kw">for </span>(start, end, root) <span class="kw">in </span>ranges {
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="macro">assert!</span>(
-<a href=#381 id=381 data-nosnippet>381</a>            start == next &amp;&amp; start &lt; end,
-<a href=#382 id=382 data-nosnippet>382</a>            <span class="string">"the value region at {start}..{end} does not follow the one before it"
-<a href=#383 id=383 data-nosnippet>383</a>        </span>);
-<a href=#384 id=384 data-nosnippet>384</a>        next = end;
-<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">let </span>slot = exprs.node(root).first().index()..=root.index();
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">let </span>region = <span class="kw-2">&amp;</span>ops[start..end];
-<a href=#387 id=387 data-nosnippet>387</a>        <span class="kw">for </span>(offset, op) <span class="kw">in </span>region.iter().enumerate() {
-<a href=#388 id=388 data-nosnippet>388</a>            <span class="kw">let </span>last = offset + <span class="number">1 </span>== region.len();
-<a href=#389 id=389 data-nosnippet>389</a>            <span class="kw">let </span>fits = <span class="kw">match </span><span class="kw-2">*</span>op {
-<a href=#390 id=390 data-nosnippet>390</a>                Op::Answer { .. } | Op::ListTest { last: <span class="bool-val">true</span>, .. } =&gt; last,
-<a href=#391 id=391 data-nosnippet>391</a>                Op::ListTest { last: <span class="bool-val">false</span>, .. } =&gt; !last,
-<a href=#392 id=392 data-nosnippet>392</a>                Op::CallArgs { node, .. }
-<a href=#393 id=393 data-nosnippet>393</a>                | Op::TraceFunction { node, .. }
-<a href=#394 id=394 data-nosnippet>394</a>                | Op::Reference { node, .. }
-<a href=#395 id=395 data-nosnippet>395</a>                | Op::ClassAt { node, .. } =&gt; !last &amp;&amp; slot.contains(<span class="kw-2">&amp;</span>node.index()),
-<a href=#396 id=396 data-nosnippet>396</a>                Op::Const { .. }
-<a href=#397 id=397 data-nosnippet>397</a>                | Op::LoadConstant { .. }
-<a href=#398 id=398 data-nosnippet>398</a>                | Op::TraceLiteral { .. }
-<a href=#399 id=399 data-nosnippet>399</a>                | Op::Load { .. }
-<a href=#400 id=400 data-nosnippet>400</a>                | Op::TraceRead { .. }
-<a href=#401 id=401 data-nosnippet>401</a>                | Op::Arith { .. }
-<a href=#402 id=402 data-nosnippet>402</a>                | Op::Binary { .. }
-<a href=#403 id=403 data-nosnippet>403</a>                | Op::TraceOperator { .. }
-<a href=#404 id=404 data-nosnippet>404</a>                | Op::Prefix { .. }
-<a href=#405 id=405 data-nosnippet>405</a>                | Op::TracePrefix { .. }
-<a href=#406 id=406 data-nosnippet>406</a>                | Op::PushArg { .. }
-<a href=#407 id=407 data-nosnippet>407</a>                | Op::TraceArgument { .. }
-<a href=#408 id=408 data-nosnippet>408</a>                | Op::Send { .. }
-<a href=#409 id=409 data-nosnippet>409</a>                | Op::SendWith { .. }
-<a href=#410 id=410 data-nosnippet>410</a>                | Op::SendScope { .. }
-<a href=#411 id=411 data-nosnippet>411</a>                | Op::List { .. } =&gt; !last,
-<a href=#412 id=412 data-nosnippet>412</a>                <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
-<a href=#413 id=413 data-nosnippet>413</a>            };
-<a href=#414 id=414 data-nosnippet>414</a>            <span class="macro">assert!</span>(
-<a href=#415 id=415 data-nosnippet>415</a>                fits,
-<a href=#416 id=416 data-nosnippet>416</a>                <span class="string">"the op at {} does not belong where it stands in the value region at {start}..{end}"</span>,
-<a href=#417 id=417 data-nosnippet>417</a>                start + offset
-<a href=#418 id=418 data-nosnippet>418</a>            );
-<a href=#419 id=419 data-nosnippet>419</a>        }
-<a href=#420 id=420 data-nosnippet>420</a>    }
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="macro">assert_eq!</span>(
-<a href=#422 id=422 data-nosnippet>422</a>        next,
-<a href=#423 id=423 data-nosnippet>423</a>        ops.len(),
-<a href=#424 id=424 data-nosnippet>424</a>        <span class="string">"ops past the body's end lie in no value region"
-<a href=#425 id=425 data-nosnippet>425</a>    </span>);
-<a href=#426 id=426 data-nosnippet>426</a>}
+<a href=#316 id=316 data-nosnippet>316</a>                | Op::TargetArgument { .. }
+<a href=#317 id=317 data-nosnippet>317</a>                | Op::AssignTarget { .. }
+<a href=#318 id=318 data-nosnippet>318</a>                | Op::CallArgs { .. }
+<a href=#319 id=319 data-nosnippet>319</a>                | Op::UseArg(..)
+<a href=#320 id=320 data-nosnippet>320</a>                | Op::ParseStore { .. }
+<a href=#321 id=321 data-nosnippet>321</a>                | Op::Answer { .. }
+<a href=#322 id=322 data-nosnippet>322</a>                | Op::ListTest { .. }
+<a href=#323 id=323 data-nosnippet>323</a>                | Op::JumpUnless { .. } =&gt; <span class="prelude-val">None</span>,
+<a href=#324 id=324 data-nosnippet>324</a>            };
+<a href=#325 id=325 data-nosnippet>325</a>            <span class="macro">assert!</span>(
+<a href=#326 id=326 data-nosnippet>326</a>                named.is_none_or(|named| named == <span class="kw-2">*</span>index),
+<a href=#327 id=327 data-nosnippet>327</a>                <span class="string">"the op at {} names instruction {} inside the region of clause {index}, so the \
+<a href=#328 id=328 data-nosnippet>328</a>                 driver would hand it the wrong instruction"</span>,
+<a href=#329 id=329 data-nosnippet>329</a>                at + <span class="number">1 </span>+ inside,
+<a href=#330 id=330 data-nosnippet>330</a>                named.unwrap_or_default()
+<a href=#331 id=331 data-nosnippet>331</a>            );
+<a href=#332 id=332 data-nosnippet>332</a>        }
+<a href=#333 id=333 data-nosnippet>333</a>    }
+<a href=#334 id=334 data-nosnippet>334</a>}
+<a href=#335 id=335 data-nosnippet>335</a>
+<a href=#336 id=336 data-nosnippet>336</a><span class="doccomment">/// **A value region is entered only by `Interp::run_value`.** The regions
+<a href=#337 id=337 data-nosnippet>337</a>/// tile the ops past the body's end (`body_end`, where the driver's range
+<a href=#338 id=338 data-nosnippet>338</a>/// over the body stops), so no fall-through reaches one; no op of the body
+<a href=#339 id=339 data-nosnippet>339</a>/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`] and
+<a href=#340 id=340 data-nosnippet>340</a>/// [`Op::ListTest`] stand only in a region, a region ending in an `Answer`
+<a href=#341 id=341 data-nosnippet>341</a>/// or a last `ListTest` and holding nothing but an expression slot's ops
+<a href=#342 id=342 data-nosnippet>342</a>/// otherwise. Every node a region's op names lies in the slot rooted at the
+<a href=#343 id=343 data-nosnippet>343</a>/// region's root.
+<a href=#344 id=344 data-nosnippet>344</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>assert_value_regions_stand_apart(
+<a href=#345 id=345 data-nosnippet>345</a>    exprs: <span class="kw-2">&amp;</span>Exprs,
+<a href=#346 id=346 data-nosnippet>346</a>    ops: <span class="kw-2">&amp;</span>[Op],
+<a href=#347 id=347 data-nosnippet>347</a>    body_end: u32,
+<a href=#348 id=348 data-nosnippet>348</a>    regions: <span class="kw-2">&amp;</span>[ValueRegion],
+<a href=#349 id=349 data-nosnippet>349</a>) {
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">let </span>body_end = usize::cast_from(body_end);
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="kw">for </span>(at, op) <span class="kw">in </span>ops[..body_end].iter().enumerate() {
+<a href=#352 id=352 data-nosnippet>352</a>        <span class="kw">let </span>past = <span class="kw">match </span><span class="kw-2">*</span>op {
+<a href=#353 id=353 data-nosnippet>353</a>            Op::Jump { target }
+<a href=#354 id=354 data-nosnippet>354</a>            | Op::JumpUnless { target, .. }
+<a href=#355 id=355 data-nosnippet>355</a>            | Op::ConditionJump { target, .. } =&gt; target,
+<a href=#356 id=356 data-nosnippet>356</a>            Op::Clause { end, .. } | Op::CallingClause { end, .. } | Op::LoopTest { end, .. } =&gt; {
+<a href=#357 id=357 data-nosnippet>357</a>                end
+<a href=#358 id=358 data-nosnippet>358</a>            }
+<a href=#359 id=359 data-nosnippet>359</a>            Op::Answer { .. } | Op::ListTest { .. } =&gt; {
+<a href=#360 id=360 data-nosnippet>360</a>                <span class="macro">panic!</span>(<span class="string">"the op at {at} ends a value region inside the body"</span>)
+<a href=#361 id=361 data-nosnippet>361</a>            }
+<a href=#362 id=362 data-nosnippet>362</a>            <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
+<a href=#363 id=363 data-nosnippet>363</a>        };
+<a href=#364 id=364 data-nosnippet>364</a>        <span class="macro">assert!</span>(
+<a href=#365 id=365 data-nosnippet>365</a>            usize::cast_from(past) &lt;= body_end,
+<a href=#366 id=366 data-nosnippet>366</a>            <span class="string">"the op at {at} leads past the body's end into its value regions"
+<a href=#367 id=367 data-nosnippet>367</a>        </span>);
+<a href=#368 id=368 data-nosnippet>368</a>    }
+<a href=#369 id=369 data-nosnippet>369</a>    <span class="kw">let </span><span class="kw-2">mut </span>ranges: Vec&lt;<span class="kw">_</span>&gt; = regions
+<a href=#370 id=370 data-nosnippet>370</a>        .iter()
+<a href=#371 id=371 data-nosnippet>371</a>        .map(|region| {
+<a href=#372 id=372 data-nosnippet>372</a>            (
+<a href=#373 id=373 data-nosnippet>373</a>                usize::cast_from(region.start),
+<a href=#374 id=374 data-nosnippet>374</a>                usize::cast_from(region.end),
+<a href=#375 id=375 data-nosnippet>375</a>                region.root,
+<a href=#376 id=376 data-nosnippet>376</a>            )
+<a href=#377 id=377 data-nosnippet>377</a>        })
+<a href=#378 id=378 data-nosnippet>378</a>        .collect();
+<a href=#379 id=379 data-nosnippet>379</a>    ranges.sort_unstable_by_key(|<span class="kw-2">&amp;</span>(start, ..)| start);
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="kw">let </span><span class="kw-2">mut </span>next = body_end;
+<a href=#381 id=381 data-nosnippet>381</a>    <span class="kw">for </span>(start, end, root) <span class="kw">in </span>ranges {
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="macro">assert!</span>(
+<a href=#383 id=383 data-nosnippet>383</a>            start == next &amp;&amp; start &lt; end,
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="string">"the value region at {start}..{end} does not follow the one before it"
+<a href=#385 id=385 data-nosnippet>385</a>        </span>);
+<a href=#386 id=386 data-nosnippet>386</a>        next = end;
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="kw">let </span>slot = exprs.node(root).first().index()..=root.index();
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">let </span>region = <span class="kw-2">&amp;</span>ops[start..end];
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="kw">for </span>(offset, op) <span class="kw">in </span>region.iter().enumerate() {
+<a href=#390 id=390 data-nosnippet>390</a>            <span class="kw">let </span>last = offset + <span class="number">1 </span>== region.len();
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">let </span>fits = <span class="kw">match </span><span class="kw-2">*</span>op {
+<a href=#392 id=392 data-nosnippet>392</a>                Op::Answer { .. } | Op::ListTest { last: <span class="bool-val">true</span>, .. } =&gt; last,
+<a href=#393 id=393 data-nosnippet>393</a>                Op::ListTest { last: <span class="bool-val">false</span>, .. } =&gt; !last,
+<a href=#394 id=394 data-nosnippet>394</a>                Op::CallArgs { node, .. }
+<a href=#395 id=395 data-nosnippet>395</a>                | Op::TraceFunction { node, .. }
+<a href=#396 id=396 data-nosnippet>396</a>                | Op::Reference { node, .. }
+<a href=#397 id=397 data-nosnippet>397</a>                | Op::ClassAt { node, .. } =&gt; !last &amp;&amp; slot.contains(<span class="kw-2">&amp;</span>node.index()),
+<a href=#398 id=398 data-nosnippet>398</a>                Op::Const { .. }
+<a href=#399 id=399 data-nosnippet>399</a>                | Op::LoadConstant { .. }
+<a href=#400 id=400 data-nosnippet>400</a>                | Op::TraceLiteral { .. }
+<a href=#401 id=401 data-nosnippet>401</a>                | Op::Load { .. }
+<a href=#402 id=402 data-nosnippet>402</a>                | Op::TraceRead { .. }
+<a href=#403 id=403 data-nosnippet>403</a>                | Op::Arith { .. }
+<a href=#404 id=404 data-nosnippet>404</a>                | Op::Binary { .. }
+<a href=#405 id=405 data-nosnippet>405</a>                | Op::TraceOperator { .. }
+<a href=#406 id=406 data-nosnippet>406</a>                | Op::Prefix { .. }
+<a href=#407 id=407 data-nosnippet>407</a>                | Op::TracePrefix { .. }
+<a href=#408 id=408 data-nosnippet>408</a>                | Op::PushArg { .. }
+<a href=#409 id=409 data-nosnippet>409</a>                | Op::TraceArgument { .. }
+<a href=#410 id=410 data-nosnippet>410</a>                | Op::Send { .. }
+<a href=#411 id=411 data-nosnippet>411</a>                | Op::SendWith { .. }
+<a href=#412 id=412 data-nosnippet>412</a>                | Op::SendScope { .. }
+<a href=#413 id=413 data-nosnippet>413</a>                | Op::List { .. } =&gt; !last,
+<a href=#414 id=414 data-nosnippet>414</a>                <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
+<a href=#415 id=415 data-nosnippet>415</a>            };
+<a href=#416 id=416 data-nosnippet>416</a>            <span class="macro">assert!</span>(
+<a href=#417 id=417 data-nosnippet>417</a>                fits,
+<a href=#418 id=418 data-nosnippet>418</a>                <span class="string">"the op at {} does not belong where it stands in the value region at {start}..{end}"</span>,
+<a href=#419 id=419 data-nosnippet>419</a>                start + offset
+<a href=#420 id=420 data-nosnippet>420</a>            );
+<a href=#421 id=421 data-nosnippet>421</a>        }
+<a href=#422 id=422 data-nosnippet>422</a>    }
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="macro">assert_eq!</span>(
+<a href=#424 id=424 data-nosnippet>424</a>        next,
+<a href=#425 id=425 data-nosnippet>425</a>        ops.len(),
+<a href=#426 id=426 data-nosnippet>426</a>        <span class="string">"ops past the body's end lie in no value region"
+<a href=#427 id=427 data-nosnippet>427</a>    </span>);
+<a href=#428 id=428 data-nosnippet>428</a>}
 </code></pre></div></section></main></body></html>
