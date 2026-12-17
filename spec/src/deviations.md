@@ -93,11 +93,12 @@ ooRexx a collection reclaims the old storage and the routine reads garbage.
 SIGINT and SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as
 under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
-WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
-wait for the result or the end of a message, or for a lock, is not woken. A
-halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
-When native code asks for a halt of every activity, that halt wakes the same
-waits, and ooRexx leaves them waiting as it does for a signal.
+WHEN condition or for a semaphore; a wait for the result or the end of a
+message, or for a lock, is not woken. ooRexx ends only the SysSleep and the
+wait for a command of the activity that the program began on, and can leave the
+other waits waiting for ever. A halted wait for a command sets RC to -4, where
+ooRexx's RC is unpredictable. When native code asks for a halt of every
+activity, that halt wakes the same waits, and ooRexx ends none of them.
 
 ## 11. SIGPIPE in a command's child
 
