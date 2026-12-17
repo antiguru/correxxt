@@ -1218,13 +1218,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
-/// A `PARSE` pattern operand runs from its value region where the compiled
-/// walk has no run for it -- a fold, which the opening walks whole, and under
-/// `TRACE I` -- and from its
-/// ops otherwise; each part of a message-term target of `PARSE` and `USE ARG`
-/// runs from its value region.
+/// A `PARSE` pattern operand runs from its ops, folded or traced, and runs
+/// no value region; each part of a message-term target of `PARSE` and `USE
+/// ARG` runs from its value region.
 #[test]
-fn parse_operands_and_message_targets_run_from_their_value_regions() {
+fn parse_operands_run_their_ops_and_message_targets_their_regions() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = value_region_runs();
         let outcome = execute(
@@ -1251,8 +1249,8 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
-        1,
-        "a fold is walked whole by its opening, which runs its pattern's region"
+        0,
+        "a folded source, filed past its operand"
     );
     // A parse string that is not a string is asked for its string value by
     // the walk's opening, which then runs the pattern's ops: an object, a
@@ -1328,8 +1326,8 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),
             "a b c\n"
         ),
-        2,
-        "under TRACE I, a literal pattern runs from its region too"
+        0,
+        "under TRACE I, the operand from its ops and a literal pattern read in place"
     );
     assert_eq!(
         runs(

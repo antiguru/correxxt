@@ -1292,12 +1292,10 @@ fn compile_attempt(
                         }
                         _ => None,
                     };
-                    // Whether a line is traced is the opening's to ask when it
-                    // runs: a clause that may trace, because something in the
-                    // body can change the setting, is still walked while it does
-                    // not. Its operands get no ops, since those carry no echoes.
+                    // Whether a line is traced is the walk's to ask as it goes:
+                    // the operands' ops carry the echoes a clause that may trace
+                    // owes, as any other expression's do.
                     let opening = parse_opening(parse, plan);
-                    let runs = !echoes_values && !echoes_keyword;
                     let known_traced = matches!(pool, super::trace_flow::Setting::Known(setting)
                     if setting.results() || setting.intermediates());
                     if !known_traced
@@ -1343,15 +1341,13 @@ fn compile_attempt(
                             instruction_index(index)?,
                             src,
                             opening,
-                            runs,
+                            echoes_values,
                         )?;
                     }
-                    // Every pattern operand and every part of a message-term
-                    // target gets a value region, above the source's register
-                    // and the walk's, which the step functions hold while one
-                    // runs: the template engine evaluates them wherever it has
-                    // the clause, and the walk hands it the clause at run time
-                    // where a line will be traced, whatever was compiled here.
+                    // Every part of a message-term target gets a value region,
+                    // above the source's register and the walk's, which the
+                    // step functions hold while one runs: the walk and the
+                    // template engine evaluate the target's parts from it.
                     for root in parse_region_roots(&body.exprs, parse) {
                         compile_value_region(
                             &mut value_ops,
@@ -2660,12 +2656,12 @@ fn compile_value_region<'a>(
 }
 
 /// The roots of the value regions a `PARSE` clause's step functions run:
-/// every pattern operand, a literal or a simple variable included, and the
-/// parts of every message-term target.
+/// the parts of every message-term target. A pattern operand has none: the
+/// walk takes one the stream does not evaluate where it reaches it, and the
+/// template engine takes a clause whole only where each is such an operand.
 fn parse_region_roots(exprs: &Exprs, parse: &correxxt_parse::Parse) -> Vec<ExprId> {
     let mut roots = Vec::new();
     for trigger in parse.template.iter().flatten() {
-        roots.extend(trigger.value);
         for &target in trigger.targets.iter().flatten() {
             roots.extend(message_target_parts(exprs, target));
         }
@@ -2840,7 +2836,7 @@ fn compiled_template(parse: &correxxt_parse::Parse) -> bool {
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks, the plan an operand's reads resolve against, the clause the \
-              ops name, how its opening takes it, and whether its operands may get ops"
+              ops name, how its opening takes it, and whether its operands' ops echo"
 )]
 fn push_template<'a>(
     body: &'a CodeBody,
@@ -2855,16 +2851,9 @@ fn push_template<'a>(
     index: u32,
     src: Option<u16>,
     opening: ParseOpening,
-    untraced: bool,
+    echoes: bool,
 ) -> Result<(), Emit> {
-    // A folding clause is walked whole by its opening: between two ops its
-    // folded copy would have to be filed as a string of its own or folded
-    // again at each op, and either costs more than the template engine's
-    // one fold.
-    let runs = untraced
-        && opening != ParseOpening::Engine
-        && compiled_template(parse)
-        && !(parse.upper || parse.lower);
+    let runs = opening != ParseOpening::Engine && compiled_template(parse);
     /// The operand of `entry` that the stream evaluates: one that is not a
     /// literal or a simple variable, which the walk reads where it reaches
     /// it, as the template engine reads them.
@@ -2919,7 +2908,7 @@ fn push_template<'a>(
         let dst = registers.alloc()?;
         compile_slot(
             ops,
-            false,
+            echoes,
             consts,
             registers,
             hints,

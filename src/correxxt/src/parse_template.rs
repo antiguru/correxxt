@@ -25,6 +25,42 @@ fn is_blank(byte: u8) -> bool {
     byte == b' ' || byte == b'\t'
 }
 
+/// `bytes` under `PARSE UPPER`'s or `PARSE LOWER`'s fold, in place: the
+/// ASCII letters alone change case, every other byte stays. The fold runs a
+/// word of eight bytes at a time, since a parse string folded at
+/// `ParseBegin` is folded again at each `ParseRun` after it.
+fn fold(parse: &Parse, bytes: &mut [u8]) {
+    const ONES: u64 = u64::from_ne_bytes([1; 8]);
+    const HIGH: u64 = u64::from_ne_bytes([0x80; 8]);
+    let (first, last) = match (parse.upper, parse.lower) {
+        (true, _) => (b'a', b'z'),
+        (false, true) => (b'A', b'Z'),
+        (false, false) => return,
+    };
+    // A byte's low seven bits plus `0x80 - first` reach its high bit where
+    // they are at least `first`, plus `0x7f - last` where they are past
+    // `last`, and neither sum carries into the next byte. A letter has
+    // the first and not the second, and its own high bit clear; its case
+    // is the bit `0x20`, two below the high bit.
+    let at_least_first = ONES * u64::from(0x80 - first);
+    let past_last = ONES * u64::from(0x7f - last);
+    let mut words = bytes.chunks_exact_mut(8);
+    for chunk in &mut words {
+        let mut word = [0u8; 8];
+        word.copy_from_slice(chunk);
+        let word = u64::from_ne_bytes(word);
+        let low = word & !HIGH;
+        let letters = (low + at_least_first) & !(low + past_last) & !word & HIGH;
+        chunk.copy_from_slice(&(word ^ (letters >> 2)).to_ne_bytes());
+    }
+    let rest = words.into_remainder();
+    if parse.upper {
+        rest.make_ascii_uppercase();
+    } else {
+        rest.make_ascii_lowercase();
+    }
+}
+
 /// Whether `PARSE UPPER`'s or `PARSE LOWER`'s fold leaves `bytes` as they
 /// are.
 fn unfolded(parse: &Parse, bytes: &[u8]) -> bool {
@@ -745,14 +781,8 @@ impl Interp {
         };
         // A borrowed string is one the fold leaves unchanged;
         // `Interp::source_text` is where that is decided.
-        if (parse.upper || parse.lower)
-            && let SourceText::Owned(buffer) = &mut source
-        {
-            if parse.upper {
-                buffer.make_ascii_uppercase();
-            } else {
-                buffer.make_ascii_lowercase();
-            }
+        if let SourceText::Owned(buffer) = &mut source {
+            fold(parse, buffer);
         }
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
@@ -791,8 +821,8 @@ impl Interp {
                 ("VALUE", Subject::Bytes(Vec::new()))
             }
             // Held by the register the compiled stream evaluated it into, for
-            // the whole clause: every value region the template runs is
-            // allocated above it. The stream evaluates every `PARSE VALUE`'s
+            // the whole clause: every value region a message-term target runs
+            // is allocated above it. The stream evaluates every `PARSE VALUE`'s
             // expression before the clause reaches this engine.
             ParseSource::Value(Some(_)) => match evaluated {
                 Some(value) => ("VALUE", Subject::Value(value)),

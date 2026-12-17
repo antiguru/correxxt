@@ -71,12 +71,12 @@ enum Opened {
 /// One walk in hand: the parse string, the cursor over it, and for `PARSE
 /// ARG` the argument the next template reads. Under a fold that changes the
 /// string, `source` is the folded copy in a pool buffer, and `value` is the
-/// unfolded string. Such a walk is never filed: a folding clause has no runs,
-/// and its opening walks it whole. A parse string rendered from a number or
-/// an object is in a pool buffer too, with `value` the value rendered, which
-/// is what is filed: each op renders it again, which sends nothing. A line
-/// read or built by the interpreter is in a pool buffer with `value` `.nil`
-/// until the walk is filed, which makes it a string of its own.
+/// unfolded string, which is what is filed: each op folds it again. A parse
+/// string rendered from a number or an object is in a pool buffer too, with
+/// `value` the value rendered, which is filed the same way: each op renders
+/// it again, which sends nothing. A line read or built by the interpreter is
+/// in a pool buffer with `value` `.nil` until the walk is filed, which makes
+/// the line, folded as the walk has it, a string of its own.
 struct Walk {
     value: ObjRef,
     source: SourceText,
@@ -139,13 +139,6 @@ impl Interp {
         source: SourceText,
     ) -> Option<(SourceText, Option<ObjRef>)> {
         let origin = None;
-        let fold = |bytes: &mut [u8]| {
-            if parse.upper {
-                bytes.make_ascii_uppercase();
-            } else {
-                bytes.make_ascii_lowercase();
-            }
-        };
         if let SourceText::Inline(inline) = &source {
             if unfolded(parse, inline) {
                 return Some((source, origin));
@@ -153,7 +146,7 @@ impl Interp {
             let mut scratch = [0u8; 16];
             let folded = scratch.get_mut(..inline.len())?;
             folded.copy_from_slice(inline);
-            fold(folded);
+            fold(parse, folded);
             let handle = ObjRef::inline_text(folded)?;
             return match handle.decode() {
                 Decoded::Text(text) => Some((SourceText::Inline(text), Some(handle))),
@@ -165,7 +158,7 @@ impl Interp {
         }
         let mut buffer = self.take_parse_buffer();
         buffer.extend_from_slice(source.bytes(self));
-        fold(&mut buffer);
+        fold(parse, &mut buffer);
         Some((SourceText::Owned(buffer), None))
     }
 
@@ -195,14 +188,10 @@ impl Interp {
         parse: &Parse,
         value: ObjRef,
     ) -> (SourceText, Option<ObjRef>) {
-        let fold = (parse.upper || parse.lower).then_some(parse);
-        let (mut source, origin) = self.rendered_source(value, fold);
+        let folding = (parse.upper || parse.lower).then_some(parse);
+        let (mut source, origin) = self.rendered_source(value, folding);
         if let SourceText::Owned(buffer) = &mut source {
-            if parse.upper {
-                buffer.make_ascii_uppercase();
-            } else if parse.lower {
-                buffer.make_ascii_lowercase();
-            }
+            fold(parse, buffer);
         }
         (source, origin)
     }
@@ -278,8 +267,8 @@ impl Interp {
         registers.set(base + NEXT_ARGUMENT, position(walk.next_argument));
     }
 
-    /// The walk [`Interp::file_walk`] filed from `base`, of a clause that
-    /// does not fold.
+    /// The walk [`Interp::file_walk`] filed from `base`, its parse string
+    /// folded again under the clause's fold.
     fn filed_walk(&mut self, parse: &Parse, registers: RegFrame<'_>, base: u16) -> Walk {
         let value = registers.get(base + SOURCE);
         let mut walk = self.walk_over(parse, value, at(registers, base, NEXT_ARGUMENT));
@@ -326,6 +315,9 @@ impl Interp {
                 let next = self.walk_from(parse, next, walk.next_argument)?;
                 let spent = std::mem::replace(walk, next);
                 self.give_source(spent.source);
+                if self.traced_mode().results {
+                    self.trace_walk_source(walk)?;
+                }
                 continue;
             };
             match operand.take() {
@@ -347,6 +339,9 @@ impl Interp {
                     )?;
                 }
             }
+            // A refused line of the pattern stops the clause before the
+            // targets to its left are assigned.
+            self.raise_refused_trace()?;
             self.assign_targets(
                 code,
                 regions,
@@ -361,10 +356,11 @@ impl Interp {
 
     /// [`crate::ir::Op::ParseBegin`]: takes the first parse string of the
     /// clause and walks its entries up to `to`, and answers whether the
-    /// compiled walk took the clause. It does not where a `>K>`, `>>>` or
-    /// `>=>` line will be traced, or for `PARSE VAR` into words alone, and
-    /// [`Interp::exec_parse`] then runs the clause whole, with nothing done
-    /// that it would do again. A parse string that is not a
+    /// compiled walk took the clause. It does not for `PARSE VAR` into words
+    /// alone, or for the literal pieces the plan prepared where a line will
+    /// be traced, and [`Interp::exec_parse`] then runs the clause whole, with
+    /// nothing done that it would do again. Any other clause it walks, and
+    /// traces the walk's lines as the engine would. A parse string that is not a
     /// string is asked for its string value here, as the template engine asks
     /// for it, which can run a `makeString` method, and a line is read or
     /// built here.
@@ -402,6 +398,9 @@ impl Interp {
                 return Ok(false);
             }
         };
+        if self.traced_mode().results {
+            self.trace_walk_source(&walk)?;
+        }
         let to = usize::from(to);
         self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
@@ -419,8 +418,7 @@ impl Interp {
     /// The first parse string the compiled walk takes; or `None` for a clause
     /// it hands to the template engine, with the source value, if any, already
     /// in `evaluated`, which the engine takes rather than evaluating or reading
-    /// it again. The engine has the clause where the compiler handed it over
-    /// and where a line will be traced.
+    /// it again. The engine has the clause where the compiler handed it over.
     fn walked_source(
         &mut self,
         code: &Code<'_>,
@@ -433,7 +431,7 @@ impl Interp {
         }
         let traced = self.traced_mode();
         if traced.results || traced.intermediates {
-            return Ok(None);
+            return self.traced_source(code, parse, evaluated, opening);
         }
         let first = match (opening, &parse.source) {
             // Held by the register the stream evaluated it into, for the
@@ -465,8 +463,7 @@ impl Interp {
             }
             // Held by the call's own argument list.
             (ParseOpening::Arg, _) => self.argument_parse_value(0),
-            // Read or built here, after the trace check, so a clause the
-            // engine takes reads its line once, there.
+            // Read or built here, once for the clause.
             (ParseOpening::Line, source) => {
                 let (_, line) = self.source_line(source)?;
                 return Ok(Some(Opened::Line(line)));
@@ -476,14 +473,70 @@ impl Interp {
         Ok(Some(Opened::Value(first)))
     }
 
+    /// [`Interp::walked_source`] where a line will be traced: the source read
+    /// and its `>K>` line traced as the template engine reads and traces them
+    /// ([`Interp::parse_strings`]), `>V>` and `>C>` for a variable and `>L>`
+    /// for `PARSE VALUE WITH`'s null string included. `PARSE ARG` traces no
+    /// `>K>`.
+    #[cold]
+    #[inline(never)]
+    fn traced_source(
+        &mut self,
+        code: &Code<'_>,
+        parse: &Parse,
+        evaluated: Option<ObjRef>,
+        opening: ParseOpening,
+    ) -> Result<Option<Opened>, Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        let (keyword, value) = match (opening, &parse.source) {
+            (ParseOpening::Value, _) => match evaluated {
+                Some(value) => ("VALUE", value),
+                None => {
+                    self.trace_literal(indent, b"");
+                    ("VALUE", ObjRef::inline_text(b"").unwrap_or(ObjRef::NIL))
+                }
+            },
+            (ParseOpening::Var | ParseOpening::Compound, ParseSource::Var(id)) => {
+                let value = self.read_parse_var(code, *id, indent)?;
+                self.roots.activity_mut().push_temp(value);
+                ("VAR", value)
+            }
+            (ParseOpening::Arg, _) => return Ok(Some(Opened::Value(self.argument_parse_value(0)))),
+            (ParseOpening::Line, source) => {
+                let (keyword, line) = self.source_line(source)?;
+                self.trace_parse_keyword(indent, keyword, &line)?;
+                return Ok(Some(Opened::Line(line)));
+            }
+            _ => return Ok(None),
+        };
+        // The rendering exists for that line alone, and the object, not it,
+        // is what the walk then asks for its string value.
+        if self.traced_mode().results {
+            let traced = self.traced_into_parse_buffer(value)?;
+            let result = self.trace_parse_keyword(indent, keyword, &traced);
+            self.give_parse_buffer(traced);
+            result?;
+        }
+        Ok(Some(Opened::Value(value)))
+    }
+
+    /// The `>>>` line of a parse string the walk has taken up, folded, as
+    /// the template engine traces each string it steps to; a refused line
+    /// stops the clause before any of its targets is assigned.
+    #[cold]
+    #[inline(never)]
+    fn trace_walk_source(&mut self, walk: &Walk) -> Result<(), Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        let whole = self.copied_piece(&walk.source, 0..walk.cursor.length);
+        self.trace_result(indent, &whole);
+        self.give_parse_buffer(whole);
+        self.raise_refused_trace()
+    }
+
     /// A walk over `line`, a parse string in a pool buffer that no value
     /// holds yet, under `parse`'s fold.
     fn line_walk(parse: &Parse, mut line: Vec<u8>) -> Walk {
-        if parse.upper {
-            line.make_ascii_uppercase();
-        } else if parse.lower {
-            line.make_ascii_lowercase();
-        }
+        fold(parse, &mut line);
         let source = SourceText::Owned(line);
         Walk {
             value: ObjRef::NIL,
@@ -493,8 +546,7 @@ impl Interp {
         }
     }
 
-    /// The string a line walk files: a folding clause has no runs, so the
-    /// line is as it was read.
+    /// The string a line walk files, folded as the walk has it.
     #[cold]
     #[inline(never)]
     fn line_value(&mut self, line: &[u8]) -> ObjRef {
@@ -542,6 +594,7 @@ impl Interp {
         if to < parse.template.len() {
             Self::file_walk(registers, base, &walk);
         }
+        self.give_source(walk.source);
         Ok(())
     }
 }

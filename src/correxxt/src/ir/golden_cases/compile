@@ -2280,7 +2280,7 @@ consts:
 
 # a PARSE VAR of a compound is walked, with a run after its computed operand
 # `PARSE VAR` of a compound is read by the walk's opening, which walks it on
-# to the computed operand; a region per pattern operand stays for a traced line.
+# to the computed operand.
 compile
 parse var s.i x (f()) y ' ' z
 ----
@@ -2288,39 +2288,26 @@ parse var s.i x (f()) y ' ' z
 1: ParseBegin index=0 src=omitted base=0 to=0 opening=Compound
 2: CallArgs node=1 site=0 argc=0 dst=5
 3: ParseRun index=0 base=0 from=0 to=3 operand=5
-value node=1:
-4: CallArgs node=1 site=1 argc=0 dst=5
-5: Answer src=5
-value node=3:
-6: Const dst=5 konst=0
-7: Answer src=5
 registers: 6
-consts: ' '
+consts:
 
-# a fold is walked compiled, whole by its opening
-# `UPPER` folds the parse string as the walk opens it. The walk is not
-# filed between ops, which would mean filing the folded copy or folding
-# again at each op, so the pattern operand runs from its value region as
-# the opening reaches it.
+# a fold is walked compiled, with its runs
+# `UPPER` folds the parse string as the walk opens it, and each run folds
+# again the unfolded string the walk was filed with.
 compile
 parse upper value 'a b' with x (f()) y ' ' z
 ----
-0: Clause index=0 end=3
+0: CallingClause index=0 end=5
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=3 opening=Value
-value node=2:
-3: CallArgs node=2 site=0 argc=0 dst=1
-4: Answer src=1
-value node=4:
-5: Const dst=1 konst=1
-6: Answer src=1
-registers: 2
-consts: 'a b' ' '
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
+3: CallArgs node=2 site=0 argc=0 dst=6
+4: ParseRun index=0 base=1 from=0 to=3 operand=6
+registers: 7
+consts: 'a b'
 
-# a PARSE compiled to the walk keeps its inline operand ops and has value regions too
-# The walk hands the clause to the engine at run time where the parse
-# string is not plain text or a line will be traced, so every operand has a
-# region after the body, above the walk's registers.
+# a PARSE compiled to the walk has its operand's ops and no value region
+# The walk takes the clause whatever its parse string and whether or not a
+# line will be traced, so no pattern operand has a region.
 compile
 parse value 'a b' with x (f()) y
 ----
@@ -2329,9 +2316,6 @@ parse value 'a b' with x (f()) y
 2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
 3: CallArgs node=2 site=0 argc=0 dst=6
 4: ParseRun index=0 base=1 from=0 to=2 operand=6
-value node=2:
-5: CallArgs node=2 site=1 argc=0 dst=6
-6: Answer src=6
 registers: 7
 consts: 'a b'
 
