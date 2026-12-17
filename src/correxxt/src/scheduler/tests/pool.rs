@@ -697,8 +697,9 @@ fn a_call_on_a_pool_thread_with_no_thread_free_runs_on_its_lend() {
     .expect("the run did not panic");
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "ok 4\n");
-    // A fixed pool refuses to spawn past its bound, so `beyond` stays zero whatever the run
-    // does; the threads spawned are what a call that took a new thread over its lend moves.
+    // A fixed pool refuses to spawn past its bound: `reserve_for` returns `None` before
+    // spawning, so `beyond` stays zero whatever the run does. `spawned == 2` therefore shows
+    // only that both pool threads were busy, the test's precondition, not that the lend held.
     assert_eq!(ran.spawned, 2);
 }
 
