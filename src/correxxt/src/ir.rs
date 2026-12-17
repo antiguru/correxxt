@@ -295,8 +295,8 @@ pub(crate) enum Op {
     /// [`Op::ARG_OMITTED`]. A parse string that is not a string is asked for
     /// its string value here, and `PULL` or `LINEIN` reads its line here. A
     /// clause the walk does not take -- a line will be traced, `PARSE VAR`
-    /// into words or of a stem or a compound -- is run whole by
-    /// `Interp::exec_parse`, and the runs after this op are not driven.
+    /// into words alone -- is run whole by `Interp::exec_parse`, and the
+    /// runs after this op are not driven.
     ParseBegin {
         index: u32,
         src: u16,
@@ -473,7 +473,8 @@ impl ConditionKeyword {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub(crate) enum ParseOpening {
-    /// `PARSE VAR` into words or of a stem or a compound.
+    /// `PARSE VAR` into words alone, which the template engine has a walk of
+    /// its own for.
     Engine,
     /// `PARSE VALUE`, from the op's `src` or the null string.
     Value,
@@ -481,6 +482,8 @@ pub(crate) enum ParseOpening {
     Literal,
     /// `PARSE VAR` of a simple name.
     Var,
+    /// `PARSE VAR` of a stem or a compound, read with its tail resolved.
+    Compound,
     /// `PARSE ARG`, over the call's arguments.
     Arg,
     /// `PARSE LINEIN`, `PULL`, `SOURCE` or `VERSION`: a line read, or a

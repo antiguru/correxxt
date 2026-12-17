@@ -139,11 +139,55 @@ fn an_unset_var_source_raises_novalue() {
     assert_eq!(printed, "UNSET\n");
 }
 
-/// A compound source is read with its tail resolved, by the engine.
+/// A compound source is read with its tail resolved.
 #[test]
 fn a_compound_var_source_reads_its_resolved_tail() {
     let printed = stdout_of("i = 7\ns.7 = 'p q'\nparse var s.i f ' ' g\nsay f'|'g'|'\n");
     assert_eq!(printed, "p|q|\n");
+}
+
+/// **A compound source is read once, before any operand runs**: a target that
+/// is the compound itself, and an operand after it that moves the tail and
+/// changes the old compound, leave what is parsed as it was read.
+#[test]
+fn a_compound_source_is_read_once_past_a_run() {
+    let printed = stdout_of(
+        "i = 7\ns.7 = 'a-b c'\ns.8 = 'x-y z'\n\
+         parse var s.i s.i (f()) bb ' ' cc\n\
+         say s.7'|'bb'|'cc'|'i\n\
+         exit\n\
+         f: i = 8; s.7 = 'changed'; return '-'\n",
+    );
+    assert_eq!(printed, "changed|b|c|8\n");
+}
+
+/// **An unset compound source's `NOVALUE` hook is sent once**, by the walk's
+/// read, with a computed operand after it.
+#[test]
+fn an_unset_compound_source_sends_the_novalue_hook_once() {
+    let printed = stdout_of(
+        ".local~sent = 0\n\
+         .local~novalue = .hook~new\n\
+         d = '.'\n\
+         parse var zz.1 p (d) q\n\
+         say p'|'q'|'.local~sent\n\
+         ::class hook\n\
+         ::method novalue\n\
+         .local~sent = .local~sent + 1\n\
+         return 'ab.cd'\n",
+    );
+    assert_eq!(printed, "ab|cd|1\n");
+}
+
+/// A stem source parses the stem's default value, with no `NOVALUE`.
+#[test]
+fn a_stem_source_parses_its_default_value() {
+    let printed = stdout_of(
+        "signal on novalue\nd = ' '\ns. = 'p q'\nparse var s. f (d) g\nsay f'|'g'|'\n\
+         t. = 'r s'\ndrop t.\nparse var t. f (d) g\nsay f'|'g'|'\nexit\n\
+         novalue: say 'novalue' condition('D')\n",
+    );
+    assert_eq!(printed, "p|q|\nT.||\n");
 }
 
 /// **The parse string stays rooted while a target overwrites its variable**:
@@ -210,6 +254,40 @@ fn a_filed_line_stays_rooted_across_its_operand() {
           say length(s) t u v\n\
           exit\n\
           f: return copies('-', 1)\n"
+            .to_vec(),
+        Invocation::none().with_switch_mode(SwitchMode::Sim(config)),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "stderr: {}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert!(
+        outcome
+            .stdout
+            .starts_with(b"30 yyyyyyyyyyyy zzzzzzzzzzzzzz 3\n"),
+        "{}",
+        String::from_utf8_lossy(&outcome.stdout)
+    );
+}
+
+/// **A compound source stays rooted while a target overwrites it**: with a
+/// collection at every allocation, the pieces built after `s.i` is assigned,
+/// before the walk is filed for the operand, would otherwise find their source
+/// collected.
+#[test]
+fn a_compound_source_its_own_target_overwrites_stays_rooted() {
+    let config = SimConfig::parse("sim:7,gc=1").expect("a sim spec");
+    let outcome = run_program(
+        TEST_PATH,
+        b"do i = 1 to 3\n\
+          s.i = copies('x', 30) 'yyyyyyyyyyyy zzzzzzzzzzzzzz' i\n\
+          parse var s.i s.i ' ' t ' ' u (f()) v\n\
+          end\n\
+          say length(s.3) t u v\n\
+          exit\n\
+          f: return copies(' ', 1)\n"
             .to_vec(),
         Invocation::none().with_switch_mode(SwitchMode::Sim(config)),
     );
