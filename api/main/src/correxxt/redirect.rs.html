@@ -1402,7 +1402,7 @@
 <a href=#1402 id=1402 data-nosnippet>1402</a>/// and `Primitive::SmallInt` for a small integer, and both take the `String`
 <a href=#1403 id=1403 data-nosnippet>1403</a>/// class. Measured, `with input using 42` feeds one line rather than being
 <a href=#1404 id=1404 data-nosnippet>1404</a>/// asked for an array.
-<a href=#1405 id=1405 data-nosnippet>1405</a></span><span class="kw">fn </span>is_string(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; bool {
+<a href=#1405 id=1405 data-nosnippet>1405</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_string(interp: <span class="kw-2">&amp;</span>Interp, value: ObjRef) -&gt; bool {
 <a href=#1406 id=1406 data-nosnippet>1406</a>    <span class="kw">match </span>value.decode() {
 <a href=#1407 id=1407 data-nosnippet>1407</a>        Decoded::Text(<span class="kw">_</span>) | Decoded::SmallInt(<span class="kw">_</span>) =&gt; <span class="bool-val">true</span>,
 <a href=#1408 id=1408 data-nosnippet>1408</a>        Decoded::Heap { .. } =&gt; <span class="macro">matches!</span>(
