@@ -1234,7 +1234,10 @@ rule](r:class.collection.operand.map). For each entry in the order the
 argument gives them it sends `hasIndex` to the copy with the index, and, when
 that answers 0, `put` to the copy with the item and then the index. The answer
 of `hasIndex` is used as [a logical
-value](r:class.collection.operand.logical). Nothing else is sent. The copy is
+value](r:class.collection.operand.logical). Nothing else is sent: an argument
+that is neither ordered nor a map is not asked what it understands, so its own
+`hasMethod` is not called, and an `unknown` method stands in for a `makeArray`
+that it lacks. The copy is
 made before the argument is read, so an argument that cannot be read leaves
 the `copy` already sent.
 
@@ -1312,6 +1315,33 @@ put x x
 a b x
 copy
 93.948
+```
+
+```rexx
+do receiver over .table~new, .set~new, .list~new
+  say receiver~class~id
+  r = receiver~union(.quiet~new)
+  say r~items
+end
+::class quiet
+::method hasmethod
+  say 'hasMethod' arg(1)
+  return .false
+::method unknown
+  say 'unknown' arg(1)
+  return .array~of('x')
+```
+
+```output
+Table
+unknown MAKEARRAY
+1
+Set
+unknown MAKEARRAY
+1
+List
+unknown MAKEARRAY
+1
 ```
 
 r[class.collection.difference]
