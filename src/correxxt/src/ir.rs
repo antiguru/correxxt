@@ -292,17 +292,17 @@ pub(crate) enum Op {
     /// evaluates. Where entries are left it files the walk in the registers
     /// from `base` on ([`crate::parse_template::WALK_REGISTERS`] of them) for
     /// the [`Op::ParseRun`]s after it; a template with none has `base`
-    /// [`Op::ARG_OMITTED`]. A clause the walk does not take -- a line will be
-    /// traced, a fold, a source read as a line, a parse string that is not a
-    /// string it can read in place -- is run whole by `Interp::exec_parse`,
-    /// and the runs after this op are not driven.
+    /// [`Op::ARG_OMITTED`]. A parse string that is not a string is asked for
+    /// its string value here. A clause the walk does not take -- a line will
+    /// be traced, a source read as a line, `PARSE VAR` into words or of a stem
+    /// or a compound -- is run whole by `Interp::exec_parse`, and the runs
+    /// after this op are not driven.
     ParseBegin {
         index: u32,
         src: u16,
         base: u16,
         to: u16,
         opening: ParseOpening,
-        strings: u8,
     },
     /// A literal template piece prepared by the plan, after the opening
     /// checked that the clause doesn't owe parse trace lines.
@@ -467,15 +467,14 @@ impl ConditionKeyword {
 }
 
 /// How an [`Op::ParseBegin`] takes its clause, as far as the compiler can
-/// tell: the template engine whole, or the walk over a source it reads in
-/// place, which the opening still hands back to the engine where a line will
-/// be traced or the value is not its own string value.
+/// tell: the template engine whole, or the walk over its source's string
+/// value, which the opening still hands back to the engine where a line will
+/// be traced.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub(crate) enum ParseOpening {
-    /// A source read as a line or built by the interpreter, `PARSE VAR` into
-    /// words or of a stem or a compound, or an `ARG` with more strings than
-    /// [`Op::ParseBegin`]'s count holds.
+    /// A source read as a line or built by the interpreter, or `PARSE VAR`
+    /// into words or of a stem or a compound.
     Engine,
     /// `PARSE VALUE`, from the op's `src` or the null string.
     Value,
@@ -483,7 +482,7 @@ pub(crate) enum ParseOpening {
     Literal,
     /// `PARSE VAR` of a simple name.
     Var,
-    /// `PARSE ARG`, over the op's `strings` parse strings.
+    /// `PARSE ARG`, over the call's arguments.
     Arg,
 }
 

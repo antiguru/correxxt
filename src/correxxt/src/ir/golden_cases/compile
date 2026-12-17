@@ -2285,7 +2285,7 @@ compile
 parse var s.i x (f()) y ' ' z
 ----
 0: Clause index=0 end=2
-1: ParseBegin index=0 src=omitted base=omitted to=3 opening=Engine strings=0
+1: ParseBegin index=0 src=omitted base=omitted to=3 opening=Engine
 value node=1:
 2: CallArgs node=1 site=0 argc=0 dst=0
 3: Answer src=0
@@ -2305,7 +2305,7 @@ parse upper value 'a b' with x (f()) y ' ' z
 ----
 0: Clause index=0 end=3
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=3 opening=Value strings=0
+2: ParseBegin index=0 src=0 base=omitted to=3 opening=Value
 value node=2:
 3: CallArgs node=2 site=0 argc=0 dst=1
 4: Answer src=1
@@ -2324,7 +2324,7 @@ parse value 'a b' with x (f()) y
 ----
 0: CallingClause index=0 end=5
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=1 to=0 opening=Value strings=0
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
 3: CallArgs node=2 site=0 argc=0 dst=6
 4: ParseRun index=0 base=1 from=0 to=2 operand=6
 value node=2:
@@ -2340,7 +2340,7 @@ parse value 'a b' with d~x d[k(), 2] self~y:super
 ----
 0: Clause index=0 end=3
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=1 opening=Value strings=0
+2: ParseBegin index=0 src=0 base=omitted to=1 opening=Value
 value node=1:
 3: Load read=Simple at=0 dst=1
 4: Answer src=1

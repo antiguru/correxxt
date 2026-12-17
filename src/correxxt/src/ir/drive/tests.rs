@@ -1218,11 +1218,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
-/// A `PARSE` pattern operand, and each part of a message-term target of
-/// `PARSE` and `USE ARG`, runs from its value region wherever it is
-/// evaluated -- in a clause the compiler hands the template engine, in a
-/// walked clause the engine takes at run time, under `TRACE I` and in the
-/// compiled walk.
+/// A `PARSE` pattern operand runs from its value region where the compiled
+/// walk has no run for it -- a clause the compiler hands the template engine,
+/// a fold, which the opening walks whole, and under `TRACE I` -- and from its
+/// ops otherwise; each part of a message-term target of `PARSE` and `USE ARG`
+/// runs from its value region.
 #[test]
 fn parse_operands_and_message_targets_run_from_their_value_regions() {
     let runs = |program: &str, expected_stdout: &str| {
@@ -1254,13 +1254,41 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
         1,
         "a fold is walked whole by its opening, which runs its pattern's region"
     );
+    // A parse string that is not a string is asked for its string value by
+    // the walk's opening, which then runs the pattern's ops: an object, a
+    // number too long to carry in a handle, a stem, and a later argument.
     assert_eq!(
         runs(
             &format!("parse value .object~new with x (f()) y\nsay x '|' y\n{f}"),
             "an Object | \n"
         ),
-        1,
-        "a walked clause the engine takes at run time"
+        0,
+        "an object source"
+    );
+    assert_eq!(
+        runs(
+            &format!("n = 2**70\nparse var n x (f()) y\nsay x '|' y\n{f}"),
+            "1.18059162E+21 | \n"
+        ),
+        0,
+        "a number source"
+    );
+    assert_eq!(
+        runs(
+            &format!("s. = 'a-b'\nparse value s. with x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a stem source"
+    );
+    assert_eq!(
+        runs(
+            "call g 'a', .object~new\nexit\ng: parse arg x, y (f()) z\nsay x '|' y '|' z\nreturn\n\
+             f: return 'Ob'\n",
+            "a | an  | ject\n"
+        ),
+        0,
+        "an object argument past a comma"
     );
     assert_eq!(
         runs(
