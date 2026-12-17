@@ -248,6 +248,17 @@ fn library_path(with_testbinaries: bool) -> OsString {
 
 /// `rexx` running `arguments` from `cwd` against the service in `api`, with `library_path`.
 fn rexx(arguments: &[&str], cwd: &Path, api: &Path, library_path: OsString) -> Command {
+    rexx_within("600", arguments, cwd, api, library_path)
+}
+
+/// [`rexx`], killed once it has run for `seconds`.
+fn rexx_within(
+    seconds: &str,
+    arguments: &[&str],
+    cwd: &Path,
+    api: &Path,
+    library_path: OsString,
+) -> Command {
     // The test drivers (`rexxinstance`) after `rexx`'s own directory.
     let path = std::env::join_paths([bin_dir(), testbinaries().to_path_buf()].into_iter().chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
@@ -255,7 +266,7 @@ fn rexx(arguments: &[&str], cwd: &Path, api: &Path, library_path: OsString) -> C
     .expect("a PATH");
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
     command
-        .args(["-k", "5", "600"])
+        .args(["-k", "5", seconds])
         .arg(REXX)
         .args(arguments)
         .current_dir(cwd)
@@ -699,6 +710,22 @@ fn run_program_then(
     files: &[(&str, &str)],
     after: impl FnOnce(&Path),
 ) -> String {
+    run_program_then_within("600", name, program, files, after)
+}
+
+/// [`run_program`], the run killed once it has run for `seconds`.
+fn run_program_within(seconds: &str, name: &str, program: &str, files: &[(&str, &str)]) -> String {
+    run_program_then_within(seconds, name, program, files, |_| {})
+}
+
+/// [`run_program_then`], the run killed once it has run for `seconds`.
+fn run_program_then_within(
+    seconds: &str,
+    name: &str,
+    program: &str,
+    files: &[(&str, &str)],
+    after: impl FnOnce(&Path),
+) -> String {
     let work = scratch().join(name);
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).expect("a work directory");
@@ -708,7 +735,7 @@ fn run_program_then(
     }
     let service = api_socket::private_service();
     let api = service.dir().to_path_buf();
-    let output = rexx(&["program.rex"], &work, &api, library_path(true))
+    let output = rexx_within(seconds, &["program.rex"], &work, &api, library_path(true))
         .output()
         .expect("rexx runs");
     after(&api);
@@ -2782,6 +2809,29 @@ fn load_package_from_data_is_found_by_requires() {
          bug2108-package-from-data.cls 1\n\
          other prologue\n\
          other.cls\n"
+    );
+}
+
+/// `LoadPackage` and `LoadPackageFromData` of a package whose prologue another activity runs
+/// answer the package at once, before the prologue has ended (Deviation 238): the prologue
+/// waits for a flag the loading activity sets only after its load has answered, and the
+/// package answered is the one the other activity's load answers. ooRexx waits for the
+/// prologue, which here ends when its wait for the flag gives up.
+// spec: env.search.required, env.search.required.deviation.238
+#[test]
+fn load_package_answers_before_another_activitys_prologue_ends() {
+    let stdout = run_program_within(
+        "60",
+        "load-package-prologue",
+        include_str!("classic_api/load_package_prologue.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "TestLoadPackage started\n\
+         TestLoadPackage 1 ended\n\
+         TestLoadPackageFromData started\n\
+         TestLoadPackageFromData 1 ended\n"
     );
 }
 

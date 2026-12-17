@@ -2193,6 +2193,20 @@ asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).
 
+## 238. A package native code loads is answered before another activity's prologue ends
+
+A load of a package by native code through the interface's `LoadPackage` or
+`LoadPackageFromData`, while another activity runs that package's prologue,
+answers the package at once, before the prologue has ended
+([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
+has ended. A call into the interface is a callback from native code, so such
+a wait would be made with native code from outside the interpreter present and
+could keep the activity that runs the prologue from running; [Deviation
+14](#14-a-nested-wait-only-a-buried-activity-can-end) does not refuse a wait
+while such code is present, so the load could wait for ever. Ruled by the owner
+on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+revisit it.
+
 ## 239. An answer used as a truth value is read as an IF reads it
 
 Wherever an instruction or a built-in method uses the answer to a message as a

@@ -212,6 +212,7 @@ not (
   | (binary_id(=correxxt::classic_api) & test(=a_native_error_with_an_object_rc_is_caught_by_that_object))
   | (binary_id(=correxxt::classic_api) & test(=new_array_refuses_a_size_above_the_largest_array))
   | (binary_id(=correxxt::classic_api) & test(=load_package_from_data_is_found_by_requires))
+  | (binary_id(=correxxt::classic_api) & test(=load_package_answers_before_another_activitys_prologue_ends))
   | (binary_id(=correxxt::classic_api) & test(=error_syntax_escalates_only_a_handler_error))
   | (binary_id(=correxxt::classic_api) & test(=catch_takes_a_handler_condition_ahead_of_options_syntax))
   | (binary_id(=correxxt::classic_api) & test(=a_native_call_after_a_handler_meets_its_options_syntax))
