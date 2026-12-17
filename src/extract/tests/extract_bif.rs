@@ -58,7 +58,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("ABS", 49, 44, 5),
     ("ADDRESS", 2, 0, 0),
     ("ARG", 64, 0, 0),
-    ("B2X", 41, 24, 13),
+    ("B2X", 41, 25, 16),
     ("BEEP", 7, 3, 0),
     ("BITAND", 101, 83, 18),
     ("BITOR", 124, 105, 19),
@@ -85,7 +85,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("DELWORD", 69, 65, 0),
     ("DIGITS", 20, 5, 0),
     ("DIRECTORY", 7, 3, 0),
-    ("ERRORTEXT", 151, 138, 0),
+    ("ERRORTEXT", 151, 140, 0),
     ("FILESPEC", 76, 0, 0),
     ("FORM", 3, 2, 0),
     ("FORMAT", 721, 710, 10),
@@ -108,7 +108,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("RANDOM", 3, 0, 0),
     ("REVERSE", 27, 26, 0),
     ("RIGHT", 36, 36, 0),
-    ("RXQUEUE", 43, 5, 0),
+    ("RXQUEUE", 43, 6, 0),
     ("SETLOCAL", 10, 1, 0),
     ("SIGN", 36, 36, 0),
     ("SOURCELINE", 6, 0, 0),
@@ -179,7 +179,7 @@ fn base_bif_yields_the_measured_counts() {
     let raises: usize = measured.iter().map(|r| r.3).sum();
     assert_eq!(
         (calls, rows, raises, calls - rows),
-        (6445, 5062, 186, 1383),
+        (6445, 5066, 189, 1379),
         "the totals moved.{}",
         provenance()
     );
@@ -201,11 +201,11 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         (DropReason::NumericNotConstant, 9, 14),
         (DropReason::UnresolvedFixture, 121, 121),
         (DropReason::InFileRoutine, 3, 8),
-        (DropReason::NoValueUnderOptions, 18, 46),
+        (DropReason::NoValueUnderOptions, 13, 41),
         (DropReason::OtherExpectation, 0, 0),
         (DropReason::NonUtf8Source, 6, 11),
         (DropReason::SideEffectingAssertion, 1, 6),
-        (DropReason::ClockDependent, 4, 4),
+        (DropReason::ClockDependent, 5, 5),
     ];
     assert_eq!(
         EXPECTED.len(),
@@ -240,7 +240,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         provenance()
     );
     let dropped: usize = measured.values().map(|v| v.1).sum();
-    assert_eq!(dropped, 1383, "the drop total moved.{}", provenance());
+    assert_eq!(dropped, 1379, "the drop total moved.{}", provenance());
 }
 
 /// A real lower bound on the rows side, so that conservation cannot be
@@ -341,6 +341,55 @@ fn options_novalue_inverts_whether_an_unassigned_symbol_is_resolvable() {
             1
         );
     }
+}
+
+/// The symbol after `~` or `~~` is a message name, not a variable, so it is
+/// never an unassigned read under `::options novalue` and never a call to one
+/// of the file's routines. The receiver is still read as a variable.
+#[test]
+fn a_message_name_is_not_a_variable_read() {
+    for (expected, operand) in [
+        ("1", ".array~of(.stringy~new)~items"),
+        ("3", "'abc' ~ length"),
+        ("1", ".array~new~~append(1)~items"),
+    ] {
+        let source = format!(
+            "::options novalue error\n::method 'test_send'\n   \
+             self~assertSame({expected}, {operand})\n::class stringy\n"
+        );
+        let extraction = extract_bif("SYNTHETIC", &source);
+        assert_eq!(
+            extraction.rows.len(),
+            1,
+            "{operand}: a message name was read as an unassigned variable: {:?}",
+            extraction.blocked
+        );
+    }
+
+    let routine = "::method 'test_send'\n   self~assertSame(1, .array~new~append(1))\n\
+                   ::routine append\n   return 0\n";
+    let extraction = extract_bif("SYNTHETIC", routine);
+    assert_eq!(
+        extraction.rows.len(),
+        1,
+        "a message named like a file routine was taken for a call to it: {:?}",
+        extraction.blocked
+    );
+
+    // The adjacent drop: an unassigned receiver is still a variable read.
+    let receiver =
+        "::options novalue error\n::method 'test_send'\n   self~assertSame(3, nv~length)\n";
+    let extraction = extract_bif("SYNTHETIC", receiver);
+    assert!(extraction.rows.is_empty(), "{:?}", extraction.rows);
+    assert_eq!(
+        extraction
+            .blocked
+            .iter()
+            .filter(|b| b.reason == DropReason::NoValueUnderOptions)
+            .map(|b| b.dropped)
+            .sum::<usize>(),
+        1
+    );
 }
 
 /// A `.local` fixture is substituted stem-aware, and a name the file sets twice

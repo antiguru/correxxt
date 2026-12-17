@@ -720,6 +720,9 @@ impl<'a> BodyScan<'a> {
     fn resolve(&self, text: &str) -> Result<String, DropReason> {
         let substituted = self.substitute(text, FIXTURE_DEPTH)?;
         for run in symbol_runs(&substituted) {
+            if run.is_message {
+                continue;
+            }
             let name = substituted[run.start..run.end].to_ascii_lowercase();
             if run.is_call {
                 if self.routines.contains(&name) {
@@ -826,6 +829,12 @@ struct SymbolRun {
     /// `f(x)` calls `f` while `f (x)` concatenates the *variable* `f` with
     /// `(x)`.
     is_call: bool,
+    /// The run is the message name of a `~` or `~~` send: the last
+    /// non-blank character before it is `~`. A message term names a method
+    /// to look up on the receiver, not a variable to read, so neither NOVALUE
+    /// nor the file's routines apply to it (`r[expr.messages.name]`). Blanks
+    /// beside `~` are not significant: `'abc' ~ length` is a send.
+    is_message: bool,
 }
 
 /// The symbol runs in `text` that stand outside any string literal.
@@ -870,10 +879,16 @@ fn symbol_runs(text: &str) -> Vec<SymbolRun> {
         if is_suffix {
             continue;
         }
+        let is_message = bytes[..start]
+            .iter()
+            .rev()
+            .find(|byte| !byte.is_ascii_whitespace())
+            == Some(&b'~');
         out.push(SymbolRun {
             start,
             end: at,
             is_call: bytes.get(at) == Some(&b'('),
+            is_message,
         });
     }
     out
