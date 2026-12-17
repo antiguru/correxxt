@@ -21,6 +21,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
 jobs:
   decide:
     name: decide
@@ -53,6 +59,9 @@ jobs:
     if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    env:
+      # The toolchain action sets `RUSTFLAGS` only where it is unset, so the cfg goes here.
+      RUSTFLAGS: -D warnings --cfg loom
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,8 +70,5 @@ jobs:
         with:
           # Its own: `--cfg loom` rebuilds every crate, so no other job's cache serves it.
           cache-key: loom
-          # The action's default, `-D warnings`, with the cfg; it sets `RUSTFLAGS` itself, so
-          # a job-level `RUSTFLAGS` would be overwritten.
-          rustflags: -D warnings --cfg loom
       - name: Loom models
         run: cargo test --locked --release -p correxxt --test loom

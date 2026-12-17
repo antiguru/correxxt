@@ -31,6 +31,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
   MDBOOK_VERSION: "0.4.40"
 
 jobs:

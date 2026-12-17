@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 
 env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
   # One archive name and one cache key shape shared by every job below.
   ARCHIVE: nextest-archive.tar.zst
 
@@ -387,8 +391,6 @@ jobs:
         # Every library's documentation, the published ones and the tool crates', with
         # rustdoc's warnings (broken links, links to private items) as errors. The deploy
         # (`deploy-spec.yml`) builds the published ones and fails on the same warnings.
-        env:
-          RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --workspace --no-deps --lib
       - name: The C API reference builds without warnings
         # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
@@ -855,6 +857,8 @@ jobs:
       # See the gate workflow.
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
+      # The toolchain action sets `RUSTFLAGS` only where it is unset, so the cfg goes here.
+      RUSTFLAGS: -D warnings --cfg jit_eager
     steps:
       - uses: actions/checkout@v7
         with:
@@ -862,9 +866,6 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: jit-eager
-          # The action's default, `-D warnings`, with the cfg; it sets `RUSTFLAGS` itself, so
-          # the cfg is given here and not in the job's environment.
-          rustflags: -D warnings --cfg jit_eager
       - uses: actions/cache/restore@v6
         with:
           path: |
@@ -893,6 +894,8 @@ jobs:
           components: rustfmt
       - name: Cargo fmt
         run: cargo fmt --all -- --check --config error_on_line_overflow=true
+      - name: Every workflow denies warnings
+        run: scripts/check-workflow-warnings.sh
 
   clippy:
     name: Cargo clippy
