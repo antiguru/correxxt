@@ -329,10 +329,12 @@ pub(crate) fn busy_claims() -> u64 {
 /// back are dropped: a call that vacates over and over, as a loop of requests
 /// does, keeps one.
 fn file_watch(watches: &mut Vec<(Instant, Watch)>, at: Instant, watch: Watch) {
-    watches.retain(|(_, kept)| {
-        !Arc::ptr_eq(&kept.baton, &watch.baton)
-            || kept.number > watch.number
-            || (kept.number < watch.number && kept.baton.has_vacancy(kept.number))
+    watch.baton.with_vacancies(|made| {
+        watches.retain(|(_, kept)| {
+            !Arc::ptr_eq(&kept.baton, &watch.baton)
+                || kept.number > watch.number
+                || (kept.number < watch.number && made(kept.number))
+        });
     });
     watches.push((at, watch));
 }

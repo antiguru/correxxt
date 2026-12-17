@@ -57,6 +57,8 @@ struct State<L> {
     /// What the last turn was handed with ([`Baton::hand_turn`],
     /// [`Baton::end_strand`]), until the thread it was handed to takes it.
     turn: Option<L>,
+    /// The numbers of the vacancies on a strand, in force or set aside.
+    vacancies: std::collections::BTreeSet<u64>,
 }
 
 /// A strand set aside: its lends, innermost last, the thread the baton is
@@ -265,6 +267,7 @@ impl<L: Copy> Baton<L> {
                 waiting: 0,
                 made: 0,
                 turn: None,
+                vacancies: std::collections::BTreeSet::new(),
             }),
             changed: Condvar::new(),
             held_by: AtomicU64::new(0),
@@ -574,6 +577,9 @@ impl<L: Copy> Baton<L> {
             .lends
             .pop()
             .expect("a thread gave back a baton nobody lent");
+        if lend.vacancy {
+            state.vacancies.remove(&lend.number);
+        }
         assert_eq!(
             lend.lendee,
             Some(me),
@@ -656,6 +662,7 @@ impl<L: Copy> Baton<L> {
             .pop()
             .filter(|lend| lend.base && lend.lendee == Some(me))
             .expect("a thread ended a strand it was not handed");
+        state.vacancies.remove(&base.number);
         debug_assert!(state.lends.is_empty(), "a strand ended with lends in force");
         // The strand below the vacancy goes on as `to`'s strand set aside,
         // or is `to`'s.
@@ -699,6 +706,7 @@ impl<L: Copy> Baton<L> {
         );
         let number = Self::number(&mut state);
         let mut vacancy = Lend::new(me, None, lent, number);
+        state.vacancies.insert(number);
         vacancy.vacancy = true;
         vacancy.awaits_others = awaits_others;
         state.lends.push(vacancy);
@@ -966,14 +974,23 @@ impl<L: Copy> Baton<L> {
                 .is_some_and(|lend| lend.number == number && lend.free() && lend.lender == me);
         if free {
             state.lends.pop();
+            state.vacancies.remove(&number);
             self.set_holder(state, Some(me));
         }
         free
     }
 
     /// Whether the vacancy numbered `number` is still on a strand.
+    #[cfg(test)]
     pub(crate) fn has_vacancy(&self, number: u64) -> bool {
-        lock(&self.state).find(number).is_some()
+        lock(&self.state).vacancies.contains(&number)
+    }
+
+    /// `keep` run with whether a vacancy numbered so is still on a strand,
+    /// under one lock of the baton.
+    pub(crate) fn with_vacancies<R>(&self, keep: impl FnOnce(&dyn Fn(u64) -> bool) -> R) -> R {
+        let state = lock(&self.state);
+        keep(&|number| state.vacancies.contains(&number))
     }
 
     /// What was lent with the baton, where this thread holds it by a lend
