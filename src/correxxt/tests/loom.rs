@@ -775,3 +775,119 @@ fn a_late_claim_races_a_recall_that_frees_the_vacancy() {
 fn a_late_claim_races_a_recall_that_hands_the_vacancy_on() {
     late_claim_race(Back::Reclaim, Recall::HandsOn);
 }
+
+/// A thread lends the baton for a callback, by `lend_serving` where
+/// `serving` or by `lend`, and the callback's thread vacates it for a native
+/// call and comes back by `back`, while a pool thread may claim the vacancy
+/// first. The claim asks for a lender serving below
+/// (`Baton::lender_serving_below`): the lender where it lent by
+/// `lend_serving`, which the claim hands the vacancy to and which serves it
+/// in its wait and gives it back to the callback's thread; nobody where it
+/// lent by `lend`, so the claim frees the vacancy. In every interleaving with
+/// at most three preemptions, no two threads touch interpreter state at once,
+/// no thread is left waiting, and the lender holds the baton again once the
+/// callback has given it back. Across the interleavings where `serving`, the
+/// lender serves the vacancy in some and not in others. The bound is as in
+/// [`vacancy_race`].
+fn lender_serving_race(back: Back, serving: bool) {
+    let seen = Seen::default();
+    let seen_here = std::sync::Arc::clone(&seen);
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(move || {
+        let seen = std::sync::Arc::clone(&seen_here);
+        let baton = Arc::new(Baton::<u32>::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        let lender = thread::current().id();
+        baton.acquire();
+        let callback = {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                assert_eq!(baton.await_lend(), 5);
+                touch(&inside);
+                let depth = baton.vacate(6);
+                let held = match back {
+                    Back::Callback => {
+                        if baton.take_vacancy(depth) {
+                            assert!(baton.held_here());
+                            touch(&inside);
+                            baton.give_back_or_free();
+                        }
+                        false
+                    }
+                    Back::Reclaim => baton.reclaim_free(depth),
+                };
+                if !held {
+                    baton.await_return(depth);
+                }
+                assert!(baton.held_here());
+                assert_eq!(baton.lent(), Some(5));
+                touch(&inside);
+                baton.give_back();
+            })
+        };
+        let claimer = {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || match baton.await_lend_or_vacancy(true, true) {
+                baton::Awaited::Vacancy(lent) => {
+                    assert_eq!(lent, 6);
+                    touch(&inside);
+                    let below = baton.lender_serving_below();
+                    if serving {
+                        assert_eq!(below, Some(lender));
+                        baton.hand_vacancy(lender);
+                    } else {
+                        assert_eq!(below, None);
+                        baton.free_vacancy();
+                    }
+                    assert!(!baton.held_here());
+                }
+                baton::Awaited::Closed => {}
+                baton::Awaited::Lent(_) => panic!("nothing lent the baton to the claimer"),
+            })
+        };
+        let to = callback.thread().id();
+        if serving {
+            baton.lend_serving(to, 5, |lent| {
+                assert_eq!(lent, 6);
+                assert!(baton.held_here());
+                touch(&inside);
+                see(&seen, 0);
+            });
+        } else {
+            baton.lend(to, 5);
+        }
+        assert!(baton.held_here());
+        touch(&inside);
+        see(&seen, 1);
+        baton.close();
+        baton.release();
+        callback.join().expect("the callback's thread");
+        claimer.join().expect("the claiming thread");
+    });
+    assert!(
+        !serving || seen[0].load(std::sync::atomic::Ordering::Relaxed),
+        "no interleaving had the lender serve the vacancy"
+    );
+}
+
+/// A lender serving below is handed the vacancy its callback's thread made
+/// and serves it, while that thread's callback takes the vacancy back.
+#[test]
+fn a_lender_serving_below_races_a_callback_taking_the_vacancy() {
+    lender_serving_race(Back::Callback, true);
+}
+
+/// A lender serving below is handed the vacancy its callback's thread made
+/// and serves it, while that thread's call reclaims the vacancy.
+#[test]
+fn a_lender_serving_below_races_a_reclaim_of_the_vacancy() {
+    lender_serving_race(Back::Reclaim, true);
+}
+
+/// A plain lend's lender is not handed the vacancy its callback's thread
+/// made: the claim frees it, and the call reclaims it.
+#[test]
+fn a_plain_lender_is_not_handed_a_vacancy_made_above_its_lend() {
+    lender_serving_race(Back::Reclaim, false);
+}
