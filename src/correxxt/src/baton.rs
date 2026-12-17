@@ -66,10 +66,6 @@ struct State<L> {
 /// that vacancy's number: it is in force again once that vacancy's strand
 /// ends.
 struct Parked<L> {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     thread: thread::ThreadId,
     below: Option<u64>,
     lends: Vec<Lend<L>>,
@@ -190,10 +186,6 @@ impl<L> State<L> {
     /// # Panics
     ///
     /// If no strand set aside is `to`'s to go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     fn take_parked(&mut self, to: thread::ThreadId) -> Vec<Lend<L>> {
         let at = (self.parked.iter())
             .rposition(|parked| parked.thread == to)
@@ -203,10 +195,6 @@ impl<L> State<L> {
 
     /// Sets the strand in force aside, for `thread` to go on with, and puts
     /// the one `to` goes on with in force ([`State::take_parked`]).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     fn switch_strand(&mut self, thread: thread::ThreadId, to: thread::ThreadId) {
         let resumed = self.take_parked(to);
         let set_aside = std::mem::replace(&mut self.lends, resumed);
