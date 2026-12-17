@@ -51,6 +51,16 @@ const RESUME: u16 = 8;
 /// The piece the target stopped at is assigned.
 pub(crate) const HELD: u16 = 9;
 
+/// How a walk takes the first trigger of the entries it is given: its
+/// pattern as the template has it, with an operand the stream evaluated, or
+/// past the targets a stopped walk already assigned.
+#[derive(Clone, Copy)]
+enum Start {
+    Pattern,
+    Operand(ObjRef),
+    Resume(Resume),
+}
+
 /// Where a run picks up a walk that stopped at a message-term target: the
 /// target after it, in the trigger the walk was in, and the trace setting
 /// the walk took for that trigger's targets, which the rest of them keep
@@ -383,23 +393,18 @@ impl Interp {
     }
 
     /// Template entries `from..to` of `parse` applied to `walk`, the first
-    /// with `operand` where the stream evaluated it, or from the target
-    /// `resume` names where the walk stopped in it: a trigger and then its
+    /// trigger as `start` says: with the operand the stream evaluated, or
+    /// from the target after the one the walk stopped at: a trigger and then its
     /// targets, or a comma, which steps to the next parse string
     /// (`r[parse.multiple.comma]`). Stops at the first message-term target
     /// it reaches, and answers where.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the clause's template, the entries to walk, where in them, and the walk in hand"
-    )]
     fn walk_entries(
         &mut self,
         code: &Code<'_>,
         parse: &Parse,
         from: usize,
         to: usize,
-        mut operand: Option<ObjRef>,
-        mut resume: Option<Resume>,
+        mut start: Start,
         walk: &mut Walk,
     ) -> Result<Option<Stop>, Failure> {
         let indent = self.activity.clause_state.current_value_indent;
@@ -425,18 +430,18 @@ impl Interp {
                 }
                 continue;
             };
-            let (first, traced) = match resume.take() {
-                Some(resume) => (resume.target, resume.traced),
-                None => {
-                    match operand.take() {
-                        Some(value) => self.apply_trigger_value(
+            let (first, traced) = match std::mem::replace(&mut start, Start::Pattern) {
+                Start::Resume(resume) => (resume.target, resume.traced),
+                start => {
+                    match start {
+                        Start::Operand(value) => self.apply_trigger_value(
                             trigger,
                             value,
                             &walk.source,
                             &mut walk.cursor,
                             indent,
                         )?,
-                        None => {
+                        _ => {
                             self.apply_trigger(
                                 code,
                                 trigger,
@@ -520,7 +525,7 @@ impl Interp {
             self.trace_walk_source(&walk)?;
         }
         let to = usize::from(to);
-        let stopped = self.walk_entries(code, parse, 0, to, None, None, &mut walk)?;
+        let stopped = self.walk_entries(code, parse, 0, to, Start::Pattern, &mut walk)?;
         if stopped.is_some() || (to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED) {
             if walk.value == ObjRef::NIL
                 && let SourceText::Owned(line) = &walk.source
@@ -699,14 +704,13 @@ impl Interp {
     ) -> Result<(), Failure> {
         let parse = parse_of(clause)?;
         let mut walk = self.filed_walk(parse, registers, base);
-        let (value, resume) = if operand == crate::ir::Op::ARG_OMITTED {
-            (None, Some(self.resumed_walk(registers, base, &mut walk)?))
+        let start = if operand == crate::ir::Op::ARG_OMITTED {
+            Start::Resume(self.resumed_walk(registers, base, &mut walk)?)
         } else {
-            (Some(registers.get(operand)), None)
+            Start::Operand(registers.get(operand))
         };
         let to = usize::from(to);
-        let stopped =
-            self.walk_entries(code, parse, usize::from(from), to, value, resume, &mut walk)?;
+        let stopped = self.walk_entries(code, parse, usize::from(from), to, start, &mut walk)?;
         if stopped.is_some() || to < parse.template.len() {
             Self::file_walk(registers, base, &walk, stopped)?;
         }
