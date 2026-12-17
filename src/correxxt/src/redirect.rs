@@ -1402,7 +1402,7 @@ impl Interp {
 /// and `Primitive::SmallInt` for a small integer, and both take the `String`
 /// class. Measured, `with input using 42` feeds one line rather than being
 /// asked for an array.
-fn is_string(interp: &Interp, value: ObjRef) -> bool {
+pub(crate) fn is_string(interp: &Interp, value: ObjRef) -> bool {
     match value.decode() {
         Decoded::Text(_) | Decoded::SmallInt(_) => true,
         Decoded::Heap { .. } => matches!(

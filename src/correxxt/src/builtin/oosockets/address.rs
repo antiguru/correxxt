@@ -17,7 +17,6 @@ use crate::{Failure, Interp};
 
 /// The precision a whole-number argument is read at, the language's default
 /// `NUMERIC DIGITS`.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 const WHOLE_DIGITS: usize = 9;
 
 /// An IPv4 or IPv6 address, with the zone (an interface's index) of an IPv6
@@ -287,7 +286,6 @@ pub(crate) fn interface_name(_index: u32) -> Option<String> {
 
 /// `host:port`, with brackets around an IPv6 address, as a connected
 /// socket's `string` shows its peer.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 pub(crate) fn endpoint(host: &[u8], port: u16) -> Vec<u8> {
     let mut text = Vec::with_capacity(host.len() + 8);
     let bracketed = host.contains(&b':');
@@ -306,7 +304,6 @@ pub(crate) fn endpoint(host: &[u8], port: u16) -> Vec<u8> {
 /// A port where a socket connects or sends: a number, or a service's name
 /// that the lookup engine resolves.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 pub(crate) enum Port {
     Number(u16),
     Service(Vec<u8>),
@@ -334,13 +331,11 @@ pub(crate) fn host_argument(
 
 /// The whole number `text` is, `None` where it is not one at the default
 /// precision.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
-fn whole(text: &[u8]) -> Option<i64> {
+pub(crate) fn whole(text: &[u8]) -> Option<i64> {
     Number::parse_bytes(text)?.whole_value(WHOLE_DIGITS)
 }
 
 /// 88.907 for port `text` out of 0 to 65535.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 fn port_out_of_range(name: &str, text: &[u8]) -> Failure {
     Raised::syntax(
         88,
@@ -357,7 +352,6 @@ fn port_out_of_range(name: &str, text: &[u8]) -> Failure {
 
 /// A port where a socket is made to listen or receive: a whole number from 0
 /// to 65535 (88.903, 88.907); 0 asks the system for a free one.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 pub(crate) fn listening_port(
     interp: &mut Interp,
     value: ObjRef,
@@ -373,7 +367,6 @@ pub(crate) fn listening_port(
 /// A port where a socket connects or sends: 88.908 where empty; a whole
 /// number from 0 to 65535 (88.907 out of it); any other string a service's
 /// name.
-#[expect(dead_code, reason = "the socket classes' natives use it")]
 pub(crate) fn connecting_port(
     interp: &mut Interp,
     value: ObjRef,

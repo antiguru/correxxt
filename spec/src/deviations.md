@@ -2054,6 +2054,70 @@ of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
 
+## 223. ooSockets methods without arguments take none
+
+A method of the `oosockets.cls` package that its book documents without
+arguments, such as `close`, `flush`, `description` or `localAddress`, raises
+`SYNTAX 93.902` when it is given one, as a built-in method does. ooRexx raises
+it for some of them, such as `shutdownInput` and the getters of attributes
+like `lineEnd` and `readTimeout`, and ignores the argument for the others,
+which then do what they do without it
+([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 224. A close from another activity leaves NOTREADY:closed
+
+A read or a write of a `TCPSocket` of the `oosockets.cls` package that waits
+while another activity closes the socket, by `close`, a `close` that lingers or
+`abort`, ends with `NOTREADY`, the description
+`NOTREADY:closed`, which the ooSockets book gives for a socket this program
+closed. ooRexx raises `NOTREADY` with the description `ERROR:EBADF socket is
+closed` there ([rule](r:oosockets.tcpsocket.deviation.224)). Ruled by the
+owner on 2026-12-15 (#1245).
+
+## 225. bufferOutput takes no .nil
+
+Setting `bufferOutput` of a `TCPSocket` of the `oosockets.cls` package to
+`.nil` raises `SYNTAX 88.917`, as any other value that is not `.true`,
+`.false` or a positive whole number does. ooRexx raises `SYNTAX 97.1`
+([rule](r:oosockets.tcpsocket.deviation.225)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 226. select takes a collection's items
+
+`select` of the `Network` class from the `oosockets.cls` package takes the
+sockets of any collection from its items, a `Directory`'s and a `Stem`'s as
+well. ooRexx takes a `Directory`'s indexes and a `Stem`'s tails, and raises
+`SYNTAX 88.917` for them as items that are not sockets
+([rule](r:oosockets.network.deviation.226)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 227. read takes what has come since
+
+`read` of a `TCPSocket` of the `oosockets.cls` package returns, besides the
+bytes it has taken in already, what has come since, as far as it goes without
+waiting, as the ooSockets book's "the bytes that have come" says. ooRexx
+returns only the bytes it had taken in
+([rule](r:oosockets.tcpsocket.deviation.227)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 228. IP_TOS outside a byte raises
+
+Setting the option `IP_TOS` of a socket of the `oosockets.cls` package to a
+value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`. ooRexx keeps the
+value's low byte, so that 300 becomes 44
+([rule](r:oosockets.options.deviation.228)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 229. SO_LINGER takes a fraction of a second
+
+The option `SO_LINGER` of a `TCPSocket` of the `oosockets.cls` package takes
+its seconds with a fraction, as the `linger` attribute does, so that what it
+reads can be set again. ooRexx takes only whole seconds and raises
+`SYNTAX 88.917` for a fraction, though it reads the fraction `linger` was set
+to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
+2026-12-16 (#1245).
+
 ## 235. A blocked native call returns after a nested construct it let run
 
 While a call into a native library that is not built in, or a wait for an
