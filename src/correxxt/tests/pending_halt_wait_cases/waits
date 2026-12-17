@@ -149,6 +149,34 @@ h: say 'halted' (time('e') > 2) sigl rc
 rc> 0
 out> halted 0 3 3
 
+# a forwarded command (r[class.nativecommandhandler.command]), whose wait the
+# halt queued as the clause that forwards it starts ends as it ends a command's
+# issued directly: the child ends with the wait and never touches the file.
+program halt=40
+signal on syntax name h
+x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
+f = systempfilename('/tmp/correxxt-halted-????????')
+address system 'sleep 0.3; touch' f
+say 'not halted'
+exit
+h: say 'halted' condition('o')~code
+address system 'sleep 1'
+say (stream(f, 'c', 'query exists') == '')
+call sysfiledelete f
+exit
+::class fwd inherit CommandHandler
+::method init
+  expose below
+  use arg below
+::method command
+  expose below
+  use arg command, caller
+  return below~command(command, caller)
+----
+rc> 0
+out> halted 4.1
+out> 1
+
 # A halt for the clause that calls a routine is taken when the routine
 # returns (r[conc.halt.signal]): it does not end the routine's sleep.
 program halt=3
