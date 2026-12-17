@@ -350,14 +350,15 @@ out> halted 0 3 3
 # a forwarded command (r[class.nativecommandhandler.command]), whose wait the
 # halt queued as the clause that forwards it starts ends as it ends a command's
 # issued directly: the child ends with the wait and never touches the file.
+# K is the boundary that starts the native handler's forwarding clause in the
+# class library, and the output tells that boundary from the others: RC is
+# the forward's -4, from the ERROR it leaves pending, only where the halt ended
+# the forwarded wait.
 program halt=40
-signal on syntax name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 f = systempfilename('/tmp/correxxt-halted-????????')
 address system 'sleep 0.3; touch' f
-say 'not halted'
-exit
-h: say 'halted' condition('o')~code
+say 'rc' rc
 address system 'sleep 1'
 say (stream(f, 'c', 'query exists') == '')
 call sysfiledelete f
@@ -369,10 +370,15 @@ exit
 ::method command
   expose below
   use arg command, caller
+  signal on syntax name stopped
   return below~command(command, caller)
+stopped:
+  say 'handler took' condition('o')~code
+  return 'stopped'
 ----
 rc> 0
-out> halted 4.1
+out> handler took 4.1
+out> rc -4
 out> 1
 
 # A halt for the clause that calls a routine is taken when the routine
