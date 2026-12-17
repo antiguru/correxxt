@@ -180,7 +180,7 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
 /// the callback's thread made above that lend, vacated with `island`
 /// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does
 /// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its base and
-/// room as before the lend, and gives it back.
+/// room as before the lend, which hands the baton on as it ends.
 pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, usize)) {
     let mut root = island.take(baton);
     // SAFETY: as in `wait_served`: this thread holds the baton by the vacancy
@@ -188,8 +188,9 @@ pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, u
     // only once it has the vacancy back, which this thread gives back only
     // after the borrow ends. The lender's own borrow is idle meanwhile, as it
     // is while its lend runs.
-    unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1);
-    baton.give_back();
+    if !unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1) {
+        baton.give_back();
+    }
 }
 
 /// On the timer thread, a slice after a native call vacated the baton as the

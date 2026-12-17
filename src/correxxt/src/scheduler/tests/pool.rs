@@ -380,13 +380,12 @@ fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
     );
 }
 
-/// The leftover of a served vacancy (Deviation 235): main's pinned `NAP` outlasts a slice, so a
-/// thread runs the forcer meanwhile, whose `GC('FORCE')` runs an `UNINIT` that waits for main to
-/// set a flag. Once `NAP` has returned, main goes on only when the `UNINIT` has ended, its wait
-/// for the flag having run out.
-// spec: native.threads.blocking.deviation.235
+/// As [`a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_waits`], with an
+/// `UNINIT` that waits for the flag in a loop of clauses with no wait in it: main's thread is
+/// handed a turn at the end of the `UNINIT`'s slice.
+// spec: native.threads.blocking
 #[test]
-fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
+fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_loops() {
     let ran = run(
         ".environment~log = .array~new\n\
          .environment~go = .false\n\
@@ -411,7 +410,50 @@ fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
          ::method uninit\n\
            .environment~log~append('uninit starts')\n\
            .environment~started += 1\n\
-           do 50 until .environment~go\n\
+           do 20000000 until .environment~go\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
+    );
+}
+
+/// Main's pinned `NAP` outlasts a slice, so a thread runs the forcer meanwhile, whose
+/// `GC('FORCE')` runs an `UNINIT` that waits for main to set a flag. Once `NAP` has returned,
+/// main's thread is handed a turn at the `UNINIT`'s next wait, rather than waiting until the
+/// `UNINIT` has ended, and sets the flag within the method's wait.
+// spec: native.threads.blocking, native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_waits() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         interpret 'call NAP'\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
              call syssleep 0.01\n\
            end\n\
            .environment~log~append('uninit ends')\n",
@@ -420,7 +462,7 @@ fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(
         ran.stdout(),
-        "worker done\nuninit starts|uninit ends|GC returns|main goes on\n"
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
     );
 }
 
@@ -454,6 +496,79 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 0 other\n");
     assert_eq!(MEETINGS[3].outcome(), (2, 0));
+}
+
+/// The exception of Deviation 235: a native call that blocks, made by a callback of main's
+/// vacated call, whose vacancy the thread that lent the baton for the callback serves. Main's
+/// pinned `AWAITTHENSEND` waits for a file a started writer writes, then sends `INNER`, which
+/// naps ten times; meanwhile the forcer, which waits for the naps under a guard so that the
+/// callback stops neither it nor a wait of its, runs a `GC('FORCE')` whose `UNINIT` waits for
+/// `INNER` to set a flag. Once a `NAP` has returned, `INNER` goes on only when the `UNINIT` has ended, its wait for
+/// the flag having run out.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
+    let path = awaited_file("lender-serves-uninit");
+    let ran = run(
+        &format!(
+            ".environment~log = .array~new\n\
+             .environment~go = .false\n\
+             .environment~w = .w~new\n\
+             .environment~started = 0\n\
+             x = .blocker~new\n\
+             drop x\n\
+             m = .worker~new~start('forcer')\n\
+             .worker~new~start('writer')\n\
+             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             say m~result\n\
+             say .environment~log~makeString('l', '|')\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method inner\n\
+               .environment~w~raise\n\
+               do 10\n\
+                 call NAP\n\
+               end\n\
+               .environment~log~append('inner goes on')\n\
+               .environment~go = .true\n\
+             ::class worker\n\
+             ::method writer unguarded\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+             ::method forcer unguarded\n\
+               .environment~w~awaitnap\n\
+               do 600 until .environment~started > 0\n\
+                 call gc 'force'\n\
+               end\n\
+               .environment~log~append('GC returns')\n\
+               return 'worker done'\n\
+             ::class w\n\
+             ::method init\n\
+               expose napping\n\
+               napping = 0\n\
+             ::method raise\n\
+               expose napping\n\
+               napping = 1\n\
+             ::method awaitnap\n\
+               expose napping\n\
+               guard on when napping = 1\n\
+             ::class blocker\n\
+             ::method uninit\n\
+               .environment~log~append('uninit starts')\n\
+               .environment~started += 1\n\
+               do 300 until .environment~go\n\
+                 call syssleep 0.01\n\
+               end\n\
+               .environment~log~append('uninit ends')\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|uninit ends|GC returns|inner goes on\n"
+    );
 }
 
 /// A native call that blocks, made by a callback of another native call whose vacancy a thread

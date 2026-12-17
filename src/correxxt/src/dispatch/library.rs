@@ -2043,11 +2043,9 @@ impl Vacated {
                 activity: self.activity,
                 frame: self.frame,
             });
-            let returned = self.baton.await_return(vacancy);
-            assert!(
-                matches!(returned, crate::baton::Returned::Back),
-                "a vacated call was handed a turn"
-            );
+            // A turn comes only once the call's return has been filed: the
+            // vacancy stays the base of its server's strand, which ends it.
+            let _ = self.baton.await_return(vacancy);
         }
         self.vacancy.set(None);
         answer

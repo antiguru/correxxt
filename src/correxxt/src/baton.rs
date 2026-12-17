@@ -59,6 +59,10 @@ struct State<L> {
     turn: Option<L>,
     /// The numbers of the vacancies on a strand, in force or set aside.
     vacancies: std::collections::BTreeSet<u64>,
+    /// The lends their lenders wait for directly in [`Baton::lend`], each by
+    /// its lender and number, innermost last: not while the lender serves a
+    /// vacancy above it.
+    awaited: Vec<(thread::ThreadId, u64)>,
 }
 
 /// A strand set aside: its lends, innermost last, the thread the baton is
@@ -66,10 +70,6 @@ struct State<L> {
 /// that vacancy's number: it is in force again once that vacancy's strand
 /// ends.
 struct Parked<L> {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     thread: thread::ThreadId,
     below: Option<u64>,
     lends: Vec<Lend<L>>,
@@ -190,10 +190,6 @@ impl<L> State<L> {
     /// # Panics
     ///
     /// If no strand set aside is `to`'s to go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     fn take_parked(&mut self, to: thread::ThreadId) -> Vec<Lend<L>> {
         let at = (self.parked.iter())
             .rposition(|parked| parked.thread == to)
@@ -203,10 +199,6 @@ impl<L> State<L> {
 
     /// Sets the strand in force aside, for `thread` to go on with, and puts
     /// the one `to` goes on with in force ([`State::take_parked`]).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     fn switch_strand(&mut self, thread: thread::ThreadId, to: thread::ThreadId) {
         let resumed = self.take_parked(to);
         let set_aside = std::mem::replace(&mut self.lends, resumed);
@@ -268,6 +260,7 @@ impl<L: Copy> Baton<L> {
                 made: 0,
                 turn: None,
                 vacancies: std::collections::BTreeSet::new(),
+                awaited: Vec::new(),
             }),
             changed: Condvar::new(),
             held_by: AtomicU64::new(0),
@@ -447,18 +440,50 @@ impl<L: Copy> Baton<L> {
         if state.waiting > 0 {
             self.changed.notify_all();
         }
+        state.awaited.push((me, number));
         while state.find(number).is_some() || state.holder != Some(me) {
             if let Some(serve) = serve.as_mut()
                 && state.holder == Some(me)
                 && let Some(lent) = Self::handed_above(&state, number, me)
             {
+                state.awaited.retain(|&awaited| awaited != (me, number));
                 drop(state);
                 serve(lent);
                 state = lock(&self.state);
+                state.awaited.push((me, number));
                 continue;
             }
             state = self.await_change(state);
         }
+        state.awaited.retain(|&awaited| awaited != (me, number));
+    }
+
+    /// Whether the strand set aside last for `thread` to go on with may be
+    /// handed the baton: each lend on it that another thread made for a
+    /// callback is one its lender waits for directly, so that the lend's end
+    /// finds the lender there, or is `returning`'s, which goes back to wait
+    /// for it as it hands the baton on.
+    pub(crate) fn may_go_on(
+        &self,
+        thread: thread::ThreadId,
+        returning: Option<thread::ThreadId>,
+    ) -> bool {
+        let state = lock(&self.state);
+        let Some(strand) = (state.parked.iter())
+            .rev()
+            .find(|parked| parked.thread == thread)
+        else {
+            return false;
+        };
+        (strand.lends.iter())
+            .filter(|lend| !lend.vacancy && lend.lender != thread)
+            .all(|lend| {
+                Some(lend.lender) == returning
+                    || (state.awaited.iter())
+                        .rev()
+                        .find(|(lender, _)| *lender == lend.lender)
+                        .is_some_and(|&(_, number)| number == lend.number)
+            })
     }
 
     /// What the vacancy in force was made with, where it is the base of the
@@ -608,10 +633,6 @@ impl<L: Copy> Baton<L> {
     ///
     /// If this thread does not hold it, or no strand set aside is `to`'s to
     /// go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     pub(crate) fn hand_turn(&self, to: thread::ThreadId, lent: L) -> L {
         let me = me().1;
         let mut state = lock(&self.state);
@@ -645,10 +666,6 @@ impl<L: Copy> Baton<L> {
     ///
     /// If the strand in force is not that vacancy alone, or no strand set
     /// aside is `to`'s to go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     pub(crate) fn end_strand(&self, to: thread::ThreadId, lent: L) {
         let me = me().1;
         let mut state = lock(&self.state);

@@ -2052,17 +2052,19 @@ of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
 
-## 235. A blocked native call returns after a nested construct it let run
+## 235. A blocked native call runs the others only after a slice
 
 While a call into a native library that is not built in, or a wait for an
-answer of the API service, has kept an activity off the interpreter for longer
-than a scheduling slice, the other activities run on another thread
-([rule](r:native.threads.blocking.deviation.235)). One that enters a nested
-construct there, such as INTERPRET, a method that `run` runs or an `UNINIT`
-method that a collection runs, holds the blocked activity back once its call
-has returned, until the construct ends; a construct that waits for the blocked
-activity to act waits until its wait ends some other way, or for ever. ooRexx
-runs each activity on its own thread, so the call's activity goes on as soon as
-the call returns. A call that returns within the slice runs no other activity
-and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
-redesigns the hand-back.
+answer of the API service, keeps an activity off the interpreter, the other
+activities run on another thread only once it has done so for longer than a
+scheduling slice ([rule](r:native.threads.blocking.deviation.235)); a call
+that returns within the slice runs no other activity. ooRexx runs each
+activity on its own thread, so the others run throughout the call. Once the
+call has returned, its activity goes on as a ready activity does, also where
+the thread running the others is inside a nested construct, such as INTERPRET,
+a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
+lets it go on at once. A call made by a callback, where the thread that lent the
+baton for the callback runs the others, goes on only once that thread has left
+each nested construct it entered meanwhile (#1701). Ruled by the owner on
+2026-12-16 (#1701). It held every call's activity back until such a construct
+ended, until the redesign that ruling called for narrowed it.
