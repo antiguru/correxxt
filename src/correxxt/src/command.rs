@@ -723,6 +723,14 @@ impl Blocked {
 /// as a signal's code is. DEVIATIONS entry 10.
 const INTERRUPTED: i32 = -4;
 
+/// What a collector on the baton sends ([`Interp::collect_on_baton`]).
+enum Arrived {
+    /// A piece the child wrote, as it arrives.
+    Piece(Piece, Vec<u8>),
+    /// The child's end, with what was not sent as pieces.
+    Ended(Waited),
+}
+
 /// How long a command's wait on the baton goes between looks for a posted
 /// halt ([`Interp::collect_on_baton`]): the halt ends the wait at most this
 /// much after it arrives.
@@ -1085,12 +1093,18 @@ impl Interp {
     /// past [`Interp::sim_block_bound`]'s real time is abandoned, its child's
     /// process group killed, and refused.
     ///
-    /// Otherwise a halt ends the wait as it ends a parked command's
+    /// Otherwise each piece the child writes is taken as it arrives, as a
+    /// parked command's is ([`Block::stream`]): one for this interpreter's
+    /// output or error is written there, and one for the output target is
+    /// kept for it. A halt ends the wait as it ends a parked command's
     /// ([`Blocks::abandon`], `r[conc.halt.deviation.10]`): one owed a wait
     /// when it begins ([`Interp::halt_owes_a_wait`]), or one posted while it
     /// lasts, which this thread serves as the drive loop would. The command
-    /// answers [`INTERRUPTED`] and nothing it wrote, and its child runs on
-    /// unwaited for, as a parked command's does.
+    /// answers [`INTERRUPTED`], the target keeps the pieces that arrived
+    /// before (`r[conc.halt.deviation.12]`), and its child runs on unwaited
+    /// for, as a parked command's does: what it writes to this interpreter's
+    /// output or error from then on is posted to the inbox, which the drive
+    /// loop writes ([`crate::scheduler::Posted::Output`]).
     fn collect_on_baton(
         &mut self,
         running: std::process::Child,
@@ -1100,31 +1114,88 @@ impl Interp {
     ) -> Result<Waited, Failure> {
         let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
-        let collector = std::thread::spawn(move || {
-            crate::signal::block();
-            let waited = crate::signal::unblocked(|| collect(running, input, merged, ends, None));
-            let _ = sender.send(waited);
-        });
         if let Some(bound) = self.sim_block_bound() {
+            std::thread::spawn(move || {
+                crate::signal::block();
+                let waited =
+                    crate::signal::unblocked(|| collect(running, input, merged, ends, None));
+                let _ = sender.send(Arrived::Ended(waited));
+            });
             return match receiver.recv_timeout(bound) {
-                Ok(waited) => Ok(waited),
+                Ok(Arrived::Ended(waited)) => Ok(waited),
+                Ok(Arrived::Piece(..)) => unreachable!("an unrouted collector sends no piece"),
                 Err(_) => {
                     end.kill();
                     Err(crate::Loud::sim_blocked_command().into())
                 }
             };
         }
+        // Set, under its lock, once a halt has ended the wait: the pieces
+        // then go to the inbox, and none is sent after the last one this
+        // thread drains.
+        let abandoned = crate::sync::Arc::new(crate::sync::Mutex::new(false));
+        let posts = self.timer.inbox();
+        let collector = {
+            let abandoned = crate::sync::Arc::clone(&abandoned);
+            std::thread::spawn(move || {
+                crate::signal::block();
+                let written = |piece: Piece, bytes: Vec<u8>| {
+                    let abandoned = crate::sync::lock(&abandoned);
+                    if !*abandoned {
+                        let _ = sender.send(Arrived::Piece(piece, bytes));
+                        return;
+                    }
+                    match piece {
+                        Piece::Out => posts.post(crate::scheduler::Posted::Output {
+                            error: false,
+                            bytes,
+                        }),
+                        Piece::Err => {
+                            posts.post(crate::scheduler::Posted::Output { error: true, bytes });
+                        }
+                        // The target is finished with what arrived before.
+                        Piece::Captured => {}
+                    }
+                };
+                let out = match ends[0] {
+                    true => Piece::Out,
+                    false => Piece::Captured,
+                };
+                let err = ends[1].then_some(Piece::Err);
+                let waited = crate::signal::unblocked(|| {
+                    collect(running, input, merged, ends, Some((&written, out, err)))
+                });
+                let _ = sender.send(Arrived::Ended(waited));
+            })
+        };
+        let mut captured = Vec::new();
         loop {
             if self.halt_owes_a_wait() {
                 self.halt_ended_a_wait();
+                *crate::sync::lock(&abandoned) = true;
+                for arrived in receiver.try_iter() {
+                    if let Arrived::Piece(piece, bytes) = arrived {
+                        self.take_written_piece(piece, &bytes, &mut captured);
+                    }
+                }
                 return Ok(Waited {
                     rc: INTERRUPTED,
-                    out: Vec::new(),
+                    out: captured,
                     err: Vec::new(),
                 });
             }
             match receiver.recv_timeout(HALT_POLL) {
-                Ok(waited) => return Ok(waited),
+                Ok(Arrived::Piece(piece, bytes)) => {
+                    self.take_written_piece(piece, &bytes, &mut captured);
+                    self.serve_signal_now();
+                }
+                Ok(Arrived::Ended(waited)) => {
+                    // A routed stream left nothing in the answer.
+                    return Ok(Waited {
+                        out: captured,
+                        ..waited
+                    });
+                }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => self.serve_signal_now(),
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                     // The collector ended without an answer: it panicked.
@@ -1134,6 +1205,16 @@ impl Interp {
                     }
                 }
             }
+        }
+    }
+
+    /// A piece a command's child wrote, taken on the baton: written to this
+    /// interpreter's output or error, or kept in `captured` for the target.
+    fn take_written_piece(&mut self, piece: Piece, bytes: &[u8], captured: &mut Vec<u8>) {
+        match piece {
+            Piece::Out => self.write_out(bytes),
+            Piece::Err => self.write_err(bytes),
+            Piece::Captured => captured.extend_from_slice(bytes),
         }
     }
 
