@@ -230,6 +230,21 @@ pub(crate) enum Awaited<L> {
     Closed,
 }
 
+/// What [`Baton::take_vacancy`] found.
+#[derive(Debug, PartialEq, Eq)]
+#[must_use]
+pub(crate) enum Took<L> {
+    /// This thread took its vacancy back, as [`Baton::reclaim_free`] does.
+    Back,
+    /// A thread holds the baton otherwise: by the vacancy handed to it, or by
+    /// a lend above it that the vacancy's server made.
+    Served,
+    /// While a thread holds this thread's vacancy by its claim and has lent
+    /// the baton on from it, this thread claimed the free vacancy innermost
+    /// above, vacated with this, as [`Awaited::Vacancy`].
+    Above(L),
+}
+
 /// How the baton came back to a thread waiting in [`Baton::await_return`].
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
@@ -765,23 +780,41 @@ impl<L: Copy> Baton<L> {
 
     /// Takes the vacancy numbered `number` back for this thread, which
     /// vacated it, where it is free and innermost, until
-    /// [`Baton::give_back_or_free`]: whether it took it. While a thread
-    /// holds the vacancy by its claim, also where that thread has lent the
-    /// baton on from it, as to itself for its own callback
-    /// ([`Baton::lend_to_self`]), it first blocks until that thread hands it
-    /// on or frees it. It answers `false` where a thread holds the baton
-    /// otherwise, by the vacancy handed to it or by a lend above it that the
-    /// vacancy's server made.
-    pub(crate) fn take_vacancy(&self, number: u64) -> bool {
+    /// [`Baton::give_back_or_free`]: [`Took::Back`]. While a thread holds the
+    /// vacancy by its claim, it first blocks until that thread hands it on
+    /// or frees it; where that thread has lent the baton on from it, as to
+    /// itself for its own callback ([`Baton::lend_to_self`]), and a vacancy
+    /// made above that lend is free and innermost meanwhile, this thread
+    /// claims that one instead ([`Took::Above`]), as a callback takes a free
+    /// baton: the thread that made it may be waiting at native level for
+    /// this thread's callback. [`Took::Served`] where a thread holds the
+    /// baton otherwise, by the vacancy handed to it or by a lend above it
+    /// that the vacancy's server made.
+    pub(crate) fn take_vacancy(&self, number: u64) -> Took<L> {
         let me = me().1;
         let mut state = lock(&self.state);
         loop {
             if self.take_vacancy_locked(&mut state, number, me) {
-                return true;
+                return Took::Back;
             }
-            let claimed = state.find(number).is_some_and(|(lend, _)| lend.claimed);
-            if !claimed {
-                return false;
+            let Some((vacancy, in_force)) = state.find(number) else {
+                return Took::Served;
+            };
+            if !vacancy.claimed {
+                return Took::Served;
+            }
+            // The claimed vacancy is not free, so a free one innermost lies
+            // above it, made under a lend the claimer made from it.
+            if in_force
+                && state.holder.is_none()
+                && let Some(above) = state.lends.last_mut()
+                && above.free()
+            {
+                above.lendee = Some(me);
+                above.claimed = true;
+                let lent = above.lent;
+                self.set_holder(&mut state, Some(me));
+                return Took::Above(lent);
             }
             // A claimer hands the vacancy on or frees it, at the latest once
             // the callback it serves in it has returned
@@ -1002,7 +1035,7 @@ impl<L: Copy> Baton<L> {
 
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use super::{Awaited, Baton, LateClaim, Returned};
+    use super::{Awaited, Baton, LateClaim, Returned, Took};
 
     /// A late claim takes only the vacancy it names: one taken back and made
     /// again is a new vacancy, which a claim naming the old
@@ -1034,7 +1067,7 @@ mod tests {
         let baton = Baton::<u8>::new();
         baton.acquire();
         let number = baton.vacate(1);
-        assert!(baton.take_vacancy(number));
+        assert_eq!(baton.take_vacancy(number), Took::Back);
         let (freed, ran) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
             scope.spawn(|| {
@@ -1100,9 +1133,48 @@ mod tests {
                 assert!(!baton.held_here());
             });
             seen.recv().expect("the claimer lends to itself");
-            assert!(baton.take_vacancy(vacancy));
+            assert_eq!(baton.take_vacancy(vacancy), Took::Back);
             assert!(ended.load(std::sync::atomic::Ordering::SeqCst));
             baton.give_back_or_free();
+        });
+        assert!(baton.reclaim_free(vacancy));
+        baton.release();
+    }
+
+    /// Where a claimer serving itself has vacated the baton again above its
+    /// lend to itself, as its callback's own native call does, the vacating
+    /// thread's take claims that vacancy rather than waiting the claimer out,
+    /// and the claimer's call takes it back once the take frees it.
+    #[test]
+    fn a_vacating_thread_claims_a_vacancy_above_a_claimer_serving_itself() {
+        let baton = std::sync::Arc::new(Baton::<u8>::new());
+        baton.acquire();
+        let vacancy = baton.vacate(1);
+        let (vacated, seen) = std::sync::mpsc::channel();
+        let (claimed, taken) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let baton = &baton;
+            scope.spawn(move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                let hook_baton = std::sync::Arc::clone(baton);
+                baton.lend_to_self(2, move || hook_baton.free_vacancy());
+                let above = baton.vacate(3);
+                vacated.send(()).expect("the test waits for the vacancy");
+                // Bounded, so that a take that waits the claimer out instead
+                // fails below rather than hanging.
+                let _ = taken.recv_timeout(std::time::Duration::from_secs(5));
+                assert_eq!(baton.await_return(above), Returned::Back);
+                assert_eq!(baton.lent(), Some(2));
+                baton.give_back();
+            });
+            seen.recv().expect("the claimer vacates above its lend");
+            assert_eq!(baton.take_vacancy(vacancy), Took::Above(3));
+            assert!(baton.held_here());
+            claimed.send(()).expect("the claimer waits for the take");
+            baton.free_vacancy();
         });
         assert!(baton.reclaim_free(vacancy));
         baton.release();
@@ -1175,8 +1247,9 @@ mod tests {
                 baton.free_vacancy();
             });
             seen.recv().expect("the claimer claims");
-            assert!(
+            assert_eq!(
                 baton.take_vacancy(vacancy),
+                Took::Back,
                 "the vacancy was not taken back"
             );
             assert!(baton.held_here());
@@ -1209,8 +1282,9 @@ mod tests {
                 claimer.hand_vacancy(to);
             });
             seen.recv().expect("the server is handed the vacancy");
-            assert!(
-                !baton.take_vacancy(vacancy),
+            assert_eq!(
+                baton.take_vacancy(vacancy),
+                Took::Served,
                 "a served vacancy was taken back"
             );
         });

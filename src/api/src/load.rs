@@ -820,6 +820,35 @@ pub unsafe extern "C-unwind" fn await_send_twice(
     std::ptr::null_mut()
 }
 
+/// `AWAITFILE(path)`: waits up to two seconds for a file at `path`, without
+/// calling back, answering whether it appeared: a native that waits for
+/// another thread, for a test.
+///
+/// # Safety
+/// As [`send_then_await`].
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn await_file_briefly(
+    _context: *mut RexxCallContext_,
+    arguments: *mut ValueDescriptor,
+) -> *mut u16 {
+    use crate::values::code;
+    static SIGNATURE: [u16; 3] = [code::LOGICAL_T, code::CSTRING, ARGUMENT_TERMINATOR];
+    if arguments.is_null() {
+        return SIGNATURE.as_ptr().cast_mut();
+    }
+    // SAFETY: as `send_then_await`'s; `SIGNATURE` declares one argument.
+    unsafe {
+        let path = CStr::from_ptr((*arguments.add(1)).value.value_CSTRING);
+        let path = std::path::PathBuf::from(path.to_string_lossy().into_owned());
+        let appeared = (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            path.exists()
+        });
+        (*arguments).value.value_logical_t = usize::from(appeared);
+    }
+    std::ptr::null_mut()
+}
+
 /// Waits up to thirty seconds for a file at `path`, a bound only a test
 /// whose file never appears reaches.
 fn await_file_long(path: &CStr) {
