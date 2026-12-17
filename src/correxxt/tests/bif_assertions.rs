@@ -1060,7 +1060,8 @@ fn every_exempt_attribution_is_a_declared_outcome() {
     // `ANOMALY`'s three are two of `ERRORTEXT::test_ERRORTEXT_values`, whose
     // assertions use the classes `myArray` and `myString` that the group
     // defines, and `SETLOCAL::test_endlocal_no_setlocal`, whose assertion calls
-    // the group's own `run` method; a lifted-out row cannot reach either.
+    // the group's own `run` method; a lifted-out row cannot reach either, and
+    // `corpus/bif-exempt.txt`'s header gives each row's cause.
     const DERIVED: &[(&str, usize)] = &[("MISMATCH", 28), ("RAISE-MISMATCH", 0), ("ANOMALY", 3)];
 
     let names: Vec<&str> = DERIVED.iter().map(|(name, _)| *name).collect();

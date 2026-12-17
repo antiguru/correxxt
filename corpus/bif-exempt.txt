@@ -27,6 +27,14 @@
 # `run` raises 97.2 (a private method) on ooRexx as well, so the row cannot pass
 # outside the group; the group itself passes on both interpreters.
 #
+# ERRORTEXT::test_ERRORTEXT_values#7 and #12 are ANOMALY because their operands
+# are `.myArray~of('x')` and `.myString~new('sub')`, sends to classes the group
+# file defines with its own `::class` directives. Lifted out of the file, neither
+# class exists, so `.MYARRAY` and `.MYSTRING` are the strings of those names, and
+# sending them `of` and `new` raises 97.1 on ooRexx as well. With the two
+# `::class` directives appended, ooRexx prints the expected text and correxxt
+# prints the text the MISMATCH rows of the same method print.
+#
 ERRORTEXT::test_ERRORTEXT#22	MISMATCH
 ERRORTEXT::test_ERRORTEXT#27	MISMATCH
 ERRORTEXT::test_ERRORTEXT#32	MISMATCH
