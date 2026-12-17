@@ -4,8 +4,11 @@
 //! `cargo nextest`, where every test is a process of its own, it is shared by the whole run
 //! (keyed by `NEXTEST_RUN_ID`), so a run starts one daemon and not one per test. A watcher
 //! started with the first use stops the daemon and removes the directory once the process, or
-//! nextest, has ended. A run whose test process is not a direct child of `cargo-nextest` (a
-//! runner or wrapper in between) uses the process's own directory.
+//! nextest, has ended. The watcher is no descendant of the test process, as the daemon is not:
+//! a run stopped by killing a process and its descendants (a tool's stop, a timeout) kills the
+//! test but not the watcher, which then stops the daemon. A run whose test process is not a
+//! direct child of `cargo-nextest` (a runner or wrapper in between) uses the process's own
+//! directory.
 //!
 //! The directory is under `std::env::temp_dir()`, not the target directory: the daemon's socket
 //! lives in it, a unix socket path holds at most 107 bytes, and a longer checkout path (a CI
@@ -90,15 +93,17 @@ pub fn dir() -> &'static Path {
             }
             Err(error) => panic!("a runtime directory for the oracle: {error}"),
         }
+        // The shell starts the watcher in the background and exits, so the watcher's parent is
+        // no longer this process.
         let _ = Command::new("sh")
             .arg("-c")
             .arg(
-                "while kill -0 \"$0\" 2>/dev/null; do sleep 1; done; \
+                "( while kill -0 \"$0\" 2>/dev/null; do sleep 1; done; \
                  for p in /proc/[0-9]*; do \
                    [ \"$(cat \"$p/comm\" 2>/dev/null)\" = rxapi ] || continue; \
                    tr '\\0' '\\n' < \"$p/environ\" 2>/dev/null \
                      | grep -qxF \"XDG_RUNTIME_DIR=$1\" && kill \"${p#/proc/}\"; \
-                 done; rm -rf \"$1\"",
+                 done; rm -rf \"$1\" ) &",
             )
             .arg(owner.to_string())
             .arg(&dir)
@@ -107,7 +112,7 @@ pub fn dir() -> &'static Path {
             .stderr(Stdio::null())
             // Outside the test's process group: a signal sent to the test does not reach it.
             .process_group(0)
-            .spawn();
+            .status();
         dir
     })
 }
