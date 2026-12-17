@@ -690,6 +690,17 @@ mod tests {
         file_watch(&mut watches, at, watch(later));
         assert_eq!(filed(&watches), [later]);
         assert!(baton.reclaim_free(later));
+        // A vacancy taken back and given back, not freed, is gone too.
+        let given = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(given));
+        assert_eq!(filed(&watches), [given]);
+        assert!(baton.take_vacancy(given));
+        baton.give_back();
+        assert!(!baton.has_vacancy(given));
+        let last = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(last));
+        assert_eq!(filed(&watches), [last]);
+        assert!(baton.reclaim_free(last));
         baton.release();
     }
 }
