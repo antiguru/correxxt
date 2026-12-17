@@ -2796,3 +2796,24 @@ fn catch_takes_a_handler_condition_ahead_of_options_syntax() {
          ERROR catch error 8: SYNTAX 98.970\n"
     );
 }
+
+/// A native method that runs in the frame a command handler ran in before it still meets
+/// `::OPTIONS NOTREADY SYNTAX` when it raises NOTREADY: the frame no longer counts as a
+/// handler's, whose condition the command would escalate instead. The expected output is the
+/// oracle's.
+#[test]
+fn a_native_call_after_a_handler_meets_its_options_syntax() {
+    let stdout = run_program(
+        "native-frame-after-handler",
+        include_str!("classic_api/native_frame_after_handler.rex"),
+        &[
+            ("FUNCTIONPackage.cls", &function_package()),
+            ("METHODPackage.cls", &method_package()),
+        ],
+    );
+    assert_eq!(
+        stdout,
+        "before: SYNTAX 98.974\n\
+         after a handler: SYNTAX 98.974\n"
+    );
+}
