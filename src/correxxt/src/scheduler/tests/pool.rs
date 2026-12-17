@@ -132,6 +132,7 @@ fn library() -> correxxt_api::load::Library {
         ("NAP", nap),
         ("HERE", here),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
+        ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -636,6 +637,50 @@ fn a_vacated_call_that_blocks_where_a_thread_is_refused_runs_the_others_once_one
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 1 other\n");
     assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
+}
+
+/// A pool thread whose callback finds the baton vacated by a native call that blocks, and no
+/// pool thread to serve the vacancy, runs the callback on its own thread, as a callback takes a
+/// free baton, rather than waiting for the blocked call to return. The pool has one thread,
+/// which a started activity's `AWAITSENDTWICE` runs on. Main's pinned `SENDTHENAWAIT` calls back
+/// to write the file the pool thread waits for, and then waits for the file that the pool
+/// thread's own callback writes.
+// spec: native.threads.blocking
+#[test]
+fn a_recall_that_finds_no_pool_thread_runs_its_callback_in_the_vacancy() {
+    let started = awaited_file("recall-no-thread-started");
+    let called = awaited_file("recall-no-thread-called");
+    let ran = run_shaped(
+        &format!(
+            "t = .t~new~start('other')\n\
+             call syssleep 0.1\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'GO', '{called}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method go\n\
+               call lineout '{started}', 'x'\n\
+               call lineout '{started}'\n\
+             ::method ping\n\
+               call lineout '{called}', 'x'\n\
+               call lineout '{called}'\n\
+             ::method pong\n\
+               return 'other'\n\
+             ::class t\n\
+             ::method other\n\
+               return AWAITSENDTWICE('{started}', .k~new, 'PING', 'PONG')\n"
+        ),
+        Shape {
+            bound: Some(1),
+            fixed: true,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    let _ = std::fs::remove_file(&started);
+    let _ = std::fs::remove_file(&called);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread
