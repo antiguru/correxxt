@@ -4,6 +4,8 @@
 
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
+#[path = "support/process_tree.rs"]
+mod process_tree;
 
 use correxxt_inventory::errors::expand;
 use std::path::{Path, PathBuf};
@@ -536,20 +538,29 @@ fn character_builtins_refuse_the_queue() {
     }
 }
 
-/// Every process cargo runs reaches a service below the target directory, never the user's:
-/// in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's daemon
-/// through `XDG_RUNTIME_DIR`.
+/// Every process cargo runs reaches a service below the checkout's `target` directory, never the
+/// user's: in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's
+/// daemon through `XDG_RUNTIME_DIR`. `.cargo/config.toml` names that directory relative to the
+/// checkout, so it is the same when `CARGO_TARGET_DIR` puts the build elsewhere, and then does
+/// not exist: the checkout is compared, not the directory.
 #[test]
 fn tests_reach_only_private_services() {
-    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target");
-    let target = std::fs::canonicalize(&target).expect("the target directory exists");
+    let checkout = std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .expect("the checkout exists");
     for name in ["REXX_API_DIR", "XDG_RUNTIME_DIR"] {
         let value = std::env::var_os(name).unwrap_or_default();
-        let parent = Path::new(&value).parent().map(std::fs::canonicalize);
+        let target = Path::new(&value).parent();
+        let in_checkout = target.is_some_and(|target| {
+            target.file_name().is_some_and(|last| last == "target")
+                && target
+                    .parent()
+                    .and_then(|root| std::fs::canonicalize(root).ok())
+                    .is_some_and(|root| root == checkout)
+        });
         assert!(
-            matches!(parent, Some(Ok(ref dir)) if *dir == target),
+            in_checkout,
             "{name} is {value:?}, not a directory in {}",
-            target.display()
+            checkout.join("target").display()
         );
     }
 }
@@ -708,6 +719,26 @@ fn a_service_directory_too_long_for_a_socket_is_passed_over() {
 #[test]
 #[ignore = "the child half of a test, run by the_oracles_daemon_stops_with_its_test_process"]
 fn child_runs_the_oracle() {
+    run_the_oracle_once();
+}
+
+/// The child half of `the_oracles_daemon_stops_when_its_test_process_tree_is_killed`: one oracle
+/// run, then a line on stdout, then a wait for the kill.
+#[test]
+#[ignore = "the child half of a test, run by \
+            the_oracles_daemon_stops_when_its_test_process_tree_is_killed"]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a wait to be killed, not a clock"
+)]
+fn child_runs_the_oracle_and_waits() {
+    run_the_oracle_once();
+    println!("ran");
+    std::thread::sleep(std::time::Duration::from_secs(60));
+}
+
+/// One oracle run of `say 1` in this process's private runtime.
+fn run_the_oracle_once() {
     let root = Path::new(env!("REXX_ORACLE_ROOT"));
     let dir = oracle_runtime::dir();
     let program = dir.join("one.rex");
@@ -769,6 +800,77 @@ fn the_oracles_daemon_stops_with_its_test_process() {
     assert!(
         stopped,
         "an oracle rxapi in {} outlived its test process",
+        dir.display()
+    );
+}
+
+/// A run can be stopped by killing its processes and their descendants (a tool's stop button, a
+/// timeout): the test process's daemon then still stops, since it and its watcher are no
+/// descendants of the test process.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a real daemon's real exit, polled"
+)]
+fn the_oracles_daemon_stops_when_its_test_process_tree_is_killed() {
+    use std::io::BufRead;
+    let mut child = Command::new(std::env::current_exe().expect("the test binary"))
+        .args([
+            "--exact",
+            "child_runs_the_oracle_and_waits",
+            "--ignored",
+            "--nocapture",
+        ])
+        // The child is a test process of its own, not of the run it is in.
+        .env_remove("NEXTEST_RUN_ID")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the child runs");
+    let dir = std::env::temp_dir().join(format!("orc-{}", child.id()));
+    // The harness writes lines of its own around the child's.
+    let ran = std::io::BufReader::new(child.stdout.take().expect("the child's stdout"))
+        .lines()
+        .any(|line| line.is_ok_and(|line| line == "ran"));
+    if !ran {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(ran, "the child's oracle run failed");
+    assert!(
+        oracle_daemon_in(&dir),
+        "the child's oracle run started no daemon"
+    );
+    let mut tree = process_tree::descendants(child.id());
+    tree.push(child.id());
+    let killed = Command::new("kill")
+        .arg("-KILL")
+        .args(tree.iter().map(u32::to_string))
+        .status()
+        .expect("kill runs");
+    assert!(killed.success(), "killing {tree:?} failed");
+    child.wait().expect("the child ends");
+    let stopped = (0..100).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        !oracle_daemon_in(&dir) && !dir.exists()
+    });
+    if !stopped {
+        // Not left behind for the next run.
+        let _ = Command::new("sh")
+            .arg("-c")
+            .arg(
+                "for p in /proc/[0-9]*; do \
+                   [ \"$(cat \"$p/comm\" 2>/dev/null)\" = rxapi ] || continue; \
+                   tr '\\0' '\\n' < \"$p/environ\" 2>/dev/null \
+                     | grep -qxF \"XDG_RUNTIME_DIR=$0\" && kill \"${p#/proc/}\"; \
+                 done; rm -rf \"$0\"",
+            )
+            .arg(&dir)
+            .status();
+    }
+    assert!(
+        stopped,
+        "an oracle rxapi in {} outlived its killed test process tree",
         dir.display()
     );
 }

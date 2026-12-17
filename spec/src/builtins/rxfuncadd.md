@@ -216,6 +216,64 @@ say rxcalclog(1)
 0
 ```
 
+r[bif.rxfuncadd.builtin-name]
+The name of a builtin function, `BEEP`, `DIRECTORY` and `FILESPEC` included,
+is not a name that is available in the sense of [the rule
+above](r:bif.rxfuncadd.provided), since [RXFUNCQUERY](r:bif.rxfuncquery.answer)
+answers `1` for it. RXFUNCADD of such a name is decided by `module` and
+`procedure` as for any other name: a library that does not provide the name
+answers `1`, even when it is loaded by the call, and a registration for a
+library that exports the procedure answers `0`. A call of the name still runs
+the builtin.
+
+```rexx
+say rxfuncadd('Filespec', 'specclassic', 'FxClassicJoin') rxfuncquery('Filespec')
+say filespec('name', '/a/b.c')
+say rxfuncdrop('Filespec') rxfuncquery('Filespec')
+say rxfuncadd('Filespec', 'specclassic', 'FxNoSuch') rxfuncquery('Filespec')
+```
+
+```output
+0 0
+b.c
+0 1
+1 1
+```
+
+r[bif.rxfuncadd.rexx-package]
+The library `REXX`, whose routines a [`::ROUTINE`](r:dir.routine.external)
+directive with `EXTERNAL "LIBRARY REXX ..."` can bind, provides no function
+to RXFUNCADD: a call with `module` `REXX`, in capitals, answers `1` for every
+name that is not [already available](r:bif.rxfuncadd.provided), the names of
+its own routines `Beep`, `Directory` and `Filespec` included, and registers
+nothing.
+
+```rexx
+say rxfuncadd('Beep', 'REXX') rxfuncadd('directory', 'REXX', 'Directory')
+say rxfuncadd('FILESPEC', 'REXX') rxfuncadd('spec_rxfuncadd_rexx', 'REXX', 'Beep')
+say rxfuncquery('Beep') rxfuncquery('spec_rxfuncadd_rexx')
+say rxfuncdrop('Beep') rxfuncdrop('spec_rxfuncadd_rexx')
+say rxfuncadd('SysSleep', 'REXX')
+say rxfuncadd('Filespec', 'no_such_library_spec') rxfuncquery('Filespec')
+say rxfuncquery('RxCalcArcSin')
+say rxfuncadd('Beep', 'rxmath')
+say rxfuncquery('Beep') rxfuncquery('RxCalcArcSin')
+say filespec('name', '/a/b.c')
+```
+
+```output
+1 1
+1 1
+1 1
+1 1
+0
+1 1
+1
+1
+1 0
+b.c
+```
+
 r[bif.rxfuncadd.unknown-library]
 A `module` that names no library the interpreter can load, because there is
 none of that name or because the name is spelled with another case, makes the

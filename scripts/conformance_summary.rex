@@ -71,6 +71,7 @@ do fields over records(inventory(commit, 'deviations.tsv'), 4, 'deviations.tsv')
   if status == 'untestable' then call increment deviations, 'active'
   call increment deviations, status
 end
+concurrent = concurrentTests(commit)
 counts = .table~new
 reasons = .table~new
 tab = '09'x
@@ -78,7 +79,7 @@ do name over .array~of('suite-licences.txt', 'suite-not-run.txt')
   lines = inventory(commit, name)
   call checkRevision lines, revision, name
   do fields over records(lines, 4, name)
-    area = suiteArea(fields[1])
+    area = suiteArea(fields[1], fields[2], concurrent)
     category = fields[3]
     select
       when category == 'NotRun' then kind = 'Not run'
@@ -97,7 +98,7 @@ end
 corpus = .nil
 if options~hasIndex('--corpus-log') then corpus = corpusResults(readLines(options['--corpus-log']), programs)
 suite = .nil
-if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision)
+if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision, concurrent)
 
 say '# Correxxt conformance'
 say
@@ -307,21 +308,45 @@ cannotRead:
   if counts~hasIndex(key) then return counts[key]
   return 0
 
+/* The tests the concurrency fixture lists, keyed by upper-case group, a tab and upper-case test. */
+::routine concurrentTests
+  use strict arg commit
+  tests = .table~new
+  path = 'src/correxxt/tests/concurrency_tests/derived-list.txt'
+  do line over git('show' commit':'path)
+    if blank(line) then iterate
+    parse upper var line group test reason
+    if group~right(10) \== '.TESTGROUP' | test == '' | blank(reason) then
+      call fail 'derived-list.txt has a malformed row:' line
+    tests[group~left(group~length - 10) || '09'x || test] = .true
+  end
+  return tests
+
+/* An area is a test's own when the concurrency list names it, otherwise its group's: the
+   directory under the ooTest root, one level deeper below base/ and extensions/. A group
+   excluded whole has the test field `*` and takes its group's area. */
 ::routine suiteArea
-  use strict arg group
+  use strict arg group, test, concurrent
   group = translate(group)
+  if concurrent~hasIndex(group || '09'x || translate(test)) then return 'Concurrency'
   select
     when wordpos(group, 'BASE/BIF/CHARIN BASE/BIF/CHAROUT BASE/BIF/CHARS BASE/BIF/LINEIN BASE/BIF/LINEOUT BASE/BIF/LINES BASE/BIF/STREAM BASE/CLASS/STREAM') > 0 then return 'Streams'
-    when wordpos(group, 'BASE/CLASS/ALARM BASE/CLASS/EVENTSEMAPHORE BASE/CLASS/MESSAGE BASE/CLASS/MUTEXSEMAPHORE BASE/CLASS/TICKER BASE/KEYWORD/GUARD BASE/KEYWORD/REPLY') > 0 then return 'Concurrency'
     when group~startsWith('API/') then return 'Native API'
     when group~startsWith('BASE/BIF/') then return 'Built-in functions'
     when group~startsWith('BASE/CLASS/') then return 'Classes'
     when group~startsWith('BASE/DIRECTIVES/') then return 'Directives'
+    when group~startsWith('BASE/EXPRESSIONS/') then return 'Expressions'
     when group~startsWith('BASE/KEYWORD/') then return 'Keywords'
     when group~startsWith('BASE/REXXUTIL/') then return 'RexxUtil'
+    when wordpos(word(translate(group, ' ', '/'), 1)'/'word(translate(group, ' ', '/'), 2), 'BASE/RUNTIME.OBJECTS BASE/SECURITY.MANAGER BASE/SOURCE.FILE BASE/SPECIAL.VARIABLES') > 0 then return 'Runtime and source'
     when group~startsWith('EXTENSIONS/PLATFORM/') then return 'Platform extensions'
     when group~startsWith('EXTENSIONS/RXSOCK/') then return 'RxSock'
     when group~startsWith('EXTENSIONS/SOCKETS/') then return 'ooSockets'
+    when group~startsWith('EXTENSIONS/') then return 'Other extensions'
+    when group~startsWith('SAMPLES/') then return 'Samples'
+    when group~startsWith('UTILITIES/') then return 'Utilities'
+    when group~startsWith('REGRESSIONS/') then return 'Regressions'
+    when group~startsWith('DOC/') then return 'Documentation examples'
     otherwise return 'Other'
   end
 
@@ -361,7 +386,7 @@ cannotRead:
   return .array~of(seen~items, width, total, matched)
 
 ::routine suiteResults
-  use strict arg lines, revision
+  use strict arg lines, revision, concurrent
   source = 'ooTest tests.tsv'
   tab = '09'x
   call checkRevision lines, revision, source
@@ -380,7 +405,7 @@ cannotRead:
     identity = fields[1] || tab || fields[2]
     if seen~hasIndex(identity) then call fail source 'repeats' fields[1] fields[2]
     seen[identity] = .true
-    area = suiteArea(fields[1])
+    area = suiteArea(fields[1], fields[2], concurrent)
     do column = 4 to 5
       engine = engines[column - 3]
       verdict = fields[column]

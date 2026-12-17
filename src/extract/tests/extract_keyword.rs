@@ -740,6 +740,28 @@ fn a_body_carries_the_groups_routines_and_nothing_after_them() {
     );
 }
 
+/// A body runs under its group's `::options`, which in the group file reach
+/// the method wherever the directive stands: each is carried in file order
+/// with the routines, an indented one too, and one inside `::resource` data
+/// or a near-miss directive name is not.
+#[test]
+fn a_body_carries_the_groups_options() {
+    let out = one_body(
+        "::method test_1\n   self~assertSame(1, 1)\n\
+         ::routine r\n   return 1\n\
+         ::options novalue error\n\
+         ::resource a\n::options digits 3\n::END\n\
+         ::optionsx digits 4\n  ::OPTIONS all syntax -- last\n",
+    );
+    assert_eq!(out.rows(), 1, "{:?}", out.blocked);
+    assert_eq!(
+        out.bodies[0].program,
+        "   say '@@ASSERTSAME 1' ((1) == (1))\n\
+         ::routine r\n   return 1\n\
+         ::options novalue error\n  ::OPTIONS all syntax -- last\n"
+    );
+}
+
 /// A `::routine` line inside `::resource` data is data, so it is not
 /// carried; the data ends at the first line starting with the delimiter, the
 /// default `::END`, a string as written, or a symbol in upper case.
@@ -751,7 +773,7 @@ fn a_routine_inside_resource_data_is_not_carried() {
                   ::resource c end q\nq\n::routine in_c\nQ\n\
                   ::routine kept\n   return 1\n";
     assert_eq!(
-        correxxt_extract::keyword::group_routines(source),
+        correxxt_extract::keyword::group_directives(source),
         "::routine kept\n   return 1\n"
     );
 }
@@ -763,7 +785,7 @@ fn a_resource_end_keyword_may_follow_any_whitespace() {
     let source = "::resource c\tend q\n::routine in_c\nQ\n\
                   ::routine kept\n   return 1\n";
     assert_eq!(
-        correxxt_extract::keyword::group_routines(source),
+        correxxt_extract::keyword::group_directives(source),
         "::routine kept\n   return 1\n"
     );
 }
@@ -775,7 +797,7 @@ fn a_resource_name_containing_end_is_not_the_end_keyword() {
     let source = "::resource \"x end y\"\n::routine in_x\n::END\n\
                   ::routine kept\n   return 1\n";
     assert_eq!(
-        correxxt_extract::keyword::group_routines(source),
+        correxxt_extract::keyword::group_directives(source),
         "::routine kept\n   return 1\n"
     );
 }
