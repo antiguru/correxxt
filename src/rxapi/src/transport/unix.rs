@@ -39,30 +39,18 @@ pub fn lock_path(dir: &Path, version: u32) -> PathBuf {
     dir.join(format!("rxapi.{version}.lock"))
 }
 
-/// The service directory for this user: `REXX_API_DIR`, else `$XDG_RUNTIME_DIR/correxxt`, else a
-/// directory of this user's under the temp directory. A candidate whose socket path the platform
-/// cannot bind is passed over, and a passed-over `REXX_API_DIR` is reported once on standard
-/// error.
+/// The service directory for this user: `REXX_API_DIR` where it is set, else
+/// `$XDG_RUNTIME_DIR/correxxt`, else a directory of this user's under the temp directory. The
+/// runtime directory is passed over where its socket path is one the platform cannot bind; a set
+/// `REXX_API_DIR` never is, and [`Unix::connect_or_start`] refuses it where that path does not fit
+/// ([`TransportError::TooLong`]), so a run told to use a directory never reaches another service.
 pub fn service_dir() -> PathBuf {
-    let (dir, skipped) = choose_dir(
+    choose_dir(
         std::env::var_os("REXX_API_DIR"),
         std::env::var_os("XDG_RUNTIME_DIR"),
         &std::env::temp_dir(),
         rustix::process::getuid().as_raw(),
-    );
-    if let Some(skipped) = skipped {
-        static WARNED: std::sync::Once = std::sync::Once::new();
-        WARNED.call_once(|| {
-            use std::io::Write;
-            let _ = writeln!(
-                io::stderr(),
-                "rxapi: REXX_API_DIR {} is not used: its socket path {} is too long",
-                skipped.display(),
-                socket_path(&resolved(&skipped), PROTOCOL_VERSION).display()
-            );
-        });
-    }
-    dir
+    )
 }
 
 /// Whether a socket in `dir` has a path the service can bind and a client can connect to. The
@@ -102,24 +90,16 @@ fn resolved(dir: &Path) -> PathBuf {
     path
 }
 
-/// The directory, and `REXX_API_DIR`'s value where it was set and passed over.
-fn choose_dir(
-    api: Option<OsString>,
-    xdg: Option<OsString>,
-    temp: &Path,
-    uid: u32,
-) -> (PathBuf, Option<PathBuf>) {
+/// The directory [`service_dir`] answers for these values of `REXX_API_DIR`,
+/// `XDG_RUNTIME_DIR` and the temp directory, for user `uid`.
+fn choose_dir(api: Option<OsString>, xdg: Option<OsString>, temp: &Path, uid: u32) -> PathBuf {
     let set = |value: Option<OsString>| value.filter(|value| !value.is_empty()).map(PathBuf::from);
-    let api = set(api);
-    let fallback = temp.join(format!("correxxt-{uid}"));
-    let chosen = api
-        .iter()
-        .cloned()
-        .chain(set(xdg).map(|xdg| xdg.join("correxxt")))
-        .find(|dir| socket_fits(dir))
-        .unwrap_or(fallback);
-    let skipped = api.filter(|api| *api != chosen);
-    (chosen, skipped)
+    set(api).unwrap_or_else(|| {
+        set(xdg)
+            .map(|xdg| xdg.join("correxxt"))
+            .filter(|dir| socket_fits(dir))
+            .unwrap_or_else(|| temp.join(format!("correxxt-{uid}")))
+    })
 }
 
 /// Creates `dir` if needed and insists it is a `0700` directory of this user, answering its
@@ -247,7 +227,24 @@ fn unavailable(error: &io::Error) -> TransportError {
     TransportError::Unavailable(error.to_string())
 }
 
+/// Refuses `dir` where its socket path does not fit ([`TransportError::TooLong`]): checked before
+/// anything is made in it, so a refused directory is neither created nor served.
+pub fn check_fits(dir: &Path) -> Result<(), TransportError> {
+    if socket_fits(dir) {
+        Ok(())
+    } else {
+        Err(TransportError::TooLong {
+            dir: dir.display().to_string(),
+            socket: socket_path(&resolved(dir), PROTOCOL_VERSION)
+                .display()
+                .to_string(),
+        })
+    }
+}
+
+/// `dir` made private, as [`prepare_dir`] makes it, or why it is refused.
 fn private(dir: &Path) -> Result<PathBuf, TransportError> {
+    check_fits(dir)?;
     prepare_dir(dir).map_err(|error| {
         // A directory that is there and refused for its owner or mode, as against one that
         // could not be made.
@@ -523,12 +520,8 @@ impl Drop for Unix {
 mod tests {
     use super::*;
 
-    fn chosen(api: Option<&str>, xdg: Option<&str>) -> (PathBuf, Option<PathBuf>) {
-        choose_dir(api.map(Into::into), xdg.map(Into::into), Path::new("/t"), 7)
-    }
-
     fn dir(api: Option<&str>, xdg: Option<&str>) -> PathBuf {
-        chosen(api, xdg).0
+        choose_dir(api.map(Into::into), xdg.map(Into::into), Path::new("/t"), 7)
     }
 
     #[test]
@@ -539,27 +532,40 @@ mod tests {
         assert_eq!(dir(Some(""), Some("")), Path::new("/t/correxxt-7"));
     }
 
-    /// A candidate whose socket path cannot be bound is passed over for the next, and a
-    /// passed-over `REXX_API_DIR` is named for the warning.
+    /// A runtime directory whose socket path cannot be bound is passed over for the temp
+    /// directory's, but a set `REXX_API_DIR` is chosen whatever its length, for
+    /// [`check_fits`] to refuse.
     #[test]
-    fn a_directory_too_long_for_a_socket_is_passed_over() {
+    fn only_the_runtime_directory_is_passed_over_for_its_length() {
         let long = format!("/{}", "d".repeat(120));
         let long_xdg = format!("/{}", "x".repeat(120));
-        assert_eq!(chosen(Some("/a"), Some("/x")), (PathBuf::from("/a"), None));
-        assert_eq!(
-            chosen(Some(&long), Some("/x")),
-            (PathBuf::from("/x/correxxt"), Some(PathBuf::from(&long)))
-        );
-        assert_eq!(
-            chosen(Some(&long), Some(&long_xdg)),
-            (PathBuf::from("/t/correxxt-7"), Some(PathBuf::from(&long)))
-        );
-        assert_eq!(
-            chosen(None, Some(&long_xdg)),
-            (PathBuf::from("/t/correxxt-7"), None)
-        );
+        assert_eq!(dir(Some(&long), Some("/x")), PathBuf::from(&long));
+        assert_eq!(dir(Some(&long), Some(&long_xdg)), PathBuf::from(&long));
+        assert_eq!(dir(None, Some(&long_xdg)), PathBuf::from("/t/correxxt-7"));
+        assert!(matches!(
+            check_fits(Path::new(&long)),
+            Err(TransportError::TooLong { dir, .. }) if dir == long
+        ));
         let fits = format!("/{}", "d".repeat(80));
-        assert_eq!(chosen(Some(&fits), None), (PathBuf::from(&fits), None));
+        assert_eq!(dir(Some(&fits), None), PathBuf::from(&fits));
+        assert_eq!(check_fits(Path::new(&fits)), Ok(()));
+    }
+
+    /// A directory too long for its socket is refused before it is made: connecting, starting
+    /// and stopping all answer [`TransportError::TooLong`] and leave nothing behind.
+    #[test]
+    fn a_directory_too_long_for_its_socket_is_refused_and_not_made() {
+        let root = std::env::temp_dir().join(format!("rxapi-long-{}", std::process::id()));
+        let long = root.join("d".repeat(120));
+        let too_long = |result: Result<(), TransportError>| {
+            matches!(result, Err(TransportError::TooLong { .. }))
+        };
+        assert!(too_long(Unix::connect_or_start(&long).map(drop)));
+        assert!(too_long(
+            Unix::connect_or_start_with(&long, Path::new("/nonexistent/rxapi")).map(drop)
+        ));
+        assert!(too_long(Unix::stop(&long).map(drop)));
+        assert!(!root.exists(), "nothing is made for a refused directory");
     }
 
     /// A directory is taken exactly when its socket can be bound, on both sides of the

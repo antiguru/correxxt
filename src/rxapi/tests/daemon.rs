@@ -516,6 +516,27 @@ fn a_shared_directory_is_refused_before_any_connect() {
     std::fs::set_permissions(&service.dir, std::fs::Permissions::from_mode(0o700)).expect("chmod");
 }
 
+/// A directory too long for its socket is refused by the daemon itself, started or stopped by
+/// hand, as it is by a client: it fails, says why, and makes nothing.
+#[test]
+fn the_daemon_refuses_a_directory_too_long_for_its_socket() {
+    let mut service = ServiceDir::new();
+    service.dir = service.root.join("d".repeat(120));
+    for args in [&[][..], &["--stop"][..]] {
+        let output = service.rxapi(args);
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.starts_with(&format!(
+                "rxapi: the service directory {} is too long: its socket path ",
+                service.dir.display()
+            )),
+            "{args:?}: {stderr}"
+        );
+        assert!(!service.dir.exists(), "{args:?} makes nothing");
+    }
+}
+
 /// The daemon's half of the peer check, with this test standing in for the other user.
 #[test]
 fn a_connection_from_another_user_is_dropped() {

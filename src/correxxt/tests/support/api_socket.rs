@@ -2,9 +2,9 @@
 //! temporary directory, private to the user, its daemon stopped and the directory removed when it
 //! is dropped ([`PrivateService`]). It is never derived from the checkout or the target
 //! directory: the service's socket lives in it and a Unix socket path is bounded (`sun_path`), and
-//! a `REXX_API_DIR` whose socket path does not fit is passed over for the next candidate, so a
-//! long target path would make a run quietly reach a service that is not its own. A directory
-//! whose socket path would not fit is refused when it is made, failing the test.
+//! a `REXX_API_DIR` whose socket path does not fit is refused, so a long target path would leave a
+//! run with no API service. A directory whose socket path would not fit is refused when it is
+//! made, failing the test at its cause.
 
 #![allow(dead_code)]
 

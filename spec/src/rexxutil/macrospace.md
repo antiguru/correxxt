@@ -74,9 +74,12 @@ it, so that every function that works on the macrospace answers its code for no
 service (`1004` for SysAddRexxMacro, `2` for SysDropRexxMacro). The refusal is
 reported: a program that is refused writes a line to standard error that says
 the service directory is not private to the user. ooRexx does not refuse such
-a directory: its calls answer `0`. A directory that only the user can use is
-accepted. In the example a program is run with a directory that the group can
-write to, and its standard error is read for the line.
+a directory: its calls answer `0`. A directory whose path is too long to hold
+the service's socket is refused in the same way, and its line says the service
+directory is too long; it is never exchanged for another directory. A directory
+that only the user can use is accepted. In the example a program is run with a
+directory that the group can write to, and its standard error is read for the
+line.
 
 ```rexx
 call SysMkDir 'c4zqapi'

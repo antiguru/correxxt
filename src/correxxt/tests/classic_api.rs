@@ -712,9 +712,10 @@ fn run_program_then(
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// A program run reaches the service in its own private directory, not one a `REXX_API_DIR` too
-/// long for a socket path is passed over for: under a work directory with a long name the
-/// daemon's socket is in the run's service directory.
+/// A program run reaches the service in its own private directory, whose length does not depend on
+/// the work directory's: under a work directory with a long name the daemon's socket is in the
+/// run's service directory, where a directory derived from the work directory would be too long
+/// for a socket and refused.
 #[test]
 fn a_program_run_reaches_the_service_in_its_own_directory() {
     let name = "a-run-whose-name-alone-is-longer-than-a-unix-socket-path-may-be-".repeat(2);

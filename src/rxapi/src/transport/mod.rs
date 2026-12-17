@@ -79,6 +79,9 @@ pub enum TransportError {
     /// The service directory exists but is not private to this user, so no service is started
     /// or reached in it.
     NotPrivate { dir: String },
+    /// The service directory names a socket path longer than the platform binds, so no service
+    /// is started or reached, in it or anywhere else.
+    TooLong { dir: String, socket: String },
 }
 
 impl TransportError {
@@ -103,6 +106,11 @@ impl fmt::Display for TransportError {
                 formatter,
                 "the service directory {dir} is not private to this user: it must belong to this \
                  user and give no access to anyone else"
+            ),
+            TransportError::TooLong { dir, socket } => write!(
+                formatter,
+                "the service directory {dir} is too long: its socket path {socket} is longer \
+                 than this system allows"
             ),
         }
     }
