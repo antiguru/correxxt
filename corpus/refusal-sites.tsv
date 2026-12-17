@@ -262,6 +262,7 @@ Raised	object_not_single_dimensional	body+send	src/correxxt/src/error.rs	agrees	
 Loud	op_not_driven	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	operator_operand	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	package_scope_method	send	src/correxxt/src/error.rs	agrees	yes	97.3	o~m over a ::method m package in a required file, whose ::REQUIRES the program names
+Loud	parse_part_not_walked	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	parse_trigger_operand	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	power_exponent_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	power_overflow	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

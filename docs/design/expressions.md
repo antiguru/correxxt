@@ -386,7 +386,12 @@ with its echo ops among them. What an expression runs as depends on where it is 
   `Queue`, `Signal`, `CallNamed`, `CallTarget` and `CallDynamic`, the send ops of a message
   instruction, `CaseTest` for a `WHEN CASE` value, `UseArg`, `RaisePart`, `ForwardPart`,
   `ExecValue` and `ExecWith`). An instruction that compiles to one `Op::Exec` runs its step
-  function in `Interp::exec_instruction`.
+  function in `Interp::exec_instruction`. A `PARSE` template's operands that are not a literal or
+  a simple variable compile between the template walk's ops (`ParseBegin`, `ParseRun`), each
+  before the run that reads it; the walk stops at a message-term target, whose receiver, scope and
+  arguments compile next, each argument with its `TargetArgument` line, and `AssignTarget` sends
+  its setter before a run goes on. A `USE ARG` message-term target compiles the same way after
+  its `UseArg` `Hold`.
 * **A comma list** compiles each item followed by its test, `ConditionJump` in a clause's stream
   and `ListTest` in a value region. The test raises 34.6 for an item that is not `0` or `1`, and
   the list stops at its first false item.
@@ -395,9 +400,8 @@ with its echo ops among them. What an expression runs as depends on where it is 
   reaches, found by the slot's root and run by `Interp::run_value` on the step function's Rust
   stack, pinned. These are a `GUARD ... WHEN` condition (from the side table of conditions instead
   while `TRACE` shows no intermediates and `value_only` holds for it); a `WHILE` or `UNTIL`
-  condition that neither the side table nor the loop's test region takes; each part of a
-  message-term target of `PARSE` and `USE ARG`; and an
-  `ADDRESS` command's own `WITH` redirections. A lookup that finds no region is a compiler defect,
+  condition that neither the side table nor the loop's test region takes; and an `ADDRESS`
+  command's own `WITH` redirections. A lookup that finds no region is a compiler defect,
   which `Loud::value_region_missing` reports.
 * **An expression outside any body's chunk** runs as a value chunk (`ir::compile_value`), a chunk
   of one value region: a `::CONSTANT` value, compiled unsettled and against `Plan::default()`

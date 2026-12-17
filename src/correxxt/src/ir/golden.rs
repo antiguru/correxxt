@@ -73,7 +73,8 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                 operand,
             } => {
                 out.push_str(&format!(
-                    "{index}: ParseRun index={at} base={base} from={from} to={to} operand={operand}\n"
+                    "{index}: ParseRun index={at} base={base} from={from} to={to} operand={}\n",
+                    render_arg(*operand)
                 ));
             }
             Op::LoopNext { index: at } => {
@@ -184,6 +185,23 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                 out.push_str(&format!(
                     "{index}: TraceArgument src={}\n",
                     render_arg(*src)
+                ));
+            }
+            Op::TargetArgument { src } => {
+                out.push_str(&format!(
+                    "{index}: TargetArgument src={}\n",
+                    render_arg(*src)
+                ));
+            }
+            Op::AssignTarget {
+                node,
+                value,
+                parts,
+                count,
+            } => {
+                out.push_str(&format!(
+                    "{index}: AssignTarget node={} value={value} parts={parts} count={count}\n",
+                    node.index()
                 ));
             }
             Op::TraceFunction { node, src } => {

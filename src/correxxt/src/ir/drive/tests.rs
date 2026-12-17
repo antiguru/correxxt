@@ -1218,11 +1218,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
-/// A `PARSE` pattern operand runs from its ops, folded or traced, and runs
-/// no value region; each part of a message-term target of `PARSE` and `USE
-/// ARG` runs from its value region.
+/// A `PARSE` pattern operand, folded or traced, and each part of a
+/// message-term target of `PARSE` and `USE ARG` run from their ops, and none
+/// runs a value region.
 #[test]
-fn parse_operands_run_their_ops_and_message_targets_their_regions() {
+fn parse_operands_and_message_targets_run_their_ops() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = value_region_runs();
         let outcome = execute(
@@ -1335,7 +1335,7 @@ fn parse_operands_run_their_ops_and_message_targets_their_regions() {
              k: return 'K'\n",
             "a b\n"
         ),
-        3,
+        0,
         "the compiled walk's message-term targets: two receivers and an argument"
     );
     assert_eq!(
@@ -1344,8 +1344,8 @@ fn parse_operands_run_their_ops_and_message_targets_their_regions() {
              r: use arg d~a, d[k()] = 'z'\nreturn\nk: return 'K'\n",
             "1 z\n"
         ),
-        5,
-        "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
+        0,
+        "USE ARG's message-term targets, bound, defaulted and omitted"
     );
 }
 
@@ -1379,13 +1379,13 @@ fn the_compiled_walk_folds_its_source() {
     );
 }
 
-/// A value region's registers lie above the ones the `PARSE` step function
-/// holds while it runs: the register the parse string was evaluated into is
-/// all that roots it while the walk reads it in place, so a region that
-/// reused it would leave the string to a collection inside the target's
-/// setter, and the pieces after the target would read a dead string.
+/// A message-term target's parts are evaluated into registers apart from the
+/// walk's own: the walk's filed parse string is all that roots it while the
+/// walk reads it in place, so a part that reused its register would leave the
+/// string to a collection inside the target's setter, and the pieces after
+/// the target would read a dead string.
 #[test]
-fn a_parse_target_region_leaves_the_parse_string_rooted() {
+fn a_parse_target_leaves_the_parse_string_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ns = copies('ab', 20)\n\
@@ -1405,12 +1405,11 @@ fn a_parse_target_region_leaves_the_parse_string_rooted() {
     );
 }
 
-/// A `USE ARG` message-term target's regions may reuse the register its
-/// default was evaluated into, so the binder roots the default itself across
-/// the regions and the setter: a call in the target's argument collects, and
-/// the setter must still be sent the default.
+/// A `USE ARG` message-term target's value, the argument or its default, is
+/// held in a register the target's parts do not reuse: a call in the target's
+/// argument collects, and the setter must still be sent the default.
 #[test]
-fn a_use_arg_target_region_leaves_the_default_rooted() {
+fn a_use_arg_target_leaves_the_default_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ncall r\nsay d['K']\nexit\n\

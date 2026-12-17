@@ -68,8 +68,9 @@ shape the parser never builds and the image decoder refuses.
 * **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
-  engine whole (`PARSE VAR` into words alone), or the walk over a value, a simple variable,
-  a stem or compound, the arguments, or a line read or built by the interpreter. The walk
+  engine whole (`PARSE VAR` into words alone, none a message term), or the walk over a
+  value, a simple variable, a stem or compound, the arguments, or a line read or built by
+  the interpreter. The walk
   goes up to the first operand the stream computes; each such operand's ops are followed by
   a `ParseRun` that walks on to the next. Literals and simple variables are read where the
   walk reaches them. Between two ops the parse string and cursor live in the clause's
@@ -80,12 +81,11 @@ shape the parser never builds and the image decoder refuses.
   `ParseBegin` or at a comma of `PARSE ARG`, which can run `makeString`; one rendered from a
   number is kept in a buffer, as is a line and a string the clause's fold changed. A walk
   filed for a `ParseRun` makes a line a string of its own, and files the others as the
-  value they came from, which each op renders or folds again. Each part of a
-  message-term target is taken from that part's value region: its ops, compiled with the
-  body and placed after its last op, which the step function runs, in the walk as in the
-  engine, and in `USE ARG`. A call or send in a value region runs its callee
-  nested on the step function's Rust stack, with the activity pinned for as long as it
-  runs.
+  value they came from, which each op renders or folds again. The walk also stops at each
+  message-term target and files the piece it holds; the target's parts are ops of the clause,
+  `AssignTarget` sends its setter, and a `ParseRun` goes on from the target after it, so a
+  call in a target runs in the driver loop like any other. `USE ARG` holds the argument (or
+  computes its default) and assigns a message-term target with the same ops.
 
 ## Values and the object model
 

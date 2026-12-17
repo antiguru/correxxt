@@ -1,10 +1,8 @@
 # A `PARSE` pattern operand, and each part of a message-term target of
-# `PARSE` and `USE ARG`, is evaluated where the template engine or the binder
+# `PARSE` and `USE ARG`, is evaluated where the template walk or the binder
 # reaches it: after the pieces before it are assigned, once, with its own
-# trace lines. Whichever of the compiled walk and the template engine runs a
-# clause -- the engine takes a fold, a line read, a compound source, a traced
-# clause, and a parse string that is not its own string value -- the value
-# comes from the same compiled ops.
+# trace lines, from the clause's own compiled ops, whatever the source, its
+# fold and the trace setting.
 
 # UPPER: the pattern's call sees the piece assigned before it
 program
@@ -223,6 +221,32 @@ err>        >>>     "K"
 err>        >F>   K => "K"
 err>        >>>   "K"
 err>      5 *-* trace o
+
+# message-term targets under trace r: each target's piece is traced after
+# its parts are evaluated and its setter is sent, and the walk goes on
+program
+d = .directory~new
+trace r
+parse value 'a b c d' with x d~y d[k()] z
+trace o
+say x '|' d~y '|' d['K'] '|' z
+exit
+k: return 'K'
+----
+rc> 0
+out> a | b | c | d
+err>      3 *-* parse value 'a b c d' with x d~y d[k()] z
+err>        >K>   "VALUE" => "a b c d"
+err>        >>>   "a b c d"
+err>        >>>   "a"
+err>        >>>   "b"
+err>      7 *-*   k:
+err>      7 *-*   return 'K'
+err>        >>>     "K"
+err>        >>>   "K"
+err>        >>>   "c"
+err>        >>>   "d"
+err>      4 *-* trace o
 
 # message-term targets in a walked clause, around a pattern with a call
 program
