@@ -441,7 +441,8 @@ record; `priority`, `weight` and `port` of an `SRV` record; `strings`, an
 `Array` of the strings of a `TXT` record, and `text`, those strings joined.
 An attribute that is not of the record's type is `.nil`. `string` and
 `makeString` return `data`. The attributes cannot be set, and none of these
-methods takes an argument (`93.902`).
+methods takes an argument (`93.902`). A `DNSRecord` is made by `lookup`; what
+`DNSRecord~new` returns is unspecified.
 
 ```rexx
 s = .Dns~new
