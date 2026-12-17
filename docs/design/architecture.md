@@ -68,22 +68,24 @@ shape the parser never builds and the image decoder refuses.
 * **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
-  engine whole (a source read as a line or built by the interpreter, `PARSE VAR` into words
-  or of a stem or compound), or the walk over a value, a simple variable or the arguments.
-  The walk goes up to the first operand the stream computes; in a clause that cannot trace,
-  each such operand's ops are followed by a `ParseRun` that walks on to the next, except
-  where the clause folds case, which the opening walks whole. Literals and simple variables
-  are read where the walk reaches them. Between two ops the parse string and cursor live in
-  the clause's registers. At run time `ParseBegin` still hands the clause to the engine when
-  a line will be traced, before anything is sent. A parse string that is not its own string
-  value is asked for it where the walk takes it up, at `ParseBegin` or at a comma of
-  `PARSE ARG`, which can run `makeString`; one rendered from a number is kept in a buffer.
-  Wherever the engine has the clause, and where the opening walks a folding clause whole,
-  each pattern operand that is not read in place is taken from that operand's value region:
-  the operand's ops, compiled with the body and placed after its last op, which the step
-  function runs. So is each part of a message-term target, in the walk as in the engine,
-  and in `USE ARG`. A call or send in a value region runs its callee nested on the step
-  function's Rust stack, with the activity pinned for as long as it runs.
+  engine whole (`PARSE VAR` into words or of a stem or compound), or the walk over a value,
+  a simple variable, the arguments, or a line read or built by the interpreter. The walk
+  goes up to the first operand the stream computes; in a clause that cannot trace, each
+  such operand's ops are followed by a `ParseRun` that walks on to the next, except where
+  the clause folds case, which the opening walks whole. Literals and simple variables are
+  read where the walk reaches them. Between two ops the parse string and cursor live in the
+  clause's registers. At run time `ParseBegin` still hands the clause to the engine when a
+  line will be traced, before anything is sent or read. A parse string that is not its own
+  string value is asked for it where the walk takes it up, at `ParseBegin` or at a comma of
+  `PARSE ARG`, which can run `makeString`; one rendered from a number is kept in a buffer,
+  as is a line, until the walk is filed for a `ParseRun`, which makes the line a string of
+  its own. Wherever the engine has the clause, and where the opening walks a folding
+  clause whole, each pattern operand that is not read in place is taken from that
+  operand's value region: the operand's ops, compiled with the body and placed after its
+  last op, which the step function runs. So is each part of a message-term target, in the
+  walk as in the engine, and in `USE ARG`. A call or send in a value region runs its callee
+  nested on the step function's Rust stack, with the activity pinned for as long as it
+  runs.
 
 ## Values and the object model
 

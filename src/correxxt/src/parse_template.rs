@@ -813,40 +813,17 @@ impl Interp {
                 };
                 ("VAR", Subject::Value(value))
             }
-            // The second word is the *calling context* rather than the call
-            // depth, and it is the running activation's rather than this
-            // clause's: `crate::activation::CallType` carries the measured
-            // table and is set where each activation is built.
-            ParseSource::Source => {
-                let mut source = self.take_parse_buffer();
-                source.extend_from_slice(PLATFORM);
-                source.push(b' ');
-                source.extend_from_slice(self.activation().call_type.token());
-                source.push(b' ');
-                // The third word is the executable's own name, which is the
-                // program's path for a program and the method's name for a
-                // method compiled from source text: `parse source` inside a
-                // `setMethod` body answers `LINUX METHOD MM`.
-                let program = self.activation().program_id;
-                source.extend_from_slice(self.program_display_name(program));
-                ("SOURCE", Subject::Bytes(source))
-            }
-            ParseSource::Version => {
-                let mut version = self.take_parse_buffer();
-                version.extend_from_slice(VERSION);
-                ("VERSION", Subject::Bytes(version))
-            }
             // No `>K>` line of any kind, and the one source with more than one
             // string (the `ARG` source, which is the only one that does not
             // trace a keyword result).
             ParseSource::Arg => return Ok(ParseStrings::Arg(0)),
-            // The two sources that read a line rather than evaluating a value.
-            // The split between them is entirely in which reader is called --
-            // `PULL` takes the queue's head when there is one, `LINEIN` never
-            // consults the queue at all -- and `input.rs` owns that rule and
-            // the measurements behind it.
-            ParseSource::Pull => ("PULL", Subject::Bytes(self.pull_line()?)),
-            ParseSource::LineIn => ("LINEIN", Subject::Bytes(self.linein_line()?)),
+            ParseSource::LineIn
+            | ParseSource::Pull
+            | ParseSource::Source
+            | ParseSource::Version => {
+                let (keyword, line) = self.source_line(&parse.source)?;
+                (keyword, Subject::Bytes(line))
+            }
         };
         let value = match value {
             Subject::Bytes(bytes) => {
@@ -872,6 +849,46 @@ impl Interp {
             }
         };
         Ok(ParseStrings::One(Some(value)))
+    }
+
+    /// The parse string of a source read as a line or built by the
+    /// interpreter, in a pool buffer, and the keyword its `>K>` line names;
+    /// for any other source, the null string. The compiled walk and the
+    /// template engine both take it from here.
+    fn source_line(&mut self, source: &ParseSource) -> Result<(&'static str, Vec<u8>), Failure> {
+        Ok(match source {
+            // The second word is the *calling context* rather than the call
+            // depth, and it is the running activation's rather than this
+            // clause's: `crate::activation::CallType` carries the measured
+            // table and is set where each activation is built.
+            ParseSource::Source => {
+                let mut source = self.take_parse_buffer();
+                source.extend_from_slice(PLATFORM);
+                source.push(b' ');
+                source.extend_from_slice(self.activation().call_type.token());
+                source.push(b' ');
+                // The third word is the executable's own name, which is the
+                // program's path for a program and the method's name for a
+                // method compiled from source text: `parse source` inside a
+                // `setMethod` body answers `LINUX METHOD MM`.
+                let program = self.activation().program_id;
+                source.extend_from_slice(self.program_display_name(program));
+                ("SOURCE", source)
+            }
+            ParseSource::Version => {
+                let mut version = self.take_parse_buffer();
+                version.extend_from_slice(VERSION);
+                ("VERSION", version)
+            }
+            // The two sources that read a line rather than evaluating a value.
+            // The split between them is entirely in which reader is called --
+            // `PULL` takes the queue's head when there is one, `LINEIN` never
+            // consults the queue at all -- and `input.rs` owns that rule and
+            // the measurements behind it.
+            ParseSource::Pull => ("PULL", self.pull_line()?),
+            ParseSource::LineIn => ("LINEIN", self.linein_line()?),
+            ParseSource::Value(_) | ParseSource::Var(_) | ParseSource::Arg => ("", Vec::new()),
+        })
     }
 
     /// Raises a refused VALUE line before converting the subject or assigning

@@ -1290,6 +1290,39 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
         0,
         "an object argument past a comma"
     );
+    // A line read or built by the interpreter is walked by the opening too.
+    assert_eq!(
+        runs(
+            &format!("queue 'a-b'\nparse pull x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a pulled line"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse linein x (f()) y\nsay x '|' y\n{f}"),
+            " | \n"
+        ),
+        0,
+        "a line from LINEIN"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse version x (f()) y (f()) .\nsay x\n{f}"),
+            "REXX\n"
+        ),
+        0,
+        "the version string"
+    );
+    assert_eq!(
+        runs(
+            "parse source x (f()) .\nsay x\nexit\nf: return ' '\n",
+            "LINUX\n"
+        ),
+        0,
+        "the source string"
+    );
     assert_eq!(
         runs(
             &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),

@@ -176,3 +176,70 @@ fn a_var_source_its_own_target_overwrites_stays_rooted() {
         String::from_utf8_lossy(&outcome.stdout)
     );
 }
+
+/// **A line is read once and filed as a string of its own** where the
+/// template goes on past a computed operand: the run after the operand walks
+/// the line the opening read, not the queue's next one, short or long.
+#[test]
+fn a_pulled_line_is_read_once_and_walked_on_past_a_run() {
+    let printed = stdout_of(
+        "queue 'a-b'\n\
+         queue 'a longer line than seven-and more'\n\
+         queue 'left'\n\
+         parse pull x (f()) y\n\
+         parse pull p (f()) q\n\
+         say x'|'y'|'p'|'q'|'queued()\n\
+         exit\n\
+         f: return '-'\n",
+    );
+    assert_eq!(printed, "a|b|a longer line than seven|and more|1\n");
+}
+
+/// A filed line stays rooted while the operand after it runs: with a
+/// collection at every allocation, the run would otherwise walk a collected
+/// string.
+#[test]
+fn a_filed_line_stays_rooted_across_its_operand() {
+    let config = SimConfig::parse("sim:7,gc=1").expect("a sim spec");
+    let outcome = run_program(
+        TEST_PATH,
+        b"do i = 1 to 3\n\
+          queue copies('x', 30)'-yyyyyyyyyyyy zzzzzzzzzzzzzz' i\n\
+          parse pull s (f()) t ' ' u ' ' v\n\
+          end\n\
+          say length(s) t u v\n\
+          exit\n\
+          f: return copies('-', 1)\n"
+            .to_vec(),
+        Invocation::none().with_switch_mode(SwitchMode::Sim(config)),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "stderr: {}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert!(
+        outcome
+            .stdout
+            .starts_with(b"30 yyyyyyyyyyyy zzzzzzzzzzzzzz 3\n"),
+        "{}",
+        String::from_utf8_lossy(&outcome.stdout)
+    );
+}
+
+/// `SOURCE` and `VERSION` build their strings in the opening, which walks
+/// them on past a computed operand, and a comma past the line parses the
+/// null string.
+#[test]
+fn source_and_version_walk_on_past_a_run() {
+    let printed = stdout_of(
+        "parse source s (sp()) .\n\
+         parse version v (f()) w (sp()) ., c\n\
+         say s'|'v'|'left(w, 6)'|'c'|'\n\
+         exit\n\
+         f: return '-'\n\
+         sp: return ' '\n",
+    );
+    assert_eq!(printed, "LINUX|REXX|ooRexx||\n");
+}
