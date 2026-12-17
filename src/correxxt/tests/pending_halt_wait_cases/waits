@@ -127,6 +127,22 @@ h: say 'halted' symbol('R') r (time('e') < 2) sigl
 rc> 0
 out> halted VAR 121 1 4
 
+# With CALL ON HALT the HALT is taken where it is after a halted SysSleep, at
+# the boundary that ends the clause after the wait.
+program halt=4
+call on halt name h
+s = syscreateeventsem()
+call time 'r'
+r = syswaiteventsem(s)
+say 'after' r (time('e') < 2)
+exit
+h: say 'halted' symbol('R') r
+return
+----
+rc> 0
+out> after 0 1
+out> halted VAR 0
+
 # The same for the wait of an activity that a message started.
 program halt=8
 call on halt name h
@@ -191,6 +207,30 @@ h: say 'halted' symbol('R') r (time('e') < 2) sigl
 ----
 rc> 0
 out> halted VAR 121 1 6
+
+# With CALL ON HALT the HALT is taken where it is after the event wait above.
+program halt=10
+m = syscreatemutexsem()
+t = .t~new~start('hold', m)
+call syssleep 0.1
+call on halt name h
+call time 'r'
+r = sysrequestmutexsem(m)
+say 'after' r (time('e') < 2)
+exit
+h: say 'halted' symbol('R') r
+return
+::class t
+::method hold
+  use arg m
+  call sysrequestmutexsem m
+  signal on halt name x
+  call syssleep 10
+  x: call syssleep 10
+----
+rc> 0
+out> after 0 1
+out> halted VAR 0
 
 # The same for the wait of an activity that a message started, for a lock the
 # program holds.
