@@ -884,6 +884,49 @@ mod tests {
         baton.release();
     }
 
+    /// A vacancy made by a callback that a claimer serves in its claimed
+    /// vacancy by lending the baton to itself is not handed back to that
+    /// claimer ([`Baton::lender_serving_below`]): it waits for no lend, so it
+    /// is left to a pool thread.
+    #[test]
+    fn a_vacancy_above_a_lend_to_self_has_no_lender_serving_below() {
+        let owned = std::sync::Arc::new(Baton::<u8>::new());
+        let baton = &owned;
+        baton.acquire();
+        let depth = baton.vacate(1);
+        let (nested, vacated) = std::sync::mpsc::channel();
+        let (answered, answer) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                let hook_baton = std::sync::Arc::clone(baton);
+                baton.lend_to_self(2, move || hook_baton.free_vacancy());
+                let depth = baton.vacate(3);
+                nested.send(()).expect("the test claims the nested vacancy");
+                answer.recv().expect("the nested claim is freed");
+                baton.await_return(depth);
+                baton.give_back();
+            });
+            vacated.recv().expect("the claimer vacates above its lend");
+            scope.spawn(move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(3)
+                ));
+                let below = baton.lender_serving_below();
+                baton.free_vacancy();
+                answered.send(()).expect("the claimer waits");
+                assert_eq!(below, None);
+            });
+        });
+        baton.await_return(depth);
+        assert!(baton.held_here());
+        baton.release();
+    }
+
     /// A thread claims the vacancy and frees it again, as one that finds no
     /// pool thread to hand it to does: the vacating thread, taking it back
     /// meanwhile, waits out the claim and then takes it.

@@ -810,6 +810,78 @@ fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
     }
 }
 
+/// A thread that claimed a vacancy no pool thread serves, and lends the baton
+/// there to a held callback ahead of its own (`Interp::serve_own_recall`),
+/// runs on a stack the interpreter has not measured: a vacancy that callback
+/// makes above the lend is not the lender's to serve
+/// (`Baton::lender_serving_below`), whose stack checks would measure from the
+/// vacating thread's base.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() {
+    use super::{Posted, Recall, Recaller};
+    use crate::baton::Awaited;
+    use crate::island::{Island, wait_served};
+    use std::sync::mpsc;
+
+    crate::set_pool_bound(0);
+    let mut interp = Interp::new();
+    let probe = 0u8;
+    interp.measure_stack((&raw const probe).addr(), 64 << 20);
+    let baton = crate::sync::Arc::clone(&interp.baton);
+    assert!(baton.held_here());
+    let (vacated, nested) = mpsc::channel();
+    let (asked, answer) = mpsc::channel();
+    let held = {
+        let baton = crate::sync::Arc::clone(&baton);
+        std::thread::spawn(move || {
+            let island = baton.await_lend();
+            let depth = baton.vacate(island);
+            vacated
+                .send(())
+                .expect("the test waits for the nested vacancy");
+            let below = answer.recv().expect("the claim asks");
+            baton.await_return(depth);
+            baton.give_back();
+            below
+        })
+    };
+    let claimer = {
+        let baton = crate::sync::Arc::clone(&baton);
+        std::thread::spawn(move || wait_served(&baton, true).is_some())
+    };
+    let running = interp.activities.running;
+    for thread in [held.thread().id(), claimer.thread().id()] {
+        interp.timer.inbox().post(Posted::Recall(Recall {
+            by: Recaller::Call {
+                activity: running,
+                frame: 0,
+            },
+            thread,
+            base: None,
+            room: None,
+        }));
+    }
+    let depth = baton.vacate(Island::of(&mut interp));
+    nested.recv().expect("the held callback vacates");
+    let other = {
+        let baton = crate::sync::Arc::clone(&baton);
+        std::thread::spawn(move || match baton.await_lend_or_vacancy(true, false) {
+            Awaited::Vacancy(_) => {
+                let below = baton.lender_serving_below();
+                baton.free_vacancy();
+                asked.send(below).expect("the held callback waits");
+            }
+            _ => panic!("the nested vacancy was not claimed"),
+        })
+    };
+    other.join().expect("the nested claim");
+    assert_eq!(held.join().expect("the held callback"), None);
+    assert!(claimer.join().expect("the claimer's own callback"));
+    baton.await_return(depth);
+    assert!(baton.held_here());
+}
+
 /// A thread running no native call attaches through the instance while the
 /// interpreter is live, and gets nothing once it has terminated, though the
 /// instance still has its root context (`r[native.threads.end]`).

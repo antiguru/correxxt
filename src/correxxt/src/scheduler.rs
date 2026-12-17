@@ -2097,7 +2097,7 @@ impl Interp {
         loop {
             for post in inbox.idle() {
                 match post {
-                    Posted::Recall(recall) => self.serve_recall(recall, DrainAt::Stopped),
+                    Posted::Recall(recall) => self.serve_recall(recall, DrainAt::Stopped, true),
                     Posted::Completed(completion) => {
                         self.sim_stage_native(completion);
                         return;
@@ -2324,7 +2324,7 @@ impl Interp {
             let Some((recall, waited)) = self.activities.held.remove(at) else {
                 break;
             };
-            self.serve_recall(recall, drain);
+            self.serve_recall(recall, drain, true);
             self.pass_unreserved_grant(waited);
         }
     }
@@ -2379,7 +2379,7 @@ impl Interp {
                 self.activities.own_recalls.push((served, waited));
                 return true;
             }
-            self.serve_recall(recall, DrainAt::Stopped);
+            self.serve_recall(recall, DrainAt::Stopped, false);
             self.pass_unreserved_grant(waited);
         }
         false
@@ -2598,19 +2598,22 @@ impl Interp {
     /// the activity that ran last, whose frames stay below. A thread running
     /// no native call of this interpreter's gets no stack to run Rexx code
     /// on. `at` says whether the activity that ran last is in the middle of
-    /// its run.
-    fn serve_recall(&mut self, recall: Recall, at: DrainAt) {
+    /// its run, and `measured` whether the stack the interpreter measures is
+    /// this thread's own, as it is not on a thread that serves held callbacks
+    /// in a vacancy it claimed ([`Interp::serve_own_recall`]).
+    fn serve_recall(&mut self, recall: Recall, at: DrainAt, measured: bool) {
         let thread = recall.thread;
         let served = self.enter_recall(recall, at);
         let baton = crate::sync::Arc::clone(&self.baton);
         let island = crate::island::Island::of(self);
         match served.as_ref().map(|served| served.stack) {
-            Some(stack) if stack.1 != 0 => {
+            Some(stack) if measured && stack.1 != 0 => {
                 // A vacancy the callback's thread makes above this lend may
                 // be handed to this thread ([`Interp::start_vacancy_server`]),
                 // which serves it on its own stack, measured as before the
                 // lend. A thread with no stack to run Rexx code on serves
-                // none, nor does the lend of a refused callback.
+                // none, nor does one whose stack is not the one measured, nor
+                // the lend of a refused callback.
                 baton.lend_serving(thread, island, |island| {
                     crate::island::serve_handed(&baton, island, stack);
                 });
