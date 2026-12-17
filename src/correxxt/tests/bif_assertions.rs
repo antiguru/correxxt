@@ -1057,12 +1057,12 @@ fn every_exempt_attribution_is_a_declared_outcome() {
     //
     // `RAISE-MISMATCH` has no rows: a builtin raises its own 40.xxx argument
     // errors, as the suite expects (ooRexx SF #2136).
-    // `ANOMALY`'s three are two of `ERRORTEXT::test_ERRORTEXT_values`, whose
-    // assertions use the classes `myArray` and `myString` that the group
-    // defines, and `SETLOCAL::test_endlocal_no_setlocal`, whose assertion calls
-    // the group's own `run` method; a lifted-out row cannot reach either, and
-    // `corpus/bif-exempt.txt`'s header gives each row's cause.
-    const DERIVED: &[(&str, usize)] = &[("MISMATCH", 28), ("RAISE-MISMATCH", 0), ("ANOMALY", 3)];
+    // `ANOMALY`'s four are three of `ERRORTEXT::test_ERRORTEXT_values`, whose
+    // assertions use the classes `stringy`, `myArray` and `myString` that the
+    // group defines, and `SETLOCAL::test_endlocal_no_setlocal`, whose assertion
+    // calls the group's own `run` method; a lifted-out row cannot reach either,
+    // and `corpus/bif-exempt.txt`'s header gives each row's cause.
+    const DERIVED: &[(&str, usize)] = &[("MISMATCH", 28), ("RAISE-MISMATCH", 0), ("ANOMALY", 4)];
 
     let names: Vec<&str> = DERIVED.iter().map(|(name, _)| *name).collect();
     let mut counts = vec![0usize; DERIVED.len()];
