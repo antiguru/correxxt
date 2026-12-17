@@ -196,6 +196,39 @@ rc> 0
 out> slept 0 0
 out> halted 0 3
 
+# The same for a ::ROUTINE the clause calls.
+program halt=3
+signal on halt name h
+call time 'r'
+call nap
+say 'caller not halted'
+exit
+h: say 'caller halted' (time('e') < 2) sigl
+::routine nap
+  call syssleep 3
+  say 'callee done'
+----
+rc> 0
+out> callee done
+out> caller halted 0 3
+
+# The same for a method the clause runs.
+program halt=3
+signal on halt name h
+call time 'r'
+.t~new~m
+say 'caller not halted'
+exit
+h: say 'caller halted' (time('e') < 2) sigl
+::class t
+::method m
+  call syssleep 3
+  say 'callee done'
+----
+rc> 0
+out> callee done
+out> caller halted 0 3
+
 # A message's halt ends no wait (r[conc.halt.pending]), also one that begins
 # after it was asked for.
 program

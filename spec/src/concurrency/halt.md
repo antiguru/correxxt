@@ -1162,11 +1162,16 @@ the program with `4.1` even when SIGHUP is ignored, as under `nohup`; ooRexx
 installs no handler then and the signal ends it, and no example tests that. A
 wait for the result or the end of a message, or for the lock of an object, is
 not ended. A `halt` of a message ends no wait
-([the rule](r:conc.halt.pending)). ooRexx ends none of these waits for a
-signal. The activity goes on waiting until its condition holds, the post or the
-release comes, or the time is up, and then takes the HALT, so that in the
-example, where nothing posts, releases or opens, it waits for ever. ooRexx's RC
-after a command that a signal interrupted is unpredictable.
+([the rule](r:conc.halt.pending)). ooRexx ends two of these waits for a signal,
+and only on the activity that the `rexx` command began the program on: there
+the wait in `SysSleep` and the wait for a command end at once. It ends no wait
+of an activity that a message started, no wait of that activity for a
+`GUARD ... WHEN` condition, a post or a `MutexSemaphore`, and no wait that
+begins after the signal came. Such an activity goes on waiting until its
+condition holds, the post or the release comes, or the time is up, and then
+takes the HALT, so that in the example, where nothing posts, releases or opens,
+it waits for ever. ooRexx's RC after a command that a signal interrupted is
+unpredictable.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
