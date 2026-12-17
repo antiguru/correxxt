@@ -250,7 +250,8 @@ impl<'m> Reader<'m> {
     /// The next name, its labels followed through the pointers of RFC 1035's
     /// compression; `None` where it runs past the message, is longer than a
     /// name may be, has a label type other than a length or a pointer, or has
-    /// a pointer that does not point back, so that it cannot loop.
+    /// a pointer that does not point back. A pointer back to before itself can
+    /// still repeat labels without end; the 255-byte bound ends such a name.
     fn name(&mut self) -> Option<Labels> {
         let mut labels = Labels::new();
         let mut wire = 1;
