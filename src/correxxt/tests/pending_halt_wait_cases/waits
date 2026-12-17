@@ -101,6 +101,119 @@ h: say 'halted' (time('e') < 2) sigl
 rc> 0
 out> halted 1 4
 
+# The wait the halt ends answers 0 with no limit and 121 with one
+# (r[util.syseventsem.wait]), assigned before the HALT is taken.
+program halt=4
+signal on halt name h
+s = syscreateeventsem()
+call time 'r'
+r = syswaiteventsem(s)
+say 'not halted' r
+exit
+h: say 'halted' symbol('R') r (time('e') < 2) sigl
+----
+rc> 0
+out> halted VAR 0 1 4
+
+program halt=4
+signal on halt name h
+s = syscreateeventsem()
+call time 'r'
+r = syswaiteventsem(s, 3000)
+say 'not halted' r
+exit
+h: say 'halted' symbol('R') r (time('e') < 2) sigl
+----
+rc> 0
+out> halted VAR 121 1 4
+
+# The same for the wait of an activity that a message started.
+program halt=8
+call on halt name h
+s = syscreateeventsem()
+w = .t~new~start('wait', s)
+say w~result
+exit
+h: return
+::class t
+::method wait
+  use arg s
+  call on halt name h
+  call time 'r'
+  r = syswaiteventsem(s)
+  return 'waited' r (time('e') < 2)
+h: return
+----
+rc> 0
+out> waited 0 1
+
+# SysRequestMutexSem for a lock that another activity holds throughout: the
+# wait the halt ends answers 0 with no limit and 121 with one
+# (r[util.sysmutexsem.request]), assigned before the HALT is taken.
+program halt=10
+m = syscreatemutexsem()
+t = .t~new~start('hold', m)
+call syssleep 0.1
+signal on halt name h
+call time 'r'
+r = sysrequestmutexsem(m)
+say 'not halted' r
+exit
+h: say 'halted' symbol('R') r (time('e') < 2) sigl
+::class t
+::method hold
+  use arg m
+  call sysrequestmutexsem m
+  signal on halt name x
+  call syssleep 10
+  x: call syssleep 10
+----
+rc> 0
+out> halted VAR 0 1 6
+
+program halt=10
+m = syscreatemutexsem()
+t = .t~new~start('hold', m)
+call syssleep 0.1
+signal on halt name h
+call time 'r'
+r = sysrequestmutexsem(m, 3000)
+say 'not halted' r
+exit
+h: say 'halted' symbol('R') r (time('e') < 2) sigl
+::class t
+::method hold
+  use arg m
+  call sysrequestmutexsem m
+  signal on halt name x
+  call syssleep 10
+  x: call syssleep 10
+----
+rc> 0
+out> halted VAR 121 1 6
+
+# The same for the wait of an activity that a message started, for a lock the
+# program holds.
+program halt=9
+call on halt name h
+m = syscreatemutexsem()
+call sysrequestmutexsem m
+w = .t~new~start('request', m)
+say w~result
+exit
+h: return
+::class t
+::method request
+  use arg m
+  call on halt name h
+  call time 'r'
+  r = sysrequestmutexsem(m, 3000)
+  return 'requested' r (time('e') < 2)
+h: return
+----
+rc> 0
+out> requested 121 1
+
 # a MutexSemaphore that another activity holds throughout
 program halt=10
 m = .mutexsemaphore~new
