@@ -231,10 +231,10 @@ callback of it starts one, and for a call whose callbacks ran for longer than
 the slice before it blocked. A trace line's delivery that holds a guard is the
 exception: its calls and its waits for the service need not give the other
 activities a turn (<a href="../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation
-14</a>). A known limit: a call made by a callback
-of a call that has blocked, and whose activity therefore runs while the other
-activities run on another thread, still stops them if it blocks too, until it
-returns (#1704). The tests of this rule need a
+14</a>). It holds as well for a call made by a
+callback of a call that has blocked and has the others run on another thread,
+with a known limit: the activity that ran last before that callback began
+stays stopped until the callback returns (#1701). The tests of this rule need a
 call that blocks until another activity acts, or an API service that does not
 answer, so they run outside this page.</p>
 <div class="rule" id="r-native.threads.blocking.deviation.235"><a href="#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a></div>
