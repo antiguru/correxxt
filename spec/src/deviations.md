@@ -210,10 +210,7 @@ Activities switch only at slice ends, waits and ends, chosen by one
 scheduler, so a program whose ooRexx output depends on thread timing gets
 one order here, which ooRexx may give rarely or not at all. This covers how
 a REPLY's sender and continuation interleave and the clause at which a HALT
-from another activity lands. It also covers two activities that load one
-package at once ([the required rule](r:env.search.required)): here one
-installs it and runs its prologue, and the other is answered that package.
-ooRexx may install it twice, or run its prologue twice.
+from another activity lands.
 
 ## 23. Threads of native calls
 
@@ -2157,6 +2154,19 @@ runs each activity on its own thread, so the call's activity goes on as soon as
 the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.
+
+## 236. A macro package that two activities load at once is installed once
+
+When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
+activity loads a macro from the macrospace as its package while a load of the
+same name in another activity waits for the macrospace and has not installed
+it, the later load is answered the package that the earlier installs: one
+package is installed, its prologue runs once, and both loads answer it
+([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
+each such load, for a macro of either order, so that the two loads answer
+different packages, and runs the prologue of one of them or of both. Loads of
+the name that do not overlap answer one package on both. Ruled by the
+owner on 2026-12-17 (#1757).
 
 ## 237. A HALT during a forwarded command is taken in the method that forwards it
 

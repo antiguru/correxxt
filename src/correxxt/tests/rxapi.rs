@@ -412,7 +412,7 @@ fn load_a_macro_twice_at_once(order: &str, load: &str) -> String {
 
 /// A macro of the order `B` that two activities load by `new` of `Package` while both wait for
 /// the macrospace is installed once: the load that installs second answers the first's package.
-// spec: env.search.required, native.threads.blocking
+// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
 #[test]
 fn a_macro_loaded_by_two_activities_at_once_runs_its_prologue_once() {
     let answer = load_a_macro_twice_at_once("B", ".Package~new('HELDPKG')");
@@ -421,7 +421,7 @@ fn a_macro_loaded_by_two_activities_at_once_runs_its_prologue_once() {
 
 /// As above for a macro of the order `A`, which is looked for once no file is found, required by
 /// a `::REQUIRES` of a package each activity makes from source.
-// spec: env.search.required, native.threads.blocking
+// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
 #[test]
 fn a_macro_required_by_two_activities_at_once_runs_its_prologue_once() {
     let answer = load_a_macro_twice_at_once(
