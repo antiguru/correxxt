@@ -129,6 +129,16 @@ pub(crate) struct HandlerCondition {
     pub(crate) result_entry: bool,
 }
 
+impl HandlerCondition {
+    /// The objects it holds.
+    fn roots(&self) -> Vec<ObjRef> {
+        [self.additional, self.result, self.rc, self.entries]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+}
+
 /// The `RC` a security manager set, as both halves are needed: the object
 /// the variable is assigned, and the text the `+++ "RC(n)"` line renders.
 pub(crate) struct Supplied {
@@ -1666,7 +1676,7 @@ impl Interp {
             Some(held) => {
                 if held.name != b"NOVALUE"
                     && self.condition_raises_syntax(&held.name)
-                    && !self.handler_condition_caught(held, &held.name)
+                    && !self.handler_condition_caught(held, &held.name)?
                 {
                     return Err(self.handler_escalation(held, &held.name));
                 }
@@ -1676,11 +1686,15 @@ impl Interp {
                     && self.condition_raises_syntax(condition.as_bytes())
                 {
                     let rc = outcome.rc.to_string().into_bytes();
-                    let code = match &outcome.supplied {
-                        Some(supplied) => supplied.text.as_slice(),
-                        None => rc.as_slice(),
+                    let (code, keep) = match &outcome.supplied {
+                        Some(supplied) => (
+                            self.return_code(Some(supplied.object), Some(&supplied.text)),
+                            Some(supplied.object),
+                        ),
+                        None => (crate::ir::drive::RaisedCode::Text(&rc), None),
                     };
-                    if !self.caught_by_catch(condition.as_bytes(), Some(code)) {
+                    let keep: Vec<ObjRef> = keep.into_iter().collect();
+                    if !self.caught_by_catch(condition.as_bytes(), code, &keep)? {
                         return Err(escalated(condition.as_bytes(), command, &rc).into());
                     }
                 }
@@ -1757,21 +1771,40 @@ impl Interp {
     /// acts only on one that nothing answers (`r[dir.options.condition]`), and
     /// a CATCH clause that matches it answers it ahead of any trap
     /// (`r[instr.catch.precedence]`).
-    fn caught_by_catch(&self, condition: &[u8], code: Option<&[u8]>) -> bool {
-        let code = match code {
-            Some(text) => crate::ir::drive::RaisedCode::Text(text),
-            None => crate::ir::drive::RaisedCode::None,
-        };
-        self.trap_or_catch_for(condition, code)
-            .is_some_and(|trap| trap.catch)
+    /// `keep` are values the caller holds while a clause's `==` runs
+    /// (`r[instr.catch.code.object]`).
+    fn caught_by_catch(
+        &mut self,
+        condition: &[u8],
+        code: crate::ir::drive::RaisedCode<'_>,
+        keep: &[ObjRef],
+    ) -> Result<bool, Failure> {
+        let trap = self.resolve_catch(code, keep, |interp| {
+            interp.trap_or_catch_for(condition, code)
+        })?;
+        Ok(trap.is_some_and(|trap| trap.catch))
     }
 
     /// [`Interp::caught_by_catch`] for a handler's condition raised as
     /// `name`: an `ERROR` or `FAILURE` carries the code
     /// [`Interp::raise_handler_condition`] gives it.
-    fn handler_condition_caught(&self, held: &HandlerCondition, name: &[u8]) -> bool {
-        let code = self.handler_code_text(held, name);
-        self.caught_by_catch(name, code.as_deref())
+    fn handler_condition_caught(
+        &mut self,
+        held: &HandlerCondition,
+        name: &[u8],
+    ) -> Result<bool, Failure> {
+        let text = self.handler_code_text(held, name);
+        let code = self.return_code(self.handler_code_object(held, name), text.as_deref());
+        self.caught_by_catch(name, code, &held.roots())
+    }
+
+    /// The return code of a handler's condition raised as `name` where it is
+    /// an object that is not a string (`r[instr.catch.code.object]`).
+    fn handler_code_object(&self, held: &HandlerCondition, name: &[u8]) -> Option<ObjRef> {
+        match name {
+            b"ERROR" | b"FAILURE" => self.rc_object(held.rc.or(held.result)),
+            _ => None,
+        }
     }
 
     /// The code a CATCH clause compares for a handler's condition raised as
@@ -1822,14 +1855,18 @@ impl Interp {
         // (`r[instr.catch.code]`); `pending_rc` still gives the condition
         // and `RC` the object itself.
         let rc_text = self.handler_code_text(held, name);
-        let raised = Raised {
+        let mut raised = Raised {
             description: held.description.clone(),
             rc: rc_text,
             ..Raised::condition(std::borrow::Cow::Owned(
                 String::from_utf8_lossy(name).into_owned(),
             ))
         };
-        let trap = self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised));
+        raised.set_rc_object(self.handler_code_object(held, name));
+        let code = crate::ir::drive::RaisedCode::of(&raised);
+        let trap = self.resolve_catch(code, &held.roots(), |interp| {
+            interp.trap_or_catch_for(name, code)
+        })?;
         if command_status
             && self.condition_raises_syntax(name)
             && !trap.as_ref().is_some_and(|trap| trap.catch)
@@ -1910,8 +1947,14 @@ impl Interp {
             Some(supplied) => supplied.text.clone(),
             None => rc.to_string().into_bytes(),
         };
+        let rc_object = self.rc_object(supplied.map(|supplied| supplied.object));
+        let keep: Vec<ObjRef> = rc_object.into_iter().collect();
         if self.condition_raises_syntax(condition.as_bytes())
-            && !self.caught_by_catch(condition.as_bytes(), Some(&code))
+            && !self.caught_by_catch(
+                condition.as_bytes(),
+                self.return_code(rc_object, Some(&code)),
+                &keep,
+            )?
         {
             return Err(
                 escalated(condition.as_bytes(), command, &rc.to_string().into_bytes()).into(),
@@ -1921,7 +1964,7 @@ impl Interp {
         // a command's condition from every other: measured, its directory
         // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
         // `raise error 5` carries `RC` alone.
-        let raised = Raised {
+        let mut raised = Raised {
             // A supplied `RC` is already the variable's value, and
             // `pending_rc` carries it into the condition object; its text
             // is only the code a CATCH clause compares.
@@ -1930,11 +1973,13 @@ impl Interp {
             description: Some(command.to_vec()),
             ..Raised::condition(std::borrow::Cow::Borrowed(condition))
         };
+        raised.set_rc_object(rc_object);
         let supplied_object = supplied.map(|supplied| supplied.object);
-        match self.trap_or_catch_for(
-            condition.as_bytes(),
-            crate::ir::drive::RaisedCode::of(&raised),
-        ) {
+        let code = crate::ir::drive::RaisedCode::of(&raised);
+        let trap = self.resolve_catch(code, &keep, |interp| {
+            interp.trap_or_catch_for(condition.as_bytes(), code)
+        })?;
+        match trap {
             // rexxref (Condition traps, CALL ON): a trap is in the delayed
             // state from the raise on, and an ERROR or FAILURE raised again
             // while it is delayed is ignored -- as here, after a redirect

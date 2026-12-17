@@ -134,10 +134,11 @@ it to the conditions with that code. The code is a literal, a number or a
 string, or a simple symbol whose value is the code, a minus sign allowed
 before a number for ERROR and FAILURE. A SYNTAX code with no fraction matches
 every error of that major number, and one with a fraction only that error.
-An ERROR or FAILURE code matches when it is equal as a string, character for
-character, to the return code of the command, as the environment or a security
-manager spelled it: `04` matches a return code of `04` and not one of `4`. A
-symbol is read when the condition is raised, among the variables of the code
+An ERROR or FAILURE code matches a return code that is a string when it is a
+string equal to it, character for character, as the environment, a security
+manager or a `RAISE` spelled it: `04` matches a return code of `04` and not
+one of `4`. [Codes that are not strings](r:instr.catch.code.object) match as
+the next rule says. A symbol is read when the condition is raised, among the variables of the code
 that holds the block, not those of a routine that is running when the
 condition is raised, and a symbol with no value stands for its own name without
 raising NOVALUE.
@@ -165,6 +166,143 @@ r: procedure
 ```output
 caught 42.3
 major 42.3
+```
+
+> A code variable whose value is the result of arithmetic compares that
+> value's string, as the settings it was computed under spell it.
+
+```rexx
+third = 1 / 3
+big = 2 ** 40
+do
+  call fail '0.333333333'
+catch error third
+  say 'third'
+end
+do
+  call fail '1.09951163E+12'
+catch error big
+  say 'big'
+end
+::routine fail
+  use arg rc
+  raise error (rc)
+```
+
+```output
+third
+big
+```
+
+r[instr.catch.code.object]
+The return code of an ERROR or FAILURE can be an object that is not a string,
+from a command handler or a `RAISE`, and a code variable can hold one. An
+instance of a subclass of `String` is not a string here. A code and a return
+code of which one is a string and the other is not do not match, and no method
+of either runs. Where neither is a string, the message `==` is sent to the
+code with the return code as its argument, and the clause matches when the
+answer is `.true`. Any other answer, or none, is no match and raises nothing;
+whether a string `1` that is not `.true` itself matches is unspecified. The
+clauses are tried as [the order rule](r:instr.catch.order) says and the search
+stops at the first that matches, so `==` is not sent to a code after it; how
+many times it is sent to one code while one condition is raised is
+unspecified. `==` runs with no caller. A condition that leaves it, a SYNTAX
+error or a condition `THROW` throws, is raised in place of the condition the
+clause was matching, where that one was raised, and the CATCH clauses that
+could take that one are offered it. A condition that a `RAISE` in it raises in
+its caller is raised nowhere, and `==` answers the value of the `RAISE`'s
+`RETURN` or `EXIT`, if any. A condition raised in `==` and taken there leaves
+the condition being matched as it was: the clause that takes that one sees its
+own `RC`, `ADDITIONAL` and traceback.
+
+```rexx
+obj = .object~new
+do
+  call fail obj
+catch error 'an Object'
+  say 'not this one'
+catch error obj
+  say 'the same object'
+end
+any = .matcher~new
+do
+  call fail .array~of(1)
+catch error any
+  say 'by ==' rc~class~id
+end
+do
+  call fail 4
+catch error any
+  say 'not this one'
+catch error
+  say 'a string' rc
+end
+quiet = .raiser~new
+do
+  call fail .object~new
+catch error 77
+  say 'not this one'
+catch error quiet
+  say 'matched'
+end
+bad = .broken~new
+do
+  call fail .object~new
+catch error bad
+  say 'not this one'
+catch syntax
+  say 'syntax' condition('o')~code
+end
+::routine fail
+  use arg rc
+  raise error (rc)
+::class matcher
+::method '=='
+  return .true
+::class raiser
+::method '=='
+  raise error 77 return .true
+::class broken
+::method '=='
+  return 1/0
+```
+
+```output
+the same object
+by == Array
+a string 4
+matched
+syntax 42.3
+```
+
+```rexx
+picky = .picky~new
+do
+  call fail .array~of(7)
+catch error picky
+  o = condition('o')
+  say rc~class~id o~additional~class~id o~traceback~items
+end
+::routine fail
+  use arg rc
+  raise error (rc) additional (.array~of(1))
+::class picky
+::method '=='
+  do
+    x = 1 / 0
+  catch syntax
+    nop
+  end
+  do
+    throw user inner additional (.directory~new)
+  catch user inner
+    nop
+  end
+  return .true
+```
+
+```output
+Array Array 2
 ```
 
 r[instr.catch.order]

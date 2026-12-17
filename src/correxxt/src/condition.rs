@@ -787,7 +787,11 @@ impl Interp {
             entries.push((key::RESULT, result));
         }
         if syntax {
-            let code = match raised.original_code.as_deref() {
+            let code = match raised
+                .rare
+                .as_ref()
+                .and_then(|rare| rare.original_code.as_ref())
+            {
                 Some(code) => self.text(code),
                 None => self.text(format!("{}.{}", raised.number, raised.sub).as_bytes()),
             };

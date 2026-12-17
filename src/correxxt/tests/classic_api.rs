@@ -2578,6 +2578,20 @@ fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
     );
 }
 
+/// An `ERROR` that native code raises with `RaiseConditionObject` and an `RC` that is not a
+/// string is matched by a CATCH clause through `==` on the object, also where a `CALL ON ERROR`
+/// trap is in force, and not by a code that is its string value
+/// (`r[instr.catch.code.object]`). The expected output is the oracle's.
+#[test]
+fn a_native_error_with_an_object_rc_is_caught_by_that_object() {
+    let stdout = run_program(
+        "catch-native-object-rc",
+        include_str!("classic_api/catch_native_object_rc.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(stdout, "plain: object code\ncall on: object code\nend\n");
+}
+
 /// `RaiseCondition` and `RaiseConditionObject` as the oracle raises them: an untrapped `HALT`
 /// or `NOMETHOD` is an error, `SYNTAX` cannot be raised by name, the call answers the
 /// condition's `RESULT` or else its own return value, the object raised is a copy of the one

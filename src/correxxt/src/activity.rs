@@ -203,6 +203,9 @@ pub(crate) struct Activity {
     /// is not a rendering of the command's code, `.nil` for an entry present
     /// with no value.
     pub(crate) pending_rc: Option<ObjRef>,
+    /// The `==` answers of the CATCH searches being resolved
+    /// (`r[instr.catch.code.object]`).
+    pub(crate) catch_compares: crate::ir::drive::CatchCompares,
     /// A copy of the condition object an extension raised a condition from,
     /// held as [`Activity::pending_rc`] is: the condition object it gets
     /// keeps every entry of it that the condition does not set itself
@@ -694,6 +697,9 @@ impl Activity {
             pending_result: _,
             pending_description: _,
             pending_rc: _,
+            // Filled only while a CATCH search sends `==`, which a quiet
+            // method's own sends do not reach.
+            catch_compares: _,
             pending_entries: _,
             reraised_object: _,
             traceback_object: _,
@@ -877,6 +883,7 @@ impl Activity {
             pending_result: None,
             pending_description: None,
             pending_rc: None,
+            catch_compares: Default::default(),
             pending_entries: None,
             rerun_indent: None,
             rerun_failure_indent: None,
@@ -1088,6 +1095,7 @@ impl Activity {
             pending_result,
             pending_description,
             pending_rc,
+            catch_compares,
             pending_entries,
             rerun_indent: _,
             rerun_failure_indent: _,
@@ -1199,6 +1207,7 @@ impl Activity {
         out.extend(*pending_result);
         out.extend(*pending_description);
         out.extend(*pending_rc);
+        catch_compares.object_roots(out);
         out.extend(*pending_entries);
         out.extend(*reraised_object);
         out.extend(*traceback_object);
