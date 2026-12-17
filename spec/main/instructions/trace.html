@@ -820,6 +820,85 @@ cmds: procedure
        &gt;&gt;&gt;     "exit 0"
        +++     "RC(30)"
 </code></pre>
+<div class="rule" id="r-instr.trace.setting.commands.options"><a href="#r-instr.trace.setting.commands.options">[instr.trace.setting.commands.options]</a></div>
+<p>Where <a href="../directives/options.html#r-dir.options.condition">::OPTIONS</a> makes a SYNTAX error of a
+command's ERROR or FAILURE, what the command shows depends on when the
+condition is raised. The interpreter's own environments (<a href="../environment/commands.html#r-env.commands.shell">the
+shells</a>, <a href="../environment/commands.html#r-env.commands.path"><code>PATH</code></a> and <a href="../environment/commands.html#r-env.commands.inprocess">the
+commands it runs itself</a>) and a handler written in C
+that raises the condition through its context raise it before the command
+returns: the SYNTAX error ends the clause there, so the command shows no <code>+++</code>
+line, under <code>E</code>, <code>F</code> and <code>N</code> no line at all, and <code>.RS</code> keeps the value it
+had. A command sent to an environment that does not exist, and one whose
+condition a handler written in Rexx, a classic subcommand handler, a command
+exit or a security manager reports, has the condition raised when it returns:
+the command is shown with its lines as the setting says, <code>RC</code> and <code>.RS</code> are
+set, and then the SYNTAX error is raised. A handler written in Rexx that
+raises any other condition, NOTREADY for one, has it raised as itself, and
+<code>::OPTIONS</code> does not act on it.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+.commandhandler~register('REXXSIDE', .rexxside~new)
+.commandhandler~register('QUIET', .quiet~new)
+call send 'system', 'exit 3'
+call send 'system', 'a4zq_none_cmd'
+call send 'nosuchenv', 'echo x'
+call send 'rexxside', 'y'
+call send 'quiet', 'z'
+exit
+send: procedure
+  signal on syntax
+  trace e
+  address value arg(1)
+  (arg(2))
+  trace n
+  say 'went on' rc .rs
+  return
+syntax:
+  trace n
+  say condition('o')~code rc .rs
+  return
+::options error syntax failure syntax notready syntax
+::class rexxside subclass commandhandler
+::method command
+  use arg command, context
+  context~raiseFailure(9)
+::class quiet subclass commandhandler
+::method command
+  use arg command, context
+  return context~raise('NotReady', 4, '')
+</code></pre>
+<pre><code class="language-output">98.970 98 .RS
+98.971 98 .RS
+    14 *-*   (arg(2))
+       &gt;&gt;&gt;     "echo x"
+       +++     "RC(30)"
+98.971 98 -1
+    14 *-*   (arg(2))
+       &gt;&gt;&gt;     "y"
+       +++     "RC(9)"
+98.971 98 -1
+went on 4 0
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+source = .array~of("signal on syntax", "address foo 'hello'", "exit",,
+  "syntax: say condition('o')~code rc .rs", "::options failure syntax")
+r = .routine~new('inner', source)
+r~setSecurityManager(.manager~new)
+r~call
+::class manager
+::method unknown
+  return 0
+::method command
+  use arg info
+  info~rc = 5
+  info~failure = .true
+  return 1
+</code></pre>
+<pre><code class="language-output">     2 *-* address foo 'hello'
+       &gt;&gt;&gt;   "hello"
+       +++   "RC(5)"
+98.971 98 -1
+</code></pre>
 <div class="rule" id="r-instr.trace.setting.labels"><a href="#r-instr.trace.setting.labels">[instr.trace.setting.labels]</a></div>
 <p><code>L</code> shows a label clause when control reaches it: by running into it, by a
 CALL of the routine it names, or by a SIGNAL to it. It shows no other clause.</p>
