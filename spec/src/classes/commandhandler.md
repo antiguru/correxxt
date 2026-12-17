@@ -294,8 +294,12 @@ is allowed, and the null string and an object that is not a string raise
 `SYNTAX 93.911`. `handler` must be an object of a class that inherits
 `CommandHandler`: the object is asked `isA` with `.CommandHandler` as the
 argument, once, after the name was read, and it is accepted when the answer is
-true; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
-object of another class raise `SYNTAX 93.948`.
+1; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
+object of another class raise `SYNTAX 93.948`. The answer is read as the
+operand of a prefix `\` is ([the value rule](r:expr.logical.value), [the object
+rule](r:expr.logical.object)): 0 raises `SYNTAX 93.948`, another string
+raises `SYNTAX 34.901`, and an answer that is not a string is sent `\`, so
+one that does not define it, `.nil` among them, raises `SYNTAX 97.1`.
 The handler it covers is not lost: it comes back into use when this one is
 removed by [`deregister`](r:class.commandhandler.deregister), and `handlers`
 lists it. The same object can be registered more than once, under several
@@ -361,6 +365,39 @@ b
 .commandhandler~register('spec_ch_register', .object~new) 93.948
 .commandhandler~register('spec_ch_register', .echo) 93.948
 0
+```
+
+```rexx
+do v over .array~of(.true, '0', ' 1', '1.0', .nil, .one~new)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_answer', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_answer')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+::class one
+::method makestring
+  return '1'
+```
+
+```output
+registered
+93.948
+34.901
+34.901
+97.1
+97.1
 ```
 
 r[class.commandhandler.deregister]
