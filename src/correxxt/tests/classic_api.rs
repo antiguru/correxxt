@@ -2817,3 +2817,46 @@ fn a_native_call_after_a_handler_meets_its_options_syntax() {
          after a handler: SYNTAX 98.974\n"
     );
 }
+
+/// A matching CATCH clause takes a condition a native method raises ahead of the `::OPTIONS`
+/// that would make a SYNTAX error of it, for each of the five conditions those options name
+/// (`r[instr.catch.options]`); a clause that does not match, or none, leaves the option to act.
+/// A `RaiseCondition` ERROR carries no return code, so a clause with a code does not match it;
+/// a `RaiseConditionObject` ERROR's code is its `RC` entry. The expected output follows the rule;
+/// the oracle's differs where a clause with a code does not match: it goes on after the block.
+#[test]
+fn catch_takes_a_native_condition_ahead_of_options_syntax() {
+    let stdout = run_program(
+        "native-condition-catch",
+        include_str!("classic_api/native_condition_catch.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "ERROR catch: caught ERROR\n\
+         ERROR catch any: caught ERROR\n\
+         ERROR catch user: SYNTAX 98.970\n\
+         ERROR none: SYNTAX 98.970\n\
+         FAILURE catch: caught FAILURE\n\
+         FAILURE catch any: caught FAILURE\n\
+         FAILURE catch user: SYNTAX 98.971\n\
+         FAILURE none: SYNTAX 98.971\n\
+         LOSTDIGITS catch: caught LOSTDIGITS\n\
+         LOSTDIGITS catch any: caught LOSTDIGITS\n\
+         LOSTDIGITS catch user: SYNTAX 98.972\n\
+         LOSTDIGITS none: SYNTAX 98.972\n\
+         NOSTRING catch: caught NOSTRING\n\
+         NOSTRING catch any: caught NOSTRING\n\
+         NOSTRING catch user: SYNTAX 98.973\n\
+         NOSTRING none: SYNTAX 98.973\n\
+         NOTREADY catch: caught NOTREADY\n\
+         NOTREADY catch any: caught NOTREADY\n\
+         NOTREADY catch user: SYNTAX 98.974\n\
+         NOTREADY none: SYNTAX 98.974\n\
+         FAILURE catch error: SYNTAX 98.971\n\
+         ERROR catch error 7: SYNTAX 98.970\n\
+         object catch error 7: caught 7\n\
+         object catch error 8: SYNTAX 98.970\n\
+         internal call: caught\n"
+    );
+}

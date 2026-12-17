@@ -688,8 +688,11 @@ A CATCH clause that matches the ERROR or FAILURE of a command takes it before
 `::OPTIONS ERROR SYNTAX` or `::OPTIONS FAILURE SYNTAX` can make a SYNTAX error
 of it, as a trap for the condition would: the clause catches the condition as
 itself, with `RC` the command's return code. The same holds for a NOTREADY,
-NOSTRING or LOSTDIGITS that a command handler raises, ahead of the
-`::OPTIONS` for that condition. A clause whose code does not
+NOSTRING or LOSTDIGITS that a command handler raises, and for an ERROR,
+FAILURE, LOSTDIGITS, NOSTRING or NOTREADY that a native routine or method
+raises, ahead of the `::OPTIONS` for that condition. Such a condition has a
+return code for a clause to compare only where it is raised from a condition
+object with an `RC` entry, whose value is the code. A clause whose code does not
 match leaves the option to act. A FAILURE that no clause or trap takes becomes
 an ERROR as [the fallback rule](r:cond.error.fallback) says, unless
 `::OPTIONS FAILURE SYNTAX` makes a SYNTAX error of it first, and a CATCH ERROR
@@ -780,6 +783,65 @@ caught NOTREADY
 caught NOSTRING
 caught LOSTDIGITS
 caught ERROR
+```
+
+```rexx
+say run('NOTREADY')
+say run('NOSTRING')
+say run('LOSTDIGITS')
+say run('ERROR')
+say run('FAILURE')
+say other('ERROR')
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = 4
+do
+  call fxconditionobject d
+catch c = error 4
+  say 'caught' c~rc
+end
+exit
+run: procedure
+  signal on syntax
+  do
+    call fxcondition arg(1), 'desc', 'extra'
+  catch notready
+    return 'caught' condition('c')
+  catch nostring
+    return 'caught' condition('c')
+  catch lostdigits
+    return 'caught' condition('c')
+  catch error
+    return 'caught' condition('c')
+  catch failure
+    return 'caught' condition('c')
+  end
+  return 'after'
+other: procedure
+  signal on syntax
+  do
+    call fxcondition arg(1), 'desc', 'extra'
+  catch user x
+    return 'caught'
+  end
+  return 'after'
+syntax: return 'SYNTAX' condition('o')~code
+::requires 'specfixture' LIBRARY
+::options notready syntax
+::options nostring syntax
+::options lostdigits syntax
+::options error syntax
+::options failure syntax
+```
+
+```output
+caught NOTREADY
+caught NOSTRING
+caught LOSTDIGITS
+caught ERROR
+caught FAILURE
+SYNTAX 98.970
+caught 4
 ```
 
 ## What the clause sees

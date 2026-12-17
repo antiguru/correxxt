@@ -97,7 +97,10 @@ impl Surface for Interp {
             return;
         }
         let description = description.map(|text| self.unsent_string_value_text(text));
-        if let Some(escalated) = self.options_escalation(&name, description.as_deref(), result) {
+        // The condition carries no return code (`r[instr.catch.code]`).
+        if let Some(escalated) =
+            self.options_escalation(&name, description.as_deref(), result, None)
+        {
             self.hold_raised(escalated, None, None, None);
             return;
         }
@@ -941,17 +944,18 @@ impl Surface for Interp {
                 ..Raised::syntax_named(major, minor, substitutions)
             }
         } else {
+            // The `RC` object goes on to the condition object as it is
+            // (`r[native.calls.condition-object]`), and its text is the code
+            // a CATCH clause compares (`r[instr.catch.code]`).
+            rc_object = entry(self, b"RC");
+            let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
             if !thrown
                 && let Some(escalated) =
-                    self.options_escalation(&name, description.as_deref(), result)
+                    self.options_escalation(&name, description.as_deref(), result, rc.as_deref())
             {
                 self.hold_raised(escalated, None, None, None);
                 return true;
             }
-            // The `RC` object goes on to the condition object as it is
-            // (`r[native.calls.condition-object]`).
-            rc_object = entry(self, b"RC");
-            let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
             // The condition object keeps a description that is not a string
             // as the object it is; a thrown condition carries no text for
             // it, so taken by nothing it is reported as having none
@@ -1110,14 +1114,17 @@ impl Interp {
 
     /// the `SYNTAX` error the calling activation's `::OPTIONS` make of the
     /// condition `name` a native call raises, with its description and, for
-    /// `ERROR` and `FAILURE`, its result as the return code. A command
-    /// handler's condition is left to the command, where a CATCH clause that
-    /// takes it comes first (`r[instr.catch.options]`).
+    /// `ERROR` and `FAILURE`, its result as the return code. A CATCH clause
+    /// that takes the condition, raised with the return code `code`, answers
+    /// it first, and the option does not act (`r[instr.catch.options]`). A
+    /// command handler's condition is left to the command, which asks the
+    /// CATCH clauses itself.
     fn options_escalation(
         &mut self,
         name: &[u8],
         description: Option<&[u8]>,
         result: Option<ObjRef>,
+        code: Option<&[u8]>,
     ) -> Option<Raised> {
         let options = matches!(
             name,
@@ -1127,6 +1134,7 @@ impl Interp {
             || self.native_callerless()
             || self.native_frame().handler
             || !self.condition_raises_syntax(name)
+            || self.caught_by_catch(name, code)
         {
             return None;
         }
