@@ -1060,7 +1060,8 @@ b~putAll(.nil) => 93.948
 r[class.bag.operand]
 `putAll`, `union`, `difference`, `intersection`, `xor` and `subset` read their
 argument by sending it `isA` with the class `Collection`, whose answer is read
-as [the value of an IF](r:instr.if.value) is: 1 means the argument is sent
+as [a truth value](r:expr.logical.truth), with the code of [an
+IF](r:instr.if.value): 1 means the argument is sent
 `allItems`, 0 means it is sent `makeArray`, an answer that is not a string
 counts as the string it converts to, and any other value, `.nil` among them,
 raises `SYNTAX 34.1`. An argument

@@ -66,13 +66,18 @@ fn order_of(
     // Measured: a comparator answering `'-1.0'`, `'1.0'` and `'0.0'` sorts
     // `b,a,c` into `a,b,c`, where parsing the text left it untouched; one
     // answering `'abc'` raises, where this crate ran to completion.
-    let Some(value) = whole_comparison(interp, answer) else {
+    // An answer that is not a string is converted to one, which may run its
+    // methods, so it is held meanwhile.
+    let frame = interp.roots.activity_mut().push_frame();
+    interp.roots.activity_mut().push_temp(answer);
+    let Some(value) = whole_comparison(interp, answer)? else {
         let found = interp.error_name_text(answer)?;
         return Err(match order {
             Order::CompareTo => Raised::compare_to_result_not_whole(&found).into(),
             Order::With(_) => Raised::compare_result_not_whole(&found).into(),
         });
     };
+    interp.roots.activity_mut().pop_frame(frame);
     Ok(value)
 }
 

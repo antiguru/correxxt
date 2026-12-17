@@ -582,7 +582,9 @@ number of entries as it does in an OVER loop. A phrase repeated raises
 `SYNTAX 27.902`. WITH starts this form only when INDEX, ITEM or OVER follows
 it, and such a clause with no OVER raises `SYNTAX 27.904`. An object that does
 not answer `SUPPLIER` raises `SYNTAX 97.1`, and an answer that is not a
-Supplier raises `SYNTAX 98.994`.
+Supplier raises `SYNTAX 98.994`. What the supplier's `available` answers is read
+as [a truth value](r:expr.logical.truth), and an answer that is neither `0` nor
+`1` raises `SYNTAX 34.906`.
 
 ```rexx
 a = .array~of('x', 'y', 'z')
@@ -664,12 +666,12 @@ every pass, after the step and the LIMIT and FOR tests of a controlled loop
 and after the item of an OVER or WITH loop was assigned, so the expression
 sees the control variable of the pass that it guards. A WHILE that is false
 the first time runs no pass. The expression must be a [logical
-value](r:expr.logical.value), and a value that is not `0` or `1` raises
-`SYNTAX 34.3`. The list form `WHILE a, b` follows [the list rule of
-IF](r:instr.if.list): the expressions are evaluated from left to right up to
-the first that is false, and an expression that is evaluated and is not `0` or
-`1` raises `SYNTAX 34.6`. WHILE and UNTIL cannot both appear in one clause,
-and the attempt raises `SYNTAX 27.1`.
+value](r:expr.logical.value), read as [a truth value](r:expr.logical.truth), and
+a value that is not `0` or `1` raises `SYNTAX 34.3`. The list form `WHILE a, b`
+follows [the list rule of IF](r:instr.if.list): the expressions are evaluated
+from left to right up to the first that is false, and an expression that is
+evaluated and is not `0` or `1` raises `SYNTAX 34.6`. WHILE and UNTIL cannot
+both appear in one clause, and the attempt raises `SYNTAX 27.1`.
 
 ```rexx
 n = 0
@@ -1121,7 +1123,8 @@ BETA GAMMA ALPHA
 
 r[instr.do.deviation.25]
 When the TO test or the direction test of a controlled loop sends a comparison
-message to an object, the loop reads the answer as it reads a WHILE. The
+message to an object, the loop reads the answer as it reads a WHILE, as [a
+truth value](r:expr.logical.truth). The
 answer `1` ends the loop, `0` lets it go on, and any other answer raises
 `SYNTAX 34.901`. ooRexx ends the loop only when the answer is the `.true`
 object itself, and goes on for every other answer, a computed `1` included, so

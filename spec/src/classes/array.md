@@ -1416,8 +1416,10 @@ and `stableSort` still make the slot check, so `.array~of(, 5)~sort` raises
 `stableSortWith` take exactly one: none, or an omitted one, raises
 `SYNTAX 93.903` and a second `SYNTAX 93.902`. An item or comparator that does
 not understand its message raises `SYNTAX 97.1`. The comparator's answer must
-be a whole number: another answer raises `SYNTAX 26.903`; the answer of an
-item's `compareTo` raises `SYNTAX 26.902` in the same case.
+be a whole number, and an answer that is not a string counts as the string that
+[the conversion rule](r:conv.string.object) makes of it: another answer raises
+`SYNTAX 26.903`; the answer of an item's `compareTo` raises `SYNTAX 26.902` in
+the same case.
 A comparator, or a `compareTo`, that changes the receiver while the sort runs
 (removes items, adds some or empties it) leaves the contents of the array
 unspecified: the sort ends, no error is raised for the change, and every item
@@ -1510,6 +1512,40 @@ say a~class~id ok
 
 ```output
 Array 1
+```
+
+```rexx
+do v over .array~of(-1, 1, 'x')
+  a = .array~of('b', 'a')
+  say v try(a, .cmp~new(.num~new(v)))
+end
+exit
+try: procedure
+  use arg a, c
+  signal on syntax name bad
+  a~sortWith(c)
+  return a~makeString('L', ',')
+bad: return condition('o')~code
+::class cmp
+::method init
+  expose v
+  use arg v
+::method compare
+  expose v
+  return v
+::class num
+::method init
+  expose v
+  use arg v
+::method makestring
+  expose v
+  return v
+```
+
+```output
+-1 a,b
+1 b,a
+x 26.903
 ```
 
 r[class.array.sort.sends]

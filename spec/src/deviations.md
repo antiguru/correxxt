@@ -2156,3 +2156,33 @@ issues the command is evaluated, before any of these methods has been entered,
 asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).
+
+## 239. An answer used as a truth value is read as an IF reads it
+
+Wherever an instruction or a built-in method uses the answer to a message as a
+truth value, correxxt reads it as the value of an IF is read
+([rule](r:expr.logical.truth)): an object counts as the string it converts to,
+an instance of a subclass of `String` counts as its own characters, and an
+answer that is then neither `0` nor `1` raises `SYNTAX 34`. ooRexx reads the
+answer otherwise in these places:
+
+* The `==` that a CATCH code that is not a string is sent
+  ([rule](r:instr.catch.deviation.239)): ooRexx matches only when it answers
+  the `.true` object, and takes every other answer, the string `1` included, as
+  no match without an error.
+* The `isA` with the class `Collection` that the operations of
+  `OrderedCollection` send their argument
+  ([rule](r:class.orderedcollection.deviation.239)), the `hasIndex` that `union`
+  of `Collection` sends its copy of the receiver, and the `isA` with the class
+  `Set` that `subset` of `Collection` sends its argument
+  ([rule](r:class.collection.deviation.239)): ooRexx raises `SYNTAX 93.948` for
+  an answer that is not a string, whatever string it converts to, and sends an
+  instance of a subclass of `String` the operator it tests it with.
+* The `isA` that `register` of `CommandHandler` sends the handler
+  ([rule](r:class.commandhandler.deviation.239)), and the `isA` and the
+  `dimension` that `of` of `MapCollection` sends an argument
+  ([rule](r:class.mapcollection.deviation.239)): ooRexx sends the answer the
+  operator `\`, so an answer that does not define it, `.nil` included, raises
+  `SYNTAX 97.1`.
+
+Ruled by the owner on 2026-12-17 (#1806).
