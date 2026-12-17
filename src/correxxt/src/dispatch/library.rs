@@ -691,7 +691,7 @@ impl Interp {
             activity: self.running_activity(),
             frame,
             stack: (self.stack_base, self.stack_room),
-            depth: std::cell::Cell::new(None),
+            vacancy: std::cell::Cell::new(None),
             own: crate::island::Island::of(self),
             #[cfg(debug_assertions)]
             thread: std::thread::current().id(),
@@ -1998,10 +1998,10 @@ pub(crate) struct Vacated {
     /// The calling thread's stack base and room, for Rexx code a callback
     /// runs under the serving thread's lend.
     stack: (usize, usize),
-    /// The vacancy's depth while the stub runs, and `None` outside
+    /// The vacancy's number while the stub runs, and `None` outside
     /// [`Vacated::around`], where the calling thread holds the baton: it held
     /// it to make this, and `around` takes it back before it returns.
-    depth: std::cell::Cell<Option<usize>>,
+    vacancy: std::cell::Cell<Option<u64>>,
     /// The interpreter's root pointer, derived from the calling thread's own
     /// borrow, which reaches it until this drops.
     own: crate::island::Island,
@@ -2021,7 +2021,7 @@ impl Vacated {
     /// arguments and its result, so those callbacks skip the baton's own
     /// check.
     fn held_outside_around(&self) -> bool {
-        let outside = self.depth.get().is_none();
+        let outside = self.vacancy.get().is_none();
         #[cfg(debug_assertions)]
         debug_assert!(
             !outside || std::thread::current().id() == self.thread,
@@ -2046,25 +2046,29 @@ impl Vacated {
     /// it is free, else once the thread it was handed to has seen the call
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
-        let depth = match self.watch {
+        let vacancy = match self.watch {
             Some((timer, true)) => {
-                let (depth, number) = self.baton.vacate_numbered(self.own, false);
-                timer.watch(Arc::clone(&self.baton), depth, number);
-                depth
+                let vacancy = self.baton.vacate(self.own);
+                timer.watch(Arc::clone(&self.baton), vacancy);
+                vacancy
             }
-            Some((_, false)) => self.baton.vacate_numbered(self.own, true).0,
+            Some((_, false)) => self.baton.vacate_awaiting(self.own, true),
             None => self.baton.vacate(self.own),
         };
-        self.depth.set(Some(depth));
+        self.vacancy.set(Some(vacancy));
         let answer = call();
-        if !self.baton.reclaim_free(depth) {
+        if !self.baton.reclaim_free(vacancy) {
             self.inbox.post(Posted::Returned {
                 activity: self.activity,
                 frame: self.frame,
             });
-            self.baton.await_return(depth);
+            let returned = self.baton.await_return(vacancy);
+            assert!(
+                matches!(returned, crate::baton::Returned::Back),
+                "a vacated call was handed a turn"
+            );
         }
-        self.depth.set(None);
+        self.vacancy.set(None);
         answer
     }
 }
@@ -2079,8 +2083,8 @@ impl correxxt_api::values::Baton for Vacated {
         // has returned. Only a thread that serves the vacancy, or
         // holds a lend above it, serves a recall, so the recall is posted only
         // then, and this thread, whose call the vacancy is, never claims it.
-        if let Some(depth) = self.depth.get()
-            && self.baton.take_vacancy(depth)
+        if let Some(vacancy) = self.vacancy.get()
+            && self.baton.take_vacancy(vacancy)
         {
             return true;
         }
@@ -2108,7 +2112,7 @@ impl correxxt_api::values::Baton for Vacated {
     /// The host lent with a lend above the vacancy, a serving thread's for a
     /// callback, else the calling thread's own.
     fn host(&self) -> Option<std::ptr::NonNull<dyn correxxt_api::values::Host>> {
-        let lent = (self.depth.get()).and_then(|depth| self.baton.lent_above(depth));
+        let lent = (self.vacancy.get()).and_then(|vacancy| self.baton.lent_above(vacancy));
         Some(lent.unwrap_or(self.own).host())
     }
 }

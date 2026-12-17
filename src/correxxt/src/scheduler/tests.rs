@@ -841,7 +841,10 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
                 .send(())
                 .expect("the test waits for the nested vacancy");
             let below = answer.recv().expect("the claim asks");
-            baton.await_return(depth);
+            assert!(matches!(
+                baton.await_return(depth),
+                crate::baton::Returned::Back
+            ));
             baton.give_back();
             below
         })
@@ -878,7 +881,10 @@ fn a_callback_lent_in_a_claimed_vacancy_does_not_hand_its_lender_a_nested_one() 
     other.join().expect("the nested claim");
     assert_eq!(held.join().expect("the held callback"), None);
     assert!(claimer.join().expect("the claimer's own callback"));
-    baton.await_return(depth);
+    assert!(matches!(
+        baton.await_return(depth),
+        crate::baton::Returned::Back
+    ));
     assert!(baton.held_here());
 }
 

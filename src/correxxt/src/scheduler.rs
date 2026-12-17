@@ -3090,8 +3090,8 @@ impl Interp {
             return;
         }
         let timer = self.timer.handle();
-        for (depth, number) in self.baton.take_awaiting_others() {
-            timer.watch(crate::sync::Arc::clone(&self.baton), depth, number);
+        for number in self.baton.take_awaiting_others() {
+            timer.watch(crate::sync::Arc::clone(&self.baton), number);
         }
     }
 
