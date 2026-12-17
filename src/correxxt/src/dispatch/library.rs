@@ -668,9 +668,11 @@ impl Interp {
     /// costs no thread. Where none is, the slice starts once one is
     /// ([`Interp::watch_vacancies_awaiting_others`]), as where a callback of
     /// the call starts the activity the call then waits for; until then the
-    /// call costs the timer nothing. A trace delivery that holds a guard has none served
-    /// so ([`Interp::delivery_keeps_the_kernel`]), nor does a call made while
-    /// a thread serves a vacancy below it ([`Interp::serves_a_vacancy`]).
+    /// call costs the timer nothing. A call made by a callback that a thread
+    /// lent the baton for, as one that serves a vacancy below does, is
+    /// served by that thread rather than a pool thread
+    /// ([`Interp::start_vacancy_server`]). A trace delivery that holds a
+    /// guard has none served so ([`Interp::delivery_keeps_the_kernel`]).
     /// Otherwise, and before the slice has passed, the first thread that
     /// recalls the baton from elsewhere while it is vacated starts one
     /// ([`crate::island::wait_served`]), and a call nobody calls back from
@@ -679,7 +681,7 @@ impl Interp {
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
-        let watched = !self.delivery_keeps_the_kernel() && !self.serves_a_vacancy();
+        let watched = !self.delivery_keeps_the_kernel();
         let watch = watched.then(|| (self.timer.handle(), self.others_live()));
         self.push_vacancy(frame);
         Vacated {

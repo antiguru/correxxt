@@ -168,9 +168,10 @@ table, not guessed.
   keeps its watch for the thread that frees it to file again, so it is watched again a slice after
   it is free; one for which the pool gives no thread is watched again a slice later; and a timer
   entry keeps one watch per vacancy still on the stack. A call that
-  returns within the slice costs no thread, and so does one made
-  while a thread already serves a vacancy below it, so that callback recursion does not start a
-  thread a level. A returned call whose server runs an activity inside a nested construct waits for
+  returns within the slice costs no thread. A call made by a callback that a thread lent the baton
+  for, as a server lends it for a callback of the call it serves, is served by that thread, which
+  waits for the callback anyway (`Baton::lend_serving`, `Interp::start_vacancy_server`), so that
+  callback recursion whose calls block does not start a thread a level. A returned call whose server runs an activity inside a nested construct waits for
   it to leave the construct (Deviation 235). Before the slice, or without another activity, the
   first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
   from starts none, so a program with one activity pays nothing. System exit handlers and the

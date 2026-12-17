@@ -2610,7 +2610,18 @@ impl Interp {
             (None, _) => 0,
         };
         let baton = crate::sync::Arc::clone(&self.baton);
-        baton.lend(thread, crate::island::Island::of(self));
+        let island = crate::island::Island::of(self);
+        if stack.1 == 0 {
+            baton.lend(thread, island);
+        } else {
+            // A vacancy the callback's thread makes above this lend may be
+            // handed to this thread ([`Interp::start_vacancy_server`]), which
+            // serves it on its own stack, measured as before the lend. A
+            // thread with no stack to run Rexx code on serves none.
+            baton.lend_serving(thread, island, |island| {
+                crate::island::serve_handed(&baton, island, stack);
+            });
+        }
         (self.stack_base, self.stack_room) = stack;
         self.activities.runs_below.truncate(counted);
         self.activities.callbacks_lent -= usize::from(callback);
@@ -2805,8 +2816,15 @@ impl Interp {
     /// serves the recalls posted meanwhile, until the call returns
     /// ([`Interp::serve_vacancy`]). Answers the thread, or `None` where the
     /// pool has none to give, so that the vacating thread serves what was
-    /// posted once it has the baton back.
+    /// posted once it has the baton back. Where the call was made by a
+    /// callback that a thread lent the baton for and waits on
+    /// ([`Interp::serve_recall`]), that thread serves it instead, and no pool
+    /// thread is started: so a callback recursion whose calls block costs no
+    /// thread a level.
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
+        if let Some(lender) = self.baton.lender_serving_below() {
+            return Some(lender);
+        }
         let worker = self.pool.reserve().ok().flatten()?;
         let server = worker.thread();
         let baton = crate::sync::Arc::clone(&self.baton);
@@ -2815,21 +2833,24 @@ impl Interp {
             pool::posting_panics(&inbox, &baton, || {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
-                lent.interp().serve_vacancy((&raw const probe).addr());
+                let interp = lent.interp();
+                let room = interp.pool.stack().saturating_sub(STACK_MARGIN);
+                interp.serve_vacancy((&raw const probe).addr(), room);
             });
         }));
         Some(server)
     }
 
     /// On the thread the innermost vacancy was handed to, `base` the address
-    /// of a local near its stack's base: runs the other activities, with the
+    /// of a local near its stack's base and `room` the stack it may use from
+    /// there: runs the other activities, with the
     /// one whose call vacated the baton buried below, since its frames are on
     /// the vacating thread's stack, and serves what is posted, until that
     /// call has returned. The call counts in flight meanwhile, so a loop
     /// idles for its return rather than refusing a wait. A failure the other
     /// activities answer that is not a condition is kept for the program's
     /// end, and only posts are served after it.
-    pub(crate) fn serve_vacancy(&mut self, base: usize) {
+    pub(crate) fn serve_vacancy(&mut self, base: usize, room: usize) {
         let Some(at) = self.activities.vacancies.len().checked_sub(1) else {
             return;
         };
@@ -2842,7 +2863,7 @@ impl Interp {
         self.activities.in_flight += 1;
         let stack = (self.stack_base, self.stack_room);
         self.stack_base = base;
-        self.stack_room = self.pool.stack().saturating_sub(STACK_MARGIN);
+        self.stack_room = room;
         let mut running_others = true;
         while !self.activities.vacancies[at].returned {
             if running_others {
@@ -2945,17 +2966,6 @@ impl Interp {
         if self.activity.trace_request.is_some() {
             self.clause_exits = true;
         }
-    }
-
-    /// Whether a thread serves a vacancy of this interpreter's already. A
-    /// call vacated within a served one, through a callback, is not watched
-    /// ([`Interp::vacated`]), so that a callback recursion does not start a
-    /// pool thread a level.
-    pub(crate) fn serves_a_vacancy(&self) -> bool {
-        self.activities
-            .vacancies
-            .iter()
-            .any(|vacancy| vacancy.served)
     }
 
     /// Has the timer watch each vacancy of a native call that began while no

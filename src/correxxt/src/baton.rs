@@ -62,6 +62,9 @@ struct Lend<L> {
     /// What a late claim that found the vacancy busy left to run once it is
     /// free again ([`Baton::try_claim_vacancy`]).
     on_free: Option<Box<dyn FnOnce() + Send>>,
+    /// Whether its lender may be handed a vacancy made directly above it
+    /// ([`Baton::lend_serving`]).
+    serves_above: bool,
 }
 
 /// This thread's key, which no other thread of the process is given and
@@ -268,6 +271,23 @@ impl<L: Copy> Baton<L> {
     ///
     /// If this thread does not hold it.
     pub(crate) fn lend(&self, to: thread::ThreadId, lent: L) {
+        self.lend_and(to, lent, None);
+    }
+
+    /// [`Baton::lend`], where this thread may also be handed a vacancy that
+    /// `to` makes while it holds the baton by this lend
+    /// ([`Baton::lender_serving_below`]): this thread then runs `serve` with
+    /// what the vacancy was made with, holding the baton by it, gives it back
+    /// to `to` once `serve` returns, and waits again.
+    ///
+    /// # Panics
+    ///
+    /// If this thread does not hold it.
+    pub(crate) fn lend_serving(&self, to: thread::ThreadId, lent: L, mut serve: impl FnMut(L)) {
+        self.lend_and(to, lent, Some(&mut serve));
+    }
+
+    fn lend_and(&self, to: thread::ThreadId, lent: L, mut serve: Option<&mut dyn FnMut(L)>) {
         let me = me().1;
         let mut state = lock(&self.state);
         assert_eq!(
@@ -285,6 +305,7 @@ impl<L: Copy> Baton<L> {
             number: 0,
             awaits_others: false,
             on_free: None,
+            serves_above: serve.is_some(),
         });
         self.set_holder(&mut state, Some(to));
         // Not `notify`: the guard stays held to wait below.
@@ -292,8 +313,44 @@ impl<L: Copy> Baton<L> {
             self.changed.notify_all();
         }
         while state.lends.len() > depth || state.holder != Some(me) {
+            if let Some(serve) = serve.as_mut()
+                && state.holder == Some(me)
+                && state.lends.len() == depth + 2
+                && let Some(vacancy) = state.lends.last()
+                && vacancy.vacancy
+                && !vacancy.claimed
+                && vacancy.lendee == Some(me)
+            {
+                let lent = vacancy.lent;
+                drop(state);
+                serve(lent);
+                self.give_back();
+                state = lock(&self.state);
+                continue;
+            }
             state = self.await_change(state);
         }
+    }
+
+    /// The thread whose lend lies directly below the vacancy this thread
+    /// holds by its claim, where that lend is to the thread that made the
+    /// vacancy and its lender serves a vacancy made above it
+    /// ([`Baton::lend_serving`]): the thread to hand the vacancy to, which
+    /// waits for that lend's return meanwhile and so costs no thread.
+    pub(crate) fn lender_serving_below(&self) -> Option<thread::ThreadId> {
+        let me = me().1;
+        let state = lock(&self.state);
+        let [.., below, vacancy] = state.lends.as_slice() else {
+            return None;
+        };
+        (state.holder == Some(me)
+            && vacancy.vacancy
+            && vacancy.claimed
+            && vacancy.lendee == Some(me)
+            && !below.vacancy
+            && below.serves_above
+            && below.lendee == Some(vacancy.lender))
+        .then_some(below.lender)
     }
 
     /// Blocks until the baton is lent to this thread, and answers what was
@@ -399,6 +456,7 @@ impl<L: Copy> Baton<L> {
             number,
             awaits_others,
             on_free: None,
+            serves_above: false,
         });
         self.set_holder(&mut state, None);
         self.notify(state);
