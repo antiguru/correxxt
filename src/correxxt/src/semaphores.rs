@@ -228,9 +228,9 @@ impl Interp {
     pub(crate) fn retest_semaphore(&mut self, wait: SemaphoreWait) -> Option<SemaphoreWait> {
         let me = self.running_activity();
         self.activities.semaphores.withdraw(me);
-        // A halt withdrew the wait: an untimed `Sys*Sem` wait answers `0`, as
-        // `sem_wait` interrupted does, and every other wait answers that it
-        // took nothing.
+        // A halt withdrew the wait: an untimed `Sys*Sem` wait answers `0` and
+        // every other wait answers that it took nothing
+        // (r[util.syseventsem.wait], r[util.sysmutexsem.request]).
         if std::mem::take(&mut self.activity.woken_by_halt) {
             let answer = wait.kind == WaitKind::Counting;
             self.activities.semaphores.answers.insert(me, answer);

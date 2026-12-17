@@ -402,18 +402,23 @@ main HALT / worker not halted
 r[native.threads.halt.deviation.10]
 When native code asks the interpreter to halt every activity, an activity
 that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
-`EventSemaphore` or for a `MutexSemaphore` stops waiting and takes the HALT at
-once, as for [a HALT that a signal asks for](r:conc.halt.deviation.10)
-([Deviation 10](../deviations.md#10-signals-halt-and-wake)). So does the first
-such wait that the activity begins after the halt was asked for and before it
-takes the HALT, in the call it was running then. ooRexx ends none of these
+`EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
+`SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
+that a signal asks for](r:conc.halt.deviation.10) ([Deviation
+10](../deviations.md#10-signals-halt-and-wake)). So does the first such wait
+that the activity begins after the halt was asked for and before it takes the
+HALT, in the call it was running then. A `SysWaitEventSem` or
+`SysRequestMutexSem` that the halt ends answers `0` with no limit and `121`
+with one ([the event rule](r:util.syseventsem.wait), [the mutex
+rule](r:util.sysmutexsem.request)). ooRexx ends none of these
 waits for such a halt: the sleep runs its full time, the wait for a post or a
 release goes on until it comes or the time is up, and the guard waits until its
 condition holds, and only then does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
-when the halt ended the wait before two seconds had passed.
+when the halt ended the wait before two seconds had passed. The last two wait
+in `SysWaitEventSem` and `SysRequestMutexSem`, and show their answer too.
 
 ```rexx
 w = .n3zqw~new
@@ -566,6 +571,84 @@ h: how = 'halted'
 
 ```output
 main HALT / worker halted 1
+```
+
+```rexx
+w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  never = SysCreateEventSem()
+  ready~post
+  r = SysWaitEventSem(never, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+```
+
+```output
+main HALT / worker halted 121 1
+```
+
+```rexx
+w = .n3zqw~new
+call SysRequestMutexSem w~lock
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = SysCreateMutexSem()
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  r = SysRequestMutexSem(lock, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+```
+
+```output
+main HALT / worker halted 121 1
 ```
 
 ## Tracing

@@ -159,6 +159,11 @@ when a post is there. A `timeout` above `0` is a limit, and the call does not
 answer `121` before at least that long has gone by; how much longer it takes
 is not specified. A `timeout` below `0` makes the call answer `0` at once,
 without a wait and without using a post, whether the semaphore has one or not.
+A wait that a HALT ends ([the rule for the waits a HALT
+ends](r:conc.halt.deviation.10)) ends at once without using a post: with no
+limit it answers `0`, as ooRexx's does when a signal ends it, and with a limit
+it answers `121`, as a wait whose time ran out does. The clause that made the
+call finishes with that answer before the HALT is taken.
 
 ```rexx
 numeric digits 20
