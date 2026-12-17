@@ -1257,7 +1257,6 @@ impl Interp {
                                     base,
                                     to,
                                     opening,
-                                    strings,
                                 } => {
                                     debug_assert_names_the_clause(
                                         code,
@@ -1267,7 +1266,7 @@ impl Interp {
                                     );
                                     regions.index = usize::cast_from(*index);
                                     match self.parse_begin(
-                                        code, clause, regions, *src, *base, *to, *opening, *strings,
+                                        code, clause, regions, *src, *base, *to, *opening,
                                     ) {
                                         Ok(true) => {}
                                         Ok(false) => break 'cold Ok(RegionEnd::Flowed(Flow::Next)),
