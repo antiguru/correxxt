@@ -99,6 +99,15 @@ pub(crate) struct CommandOutcome {
     /// the command as written: one the interpreter ran itself without the
     /// blanks before its word (`r[env.commands.inprocess]`).
     pub(crate) shown: Option<Vec<u8>>,
+    /// Whether the condition was raised before the command returned: by one
+    /// of the interpreter's own environments, or by a native handler through
+    /// its thread context. The `::OPTIONS` that makes a SYNTAX error of it
+    /// then acts before the command is traced and before `RC` and `.RS` are
+    /// set (`r[instr.trace.setting.commands.options]`). An environment
+    /// nothing answers, a handler written in Rexx, a classic subcommand
+    /// handler, a command exit and a security manager report the condition
+    /// when the command returns, and it is raised after the trace lines.
+    pub(crate) raised_before_return: bool,
 }
 
 /// A condition a registered handler raised through its thread context, as the
@@ -161,6 +170,7 @@ impl CommandOutcome {
             status,
             supplied: None,
             condition: None,
+            raised_before_return: true,
         }
     }
 
@@ -172,6 +182,7 @@ impl CommandOutcome {
             status: ReturnStatus::Failure,
             supplied: None,
             condition: None,
+            raised_before_return: false,
         }
     }
 }
@@ -1176,6 +1187,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition,
+            raised_before_return: true,
         })
     }
 
@@ -1230,6 +1242,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition: None,
+            raised_before_return: false,
         })
     }
 
@@ -1496,17 +1509,27 @@ impl Interp {
         // `RC` in a `SIGNAL ON SYNTAX` handler is 98, the raise's own, rather
         // than the command's code or a stale one.
         //
+        // That holds only for a condition raised before the command
+        // returned (`CommandOutcome::raised_before_return`). One that is
+        // reported as the command returns -- an environment nothing answers,
+        // a Rexx handler's raise, a classic handler's or a command exit's
+        // flags, a security manager's entries -- is traced first, sets `RC`
+        // and `.RS`, and meets its `::OPTIONS` in `raise_command_condition`
+        // or `raise_handler_condition`, which act on ERROR and FAILURE alone
+        // (`r[instr.trace.setting.commands.options]`).
+        //
         // The **original** condition is what is tested here. A `FAILURE` with
         // only `ERROR SYNTAX` set escalates at neither point: it traces, finds
         // no trap, is renamed, and is caught by the check in
         // `raise_command_condition` -- the second test.
         //
-        // A handler's `LOSTDIGITS`, `NOSTRING` and `NOTREADY` escalate here
-        // too, under their own `::OPTIONS`; `NOVALUE` has none.
+        // A native handler's `LOSTDIGITS`, `NOSTRING` and `NOTREADY` escalate
+        // here too, under their own `::OPTIONS`; `NOVALUE` has none.
         //
         // A CATCH clause that takes the condition answers it, so it is not
         // escalated here and goes on to be raised as itself below.
         match &outcome.condition {
+            _ if !outcome.raised_before_return => {}
             Some(held) => {
                 if held.name != b"NOVALUE"
                     && self.condition_raises_syntax(&held.name)
