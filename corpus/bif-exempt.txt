@@ -16,7 +16,7 @@
 # MISMATCH, RAISE-MISMATCH and ANOMALY name neither an owner nor a construct, so
 # a row carrying one is a divergence nothing is holding. MISMATCH is the sharp
 # one: both renderings produced output and they differ.
-# `every_exempt_attribution_is_a_known_phase_or_a_declared_outcome` pins them
+# `every_exempt_attribution_is_a_declared_outcome` pins them
 # at 28, 0 and 4. If it goes red, rule on the row first -- give it an owner, or
 # record it as a known gap -- and then move the number to match.
 #
