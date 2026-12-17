@@ -280,7 +280,8 @@ From the repository root, under the memory cap:
   stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
 * `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
-  `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`;
+  `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`,
+  and a path with the `.md` suffix (`REXX_SPEC_ONLY=rexxutil/syseventsem.md`) those of one page;
   the other checks still cover every page. The native chapter's examples load fixture libraries
   that `scripts/build-spec-fixture.sh` compiles from `spec/fixture/` against `include/`, so no
   example is skipped.
