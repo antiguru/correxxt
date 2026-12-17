@@ -2758,3 +2758,41 @@ fn error_syntax_escalates_only_a_handler_error() {
          8 7\n"
     );
 }
+
+/// A matching CATCH clause takes a condition a native command handler raises ahead of the
+/// `::OPTIONS` that would make a SYNTAX error of it (`r[instr.catch.options]`); a clause that
+/// does not match, or none, leaves the option to act. The expected output is the oracle's.
+#[test]
+fn catch_takes_a_handler_condition_ahead_of_options_syntax() {
+    let stdout = run_program(
+        "handler-condition-catch",
+        include_str!("classic_api/handler_condition_catch.rex"),
+        &[("FUNCTIONPackage.cls", &function_package())],
+    );
+    assert_eq!(
+        stdout,
+        "ERROR catch: caught 7\n\
+         ERROR catch any: caught 7\n\
+         ERROR catch user: SYNTAX 98.970\n\
+         ERROR none: SYNTAX 98.970\n\
+         FAILURE catch: caught 7\n\
+         FAILURE catch any: caught 7\n\
+         FAILURE catch user: SYNTAX 98.971\n\
+         FAILURE none: SYNTAX 98.971\n\
+         LOSTDIGITS catch: caught 7\n\
+         LOSTDIGITS catch any: caught 7\n\
+         LOSTDIGITS catch user: SYNTAX 98.972\n\
+         LOSTDIGITS none: SYNTAX 98.972\n\
+         NOSTRING catch: caught 7\n\
+         NOSTRING catch any: caught 7\n\
+         NOSTRING catch user: SYNTAX 98.973\n\
+         NOSTRING none: SYNTAX 98.973\n\
+         NOTREADY catch: caught 7\n\
+         NOTREADY catch any: caught 7\n\
+         NOTREADY catch user: SYNTAX 98.974\n\
+         NOTREADY none: SYNTAX 98.974\n\
+         FAILURE catch error: caught 7\n\
+         ERROR catch error 7: caught 7\n\
+         ERROR catch error 8: SYNTAX 98.970\n"
+    );
+}
