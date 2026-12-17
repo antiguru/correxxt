@@ -253,7 +253,7 @@ mod counter {
                 crate::scheduler::ParkReason::MessageResult(_) => ParkKind::MessageResult,
                 crate::scheduler::ParkReason::MessageWait(_) => ParkKind::MessageWait,
                 crate::scheduler::ParkReason::Prologue(_) => ParkKind::Prologue,
-                crate::scheduler::ParkReason::QueueLine => ParkKind::QueueLine,
+                crate::scheduler::ParkReason::QueueLine { .. } => ParkKind::QueueLine,
                 // A socket wait is reached where its polling sleep was.
                 crate::scheduler::ParkReason::Sleep { .. } => ParkKind::SysSleep,
                 #[cfg(unix)]

@@ -787,6 +787,11 @@ construct that only an activity suspended beneath it can end is refused, as
 [Deviation 14](r:conc.locks.deviation.14) says; the load of a package whose
 prologue another activity runs, made inside INTERPRET, inside the prologue of
 another package or by the installation of a `::REQUIRES`, is such a wait.
+A `lineIn` of a queue that the API service holds, a named queue or the session
+queue once a command has started, waits for other processes too, any of which
+may add the line: it is never refused as a wait that nothing can end, and
+inside a nested construct it goes on, as [Deviation
+14](r:conc.locks.deviation.14) says.
 
 ```rexx
 g = .gate~new

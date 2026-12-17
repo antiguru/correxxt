@@ -31,6 +31,7 @@ filter = '''
   & !test(/^support::/)
 | test(a_run_ending_with_a_call_in_flight_serves_the_call_then_drops_the_interpreter)
 | (binary_id(=correxxt) & test(=scheduler::tests::a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library_loaded))
+| (binary(rxapi) & test(=a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_goes_on))
 | (binary(classic_api) & test(/sigint|halt|group_signal|the_classic_family_answers/))
 | binary(attached_threads) & (
   test(=a_callback_sent_again_for_a_guard_does_not_pass_the_activities_queued_before_it)

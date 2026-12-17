@@ -20,11 +20,12 @@ pub(crate) struct QueueWait {
     remote: Option<RemoteWait>,
 }
 
-/// A waiting pull a helper thread holds in the service, and the slot its reply lands in.
-#[derive(Default)]
+/// A waiting pull a helper thread holds in the service, the slot its reply lands in, and the
+/// token the helper posts its arrival under ([`crate::scheduler::Posted::QueueLined`]).
 struct RemoteWait {
     token: CancelToken,
     slot: Arc<(Mutex<Option<Result<Reply, u64>>>, Condvar)>,
+    posted: u64,
 }
 
 impl RemoteWait {
@@ -165,10 +166,15 @@ fn add_to_session(
     }
 }
 
-/// A waiting pull of `name` a helper thread holds in the service, or `None` without one.
-fn remote_wait(name: &[u8]) -> Option<RemoteWait> {
+/// A waiting pull of `name` a helper thread holds in the service, or `None` without one. Once
+/// the reply has landed, `arrived` posts it to the interpreter's inbox under `posted`.
+fn remote_wait(name: &[u8], posted: u64, arrived: Box<dyn FnOnce() + Send>) -> Option<RemoteWait> {
     let client = rxapi_client::client().ok()?;
-    let wait = RemoteWait::default();
+    let wait = RemoteWait {
+        token: CancelToken::default(),
+        slot: Arc::default(),
+        posted,
+    };
     let request = Request::PullQueue {
         session: client.session(),
         name: Some(name.to_vec()),
@@ -183,6 +189,7 @@ fn remote_wait(name: &[u8]) -> Option<RemoteWait> {
             .lock()
             .expect("the slot's critical section cannot panic") = Some(reply);
         filled.notify_all();
+        arrived();
     });
     Some(wait)
 }
@@ -331,12 +338,12 @@ impl Interp {
         })
     }
 
-    /// Starts the running activity's wait for a line of `name`, which its park polls. A named
-    /// queue's wait is a pull the service holds, so the queue counts as waited on.
+    /// Starts the running activity's wait for a line of `name`. A named queue's wait is a pull
+    /// the service holds, so the queue counts as waited on, and its reply wakes the activity.
     pub(crate) fn begin_queue_wait(&mut self, name: Vec<u8>) {
         let remote = match self.queue_is_local(&name) {
             true => None,
-            false => remote_wait(&name),
+            false => self.service_wait(&name),
         };
         self.activity.queue_wait = Some(Box::new(QueueWait { name, remote }));
     }
@@ -355,23 +362,38 @@ impl Interp {
         })
     }
 
+    /// A waiting pull of `name` in the service for the running activity, whose reply wakes it.
+    fn service_wait(&mut self, name: &[u8]) -> Option<RemoteWait> {
+        let (posted, arrived) = self.queue_line_notice();
+        remote_wait(name, posted, arrived)
+    }
+
     /// What the running activity's wait for a line parks for. A wait for the session queue held
     /// in process parks until an activity adds a line to it, as no other process can, so that a
     /// wait nothing left to run can end is found as such (`r[conc.activities.deviation.20]`),
     /// and so is a pinned one that only an activity suspended beneath it could end
-    /// (`r[conc.locks.deviation.14]`). A wait for a queue in the service polls it, as another
-    /// process may add the line.
+    /// (`r[conc.locks.deviation.14]`). A wait for a queue in the service parks until the
+    /// service's reply arrives; it is never refused, as another process may add the line
+    /// (`r[conc.activities.waiting]`). Without a connection to the service the wait polls for
+    /// one.
     pub(crate) fn queue_wait_reason(&self) -> crate::scheduler::ParkReason {
-        let local = self
-            .activity
-            .queue_wait
-            .as_ref()
-            .is_some_and(|wait| wait.remote.is_none() && self.queue_is_local(&wait.name));
-        if local {
-            return crate::scheduler::ParkReason::QueueLine;
+        if let Some(wait) = self.activity.queue_wait.as_ref() {
+            if wait.remote.is_some() {
+                return crate::scheduler::ParkReason::QueueLine { service: true };
+            }
+            if self.queue_is_local(&wait.name) {
+                return crate::scheduler::ParkReason::QueueLine { service: false };
+            }
         }
         let deadline = self.now() + crate::dispatch::queue_methods::WAIT_POLL;
         crate::scheduler::ParkReason::Sleep { deadline }
+    }
+
+    /// The token the running activity's wait in the service posts its reply under, and whether
+    /// the reply has arrived; `None` where its wait is not one in the service.
+    pub(crate) fn service_wait_state(&self) -> Option<(u64, bool)> {
+        let remote = self.activity.queue_wait.as_ref()?.remote.as_ref()?;
+        Some((remote.posted, remote.peek().is_some()))
     }
 
     /// Whether the running activity waits for a line that has not arrived.
@@ -381,7 +403,7 @@ impl Interp {
         };
         if wait.remote.is_none() && !self.queue_is_local(&wait.name) {
             // The session queue moved to the service during the wait: the wait goes on there.
-            wait.remote = remote_wait(&wait.name);
+            wait.remote = self.service_wait(&wait.name);
         }
         let pending = match &wait.remote {
             Some(remote) => remote.peek().is_none(),

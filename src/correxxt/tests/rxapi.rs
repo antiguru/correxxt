@@ -529,30 +529,119 @@ fn a_guarded_delivery_whose_service_request_blocks_runs_no_other_activity() {
     assert_eq!(output.status.code(), Some(0));
 }
 
-/// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
+/// Review Focus 3: a halt ends a wait on an empty external queue, at the program's root or
+/// pinned inside INTERPRET, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {
-    let service = Service::new();
-    let output = service.run(
-        "q = .RexxQueue~create('HALTQ')\n\
-         call rxqueue 'set', q\n\
-         '(sleep 1; kill -INT $PPID) &'\n\
-         signal on halt\n\
-         line = linein('QUEUE:')\n\
-         say 'not halted' line\n\
-         exit\n\
-         halt: say 'halted' condition('c')\n\
-         queue 'after'\n\
-         say queued() linein('QUEUE:')\n\
-         say .RexxQueue~delete(q)\n",
-    );
-    assert_eq!(
-        stdout(&output),
-        "halted HALT\n1 after\n0\n",
-        "{}",
-        stderr(&output)
-    );
-    assert_eq!(output.status.code(), Some(0));
+    for wait in [
+        "line = linein('QUEUE:')",
+        "interpret \"line = linein('QUEUE:')\"",
+    ] {
+        let service = Service::new();
+        let output = service.run(&format!(
+            "q = .RexxQueue~create('HALTQ')\n\
+             call rxqueue 'set', q\n\
+             '(sleep 1; kill -INT $PPID) &'\n\
+             signal on halt\n\
+             {wait}\n\
+             say 'not halted' line\n\
+             exit\n\
+             halt: say 'halted' condition('c')\n\
+             queue 'after'\n\
+             say queued() linein('QUEUE:')\n\
+             say .RexxQueue~delete(q)\n",
+        ));
+        assert_eq!(
+            stdout(&output),
+            "halted HALT\n1 after\n0\n",
+            "{wait}: {}",
+            stderr(&output)
+        );
+        assert_eq!(output.status.code(), Some(0), "{wait}");
+    }
+}
+
+/// The waits for a line of a queue the service holds: of a named queue, and of the session
+/// queue once a command has started, at the program's root and pinned inside INTERPRET. Each
+/// is `(setup, wait, the rxqueue argument that reaches the queue)`.
+const SERVICE_QUEUE_WAITS: [(&str, &str, &str); 4] = [
+    (
+        "call rxqueue 'create', 'WAITQ'",
+        "x = .RexxQueue~new('WAITQ')~lineIn",
+        "WAITQ",
+    ),
+    (
+        "call rxqueue 'create', 'WAITQ'",
+        "interpret \"x = .RexxQueue~new('WAITQ')~lineIn\"",
+        "WAITQ",
+    ),
+    ("'true'", "x = linein('QUEUE:')", ""),
+    ("'true'", "interpret \"x = linein('QUEUE:')\"", ""),
+];
+
+/// A wait for a line of a queue the service holds, with no other activity alive, is not
+/// refused as one nothing can end, as another process may add the line
+/// (`r[conc.activities.waiting]`), and the line a later process adds ends it without a word.
+#[test]
+fn a_service_queue_wait_another_process_ends_is_not_refused() {
+    for (setup, wait, queue) in SERVICE_QUEUE_WAITS {
+        let service = Service::new();
+        let output = service.run(&format!(
+            "{setup}\n'(sleep 1; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+             {wait}\nsay 'got' x\n"
+        ));
+        assert_eq!(
+            (stdout(&output), stderr(&output), output.status.code()),
+            ("got outside\n".to_owned(), String::new(), Some(0)),
+            "{wait}"
+        );
+    }
+}
+
+/// A pinned wait for a line of a queue the service holds that only an activity suspended
+/// beneath it would add goes on, as another process may add the line (Deviation 14); once it
+/// has waited five seconds with nothing else left to run, stderr says so, naming the activity
+/// it keeps from running. The line another process adds later ends it, and the activity
+/// beneath goes on. The oracle prints `main got fed` at once, as its activities run on
+/// threads of their own.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
+    for (setup, wait, queue) in [SERVICE_QUEUE_WAITS[1], SERVICE_QUEUE_WAITS[3]] {
+        let name = if queue.is_empty() { "SESSION" } else { queue };
+        let service = Service::new();
+        let output = service.run(&format!(
+            "{setup}\n'(sleep 7; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+             t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n{wait}\n\
+             say 'main got' x\nsay t~result\n\
+             ::class feeder\n::method go\n\
+             \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
+             \x20 return 'fed'\n"
+        ));
+        assert_eq!(
+            (stdout(&output), output.status.code()),
+            ("main waits\nmain got outside\nfed\n".to_owned(), Some(0)),
+            "{wait}: {}",
+            stderr(&output)
+        );
+        // The seconds the line names are at least the five after which it is written, and
+        // fewer than the outside process's delay, so a loaded machine that writes it late
+        // still passes.
+        let stderr = stderr(&output);
+        let waited = stderr
+            .strip_prefix("correxxt: a pinned wait has waited ")
+            .and_then(|rest| {
+                rest.strip_suffix(
+                    " s for a queue's line while activity 1, which it keeps from running, makes \
+                     no progress\n",
+                )
+            })
+            .and_then(|seconds| seconds.parse::<u64>().ok());
+        assert!(
+            waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+            "{wait}: {stderr}"
+        );
+    }
 }
 
 /// A `lineIn` waiting on the session queue keeps waiting when a background command starts the
