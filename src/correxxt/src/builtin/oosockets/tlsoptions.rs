@@ -100,7 +100,7 @@ fn text_or(
     }
 }
 
-/// The path a file argument names, relative to the program's directory.
+/// The path a file argument names, relative to the current directory.
 /// The null string names no file.
 fn path(interp: &Interp, file: &[u8]) -> PathBuf {
     if file.is_empty() {
@@ -436,7 +436,8 @@ pub(crate) fn set_protocols(
 // --- pin -------------------------------------------------------------------------
 
 /// The SHA-256 fingerprint `text` is: 64 hexadecimal digits in either case,
-/// with any blanks and colons between them (`r[oosockets.tlsoptions.pin]`).
+/// once any blanks, tabs and colons, wherever they are, are dropped
+/// (`r[oosockets.tlsoptions.pin]`).
 fn fingerprint(text: &[u8]) -> Option<[u8; 32]> {
     let digits: Vec<u8> = text
         .iter()

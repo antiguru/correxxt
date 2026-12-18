@@ -310,8 +310,9 @@ r[oosockets.tlsoptions.pin]
 the receiver: a client then takes only a server whose certificate, verified as
 ever, has one of the fingerprints pinned, and fails the handshake with the
 words `certificate is not one of those pinned` otherwise. The fingerprint is
-64 hexadecimal digits in either case, with any blanks and colons between them;
-anything else raises `SYNTAX 88.917`. A server cannot have pins ([the server
+64 hexadecimal digits in either case once any blanks, tabs and colons are
+dropped, wherever they are, at its ends too; anything else raises `SYNTAX
+88.917`. A server cannot have pins ([the server
 rule](r:oosockets.tlsoptions.server)).
 
 r[oosockets.tlsoptions.pins]
@@ -320,7 +321,7 @@ hexadecimal digits in upper case without separators, as a new `Array`.
 
 ```rexx
 o = .TLSOptions~new
-o~pin("ab:cd" copies("0", 60))
+o~pin(":ab:cd" copies("0", 60) "09"x)
 say o~pins[1]
 signal on syntax
 o~pin(copies("0", 63))
