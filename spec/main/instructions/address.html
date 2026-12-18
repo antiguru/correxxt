@@ -716,6 +716,13 @@ say s.1 symbol('e.2')
 <pre><code class="language-output">1 x 1 y
 p LIT
 </code></pre>
+<div class="rule" id="r-instr.address.with.ended"><a href="#r-instr.address.with.ended">[instr.address.with.ended]</a></div>
+<p>A command that a condition ends leaves its output and error targets the lines
+it wrote before: a command that a halt ends while the program waits for it
+(<a href="../concurrency/halt.html#r-conc.halt.deviation.12">the halt rule</a>), and one that a handler written in
+Rexx runs and that ends with a condition the handler raised or did not trap
+(<a href="../classes/commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions rule</a>). The
+condition is raised once those lines are written.</p>
 <div class="rule" id="r-instr.address.with.set"><a href="#r-instr.address.with.set">[instr.address.with.set]</a></div>
 <p>A clause with a redirection and no command sets the redirection of the
 environment that it names, and makes that environment current as

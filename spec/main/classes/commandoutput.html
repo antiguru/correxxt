@@ -359,7 +359,9 @@ o~charout('a', , 3) 93.902
 and it is kept. It is written as a line by the next <code>lineOut</code>, which appends
 to it its own string, by <a href="#r-class.commandoutput.flush"><code>flush</code></a>, by
 <a href="#r-class.commandoutput.close"><code>close</code></a> and when the method <code>command</code> of the
-handler returns, so that nothing is lost at the end of a command. The text
+handler returns, so that nothing is lost at the end of a command; a condition
+that ends the method leaves it unwritten (<a href="commandhandler.html#r-class.commandhandler.conditions.redirected">the conditions
+rule</a>). The text
 that was kept is written once, and it ends a line each time: after <code>flush</code> or
 <code>close</code> a later <code>charOut</code> begins a new line.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_pending', .writer~new)
