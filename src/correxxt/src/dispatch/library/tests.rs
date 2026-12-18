@@ -964,6 +964,39 @@ fn a_released_global_reference_is_collectable() {
     interp.pop_native_frame();
 }
 
+/// **A global reference requested twice stays held until it is released
+/// twice**: each `RequestGlobalReference` adds a hold and each
+/// `ReleaseGlobalReference` drops one, so one release leaves the object
+/// held through a collection and the second lets a collection take it.
+#[test]
+fn a_global_reference_requested_twice_is_held_until_released_twice() {
+    use correxxt_api::callbacks::Surface;
+    use correxxt_api::values::Host;
+    use correxxt_core::ObjRef;
+    let mut interp = Interp::new();
+    let object = interp.heap.alloc(correxxt_core::Body::Array {
+        slots: Vec::new().into(),
+        dimensions: None,
+    });
+    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+    let handle = interp.register_local(object);
+    Surface::global_reference(&mut interp, object);
+    Surface::global_reference(&mut interp, object);
+    interp.pop_native_frame();
+    Surface::release_global_reference(&mut interp, handle);
+    interp.collect_now();
+    assert!(
+        interp.heap.get(object).is_some(),
+        "one release dropped both requests' holds"
+    );
+    Surface::release_global_reference(&mut interp, handle);
+    interp.collect_now();
+    assert!(
+        interp.heap.get(object).is_none(),
+        "the object outlived its last release"
+    );
+}
+
 /// **Registering an object the call pushed as a temporary pops it**, so the
 /// call's `locals` alone root it, and leaves one pushed before the call.
 #[test]

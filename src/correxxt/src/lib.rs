@@ -1778,9 +1778,9 @@ struct Interp {
     /// The `EXTERNAL` methods whose directive leaves them guarded.
     guarded_externals: rustc_hash::FxHashSet<MethodId>,
     /// Every object an extension made a global reference, which a handle to
-    /// it resolves to from any native call for as long as the interpreter
-    /// runs.
-    global_references: correxxt_api::handles::Table,
+    /// it resolves to from any native call until each request for it has
+    /// been released.
+    global_references: correxxt_api::handles::Counted,
     /// The space every handle table of this interpreter is made in, so that a
     /// handle names one object in all of them. On a 64-bit target it holds the
     /// interpreter's handle key ([`correxxt_api::handles::instance_key`]),
@@ -2834,7 +2834,7 @@ impl Interp {
             api_changes_seen: capi::changes(),
             classic_functions: FxHashMap::default(),
             classic_subcoms: FxHashMap::default(),
-            global_references: correxxt_api::handles::Table::new(&handle_space),
+            global_references: correxxt_api::handles::Counted::new(&handle_space),
             handle_space,
             sim_key: None,
             borrowed_native_handles: FxHashMap::default(),

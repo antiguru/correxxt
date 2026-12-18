@@ -241,13 +241,15 @@ pub trait Surface {
     /// where it raised a condition, which the host holds.
     fn call_routine(&mut self, routine: ObjRef, arguments: Option<ObjRef>) -> Option<ObjRef>;
 
-    /// Holds `object` as a global reference, which [`crate::values::Host::resolve`]
-    /// then answers from any native call until it is released.
+    /// Adds a hold on `object` as a global reference, which
+    /// [`crate::values::Host::resolve`] then answers from any native call until
+    /// each hold has been released.
     fn global_reference(&mut self, object: ObjRef);
 
-    /// Drops the global reference `handle` names, so that it no longer holds
-    /// its object; the handle still resolves while the object lives. A handle
-    /// that names no global reference is ignored.
+    /// Drops one hold of the global reference `handle` names; once the last
+    /// is dropped it no longer holds its object, and the handle still resolves
+    /// while the object lives. A handle that names no global reference is
+    /// ignored.
     fn release_global_reference(&mut self, handle: RexxObjectPtr);
 
     /// Bytes the running method's
@@ -2102,8 +2104,9 @@ impl Activation<'_> {
         })
     }
 
-    /// `ReleaseGlobalReference`: the handle no longer holds its object, and
-    /// answers until a collection takes it.
+    /// `ReleaseGlobalReference`: drops one hold; once each request is
+    /// released the handle no longer holds its object, and answers until a
+    /// collection takes it.
     pub fn release_global_reference(&self, handle: RexxObjectPtr) {
         self.with_surface("RexxThreadInterface.ReleaseGlobalReference", (), |cx| {
             cx.host

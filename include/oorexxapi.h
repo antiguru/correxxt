@@ -974,13 +974,15 @@ typedef struct {
     /**
      * Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
      * valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
-     * names no object. Requesting an object that is held already holds it no more than once.
+     * names no object. Each request adds a hold: an object requested twice answers the same
+     * handle and stays held until it has been released twice.
      */
     RexxObjectPtr (RexxEntry *RequestGlobalReference)(RexxThreadContext *, RexxObjectPtr);
     /**
-     * Releases a global reference that `RequestGlobalReference` made, so that its object can
-     * be collected once nothing else holds it. The handle still names the object until it is
-     * collected. A handle that names no global reference is ignored.
+     * Releases one hold that `RequestGlobalReference` took; once each request has been
+     * released, the object can be collected when nothing else holds it. The handle still
+     * names the object until it is collected. A handle that names no global reference is
+     * ignored.
      */
     void (RexxEntry *ReleaseGlobalReference)(RexxThreadContext *, RexxObjectPtr);
     /**
@@ -2374,13 +2376,15 @@ struct RexxThreadContext_ {
     /**
      * Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
      * valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
-     * names no object. Requesting an object that is held already holds it no more than once.
+     * names no object. Each request adds a hold: an object requested twice answers the same
+     * handle and stays held until it has been released twice.
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return functions->RequestGlobalReference(this, a1); }
     /**
-     * Releases a global reference that `RequestGlobalReference` made, so that its object can
-     * be collected once nothing else holds it. The handle still names the object until it is
-     * collected. A handle that names no global reference is ignored.
+     * Releases one hold that `RequestGlobalReference` took; once each request has been
+     * released, the object can be collected when nothing else holds it. The handle still
+     * names the object until it is collected. A handle that names no global reference is
+     * ignored.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { functions->ReleaseGlobalReference(this, a1); }
     /**
@@ -3552,13 +3556,15 @@ struct RexxMethodContext_ {
     /**
      * Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
      * valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
-     * names no object. Requesting an object that is held already holds it no more than once.
+     * names no object. Each request adds a hold: an object requested twice answers the same
+     * handle and stays held until it has been released twice.
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Releases a global reference that `RequestGlobalReference` made, so that its object can
-     * be collected once nothing else holds it. The handle still names the object until it is
-     * collected. A handle that names no global reference is ignored.
+     * Releases one hold that `RequestGlobalReference` took; once each request has been
+     * released, the object can be collected when nothing else holds it. The handle still
+     * names the object until it is collected. A handle that names no global reference is
+     * ignored.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
@@ -4700,13 +4706,15 @@ struct RexxCallContext_ {
     /**
      * Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
      * valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
-     * names no object. Requesting an object that is held already holds it no more than once.
+     * names no object. Each request adds a hold: an object requested twice answers the same
+     * handle and stays held until it has been released twice.
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Releases a global reference that `RequestGlobalReference` made, so that its object can
-     * be collected once nothing else holds it. The handle still names the object until it is
-     * collected. A handle that names no global reference is ignored.
+     * Releases one hold that `RequestGlobalReference` took; once each request has been
+     * released, the object can be collected when nothing else holds it. The handle still
+     * names the object until it is collected. A handle that names no global reference is
+     * ignored.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
@@ -5791,13 +5799,15 @@ struct RexxExitContext_ {
     /**
      * Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
      * valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
-     * names no object. Requesting an object that is held already holds it no more than once.
+     * names no object. Each request adds a hold: an object requested twice answers the same
+     * handle and stays held until it has been released twice.
      */
     RexxObjectPtr RequestGlobalReference(RexxObjectPtr a1) { return threadContext->RequestGlobalReference(a1); }
     /**
-     * Releases a global reference that `RequestGlobalReference` made, so that its object can
-     * be collected once nothing else holds it. The handle still names the object until it is
-     * collected. A handle that names no global reference is ignored.
+     * Releases one hold that `RequestGlobalReference` took; once each request has been
+     * released, the object can be collected when nothing else holds it. The handle still
+     * names the object until it is collected. A handle that names no global reference is
+     * ignored.
      */
     void ReleaseGlobalReference(RexxObjectPtr a1) { threadContext->ReleaseGlobalReference(a1); }
     /**
