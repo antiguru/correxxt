@@ -2394,6 +2394,17 @@ impl Interp {
         false
     }
 
+    /// On a vacated call's own thread, which holds by its claim a vacancy
+    /// made above a lend from a claim of the call's vacancy
+    /// ([`crate::island::serve_above`]): enters `recall`, its callback's, as
+    /// [`Interp::serve_own_recall`] enters its own, without serving the held
+    /// callbacks first, as a callback that takes its call's free vacancy back
+    /// does not. [`Interp::leave_own_recall`] ends it.
+    pub(crate) fn enter_own_recall(&mut self, recall: Recall) {
+        let served = self.enter_recall(recall, DrainAt::Stopped);
+        self.activities.own_recalls.push((served, None));
+    }
+
     /// Ends the innermost recall its own thread serves
     /// ([`Interp::serve_own_recall`]), once its callback has given the
     /// baton back, as [`Interp::serve_recall`] ends a lend. Answers the

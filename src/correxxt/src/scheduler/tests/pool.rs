@@ -133,6 +133,8 @@ fn library() -> correxxt_api::load::Library {
         ("HERE", here),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
         ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
+        ("SIGNALAWAITSEND", correxxt_api::load::signal_await_send),
+        ("AWAITFILE", correxxt_api::load::await_file_briefly),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -681,6 +683,54 @@ fn a_recall_that_finds_no_pool_thread_runs_its_callback_in_the_vacancy() {
     let _ = std::fs::remove_file(&called);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 1 other\n");
+}
+
+/// A callback of a blocked call that arrives while a thread serves its own callback in the
+/// call's vacancy, for want of a pool thread, and while that callback waits in a native call of
+/// its own, runs in the vacancy that native call made, rather than waiting for the served callback
+/// to end: that callback's native call may be waiting for it. The pool has one thread, which a
+/// started activity's `AWAITTHENSEND` runs on; it calls back once main's pinned `SIGNALAWAITSEND`
+/// is in flight, and its callback lets main's call call back, then waits at native level for the
+/// file that main's callback writes. Where main's callback waited the served one out, that wait
+/// would run out and answer `0`.
+// spec: native.threads.blocking
+#[test]
+fn a_blocked_calls_callback_meets_a_callback_served_in_its_vacancy() {
+    let signal = awaited_file("own-recall-meets-signal");
+    let served = awaited_file("own-recall-meets-served");
+    let called = awaited_file("own-recall-meets-called");
+    let ran = run_shaped(
+        &format!(
+            "t = .t~new~start('other')\n\
+             call syssleep 0.1\n\
+             interpret \"r = SIGNALAWAITSEND('{signal}', '{served}', .k~new, 'BLOCKED')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method blocked\n\
+               call lineout '{called}', 'x'\n\
+               call lineout '{called}'\n\
+               return 'blocked'\n\
+             ::method served\n\
+               call lineout '{served}', 'x'\n\
+               call lineout '{served}'\n\
+               return AWAITFILE('{called}')\n\
+             ::class t\n\
+             ::method other\n\
+               return AWAITTHENSEND('{signal}', .k~new, 'SERVED')\n"
+        ),
+        Shape {
+            bound: Some(1),
+            fixed: true,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    let _ = std::fs::remove_file(&signal);
+    let _ = std::fs::remove_file(&served);
+    let _ = std::fs::remove_file(&called);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main blocked 1\n");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread
