@@ -32,6 +32,38 @@ fn stderr(outcome: &Outcome) -> String {
     String::from_utf8_lossy(&outcome.stderr).into_owned()
 }
 
+/// `finished` fails a run stopped at its deadline, showing what it printed,
+/// and hands back a run that ended by itself.
+#[test]
+fn a_run_stopped_at_its_deadline_fails_with_what_it_printed() {
+    let message = |outcome: Outcome| {
+        std::panic::catch_unwind(|| finished(outcome))
+            .err()
+            .map(|panic| {
+                panic
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .expect("a formatted message")
+            })
+    };
+    let stopped = Outcome::new(
+        crate::DEADLINE_EXIT,
+        b"the answer\n".to_vec(),
+        [&b"a complaint\n"[..], crate::DEADLINE_REPORT].concat(),
+    );
+    let text = message(stopped).expect("a run stopped at its deadline passed");
+    assert!(
+        text.contains("did not end on its own")
+            && text.contains("the answer")
+            && text.contains("a complaint"),
+        "{text}"
+    );
+    assert_eq!(
+        message(Outcome::new(3, b"the answer\n".to_vec(), Vec::new())),
+        None
+    );
+}
+
 /// rexxref, CALL ON: a trap is delayed from the raise on, and an ERROR raised
 /// again while it is delayed is ignored. The command's own ERROR comes after
 /// the one its expression's method raised, so the handler runs once, for
