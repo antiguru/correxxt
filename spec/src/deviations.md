@@ -112,8 +112,8 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-`98.923`, while correxxt keeps the output so far and raises `4.1`
-([rule](r:conc.halt.deviation.12)).
+`98.923`, while correxxt keeps what the command wrote to its output and
+error targets so far and raises `4.1` ([rule](r:conc.halt.deviation.12)).
 
 ## 13. Reading the default input stream
 

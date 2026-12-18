@@ -1311,8 +1311,8 @@ the sleep ended with HALT
 r[conc.halt.deviation.12]
 A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any
-command ([the rule above](r:conc.halt.deviation.10)): `RC` is `-4`, the
-target keeps the lines the command wrote before, and
+command ([the rule above](r:conc.halt.deviation.10)): `RC` is `-4`, each
+target, output or error, keeps the lines the command wrote to it before, and
 the clause takes the HALT, as `4.1` where nothing traps it. A condition that
 the target raised while taking a line is dropped, and the HALT is the one
 taken. A redirected command that a method of the target runs is ended alone,

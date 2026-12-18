@@ -219,7 +219,7 @@ fn a_reader_panic_preserves_the_other_reader_and_child_status() {
             None,
             None,
             [false, false],
-            Some((&written, Piece::Out, Some(Piece::Err))),
+            Some((&written, Piece::Out, Piece::Err)),
         );
         assert_eq!(waited.rc, 0);
         assert!(waited.out.is_empty() && waited.err.is_empty());
