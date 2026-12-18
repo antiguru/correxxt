@@ -478,6 +478,19 @@ pub(crate) fn set_fail_native_wait() {
     FAIL_NATIVE_WAIT.with(|fail| fail.set(true));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::refuse_socket_reactor`] for the interpreters this thread makes.
+    static REFUSE_SOCKET_REACTOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Has each interpreter this thread makes wait for its sockets as where the
+/// platform has no reactor.
+#[cfg(test)]
+pub(crate) fn set_refuse_socket_reactor() {
+    REFUSE_SOCKET_REACTOR.with(|refuse| refuse.set(true));
+}
+
 /// The arena size below which no ordinary run ever collects, and the floor
 /// every later growth allowance is raised to (see `Interp::collect_at`).
 const COLLECT_FLOOR: usize = 65_536;
@@ -1902,6 +1915,10 @@ struct Interp {
     /// 11.1 in place of the call's completion.
     #[cfg(test)]
     fail_native_wait: bool,
+    /// Whether socket waits leave out the process's reactor, as where the
+    /// platform has none.
+    #[cfg(test)]
+    pub(crate) refuse_socket_reactor: bool,
     /// Which library procedure each `::METHOD`/`::ATTRIBUTE ... EXTERNAL
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
@@ -2820,6 +2837,8 @@ impl Interp {
             panic_at_call_end: PANIC_AT_CALL_END.with(|path| path.borrow().clone()),
             #[cfg(test)]
             fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
             library_externals: FxHashMap::default(),
             external_packages: FxHashMap::default(),
             library_codes: Vec::new(),
@@ -4009,6 +4028,8 @@ impl Interp {
                 panic_at_call_end: _,
             #[cfg(test)]
                 fail_native_wait: _,
+            #[cfg(test)]
+                refuse_socket_reactor: _,
             library_externals: _,
             // Program identities, not objects.
             external_packages: _,

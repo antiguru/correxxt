@@ -607,6 +607,17 @@ const OUTSIDE_WAITS: [(&str, &str, &str, &str, &str); 2] = [
 /// Answers the program and the run's outcome.
 #[cfg(unix)]
 fn run_outside_wait(index: usize, delay: Option<u32>, wait: &str) -> (String, Outcome) {
+    run_outside_wait_by(index, delay, wait, run_with)
+}
+
+/// [`run_outside_wait`], run by `run`.
+#[cfg(unix)]
+fn run_outside_wait_by(
+    index: usize,
+    delay: Option<u32>,
+    wait: &str,
+    run: fn(&str, Invocation) -> Outcome,
+) -> (String, Outcome) {
     let (setup, outside, feed, plain, _) = OUTSIDE_WAITS[index];
     let flag = std::env::temp_dir().join(format!(
         "correxxt-outside-wait-{}-{index}-{}",
@@ -624,12 +635,37 @@ fn run_outside_wait(index: usize, delay: Option<u32>, wait: &str) -> (String, Ou
     .replace("$WAIT", plain)
     .replace("$FEED", feed)
     .replace("$FLAG", &flag.to_string_lossy());
-    let outcome = run_with(
+    let outcome = run(
         &source,
         Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
     );
     let _ = std::fs::remove_file(&flag);
     (source, outcome)
+}
+
+/// [`run_with`] on an interpreter with neither the process's socket reactor
+/// nor a pool thread to wait for sockets, so that a socket wait polls its
+/// sockets on a short sleep, as where the platform has no reactor and the
+/// system refuses a thread.
+#[cfg(unix)]
+fn run_polling_sockets(source: &str, invocation: Invocation) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_pool_bound(0);
+            crate::set_refuse_socket_reactor();
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
 }
 
 /// A pinned wait on something outside the process, a socket or a command's
@@ -657,24 +693,76 @@ fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_o
             "{source}\n{}",
             stderr(&outcome)
         );
-        // The seconds the line names are at least the five after which it is
-        // written, and fewer than the other process's delay, so a loaded
-        // machine that writes it late still passes.
-        let stderr = stderr(&outcome);
-        let waited = stderr
-            .strip_prefix("correxxt: a pinned wait has waited ")
-            .and_then(|rest| {
-                rest.strip_suffix(&format!(
-                    " s for {waits_for} while activity 1, which it keeps from running, makes no \
-                     progress\n"
-                ))
-            })
-            .and_then(|seconds| seconds.parse::<u64>().ok());
-        assert!(
-            waited.is_some_and(|seconds| (5..7).contains(&seconds)),
-            "{waits_for}: {stderr}"
-        );
+        assert_pinned_stall(&stderr(&outcome), waits_for);
     }
+}
+
+/// Asserts that `stderr` is the one line that reports a pinned wait for
+/// `waits_for` while activity 1, set aside below it, makes no progress. The
+/// seconds the line names are at least the five after which it is written,
+/// and fewer than the seven after which the other process ends the wait, so
+/// a loaded machine that writes it late still passes.
+#[cfg(unix)]
+fn assert_pinned_stall(stderr: &str, waits_for: &str) {
+    let waited = stderr
+        .strip_prefix("correxxt: a pinned wait has waited ")
+        .and_then(|rest| {
+            rest.strip_suffix(&format!(
+                " s for {waits_for} while activity 1, which it keeps from running, makes no \
+                 progress\n"
+            ))
+        })
+        .and_then(|seconds| seconds.parse::<u64>().ok());
+    assert!(
+        waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+        "{waits_for}: {stderr}"
+    );
+}
+
+/// [`a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on`]'s socket
+/// wait where neither the process's reactor nor a pool thread waits for the sockets, so the wait
+/// polls them on a short sleep: it is watched as the others are, and stderr says that it waits.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_polls_is_reported_and_goes_on() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        run_polling_sockets,
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] with the
+/// other process ending the wait after a second, before it is reported, and
+/// a pinned sleep after it longer than the stall bound: the ended wait leaves
+/// no watch behind, so stderr does not report the sleep as a wait for a
+/// socket.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_polls_leaves_no_watch_once_it_ends() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(1),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\ninterpret \"call SysSleep 7\"\nsay t~result",
+        run_polling_sockets,
+    );
+    assert_eq!(
+        (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), String::new(), 0),
+        "{source}"
+    );
 }
 
 /// A wait on something outside the process, a socket or a command's end,
