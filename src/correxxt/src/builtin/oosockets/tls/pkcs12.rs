@@ -25,6 +25,8 @@ pub(crate) enum Unreadable {
     NotDecrypted,
     /// An algorithm this reader does not have.
     Unsupported,
+    /// The key derivations would take more than [`MOST_ITERATIONS`].
+    TooCostly,
     /// The bytes are not the structure expected.
     Malformed,
 }
@@ -76,9 +78,33 @@ mod oid {
     pub(crate) const SHA512: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03];
 }
 
-/// The most iterations of a key derivation taken: more is a file made to
-/// stall its reader.
-const MOST_ITERATIONS: u32 = 10_000_000;
+/// The most iterations of a hash that the key derivations of one file, or
+/// of one key, may take together (`r[oosockets.tlsoptions.files]`): more
+/// is a file made to stall its reader. A derivation that makes more than
+/// one hash's output counts its iterations once for each.
+const MOST_ITERATIONS: u64 = 10_000_000;
+
+/// The iterations of a hash that the key derivations of one read may still
+/// take.
+#[derive(Debug)]
+pub(crate) struct Budget(u64);
+
+impl Budget {
+    /// The budget of one read: [`MOST_ITERATIONS`].
+    pub(crate) fn new() -> Budget {
+        Budget(MOST_ITERATIONS)
+    }
+
+    /// Takes the work of a derivation of `iterations` iterations that makes
+    /// `length` bytes from hashes of `output` bytes each, or refuses it
+    /// where the budget does not hold it.
+    fn take(&mut self, iterations: u32, length: usize, output: usize) -> Result<(), Unreadable> {
+        let blocks = u64::try_from(length.div_ceil(output)).unwrap_or(u64::MAX);
+        let work = u64::from(iterations).saturating_mul(blocks);
+        self.0 = self.0.checked_sub(work).ok_or(Unreadable::TooCostly)?;
+        Ok(())
+    }
+}
 
 /// Whether `data` has the shape of a PKCS#12 file: a SEQUENCE that begins
 /// with the version 3.
@@ -92,6 +118,11 @@ pub(crate) fn looks_like(data: &[u8]) -> bool {
 
 /// What the PKCS#12 file `data` holds, with `password`.
 pub(crate) fn read(data: &[u8], password: &[u8]) -> Result<Contents, Unreadable> {
+    read_within(data, password, &mut Budget::new())
+}
+
+/// [`read`], with the key derivations taken from `budget`.
+fn read_within(data: &[u8], password: &[u8], budget: &mut Budget) -> Result<Contents, Unreadable> {
     let mut outer = Reader::new(data);
     let mut pfx = outer.sequence()?;
     outer.end()?;
@@ -107,7 +138,7 @@ pub(crate) fn read(data: &[u8], password: &[u8]) -> Result<Contents, Unreadable>
     pfx.end()?;
     let checked = match mac {
         Some(mut mac) => {
-            check_mac(&mut mac, auth_safe, password)?;
+            check_mac(&mut mac, auth_safe, password, budget)?;
             true
         }
         None => false,
@@ -131,12 +162,12 @@ pub(crate) fn read(data: &[u8], password: &[u8]) -> Result<Contents, Unreadable>
             content.content(tag::OID)?;
             let algorithm = content.read(tag::SEQUENCE)?;
             let cipher_text = implicit_octets(&mut content)?;
-            decrypt(algorithm.whole, &cipher_text, password)
+            decrypt(algorithm.whole, &cipher_text, password, budget)
                 .map_err(|failed| unchecked(failed, checked))?
         } else {
             return Err(Unreadable::Unsupported);
         };
-        read_bags(&bags, password, checked, &mut contents)?;
+        read_bags(&bags, password, checked, budget, &mut contents)?;
     }
     Ok(contents)
 }
@@ -181,6 +212,7 @@ fn read_bags(
     bags: &[u8],
     password: &[u8],
     checked: bool,
+    budget: &mut Budget,
     contents: &mut Contents,
 ) -> Result<(), Unreadable> {
     let mut list = Reader::new(bags).sequence()?;
@@ -206,7 +238,7 @@ fn read_bags(
                 .keys
                 .push((value.read(tag::SEQUENCE)?.whole.to_vec(), key_id));
         } else if kind == oid::SHROUDED_KEY_BAG {
-            let key = decrypt_key(value.read(tag::SEQUENCE)?.whole, password)
+            let key = decrypt_key(value.read(tag::SEQUENCE)?.whole, password, budget)
                 .map_err(|failed| unchecked(failed, checked))?;
             contents.keys.push((key, key_id));
         }
@@ -228,15 +260,19 @@ fn local_key_id(attributes: &[u8]) -> Result<Option<Vec<u8>>, Malformed> {
 }
 
 /// The PKCS#8 DER of the EncryptedPrivateKeyInfo `der`, decrypted with
-/// `password`.
-pub(crate) fn decrypt_key(der: &[u8], password: &[u8]) -> Result<Vec<u8>, Unreadable> {
+/// `password`, the key derivation taken from `budget`.
+pub(crate) fn decrypt_key(
+    der: &[u8],
+    password: &[u8],
+    budget: &mut Budget,
+) -> Result<Vec<u8>, Unreadable> {
     let mut outer = Reader::new(der);
     let mut info = outer.sequence()?;
     outer.end()?;
     let algorithm = info.read(tag::SEQUENCE)?;
     let cipher_text = info.content(tag::OCTET_STRING)?;
     info.end()?;
-    let key = decrypt(algorithm.whole, cipher_text, password)?;
+    let key = decrypt(algorithm.whole, cipher_text, password, budget)?;
     // A wrong password that happens to leave valid padding gives no key.
     let mut check = Reader::new(&key);
     check
@@ -247,8 +283,13 @@ pub(crate) fn decrypt_key(der: &[u8], password: &[u8]) -> Result<Vec<u8>, Unread
 }
 
 /// Decrypts `cipher_text` by the AlgorithmIdentifier `algorithm`, which must
-/// be PBES2 with PBKDF2 and AES-CBC.
-fn decrypt(algorithm: &[u8], cipher_text: &[u8], password: &[u8]) -> Result<Vec<u8>, Unreadable> {
+/// be PBES2 with PBKDF2 and AES-CBC, the key derivation taken from `budget`.
+fn decrypt(
+    algorithm: &[u8],
+    cipher_text: &[u8],
+    password: &[u8],
+    budget: &mut Budget,
+) -> Result<Vec<u8>, Unreadable> {
     let mut outer = Reader::new(algorithm);
     let mut identifier = outer.sequence()?;
     outer.end()?;
@@ -270,21 +311,21 @@ fn decrypt(algorithm: &[u8], cipher_text: &[u8], password: &[u8]) -> Result<Vec<
         Some(tag::INTEGER) => Some(pbkdf2_parameters.small_integer()?),
         _ => None,
     };
-    let prf = match pbkdf2_parameters.optional(tag::SEQUENCE)? {
+    let (prf, output) = match pbkdf2_parameters.optional(tag::SEQUENCE)? {
         Some(prf) => {
             let mut prf = prf.inner();
             let id = prf.content(tag::OID)?;
             prf.optional(tag::NULL)?;
             prf.end()?;
             match id {
-                oid::HMAC_SHA1 => pbkdf2::PBKDF2_HMAC_SHA1,
-                oid::HMAC_SHA256 => pbkdf2::PBKDF2_HMAC_SHA256,
-                oid::HMAC_SHA384 => pbkdf2::PBKDF2_HMAC_SHA384,
-                oid::HMAC_SHA512 => pbkdf2::PBKDF2_HMAC_SHA512,
+                oid::HMAC_SHA1 => (pbkdf2::PBKDF2_HMAC_SHA1, 20),
+                oid::HMAC_SHA256 => (pbkdf2::PBKDF2_HMAC_SHA256, 32),
+                oid::HMAC_SHA384 => (pbkdf2::PBKDF2_HMAC_SHA384, 48),
+                oid::HMAC_SHA512 => (pbkdf2::PBKDF2_HMAC_SHA512, 64),
                 _ => return Err(Unreadable::Unsupported),
             }
         }
-        None => pbkdf2::PBKDF2_HMAC_SHA1,
+        None => (pbkdf2::PBKDF2_HMAC_SHA1, 20),
     };
     pbkdf2_parameters.end()?;
 
@@ -305,9 +346,8 @@ fn decrypt(algorithm: &[u8], cipher_text: &[u8], password: &[u8]) -> Result<Vec<
         return Err(Unreadable::Malformed);
     }
 
-    let iterations = NonZeroU32::new(iterations)
-        .filter(|count| count.get() <= MOST_ITERATIONS)
-        .ok_or(Unreadable::Unsupported)?;
+    let iterations = NonZeroU32::new(iterations).ok_or(Unreadable::Unsupported)?;
+    budget.take(iterations.get(), length, output)?;
     let mut key = vec![0u8; length];
     pbkdf2::derive(prf, iterations, salt, password, &mut key);
     let key = cipher::UnboundCipherKey::new(aes, &key).map_err(|_| Unreadable::Unsupported)?;
@@ -326,7 +366,12 @@ fn decrypt(algorithm: &[u8], cipher_text: &[u8], password: &[u8]) -> Result<Vec<
 /// Checks the MacData `mac` over `content`: tried with `password` as a
 /// BMPString with its terminating zero, and, where that is empty, also
 /// with no bytes at all, as files made without a password have it.
-fn check_mac(mac: &mut Reader<'_>, content: &[u8], password: &[u8]) -> Result<(), Unreadable> {
+fn check_mac(
+    mac: &mut Reader<'_>,
+    content: &[u8],
+    password: &[u8],
+    budget: &mut Budget,
+) -> Result<(), Unreadable> {
     let mut digest_info = mac.sequence()?;
     let mut algorithm = digest_info.sequence()?;
     let id = algorithm.content(tag::OID)?;
@@ -341,7 +386,7 @@ fn check_mac(mac: &mut Reader<'_>, content: &[u8], password: &[u8]) -> Result<()
         mac.small_integer()?
     };
     mac.end()?;
-    if iterations == 0 || iterations > MOST_ITERATIONS {
+    if iterations == 0 {
         return Err(Unreadable::Unsupported);
     }
     let (hash, keyed, block) = match id {
@@ -360,6 +405,7 @@ fn check_mac(mac: &mut Reader<'_>, content: &[u8], password: &[u8]) -> Result<()
         tries.push(Vec::new());
     }
     for secret in tries {
+        budget.take(iterations, hash.output_len(), hash.output_len())?;
         let key = pkcs12_kdf(hash, block, &secret, salt, 3, iterations, hash.output_len());
         let key = hmac::Key::new(keyed, &key);
         if hmac::verify(&key, content, expected).is_ok() {
@@ -408,11 +454,16 @@ fn pkcs12_kdf(
         let mut context = digest::Context::new(hash);
         context.update(&diversifier);
         context.update(&input);
-        let mut a = context.finish().as_ref().to_vec();
+        let first = context.finish();
+        let size = first.as_ref().len();
+        let mut buffer = [0u8; digest::MAX_OUTPUT_LEN];
+        let a = &mut buffer[..size];
+        a.copy_from_slice(first.as_ref());
         for _ in 1..iterations {
-            a = digest::digest(hash, &a).as_ref().to_vec();
+            let next = digest::digest(hash, a);
+            a.copy_from_slice(next.as_ref());
         }
-        output.extend_from_slice(&a);
+        output.extend_from_slice(a);
         if output.len() >= length {
             break;
         }
@@ -429,4 +480,40 @@ fn pkcs12_kdf(
     }
     output.truncate(length);
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The key derivations of one read share one budget, across the MAC,
+    /// the encrypted safes and the shrouded key bags
+    /// (`r[oosockets.tlsoptions.files]`). The fixture's MAC, its encrypted
+    /// safe and its shrouded key bag each take 2048 iterations of one
+    /// SHA-256 output, as `make.sh` has OpenSSL make them.
+    #[test]
+    fn one_read_has_one_budget() {
+        let data = std::fs::read("tests/oosockets_tls/server.p12").unwrap();
+        let mut budget = Budget::new();
+        read_within(&data, b"test", &mut budget).unwrap();
+        assert_eq!(MOST_ITERATIONS - budget.0, 3 * 2048);
+        assert!(read_within(&data, b"test", &mut Budget(3 * 2048)).is_ok());
+        assert_eq!(
+            read_within(&data, b"test", &mut Budget(3 * 2048 - 1)).map(|_| ()),
+            Err(Unreadable::TooCostly)
+        );
+    }
+
+    /// A derivation that makes more than one hash's output counts its
+    /// iterations once for each.
+    #[test]
+    fn a_derivation_counts_each_output() {
+        let mut budget = Budget(100);
+        budget.take(10, 32, 20).unwrap();
+        assert_eq!(budget.0, 80);
+        budget.take(10, 20, 20).unwrap();
+        assert_eq!(budget.0, 70);
+        assert_eq!(budget.take(36, 40, 20), Err(Unreadable::TooCostly));
+        assert_eq!(budget.0, 70);
+    }
 }

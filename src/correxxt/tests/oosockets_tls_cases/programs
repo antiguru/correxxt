@@ -276,6 +276,8 @@ call try 'o~certificate("'d'mismatch.pem")'
 call try 'o~certificate("'d'encrypted.pem")'
 call try 'o~certificate("'d'legacyencrypted.pem", "test")'
 call try 'o~certificate("'d'nokey.p12", "test")'
+call try 'o~certificate("'d'costly.p12", "test")'
+call try 'o~trust("'d'costly.p12", "test")'
 call try 'o~certificate("'d'nosuch.pem")'
 call try 'o~certificate'
 call try 'o~certificate("'d'server.pem", "", "a", 4)'
@@ -297,6 +299,8 @@ out> 48.4 TLS failure: cannot use tests/oosockets_tls/mismatch.pem: the private 
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/encrypted.pem: cannot read the private key: wrong password.
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/legacyencrypted.pem: cannot read the private key: an encryption with headers, which is not read; convert the key to PKCS#8.
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/nokey.p12: no private key in the file.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/costly.p12: cannot read the PKCS#12 file: its key derivations take too many iterations.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/costly.p12: cannot read the PKCS#12 file: its key derivations take too many iterations.
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
 out> 93.901 Too few arguments for method; the minimum is 1.
 out> 93.902 Too many arguments for method; the maximum is 3.

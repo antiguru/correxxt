@@ -105,12 +105,16 @@ fn pem_certificates(blocks: &[x509::Block]) -> Vec<CertificateDer<'static>> {
     certificates
 }
 
+/// Why a file whose key derivations would take too long is not read.
+const TOO_COSTLY: &str = "its key derivations take too many iterations";
+
 /// The words for a keystore that cannot be read.
 fn keystore_error(error: Unreadable) -> FileError {
     match error {
         Unreadable::WrongPassword => FileError::WrongPassword,
         Unreadable::NotDecrypted => FileError::KeystoreUnreadable("wrong password or damaged file"),
         Unreadable::Unsupported => FileError::KeystoreUnreadable("unsupported encryption"),
+        Unreadable::TooCostly => FileError::KeystoreUnreadable(TOO_COSTLY),
         Unreadable::Malformed => FileError::KeystoreUnreadable("damaged file"),
     }
 }
@@ -179,10 +183,12 @@ fn pem_key(blocks: &[x509::Block], password: &[u8]) -> Result<PrivateKeyDer<'sta
         b"RSA PRIVATE KEY" => PrivatePkcs1KeyDer::from(der).into(),
         b"EC PRIVATE KEY" => PrivateSec1KeyDer::from(der).into(),
         b"ENCRYPTED PRIVATE KEY" => {
-            let key = pkcs12::decrypt_key(&der, password).map_err(|error| {
+            let key = pkcs12::decrypt_key(&der, password, &mut pkcs12::Budget::new())
+                .map_err(|error| {
                 FileError::KeyUnreadable(Some(match error {
                     Unreadable::WrongPassword | Unreadable::NotDecrypted => "wrong password",
                     Unreadable::Unsupported => "unsupported encryption",
+                    Unreadable::TooCostly => TOO_COSTLY,
                     Unreadable::Malformed => "damaged key",
                 }))
             })?;

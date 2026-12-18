@@ -68,5 +68,8 @@ openssl pkcs12 -export -in "$work/server.crt" -inkey "$work/server.key" -passout
 openssl pkcs12 -export -in "$work/server.crt" -inkey "$work/server.key" -legacy \
   -passout pass:test -out legacy.p12 2>/dev/null
 openssl pkcs12 -export -in "$work/server.crt" -nokeys -passout pass:test -out nokey.p12
+# A keystore whose key derivations take more iterations than a read takes.
+openssl pkcs12 -export -in "$work/server.crt" -inkey "$work/server.key" -iter 10000001 \
+  -passout pass:test -out costly.p12
 
 openssl x509 -in ca.pem -outform der -out ca.der
