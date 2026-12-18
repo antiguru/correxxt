@@ -1059,9 +1059,11 @@ b~putAll(.nil) => 93.948
 
 r[class.bag.operand]
 `putAll`, `union`, `difference`, `intersection`, `xor` and `subset` read their
-argument by sending it `isA` with the class `Collection`: an answer of 1 means
-the argument is sent `allItems`, an answer of 0 means it is sent `makeArray`,
-and any other answer, `.nil` among them, raises `SYNTAX 34.1`. An argument
+argument by sending it `isA` with the class `Collection`, whose answer is read
+as [the value of an IF](r:instr.if.value) is: 1 means the argument is sent
+`allItems`, 0 means it is sent `makeArray`, an answer that is not a string
+counts as the string it converts to, and any other value, `.nil` among them,
+raises `SYNTAX 34.1`. An argument
 that does not understand the message it is sent, `.nil` among them, raises
 `SYNTAX 93.948`. The operations check the number of arguments first: none
 raises `SYNTAX 93.901` and a second raises `SYNTAX 93.902`. What the argument
@@ -1122,6 +1124,43 @@ difference: isA+allItems isA+makeArray 34.1 93.948
 intersection: isA+allItems isA+makeArray 34.1 93.948
 xor: isA+allItems isA+makeArray 34.1 93.948
 subset: isA+allItems isA+makeArray 34.1 93.948
+```
+
+```rexx
+do v over .array~of(.one~new, .zero~new, .two~new, ' 1')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .bag~of('x')~union(.asker~new)~items
+  return
+bad: say condition('o')~code
+  return
+::class one
+::method makestring
+  return '1'
+::class zero
+::method makestring
+  return '0'
+::class two
+::method makestring
+  return '2'
+::class asker
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('a', 'b')
+::method makearray
+  return .array~of('a')
+```
+
+```output
+3
+2
+34.1
+34.1
 ```
 
 r[class.bag.operand.list]

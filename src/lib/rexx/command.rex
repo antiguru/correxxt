@@ -31,8 +31,8 @@
   if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
-  accepted = handler~isA(.CommandHandler)
-  if accepted \== 1 then raise syntax 93.948 array(2, 'CommandHandler')
+  -- the answer is read as an operand of `\` (r:class.commandhandler.register)
+  if \ handler~isA(.CommandHandler) then raise syntax 93.948 array(2, 'CommandHandler')
   return self~!register(name, handler)
 
 -- r[class.commandhandler.deregister],

@@ -36,13 +36,12 @@ missing:
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
-   class Collection answers (r:class.set.operand). */
+   class Collection answers, read as the value of an IF is
+   (r:class.set.operand). */
 ::method correxxt_read private
   use arg other
-  kind = other~isA(.collection)
-  if kind == 1 then return self~correxxt_ask(other, 'allItems')
-  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
-  raise syntax 34.1 array (kind)
+  if other~isA(.collection) then return self~correxxt_ask(other, 'allItems')
+  return self~correxxt_ask(other, 'makeArray')
 
 /* r[class.set.putall] */
 ::method putAll
@@ -137,13 +136,12 @@ missing:
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
-   class Collection answers (r:class.bag.operand). */
+   class Collection answers, read as the value of an IF is
+   (r:class.bag.operand). */
 ::method correxxt_read private
   use arg other
-  kind = other~isA(.collection)
-  if kind == 1 then return self~correxxt_ask(other, 'allItems')
-  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
-  raise syntax 34.1 array (kind)
+  if other~isA(.collection) then return self~correxxt_ask(other, 'allItems')
+  return self~correxxt_ask(other, 'makeArray')
 
 /* r[class.bag.putall] */
 ::method putAll
