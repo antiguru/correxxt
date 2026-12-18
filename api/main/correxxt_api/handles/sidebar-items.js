@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["CONSTANTS"],"fn":["handle_of","instance_key"],"struct":["HandleSpace","Table"]};
+window.SIDEBAR_ITEMS = {"constant":["CONSTANTS"],"fn":["handle_of","instance_key"],"struct":["Counted","HandleSpace","Table"]};

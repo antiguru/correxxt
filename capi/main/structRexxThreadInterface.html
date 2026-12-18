@@ -108,11 +108,10 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a70002c0a5874b3fd7743e559d9f758b3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asks only the activity of this thread context to halt, at its next clause.  <br /></td></tr>
 <tr class="memitem:aa2339c4a929d8b0d3286b441ce077cfa" id="r_aa2339c4a929d8b0d3286b441ce077cfa"><td class="memItemLeft" align="right" valign="top">void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa2339c4a929d8b0d3286b441ce077cfa">SetThreadTrace</a> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a6092009977837102d11ed4338f9e93b5">logical_t</a>)</td></tr>
 <tr class="memdesc:aa2339c4a929d8b0d3286b441ce077cfa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Turns the external trace of this thread context's activity on (<span class="tt">true</span>) or off (<span class="tt">false</span>), from the clause after the one that made the call.  <br /></td></tr>
-<tr class="memitem:a0faabe87ebba6aff80cc39a3687a0df9" id="r_a0faabe87ebba6aff80cc39a3687a0df9"><td class="memItemLeft" align="right" valign="top"><a id="a0faabe87ebba6aff80cc39a3687a0df9" name="a0faabe87ebba6aff80cc39a3687a0df9"></a>
-<a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>(*&#160;</td><td class="memItemRight" valign="bottom"><b>RequestGlobalReference</b> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>)</td></tr>
-<tr class="memdesc:a0faabe87ebba6aff80cc39a3687a0df9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds the object for as long as the interpreter runs, so that its handle stays valid in later native calls, and answers that handle, or <span class="tt">NULLOBJECT</span> where the handle names no object. <br /></td></tr>
+<tr class="memitem:a0faabe87ebba6aff80cc39a3687a0df9" id="r_a0faabe87ebba6aff80cc39a3687a0df9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0faabe87ebba6aff80cc39a3687a0df9">RequestGlobalReference</a> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>)</td></tr>
+<tr class="memdesc:a0faabe87ebba6aff80cc39a3687a0df9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds the object until <span class="tt">ReleaseGlobalReference</span> releases it, so that its handle stays valid in later native calls, and answers that handle, or <span class="tt">NULLOBJECT</span> where the handle names no object.  <br /></td></tr>
 <tr class="memitem:a00081a94be2dd842bfa4dc663f0498ea" id="r_a00081a94be2dd842bfa4dc663f0498ea"><td class="memItemLeft" align="right" valign="top">void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a00081a94be2dd842bfa4dc663f0498ea">ReleaseGlobalReference</a> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>)</td></tr>
-<tr class="memdesc:a00081a94be2dd842bfa4dc663f0498ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Accepts the release of a global reference.  <br /></td></tr>
+<tr class="memdesc:a00081a94be2dd842bfa4dc663f0498ea"><td class="mdescLeft">&#160;</td><td class="mdescRight">Releases one hold that <span class="tt">RequestGlobalReference</span> took; once each request has been released, the object can be collected when nothing else holds it.  <br /></td></tr>
 <tr class="memitem:a8950d26b4a641fc337cca806098b41f2" id="r_a8950d26b4a641fc337cca806098b41f2"><td class="memItemLeft" align="right" valign="top">void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8950d26b4a641fc337cca806098b41f2">ReleaseLocalReference</a> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>)</td></tr>
 <tr class="memdesc:a8950d26b4a641fc337cca806098b41f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the local reference that keeps the object alive, so that it can be collected once nothing else holds it.  <br /></td></tr>
 <tr class="memitem:acb87ee1b3d7b9355b426ed6708b6d11e" id="r_acb87ee1b3d7b9355b426ed6708b6d11e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acb87ee1b3d7b9355b426ed6708b6d11e">SendMessage</a> )(<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>, <a class="el" href="rexx_8h.html#a581e376dc8d3b9132e29014c896b9e70">CSTRING</a>, <a class="el" href="rexx_8h.html#a50c4d63493ddfc9e05f076dcb36692cb">RexxArrayObject</a>)</td></tr>
@@ -1678,8 +1677,8 @@ void(*&#160;</td><td class="memItemRight" valign="bottom"><b>SetVariableReferenc
       </table>
 </div><div class="memdoc">
 
-<p>Accepts the release of a global reference. </p>
-<p>The object stays held all the same, as <span class="tt">RequestGlobalReference</span> holds it, so its handle remains valid in later native calls, and releasing a handle that was never requested makes it global. </p>
+<p>Releases one hold that <span class="tt">RequestGlobalReference</span> took; once each request has been released, the object can be collected when nothing else holds it. </p>
+<p>The handle still names the object until it is collected. A handle that names no global reference is ignored. </p>
 
 </div>
 </div>
@@ -1697,6 +1696,23 @@ void(*&#160;</td><td class="memItemRight" valign="bottom"><b>SetVariableReferenc
 
 <p>Drops the local reference that keeps the object alive, so that it can be collected once nothing else holds it. </p>
 <p>The handle still names the object until it is collected. On an attached thread's context it also drops the copies made for the object, so an address that <span class="tt">StringData</span>, <span class="tt">ObjectToStringValue</span> or <span class="tt">BufferStringData</span> answered for it is no longer valid. </p>
+
+</div>
+</div>
+<a id="a0faabe87ebba6aff80cc39a3687a0df9" name="a0faabe87ebba6aff80cc39a3687a0df9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0faabe87ebba6aff80cc39a3687a0df9">&#9670;&#160;</a></span>RequestGlobalReference</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>(* RexxThreadInterface::RequestGlobalReference) (<a class="el" href="oorexxapi_8h.html#ab6a62e1d39d15b58325c98d85af25617">RexxThreadContext</a> *, <a class="el" href="rexx_8h.html#a4e6ed5b5fa1189786f8804c677798359">RexxObjectPtr</a>)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Holds the object until <span class="tt">ReleaseGlobalReference</span> releases it, so that its handle stays valid in later native calls, and answers that handle, or <span class="tt">NULLOBJECT</span> where the handle names no object. </p>
+<p>Each request adds a hold: an object requested twice answers the same handle and stays held until it has been released twice. </p>
 
 </div>
 </div>
