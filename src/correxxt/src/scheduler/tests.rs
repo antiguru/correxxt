@@ -742,6 +742,85 @@ fn a_pinned_socket_wait_that_polls_is_reported_and_goes_on() {
     assert_pinned_stall(&stderr(&outcome), "a socket");
 }
 
+/// [`run_with`] on an interpreter whose first socket wait waits with the
+/// process's reactor or a pool thread for three seconds only, after which it
+/// can have neither, so that the wait switches to polling its sockets on a
+/// short sleep three seconds in.
+#[cfg(unix)]
+fn run_switching_to_polling(source: &str, invocation: Invocation) -> Outcome {
+    run_switching_to_polling_after(3, source, invocation)
+}
+
+/// [`run_switching_to_polling`] with the switch `seconds` in.
+#[cfg(unix)]
+fn run_switching_to_polling_after(seconds: u64, source: &str, invocation: Invocation) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_lapse_socket_helper(std::time::Duration::from_secs(seconds));
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
+}
+
+/// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] where the
+/// wait switches to polling three seconds in: the watch counts from the
+/// wait's start, not from the switch, so the line comes five seconds after
+/// the wait began, before the other process ends it seven seconds in, and
+/// names the seconds the wait has lasted.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        run_switching_to_polling,
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start`]
+/// with the switch seven seconds in, after the wait's line was written, and
+/// the other process ending the wait ten seconds in: the wait is reported
+/// once, not again once it polls.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_reported_before_it_switches_to_polling_is_reported_once() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(10),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_switching_to_polling_after(7, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
 /// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] with the
 /// other process ending the wait after a second, before it is reported, and
 /// a pinned sleep after it longer than the stall bound: the ended wait leaves

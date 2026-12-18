@@ -1945,14 +1945,21 @@ impl Interp {
     /// that polls its sockets on a short sleep, where neither the process's
     /// reactor nor a pool thread waits for them, is watched here as a socket
     /// wait, once for the whole wait rather than once for each sleep: it is
-    /// reported as the others are (Deviation 14).
+    /// reported as the others are (Deviation 14). Where it switches to
+    /// polling partway, its re-test having found neither to wait for it, the
+    /// watch counts from the wait's start, not from the switch, and a wait
+    /// whose line was written before the switch is not watched again.
     pub(crate) fn pinned_wait_retested(&mut self, mut reason: ParkReason) -> Option<Failure> {
+        let began = self.now();
         let mut polled = None;
+        let mut reported = false;
         let failure = loop {
-            if polled.is_none() {
-                polled = self.watch_polled_socket_wait(reason);
+            if polled.is_none() && !reported {
+                polled = self.watch_polled_socket_wait(reason, began);
             }
-            if let Some(failure) = self.pinned_wait(reason) {
+            let (failure, written) = self.pinned_wait_reported(reason);
+            reported |= written;
+            if let Some(failure) = failure {
                 break Some(failure);
             }
             match self.retest_wait(reason) {
@@ -1970,15 +1977,20 @@ impl Interp {
     /// Starts watching the running activity's socket wait as
     /// [`Interp::watch_stall`] watches one for [`ParkReason::Socket`], where
     /// `reason` is the sleep on which it polls its sockets, answering the
-    /// watch it replaced as that does. A wait with a deadline is not watched.
-    fn watch_polled_socket_wait(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
+    /// watch it replaced as that does. The wait began at `began`. A wait with
+    /// a deadline is not watched.
+    fn watch_polled_socket_wait(
+        &mut self,
+        reason: ParkReason,
+        began: Instant,
+    ) -> Option<Option<Stall>> {
         #[cfg(any(unix, windows))]
         if matches!(reason, ParkReason::Sleep { .. })
             && crate::builtin::rxsock::polls(&self.activity)
         {
-            return self.watch_stall_polled(ParkReason::Socket, true);
+            return self.watch_stall_since(ParkReason::Socket, true, began);
         }
-        let _ = reason;
+        let _ = (reason, began);
         None
     }
 
@@ -1993,6 +2005,12 @@ impl Interp {
     /// activity later ([`Interp::stop_callbacks_behind`]), which leaves
     /// [`Activity::lock_to_lender`] set for the caller.
     pub(crate) fn pinned_wait(&mut self, reason: ParkReason) -> Option<Failure> {
+        self.pinned_wait_reported(reason).0
+    }
+
+    /// [`Interp::pinned_wait`], answering as well whether the line of the
+    /// watch it started ([`Interp::watch_stall`]) was written during it.
+    fn pinned_wait_reported(&mut self, reason: ParkReason) -> (Option<Failure>, bool) {
         pinned_park!(self, reason);
         self.activity.lock_to_lender = false;
         self.activity.kept_place = None;
@@ -2000,8 +2018,9 @@ impl Interp {
         if self.sim_fails_wait() {
             pinned_unpark!(self);
             self.cancel_wait();
-            return Some(Raised::insufficient_stack().into());
+            return (Some(Raised::insufficient_stack().into()), false);
         }
+        let mut reported = false;
         // Whatever else could still run, nothing it does lets that activity
         // run before this wait ends.
         let waited = if self.waits_on_a_lender(reason) {
@@ -2023,8 +2042,11 @@ impl Interp {
             };
             self.activities.pinned_waits.pop();
             // A watch this wait left in place is the loop's own, and where its
-            // line was written during the wait it stays consumed.
+            // line was written during the wait it stays consumed. Only that
+            // line empties the slot: a wait nested in this one puts back the
+            // watch it replaced.
             if let Some(previous) = replaced {
+                reported = self.activities.stall.is_none();
                 self.activities.stall = previous;
             }
             if let Some(waiting) = waiting {
@@ -2039,7 +2061,7 @@ impl Interp {
         };
         pinned_unpark!(self);
         let failure = match waited {
-            Ok(Waited::Woken) => return None,
+            Ok(Waited::Woken) => return (None, reported),
             Ok(Waited::Blocked { inverted: false }) => Loud::unsatisfiable_wait().into(),
             Ok(Waited::Blocked { inverted: true }) => {
                 inverted_wait!(self, reason);
@@ -2048,7 +2070,7 @@ impl Interp {
             Err(failure) => failure,
         };
         self.cancel_wait();
-        Some(failure)
+        (Some(failure), reported)
     }
 
     /// Withdraws the running activity from every message's waiters, from the
@@ -2399,12 +2421,18 @@ impl Interp {
     /// sleep's or a timed one's, are not watched, and a wait that is not a
     /// callback's leaves a callback's watch in place.
     fn watch_stall(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
-        self.watch_stall_polled(reason, false)
+        let now = self.now();
+        self.watch_stall_since(reason, false, now)
     }
 
-    /// [`Interp::watch_stall`], for a socket wait that polls its sockets on a
-    /// short sleep where `polled`.
-    fn watch_stall_polled(&mut self, reason: ParkReason, polled: bool) -> Option<Option<Stall>> {
+    /// [`Interp::watch_stall`] for a wait that began at `began`, for a socket
+    /// wait that polls its sockets on a short sleep where `polled`.
+    fn watch_stall_since(
+        &mut self,
+        reason: ParkReason,
+        polled: bool,
+        began: Instant,
+    ) -> Option<Option<Stall>> {
         let previous = self.activities.stall;
         let endless = match reason {
             ParkReason::Guard(_)
@@ -2435,7 +2463,7 @@ impl Interp {
         {
             let lender = lend.lender;
             self.activities.stall = Some(Stall {
-                due: self.now() + STALL_REPORT,
+                due: began + STALL_REPORT,
                 reason,
                 lender: Some(lender),
                 polled,
@@ -2448,7 +2476,7 @@ impl Interp {
             // A callback's watch stays: the wait made in its loop does not
             // end it, and the callback's line must still come.
             self.activities.stall = Some(Stall {
-                due: self.now() + STALL_REPORT,
+                due: began + STALL_REPORT,
                 reason,
                 lender: None,
                 polled,
