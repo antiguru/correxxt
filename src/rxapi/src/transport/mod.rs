@@ -14,7 +14,9 @@ pub use unix::{Unix as PlatformClient, service_dir};
 #[cfg(windows)]
 pub use windows::{Windows as PlatformClient, service_dir};
 
+use std::ffi::OsString;
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::message::code::NO_SERVICE;
@@ -117,3 +119,41 @@ impl fmt::Display for TransportError {
 }
 
 impl std::error::Error for TransportError {}
+
+/// A directory named by an environment variable: none where the variable is unset or empty, so an
+/// empty value is never taken as the current directory.
+pub(crate) fn named_dir(value: Option<OsString>) -> Option<PathBuf> {
+    value.filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
+/// The service directory for `REXX_API_DIR`'s value `api`: that directory where it is set and not
+/// empty, else `fallback`'s. Every platform chooses through this, so an empty value means unset
+/// on all of them.
+pub(crate) fn choose_service_dir(
+    api: Option<OsString>,
+    fallback: impl FnOnce() -> PathBuf,
+) -> PathBuf {
+    named_dir(api).unwrap_or_else(fallback)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_api_dir_is_unset() {
+        let fallback = || PathBuf::from("fallback");
+        assert_eq!(
+            choose_service_dir(Some("api".into()), fallback),
+            PathBuf::from("api")
+        );
+        assert_eq!(
+            choose_service_dir(None, fallback),
+            PathBuf::from("fallback")
+        );
+        assert_eq!(
+            choose_service_dir(Some("".into()), fallback),
+            PathBuf::from("fallback")
+        );
+    }
+}

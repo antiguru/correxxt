@@ -1,6 +1,8 @@
 //! Windows RXAPI over a per-account local named pipe.
 
-use super::{CancelToken, Transport, TransportError, windows_handles as sys};
+use super::{
+    CancelToken, Transport, TransportError, choose_service_dir, named_dir, windows_handles as sys,
+};
 use crate::message::wire::{self, PROTOCOL_VERSION};
 use crate::message::{Reply, Request};
 use correxxt_cast::CastFrom;
@@ -9,6 +11,7 @@ use interprocess::os::windows::{
     security_descriptor::SecurityDescriptor,
 };
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt};
@@ -75,15 +78,26 @@ impl Write for Pipe {
     }
 }
 
+/// The service directory for this user: `REXX_API_DIR` where it is set and not empty, else
+/// `correxxt` under `%LOCALAPPDATA%`, else under the temp directory.
 pub fn service_dir() -> PathBuf {
-    std::env::var_os("REXX_API_DIR").map_or_else(
-        || {
-            std::env::var_os("LOCALAPPDATA")
-                .map_or_else(std::env::temp_dir, PathBuf::from)
-                .join("correxxt")
-        },
-        PathBuf::from,
+    choose_dir(
+        std::env::var_os("REXX_API_DIR"),
+        std::env::var_os("LOCALAPPDATA"),
+        std::env::temp_dir,
     )
+}
+
+/// The directory [`service_dir`] answers for these values of `REXX_API_DIR` and `LOCALAPPDATA`
+/// and this temp directory.
+fn choose_dir(
+    api: Option<OsString>,
+    local: Option<OsString>,
+    temp: impl FnOnce() -> PathBuf,
+) -> PathBuf {
+    choose_service_dir(api, || {
+        named_dir(local).unwrap_or_else(temp).join("correxxt")
+    })
 }
 
 fn pipe_name(dir: &Path, account: &str, version: u32) -> String {
@@ -327,5 +341,26 @@ impl Drop for Windows {
             }
             let _ = reader.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(api: Option<&str>, local: Option<&str>) -> PathBuf {
+        choose_dir(api.map(Into::into), local.map(Into::into), || {
+            PathBuf::from(r"C:\t")
+        })
+    }
+
+    /// An empty `REXX_API_DIR` or `LOCALAPPDATA` is unset, as on Unix.
+    #[test]
+    fn the_directory_comes_from_the_override_then_local_app_data_then_temp() {
+        assert_eq!(dir(Some(r"C:\a"), Some(r"C:\l")), Path::new(r"C:\a"));
+        assert_eq!(dir(None, Some(r"C:\l")), Path::new(r"C:\l\correxxt"));
+        assert_eq!(dir(None, None), Path::new(r"C:\t\correxxt"));
+        assert_eq!(dir(Some(""), Some(r"C:\l")), Path::new(r"C:\l\correxxt"));
+        assert_eq!(dir(Some(""), Some("")), Path::new(r"C:\t\correxxt"));
     }
 }

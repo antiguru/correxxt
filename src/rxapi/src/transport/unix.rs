@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use rustix::fs::{Access, access};
 use rustix::net::{SendFlags, send};
 
-use super::{CancelToken, Transport, TransportError};
+use super::{CancelToken, Transport, TransportError, choose_service_dir, named_dir};
 use crate::message::wire::{self, PROTOCOL_VERSION};
 use crate::message::{Reply, Request};
 
@@ -39,7 +39,7 @@ pub fn lock_path(dir: &Path, version: u32) -> PathBuf {
     dir.join(format!("rxapi.{version}.lock"))
 }
 
-/// The service directory for this user: `REXX_API_DIR` where it is set, else
+/// The service directory for this user: `REXX_API_DIR` where it is set and not empty, else
 /// `$XDG_RUNTIME_DIR/correxxt`, else a directory of this user's under the temp directory. The
 /// runtime directory is passed over where its socket path is one the platform cannot bind; a set
 /// `REXX_API_DIR` never is, and [`Unix::connect_or_start`] refuses it where that path does not fit
@@ -93,9 +93,8 @@ fn resolved(dir: &Path) -> PathBuf {
 /// The directory [`service_dir`] answers for these values of `REXX_API_DIR`,
 /// `XDG_RUNTIME_DIR` and the temp directory, for user `uid`.
 fn choose_dir(api: Option<OsString>, xdg: Option<OsString>, temp: &Path, uid: u32) -> PathBuf {
-    let set = |value: Option<OsString>| value.filter(|value| !value.is_empty()).map(PathBuf::from);
-    set(api).unwrap_or_else(|| {
-        set(xdg)
+    choose_service_dir(api, || {
+        named_dir(xdg)
             .map(|xdg| xdg.join("correxxt"))
             .filter(|dir| socket_fits(dir))
             .unwrap_or_else(|| temp.join(format!("correxxt-{uid}")))
