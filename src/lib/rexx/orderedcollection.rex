@@ -74,7 +74,7 @@
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.union], r[class.orderedcollection.union.sends]
 -- r[class.orderedcollection.operand], r[class.orderedcollection.operand.isa]
@@ -97,7 +97,7 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.difference], r[class.orderedcollection.difference.sends]
 ::method difference
@@ -124,7 +124,7 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.intersection], r[class.orderedcollection.intersection.sends]
 ::method intersection
@@ -154,7 +154,7 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.xor], r[class.orderedcollection.xor.sends]
 ::method xor
@@ -186,7 +186,7 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.subset], r[class.orderedcollection.subset.sends]
 ::method subset
@@ -212,4 +212,4 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
