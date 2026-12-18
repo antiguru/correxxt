@@ -297,7 +297,7 @@ binary, or that it is alone.
 * A harness that gives a run an API service of its own makes a fresh `0700` directory under the
   temporary directory (`tests/support/api_socket.rs`), never under the target directory, and
   fails when its socket path would not fit: a `REXX_API_DIR` whose socket path is too long is
-  passed over for another directory, so the run would quietly reach a service that is not its own.
+  refused, so the run would get no API service at all.
 * `scripts/build-testbinaries.sh` and `scripts/build-extensions.sh` take a lock and skip a build
   whose inputs are those of the build already present, so tests that need them may start at once.
   Both compile against `include/`. `build-testbinaries.sh --stage-only` only stages `librexx` and

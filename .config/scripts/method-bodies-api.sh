@@ -6,7 +6,7 @@
 # Under `cargo test`, where binaries run one after another, the shared service is used.
 # The directory is a fresh one under the temporary directory, not the target directory: the
 # service's socket lives in it, a Unix socket path is bounded, and a `REXX_API_DIR` whose socket
-# path does not fit is passed over for another directory, which would not be this run's.
+# path does not fit is refused, so the script checks the length itself.
 set -eu
 tmp=${TMPDIR:-/tmp}
 find "$tmp" -maxdepth 1 -name 'rxa-mb.*' -user "$(id -u)" -mmin +120 -exec rm -rf {} + 2>/dev/null || true

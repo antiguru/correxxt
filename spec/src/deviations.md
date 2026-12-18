@@ -683,6 +683,8 @@ to anyone else. A directory the group or others can use is refused, and the
 first attempt to reach the service, for a queue, a registration or the
 macrospace, writes a line to standard error that says so
 ([the rule](r:util.macrospace.deviation.86)). ooRexx accepts such a directory.
+A directory too long to hold the service's socket is refused the same way,
+never exchanged for another, ruled by the owner on 2026-12-18 (#1829).
 
 ## 87. rxregexp refuses a pattern too large to compile
 

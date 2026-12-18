@@ -543,8 +543,9 @@ fn character_builtins_refuse_the_queue() {
 /// daemon through `XDG_RUNTIME_DIR`. `.cargo/config.toml` names that directory relative to the
 /// checkout, so it is the same when `CARGO_TARGET_DIR` puts the build elsewhere, and then does
 /// not exist: the checkout is compared, not the directory. The socket path each names must fit
-/// `sun_path`: one that does not is passed over for another directory, which is no longer the
-/// checkout's own, so a checkout whose path is too long fails here instead.
+/// `sun_path`: a `REXX_API_DIR` that does not is refused, leaving every run with no service, and an
+/// `XDG_RUNTIME_DIR` that does not is passed over for the temp directory, which is not the
+/// checkout's own, so a checkout whose path is too long fails here, naming the cause.
 #[test]
 fn tests_reach_only_private_services() {
     let checkout = std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -700,36 +701,56 @@ fn a_command_without_a_service() {
     );
 }
 
-/// A `REXX_API_DIR` too long for a socket path is passed over for the next candidate, with one
-/// warning from each process that chose a directory.
+/// A `REXX_API_DIR` too long for a socket path is refused like one that is not private: the run
+/// and the `rxqueue` it starts each get no API service and say why on standard error, and no
+/// service is started anywhere else, in the directory or in the runtime directory's. The program
+/// creates a named queue, which keeps a service it reached running for the check.
 #[test]
-fn a_service_directory_too_long_for_a_socket_is_passed_over() {
+fn a_service_directory_too_long_for_a_socket_is_refused() {
     let service = Service::new();
     let long = service.root.join("d".repeat(120));
     let runtime = service.root.join("runtime");
+    std::fs::create_dir(&runtime).expect("a runtime directory");
     let output = service
-        .command("'printf \"x\\n\" | rxqueue'\nsay queued()\n")
+        .command("'printf \"x\\n\" | rxqueue'\nsay queued()\ncall rxqueue 'create', 'I1829'\n")
         .env("REXX_API_DIR", &long)
         .env("XDG_RUNTIME_DIR", &runtime)
         .output()
         .expect("rexx runs");
+    let shared = runtime.join("correxxt");
+    let made = shared.exists();
+    let served = std::fs::read_dir(&shared).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().ends_with(".sock"))
+    });
+    // A service started there all the same is stopped before anything is asserted.
     let _ = Command::new(bin_dir().join("rxapi"))
         .arg("--stop")
         .env("REXX_API_DIR", runtime.join("correxxt"))
         .output();
-    assert_eq!(stdout(&output), "1\n", "{}", stderr(&output));
+    assert!(!served, "no service is started in the runtime directory");
+    assert!(!made, "nothing is made in the runtime directory");
+    assert_eq!(
+        stdout(&output),
+        "The rxapi queue service cannot be reached.\n0\n",
+        "{}",
+        stderr(&output)
+    );
     let socket = correxxt_rxapi::transport::unix::socket_path(
         &std::fs::canonicalize(&service.root)
             .expect("the service root")
             .join("d".repeat(120)),
         correxxt_rxapi::message::wire::PROTOCOL_VERSION,
     );
-    let warning = format!(
-        "rxapi: REXX_API_DIR {} is not used: its socket path {} is too long\n",
+    let refusal = format!(
+        "correxxt: no API service: the service directory {} is too long: its socket path {} is \
+         longer than this system allows\n",
         long.display(),
         socket.display()
     );
-    assert_eq!(stderr(&output), warning.repeat(2));
+    assert_eq!(stderr(&output), refusal.repeat(2));
+    assert!(!long.exists(), "the refused directory is not made");
 }
 
 /// The child half of the test below: one oracle run, in this process's private runtime.

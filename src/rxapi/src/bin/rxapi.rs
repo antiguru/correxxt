@@ -7,7 +7,7 @@ use std::time::Duration;
 use correxxt_rxapi::daemon::{Exit, MAX_BACKLOG, Options, serve};
 use correxxt_rxapi::message::wire::PROTOCOL_VERSION;
 #[cfg(unix)]
-use correxxt_rxapi::transport::unix::{detach, prepare_dir};
+use correxxt_rxapi::transport::unix::{check_fits, detach, prepare_dir};
 use correxxt_rxapi::transport::{PlatformClient, service_dir};
 
 /// The status `rxapi.testGroup` sees when another instance holds the lock.
@@ -67,6 +67,11 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    #[cfg(unix)]
+    if let Err(error) = check_fits(&dir) {
+        eprintln!("rxapi: {error}");
+        return ExitCode::FAILURE;
     }
     #[cfg(unix)]
     let dir = match prepare_dir(&dir) {
