@@ -175,8 +175,8 @@ echo "run-oosqlite.sh: built ooSQLite $version (r$OOSQLITE_REVISION) into $lib"
 # (which are removed while a daemon could still be using them), and the daemons serving it
 # stopped and the directory removed when the script ends, however it ends. It is a fresh one under
 # the temporary directory, not the work directory: the service's socket lives in it, a Unix socket
-# path is bounded, and a directory whose socket path does not fit is passed over for another,
-# which would not be this run's.
+# path is bounded, and a directory whose socket path does not fit is refused by correxxt and, for
+# the oracle, passed over for another, which would not be this run's. The length is checked below.
 service=$(mktemp -d "${TMPDIR:-/tmp}/rxa-sq.XXXXXX")
 stop_services() {
     REXX_API_DIR="$service" "$release/rxapi" --stop >/dev/null 2>&1 || true
