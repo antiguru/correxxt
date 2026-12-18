@@ -88,7 +88,7 @@ impl<'a> Reader<'a> {
             usize::from(first)
         } else {
             let count = usize::from(first & 0x7F);
-            // 0x80 is the indefinite length, which DER has not; more than
+            // 0x80 is the indefinite length, which DER has not. More than
             // four bytes of length is more than any input here holds.
             if count == 0 || count > 4 || after_length.len() < count {
                 return Err(Malformed);
@@ -182,8 +182,8 @@ pub(crate) fn unsigned(content: &[u8]) -> Result<u32, Malformed> {
         .fold(0u32, |value, byte| (value << 8) | u32::from(**byte)))
 }
 
-/// An object identifier in its dotted form, as `2.5.4.3`; `None` where the
-/// content is not one.
+/// An object identifier in its dotted form, as `2.5.4.3`, or `None` where
+/// the content is not one.
 pub(crate) fn oid_text(content: &[u8]) -> Option<String> {
     let mut arcs: Vec<u128> = Vec::new();
     let mut value: u128 = 0;

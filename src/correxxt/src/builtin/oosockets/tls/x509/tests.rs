@@ -207,6 +207,7 @@ fn x509_cases() {
             match case.directive.as_str() {
                 "certificate" => fields_text(&build(&case.input)),
                 "name" => match name_text(&name(case.input.trim_end())) {
+                    Some(text) if text.is_empty() => "the null string\n".to_string(),
                     Some(text) => format!("{}\n", shown(&text)),
                     None => "refused\n".to_string(),
                 },

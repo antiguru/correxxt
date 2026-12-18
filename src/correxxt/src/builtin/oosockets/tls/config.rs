@@ -3,8 +3,8 @@
 //!
 //! A server's certificate is verified with the certificates trusted
 //! explicitly, where there are any, and else by the system
-//! (`rustls-platform-verifier`); a client's with the certificates trusted
-//! explicitly only. A certificate trusted explicitly is also taken as it
+//! (`rustls-platform-verifier`). A client's certificate is verified with the
+//! certificates trusted explicitly only. A certificate trusted explicitly is also taken as it
 //! is, without an authority above it: it must then be valid now, for the
 //! host name and for the purpose, as a verified chain must be. A pin is
 //! checked after the verification, which it does not replace.
@@ -101,7 +101,7 @@ impl Refusal {
 
 /// Checks that `settings` can make a server: a certificate of its own, no
 /// pin, and certificates trusted explicitly where it asks its clients for
-/// one; in that order.
+/// one, checked in that order.
 pub(crate) fn check_server(settings: &Settings) -> Result<(), Refusal> {
     if settings.own.is_empty() {
         return Err(Refusal::NoCertificate);
@@ -130,7 +130,7 @@ impl std::fmt::Display for NotPinned {
 impl std::error::Error for NotPinned {}
 
 /// The words for a failed verification of the other end's certificate
-/// (`r[oosockets.index.trust.words]`), which read the same on every system;
+/// (`r[oosockets.index.trust.words]`), which read the same on every system.
 /// `server` says whether this end is the server, which verifies a client's.
 /// `None` for an error that is not about the certificate.
 pub(crate) fn certificate_words(error: &Error, server: bool) -> Option<&'static str> {
@@ -233,8 +233,8 @@ fn for_host(names: &[AltName], host: &ServerName<'_>) -> bool {
 /// The verification of a server's certificate by a client.
 #[derive(Debug)]
 pub(crate) struct ServerVerifier {
-    /// The chain's verification: by the certificates trusted, or by the
-    /// system; `None` where no trusted certificate can be an anchor.
+    /// The chain's verification, by the certificates trusted or by the
+    /// system. `None` where no trusted certificate can be an anchor.
     chain: Option<Arc<dyn ServerCertVerifier>>,
     settings: Arc<Settings>,
     provider: Arc<CryptoProvider>,
@@ -499,7 +499,7 @@ pub(crate) fn check_identity(
 }
 
 /// The authorities a server named to this client, each a `Name`'s DER,
-/// as its certificate request had them; empty until a server asks
+/// as its certificate request had them. Empty until a server asks
 /// (`r[oosockets.tlsoptions.clientcertificate.issuers]`).
 pub(crate) type NamedIssuers = Arc<Mutex<Vec<Vec<u8>>>>;
 

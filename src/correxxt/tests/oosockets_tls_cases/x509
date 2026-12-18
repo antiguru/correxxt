@@ -253,6 +253,7 @@ CN=\xe9,CN=\xc3\xa9\xff
 name
 {}
 ----
+the null string
 
 pem
 -----BEGIN CERTIFICATE-----

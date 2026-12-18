@@ -20,7 +20,7 @@ pub(crate) enum FileError {
     NotCertificates,
     NoCertificate,
     NoKey,
-    /// The key is there and cannot be read; why, where that is known.
+    /// The key is there and cannot be read, with why where that is known.
     KeyUnreadable(Option<&'static str>),
     KeyMismatch,
     WrongPassword,
@@ -140,8 +140,8 @@ pub(crate) fn trusted(
 }
 
 /// The certificate and private key of the file at `path`: of PEM text, the
-/// first certificate with the others after it, and the first private key;
-/// of a keystore, its first key with the certificate that has the key's
+/// first certificate with the others after it, and the first private key.
+/// Of a keystore, its first key with the certificate that has the key's
 /// identifier, else the first.
 pub(crate) fn identity(path: &Path, password: &[u8]) -> Result<Identity, FileError> {
     let data = contents(path)?;

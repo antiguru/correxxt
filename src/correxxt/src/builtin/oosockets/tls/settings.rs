@@ -129,7 +129,7 @@ pub(crate) fn name_matches(pattern: &[u8], host: &[u8]) -> bool {
 /// The settings of a `TLSOptions` object.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Settings {
-    /// The certificates trusted explicitly; empty where the system decides.
+    /// The certificates trusted explicitly, empty where the system decides.
     pub(crate) trusted: Vec<CertificateDer<'static>>,
     /// This end's own certificates, in the order given.
     pub(crate) own: Vec<Own>,
@@ -183,7 +183,7 @@ impl Settings {
         self.trusted.iter().any(|trusted| trusted.as_ref() == der)
     }
 
-    /// Whether the SHA-256 fingerprint of `der` is pinned; with no pin,
+    /// Whether the SHA-256 fingerprint of `der` is pinned. With no pin,
     /// every certificate is (`r[oosockets.tlsoptions.pin]`).
     pub(crate) fn pinned(&self, der: &[u8]) -> bool {
         self.pins.is_empty() || self.pins.contains(&x509::sha256(der))

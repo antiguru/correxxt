@@ -137,7 +137,8 @@ fn error_text(error: &Error, server: bool) -> String {
         .unwrap_or_else(|| format!("{error}"))
 }
 
-/// Moves what `from` has to send to `to`; the error `to` finds in it.
+/// Moves what `from` has to send to `to`, and answers the error `to` finds
+/// in it.
 fn deliver(from: &mut Connection, to: &mut Connection) -> Result<bool, Error> {
     let mut moved = false;
     while from.wants_write() {

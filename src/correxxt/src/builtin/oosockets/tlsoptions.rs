@@ -100,8 +100,8 @@ fn text_or(
     }
 }
 
-/// The path a file argument names, relative to the program's directory;
-/// the null string names no file.
+/// The path a file argument names, relative to the program's directory.
+/// The null string names no file.
 fn path(interp: &Interp, file: &[u8]) -> PathBuf {
     if file.is_empty() {
         return PathBuf::new();
@@ -120,7 +120,7 @@ fn unusable(file: &[u8], why: &FileError) -> Failure {
     error::raise_tls(what)
 }
 
-/// The items of an `Array` argument, each its string value, holes left out;
+/// The items of an `Array` argument, each its string value, holes left out.
 /// `None` where the argument is not an `Array`.
 fn array_items(interp: &mut Interp, value: ObjRef) -> Result<Option<Vec<Vec<u8>>>, Failure> {
     if crate::redirect::is_string(interp, value)
@@ -185,7 +185,7 @@ pub(crate) fn init(
 // --- trust ---------------------------------------------------------------------
 
 /// `trust(file [, password])`: trusts the certificates of a file
-/// (`r[oosockets.tlsoptions.trust]`); answers the receiver.
+/// (`r[oosockets.tlsoptions.trust]`), and answers the receiver.
 pub(crate) fn trust(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -256,8 +256,8 @@ fn dns_name(name: &[u8]) -> bool {
 }
 
 /// `certificate(file [, password [, names]])`: adds a certificate this end
-/// presents, with its key (`r[oosockets.tlsoptions.certificate]`); answers
-/// the receiver.
+/// presents, with its key (`r[oosockets.tlsoptions.certificate]`), and
+/// answers the receiver.
 pub(crate) fn certificate(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -457,7 +457,7 @@ fn fingerprint(text: &[u8]) -> Option<[u8; 32]> {
     Some(bytes)
 }
 
-/// `pin(fingerprint)`: pins a certificate's fingerprint; anything else is
+/// `pin(fingerprint)`: pins a certificate's fingerprint. Anything else is
 /// 88.917 (`r[oosockets.tlsoptions.pin]`). Answers the receiver.
 pub(crate) fn pin(
     interp: &mut Interp,

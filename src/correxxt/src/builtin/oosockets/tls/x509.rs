@@ -3,7 +3,7 @@
 //! written in.
 //!
 //! The reading takes the structure RFC 5280 gives a certificate and the
-//! fields a `Certificate` object shows; it checks no signature and no
+//! fields a `Certificate` object shows. It checks no signature and no
 //! extension but the subject's alternative names.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -86,7 +86,7 @@ pub(crate) struct Fields {
     pub(crate) not_after: Moment,
     pub(crate) names: Vec<AltName>,
     /// The purposes of the extended key usage extension, each an object
-    /// identifier's content; `None` where the certificate has none.
+    /// identifier's content. `None` where the certificate has none.
     pub(crate) purposes: Option<Vec<Vec<u8>>>,
 }
 
@@ -94,8 +94,8 @@ pub(crate) struct Fields {
 const SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1D, 0x11];
 const EXTENDED_KEY_USAGE: &[u8] = &[0x55, 0x1D, 0x25];
 
-/// What the certificate whose DER is `der` holds; `None` where `der` is not
-/// one certificate and nothing after it.
+/// What the certificate whose DER is `der` holds, or `None` where `der` is
+/// not one certificate and nothing after it.
 pub(crate) fn read(der: &[u8]) -> Option<Fields> {
     read_fields(der).ok()
 }
@@ -159,8 +159,8 @@ fn read_fields(der: &[u8]) -> Result<Fields, Malformed> {
     })
 }
 
-/// An INTEGER's content without the zero bytes before its first other one;
-/// one zero byte for zero itself.
+/// An INTEGER's content without the zero bytes before its first other one,
+/// and one zero byte for zero itself.
 fn serial_bytes(content: &[u8]) -> Vec<u8> {
     let start = content
         .iter()
@@ -230,7 +230,7 @@ fn digits(text: &[u8]) -> Result<u16, Malformed> {
 }
 
 /// The DNS names, IP addresses, mail addresses and URIs of a subject
-/// alternative name extension's value, in their order; other kinds of
+/// alternative name extension's value, in their order. Other kinds of
 /// names, and addresses of neither four nor sixteen bytes, are left out.
 fn alt_names(value: &[u8]) -> Result<Vec<AltName>, Malformed> {
     let mut outer = Reader::new(value);
@@ -371,7 +371,8 @@ fn attribute_text(kind: &[u8], value: Tlv<'_>) -> Option<Vec<u8>> {
     Some(text)
 }
 
-/// The text of a string value, in UTF-8; `None` for a value of another type.
+/// The text of a string value in UTF-8, or `None` for a value of another
+/// type.
 /// A UTF8String and the strings of ASCII characters are their bytes as they
 /// are, a TeletexString's bytes are taken as Latin-1, and each character of
 /// a BMPString or a UniversalString is written in UTF-8's form (a last part
@@ -410,8 +411,8 @@ fn string_value(value: Tlv<'_>) -> Option<Vec<u8>> {
 }
 
 /// Appends `code` in UTF-8's encoding scheme, also where it is no Unicode
-/// scalar value (a surrogate, or above U+10FFFF to U+1FFFFF); a larger
-/// number as U+FFFD.
+/// scalar value (a surrogate, or above U+10FFFF to U+1FFFFF). A larger
+/// number is written as U+FFFD.
 fn push_code_point(text: &mut Vec<u8>, code: u32) {
     let byte = |lead: u8, shift: u32| lead | six_bits(code >> shift);
     match code {
@@ -432,8 +433,8 @@ fn six_bits(value: u32) -> u8 {
 
 /// A value's text with RFC 4514's escapes: a backslash before each of
 /// `"+,;<>\`, before a number sign that begins the value and before a blank
-/// that begins or ends it; a control character as a backslash and its two
-/// hexadecimal digits.
+/// that begins or ends it, and a control character as a backslash and its
+/// two hexadecimal digits.
 fn escaped(value: &[u8]) -> Vec<u8> {
     let mut text = Vec::with_capacity(value.len());
     let last = value.len().saturating_sub(1);
@@ -470,7 +471,7 @@ pub(crate) fn sha256(bytes: &[u8]) -> [u8; 32] {
 const BEGIN: &[u8] = b"-----BEGIN ";
 const DASHES: &[u8] = b"-----";
 
-/// One block of PEM text: its label and its bytes; `bytes` is `None` where
+/// One block of PEM text: its label and its bytes. `bytes` is `None` where
 /// its base64 does not decode, or it has no end.
 #[derive(Debug)]
 pub(crate) struct Block {
@@ -480,7 +481,7 @@ pub(crate) struct Block {
     pub(crate) headers: bool,
 }
 
-/// The PEM blocks of `text`, in their order; what is not in a block is left
+/// The PEM blocks of `text`, in their order. What is not in a block is left
 /// out. A block that has no end is the last.
 pub(crate) fn pem_blocks(text: &[u8]) -> Vec<Block> {
     let mut blocks = Vec::new();
@@ -524,7 +525,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// The bytes base64 text stands for, blanks and line ends between its
-/// characters ignored; `None` where it is not base64.
+/// characters ignored, or `None` where it is not base64.
 pub(crate) fn base64_decode(text: &[u8]) -> Option<Vec<u8>> {
     let mut sextets = Vec::with_capacity(text.len());
     let mut padding = 0;

@@ -141,7 +141,7 @@ pub(crate) fn read(data: &[u8], password: &[u8]) -> Result<Contents, Unreadable>
     Ok(contents)
 }
 
-/// A decryption that failed after the MAC matched is a damaged file; one
+/// A decryption that failed after the MAC matched is a damaged file. One
 /// without a MAC may be a wrong password.
 fn unchecked(failed: Unreadable, checked: bool) -> Unreadable {
     match failed {
