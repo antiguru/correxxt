@@ -86,8 +86,8 @@ pub(crate) use loops::QuickTest;
 #[cfg(test)]
 use loops::numeric_less;
 pub(crate) use loops::{
-    FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen, loop_header_plan,
-    loop_header_slot,
+    EscapePause, FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen,
+    loop_header_plan, loop_header_slot,
 };
 
 /// A `FORWARD` with its options evaluated and checked, whose send the driver
@@ -3886,10 +3886,8 @@ impl Interp {
     /// Whether the `WHILE`/`UNTIL` condition rooted at `condition`, of the
     /// loop at `do_index`, holds: run from [`crate::ir::Chunk::conditions`]
     /// where it compiled there and `TRACE` shows no intermediates, and from
-    /// its value region otherwise. A condition that calls or sends is not
-    /// here at all where the loop's test region takes it
-    /// ([`Interp::streams_loop_tests`]). A comma list's value is the logical
-    /// its items decided.
+    /// its value region otherwise. A condition the side table does not take
+    /// is not here at all: the loop's test region runs it.
     #[inline(always)]
     #[expect(
         clippy::too_many_arguments,

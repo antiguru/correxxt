@@ -2295,7 +2295,7 @@ impl Interp {
                     Ok(RegionEnd::At(next))
                 };
                 let ran = if debugging || self.activity.debug_stop_owed.is_some() {
-                    self.debug_pause_in_region(ran, code, index, clause, source, clause_pc)
+                    self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
                 } else {
                     ran
                 };
@@ -3186,19 +3186,52 @@ impl Interp {
 
     /// The debug pause a clause region owes on its cold exit, ahead of the
     /// clause boundary as the pause comes ahead of the trap check. `=` answers
-    /// the region's own first op, and a failure the pause raises is the
-    /// clause's.
+    /// the region's own first op, or a loop test's `DO` clause, and a failure
+    /// the pause raises is the clause's.
     #[cold]
     #[inline(never)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's outcome, its clause and where it starts, and the chunk it is in"
+    )]
     fn debug_pause_in_region(
         &mut self,
         ran: Result<RegionEnd, Failure>,
         code: &Code<'_>,
+        chunk: &Chunk,
         index: usize,
         clause: &Instruction,
         source: Option<&ProgramSource>,
         clause_pc: u32,
     ) -> Result<RegionEnd, Failure> {
+        // **A loop's header test in its test region** pauses as the
+        // `DO`/`LOOP` clause on its first test, and not at all on a re-test:
+        // the `END` takes no pause, and an `ITERATE` took its own once the
+        // test had run (`Interp::escape_pause`). The `DO`'s own region,
+        // which hands its first test on, leaves the pause to the test's.
+        let mut again = clause_pc;
+        if matches!(
+            clause.kind,
+            InstructionKind::Do(_) | InstructionKind::Loop(_)
+        ) {
+            let test_at = |pc: u32| {
+                matches!(
+                    chunk.ops_in(pc, pc + 1).and_then(<[Op]>::first),
+                    Some(Op::LoopTest { index: at, .. }) if usize::cast_from(*at) == index
+                )
+            };
+            if test_at(clause_pc) {
+                if !self.activity.tested_by_do {
+                    return ran;
+                }
+                // `=` runs the whole `DO` clause again, as at its own pause.
+                again = op_at(chunk, index)?;
+            } else if let Ok(RegionEnd::At(next)) = &ran
+                && test_at(*next)
+            {
+                return ran;
+            }
+        }
         // A call of the `TRACE` function that turned interactive tracing on
         // in this clause owes the stop at once, but not to an assignment,
         // which the first stop follows (`r[env.debugging.start]`).
@@ -3215,7 +3248,7 @@ impl Interp {
             Ok(RegionEnd::Answered(_)) | Err(_) => return ran,
         };
         match self.debug_pause_after_clause(code, index, clause, source, flow) {
-            Ok(Pause::Again) => Ok(RegionEnd::At(clause_pc)),
+            Ok(Pause::Again) => Ok(RegionEnd::At(again)),
             Ok(Pause::Transfer(flow)) => Ok(RegionEnd::Flowed(flow)),
             // A `DO`/`LOOP` header owes no boundary of its own, but its traps
             // are checked after the header's pause as after any clause, so a
@@ -3589,8 +3622,8 @@ impl Interp {
 
     /// [`Interp::flat_loop_step_top`] for a flow that escaped to a flat
     /// loop's frame, with the pause a `LEAVE` or an `ITERATE` owes once the
-    /// loop has taken it. `=` runs the
-    /// instruction again.
+    /// loop has taken it ([`Interp::escape_pause`]): here, or after the
+    /// loop's test region where the step goes on to it.
     #[inline(never)]
     fn flat_loop_step_escaped(
         &mut self,
@@ -3622,6 +3655,40 @@ impl Interp {
         let Some(index) = iterated else {
             return Ok(step);
         };
+        let pause = crate::run::EscapePause {
+            index,
+            is_leave,
+            boundary_done,
+            paused_clause,
+            indents,
+        };
+        // An `ITERATE` whose re-test is the loop's test region pauses once
+        // that region has run it, as one whose loop ran the test here does.
+        if let Some(flat) = self.activity.flat_top.as_deref_mut()
+            && flat.tests_in_region(&step)
+        {
+            flat.escape_pause = Some(Box::new(pause));
+            return Ok(step);
+        }
+        self.escape_pause(chunk, pause, step)
+    }
+
+    /// The pause a `LEAVE` or an `ITERATE` (`pause`) owes once its loop has
+    /// taken it and stepped to `step`, and the boundary that delivers what
+    /// the pause queued. `=` runs the instruction again.
+    pub(crate) fn escape_pause(
+        &mut self,
+        chunk: &Chunk,
+        pause: crate::run::EscapePause,
+        step: crate::run::FlatStep,
+    ) -> Result<crate::run::FlatStep, Failure> {
+        let crate::run::EscapePause {
+            index,
+            is_leave,
+            boundary_done,
+            paused_clause,
+            indents,
+        } = pause;
         if !matches!(
             step,
             crate::run::FlatStep::Body(_) | crate::run::FlatStep::Done(Flow::Goto(_))
@@ -4849,7 +4916,7 @@ impl Interp {
             return Err(Loud::chunk_map_too_short().into());
         };
         let ran = if debugging || self.activity.debug_stop_owed.is_some() {
-            self.debug_pause_in_region(ran, code, index, clause, source, clause_pc)
+            self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
         } else {
             ran
         };

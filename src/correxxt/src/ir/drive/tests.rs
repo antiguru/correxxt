@@ -1019,9 +1019,8 @@ fn loop_conditions_run_from_their_compiled_ops() {
 }
 
 /// A loop's `WHILE` or `UNTIL` that the side table does not take runs from
-/// the loop's test region: under `TRACE I`, as a comma list, and where its
-/// clause can change the `TRACE` setting. Under interactive debug it runs
-/// from its value region.
+/// the loop's test region: under `TRACE I`, as a comma list, where its
+/// clause can change the `TRACE` setting, and under interactive debug.
 #[test]
 fn loop_conditions_the_side_table_leaves_run_from_their_test_region() {
     let runs = |program: &str, expected_stdout: &str| {
@@ -1087,8 +1086,59 @@ fn loop_conditions_the_side_table_leaves_run_from_their_test_region() {
              k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
+}
+
+/// Under interactive debug a loop condition run from the loop's test region
+/// pauses where the `DO` clause did: once after the `DO`'s own first test,
+/// before the traps that test raised, not after an `END`'s test, and after
+/// the test an `ITERATE` ran. An `=` at the `DO`'s pause runs the whole `DO`
+/// clause again, its control variable's start included. Each pause runs the
+/// line `say "@" k`, then goes on.
+#[test]
+fn a_loop_test_region_pauses_where_its_do_clause_did() {
+    let runs = |program: &str, first: &str| {
+        let mut input = first.as_bytes().to_vec();
+        for _ in 0..40 {
+            input.extend_from_slice(b"say \"@\" k\n\n");
+        }
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none()
+                .with_input(crate::ProgramInput::Bytes(input))
+                .with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        String::from_utf8_lossy(&outcome.stdout).into_owned()
+    };
+    let iterates = "k = 0\ntrace ?r\ndo while k < 3\n  k = k + 1\n  if k = 2 then iterate\n  \
+                    say 'body' k\nend\ntrace o\nsay 'k' k\n";
+    assert_eq!(
+        runs(iterates, ""),
+        "@ 0\n@ 1\n@ 1\nbody 1\n@ 1\n@ 2\n@ 2\n@ 2\n@ 3\n@ 3\nbody 3\n@ 3\n@ 3\nk 3\n@ 3\n"
+    );
+    // The condition reads a stream that is not there, so each of its tests
+    // raises `NOTREADY`, delivered after that test's pause.
+    let traps = "call on notready\nk = 0\ntrace ?r\n\
+                 do while linein('/nonexistent/x') == '' & k < 3\n  k = k + 1\n  \
+                 if k = 2 then iterate\n  say 'body' k\nend\ntrace o\nsay 'k' k\nexit\n\
+                 notready: say 'trap' k\nreturn\n";
+    let once = "@ 0\n@ 0\ntrap 0\n@ 0\n@ 1\n@ 1\nbody 1\n@ 1\n@ 1\ntrap 1\n@ 1\n@ 2\n@ 2\n\
+                @ 2\ntrap 2\n@ 2\n@ 2\n@ 3\n@ 3\nbody 3\n@ 3\n@ 3\ntrap 3\n@ 3\n@ 3\nk 3\n@ 3\n";
+    assert_eq!(runs(traps, ""), once);
+    // The `=` puts `i` back to 1 after the line before it set it to 5.
+    assert_eq!(
+        runs(
+            "k = 0\ntrace ?r\ndo i = 1 to 2 while k < 3\n  k = k + 1\n  say 'body' i k\nend\n\
+             trace o\nsay 'k' k\n",
+            "i = 5\n=\n"
+        ),
+        "@ 0\n@ 1\nbody 1 1\n@ 1\n@ 2\nbody 2 2\n@ 2\n@ 2\nk 2\n@ 2\n"
+    );
+    assert_eq!(runs(traps, "=\n"), format!("@ 0\n@ 0\ntrap 0\n{}", once));
 }
 
 /// A `GUARD ... WHEN` runs its condition from its clause's own ops in every

@@ -1304,6 +1304,7 @@ impl Driven<'_, '_> {
             self.interp.debug_pause_in_region(
                 ran,
                 self.code,
+                self.chunk,
                 open.index,
                 clause,
                 self.source,

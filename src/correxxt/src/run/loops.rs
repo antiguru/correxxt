@@ -96,6 +96,21 @@ pub(crate) struct FlatLoop {
     test: PassTest,
     counter: Option<LoopCounter>,
     state: LoopState,
+    /// The interactive-debug pause an `ITERATE` owes once its re-test has
+    /// run, where that test is the loop's test region: taken by the region's
+    /// [`crate::ir::Op::LoopTested`] ([`Interp::loop_tested`]).
+    pub(crate) escape_pause: Option<Box<EscapePause>>,
+}
+
+/// What an `ITERATE`'s pause needs once the loop has taken the `ITERATE`
+/// ([`Interp::escape_pause`]): the clause it pauses on, the state that clause
+/// left, and the loop's indents for an `=` to echo it again at.
+pub(crate) struct EscapePause {
+    pub(crate) index: usize,
+    pub(crate) is_leave: bool,
+    pub(crate) boundary_done: bool,
+    pub(crate) paused_clause: crate::clause::SavedClauseState,
+    pub(crate) indents: Option<(usize, usize)>,
 }
 
 /// A flat loop's per-pass tests: `UNTIL` after the body, whether the header
@@ -194,7 +209,14 @@ impl FlatLoop {
             test: PassTest::Plain,
             counter: None,
             state: LoopState::Forever,
+            escape_pause: None,
         }
+    }
+
+    /// Whether the pass boundary's `step` went on to this loop's test
+    /// region, whose `LoopTested` then owes an `ITERATE`'s pause.
+    pub(crate) fn tests_in_region(&self, step: &FlatStep) -> bool {
+        matches!(step, FlatStep::Body(at) if *at == self.op_test && self.op_test != NO_TEST)
     }
 
     /// Which clause a header or `UNTIL` test on this pass belongs to.
@@ -1359,7 +1381,7 @@ impl Interp {
         } else {
             PassTest::of(body).with_stream()
         };
-        let streamed = test.streamed() && !test.until() && self.streams_loop_tests();
+        let streamed = test.streamed() && !test.until();
         let do_indent = self.activity.clause_state.current_value_indent;
         let end_line = self
             .clause_line_at(code, end_index, &code.body.instructions[end_index], source)
@@ -1398,6 +1420,7 @@ impl Interp {
             test,
             counter: LoopCounter::of(code, body),
             state,
+            escape_pause: None,
         };
         if streamed {
             // The test region counts the header clause as it opens it.
@@ -1725,7 +1748,7 @@ impl Interp {
             // The clock is stale after the pass boundary. Only an `UNTIL` or a `WHILE` re-evaluates an
             // expression here, so a plain loop's pass skips the store.
             self.activation_mut().clock_stale = true;
-            if flat.test.streamed() && self.streams_loop_tests() {
+            if flat.test.streamed() {
                 return self.hand_test_to_region(flat, counted);
             }
             let counted = counted(self)?;
@@ -1827,15 +1850,6 @@ impl Interp {
                 Err(failure)
             }
         }
-    }
-
-    /// Whether a pass boundary hands its header test to the loop's test
-    /// region rather than evaluating the condition itself. Not under
-    /// interactive debug, whose pause after an `ITERATE`'s re-test follows
-    /// the whole test (`flat_loop_step_escaped`).
-    #[inline(never)]
-    pub(crate) fn streams_loop_tests(&self) -> bool {
-        !self.chunk_trace().debugging()
     }
 
     /// The opening of the innermost flat loop's header test, from its test
@@ -1950,8 +1964,14 @@ impl Interp {
         let Some(mut top) = self.activity.flat_top.take() else {
             return Err(Loud::op_not_driven("a loop test with no loop open").into());
         };
+        let owed = top.escape_pause.take();
+        self.activity.tested_by_do = matches!(top.header_clause, HeaderClause::Do);
         let stepped = self.loop_tested_in(code, source, chunk, registers, &mut top, value, list);
-        self.return_flat_top(top, stepped)
+        let step = self.return_flat_top(top, stepped)?;
+        match owed {
+            None => Ok(step),
+            Some(pause) => self.escape_pause(chunk, *pause, step),
+        }
     }
 
     #[expect(
@@ -2025,7 +2045,14 @@ impl Interp {
                 Err(failure)
             }
         };
-        let header = match self.clause_boundary(ran) {
+        // Under interactive debug the `DO`'s own first test leaves the
+        // boundary to follow the clause's pause, at the region's end.
+        let header = if self.header_defers_boundary(blame) {
+            Ok(ClauseOutcome::Ran(ran))
+        } else {
+            self.clause_boundary(ran)
+        };
+        let header = match header {
             Ok(header) => header,
             Err(failure) => {
                 self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
@@ -2226,15 +2253,10 @@ impl Interp {
         let counter = &mut flat.counter;
         // **A `WHILE` in a test region is left to the region**, which counts
         // the header clause as it opens it, and the boundary continues there.
-        // Asked afresh each pass, because a `TRACE` in the body can turn the
-        // region off.
         if flat.test.streamed() && !flat.test.until() {
-            if self.streams_loop_tests() {
-                self.uncount_clause(counted);
-                flat.op_next = flat.op_test;
-                return Ok(None);
-            }
-            flat.op_next = flat.op_body;
+            self.uncount_clause(counted);
+            flat.op_next = flat.op_test;
+            return Ok(None);
         }
         // A pass boundary's `WHILE` reads a fresh clock (`flat_loop_step`'s
         // `UNTIL` store). The first test belongs to the `DO` clause and
