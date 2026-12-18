@@ -374,8 +374,15 @@ impl Interp {
     /// and so is a pinned one that only an activity suspended beneath it could end
     /// (`r[conc.locks.deviation.14]`). A wait for a queue in the service parks until the
     /// service's reply arrives; it is never refused, as another process may add the line
-    /// (`r[conc.activities.waiting]`). Without a connection to the service the wait polls for
-    /// one.
+    /// (`r[conc.activities.waiting]`).
+    ///
+    /// The closing sleep, which no stall watch sees (Deviation 14), is reached by no wait. A wait
+    /// for a queue outside this process begins only after the process's connection to the
+    /// service answered its pull, or took the session queue in, and that connection, once made,
+    /// is the process's for life ([`crate::rxapi_client::client`]), so its pull in the service
+    /// ([`Interp::service_wait`]) is always made. Without a connection the pull before the wait
+    /// fails and `lineIn` answers `.nil`; a service that ends during the wait fails the pull,
+    /// which ends the wait the same way.
     pub(crate) fn queue_wait_reason(&self) -> crate::scheduler::ParkReason {
         if let Some(wait) = self.activity.queue_wait.as_ref() {
             if wait.remote.is_some() {
