@@ -3,6 +3,7 @@ element: RXQUEUE
 kind: builtin
 syntax: "RXQUEUE(option [, queuename])"
 rexxref: "Functions > Built-in Functions > RXQUEUE"
+deviations: [241]
 ---
 
 # RXQUEUE
@@ -276,7 +277,8 @@ r[bif.rxqueue.delete]
 `Delete` removes a queue and its lines, and answers a number. The answer is `0`
 when the queue was deleted, `9` when no queue has the name and `5` for the
 queue `SESSION`, which stays. The answers for a queue in use by a program
-that waits on it, and for a failure of the service, are not specified. A
+that waits on it, and for a failure of the service other than [its
+absence](r:bif.rxqueue.no-service), are not specified. A
 queue that is the current queue can be deleted: it stays the current queue
 by name, and a program that puts a line in it then fails, as [the rule on
 `Set`](r:bif.rxqueue.set) says.
@@ -324,4 +326,107 @@ call rxqueue 'Delete', q
 SESSION SPEC_RXQUEUE_SET SPEC_RXQUEUE_SET_NONE
 first second 0
 48.1 0
+```
+
+## With no service
+
+r[bif.rxqueue.no-service]
+When the service cannot be reached, because none runs and none can be
+started, or because its directory is refused ([Deviation 86](../deviations.md)),
+the functions that need it do nothing and say so: `Create` answers the null
+string, with or without a `queuename`, `Exist` answers `0`, and `Open` and
+`Delete` answer `1004`, the code for no service. The functions that do not
+need it answer as they do with a service: `Exist` answers `1` and `Delete`
+answers `5` for the queue `SESSION`, and `Get` and `Set` name and change the
+current queue. In the example a program is run with a service directory that
+the group can write to, which is refused, so that the program has no service;
+its standard error has the line that reports the refusal. The example runs on
+correxxt alone, since ooRexx accepts such a directory and starts a service in
+it.
+
+```rexx
+call SysMkDir 'c4zqrxqns'
+call SysChmod 'c4zqrxqns', 'rwxrwxr-x'
+call lineout 'c4zqrxqns.rex', "say '[' || rxqueue('Create') || ']' '[' || rxqueue('Create', 'c4zqrxqns') || ']'"
+call lineout 'c4zqrxqns.rex', "say rxqueue('Exist', 'c4zqrxqns') rxqueue('Exist', 'SESSION')"
+call lineout 'c4zqrxqns.rex', "say rxqueue('Open', 'c4zqrxqns') rxqueue('Delete', 'c4zqrxqns') rxqueue('Delete', 'SESSION')"
+call lineout 'c4zqrxqns.rex', "say rxqueue('Set', 'c4zqrxqns') rxqueue('Get') rxqueue('Set', 'SESSION')"
+call lineout 'c4zqrxqns.rex'
+old = value('REXX_API_DIR', directory() || '/c4zqrxqns', 'ENVIRONMENT')
+address system 'rexx c4zqrxqns.rex' with output stem out. error stem err.
+call value 'REXX_API_DIR', old, 'ENVIRONMENT'
+do i = 1 to out.0
+  say out.i
+end
+say err.0 (pos('is not private to this user', err.1) > 0)
+call SysFileDelete 'c4zqrxqns.rex'
+call SysRmDir 'c4zqrxqns'
+::requires 'rxunixsys' library
+```
+
+```output no-oracle
+[] []
+0 1
+1004 1004 5
+SESSION C4ZQRXQNS C4ZQRXQNS
+1 1
+```
+
+## Deviations
+
+r[bif.rxqueue.session.deviation.241]
+The queue `SESSION` works without a service ([Deviation
+241](../deviations.md)): when the service cannot be reached, the queue is kept
+in the program's process. [QUEUE](r:instr.queue.fifo) and
+[PUSH](r:instr.push.lifo), and the `queue`, `push`, `lineOut` and `say`
+methods of a `.RexxQueue` on it, keep their lines, [QUEUED](queued.md) and
+the `queued` method count them, and [PULL](r:instr.pull.source), [PARSE
+PULL](r:instr.parse.pull) and the `pull` method take them out. No other
+program can reach the queue: a command runs while the queue is empty, and
+raises `SYNTAX 48.1` while it holds lines. A program that inherits the handle
+of a session queue in the environment variable `RXQUEUESESSION`, as one that a
+command of a program with a service does, uses that queue, which is in the
+service: with no service, a line put into it raises `SYNTAX 48.1`. The
+`lineIn` method on the empty queue is a wait that nothing can end, and is
+refused, exit code 120, as [Deviation 20](../deviations.md) says. ooRexx keeps the queue in its service
+alone: with no service, QUEUE, PUSH and those methods raise `SYNTAX 48.1`,
+QUEUED answers `0`, and `lineIn` answers `.nil`. In the example a program is
+run with a service directory that the group can write to, which is refused,
+and without the handle of the session queue of the program that starts it.
+
+```rexx
+call SysMkDir 'c4zqrxqsq'
+call SysChmod 'c4zqrxqsq', 'rwxrwxr-x'
+call lineout 'c4zqrxqsq.rex', "signal on syntax name e"
+call lineout 'c4zqrxqsq.rex', "queue 'a'; push 'b'; q = .rexxqueue~new"
+call lineout 'c4zqrxqsq.rex', "say queued() q~queue('c') q~lineOut('d') q~queued"
+call lineout 'c4zqrxqsq.rex', "parse pull x; pull y"
+call lineout 'c4zqrxqsq.rex', "say x y q~pull queued()"
+call lineout 'c4zqrxqsq.rex', "address system 'true'"
+call lineout 'c4zqrxqsq.rex', "say 'not reached'"
+call lineout 'c4zqrxqsq.rex', "e: say condition('o')~code queued() q~pull queued()"
+call lineout 'c4zqrxqsq.rex', "address system 'true'"
+call lineout 'c4zqrxqsq.rex', "say 'command' rc"
+call lineout 'c4zqrxqsq.rex', "say q~lineIn"
+call lineout 'c4zqrxqsq.rex'
+old = value('REXX_API_DIR', directory() || '/c4zqrxqsq', 'ENVIRONMENT')
+address system 'env -u RXQUEUESESSION rexx c4zqrxqsq.rex' with output stem out. error stem err.
+say 'rc' rc
+call value 'REXX_API_DIR', old, 'ENVIRONMENT'
+do i = 1 to out.0
+  say out.i
+end
+say err.0 (pos('is not private to this user', err.1) > 0)
+call SysFileDelete 'c4zqrxqsq.rex'
+call SysRmDir 'c4zqrxqsq'
+::requires 'rxunixsys' library
+```
+
+```output
+rc 120
+2 0 0 4
+b A c 1
+48.1 1 d 0
+command 0
+2 1
 ```
