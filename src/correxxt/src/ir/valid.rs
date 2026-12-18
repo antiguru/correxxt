@@ -25,7 +25,6 @@ impl ValidOps {
                 | Op::TracePrefix { src, .. }
                 | Op::Store { src, .. }
                 | Op::Answer { src }
-                | Op::ListTest { src, .. }
                 | Op::ListDecide { src, .. }
                 | Op::GuardTest { src, .. } => inside(src),
                 Op::PushArg { src }

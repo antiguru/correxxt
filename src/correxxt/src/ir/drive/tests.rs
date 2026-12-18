@@ -957,7 +957,8 @@ fn a_raise_runs_its_expressions_from_its_compiled_ops() {
 
 /// A loop's `WHILE` and `UNTIL` run from the chunk's compiled condition ops on
 /// every test, the `DO`'s own first one included; a condition holding a call
-/// does not compile there, and `TRACE I` runs its value region instead.
+/// does not compile there, and under `TRACE I` the loop's test region runs
+/// it instead.
 #[test]
 fn loop_conditions_run_from_their_compiled_ops() {
     let runs = |program: &[u8], expected_stdout: &str| {

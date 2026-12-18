@@ -80,7 +80,6 @@ impl Root {
             | Op::TraceClause { .. }
             | Op::CaseTest { .. }
             | Op::Answer { .. }
-            | Op::ListTest { .. }
             | Op::ListDecide { .. }
             | Op::GuardTest { .. }
             | Op::TraceLiteral { .. }

@@ -245,9 +245,6 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::Answer { src } => {
                 out.push_str(&format!("{index}: Answer src={src}\n"));
             }
-            Op::ListTest { src, last } => {
-                out.push_str(&format!("{index}: ListTest src={src} last={last}\n"));
-            }
             Op::ListDecide { src, last, skip } => {
                 out.push_str(&format!(
                     "{index}: ListDecide src={src} last={last} skip={skip}\n"

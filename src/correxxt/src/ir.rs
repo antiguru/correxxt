@@ -209,16 +209,9 @@ pub(crate) enum Op {
     /// `src` to the step function that ran the region
     /// ([`Chunk::value_region`]). Only a value region holds one.
     Answer { src: u16 },
-    /// Judges one item of a comma list in register `src`, in a value region:
-    /// emits its `>>>` line and raises 34.6 for a value that is not `0` or
-    /// `1`. A false item ends the region answering `0`; a true `last` item
-    /// ends it answering `1`; either answer is left in `src`. A true item
-    /// that is not last falls through to the next item's ops. Only a value
-    /// region holds one.
-    ListTest { src: u16, last: bool },
     /// Judges one item of a comma list in register `src`, in a clause's own
     /// ops: emits its `>>>` line and raises 34.6 for a value that is not `0`
-    /// or `1`, as [`Op::ListTest`] does. A false item leaves `0` in `src` and
+    /// or `1`. A false item leaves `0` in `src` and
     /// skips the `skip` ops after it, to the op that reads the list's value; a
     /// true `last` item leaves `1` there. A true item that is not last falls
     /// through to the next item's ops.
@@ -935,7 +928,7 @@ pub(crate) struct ConditionOps {
 
 /// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
 /// at `root` compiled to the ops of `[start, end)`, past the body's last op,
-/// whose last op is an [`Op::Answer`] or a last [`Op::ListTest`].
+/// whose last op is an [`Op::Answer`].
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ValueRegion {
     pub(crate) root: ExprId,

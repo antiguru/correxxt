@@ -1792,9 +1792,9 @@ impl Interp {
         flat: &FlatLoop,
         counted: DeadlineCounted,
     ) -> Result<Option<Flow>, Failure> {
-        let Some(cond) = loop_conditional_of(code, flat.do_index) else {
+        if loop_conditional_of(code, flat.do_index).is_none() {
             return Err(Loud::instruction(&code.body.instructions[flat.do_index].kind).into());
-        };
+        }
         let until_line = flat.header_line();
         if matches!(flat.header_clause, HeaderClause::End) {
             self.enter_clause_index(flat.end_index);
@@ -1818,8 +1818,6 @@ impl Interp {
                     chunk,
                     registers,
                     flat.do_index,
-                    cond.condition,
-                    source,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
                     raised_until_not_logical,
                 )
@@ -2236,7 +2234,7 @@ impl Interp {
         flat: &mut FlatLoop,
         counted: DeadlineCounted,
     ) -> Result<Option<Flow>, Failure> {
-        let cond = loop_conditional_of(code, flat.do_index).filter(|cond| !cond.until);
+        let tests_while = loop_conditional_of(code, flat.do_index).is_some_and(|cond| !cond.until);
         let header_line = flat.header_line();
         let do_indent = flat.do_indent;
         let loop_indent = flat.loop_indent;
@@ -2281,7 +2279,7 @@ impl Interp {
                 it.settle_block_indent(false, do_indent);
                 return Ok(false);
             }
-            if let Some(cond) = cond {
+            if tests_while {
                 // Overrides what stepping the `DO`/`LOOP` instruction set:
                 // `WHILE`'s condition is evaluated here, inside that same step,
                 // never through a `Op::Clause`'s region of its own.
@@ -2294,8 +2292,6 @@ impl Interp {
                         chunk,
                         registers,
                         do_index,
-                        cond.condition,
-                        source,
                         ConditionTrace::Keyword(loop_indent, "WHILE"),
                         raised_while_not_logical,
                     )

@@ -782,29 +782,6 @@ fn compile_attempt(
                             dst,
                         });
                     }
-                    // **Every condition has a value region too**, which the
-                    // pass boundary runs wherever neither of the above takes
-                    // the test: while `TRACE` shows intermediates, under
-                    // interactive debug, for a comma list, and for a loop
-                    // whose clause can change the setting. Its echo ops follow
-                    // this clause's setting as the stream's do; its registers
-                    // lie above the header's and the test's, and nothing holds
-                    // them past the test.
-                    if let Some(conditional) = &body_node.conditional {
-                        compile_value_region(
-                            &mut value_ops,
-                            &mut value_regions,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            conditional.condition,
-                        )?;
-                    }
                     // A repeating loop's `END` carries the op that ends
                     // a pass. `Simple` has no pass to end, and its `END` stays the
                     // delegating `Op::Exec` region, a no-op clause.
@@ -2606,9 +2583,8 @@ pub(crate) fn compile_value(
 }
 
 /// The value region of the slot rooted at `root` ([`Chunk::value_region`]):
-/// its ops into `value_ops`, ending in [`Op::Answer`], or for a comma list
-/// each item's ops followed by its [`Op::ListTest`], whose last ends the
-/// region. Its registers are allocated from the top in force, above every
+/// its ops into `value_ops`, ending in [`Op::Answer`]. No value region is
+/// built for a condition, so a comma list is refused. Its registers are allocated from the top in force, above every
 /// register the clause holds while the region runs, and released after it.
 /// Its echo ops follow the clause's `echoes_values`, as the stream's do.
 #[expect(
@@ -2631,49 +2607,20 @@ fn compile_value_region<'a>(
     let mark = registers.mark();
     let dst = registers.alloc()?;
     let start = op_index(value_ops)?;
-    let items: Option<Vec<ExprId>> = match exprs.get(root).kind() {
-        ExprView::Logical(items) => Some(items.iter().flatten().map(|item| item.id()).collect()),
-        _ => None,
-    };
-    match items {
-        Some(items) => {
-            for (item_at, &item) in items.iter().enumerate() {
-                compile_slot(
-                    value_ops,
-                    echoes_values,
-                    consts,
-                    registers,
-                    hints,
-                    calls,
-                    stack,
-                    plan,
-                    exprs,
-                    item,
-                    dst,
-                )?;
-                value_ops.push(Op::ListTest {
-                    src: dst,
-                    last: item_at + 1 == items.len(),
-                });
-            }
-        }
-        None => {
-            compile_slot(
-                value_ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                stack,
-                plan,
-                exprs,
-                root,
-                dst,
-            )?;
-            value_ops.push(Op::Answer { src: dst });
-        }
-    }
+    compile_slot(
+        value_ops,
+        echoes_values,
+        consts,
+        registers,
+        hints,
+        calls,
+        stack,
+        plan,
+        exprs,
+        root,
+        dst,
+    )?;
+    value_ops.push(Op::Answer { src: dst });
     registers.release(mark);
     value_regions.push(ValueRegion {
         root,

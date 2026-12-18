@@ -1454,13 +1454,9 @@ end
 5: LoopTested index=0 src=0 list=false
 6: CallingClause index=1 end=10
 7: Load read=Simple at=0 dst=1
-8: Send site=2 recv=1 argc=0 dst=1 form=Value
+8: Send site=1 recv=1 argc=0 dst=1 form=Value
 9: Say index=1 src=1
 10: LoopNext index=0
-value node=1:
-11: Load read=Simple at=0 dst=1
-12: Send site=1 recv=1 argc=0 dst=1 form=Value
-13: Answer src=1
 registers: 2
 consts:
 
@@ -1485,13 +1481,6 @@ end
 12: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
 13: Store index=1 at=0 src=1
 14: LoopNext index=0
-value node=3:
-15: Load read=Simple at=0 dst=1
-16: PushArg src=1
-17: CallArgs node=1 site=1 argc=1 dst=1
-18: LoadConstant dst=2
-19: Binary op=> lhs=1 rhs=2 dst=1
-20: Answer src=1
 registers: 3
 consts:
 
@@ -1509,11 +1498,6 @@ end
 5: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
 6: Store index=1 at=0 src=1
 7: LoopNext index=0
-value node=2:
-8: Load read=Simple at=0 dst=1
-9: LoadConstant dst=2
-10: Binary op=< lhs=1 rhs=2 dst=1
-11: Answer src=1
 registers: 3
 consts:
 
@@ -1534,12 +1518,7 @@ end
 8: Clause index=1 end=10
 9: TraceClause index=1
 10: LoopNext index=0
-value node=1:
-11: Load read=Simple at=0 dst=1
-12: TraceRead read=Simple src=1
-13: Send site=1 recv=1 argc=0 dst=1 form=Value
-14: Answer src=1
-registers: 2
+registers: 1
 consts:
 
 # A `WHILE` comma list is a test region: each item followed by its
@@ -1562,14 +1541,7 @@ end
 9: LoopTested index=0 src=0 list=true
 10: Clause index=1 end=11
 11: LoopNext index=0
-value node=3:
-12: LoadConstant dst=1
-13: PushArg src=1
-14: CallArgs node=1 site=1 argc=1 dst=1
-15: ListTest src=1 last=false
-16: LoadConstant dst=1
-17: ListTest src=1 last=true
-registers: 2
+registers: 1
 consts:
 
 # A `SELECT CASE` expression is native ops, filed by `SelectCase` behind them.

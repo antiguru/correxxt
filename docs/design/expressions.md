@@ -393,9 +393,15 @@ with its echo ops among them. What an expression runs as depends on where it is 
   its setter before a run goes on. A `USE ARG` message-term target compiles the same way after
   its `UseArg` `Hold`.
 * **A comma list** compiles each item followed by its test: `ConditionJump` where the list
-  branches, `ListDecide` where it is a value the clause goes on to read, and `ListTest` in a value
-  region. The test raises 34.6 for an item that is not `0` or `1`, and the list stops at its first
-  false item.
+  branches, and `ListDecide` where it is a value the clause goes on to read. The test raises 34.6
+  for an item that is not `0` or `1`, and the list stops at its first false item.
+* **A `WHILE` or `UNTIL` condition** that only reads values, is not a comma list and is in a
+  clause that echoes no values runs from the chunk's side table (`Chunk::conditions`), which the
+  loop's header runs on each test without leaving the step. Every other one compiles into the
+  loop's test region, between the header's region and the body: `LoopTest` opens the header
+  clause, the condition's ops follow (a comma list's items each followed by its `ListDecide`),
+  and `LoopTested` decides the pass. The pass boundary jumps to the region. Under interactive
+  debug the region pauses as the `DO` clause does.
 * **A `GUARD ... WHEN` condition** compiles into the `GUARD`'s own clause, behind its `Op::Exec`,
   which answers `ExecOutcome::Proceed` where a test is due, and the region ends in
   `Op::GuardTest`. Where the condition is false, the test releases the lock and takes the clause
@@ -403,12 +409,12 @@ with its echo ops among them. What an expression runs as depends on where it is 
   changed while the condition ran. The run of the `GUARD` the `Op::Exec` opened waits on the
   activity's `guard_tests` until its test takes it; a failure in the condition ends it in
   `Interp::blame_failed_test`.
-* **An expression a step function evaluates in the middle of its work** runs from a value region:
-  the slot's ops and `Op::Answer`, compiled with the body after its last op, where no fall-through
-  reaches, found by the slot's root and run by `Interp::run_value` on the step function's Rust
-  stack, pinned. These are a `WHILE` or `UNTIL` condition that neither the side table nor the
-  loop's test region takes. A lookup that finds no region is a compiler defect, which
-  `Loud::value_region_missing` reports.
+* **No step function evaluates an expression in the middle of its work** any more: every
+  expression of a clause runs in the clause's own stream or, for a `WHILE` or `UNTIL` condition
+  the side table does not take, in the loop's test region. A value region (the slot's ops and
+  `Op::Answer`, run by `Interp::run_value`) is now only the whole stream of a value chunk
+  (below). A lookup that finds no region is a compiler defect, which `Loud::value_region_missing`
+  reports.
 * **An `ADDRESS env command WITH ...`** issues its command across ops of its clause, so the
   expressions of its own redirections run in the clause's stream like any other: its
   expression's ops, then `CommandOpen` (the string request, the `>>>` line and the
@@ -440,9 +446,8 @@ it reads a node only through an id an op or an instruction carries (an assignmen
 which is a leaf), never by walking a subtree. Each op has an arm of its own in its step match: a
 native step, a `Step::Op` the driver runs from inside the compiled loop (`CallTarget`,
 `CallDynamic`, `CaseTest`, and `UseArg` for a target with no default; a loop holding a target with a
-default stays with the driver), or a refusal with the reason (`Answer` and `ListTest`, which only a
-value region holds, past the body's last op; `GuardTest` and `ListDecide`, which move inside their
-clause). The match's catch-all arm refuses the whole loop
+default stays with the driver), or a refusal with the reason (`Answer`, which only a value region
+holds, past the body's last op; `GuardTest` and `ListDecide`, which move inside their clause). The match's catch-all arm refuses the whole loop
 without saying so, so an op left to it costs speed silently; the pull request that adds an op
 names it there. The `jit` CI job builds the feature, so a type change the host misses fails there.
 

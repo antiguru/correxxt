@@ -383,9 +383,8 @@ fn a_guard_when_call_past_the_argument_count_raises_5() {
 }
 
 /// A `WHILE` or `UNTIL` condition holding a call wide by omitted positions
-/// raises 5 at the `DO`'s clause, before the first pass, wherever its tests
-/// would run from: the loop's test region, or its value region (`TRACE R`, a
-/// comma list, a clause that can change the `TRACE` setting).
+/// raises 5 at the `DO`'s clause, before the first pass, under any setting and
+/// as a comma list, in a clause that can change the `TRACE` setting too.
 #[test]
 fn a_loop_condition_call_past_the_argument_count_raises_5() {
     let args = omitted_then_one(past_argc());

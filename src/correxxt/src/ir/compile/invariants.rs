@@ -334,7 +334,6 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::UseArg(..)
                 | Op::ParseStore { .. }
                 | Op::Answer { .. }
-                | Op::ListTest { .. }
                 | Op::ListDecide { .. }
                 | Op::JumpUnless { .. } => None,
             };
@@ -374,10 +373,9 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
 /// **A value region is entered only by `Interp::run_value`.** The regions
 /// tile the ops past the body's end (`body_end`, where the driver's range
 /// over the body stops), so no fall-through reaches one; no op of the body
-/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`] and
-/// [`Op::ListTest`] stand only in a region, a region ending in an `Answer`
-/// or a last `ListTest` and holding nothing but an expression slot's ops
-/// otherwise. Every node a region's op names lies in the slot rooted at the
+/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`]
+/// stands only in a region, a region ending in an `Answer` and holding
+/// nothing but an expression slot's ops otherwise. Every node a region's op names lies in the slot rooted at the
 /// region's root.
 pub(super) fn assert_value_regions_stand_apart(
     exprs: &Exprs,
@@ -394,7 +392,7 @@ pub(super) fn assert_value_regions_stand_apart(
             Op::Clause { end, .. } | Op::CallingClause { end, .. } | Op::LoopTest { end, .. } => {
                 end
             }
-            Op::Answer { .. } | Op::ListTest { .. } => {
+            Op::Answer { .. } => {
                 panic!("the op at {at} ends a value region inside the body")
             }
             _ => continue,
@@ -427,8 +425,7 @@ pub(super) fn assert_value_regions_stand_apart(
         for (offset, op) in region.iter().enumerate() {
             let last = offset + 1 == region.len();
             let fits = match *op {
-                Op::Answer { .. } | Op::ListTest { last: true, .. } => last,
-                Op::ListTest { last: false, .. } => !last,
+                Op::Answer { .. } => last,
                 Op::CallArgs { node, .. }
                 | Op::TraceFunction { node, .. }
                 | Op::Reference { node, .. }
