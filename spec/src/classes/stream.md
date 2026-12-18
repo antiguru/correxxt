@@ -93,8 +93,8 @@ one, so an object with a `makeString` method is read as its answer. An
 argument whose `request` answers `.nil` or another object that is not a
 string, as that of `Object` does for an object with no `makeString` method,
 `.nil` itself among them, raises `SYNTAX 93.938` where that rule raises
-`SYNTAX 88.909`, and no message is sent to the answer; a `string` method alone
-does not do. A `MutableBuffer` and an
+`SYNTAX 88.909`, and no message is sent to the answer ([Deviation
+183](r:class.stream.deviation.183)); a `string` method alone does not do. A `MutableBuffer` and an
 `Array` have a `makeString` method, and the name of the stream is its answer. A
 `File`, or an instance of a subclass of `File`, is not read through
 `makeString`: the name of the stream is the answer of its `absolutePath`, so it
@@ -1090,7 +1090,19 @@ option the message `caselessStartsWith` instead, so for every object that is no
 string, one whose `makeString` answers `L` among them, and for `.nil`, it
 raises `SYNTAX 97.1`. Whether the option is a string is a property of its
 class: an object that answers 1 to `isInstanceOf` is not asked, as the
-`claims` line shows.
+`claims` line shows. The name that [`new`](r:class.stream.new) reads is a string
+argument too: when what the name's `request` with `STRING` answers is no string,
+or what `absolutePath` answers when the name claims to be a `File`, `new` raises
+`SYNTAX 93.938`, `.nil` included, and sends that answer nothing. ooRexx sends
+such an answer `==`, then converts it once more, sending it `request` with
+`STRING` and then `makeString`: it takes the answer when that gives a string,
+keeps the answer itself as the name that `string` answers, and converts it again
+later; when that gives no string it raises `SYNTAX 88.909`. In the second
+example the name's `request` answers a plain object and then an object whose
+`makeString` gives a name, and a name that claims to be a `File` answers the
+second from `absolutePath`. ooRexx raises `SYNTAX 88.909` for the first and
+makes a stream named `made-name` for the others, after sending the answer
+`request` and `makeString`.
 
 ```rexx
 f = 'spec-stream-optobj-zq.tmp'
@@ -1153,6 +1165,56 @@ w~arrayout(a, .ms~new("L")) => [0]
 w~arrayout(a, .ms~new("Q")) => 93.0
 w~arrayout(a, .os~new("L")) => 88.909
 w~arrayout(a, .nil) => 88.909
+```
+
+```rexx
+call try '.stream~new(.asks~new(.object~new))'
+call try '.stream~new(.asks~new(.made~new))'
+call try '.stream~new(.faked~new(.made~new))'
+exit
+try:
+  .local~log = ''
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=> ['r~string']' '|'.log
+  return
+bad: say arg(1) '=>' condition('o')~code '|'.log
+  return
+::class asks
+::method init
+  expose answer
+  use arg answer
+::method request
+  expose answer
+  return answer
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method absolutePath
+  expose answer
+  return answer
+::class made
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+```
+
+```output
+.stream~new(.asks~new(.object~new)) => 93.938 |
+.stream~new(.asks~new(.made~new)) => 93.938 |
+.stream~new(.faked~new(.made~new)) => 93.938 |
 ```
 
 r[class.stream.args.strings]

@@ -1668,6 +1668,14 @@ condition name, so an answer without that method raises `SYNTAX 97.1` in the
 handler, even when it can supply valid text
 ([example](r:class.commandcontext.deviation.183)).
 
+`Stream~new` refuses a name whose `REQUEST('STRING')` answers no string, and
+a name that claims to be a `File` whose `absolutePath` answers no string, with
+`SYNTAX 93.938`, `.nil` included, and sends that answer no message. ooRexx
+sends the answer `==` and converts it once more, with `REQUEST('STRING')` and
+then `makeString`: it takes the name when that gives a string, keeping the
+answer object as the name that `string` answers, and raises `SYNTAX 88.909`
+when it does not ([example](r:class.stream.deviation.183)).
+
 `CommandHandler~register` and `deregister` refuse a name whose
 `REQUEST('String')` answers no string with `SYNTAX 93.911`. ooRexx converts
 that answer once more, with `REQUEST('STRING')` and then `makeString`: it takes
