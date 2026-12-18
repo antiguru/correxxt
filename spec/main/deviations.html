@@ -674,7 +674,9 @@ the owner on 2026-12-15 (#864).</p>
 to anyone else. A directory the group or others can use is refused, and the
 first attempt to reach the service, for a queue, a registration or the
 macrospace, writes a line to standard error that says so
-(<a href="rexxutil/macrospace.html#r-util.macrospace.deviation.86">the rule</a>). ooRexx accepts such a directory.</p>
+(<a href="rexxutil/macrospace.html#r-util.macrospace.deviation.86">the rule</a>). ooRexx accepts such a directory.
+A directory too long to hold the service's socket is refused the same way,
+never exchanged for another, ruled by the owner on 2026-12-18 (#1829).</p>
 <h2 id="87-rxregexp-refuses-a-pattern-too-large-to-compile"><a class="header" href="#87-rxregexp-refuses-a-pattern-too-large-to-compile">87. rxregexp refuses a pattern too large to compile</a></h2>
 <p>A pattern whose counts are too large for its automaton to be built, such as
 <code>a{99999999999}</code>, is compile error 5 in correxxt. ooRexx uses memory until
@@ -1902,6 +1904,24 @@ ooRexx sends the answer the operator <code>\</code>, so an answer that does not 
 it, <code>.nil</code> included, raises <code>SYNTAX 97.1</code>.</li>
 </ul>
 <p>Ruled by the owner on 2026-12-17 (#1806).</p>
+<h2 id="241-the-session-queue-with-no-api-service"><a class="header" href="#241-the-session-queue-with-no-api-service">241. The session queue with no API service</a></h2>
+<p>The <code>SESSION</code> queue works when the API service cannot be reached, whether no
+service runs and none can be started or its directory is refused (Deviation
+86): the queue is then kept in the program's process
+(<a href="builtins/rxqueue.html#r-bif.rxqueue.session.deviation.241">rule</a>). QUEUE and PUSH, and the
+<code>queue</code>, <code>push</code>, <code>lineOut</code> and <code>say</code> methods of a <code>.RexxQueue</code> on it, keep
+their lines, QUEUED and the <code>queued</code> method count them, and PULL, PARSE PULL
+and the <code>pull</code> method take them out. A command, which would share the queue,
+runs while the queue is empty and raises <code>SYNTAX 48.1</code> while it holds lines.
+A program that inherits the handle of a session queue in the environment
+variable <code>RXQUEUESESSION</code>, as one that a command of another program starts
+does when that program has a service, uses that queue, in the service, and
+with no service its QUEUE and PUSH raise <code>SYNTAX 48.1</code>, as in ooRexx.
+ooRexx keeps the <code>SESSION</code> queue in its service alone: with no service, QUEUE,
+PUSH and those methods raise <code>SYNTAX 48.1</code> with <code>RXAPI_NORXAPI</code>, and QUEUED
+answers <code>0</code>. The <code>lineIn</code> method on the empty <code>SESSION</code> queue is refused as a
+wait that nothing can end, exit code 120, as Deviation 20 says; ooRexx answers
+<code>.nil</code>. Ruled by the owner on 2026-12-18 (#1839).</p>
 <h2 id="242-writelines-takes-an-array-subclass-from-request"><a class="header" href="#242-writelines-takes-an-array-subclass-from-request">242. writeLines takes an Array subclass from request</a></h2>
 <p><code>File~writeLines</code> accepts an instance of a subclass of <code>Array</code> as the answer to
 the <code>request</code> with <code>ARRAY</code> that it sends the collection, since such an
