@@ -1876,8 +1876,8 @@ goes to its label, so that no such condition is lost, a HALT that a host asked
 for included. The same holds for a HALT that a host asks for while the last
 clause of the text runs, as when a signal ends a wait there, though that
 clause owes no handler: its `CALL ON HALT` handler runs at the INTERPRET
-clause's boundary. ooRexx does the same for a condition the handlers took
-where the host has a halt exit installed. With no exits, as with its `rexx`
+clause's boundary. ooRexx does the same, for a condition the handlers took and
+for such a HALT alike, where the host has a halt exit installed. With no exits, as with its `rexx`
 command, it defers that condition, and such a HALT, to the next condition that
 a `CALL ON` trap takes in that activation, and runs its handler then, with
 that clause's line in `SIGL`; the condition is lost when the activation ends
