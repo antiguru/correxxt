@@ -39,7 +39,7 @@
   expose option
   if arg(1, 'E') then do
     given = arg(1)
-    if given~isInstanceOf(.string) then text = given~makeString:.string
+    if given~isInstanceOf:.Object(.string) then text = given~makeString:.string
     else do
       given~request('STRING')
       text = .nil
@@ -49,7 +49,7 @@
         if var('RESULT') then text = result
       end
     end
-    if text~isInstanceOf(.string) then do
+    if text~isInstanceOf:.Object(.string) then do
       letter = translate(left(text, 1))
       if pos(letter, 'NTSFP') > 0 then do
         option = letter
@@ -110,7 +110,7 @@
   if arg() < 1 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   object = arg(1)
-  if object~isInstanceOf(.string) then raise syntax 93.924 array (object)
+  if object~isInstanceOf:.Object(.string) then raise syntax 93.924 array (object)
   if var('custom') then return self~run(custom, 'A', .array~of(object))
   if \var('option') then option = 'N'
   format = option
