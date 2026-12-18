@@ -2172,17 +2172,32 @@ answer otherwise in these places:
   no match without an error.
 * The `isA` with the class `Collection` that the operations of
   `OrderedCollection` send their argument
-  ([rule](r:class.orderedcollection.deviation.239)), the `hasIndex` that `union`
-  of `Collection` sends its copy of the receiver, and the `isA` with the class
-  `Set` that `subset` of `Collection` sends its argument
-  ([rule](r:class.collection.deviation.239)): ooRexx raises `SYNTAX 93.948` for
-  an answer that is not a string, whatever string it converts to, and sends an
-  instance of a subclass of `String` the operator it tests it with.
+  ([rule](r:class.orderedcollection.deviation.239)), and those of
+  `CircularQueue` ([rule](r:class.circularqueue.deviation.239)), the `hasIndex`
+  that `union` of `Collection` sends its copy of the receiver, the `isA` with
+  the class `Set` that `subset` of `Collection` sends its argument, and the
+  `hasItem` that it sends what the argument supplies
+  ([rule](r:class.collection.deviation.239)), and the `hasIndex` that `union` of
+  `Set` sends its copy of the receiver ([rule](r:class.set.deviation.239)):
+  ooRexx raises `SYNTAX 93.948` for an answer that is not a string, whatever
+  string it converts to, and sends an instance of a subclass of `String` the
+  operator it tests it with.
 * The `isA` that `register` of `CommandHandler` sends the handler
-  ([rule](r:class.commandhandler.deviation.239)), and the `isA` and the
-  `dimension` that `of` of `MapCollection` sends an argument
-  ([rule](r:class.mapcollection.deviation.239)): ooRexx sends the answer the
-  operator `\`, so an answer that does not define it, `.nil` included, raises
-  `SYNTAX 97.1`.
+  ([rule](r:class.commandhandler.deviation.239)), the `isA` and the `dimension`
+  that `of` of `MapCollection` sends an argument
+  ([rule](r:class.mapcollection.deviation.239)), the `isRedirected` that
+  `input`, `output` and `error` of `CommandContext` send the receiver and the
+  `isA` that its `raise` sends `additional`
+  ([rule](r:class.commandcontext.deviation.239)), the `isA` that `classType` and
+  `requestClassType` of `Validate` send
+  ([rule](r:class.validate.deviation.239)), the `isA` that `renameTo`,
+  `lastModified=`, `lastAccessed=`, `compareTo` and `writeLines` of `File` send
+  ([rule](r:class.file.deviation.239)), the `isA` that `compareTo` of `DateTime`
+  sends ([rule](r:class.datetime.deviation.239)), the `isA` that `-` and
+  `compareTo` of `TimeSpan` send ([rule](r:class.timespan.deviation.239)), and
+  the `isA` that `init` of `Alarm` and of `Ticker` sends the target
+  ([rule](r:class.alarm.deviation.239), [rule](r:class.ticker.deviation.239)):
+  ooRexx sends the answer the operator `\`, so an answer that does not define
+  it, `.nil` included, raises `SYNTAX 97.1`.
 
 Ruled by the owner on 2026-12-17 (#1806).

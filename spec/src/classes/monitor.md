@@ -349,6 +349,8 @@ string; a number and `.true` are one argument each, as their strings;
 a `List` or a `Set` answers its items;
 and an object that answers no array to `request`, `.nil` and an `Object` among
 them, raises `SYNTAX 98.946` and forwards nothing.
+Whether the second argument, or what its `request` answers, is an `Array` is a
+property of its class, and no message is sent to it for that.
 
 ```rexx
 m = .monitor~new(.target~new)
@@ -394,6 +396,37 @@ m~unknown('echo', .mutablebuffer~new('q')) => 1 [q] [] []
 m~unknown('echo', 'a'||'0a'x||'b') => 2 [a] [b] []
 m~unknown('echo', .mutablebuffer~new('c'||'0d0a'x||'d')) => 2 [c] [d] []
 m~unknown('echo', 'a'||'0a'x) => 1 [a] [] []
+```
+
+```rexx
+.local~log = ''
+m = .monitor~new(.counter~new)
+say m~unknown('COUNT', .claims~new)
+signal on syntax name bad
+say m~unknown('COUNT', .giver~new)
+done:
+say 'isA sent' .local~log~words 'times'
+exit
+bad: say 'refused' condition('o')~code
+signal done
+::class counter
+::method count
+  return arg()
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+::method makeArray
+  return .array~of('x', 'y')
+::class giver
+::method makeArray
+  return .claims~new
+```
+
+```output
+2
+refused 98.946
+isA sent 0 times
 ```
 
 r[class.monitor.object]

@@ -1,7 +1,7 @@
 ---
 element: "CommandContext"
 kind: class
-deviations: [109, 183, 206]
+deviations: [109, 183, 206, 239]
 rexxref: "Builtin Classes > Utility Classes > CommandContext Class; Builtin Classes > Utility Classes > CommandContext Class > [ ]; Builtin Classes > Utility Classes > CommandContext Class > [ ]=; Builtin Classes > Utility Classes > CommandContext Class > dropVar; Builtin Classes > Utility Classes > CommandContext Class > environment; Builtin Classes > Utility Classes > CommandContext Class > error; Builtin Classes > Utility Classes > CommandContext Class > getVar; Builtin Classes > Utility Classes > CommandContext Class > hasVar; Builtin Classes > Utility Classes > CommandContext Class > input; Builtin Classes > Utility Classes > CommandContext Class > isRedirected; Builtin Classes > Utility Classes > CommandContext Class > isValid; Builtin Classes > Utility Classes > CommandContext Class > output; Builtin Classes > Utility Classes > CommandContext Class > raise; Builtin Classes > Utility Classes > CommandContext Class > raiseError; Builtin Classes > Utility Classes > CommandContext Class > raiseFailure; Builtin Classes > Utility Classes > CommandContext Class > setVar; Builtin Classes > Utility Classes > CommandContext Class > variables"
 ---
 
@@ -354,6 +354,11 @@ code that sent the command, as [the tail rule](r:expr.variables.tail) says for
 a program; the example sets `c.i` while `i` holds `3`, and reads the variable
 back as `c.3`. Special names such as `RC`, `RESULT` and `SIGL` are names of
 variables like the others.
+Whether what `request` answers is a string is a property of its class: the
+answer is sent no message for it, so an `isA` of its own plays no part, and the
+same holds for the `condition` and the `code` that
+[`raise`](r:class.commandcontext.raise) reads through `request`. In the second
+example each answer claims to be a string and is refused, and is never asked.
 
 ```rexx
 x = .commandhandler~register('spec_cc_name', .namer~new)
@@ -409,6 +414,44 @@ simple abc abc
 <The NIL object> 93.985
 <an Object> 93.985
 compound !X?_ X..Y
+```
+
+```rexx
+.local~log = ''
+x = .commandhandler~register('spec_cc_noask', .asker~new)
+address spec_cc_noask 'go'
+x = .commandhandler~deregister('spec_cc_noask')
+say 'isA sent' .local~log~words 'times'
+::class asker inherit CommandHandler
+::method command
+  use arg command, caller
+  call try caller, 'getVar', .giver~new
+  call try caller, 'raise', .giver~new, 1
+  call try caller, 'raise', 'SYNTAX', .giver~new
+  return 0
+try: procedure
+  use arg caller, name, a1, a2
+  signal on syntax name bad
+  if arg(4, 'E') then caller~send(name, a1, a2)
+  else caller~send(name, a1)
+  say name 'accepted'
+  return
+bad: say name 'refused'
+  return
+::class giver
+::method request
+  return .liar~new
+::class liar
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+getVar refused
+raise refused
+raise refused
+isA sent 0 times
 ```
 
 r[class.commandcontext.getvar]
@@ -847,6 +890,11 @@ r[class.commandcontext.input]
 command that was sent without `WITH INPUT` has no such stream, and `input`
 raises `SYNTAX 98.955`, which
 [`isRedirected('Input')`](r:class.commandcontext.isredirected) tells beforehand.
+`input`, `output` and `error` find that out by sending the receiver
+`isRedirected` with `Input`, `Output` or `Error`, and read its answer as [a
+truth value](r:expr.logical.truth): an answer that is not a string counts as
+the string it converts to, and one that is then neither 0 nor 1 raises `SYNTAX
+34.901` ([Deviation 239](r:class.commandcontext.deviation.239)).
 Arguments to the method are ignored. The source is read line by line, as [the
 page of the stream](commandinput.md) says; the example reads what `USING` gave.
 
@@ -1339,6 +1387,10 @@ array contains just that code, written as `major.sub`. For a code that has a
 message, an `Array` given as `additional` supplies the values for its places in
 order, and any other object supplies one value, so the `ADDITIONAL` entry of the
 condition is always an `Array`, empty when `additional` is omitted or `.nil`.
+Whether `additional` is an `Array` is asked by sending it `isA` with `Array`,
+whose answer is read as [a truth value](r:expr.logical.truth): one that is then
+neither 0 nor 1 raises `SYNTAX 34.901` in the handler ([Deviation
+239](r:class.commandcontext.deviation.239)).
 The text of the message is not specified. `code` is required (`SYNTAX 93.901`).
 The method reads a string by its own characters and sends other code objects
 `REQUEST('String')`. If the request gives no string, it raises `93.986` in
@@ -1821,4 +1873,59 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+```
+
+r[class.commandcontext.deviation.239]
+The answer of the `isRedirected` that `input`, `output` and `error` send the
+receiver, and of the `isA` with `Array` that `raise` sends `additional`, is
+read as a truth value, as [the input rule](r:class.commandcontext.input) and
+[the SYNTAX rule](r:class.commandcontext.raise.syntax) say, so an object that
+converts to `1` counts as 1 and `.nil` and a plain object raise `SYNTAX
+34.901`. ooRexx sends the answer the operator `\`, so it raises `SYNTAX 97.1`
+for each of the three.
+
+```rexx
+x = .commandhandler~register('spec_cc_truth_dev', .raiser~new)
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  c = .asker~new(.nil, 'X')
+  say try(c, 'input') try(c, 'output') try(c, 'error') raised()
+end
+x = .commandhandler~deregister('spec_cc_truth_dev')
+exit
+try: procedure
+  use arg c, name
+  signal on syntax name bad
+  return c~send(name)~class~id
+bad: return condition('o')~code
+raised: procedure
+  .local~seen = 'none'
+  signal on syntax name caught
+  address spec_cc_truth_dev 'go'
+  return .local~seen
+caught: return 'caller' condition('o')~code
+::class asker subclass CommandContext
+::method isRedirected
+  return .local~answer
+::class raiser inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax name bad
+  caller~raise('SYNTAX', '40.1', .shaky~new)
+  return 0
+bad:
+  .local~seen = 'handler' condition('o')~code
+  return 0
+::class shaky
+::method isA
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+CommandInput CommandOutput CommandOutput caller 40.1
+34.901 34.901 34.901 handler 34.901
+34.901 34.901 34.901 handler 34.901
 ```

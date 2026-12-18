@@ -66,18 +66,22 @@
   if armed == 1 then
     raise syntax 93.963
   numeric digits 18
-  if \tgt~isA(.AlarmNotification) then
+  if \ ('' || tgt~isA(.AlarmNotification)) then
     raise syntax 88.914 array(2, 'AlarmNotification')
   now = .DateTime~new
+  -- each answer is read as the value of an IF (r[expr.logical.truth])
+  if atime~isA(.TimeSpan) then kind = 'SPAN'
+  else if atime~isA(.DateTime) then kind = 'DATE'
+  else kind = ''
   select
-    when atime~isA(.TimeSpan) then do
+    when kind == 'SPAN' then do
       us = atime~totalMicroseconds
       if atime~sign < 0 then raise syntax 93.951 array(atime)
       days = atime~days
       us = atime~totalMicroseconds
       sched = now~addMicroseconds(us)
     end
-    when atime~isA(.DateTime) then do
+    when kind == 'DATE' then do
       span = atime - now
       if span~sign <= 0 then raise syntax 93.951 array(atime)
       sched = atime
@@ -222,16 +226,20 @@
   if armed == 1 then
     raise syntax 93.963
   numeric digits 18
-  if \tgt~isA(.AlarmNotification) then
+  if \ ('' || tgt~isA(.AlarmNotification)) then
     raise syntax 88.914 array(2, 'AlarmNotification')
+  -- each answer is read as the value of an IF (r[expr.logical.truth])
+  if ival~isA(.TimeSpan) then kind = 'SPAN'
+  else if ival~isInstanceOf:.Object(.DateTime) then kind = 'DATE'
+  else kind = ''
   select
-    when ival~isA(.TimeSpan) then do
+    when kind == 'SPAN' then do
       if ival~sign < 0 then raise syntax 93.951 array(ival)
       days = ival~days
       us = ival~totalMicroseconds
       span = .TimeSpan~fromMicroseconds(us)
     end
-    when ival~isInstanceOf(.DateTime) then raise syntax 93.951 array(ival)
+    when kind == 'DATE' then raise syntax 93.951 array(ival)
     otherwise do
       text = timerText(ival)
       if \datatype(text, 'N') then raise syntax 93.951 array(text)
@@ -284,13 +292,13 @@
 /* Read the string value used for an alarm's clock time or a timer's seconds. */
 ::routine timerText
   use arg value
-  if value~isInstanceOf(.String) then return value~makeString:.String
+  if value~isInstanceOf:.Object(.String) then return value~makeString:.String
   value~request('STRING')
   text = .nil
   if var('RESULT') then text = result
-  if \text~isInstanceOf(.String) then do
+  if \text~isInstanceOf:.Object(.String) then do
     value~string
     if var('RESULT') then text = result
   end
-  if \text~isInstanceOf(.String) then raise syntax 93.951 array(value)
+  if \text~isInstanceOf:.Object(.String) then raise syntax 93.951 array(value)
   return text~makeString:.String

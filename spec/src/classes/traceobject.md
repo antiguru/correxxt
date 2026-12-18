@@ -544,6 +544,8 @@ string, through `STRING`. `.nil` reads as `The NIL object` and sets the
 option to `T`. A string that does not begin with one of the five letters,
 the null string included, raises `SYNTAX 93.914`. `option=` takes no more
 than its first argument into account.
+Whether the argument, or what its `request` answers, is a string is a property
+of its class, and no message is sent to it for that.
 
 ```rexx
 t = .traceobject
@@ -633,6 +635,28 @@ fallback STRING
 P
 T
 93.914 T
+```
+
+```rexx
+.local~log = ''
+.traceobject~option = .giver~new
+say .traceobject~option
+say 'isInstanceOf sent' .local~log~words 'times'
+.traceobject~option = 'N'
+::class giver
+::method request
+  return .claims~new
+::method string
+  return 'Thread'
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+```
+
+```output
+T
+isInstanceOf sent 0 times
 ```
 
 r[class.traceobject.sends]

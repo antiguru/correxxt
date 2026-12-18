@@ -28,7 +28,7 @@
   use strict arg name, handler
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
+  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
   -- the answer is read as the value of an IF (r[expr.logical.truth]), with
@@ -43,7 +43,7 @@
   use strict arg name
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
+  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
   if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
@@ -91,7 +91,7 @@
   use arg name
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.985 array(arg(1))
+  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.985 array(arg(1))
   return name
 
 -- The text of a variable that has no value: its name in upper case, with
@@ -154,7 +154,7 @@
 ::method input
   expose cself inStream
   if inStream \== .nil then return inStream
-  if \self~isRedirected('Input') then raise syntax 98.955 array('INPUT', 'Input')
+  if \ ('' || self~isRedirected('Input')) then raise syntax 98.955 array('INPUT', 'Input')
   inStream = .CommandInput~new(cself)
   return inStream
 
@@ -162,7 +162,7 @@
 ::method output
   expose cself outStream
   if outStream \== .nil then return outStream
-  if \self~isRedirected('Output') then raise syntax 98.955 array('OUTPUT', 'Output')
+  if \ ('' || self~isRedirected('Output')) then raise syntax 98.955 array('OUTPUT', 'Output')
   outStream = .CommandOutput~new(cself, 'O')
   return outStream
 
@@ -170,7 +170,7 @@
 ::method error
   expose cself errStream
   if errStream \== .nil then return errStream
-  if \self~isRedirected('Error') then raise syntax 98.955 array('ERROR', 'Error')
+  if \ ('' || self~isRedirected('Error')) then raise syntax 98.955 array('ERROR', 'Error')
   errStream = .CommandOutput~new(cself, 'E')
   return errStream
 
@@ -190,7 +190,7 @@
   if pending \== .nil then raise syntax 98.957
   if condition~isInstanceOf(.string) then given = condition~makeString:.string
   else given = condition~request('String')
-  if given == .nil | \given~isA(.string) then raise syntax 93.938 array(1)
+  if given == .nil | \given~isA:.Object(.string) then raise syntax 93.938 array(1)
   kind = space(translate(given, ' ', '09'x), 1)~upper
   wordcount = kind~words
   select
@@ -202,7 +202,7 @@
       -- The number is major * 1000 + minor, as the interpreter reads it.
       if rc~isInstanceOf(.string) then text = rc~makeString:.string
       else text = rc~request('String')
-      if text == .nil | \text~isA(.string) then raise syntax 93.986 array(2, rc)
+      if text == .nil | \text~isA:.Object(.string) then raise syntax 93.986 array(2, rc)
       parse value text with major '.' minor
       if text~countStr('.') \= 1 then raise syntax 93.986 array(2, text)
       if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.986 array(2, text)
@@ -213,7 +213,8 @@
       if minor == '' | minor~length > 3 then raise syntax 93.986 array(2, text)
       number = major * 1000 + minor
       if description == .nil then description = .array~new
-      else if \description~isA(.array) then description = .array~of(description)
+      -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+      else if \ ('' || description~isA(.array)) then description = .array~of(description)
       pending = .array~of('SYNTAX', number, .nil, description)
       return rc
     end

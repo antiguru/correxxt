@@ -688,7 +688,8 @@ what `makeString` does, so an object that has `makeString`, an `Array` or a
 `MutableBuffer` is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: `register` and `deregister`
 raise `SYNTAX 93.911` for it, and `handler` and `handlers` raise
-`SYNTAX 88.909`.
+`SYNTAX 88.909`. Whether the answer is a string is a property of its class: the
+answer is sent no message for it, so an `isA` of its own plays no part.
 
 ```rexx
 x = .commandhandler~register('spec_ch_name', .echo~new)
@@ -734,6 +735,39 @@ ECHO
 .commandhandler~handlers(.object~new) 88.909
 .commandhandler~register(.nil, .echo~new) 93.911
 .commandhandler~deregister(.object~new) 93.911
+```
+
+```rexx
+.local~log = ''
+call try 'register'
+call try 'deregister'
+say 'isA sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg name
+  signal on syntax name bad
+  if name == 'register' then x = .commandhandler~register(.giver~new, .echo~new)
+  else x = .commandhandler~deregister(.giver~new)
+  say name 'accepted'
+  return
+bad: say name 'refused'
+  return
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class giver
+::method request
+  return .liar~new
+::class liar
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+register refused
+deregister refused
+isA sent 0 times
 ```
 
 r[class.commandhandler.register.sends]

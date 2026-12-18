@@ -2,7 +2,7 @@
 element: "Validate"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > Validate Class; Builtin Classes > Utility Classes > Validate Class > classType (Class Method); Builtin Classes > Utility Classes > Validate Class > length (Class Method); Builtin Classes > Utility Classes > Validate Class > logical (Class Method); Builtin Classes > Utility Classes > Validate Class > nonNegativeNumber (Class Method); Builtin Classes > Utility Classes > Validate Class > nonNegativeWholeNumber (Class Method); Builtin Classes > Utility Classes > Validate Class > number (Class Method); Builtin Classes > Utility Classes > Validate Class > numberRange (Class Method); Builtin Classes > Utility Classes > Validate Class > position (Class Method); Builtin Classes > Utility Classes > Validate Class > positiveNumber (Class Method); Builtin Classes > Utility Classes > Validate Class > positiveWholeNumber (Class Method); Builtin Classes > Utility Classes > Validate Class > requestClassType (Class Method); Builtin Classes > Utility Classes > Validate Class > wholeNumber (Class Method); Builtin Classes > Utility Classes > Validate Class > wholeNumberRange (Class Method)"
-deviations: [109, 183]
+deviations: [109, 183, 239]
 ---
 
 # Validate
@@ -676,14 +676,17 @@ requestClassType The String class => 93.978 N
 
 r[class.validate.classtype.sends]
 `classType` sends the object `isA` with `class` and accepts it when the answer
-is `1`. So the `88.914` that a `class` that is not a class raises, naming the
+is `1`. The answer is read as [a truth value](r:expr.logical.truth): one that
+is not a string counts as the string it converts to, and one that is then
+neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.validate.deviation.239)). So the `88.914` that a `class` that is not a class raises, naming the
 argument `class`, is that of `isA` of `Object`, and an object whose own `isA`
 answers `1` is accepted whatever `class` is. For any other answer it sends
 `class` the message `id` for the error, so that a `class` that is not a class
 raises the error of that message, `97.1` for a string and for `.nil`.
 `requestClassType` sends `class` the message `id` first, then sends the object
 `request` with that id, and last sends the answer `isA` with `class`, accepting
-it when that answers `1`.
+it when that answers `1`, and reads that answer as `classType` does.
 
 ```rexx
 call c 'classType', .liar~new, .array
@@ -731,6 +734,32 @@ requestClassType => 97.1
 requestClassType => 97.1
 classType => 97.1
 classType => 88.914
+```
+
+```rexx
+.local~answer = ' 1'
+call c 'classType', .liar~new
+call c 'requestClassType', .conv~new
+exit
+c: procedure
+  use arg m, o
+  signal on syntax name bad
+  .validate~send(m, 'N', o, .array)
+  say m 'ok'
+  return
+bad: say m '=>' condition('o')~code
+  return
+::class liar
+::method isA
+  return .local~answer
+::class conv
+::method request
+  return .liar~new
+```
+
+```output
+classType => 34.901
+requestClassType => 34.901
 ```
 
 ## Deviations
@@ -839,4 +868,39 @@ logical ok
 convert flag
 logical 88.927
 logical ok
+```
+
+r[class.validate.deviation.239]
+The answer of the `isA` that `classType` and `requestClassType` send is read as
+a truth value, as [the sends rule](r:class.validate.classtype.sends) says, so an
+object that converts to `1` is accepted and `.nil` and a plain object raise
+`SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises `SYNTAX
+97.1` for each of the three.
+
+```rexx
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try('classType') try('requestClassType')
+end
+exit
+try: procedure
+  use arg m
+  signal on syntax name bad
+  .validate~send(m, 'N', .liar~new, .array)
+  return 'ok'
+bad: return condition('o')~code
+::class liar
+::method isA
+  return .local~answer
+::method request
+  return self
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+ok ok
+34.901 34.901
+34.901 34.901
 ```
