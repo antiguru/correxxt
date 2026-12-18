@@ -886,12 +886,12 @@ r[class.commandhandler.deviation.183]
 When what a name's `request` with `String` answers is no string, `register`
 and `deregister` raise `SYNTAX 93.911`, as [the name
 rule](r:class.commandhandler.name) says, and send that answer nothing. ooRexx
-converts the answer once more, sending it `request` with `STRING` and then
-`makeString`: it takes the name when that gives a string and raises
-`SYNTAX 88.909` when it does not. In the example the name's `request` answers
-first an object whose `makeString` gives the name and then a plain object.
-ooRexx registers and deregisters the handler for the first and raises
-`SYNTAX 88.909` for the second.
+sends the answer `==` twice and converts it once more, sending it `request` with
+`STRING` and then `makeString`: it takes the name when that gives a string and
+raises `SYNTAX 88.909` when it does not. In the example the name's `request`
+answers first an object whose `makeString` gives the name and that logs the
+messages it is sent, and then a plain object. ooRexx registers and deregisters
+the handler for the first and raises `SYNTAX 88.909` for the second.
 
 ```rexx
 do name over .array~of(.text~new, .object~new)
@@ -901,14 +901,15 @@ do name over .array~of(.text~new, .object~new)
 end
 exit
 try:
+  .local~log = ''
   signal on syntax name refused
   if arg(1) == 'register' then
     x = .commandhandler~register(.wrapper~new, .handler~new)
   else x = .commandhandler~deregister(.wrapper~new)
-  say arg(1) 'went through'
+  say arg(1) 'went through |'.log
   return
 refused:
-  say arg(1) 'raised' condition('o')~code
+  say arg(1) 'raised' condition('o')~code '|'.log
   return
 ::class handler inherit CommandHandler
 ::method command
@@ -918,14 +919,24 @@ refused:
   return .local~name
 ::class text
 ::method makeString
+  .local~log = .log 'makeString'
   return 'spec_ch_dev183'
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
 ```
 
 ```output
-register raised 93.911
-deregister raised 93.911
-register raised 93.911
-deregister raised 93.911
+register raised 93.911 |
+deregister raised 93.911 |
+register raised 93.911 |
+deregister raised 93.911 |
 ```
 
 r[class.commandhandler.deviation.208]
