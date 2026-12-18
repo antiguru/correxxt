@@ -170,7 +170,7 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
     let cpp = oracle.run(&abs);
 
     // Checked here rather than left to `descriptor_diffs`'s own
-    // `expect_exit_code()` call: that panic has no `name` in it and fires
+    // `exit_code()` call: that panic has no `name` in it and fires
     // from inside `support/oracle.rs`, naming neither this builtin nor any
     // other -- this loop's caller (`classify`) sweeps every in-scope name,
     // so a panic without one leaves an operator knowing only that some
@@ -198,7 +198,7 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
         rust.exit_code,
         excerpt(&cpp.stdout),
         excerpt(&cpp.stderr),
-        cpp.expect_exit_code()
+        cpp.exit_code()
     );
 
     Measured {

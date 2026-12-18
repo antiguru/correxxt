@@ -305,6 +305,26 @@ fn layer_two_returns_for_a_run_layer_one_is_not_watching() {
     assert!(elapsed >= Duration::from_secs(2) && elapsed < Duration::from_secs(30));
 }
 
+/// Layer 2 gives up on a run layer 1 is not watching with what the run printed
+/// before it did, on each channel, so the check that fails it shows where it
+/// stopped. The run prints and then sleeps past the wait for it.
+#[test]
+fn layer_two_gives_up_with_what_the_run_printed() {
+    let outcome = watchdog::run_bounded_with(
+        PATH,
+        b"say 'printed before'\ncall lineout 'STDERR', 'said before'\ncall SysSleep 5\n".to_vec(),
+        Invocation::none(),
+        Duration::from_secs(1),
+    );
+    let failure = watchdog::unfinished(&outcome, "the run").expect("layer 2 gave up on the run");
+    assert!(
+        outcome.stderr.starts_with(b"rexx-watchdog: ")
+            && failure.contains("--- stdout\nprinted before\n")
+            && failure.ends_with("said before\n"),
+        "{failure}"
+    );
+}
+
 /// A sweep with the self-forward in it reddens that one row and completes.
 #[test]
 fn a_sweep_containing_the_self_forward_reddens_one_row_and_completes() {

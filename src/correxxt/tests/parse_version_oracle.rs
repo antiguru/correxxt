@@ -151,7 +151,7 @@ fn parse_version_still_answers_what_the_oracle_answers() {
     let cpp = oracle.run(&abs);
 
     // Named even though this file runs exactly one program: `descriptor_diffs`
-    // would otherwise reach `expect_exit_code`'s path-less panic, and an
+    // would otherwise reach `exit_code`'s path-less panic, and an
     // unconditional `assert!` naming the program is the shape this crate's
     // other oracle-invoking harnesses use for the same event.
     assert_finished(&cpp, "PARSE VERSION's oracle run");
@@ -173,7 +173,7 @@ fn parse_version_still_answers_what_the_oracle_answers() {
         String::from_utf8_lossy(&rust.stdout),
         String::from_utf8_lossy(&cpp.stdout),
         rust.exit_code,
-        cpp.expect_exit_code()
+        cpp.exit_code()
     );
     assert_eq!(
         oracle.invocations(),

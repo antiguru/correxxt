@@ -270,7 +270,7 @@ pub(crate) fn run_probe(
         crate_refused: refused_construct(&crate_side.stderr),
         crate_stdout: crate_side.stdout,
         crate_stderr: crate_side.stderr,
-        oracle_exit: cpp.expect_exit_code(),
+        oracle_exit: cpp.exit_code(),
         oracle_stdout: cpp.stdout,
         oracle_stderr: cpp.stderr,
         differs,

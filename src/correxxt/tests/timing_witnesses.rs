@@ -98,7 +98,7 @@ fn the_oracle_prints_the_expected_output_every_time() {
         support::oracle::assert_finished(&run, &format!("the oracle's run {index}"));
         assert_eq!(
             run.exit_code(),
-            Some(0),
+            0,
             "the oracle's run {index}: {}",
             String::from_utf8_lossy(&run.stderr)
         );

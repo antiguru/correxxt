@@ -729,7 +729,9 @@ fn a_run_started_beside_the_test_fails_past_its_deadline_with_its_output() {
 /// bounded helpers, so a call site that went back to an unbounded read or run fails here: each
 /// rule names a call and the only functions that may make it. A line reader comes from
 /// `BufRead`, which is in scope only in [`Out::new`], so a raw `lines()` read of a child's output
-/// elsewhere needs `BufRead` named there. Comments are not read. A function an allowance names
+/// elsewhere needs `BufRead` named there. Comments and the text of string and character literals
+/// are not read, so a literal's line that starts with `fn ` does not open a function. A function
+/// an allowance names
 /// must still make that call, so that an allowance does not outlive its reason.
 #[test]
 fn this_file_reads_and_runs_only_through_the_bounded_helpers() {
@@ -756,13 +758,13 @@ fn this_file_reads_and_runs_only_through_the_bounded_helpers() {
 }
 
 /// The lines of `source` that make a call a rule forbids in the function they are in, and the
-/// allowances no line of their function uses.
+/// allowances no line of their function uses. Only [`code_lines`] is read.
 fn unbounded_calls(source: &str, rules: &[(&str, &[&str])]) -> Vec<String> {
+    let codes = code_lines(source);
     let mut function = "";
     let mut violations = Vec::new();
     let mut used = std::collections::HashSet::new();
-    for (number, line) in source.lines().enumerate() {
-        let code = line.split("//").next().unwrap_or_default();
+    for (number, (line, code)) in source.lines().zip(&codes).enumerate() {
         let item = code.trim_start();
         if let Some(rest) = item.strip_prefix("fn ") {
             function = rest.split(['(', '<']).next().unwrap_or_default();
@@ -789,16 +791,133 @@ fn unbounded_calls(source: &str, rules: &[(&str, &[&str])]) -> Vec<String> {
     violations
 }
 
-/// The scan finds a call a rule forbids, names an allowance that nothing uses, and does not read
-/// comments.
+/// The lines of Rust `source`, each with its comments and the text inside its string and
+/// character literals left out; a literal keeps its quotes. A line inside a literal that runs over
+/// several lines is left empty. A lifetime is code.
+fn code_lines(source: &str) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    let mut chars = source.chars().peekable();
+    let mut previous = ' ';
+    // A newline inside a comment or a literal still ends its line.
+    let skip = |c: char, lines: &mut Vec<String>| {
+        if c == '\n' {
+            lines.push(String::new());
+        }
+    };
+    while let Some(c) = chars.next() {
+        let last = lines.last_mut().expect("one line at least");
+        match c {
+            '\n' => lines.push(String::new()),
+            '/' if chars.peek() == Some(&'/') => while chars.next_if(|&c| c != '\n').is_some() {},
+            '/' if chars.peek() == Some(&'*') => {
+                chars.next();
+                let mut depth = 1;
+                while depth > 0
+                    && let Some(c) = chars.next()
+                {
+                    match (c, chars.peek()) {
+                        ('/', Some('*')) => {
+                            chars.next();
+                            depth += 1;
+                        }
+                        ('*', Some('/')) => {
+                            chars.next();
+                            depth -= 1;
+                        }
+                        _ => skip(c, &mut lines),
+                    }
+                }
+            }
+            '"' => {
+                last.push('"');
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => {
+                            if let Some(escaped) = chars.next() {
+                                skip(escaped, &mut lines);
+                            }
+                        }
+                        _ => skip(c, &mut lines),
+                    }
+                }
+                lines.last_mut().expect("one line at least").push('"');
+            }
+            'r' if !(previous.is_alphanumeric() || previous == '_') && {
+                let mut ahead = chars.clone();
+                while ahead.next_if_eq(&'#').is_some() {}
+                ahead.peek() == Some(&'"')
+            } =>
+            {
+                let mut hashes = 0;
+                while chars.next_if_eq(&'#').is_some() {
+                    hashes += 1;
+                }
+                chars.next();
+                last.push_str("r\"");
+                while let Some(c) = chars.next() {
+                    if c == '"' {
+                        let mut closing = 0;
+                        while closing < hashes && chars.next_if_eq(&'#').is_some() {
+                            closing += 1;
+                        }
+                        if closing == hashes {
+                            break;
+                        }
+                    } else {
+                        skip(c, &mut lines);
+                    }
+                }
+                lines.last_mut().expect("one line at least").push('"');
+            }
+            '\'' => {
+                let mut ahead = chars.clone();
+                let literal = match ahead.next() {
+                    Some('\\') => true,
+                    Some(_) => ahead.next() == Some('\''),
+                    None => false,
+                };
+                last.push('\'');
+                if literal {
+                    while let Some(c) = chars.next() {
+                        match c {
+                            '\'' => break,
+                            '\\' => {
+                                chars.next();
+                            }
+                            _ => {}
+                        }
+                    }
+                    last.push('\'');
+                }
+            }
+            _ => last.push(c),
+        }
+        previous = c;
+    }
+    lines
+}
+
+/// The scan finds a call a rule forbids, names an allowance that nothing uses, and reads neither
+/// comments nor the text of literals: not a call there, nor a literal's line that starts with
+/// `fn `, nor a quote in a character literal.
 #[test]
 fn the_scan_finds_a_forbidden_call() {
-    let source = "fn reader() {\n    let x = child.slurp(&mut v);\n}\n\
-                  fn other() {\n    // slurp in a comment\n}\n";
+    let source = r###"fn reader<'a>() {
+    let shown = "a string's line \
+fn inside() { child.slurp(&mut w) }";
+    let quote = '"'; let x = child.slurp(&mut v);
+    /* slurp in a block comment */
+}
+fn other() {
+    // slurp in a comment
+    let raw = r"slurp"; let more = r##"slurp "# slurp"##;
+}
+"###;
     assert_eq!(
         unbounded_calls(source, &[("slurp", &["absent"])]),
         [
-            "2: `slurp` in reader:     let x = child.slurp(&mut v);",
+            "4: `slurp` in reader:     let quote = '\"'; let x = child.slurp(&mut v);",
             "`slurp` is allowed in absent, which does not make it",
         ]
     );

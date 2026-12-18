@@ -551,7 +551,7 @@ fn sweep_one(oracle: &Oracle, run_root: &Path, case: &Case) -> Option<String> {
     // and a case already in that set would have a non-finish silently
     // absorbed as the declared gap it names, in every mode, rather than
     // reddening as the structural failure it actually is. Checked before
-    // `descriptor_diffs`, whose own `expect_exit_code()` panic has no
+    // `descriptor_diffs`, whose own `exit_code()` panic has no
     // `case.name` in it.
     assert_finished(&cpp, &format!("{}: the oracle", case.name));
 
@@ -570,7 +570,7 @@ fn sweep_one(oracle: &Oracle, run_root: &Path, case: &Case) -> Option<String> {
         rust.exit_code,
         String::from_utf8_lossy(&cpp.stdout),
         String::from_utf8_lossy(&cpp.stderr),
-        cpp.expect_exit_code()
+        cpp.exit_code()
     ))
 }
 

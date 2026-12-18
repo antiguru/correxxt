@@ -1213,7 +1213,7 @@ fn run_table(shard: Option<usize>) {
                     detail: Some(format!(
                         "oracle rc={} out={} err={}\n            crate  rc={} out={} err={}\n\
                          \x20           under TZ={} the oracle answers {} and under TZ={} {}",
-                        row.oracle.expect_exit_code(),
+                        row.oracle.exit_code(),
                         excerpt(&row.oracle.stdout),
                         excerpt(&row.oracle.stderr),
                         wrapped_exit_code(row.crate_side.exit_code),
@@ -1453,7 +1453,7 @@ fn a_stem_of_several_tails_answers_as_the_oracle_does_up_to_order() {
             differ.push(format!(
                 "Stem {}: oracle rc={} out={} err={}, crate rc={} out={} err={}",
                 row.method,
-                cpp.expect_exit_code(),
+                cpp.exit_code(),
                 excerpt(&cpp.stdout),
                 excerpt(&cpp.stderr),
                 wrapped_exit_code(ours.exit_code),
