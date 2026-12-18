@@ -228,6 +228,79 @@ impl Drop for Table {
     }
 }
 
+/// A [`Table`] that counts each hold: the global references, where every
+/// `RequestGlobalReference` adds a hold on its object and every
+/// `ReleaseGlobalReference` drops one, so the object stays rooted until each
+/// request has been released.
+///
+/// The table holds an object once; `extra` counts the requests beyond the
+/// first that are not yet released, by the object's handle.
+pub struct Counted {
+    table: Table,
+    extra: FxHashMap<usize, u32>,
+}
+
+impl Counted {
+    /// An empty table whose handles are `space`'s, as [`Table::new`].
+    pub fn new(space: &HandleSpace) -> Counted {
+        Counted {
+            table: Table::new(space),
+            extra: FxHashMap::default(),
+        }
+    }
+
+    /// The handle for `object`, with one more hold on it. The handle is the
+    /// one an earlier hold answered.
+    pub fn register(&mut self, object: ObjRef) -> RexxObjectPtr {
+        let held = self.table.holds(object);
+        let handle = self.table.register(object);
+        if held {
+            let extra = self.extra.entry(handle.addr()).or_insert(0);
+            *extra = extra.saturating_add(1);
+        }
+        handle
+    }
+
+    /// Drops one hold of `handle`'s; the last one drops the registration as
+    /// [`Table::release`] does, and the handle then answers only while its
+    /// object lives. A handle this table does not hold is ignored.
+    pub fn release(&mut self, handle: RexxObjectPtr, live: impl Fn(ObjRef) -> bool) {
+        let address = handle.addr();
+        if let Some(extra) = self.extra.get_mut(&address) {
+            *extra -= 1;
+            if *extra == 0 {
+                self.extra.remove(&address);
+            }
+            return;
+        }
+        self.table.release(handle, live);
+    }
+
+    /// As [`Table::resolve`].
+    pub fn resolve(&self, handle: RexxObjectPtr) -> Option<ObjRef> {
+        self.table.resolve(handle)
+    }
+
+    /// As [`Table::resolve_live`].
+    pub fn resolve_live(
+        &self,
+        handle: RexxObjectPtr,
+        live: impl Fn(ObjRef) -> bool,
+    ) -> Option<ObjRef> {
+        self.table.resolve_live(handle, live)
+    }
+
+    /// Whether this table holds `object`, by one hold or more.
+    pub fn holds(&self, object: ObjRef) -> bool {
+        self.table.holds(object)
+    }
+
+    /// Every object this table holds, once each, for the collector.
+    pub fn roots(&self) -> impl Iterator<Item = ObjRef> + '_ {
+        self.table.roots()
+    }
+}
+
 /// A key for a new interpreter's handles. Its two low bits are zero, so
 /// mixing it in keeps a handle's tag. It is splitmix64 of a per-process
 /// random base plus a counter, with the tag bits cleared: two calls in a

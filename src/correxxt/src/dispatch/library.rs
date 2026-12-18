@@ -2689,7 +2689,10 @@ impl Host for Interp {
             .expect("a native activation is running")
             .locals
             .resolve_live(handle, |object| lives(heap, object))
-            .or_else(|| self.global_references.resolve(handle))
+            .or_else(|| {
+                self.global_references
+                    .resolve_live(handle, |object| lives(heap, object))
+            })
             .or_else(|| {
                 let object = *self.borrowed_native_handles.get(&handle.addr())?;
                 lives(heap, object).then_some(object)

@@ -37,7 +37,7 @@ pub(crate) struct FakeHost {
     pub(crate) globals: Vec<ObjRef>,
     /// The same objects as handles, which [`Host::resolve`] consults after
     /// the locals.
-    global_handles: Table,
+    pub(crate) global_handles: crate::handles::Counted,
     /// The receiver's object variables, by pool name.
     pub(crate) object_variables: Vec<(Vec<u8>, ObjRef)>,
     /// The buffers [`Surface::allocate_object_memory`] made and not freed.
@@ -75,7 +75,7 @@ impl FakeHost {
             displayed: 0,
             variables: Vec::new(),
             globals: Vec::new(),
-            global_handles: Table::new(&space),
+            global_handles: crate::handles::Counted::new(&space),
             object_variables: Vec::new(),
             memory: Vec::new(),
             cself: None,
@@ -555,6 +555,10 @@ impl Surface for FakeHost {
     fn global_reference(&mut self, object: ObjRef) {
         self.globals.push(object);
         self.global_handles.register(object);
+    }
+
+    fn release_global_reference(&mut self, handle: crate::layout::RexxObjectPtr) {
+        self.global_handles.release(handle, |_| true);
     }
 
     fn allocate_object_memory(&mut self, size: usize) -> Option<POINTER> {
