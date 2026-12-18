@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: D109, D118, D126, D137, D183, D206, D239, D242, D244</p>
+<p class="deviations">Deviations: D109, D118, D126, D137, D183, D206, D239, D242, D244, D247</p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -260,8 +260,11 @@ is <code>dir</code>, a slash and <code>path</code> without the slashes that it b
 the slash is left out when <code>dir</code> ends in one: <code>/x</code> and <code>//x</code> with the <code>dir</code>
 <code>d</code> are both <code>d/x</code>, and with the <code>dir</code> <code>/</code> both <code>/x</code>. A <code>dir</code> that is the
 empty string counts as a <code>dir</code>, so <code>a</code> with an empty <code>dir</code> is <code>/a</code>. A <code>dir</code>
-that is a <code>File</code> is read as its absolute path, and any other <code>dir</code> as a
-<a href="index.html#r-class.index.string">string argument</a>, with the error that a <code>path</code> has. The text of the path is kept as it was written, apart
+that is a <code>File</code> is read as its absolute path, as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says, and any other <code>dir</code> as a
+<a href="index.html#r-class.index.string">string argument</a>, with the error that a <code>path</code> has.
+The answer of the <code>isA</code> that a <code>dir</code> is sent is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: one that is then neither 0 nor 1 raises <code>SYNTAX 34.1</code>. The text of the path is kept as it was written, apart
 from these steps: <code>path</code> (<a href="#r-class.file.path">the path rule</a>) answers it, and
 a <code>File</code> made with a relative <code>path</code> or <code>dir</code> is relative to the current
 directory when it is made (<a href="#r-class.file.absolute">the absolute rule</a>). <code>init</code>
@@ -297,6 +300,12 @@ say f~path
 signal on syntax name b6
 x = f~init('third')
 b6: say condition('o')~code
+signal on syntax name b7
+say .file~new('a', .fuzzy~new)
+b7: say condition('o')~code
+::class fuzzy
+::method isA
+  return 'maybe'
 </code></pre>
 <pre><code class="language-output">a//b / []
 d/a d/a d/a
@@ -313,6 +322,7 @@ d/x /x d/
 88.909
 dir/second
 91.999
+34.1
 </code></pre>
 <div class="rule" id="r-class.file.new.sends"><a href="#r-class.file.new.sends">[class.file.new.sends]</a></div>
 <p><code>init</code> sends the receiver <code>separator</code> before it forms the path, and the answer
@@ -378,8 +388,13 @@ a d#a/b d#x
 <p>A <code>path</code>, a <code>dir</code>, a <code>name</code>, a directory of a search path and the string that
 <code>writeChars</code> writes are read as <a href="index.html#r-class.index.string">a string argument</a> when
 the method does not read them as a <code>File</code>: the object is sent <code>request</code> with
-<code>STRING</code>, and when that does not answer a string its <code>makeString</code> is sent. The
-example prints what a probe object is sent in each place.</p>
+<code>STRING</code> once, and its answer is the string when it is one. The <code>request</code> of
+<code>Object</code> sends <code>makeString</code> when the object has one, so an object with a
+<code>makeString</code> method is read as its answer. Nothing else is sent to the object
+when the answer is not a string: that raises the error of the method's rule,
+except for the string that <code>writeChars</code> writes, which is then the answer of
+<code>string</code>, as <a href="#r-class.file.writechars">the writeChars rule</a> says. The example
+prints what a probe object is sent in each place.</p>
 <pre><code class="language-rexx">.environment~log = .array~new
 f = 'spec-file-str.tmp'
 call lineout f, 'x'
@@ -422,6 +437,58 @@ readChars name     [request STRING makeString]
 readLines name     [request STRING makeString]
 writeChars name    [request STRING makeString]
 writeChars string  [request STRING makeString]
+</code></pre>
+<div class="rule" id="r-class.file.absolutepath-answer"><a href="#r-class.file.absolutepath-answer">[class.file.absolutepath-answer]</a></div>
+<p>Where a method of <code>File</code> reads an argument as a <code>File</code>, it reads the answer of
+the argument's <code>absolutePath</code> as <a href="stream.html#r-class.stream.new.sends"><code>Stream~new</code></a> reads
+it. These are the <code>dir</code> of <code>new</code>, the argument of <code>renameTo</code> and of
+<code>compareTo</code>, and so of the comparison operators, an item of an array <code>path</code> of
+<code>searchPath</code>, and the name of <code>readChars</code>, <code>readLines</code>, <code>writeChars</code> and
+<code>writeLines</code>. Each is read so when its <code>isA</code> with the class <code>File</code> answers
+true. The answer of the <code>absolutePath</code> that <code>compareTo</code> sends its own receiver
+is read so too. <code>absolutePath</code> is sent once, and its answer is the path when it is a
+string; an instance of a subclass of <code>String</code> is read by its own characters
+(<a href="../conventions.html#r-conv.string.object">the conversion rule</a>). An answer that is not a string,
+<code>.nil</code> included, raises <code>SYNTAX 93.938</code> (<a href="#r-class.file.deviation.183">Deviation
+183</a>). No message is sent to the answer, and
+<code>renameTo</code> then moves nothing. In the example an object that claims to be a
+<code>File</code> answers a path, or <code>.nil</code>.</p>
+<pre><code class="language-rexx">w = 'spec-file-answer.tmp'
+a = .file~new(w)~absolutePath
+.file~writeChars(.faked~new(a), 'abc', 'Replace')
+say .file~readChars(.faked~new(a)) .file~readLines(.faked~new(a))~items
+say .file~new('x', .faked~new('/spec-dir'))~path
+say .file~new(w)~compareTo(.faked~new(a)) (.file~new(w) = .faked~new(a))
+call try '.file~readChars(.faked~new(.nil))'
+call try '.file~readLines(.faked~new(.nil))'
+call try ".file~writeChars(.faked~new(.nil), 'x')"
+call try ".file~writeLines(.faked~new(.nil), .array~of('x'))"
+junk = .file~new(w)~delete
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method absolutePath
+  expose answer
+  return answer
+</code></pre>
+<pre><code class="language-output">abc 1
+/spec-dir/x
+0 1
+.file~readChars(.faked~new(.nil)) =&gt; 93.938
+.file~readLines(.faked~new(.nil)) =&gt; 93.938
+.file~writeChars(.faked~new(.nil), 'x') =&gt; 93.938
+.file~writeLines(.faked~new(.nil), .array~of('x')) =&gt; 93.938
 </code></pre>
 <div class="rule" id="r-class.file.args.order"><a href="#r-class.file.args.order">[class.file.args.order]</a></div>
 <p>More arguments than a method of <code>File</code> takes raise <code>SYNTAX 93.902</code> and fewer
@@ -1141,7 +1208,9 @@ rule</a> says. The receiver keeps its own path, so
 its <code>exists</code> answers 0 afterwards and the argument's answers 1; a directory
 takes its contents along. The argument is sent <code>isA</code> with <code>.File</code>; one that
 answers false raises <code>SYNTAX 88.914</code>, as does a string or <code>.nil</code>, and no
-argument raises <code>SYNTAX 93.901</code>, a second one <code>93.902</code>. What happens when a
+argument raises <code>SYNTAX 93.901</code>, a second one <code>93.902</code>. The argument is then
+sent <code>absolutePath</code>, whose answer is read as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says. What happens when a
 directory is at the argument's path is the subject of <a href="#r-class.file.renameto.directory">the next
 rule</a>.
 The answer of <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that
@@ -1329,7 +1398,14 @@ as a message, <code>lastModified=</code> takes exactly one argument: none raises
 <code>SYNTAX 93.901</code> and a second one <code>93.902</code>.
 The answer of <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that
 is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.file.deviation.239">Deviation
-239</a>).</p>
+239</a>). The argument is then sent <code>fullDate</code> once,
+and its answer is read as a whole-number argument (<a href="index.html#r-class.index.string">the string
+rule</a>): a string as it is, an instance of a subclass of
+<code>String</code> by its own characters (<a href="#r-class.file.deviation.109">Deviation 109</a>),
+and any other object as its string value. An answer that is then not a whole
+number from -9223372036854775808 to 9223372036854775807 raises <code>SYNTAX 88.907</code>,
+and no time is set. The second example gives objects that claim to be a
+<code>DateTime</code>.</p>
 <pre><code class="language-rexx">f = .file~new('spec-file-time.tmp')
 call lineout f~path, 'x'
 call lineout f~path
@@ -1380,6 +1456,47 @@ f~"LASTMODIFIED="(.spy~new) =&gt; 88.914
 isA DateTime
 f~"LASTMODIFIED="(d, d) =&gt; 93.902
 2004-02-16T07:08:09.000000
+</code></pre>
+<pre><code class="language-rexx">f = .file~new('spec-file-time-answer.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+good = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)~fullDate
+call try .stand~new(.made~new(good))
+call try .stand~new(.nil)
+call try .stand~new('abc')
+call try .stand~new(.made~new('abc'))
+say f~"LASTACCESSED="(.stand~new(.made~new(good))) f~lastAccessed~isoDate
+junk = f~delete
+exit
+try:
+  signal on syntax name bad
+  r = f~"LASTMODIFIED="(arg(1))
+  say r f~lastModified~isoDate
+  return
+bad: say condition('o')~code
+  return
+::class stand
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method fullDate
+  expose answer
+  return answer
+::class made
+::method init
+  expose text
+  use arg text
+::method makeString
+  expose text
+  return text
+</code></pre>
+<pre><code class="language-output">1 2003-01-15T12:05:06.000000
+88.907
+88.907
+88.907
+1 2003-01-15T12:05:06.000000
 </code></pre>
 <div class="rule" id="r-class.file.lastaccessed"><a href="#r-class.file.lastaccessed">[class.file.lastaccessed]</a></div>
 <p><code>lastAccessed</code> answers when the file or directory at the absolute path was
@@ -1521,7 +1638,9 @@ The argument is sent <code>isA</code> with <code>.File</code> first; an argument
 instance of a subclass is one) raises <code>SYNTAX 88.914</code> then, and nothing more is
 sent (<a href="#r-class.file.deviation.126">Deviation 126</a>). Otherwise the receiver is
 sent <code>isCaseSensitive</code>, and then <code>absolutePath</code> is sent to the receiver and to
-the argument, in that order. When <code>isCaseSensitive</code> answers true the comparison
+the argument, in that order; each answer is read as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says, the receiver's before
+<code>absolutePath</code> is sent to the argument. When <code>isCaseSensitive</code> answers true the comparison
 tells upper and lower case letters apart. When it answers false two paths whose
 letters differ only in case are equal, and the order of the others is that of
 the paths with their letters from <code>a</code> to <code>z</code> written as capitals. No argument
@@ -1731,8 +1850,11 @@ SUB
 <code>path</code> is cut at every <code>:</code>, the class is sent <code>pathSeparator</code>, whose answer
 plays no part, and the empty pieces are dropped. Any other <code>path</code> is sent
 <code>request</code> with the argument <code>ARRAY</code>. When it answers an array, its items are
-the directories, each read as <a href="index.html#r-class.index.string">a string argument</a>, so a
-<code>.nil</code> item raises <code>SYNTAX 88.909</code>. A path object outside the <code>Array</code> class and
+the directories. An item is sent <code>isA</code> with the class <code>File</code>; one that answers
+true is read by its <code>absolutePath</code>, as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says, and any other is read as <a href="index.html#r-class.index.string">a
+string argument</a>, so a <code>.nil</code> item raises <code>SYNTAX 88.909</code>. The answer of an item's <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: one that is then neither 0 nor 1 raises <code>SYNTAX 34.1</code>. A path object outside the <code>Array</code> class and
 its subclasses can supply a string through <code>request('STRING')</code> when the
 array request gives no array. A path that supplies neither valid form raises
 <code>SYNTAX 98.913</code> (<a href="#r-class.file.deviation.183">Deviation 183</a>). Whether the
@@ -1785,6 +1907,7 @@ call show 'a.txt', 5
 call show 'a.txt', .nil
 call show 'a.txt', .array~of(.nil)
 call show 'a.txt', .object~new
+call show 'a.txt', .array~of(.fuzzy~new)
 call setlocal
 call value 'PATH', d2':'d1, 'ENVIRONMENT'
 r = .file~searchPath('a.txt')
@@ -1818,6 +1941,9 @@ try:
 bad2: say arg(1) '=&gt;' condition('o')~code
   return
 ::class sub subclass file
+::class fuzzy
+::method isA
+  return 'maybe'
 </code></pre>
 <pre><code class="language-output">[a.txt] ./spec-file-search.tmp/d1/a.txt
 [a.txt] ./spec-file-search.tmp/d2/a.txt
@@ -1837,6 +1963,7 @@ bad2: say arg(1) '=&gt;' condition('o')~code
 [a.txt] 98.913
 [a.txt] 88.909
 [a.txt] 98.913
+[a.txt] 34.1
 File 1
 File 1
 .file~searchPath =&gt; 93.901
@@ -1943,9 +2070,12 @@ pathSeparator
 <p><code>readChars</code> takes the name of a file, and answers the whole content of the
 file as a string, bytes unchanged, line ends included. The name is a <code>File</code>
 or a string: an argument that is sent <code>isA</code> with <code>.File</code> and answers true is
-read by its <code>absolutePath</code>, and any other is read as a <a href="index.html#r-class.index.string">string
-argument</a>. An argument that has no string value, as
-<code>.nil</code> has none, raises <code>SYNTAX 93.938</code>. A file that cannot be read, as one
+read by its <code>absolutePath</code>, as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says, and any other is read as a
+<a href="index.html#r-class.index.string">string argument</a>. An argument that has no string value, as
+<code>.nil</code> has none, raises <code>SYNTAX 93.938</code>. The answer of <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a
+truth value</a>: one that is then neither 0 nor 1 raises
+<code>SYNTAX 34.1</code>. A file that cannot be read, as one
 that does not exist or a directory, answers the empty string. No argument
 raises <code>SYNTAX 93.901</code> and a second one <code>93.902</code>.</p>
 <pre><code class="language-rexx">f = 'spec-file-readchars.tmp'
@@ -1960,6 +2090,7 @@ call try '.file~readChars'
 call try '.file~readChars(f, 1)'
 call try '.file~readChars(.nil)'
 call try '.file~readChars(.object~new)'
+call try '.file~readChars(.fuzzy~new)'
 .environment~log = .array~new
 say (.file~readChars(.logfile~new(f)) == x)
 say .environment~log~toString(,' ')
@@ -1979,6 +2110,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method absolutePath
   .environment~log~append('absolutePath')
   forward class (super)
+::class fuzzy
+::method isA
+  return 'maybe'
 </code></pre>
 <pre><code class="language-output">String 10 61620D0A63640A1A6566
 1 1
@@ -1988,6 +2122,7 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .file~readChars(f, 1) =&gt; 93.902
 .file~readChars(.nil) =&gt; 93.938
 .file~readChars(.object~new) =&gt; 93.938
+.file~readChars(.fuzzy~new) =&gt; 34.1
 1
 isA File absolutePath
 </code></pre>
@@ -2063,8 +2198,12 @@ read as <a href="#r-class.file.readchars"><code>readChars</code></a> reads it, w
 and a call whose name and <code>mode</code> are both wrong raises the error of one of
 them, as <a href="../conventions.html#r-conv.error.precedence">the precedence rule</a> says. The string is
 read as the string value of an argument (<a href="index.html#r-class.index.string">the string
-rule</a>), so <code>.nil</code> is written as <code>The NIL object</code> and no
-object is refused. A file that cannot be opened is not written, and nothing is
+rule</a>), so <code>.nil</code> is written as <code>The NIL object</code>. An
+object whose <code>request</code> with <code>STRING</code> answers no string is written as the
+answer of its <code>string</code>. When that answer is no string either, it is read as <a href="index.html#r-class.index.string">a
+string argument</a>: an object with a <code>makeString</code> method
+is written as its answer, and one with no string value, as an instance of
+<code>Object</code> has none, raises <code>SYNTAX 88.909</code>. A file that cannot be opened is not written, and nothing is
 reported. No argument raises <code>SYNTAX 93.901</code>, a call with only the name
 <code>93.901</code> as well, and a fourth argument <code>93.902</code>.</p>
 <pre><code class="language-rexx">f = 'spec-file-writechars.tmp'
@@ -2093,6 +2232,9 @@ call try '.file~writeChars'
 call try '.file~writeChars(f)'
 call try '.file~writeChars(f, "x", "A", 1)'
 call try 'f2 = .file~writeChars(f, "x")'
+call try '.file~writeChars(f, .giver~new(.object~new))'
+.file~writeChars(f, .giver~new(.made~new('made')), 'Replace')
+say .file~readChars(f)
 junk = .file~new(f)~delete
 exit
 try:
@@ -2102,6 +2244,20 @@ try:
   return
 bad: say arg(1) '=&gt;' condition('o')~code
   return
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
+::class made
+::method init
+  expose text
+  use arg text
+::method makeString
+  expose text
+  return text
 </code></pre>
 <pre><code class="language-output">abcdef
 X
@@ -2117,6 +2273,8 @@ The NIL object12
 .file~writeChars(f) =&gt; 93.901
 .file~writeChars(f, "x", "A", 1) =&gt; 93.902
 f2 = .file~writeChars(f, "x") =&gt; 91.999
+.file~writeChars(f, .giver~new(.object~new)) =&gt; 88.909
+made
 </code></pre>
 <div class="rule" id="r-class.file.writelines"><a href="#r-class.file.writelines">[class.file.writelines]</a></div>
 <p><code>writeLines</code> takes the name of a file, an ordered collection and an optional
@@ -2133,7 +2291,10 @@ them, as <a href="../conventions.html#r-conv.error.precedence">the precedence ru
 then sent <code>request</code> with the argument <code>ARRAY</code>, a <code>List</code> subclass among them
 (<a href="#r-class.file.deviation.118">Deviation 118</a>), and the items of the array that
 answers are written in order, each as its string value (<a href="index.html#r-class.index.string">the string
-rule</a>); a position with no item is left out, and an
+rule</a>), and what an item's <code>string</code> answers is read as
+<a href="#r-class.file.writechars"><code>writeChars</code></a> reads that of its string, so one with
+no string value raises <code>SYNTAX 88.909</code>;
+a position with no item is left out, and an
 answer that is not an array raises <code>SYNTAX 98.913</code>. An instance of a subclass
 of <code>Array</code> is an array (<a href="#r-class.file.deviation.242">Deviation 242</a>). Whether a
 position has an item is asked of the array with <code>hasIndex</code>, and the answer is
@@ -2176,6 +2337,7 @@ call try '.file~writeLines(f, .mutablebuffer~new("abc"))'
 call try '.file~writeLines(.nil, .array~of("a"))'
 call try '.file~writeLines(f, .array~of("a"), "")'
 call try '.file~writeLines(f, .bad~new)'
+call try '.file~writeLines(f, .array~of(.giver~new(.object~new)))'
 call try '.file~writeLines'
 call try '.file~writeLines(f)'
 call try '.file~writeLines(f, .array~of("a"), "A", 1)'
@@ -2201,6 +2363,13 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method isA
   .environment~log~append('isA' arg(1)~id)
   return 0
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
 </code></pre>
 <pre><code class="language-output">6F6E650A74776F0A74687265650A666F75720A
 610A620A310A322E35300A
@@ -2223,6 +2392,7 @@ an Object
 .file~writeLines(.nil, .array~of("a")) =&gt; 93.938
 .file~writeLines(f, .array~of("a"), "") =&gt; 88.916
 .file~writeLines(f, .bad~new) =&gt; 98.913
+.file~writeLines(f, .array~of(.giver~new(.object~new))) =&gt; 88.909
 .file~writeLines =&gt; 93.901
 .file~writeLines(f) =&gt; 93.901
 .file~writeLines(f, .array~of("a"), "A", 1) =&gt; 93.902
@@ -2261,7 +2431,12 @@ mode or any other string argument of <code>File</code> is read by its own charac
 says, and its answer is read so), and <code>request</code>, <code>makeString</code> and <code>string</code> are
 not sent to it (<a href="string.html#r-class.string.deviation.109">Deviation 109</a>). ooRexx sends
 such an instance <code>request</code> with <code>STRING</code>, so an override can change what is
-read.</p>
+read.
+Such an instance that the <code>string</code> of the string that <code>writeChars</code> writes
+answers, or that the <code>fullDate</code> that <code>lastModified=</code> and <code>lastAccessed=</code> send
+answers, is read so too, and no message is sent to it. ooRexx sends it
+<code>request</code> and <code>makeString</code>. In the second example those answers log every
+message they are sent, and none is logged.</p>
 <pre><code class="language-rexx">.environment~sent = 0
 p = .digits~new('p/q')
 say .file~new(p)~path .file~new('a', p)~path
@@ -2280,6 +2455,40 @@ say 'sends' .environment~sent
 <pre><code class="language-output">p/q p/q/a
 abc
 sends 0
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-file-dev109-answer.tmp'
+.local~log = ''
+names = '== \== = \= &lt;&lt; &gt;&gt; || length left right substr pos upper strip',
+  'makeString request string isA isInstanceOf compareTo'
+do n over names~makeArray(' ')
+  .logged~define(n, .method~new(n, ".local~log = .log '"n"'; forward class (super)"))
+end
+.file~writeChars(f, .giver~new(.logged~new('abc')), 'Replace')
+say .file~readChars(f) '|'.log
+stamp = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)~fullDate
+say .file~new(f)~"LASTMODIFIED="(.stand~new(.logged~new(stamp))),
+    .file~new(f)~lastModified~isoDate '|'.log
+junk = .file~new(f)~delete
+::class stand
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method fullDate
+  expose answer
+  return answer
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
+::class logged subclass string
+</code></pre>
+<pre><code class="language-output">abc |
+1 2003-01-15T12:05:06.000000 |
 </code></pre>
 <div class="rule" id="r-class.file.deviation.118"><a href="#r-class.file.deviation.118">[class.file.deviation.118]</a></div>
 <p>An instance of a subclass of <code>List</code> that is given to <code>writeLines</code> is sent
@@ -2418,7 +2627,24 @@ object without that method raises <code>SYNTAX 97.1</code> even if <code>MAKESTR
 a valid mode. <code>searchPath</code> also accepts a directory list from an object's
 <code>request('STRING')</code> when its array conversion gives no array; the <code>textPath</code>
 of the second example answers 1 to <code>isInstanceOf</code> and is not asked. ooRexx
-raises <code>SYNTAX 98.913</code> in that case.</p>
+raises <code>SYNTAX 98.913</code> in that case.
+A <code>File</code> argument whose <code>absolutePath</code> answers no string, <code>.nil</code> included,
+raises <code>SYNTAX 93.938</code> wherever a method of <code>File</code> reads it, and so does the
+receiver of <code>compareTo</code> when its own <code>absolutePath</code> answers no string; an
+instance of a subclass of <code>String</code> that either answers is read by its own
+characters, and no message is sent to the answer, as <a href="#r-class.file.absolutepath-answer">the absolutePath answer
+rule</a> says. ooRexx sends the receiver's
+answer <code>compareTo</code>, so an answer without that method raises <code>SYNTAX 97.1</code>. ooRexx sends an answer that is no
+string <code>request</code> with <code>STRING</code>, and raises <code>SYNTAX 88.909</code> from <code>new</code>,
+<code>compareTo</code>, the comparison operators and <code>searchPath</code>, and <code>SYNTAX 93.938</code>
+from <code>readChars</code>, <code>readLines</code>, <code>writeChars</code> and <code>writeLines</code>; it sends an
+instance of a subclass of <code>String</code> <code>request</code> and <code>makeString</code>. Its <code>renameTo</code>
+sends the argument <code>qualifiedPath</code> instead of <code>absolutePath</code>, so it raises
+<code>SYNTAX 97.1</code> for an object that claims to be a <code>File</code> without being one,
+whatever that object's <code>absolutePath</code> answers. In the third example, whose
+receiver ignores case, such an object answers <code>.nil</code>, then an object that logs every message it is sent, then
+an instance of a subclass of <code>String</code> that logs likewise and names the absolute
+path of a file that does not exist yet; nothing is logged.</p>
 <pre><code class="language-rexx">f = 'spec-file-write-mode.tmp'
 .file~writeChars(f, 'original', 'replace')
 .file~writeChars(f, 'one', .mode~new('  replace'))
@@ -2522,6 +2748,119 @@ second
 98.913
 first
 98.913
+</code></pre>
+<pre><code class="language-rexx">w = 'spec-file-dev183-answer.tmp'
+f = .caseless~new(w)
+.local~path = f~absolutePath
+names = '== \== = \= &lt;&lt; &gt;&gt; &lt; &gt; &lt;= &gt;= || upper lower length right left substr',
+  'pos lastPos translate verify strip makeString request string isA',
+  'isInstanceOf compareTo caselessEquals hashCode startsWith'
+do n over names~makeArray(' ')
+  .logged~define(n, .method~new(n, ".local~log = .log '"n"'; forward class (super)"))
+end
+do kind over 'nil plain sub'~makeArray(' ')
+  say '--' kind
+  call try kind, "r = .file~new('x', fake)~name"
+  call try kind, 'r = f~renameTo(fake)'
+  call try kind, 'r = f~compareTo(fake)'
+  call try kind, 'r = (f = fake)'
+  call try kind, 'r = .standin~new(w, kind)~compareTo(f)'
+  call try kind, "r = .file~searchPath('x', .array~of(fake))"
+  call try kind, 'r = .file~readChars(fake)~length'
+  call try kind, 'r = .file~readLines(fake)~items'
+  call try kind, ".file~writeChars(fake, 'a'); r = .file~readChars(w)"
+  call try kind, ".file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w))"
+end
+junk = f~delete
+exit
+try:
+  use arg kind, code
+  .local~log = ''
+  fake = .faked~new(kind)
+  signal on syntax name bad
+  interpret code
+  say code '=&gt;' r '|'.log
+  return
+bad: say code '=&gt;' condition('o')~code '|'.log
+  return
+::class faked
+::method init
+  expose kind
+  use arg kind
+::method isA
+  return 1
+::method absolutePath
+  expose kind
+  if kind == 'nil' then return .nil
+  if kind == 'plain' then return .plain~new
+  return .logged~new(.path)
+::class caseless subclass file
+::method isCaseSensitive
+  return 0
+::class standin subclass caseless
+::method init
+  expose kind
+  use arg path, kind
+  self~init:super(path)
+::method absolutePath
+  expose kind
+  if kind == 'nil' then return .nil
+  if kind == 'plain' then return .plain~new
+  return .logged~new(.path)
+::class plain
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method isInstanceOf
+  .local~log = .log 'isInstanceOf'
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+::class logged subclass string
+</code></pre>
+<pre><code class="language-output">-- nil
+r = .file~new('x', fake)~name =&gt; 93.938 |
+r = f~renameTo(fake) =&gt; 93.938 |
+r = f~compareTo(fake) =&gt; 93.938 |
+r = (f = fake) =&gt; 93.938 |
+r = .standin~new(w, kind)~compareTo(f) =&gt; 93.938 |
+r = .file~searchPath('x', .array~of(fake)) =&gt; 93.938 |
+r = .file~readChars(fake)~length =&gt; 93.938 |
+r = .file~readLines(fake)~items =&gt; 93.938 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) =&gt; 93.938 |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) =&gt; 93.938 |
+-- plain
+r = .file~new('x', fake)~name =&gt; 93.938 |
+r = f~renameTo(fake) =&gt; 93.938 |
+r = f~compareTo(fake) =&gt; 93.938 |
+r = (f = fake) =&gt; 93.938 |
+r = .standin~new(w, kind)~compareTo(f) =&gt; 93.938 |
+r = .file~searchPath('x', .array~of(fake)) =&gt; 93.938 |
+r = .file~readChars(fake)~length =&gt; 93.938 |
+r = .file~readLines(fake)~items =&gt; 93.938 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) =&gt; 93.938 |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) =&gt; 93.938 |
+-- sub
+r = .file~new('x', fake)~name =&gt; x |
+r = f~renameTo(fake) =&gt; 0 |
+r = f~compareTo(fake) =&gt; 0 |
+r = (f = fake) =&gt; 1 |
+r = .standin~new(w, kind)~compareTo(f) =&gt; 0 |
+r = .file~searchPath('x', .array~of(fake)) =&gt; The NIL object |
+r = .file~readChars(fake)~length =&gt; 0 |
+r = .file~readLines(fake)~items =&gt; 0 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) =&gt; a |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) =&gt; 61620A |
 </code></pre>
 <div class="rule" id="r-class.file.deviation.206"><a href="#r-class.file.deviation.206">[class.file.deviation.206]</a></div>
 <p>The methods of <code>File</code> that use the object's state are <code>absoluteFile</code>,
@@ -2701,6 +3040,25 @@ bad: return 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.913 exists 0
 SYNTAX 34.901 exists 0
 SYNTAX 98.913 old
+</code></pre>
+<div class="rule" id="r-class.file.deviation.247"><a href="#r-class.file.deviation.247">[class.file.deviation.247]</a></div>
+<p><code>renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>
+answers, as <a href="#r-class.file.renameto">the renameTo rule</a> says, also when the
+argument is an instance of a subclass of <code>File</code> that overrides <code>absolutePath</code>.
+ooRexx sends the argument no <code>absolutePath</code> and moves the file to the path that
+the instance was made with, so the example prints <code>1 1 0</code> there.</p>
+<pre><code class="language-rexx">call lineout 'spec-file-dev247-from.tmp', 'x'
+call lineout 'spec-file-dev247-from.tmp'
+r = .file~new('spec-file-dev247-from.tmp')~renameTo(.elsewhere~new('spec-file-dev247-made.tmp'))
+say r .file~new('spec-file-dev247-made.tmp')~exists,
+    .file~new('spec-file-dev247-other.tmp')~exists
+junk = .file~new('spec-file-dev247-made.tmp')~delete
+junk = .file~new('spec-file-dev247-other.tmp')~delete
+::class elsewhere subclass file
+::method absolutePath
+  return .file~new('spec-file-dev247-other.tmp')~absolutePath
+</code></pre>
+<pre><code class="language-output">1 0 1
 </code></pre>
 
                     </main>

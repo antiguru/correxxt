@@ -1477,6 +1477,20 @@ an object outside the array class hierarchy supplies no array. ooRexx raises
 <p><code>File~writeChars</code> and <code>File~writeLines</code> convert their mode as a string
 argument. ooRexx sends <code>STRIP</code> to the mode itself, so a mode object without
 that method raises <code>SYNTAX 97.1</code> even if it can supply valid mode text.</p>
+<p><code>File</code> reads what <code>absolutePath</code> answers for an argument that claims to be a
+<code>File</code> as <code>Stream~new</code> reads it: the <code>dir</code> of <code>new</code>, the argument of <code>renameTo</code>
+and of <code>compareTo</code>, and so of the comparison operators, an item of an array
+<code>path</code> of <code>searchPath</code>, and the name of <code>readChars</code>, <code>readLines</code>, <code>writeChars</code>
+and <code>writeLines</code>, and the receiver's own answer in <code>compareTo</code>. An answer that
+is no string, <code>.nil</code> included, raises <code>SYNTAX 93.938</code>, an instance of a
+subclass of <code>String</code> is read by its own characters, and no message is sent to
+the answer. ooRexx sends an argument's answer that is no string
+<code>REQUEST('STRING')</code>, and raises <code>SYNTAX 88.909</code> from <code>new</code>, <code>compareTo</code>, the
+comparison operators and <code>searchPath</code>; it sends the receiver's answer
+<code>compareTo</code>, which raises <code>SYNTAX 97.1</code> for an answer without that method; its
+<code>renameTo</code> sends the argument <code>qualifiedPath</code> instead of <code>absolutePath</code>, and
+raises <code>SYNTAX 97.1</code> for an object that is not a <code>File</code>
+(<a href="classes/file.html#r-class.file.deviation.183">example</a>).</p>
 <p><code>Properties</code> reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and <code>getWhole</code> can return the original default object. When loading or
@@ -1970,6 +1984,12 @@ it checks the mode and before it reads the collection: when it then raises,
 such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
 file that did not exist is left behind empty, and with <code>Replace</code> an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
+<h2 id="247-renameto-reads-the-arguments-absolutepath"><a class="header" href="#247-renameto-reads-the-arguments-absolutepath">247. renameTo reads the argument's absolutePath</a></h2>
+<p><code>File~renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>
+answers, so a subclass of <code>File</code> that overrides <code>absolutePath</code> decides where the
+file goes (<a href="classes/file.html#r-class.file.deviation.247">rule</a>). ooRexx sends the argument no
+<code>absolutePath</code> and moves the file to the path the instance was made with.
+Ruled by the owner on 2026-12-18 (#1917).</p>
 
                     </main>
 
