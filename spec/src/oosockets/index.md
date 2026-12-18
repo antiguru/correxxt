@@ -220,9 +220,10 @@ for the host name or the address the client was given, as its subject's
 [alternative names](r:oosockets.certificate.names) say (its common name is not
 looked at), for a TLS server where its extended key usage names purposes, and
 trusted: issued, through the certificates the server sent with it, by a
-certificate trusted that may issue others. A server that asks its clients for a certificate verifies
-a client's in the same way, without a host name, for a TLS client, and with
-[the certificates trusted explicitly](r:oosockets.tlsoptions.trust) only.
+certificate trusted that may issue others. A server that asks its clients for
+a certificate verifies a client's in the same way, without a host name, for a
+TLS client, and with [the certificates trusted
+explicitly](r:oosockets.tlsoptions.trust) only.
 
 r[oosockets.index.trust.system]
 Where the client's [`TLSOptions`](tlsoptions.md) trusts no certificate
@@ -231,7 +232,9 @@ with the certificates it trusts and by its own rules: on Windows and macOS,
 the system's own verification; elsewhere, the certificates of the system's
 store. The package itself checks no revocation. Where the system's store holds
 no certificate, no server's certificate is trusted, and the handshake fails
-with the words `certificate is not trusted`.
+with the words `certificate is not trusted`. Any other failure of the system
+to make its verifier is a failure of the client, reported as a failure of the
+system ([the words rule](r:oosockets.index.errors.what)).
 
 r[oosockets.index.trust.explicit]
 Where certificates are trusted explicitly

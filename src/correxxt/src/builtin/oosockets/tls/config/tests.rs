@@ -335,18 +335,15 @@ fn unix_seconds() {
     assert_eq!(moment(1, 1, 1, 0, 0, 0).unix_seconds(), -62_135_596_800);
 }
 
-/// A system whose verifier cannot be made, as one whose store holds no
-/// certificate, trusts none: a client that trusts nothing explicitly is
-/// made, and a server's certificate is `certificate is not trusted`
-/// (`r[oosockets.index.trust.system]`).
+/// A system whose store holds no certificate trusts none: a client that
+/// trusts nothing explicitly is made, and a server's certificate is
+/// `certificate is not trusted` (`r[oosockets.index.trust.system]`).
 #[test]
 fn an_empty_system_store_trusts_nothing() {
     let der = files::trusted(&fixture("server.pem"), b"")
         .unwrap()
         .remove(0);
-    let empty = Err(Error::General(
-        "No CA certificates were loaded from the system".to_string(),
-    ));
+    let empty = Err(Error::General(EMPTY_SYSTEM_STORE.to_string()));
     let verifier = ServerVerifier::with_system(Arc::new(Settings::default()), Some(empty))
         .expect("a client is made where the system trusts nothing");
     let host = ServerName::try_from("localhost").unwrap();
@@ -357,4 +354,15 @@ fn an_empty_system_store_trusts_nothing() {
         certificate_words(&error, false),
         Some("certificate is not trusted")
     );
+}
+
+/// Any other failure to make the system's verifier is a failure of the client
+/// to be made, not an untrusted certificate (`r[oosockets.index.trust.system]`).
+#[test]
+fn another_failure_of_the_system_verifier_fails_the_client() {
+    let broken = Err(Error::General(
+        "the system's store is unreadable".to_string(),
+    ));
+    let made = ServerVerifier::with_system(Arc::new(Settings::default()), Some(broken));
+    assert!(matches!(made, Err(Error::General(why)) if why == "the system's store is unreadable"));
 }

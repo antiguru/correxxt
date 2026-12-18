@@ -240,18 +240,24 @@ fn anchors(settings: &Settings) -> RootCertStore {
         settings
             .trusted
             .iter()
+            // Every certificate trusted is readable (`r[oosockets.tlsoptions.files]`).
             .filter(|der| x509::read(der).is_some_and(|fields| fields.may_issue()))
             .cloned(),
     );
     roots
 }
 
+/// The error the system's verifier makes where the system's store holds no
+/// certificate it can use: the one failure of making it that is not an error
+/// of the client.
+const EMPTY_SYSTEM_STORE: &str = "No CA certificates were loaded from the system";
+
 /// The verification of a server's certificate by a client.
 #[derive(Debug)]
 pub(crate) struct ServerVerifier {
     /// The chain's verification, by the certificates trusted or by the
     /// system. `None` where nothing can be an anchor: no certificate trusted
-    /// explicitly may issue others, or the system's verifier cannot be made.
+    /// explicitly may issue others, or the system's store holds none.
     chain: Option<Arc<dyn ServerCertVerifier>>,
     settings: Arc<Settings>,
     provider: Arc<CryptoProvider>,
@@ -276,12 +282,14 @@ impl ServerVerifier {
     ) -> Result<ServerVerifier, Error> {
         let provider = provider();
         let chain: Option<Arc<dyn ServerCertVerifier>> = if let Some(system) = system {
-            // A system whose verifier cannot be made, as one whose store
-            // holds no certificate, trusts none: every server's certificate
-            // is then not trusted (`r[oosockets.index.trust.system]`).
+            // A system whose store holds no certificate trusts none: every
+            // server's certificate is then not trusted
+            // (`r[oosockets.index.trust.system]`). Any other failure to make
+            // the verifier is the client's failure to be made.
             match system {
                 Ok(verifier) => Some(Arc::new(verifier)),
-                Err(_) => None,
+                Err(Error::General(why)) if why == EMPTY_SYSTEM_STORE => None,
+                Err(error) => return Err(error),
             }
         } else {
             let roots = anchors(&settings);
