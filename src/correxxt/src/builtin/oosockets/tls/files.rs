@@ -119,6 +119,19 @@ fn keystore_error(error: Unreadable) -> FileError {
     }
 }
 
+/// Refuses a keystore's `certificates` when one cannot be read: it is
+/// damaged, and is not dropped or kept as nothing
+/// (`r[oosockets.tlsoptions.files]`). Shared by `trust` and `certificate`.
+fn all_readable(certificates: &[(Vec<u8>, Option<Vec<u8>>)]) -> Result<(), FileError> {
+    if certificates
+        .iter()
+        .any(|(der, _)| x509::read(der).is_none())
+    {
+        return Err(FileError::KeystoreUnreadable("damaged file"));
+    }
+    Ok(())
+}
+
 /// The certificates of the file at `path`, to be trusted: every
 /// certificate of PEM text, the one of a DER file, or every certificate of
 /// a keystore, in their order.
@@ -138,15 +151,7 @@ fn trusted_of(data: &[u8], password: &[u8]) -> Result<Vec<CertificateDer<'static
             let certificates = pkcs12::read(data, password)
                 .map_err(keystore_error)?
                 .certificates;
-            // A certificate that cannot be read is trusted as nothing, and
-            // is not dropped: the keystore is damaged
-            // (`r[oosockets.tlsoptions.files]`).
-            if certificates
-                .iter()
-                .any(|(der, _)| x509::read(der).is_none())
-            {
-                return Err(FileError::KeystoreUnreadable("damaged file"));
-            }
+            all_readable(&certificates)?;
             certificates
                 .into_iter()
                 .map(|(der, _)| CertificateDer::from(der))
@@ -225,6 +230,7 @@ fn keystore_identity(contents: pkcs12::Contents) -> Result<Identity, FileError> 
     if certificates.is_empty() {
         return Err(FileError::NoCertificate);
     }
+    all_readable(&certificates)?;
     let (key, key_id) = contents.keys.into_iter().next().ok_or(FileError::NoKey)?;
     let first = key_id
         .as_ref()

@@ -141,19 +141,20 @@ PBKDF2 and AES), `RSA PRIVATE KEY` (PKCS#1) or `EC PRIVATE KEY` (SEC1). A
 keystore is read with the password: its certificates for `trust`, and for
 `certificate` its key with the certificate of the same local key ID, else its
 first one, and the certificates that issued it. A keystore that holds a
-certificate that cannot be read is damaged and cannot be read. A keystore's or a key's
-encryption other than PBES2 with PBKDF2 and AES, such as the older PKCS#12
-encryptions and the encryption of a PEM key named in `Proc-Type` and `DEK-Info`
-lines ([the deviation rule](r:oosockets.tlsoptions.deviation.248)), cannot be
-read. A keystore, or an encrypted key in PEM text, whose key derivations
-together take more than 10,000,000 iterations of their hash cannot be read
-either, as a file made to stall its reader
-([the deviation rule](r:oosockets.tlsoptions.deviation.249)). Every derivation the reading makes
-counts, a second one of a keystore's MAC too, which a keystore read with the
-null string as its password may need, and a derivation that makes more than
-one hash's output counts its iterations once for each. A DER
-file holds no key, and a password is not used for a file that is not
-encrypted.
+certificate that cannot be read is damaged and cannot be read. A keystore's
+or a key's encryption other than PBES2 with PBKDF2 and AES, such as the older
+PKCS#12 encryptions and the encryption of a PEM key named in `Proc-Type` and
+`DEK-Info` lines
+([the deviation rule](r:oosockets.tlsoptions.deviation.248)), cannot be read.
+A keystore, or an encrypted key in PEM text, whose key derivations together
+take more than 10,000,000 iterations of their hash cannot be read either, as
+a file made to stall its reader
+([the deviation rule](r:oosockets.tlsoptions.deviation.249)). Every
+derivation the reading makes counts, a second one of a keystore's MAC too,
+which a keystore read with the null string as its password may need, and a
+derivation that makes more than one hash's output counts its iterations once
+for each. A DER file holds no key, and a password is not used for a file that
+is not encrypted.
 
 r[oosockets.tlsoptions.files.errors]
 A file that cannot be used raises `SYNTAX 48.4` with `cannot use`, the file

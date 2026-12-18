@@ -155,3 +155,19 @@ fn a_keystore_certificate_that_cannot_be_read_is_refused() {
         Err(FileError::KeystoreUnreadable("damaged file"))
     ));
 }
+
+/// A keystore's certificate that cannot be read is refused where it would
+/// be an identity too (`r[oosockets.tlsoptions.files]`).
+#[test]
+fn a_keystore_identity_certificate_that_cannot_be_read_is_refused() {
+    let fixture = std::fs::read(format!("{FIXTURES}/ca.der")).unwrap();
+    let holding = |certificate: &[u8]| pkcs12::Contents {
+        certificates: vec![(certificate.to_vec(), None)],
+        keys: vec![(b"key".to_vec(), None)],
+    };
+    assert_eq!(keystore_identity(holding(&fixture)).unwrap().chain.len(), 1);
+    assert!(matches!(
+        keystore_identity(holding(b"not a certificate")),
+        Err(FileError::KeystoreUnreadable("damaged file"))
+    ));
+}
