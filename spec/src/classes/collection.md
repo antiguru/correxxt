@@ -1091,20 +1091,19 @@ disjoint a YES => ok
 ```
 
 r[class.collection.operand.error]
-Each of the seven operations takes exactly one argument: none raises
-`SYNTAX 93.901` and a second raises `SYNTAX 93.902`. An argument that `isA`
-does not report as ordered or as a map and that has neither a `makeArray`
-method nor an `unknown` method, `.nil` and an object of a class with neither
-included, raises `SYNTAX 93.948` from `union`, `difference`, `intersection`,
-`xor`, `subset` and `disjoint`. An `unknown` method stands in for the
-`makeArray` that the argument lacks, for each of the six, and the argument is
-not asked what it understands. `equivalent` sends `items` to the argument first, and raises
-`SYNTAX 97.1` for the same objects. A string is read by its `makeArray`, so
-`union`, `intersection`, `xor` and `disjoint` read a string without line ends
-as a list of one element. A string has no `items` method, which `difference`
-and `subset` need after they have read the argument and `equivalent` needs
-first: a string raises `SYNTAX 93.948` from the first two and `SYNTAX 97.1`
-from `equivalent`.
+Each of the seven operations takes exactly one argument: none raises `SYNTAX
+93.901` and a second raises `SYNTAX 93.902`. An argument that `isA` does not
+report as ordered or as a map and that has neither a `makeArray` method nor an
+`unknown` method, `.nil` and an object of a class with neither included, raises
+`SYNTAX 93.948` from `union`, `difference`, `intersection`, `xor`, `subset` and
+`disjoint`. An `unknown` method stands in for the `makeArray` that the argument
+lacks, for each of the six, and the argument is not asked what it understands.
+`equivalent` sends `items` to the argument first, and raises `SYNTAX 97.1` for
+the same objects. A string is read by its `makeArray`, so `union`,
+`intersection`, `xor` and `disjoint` read a string without line ends as a list
+of one element. A string has no `items` method, which `difference` and `subset`
+need after they have read the argument and `equivalent` needs first: a string
+raises `SYNTAX 93.948` from the first two and `SYNTAX 97.1` from `equivalent`.
 
 ```rexx
 a = .box~new('a b')
