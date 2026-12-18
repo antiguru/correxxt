@@ -177,8 +177,10 @@ fn handshake(input: &str) -> String {
             .with_no_client_auth();
         (Arc::new(config), NamedIssuers::default())
     } else {
-        let client = client(&client_end.settings).unwrap();
-        (client.config, client.named)
+        match client(&client_end.settings) {
+            Ok(client) => (client.config, client.named),
+            Err(error) => return format!("client configuration: {error}\n"),
+        }
     };
     let server_config = if server_end.only_1_2 {
         let settings = Arc::new(server_end.settings.clone());
@@ -330,4 +332,28 @@ fn unix_seconds() {
         1_709_209_815
     );
     assert_eq!(moment(1, 1, 1, 0, 0, 0).unix_seconds(), -62_135_596_800);
+}
+
+/// A system whose verifier cannot be made, as one whose store holds no
+/// certificate, trusts none: a client that trusts nothing explicitly is
+/// made, and a server's certificate is `certificate is not trusted`
+/// (`r[oosockets.index.trust.system]`).
+#[test]
+fn an_empty_system_store_trusts_nothing() {
+    let der = files::trusted(&fixture("server.pem"), b"")
+        .unwrap()
+        .remove(0);
+    let empty = Err(Error::General(
+        "No CA certificates were loaded from the system".to_string(),
+    ));
+    let verifier = ServerVerifier::with_system(Arc::new(Settings::default()), Some(empty))
+        .expect("a client is made where the system trusts nothing");
+    let host = ServerName::try_from("localhost").unwrap();
+    let error = verifier
+        .verify(&der, &[], &host, UnixTime::now())
+        .expect_err("nothing is trusted");
+    assert_eq!(
+        certificate_words(&error, false),
+        Some("certificate is not trusted")
+    );
 }

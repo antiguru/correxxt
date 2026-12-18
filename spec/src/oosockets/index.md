@@ -229,7 +229,9 @@ Where the client's [`TLSOptions`](tlsoptions.md) trusts no certificate
 explicitly, the system decides whether its server's certificate is trusted,
 with the certificates it trusts and by its own rules: on Windows and macOS,
 the system's own verification; elsewhere, the certificates of the system's
-store. The package itself checks no revocation.
+store. The package itself checks no revocation. Where the system's store holds
+no certificate, no server's certificate is trusted, and the handshake fails
+with the words `certificate is not trusted`.
 
 r[oosockets.index.trust.explicit]
 Where certificates are trusted explicitly

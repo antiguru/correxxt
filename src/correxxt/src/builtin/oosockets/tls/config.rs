@@ -235,7 +235,8 @@ fn for_host(names: &[AltName], host: &ServerName<'_>) -> bool {
 #[derive(Debug)]
 pub(crate) struct ServerVerifier {
     /// The chain's verification, by the certificates trusted or by the
-    /// system. `None` where no trusted certificate can be an anchor.
+    /// system. `None` where nothing can be an anchor: no certificate trusted
+    /// explicitly can be one, or the system's verifier cannot be made.
     chain: Option<Arc<dyn ServerCertVerifier>>,
     settings: Arc<Settings>,
     provider: Arc<CryptoProvider>,
@@ -244,11 +245,29 @@ pub(crate) struct ServerVerifier {
 impl ServerVerifier {
     /// The verifier of `settings`.
     pub(crate) fn new(settings: Arc<Settings>) -> Result<ServerVerifier, Error> {
+        let system = if settings.trusted.is_empty() {
+            Some(rustls_platform_verifier::Verifier::new(provider()))
+        } else {
+            None
+        };
+        ServerVerifier::with_system(settings, system)
+    }
+
+    /// The verifier of `settings`, with `system`, the system's verifier as
+    /// it was made, where `settings` trusts nothing explicitly.
+    fn with_system(
+        settings: Arc<Settings>,
+        system: Option<Result<rustls_platform_verifier::Verifier, Error>>,
+    ) -> Result<ServerVerifier, Error> {
         let provider = provider();
-        let chain: Option<Arc<dyn ServerCertVerifier>> = if settings.trusted.is_empty() {
-            Some(Arc::new(rustls_platform_verifier::Verifier::new(
-                Arc::clone(&provider),
-            )?))
+        let chain: Option<Arc<dyn ServerCertVerifier>> = if let Some(system) = system {
+            // A system whose verifier cannot be made, as one whose store
+            // holds no certificate, trusts none: every server's certificate
+            // is then not trusted (`r[oosockets.index.trust.system]`).
+            match system {
+                Ok(verifier) => Some(Arc::new(verifier)),
+                Err(_) => None,
+            }
         } else {
             let mut roots = RootCertStore::empty();
             roots.add_parsable_certificates(settings.trusted.iter().cloned());
