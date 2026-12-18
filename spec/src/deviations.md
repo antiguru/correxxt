@@ -138,10 +138,13 @@ wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
 so, and the program otherwise runs as it would without the line. A HALT the
-host asks for ends such a wait where it ends the same wait elsewhere. A trace
-line's delivery that holds a guard and spins inside a nested construct until
-another activity acts ([the locks page's rule](r:conc.locks.trace.deviation.14))
-follows the same switch: it is refused only while no such code is present.
+host asks for ends such a wait where it ends the same wait elsewhere. Under a
+`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
+for a result ends first in the error the activity beneath ends in, and the
+program ends with exit code 252. A trace line's delivery that holds a guard and
+spins inside a nested construct until another activity acts ([the locks page's
+rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
+only while no such code is present.
 
 ## 15. Withdrawn
 

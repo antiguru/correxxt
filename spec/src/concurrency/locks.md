@@ -951,6 +951,11 @@ exit code 252 unless a trap or CATCH clause for SYNTAX takes the error. In
 ooRexx the program ends that way where the activity beneath ends in the error
 its own HALT raises; where that activity goes on instead, the wait ends and the
 trap's call runs.
+A `SIGNAL ON HALT` trap takes the HALT in the clause that waits, so the trap's
+handler runs. Where the wait is not pinned, and in ooRexx, a wait for a result
+ends first in the error the activity beneath ends in: with no trap or CATCH
+clause for SYNTAX, the handler does not run, and the program ends with exit
+code 252.
 In the first example the first message waits in an INTERPRET until a flag is
 set; the second sets the flag and then waits, in an INTERPRET, for the first
 one's result. In the second a method that `run` runs keeps the lock of the
