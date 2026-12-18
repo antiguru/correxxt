@@ -1251,7 +1251,14 @@ other message, and the answer is read as [a truth
 value](r:expr.logical.truth), so an answer that is neither 0 nor 1, `.nil`
 among them, raises `SYNTAX 34.1`. An argument that answers 1 is kept as it is
 and is read as a source only when the method is used; one that answers 0 is
-read as a source at once, even when it is a `Method` object. A source that
+read as a source at once, even when it is a `Method` object. Each time the
+method is used, a kept argument is used as [`run`](r:class.object.run) uses its
+first argument: an instance of `Method` itself runs as it is, and an instance
+of a subclass of `Method` is read as a source with the messages of [`run`'s
+sends rule](r:class.object.run.sends). So such an instance that declares
+neither `MAKEARRAY` nor `MAKESTRING` is accepted and raises `SYNTAX 93.974`
+each time the method is used, and one that declares either runs the code that
+it answers in place of its own. A source that
 does not translate raises the error that `Method~new` raises for it. An argument
 that cannot supply a source, such as `.nil`, raises `SYNTAX 93.961`. No argument
 raises `93.901` and a second one raises `93.902`. `unsetMakeString` takes no argument and answers no value.
@@ -1387,6 +1394,50 @@ used: makeString
 t~setMakeString(.formula~new("m", "return 1")) => 93.961
 sent: isA
 t~setMakeString(.source~new) => 34.1
+```
+
+```rexx
+t = .traceobject
+n = t~new
+t~setMakeString(.plain~new('m', 'return "own code"'))
+say 'accepted'
+call try 'say n~makeString'
+call try 'say t~makeStringImpl(n)'
+call try 'say n'
+t~setMakeString(.withSource~new('m', 'return "own code"'))
+say n~makeString
+say t~makeStringImpl(n)
+t~setMakeString(.withLines~new('m', 'return "own code"'))
+say n~makeString
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class plain subclass method
+::class withSource subclass method
+::method makeString
+  say 'makeString sent'
+  return 'return "from makeString"'
+::class withLines subclass method
+::method makeArray
+  return .array~of('use arg o', 'return "from makeArray" o~number')
+```
+
+```output
+accepted
+say n~makeString => 93.974
+say t~makeStringImpl(n) => 93.974
+say n => 93.974
+makeString sent
+from makeString
+makeString sent
+from makeString
+from makeArray 1
 ```
 
 ## Instance methods
