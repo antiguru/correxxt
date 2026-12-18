@@ -119,6 +119,10 @@ pub enum Body {
     Class { owned: Vec<ObjRef> },
     /// The object a `>name` term answers: a variable named rather than read.
     VarRef(Box<VarRef>),
+    /// A hash collection's store, bound in its owner's pool: the entries of a
+    /// `Table`, `Set`, `Bag`, `Relation` or `Directory`, or a `Directory`'s
+    /// method table. No program reaches it.
+    Hash(Box<crate::HashTable>),
     /// What keeps the storage of a variable a `>name` reference was taken
     /// to: the index of that storage in [`crate::RootSet`]'s cells, which the
     /// collector frees with this object, and the name of the variable that
@@ -1575,13 +1579,14 @@ impl Body {
     }
 
     /// The bytes this body holds in an allocation of its own: a `Text`'s
-    /// bytes when they do not fit inline, an `Array`'s slot capacity, and a
-    /// `MutableBuffer`'s capacity, and a native `Buffer`'s bytes. Nothing for
-    /// every other body.
+    /// bytes when they do not fit inline, an `Array`'s slot capacity, a hash
+    /// store's entries and slots, a `MutableBuffer`'s capacity, and a native
+    /// `Buffer`'s bytes. Nothing for every other body.
     pub fn held_bytes(&self) -> usize {
         match self {
             Body::Text { bytes, .. } => bytes.heap_len(),
             Body::Array { slots, .. } => slots.capacity() * SLOT_BYTES,
+            Body::Hash(table) => table.held_bytes(),
             Body::Instance {
                 native: Some(native),
                 ..
@@ -1645,6 +1650,7 @@ impl Body {
             // An empty slot reaches nothing, the same as a stem's tombstone
             // above.
             Body::Array { slots, .. } => out.extend(slots.iter().filter_map(|item| *item)),
+            Body::Hash(table) => table.trace(out),
             // Every scope's pool, walked by the storage's own type -- see
             // [`ScopePools::trace`] for why the walk lives there.
             // The class handle is traced for the reason the `Native` arm

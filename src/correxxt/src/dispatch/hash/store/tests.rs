@@ -86,7 +86,7 @@ fn churn_stays_bounded() {
         store.capacity(&interp).expect("capacity"),
         capacity_of(MINIMUM_SLOTS)
     );
-    let slots = array_slots(&interp, store.slots).expect("slots").len();
+    let slots = table_of(&interp, &store).expect("table").slots.len();
     assert_eq!(slots, MINIMUM_SLOTS);
     assert_eq!(count_in(&store), 1);
 }
@@ -435,9 +435,16 @@ fn mass_removal_compacts_without_losing_entries() {
         assert_eq!(count_in(&store), 3, "{remove}");
         let values: Vec<_> = positions
             .iter()
-            .map(|&position| slot_at(&interp, store.items, position).expect("item"))
+            .map(|&position| stored_item(&interp, &store, position).expect("item"))
             .collect();
-        assert_eq!(values, [Some(small(17)), Some(small(18)), Some(small(19))]);
+        assert_eq!(
+            values,
+            [
+                Some(ObjRef::small_int(17).unwrap()),
+                Some(ObjRef::small_int(18).unwrap()),
+                Some(ObjRef::small_int(19).unwrap())
+            ]
+        );
         assert!(store.used < MINIMUM_COMPACT_SPAN, "{remove}: {store:?}");
     }
 }
@@ -462,18 +469,6 @@ fn the_capacity_is_two_thirds_of_the_slots_up_to_the_most() {
         slots *= 2;
     }
     assert_eq!(slots_for(usize::MAX), MAXIMUM_SLOTS);
-}
-
-#[test]
-fn packed_counts_round_trip_at_their_limits() {
-    for (used, live) in [
-        (0, 0),
-        (MAXIMUM_SLOTS - 1, 0),
-        (MAXIMUM_SLOTS - 1, MAXIMUM_SLOTS - 1),
-    ] {
-        let counts = Counts { used, live };
-        assert_eq!(Counts::decode(counts.encode()), Some(counts));
-    }
 }
 
 #[test]
@@ -516,7 +511,7 @@ fn removing_the_head_of_a_chain_hands_its_tail_on() {
 /// The slots of `collection`'s store that file an entry.
 fn filed_slots(interp: &mut Interp, collection: ObjRef) -> Vec<usize> {
     let store = store_of(interp, collection).expect("the collection has a store");
-    let slots = array_slots(interp, store.slots).expect("slots");
+    let slots = &table_of(interp, &store).expect("table").slots;
     (0..slots.len())
         .filter_map(|slot| match mark_in(slots, slot) {
             Mark::Entry(position) => Some(position),
