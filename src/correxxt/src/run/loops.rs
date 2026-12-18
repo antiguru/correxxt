@@ -3095,7 +3095,15 @@ impl Interp {
             self.supplier_send(supplier, b"NEXT")?;
         }
         with.first = false;
-        let available = self.supplier_send(supplier, b"AVAILABLE")?;
+        // An `available` that answers nothing is no truth value: 91.999, as
+        // an IF's (`r[expr.logical.truth]`).
+        let caller = self.caller();
+        let available = pinned!(
+            self,
+            crate::pinning::PinKind::LoopHeader,
+            self.send_message(supplier, b"AVAILABLE", None, &[], caller)
+        )?
+        .ok_or_else(|| Failure::from(Raised::no_result(b"AVAILABLE")))?;
         self.roots.activity_mut().push_temp(available);
         if !self.truth(available, raised_available_not_logical)? {
             self.roots.activity_mut().pop_frame(pass);

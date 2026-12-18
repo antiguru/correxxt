@@ -496,7 +496,8 @@ impl Interp {
             level.sender = None;
             let held = level.held.take().expect("the state held while `==` ran");
             // The answer is read as an IF reads its value
-            // (`r[expr.logical.truth]`); no answer is no match.
+            // (`r[expr.logical.truth]`), and no answer raises 91.999 as an
+            // IF's does.
             let read = match sent {
                 Ok(Some(answer)) => {
                     level.held = Some(held);
@@ -506,7 +507,7 @@ impl Interp {
                     let held = level.held.take().expect("the state held while it was read");
                     read.map(|holds| (holds, held))
                 }
-                Ok(None) => Ok((false, held)),
+                Ok(None) => Err(Raised::no_result(b"==").into()),
                 Err(failure) => Err(failure),
             };
             match read {

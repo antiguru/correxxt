@@ -2168,8 +2168,9 @@ answer otherwise in these places:
 
 * The `==` that a CATCH code that is not a string is sent
   ([rule](r:instr.catch.deviation.239)): ooRexx matches only when it answers
-  the `.true` object, and takes every other answer, the string `1` included, as
-  no match without an error.
+  the `.true` object, and takes every other answer, the string `1` included,
+  and no answer as no match without an error, where correxxt raises
+  `SYNTAX 34.1`, or `SYNTAX 91.999` for no answer.
 * The `isA` with the class `Collection` that the operations of
   `OrderedCollection` send their argument
   ([rule](r:class.orderedcollection.deviation.239)), and those of

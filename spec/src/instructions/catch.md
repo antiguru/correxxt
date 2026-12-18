@@ -199,15 +199,14 @@ The return code of an ERROR or FAILURE can be an object that is not a string,
 from a command handler or a `RAISE`, and a code variable can hold one. An
 instance of a subclass of `String` is not a string here. A code and a return
 code of which one is a string and the other is not do not match, and no method
-of either runs. Where neither is a string, the message `==` is sent to the
-code with the return code as its argument, and its answer is read as [a truth
+of either runs. Where neither is a string, the message `==` is sent to the code
+with the return code as its argument, and its answer is read as [a truth
 value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): the
 clause matches when the answer is `1`, `.true` or an object that converts to
-`1`, does not match when it is `0`, and any other answer raises
-`SYNTAX 34.1`, as a condition that leaves `==` does
-([Deviation 239](r:instr.catch.deviation.239)). An `==` that answers nothing is
-no match and raises nothing, where an IF raises `SYNTAX 91.999`, as [the truth
-rule](r:expr.logical.truth) says. The clauses are tried as [the order
+`1`, does not match when it is `0`, any other answer raises `SYNTAX 34.1`, and
+an `==` that answers nothing raises `SYNTAX 91.999`, as it does where an IF
+reads it; each error is raised as a condition that leaves `==` is ([Deviation
+239](r:instr.catch.deviation.239)). The clauses are tried as [the order
 rule](r:instr.catch.order) says and the search stops at the first that matches,
 so `==` is not sent to a code after it; how many times it is sent to one code
 while one condition is raised is unspecified. `==` runs with no caller. A
@@ -1716,15 +1715,16 @@ h
 r[instr.catch.deviation.239]
 The answer of the `==` that a CATCH code that is not a string is sent is read
 as a truth value ([Deviation 239](../deviations.md)): `1`, `.true` and an
-object that converts to `1` match, `0` does not, and any other answer raises
-`SYNTAX 34.1`, which the clauses of the block are offered. ooRexx matches only
-when the answer is the `.true` object itself, and takes every other answer, the
-string `1` and an object that converts to `1` included, as no match without an
-error, so it prints `not matched` five times.
+object that converts to `1` match, `0` does not, any other answer raises
+`SYNTAX 34.1`, and an `==` that answers nothing raises `SYNTAX 91.999`; the
+clauses of the block are offered either error. ooRexx matches only when the
+answer is the `.true` object itself, and takes every other answer, the string
+`1` and an object that converts to `1` included, and no answer as no match
+without an error, so it prints `not matched` six times.
 
 ```rexx
 m = .liar~new
-do v over .array~of('1', '0', ' 1', .one~new, .nil)
+do v over .array~of('1', '0', ' 1', .one~new, .nil, 'none')
   .local~answer = v
   do
     call fail .array~of(1)
@@ -1741,6 +1741,7 @@ end
   raise error (rc)
 ::class liar
 ::method '=='
+  if .local~answer == 'none' then return
   return .local~answer
 ::class one
 ::method makestring
@@ -1753,4 +1754,5 @@ not matched
 syntax 34.1
 matched
 syntax 34.1
+syntax 91.999
 ```
