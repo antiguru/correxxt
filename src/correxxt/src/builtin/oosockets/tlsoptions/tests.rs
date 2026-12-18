@@ -54,11 +54,9 @@ fn tls_programs() {
 /// made with them.
 #[test]
 fn copy_shares_the_lists() {
-    let identity = super::files::identity(
-        std::path::Path::new("tests/oosockets_tls/server.pem"),
-        b"",
-    )
-    .expect("the fixture is a certificate with its key");
+    let identity =
+        super::files::identity(std::path::Path::new("tests/oosockets_tls/server.pem"), b"")
+            .expect("the fixture is a certificate with its key");
     let original = super::Held::default();
     let cloned = original.clone_fields();
     let copy = (&*cloned as &dyn std::any::Any)

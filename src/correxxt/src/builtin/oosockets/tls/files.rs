@@ -191,15 +191,16 @@ fn pem_key(blocks: &[x509::Block], password: &[u8]) -> Result<PrivateKeyDer<'sta
         b"RSA PRIVATE KEY" => PrivatePkcs1KeyDer::from(der).into(),
         b"EC PRIVATE KEY" => PrivateSec1KeyDer::from(der).into(),
         b"ENCRYPTED PRIVATE KEY" => {
-            let key = pkcs12::decrypt_key(&der, password, &mut pkcs12::Budget::new())
-                .map_err(|error| {
-                FileError::KeyUnreadable(Some(match error {
-                    Unreadable::WrongPassword | Unreadable::NotDecrypted => "wrong password",
-                    Unreadable::Unsupported => "unsupported encryption",
-                    Unreadable::TooCostly => TOO_COSTLY,
-                    Unreadable::Malformed => "damaged key",
-                }))
-            })?;
+            let key = pkcs12::decrypt_key(&der, password, &mut pkcs12::Budget::new()).map_err(
+                |error| {
+                    FileError::KeyUnreadable(Some(match error {
+                        Unreadable::WrongPassword | Unreadable::NotDecrypted => "wrong password",
+                        Unreadable::Unsupported => "unsupported encryption",
+                        Unreadable::TooCostly => TOO_COSTLY,
+                        Unreadable::Malformed => "damaged key",
+                    }))
+                },
+            )?;
             PrivatePkcs8KeyDer::from(key).into()
         }
         _ => return Err(FileError::KeyUnreadable(Some("unknown kind of key"))),
