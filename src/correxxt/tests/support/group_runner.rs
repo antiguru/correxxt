@@ -94,7 +94,21 @@ pub enum SwitchMode {
 pub struct Run {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// `None` for a run stopped at its deadline.
     pub status: Option<i32>,
+}
+
+/// What a run stopped at its deadline printed, as the message of a check that
+/// fails it, naming `what`: `None` for a run that ended on its own. Its output
+/// shows where it stopped and is never an answer, nor a recorded difference.
+pub fn unfinished(run: &Run, what: &str) -> Option<String> {
+    run.status.is_none().then(|| {
+        format!(
+            "{what} did not end on its own\n--- stdout\n{}\n--- stderr\n{}",
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        )
+    })
 }
 
 /// What comparing the two sides on one test found.

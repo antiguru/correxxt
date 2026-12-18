@@ -492,7 +492,9 @@ struct CrateSide {
 /// the program's environment, so an in-process run would answer in the
 /// developer's zone whatever the invocation says. A third, in-process and
 /// bounded, run goes first: it is what notices a body the compiler refused,
-/// and it bounds a probe that never ends before a subprocess is left to.
+/// and it bounds a probe that never ends before a subprocess is left to. A
+/// run it stopped comes back as it ended, for the caller to fail as a
+/// structural failure: it is no verdict of the row's.
 fn run_probe_twice(abs: &Path, text: &[u8]) -> CrateSide {
     let path = abs
         .to_str()
@@ -1025,6 +1027,10 @@ fn run_table(shard: Option<usize>) {
 
         let subject = format!("{} {} ({})", row.class, row.method, row.arm);
         let crate_side = run_probe_twice(&abs, text.as_bytes());
+        if let Some(failure) = gate_tables::unfinished_probe(&crate_side.outcome, &subject) {
+            structural.push(failure);
+            continue;
+        }
         if !crate_side.stable {
             measured.insert(
                 row.key(),

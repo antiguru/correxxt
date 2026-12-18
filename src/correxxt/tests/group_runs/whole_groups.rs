@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::super::group_runner::{
     GATE_ENV, Run, SwitchMode, VERBOSITY, agree, failing, first_difference, fresh_copy, gate_mode,
     group_file, mark_starts, masked, outcome, reaching_rxapi, read_lossy, refusal,
-    rows_in_parallel, run_crate_within, run_oracle_within, skip, started,
+    rows_in_parallel, run_crate_within, run_oracle_within, skip, started, unfinished,
     with_no_other_row_running,
 };
 use super::super::support::oracle;
@@ -364,15 +364,16 @@ fn difference(theirs: &Run, ours: &Run) -> String {
 }
 
 /// One row's result: the table's cells, the tests each of our runs
-/// started, whether each mode agrees with the oracle, and whether
-/// each ended in an inverted wait or did not finish.
+/// started, whether each mode agrees with the oracle, whether each ended
+/// in an inverted wait, and the output of each that did not finish.
 struct Row {
     part: Part,
     cells: String,
     started: String,
     keys: [String; 2],
     agrees: [bool; 2],
-    stuck: [bool; 2],
+    inverted: [bool; 2],
+    unfinished: [Option<String>; 2],
 }
 
 fn dump(file: &str, part: Part, side: &str, run: &Run) {
@@ -466,6 +467,11 @@ fn left_out_of(file: &str, part: Part, derived: &BTreeSet<String>) -> BTreeSet<S
 /// [`DIFFERING`]: `Ok` when allowed, else why not.
 fn verdict(file: &str, row: &Row, at: usize) -> Result<(), String> {
     let mode = ["normal", "every"][at];
+    // Before the list: a run stopped at its deadline fails, with its
+    // output, whatever `DIFFERING` says of the row.
+    if let Some(message) = &row.unfinished[at] {
+        return Err(message.clone());
+    }
     let listed = DIFFERING.iter().find(|(group, part, listed_mode, ..)| {
         *group == file && *part == row.part.label() && *listed_mode == mode
     });
@@ -475,7 +481,7 @@ fn verdict(file: &str, row: &Row, at: usize) -> Result<(), String> {
             Err(format!("listed as {key:?}, is {:?}", row.keys[at]))
         }
         Some(_) => Ok(()),
-        None if row.stuck[at] => Err("an inverted wait or a hang".to_string()),
+        None if row.inverted[at] => Err("an inverted wait".to_string()),
         None if !row.agrees[at] => Err(format!("not an oracle outcome: {:?}", row.keys[at])),
         None => Ok(()),
     }
@@ -562,9 +568,14 @@ fn one_row(
     let counted_only = counted_only(&outcomes);
     let mut keys = [String::new(), String::new()];
     let mut agrees = [false; 2];
-    let mut stuck = [false; 2];
+    let mut waits_inverted = [false; 2];
+    let mut hung = [None, None];
     for (at, run) in ours.iter().enumerate() {
-        stuck[at] = inverted(run) || run.status.is_none();
+        waits_inverted[at] = inverted(run);
+        hung[at] = unfinished(
+            run,
+            &format!("this crate's {} run", ["normal", "every"][at]),
+        );
         keys[at] = key(run);
         let cell = match agreement(file, &outcomes, counted_only, run) {
             Some(cell) => {
@@ -590,7 +601,8 @@ fn one_row(
         started: started_cells,
         keys,
         agrees,
-        stuck,
+        inverted: waits_inverted,
+        unfinished: hung,
     };
     (row, normal)
 }
@@ -775,6 +787,44 @@ fn refused_with(assertions: u32, failures: u32, refusal: &str) -> Run {
     run
 }
 
+/// Every row `DIFFERING` lists fails in a mode whose run here was stopped at
+/// its deadline, with that run's output, even where the run's key is the one
+/// listed.
+#[test]
+fn a_hang_on_a_row_listed_as_differing_fails_with_its_output() {
+    let hang = Run {
+        stdout: b"started TEST_WHERE_IT_STOPPED\n".to_vec(),
+        stderr: correxxt::DEADLINE_REPORT.to_vec(),
+        status: None,
+    };
+    for (file, part, mode, key, _) in DIFFERING {
+        let at = ["normal", "every"]
+            .iter()
+            .position(|listed| listed == mode)
+            .expect("a listed mode is normal or every");
+        let row = Row {
+            part: [Part::Whole, Part::Derived, Part::Rest]
+                .into_iter()
+                .find(|known| known.label() == *part)
+                .expect("a listed part is a part"),
+            cells: String::new(),
+            started: String::new(),
+            keys: [key.to_string(), key.to_string()],
+            agrees: [false; 2],
+            inverted: [false; 2],
+            unfinished: [
+                unfinished(&hang, "this crate's normal run"),
+                unfinished(&hang, "this crate's every run"),
+            ],
+        };
+        let why = verdict(file, &row, at).expect_err("a hang is no listed difference");
+        assert!(
+            why.contains("did not end on its own") && why.contains("TEST_WHERE_IT_STOPPED"),
+            "{file} {part} {mode}: {why}"
+        );
+    }
+}
+
 #[test]
 fn a_racing_group_run_ending_in_the_refusal_one_assertion_short_agrees() {
     let run = refused_with(41, 0, UNSATISFIABLE_WAIT);
@@ -931,7 +981,7 @@ fn each_group_of_the_derived_list_in_one_run_in_both_modes() {
     if let Some(path) = std::env::var_os(STARTED_ENV) {
         std::fs::write(path, &started).expect("cannot write the started table");
     }
-    assert!(failing.is_empty(), "{failing:#?}");
+    assert!(failing.is_empty(), "{}", failing.join("\n"));
 }
 
 /// The seeded gate: each part of

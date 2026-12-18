@@ -113,6 +113,18 @@ pub fn run_gate_probe(abs: &Path) -> Outcome {
     outcome
 }
 
+/// The structural failure for a probe this crate did not finish, naming
+/// `subject` and showing what the run printed: `None` for a run that ended on
+/// its own. A run stopped at its deadline differs from the oracle on every
+/// channel, so a row the gate does not hold, or one recorded as differing,
+/// would otherwise read the hang as that row's own difference.
+pub fn unfinished_probe(outcome: &Outcome, subject: &str) -> Option<Structural> {
+    crate::watchdog::unfinished(outcome, "this crate's run").map(|detail| Structural {
+        subject: subject.to_string(),
+        detail,
+    })
+}
+
 /// Compares a crate outcome against an oracle outcome on all three channels,
 /// with `stderr` compared **raw**. The comparison cuts the message texts of
 /// error reports on both sides: an error's code and subcode are its interface

@@ -7,6 +7,7 @@
 )]
 
 mod support;
+mod watchdog;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -162,6 +163,10 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
             .with_directory(directory)
             .with_deadline(support::oracle::RUN_DEADLINE),
     );
+    // **Before any classification.** A run stopped at its deadline differs
+    // from the oracle on every channel, and on a row committed as `divergent`
+    // it would read as that row's recorded difference.
+    let rust = watchdog::finished(rust, &format!("{name}: this crate's run of the probe"));
     let cpp = oracle.run(&abs);
 
     // Checked here rather than left to `descriptor_diffs`'s own
