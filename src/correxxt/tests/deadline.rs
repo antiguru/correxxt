@@ -350,3 +350,58 @@ fn a_sweep_containing_the_self_forward_reddens_one_row_and_completes() {
         "the sweep took {elapsed:?}: it did not complete at the deadline"
     );
 }
+
+/// A run stopped at its deadline after printing its answer, the shape `run_program` hands back.
+fn stopped_after_its_answer() -> Outcome {
+    Outcome::new(
+        DEADLINE_EXIT,
+        b"the answer\n".to_vec(),
+        [&b"a complaint\n"[..], DEADLINE_REPORT].concat(),
+    )
+}
+
+/// What `watchdog::finished` panics with on `outcome`, or `None` where it hands the run back.
+fn finished_message(outcome: Outcome) -> Option<String> {
+    std::panic::catch_unwind(|| watchdog::finished(outcome, "the probe"))
+        .err()
+        .map(|panic| {
+            panic
+                .downcast_ref::<String>()
+                .cloned()
+                .expect("a formatted message")
+        })
+}
+
+/// `unfinished` reads a run stopped at its deadline as not finished, and its
+/// message shows what the run printed; a run that ended by itself has none.
+#[test]
+fn an_unfinished_run_is_reported_with_what_it_printed() {
+    let message = watchdog::unfinished(&stopped_after_its_answer(), "the probe")
+        .expect("a run stopped at its deadline read as finished");
+    assert!(
+        message.starts_with("the probe did not end on its own")
+            && message.contains("the answer")
+            && message.contains("a complaint"),
+        "{message}"
+    );
+    let ended = Outcome::new(0, b"the answer\n".to_vec(), Vec::new());
+    assert_eq!(watchdog::unfinished(&ended, "the probe"), None);
+}
+
+/// `finished` fails a run stopped at its deadline, showing what it printed,
+/// and hands back a run that ended by itself.
+#[test]
+fn a_run_stopped_at_its_deadline_fails_with_what_it_printed() {
+    let message =
+        finished_message(stopped_after_its_answer()).expect("a run stopped at its deadline passed");
+    assert!(
+        message.starts_with("the probe did not end on its own")
+            && message.contains("the answer")
+            && message.contains("a complaint"),
+        "{message}"
+    );
+    assert_eq!(
+        finished_message(Outcome::new(3, b"the answer\n".to_vec(), Vec::new())),
+        None
+    );
+}

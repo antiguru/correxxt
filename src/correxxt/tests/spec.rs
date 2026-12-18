@@ -602,12 +602,10 @@ fn run_example(
         .with_environment(environment_with_tools())
         .with_input(correxxt::ProgramInput::Bytes(Vec::new()));
     let outcome = watchdog::run_bounded(&name, example.program.clone().into_bytes(), invocation);
-    if watchdog::did_not_finish(&outcome) {
-        return Some(format!(
-            "example under `{}` did not finish: {}",
-            example.rule,
-            String::from_utf8_lossy(&outcome.stderr)
-        ));
+    if let Some(report) =
+        watchdog::unfinished(&outcome, &format!("example under `{}`", example.rule))
+    {
+        return Some(report);
     }
     let actual = library_lines_normalised(&outcome.stdout);
     let expected = library_lines_normalised(example.output.as_bytes());
