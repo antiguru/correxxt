@@ -11,10 +11,10 @@ use correxxt_rxapi::message::code::{
 
 use super::{Cleared, NativeStarted};
 use crate::error::Raised;
-use crate::scheduler::ParkReason;
 use crate::{Failure, Interp};
 
-/// How often a waiting `lineIn` looks for its line.
+/// How often a waiting `lineIn` of a queue in the service, made with no connection to the
+/// service, looks for one.
 pub(crate) const WAIT_POLL: Duration = Duration::from_millis(5);
 
 /// `RXAPI_MEMFAIL`.
@@ -255,7 +255,8 @@ pub(super) fn pull(
 
 /// `rexx_linein_queue()`: the head line, waiting for one, or `.nil` on any failure. The wait
 /// gives up the guard lock, and a halt ends it. A wait on the in-process session queue that no
-/// other activity can satisfy is refused, where blocking would never end (Deviation 20).
+/// other activity can satisfy is refused, where blocking would never end (Deviation 20), and so
+/// is a pinned one that only an activity suspended beneath it could satisfy (Deviation 14).
 pub(super) fn linein(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -277,8 +278,8 @@ pub(super) fn linein(
         interp.end_queue_wait(true);
         return Err(crate::Loud::unsatisfiable_wait().into());
     }
-    let deadline = interp.now() + WAIT_POLL;
-    interp.park_native(ParkReason::Sleep { deadline }, linein_woken, receiver)
+    let reason = interp.queue_wait_reason();
+    interp.park_native(reason, linein_woken, receiver)
 }
 
 /// A waiting `lineIn`'s answer once its activity wakes with its line, or from a halt.

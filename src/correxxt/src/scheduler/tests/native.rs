@@ -588,6 +588,40 @@ fn a_pinned_external_call_runs_the_other_activities_while_it_waits() {
     assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
 }
 
+/// Only a pinned wait's own loop ends that wait on a halt (Deviation 14), not
+/// a loop run above it. Main waits pinned for the result of an activity that
+/// asks a halt of itself (`TestHaltThread`) and, in the same clause, makes a
+/// pinned C `SockSelect` (`rxsockc`) that sleeps a second with the baton
+/// vacated. The loop that serves the vacancy runs above main's wait with that
+/// activity's halt pending, and finds the activity pinned below main's wait
+/// ready once its sleep ends, so it is set aside: that loop does not end on
+/// the halt but waits for the call's return. The activity then takes its
+/// halt at the end of the clause and answers, and main's wait ends with
+/// that answer, not with a halt it never had.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_halt_pending_in_a_vacancy_served_above_a_pinned_wait_ends_neither_loop() {
+    let source = "t = .sleeper~new~start('go')\ncall SysSleep 0.1\n\
+         v = .selector~new~start('go')\ninterpret \"x = v~result\"\n\
+         say 'main got' x\nsay t~result\n\
+         ::requires 'orxfunction' LIBRARY\n\
+         ::routine SockSelect public external \"LIBRARY rxsockc SockSelect\"\n\
+         ::class sleeper\n::method go\n  interpret 'call SysSleep 0.3'\n  return 'slept'\n\
+         ::class selector\n::method go\n  signal on halt\n  \
+         interpret \"x = TestHaltThread() || SockSelect('', '', '', 1)\"\n  \
+         return 'selected'\nhalt: return 'halted'\n";
+    let run = counted(
+        source,
+        false,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(15)),
+    );
+    assert_eq!(
+        (run.stdout(), run.stderr(), run.outcome.exit_code),
+        ("main got halted\nslept\n".to_owned(), String::new(), 0)
+    );
+    assert!(run.vacates > 0 && run.spawned > 0, "no vacancy was served");
+}
+
 /// The same server and client over this crate's Rust `rxsock`: its accept
 /// parks its activity rather than blocking the baton, so in the simulation
 /// mode too main connects and the run ends normally

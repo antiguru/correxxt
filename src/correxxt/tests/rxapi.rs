@@ -383,6 +383,54 @@ fn other_activities_run_while_a_macro_call_waits_for_its_image() {
     assert_eq!(answer, "stalled 1 ran 1\n");
 }
 
+/// Two activities load the macro `HELDPKG`, added with `order`, by `load` while the daemon is
+/// stopped for two seconds, so that each waits for the macrospace before either installs the
+/// package. Answers how many times the package's prologue ran and whether both loads answered
+/// the same package.
+fn load_a_macro_twice_at_once(order: &str, load: &str) -> String {
+    let service = Service::new();
+    let output = service.run(&format!(
+        "'true'\n\
+         call lineout 'heldpkg.txt', '.local~prologues = .local~prologues + 1'\n\
+         call lineout 'heldpkg.txt'\n\
+         call SysAddRexxMacro 'HELDPKG', 'heldpkg.txt', '{order}'\n\
+         call SysFileDelete 'heldpkg.txt'\n\
+         .local~prologues = 0\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         t = .loader~new~start('load')\n\
+         p = .loader~new~load\n\
+         say 'prologues' .local~prologues 'same' (p == t~result)\n\
+         exit\n\
+         ::class loader\n\
+         ::method load\n\
+           return {load}\n",
+    ));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    stdout(&output)
+}
+
+/// A macro of the order `B` that two activities load by `new` of `Package` while both wait for
+/// the macrospace is installed once: the load that installs second answers the first's package.
+// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
+#[test]
+fn a_macro_loaded_by_two_activities_at_once_runs_its_prologue_once() {
+    let answer = load_a_macro_twice_at_once("B", ".Package~new('HELDPKG')");
+    assert_eq!(answer, "prologues 1 same 1\n");
+}
+
+/// As above for a macro of the order `A`, which is looked for once no file is found, required by
+/// a `::REQUIRES` of a package each activity makes from source.
+// spec: env.search.required, env.search.required.deviation.236, native.threads.blocking
+#[test]
+fn a_macro_required_by_two_activities_at_once_runs_its_prologue_once() {
+    let answer = load_a_macro_twice_at_once(
+        "A",
+        ".Package~new('requirer', .array~of('::requires \"HELDPKG\"'))~importedPackages[1]",
+    );
+    assert_eq!(answer, "prologues 1 same 1\n");
+}
+
 /// The first example of `conc.halt.uninit.runs` with the service connected, so that each of
 /// main's `SysSleep` calls asks it whether the name is a macro. An activity's `GC('FORCE')` runs an
 /// `UNINIT` that waits for main to set a flag. Main's quick request does not leave it below the
@@ -481,30 +529,119 @@ fn a_guarded_delivery_whose_service_request_blocks_runs_no_other_activity() {
     assert_eq!(output.status.code(), Some(0));
 }
 
-/// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
+/// Review Focus 3: a halt ends a wait on an empty external queue, at the program's root or
+/// pinned inside INTERPRET, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {
-    let service = Service::new();
-    let output = service.run(
-        "q = .RexxQueue~create('HALTQ')\n\
-         call rxqueue 'set', q\n\
-         '(sleep 1; kill -INT $PPID) &'\n\
-         signal on halt\n\
-         line = linein('QUEUE:')\n\
-         say 'not halted' line\n\
-         exit\n\
-         halt: say 'halted' condition('c')\n\
-         queue 'after'\n\
-         say queued() linein('QUEUE:')\n\
-         say .RexxQueue~delete(q)\n",
-    );
-    assert_eq!(
-        stdout(&output),
-        "halted HALT\n1 after\n0\n",
-        "{}",
-        stderr(&output)
-    );
-    assert_eq!(output.status.code(), Some(0));
+    for wait in [
+        "line = linein('QUEUE:')",
+        "interpret \"line = linein('QUEUE:')\"",
+    ] {
+        let service = Service::new();
+        let output = service.run(&format!(
+            "q = .RexxQueue~create('HALTQ')\n\
+             call rxqueue 'set', q\n\
+             '(sleep 1; kill -INT $PPID) &'\n\
+             signal on halt\n\
+             {wait}\n\
+             say 'not halted' line\n\
+             exit\n\
+             halt: say 'halted' condition('c')\n\
+             queue 'after'\n\
+             say queued() linein('QUEUE:')\n\
+             say .RexxQueue~delete(q)\n",
+        ));
+        assert_eq!(
+            stdout(&output),
+            "halted HALT\n1 after\n0\n",
+            "{wait}: {}",
+            stderr(&output)
+        );
+        assert_eq!(output.status.code(), Some(0), "{wait}");
+    }
+}
+
+/// The waits for a line of a queue the service holds: of a named queue, and of the session
+/// queue once a command has started, at the program's root and pinned inside INTERPRET. Each
+/// is `(setup, wait, the rxqueue argument that reaches the queue)`.
+const SERVICE_QUEUE_WAITS: [(&str, &str, &str); 4] = [
+    (
+        "call rxqueue 'create', 'WAITQ'",
+        "x = .RexxQueue~new('WAITQ')~lineIn",
+        "WAITQ",
+    ),
+    (
+        "call rxqueue 'create', 'WAITQ'",
+        "interpret \"x = .RexxQueue~new('WAITQ')~lineIn\"",
+        "WAITQ",
+    ),
+    ("'true'", "x = linein('QUEUE:')", ""),
+    ("'true'", "interpret \"x = linein('QUEUE:')\"", ""),
+];
+
+/// A wait for a line of a queue the service holds, with no other activity alive, is not
+/// refused as one nothing can end, as another process may add the line
+/// (`r[conc.activities.waiting]`), and the line a later process adds ends it without a word.
+#[test]
+fn a_service_queue_wait_another_process_ends_is_not_refused() {
+    for (setup, wait, queue) in SERVICE_QUEUE_WAITS {
+        let service = Service::new();
+        let output = service.run(&format!(
+            "{setup}\n'(sleep 1; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+             {wait}\nsay 'got' x\n"
+        ));
+        assert_eq!(
+            (stdout(&output), stderr(&output), output.status.code()),
+            ("got outside\n".to_owned(), String::new(), Some(0)),
+            "{wait}"
+        );
+    }
+}
+
+/// A pinned wait for a line of a queue the service holds that only an activity suspended
+/// beneath it would add goes on, as another process may add the line (Deviation 14); once it
+/// has waited five seconds with nothing else left to run, stderr says so, naming the activity
+/// it keeps from running. The line another process adds later ends it, and the activity
+/// beneath goes on. The oracle prints `main got fed` at once, as its activities run on
+/// threads of their own.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
+    for (setup, wait, queue) in [SERVICE_QUEUE_WAITS[1], SERVICE_QUEUE_WAITS[3]] {
+        let name = if queue.is_empty() { "SESSION" } else { queue };
+        let service = Service::new();
+        let output = service.run(&format!(
+            "{setup}\n'(sleep 7; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+             t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n{wait}\n\
+             say 'main got' x\nsay t~result\n\
+             ::class feeder\n::method go\n\
+             \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
+             \x20 return 'fed'\n"
+        ));
+        assert_eq!(
+            (stdout(&output), output.status.code()),
+            ("main waits\nmain got outside\nfed\n".to_owned(), Some(0)),
+            "{wait}: {}",
+            stderr(&output)
+        );
+        // The seconds the line names are at least the five after which it is written, and
+        // fewer than the outside process's delay, so a loaded machine that writes it late
+        // still passes.
+        let stderr = stderr(&output);
+        let waited = stderr
+            .strip_prefix("correxxt: a pinned wait has waited ")
+            .and_then(|rest| {
+                rest.strip_suffix(
+                    " s for a queue's line while activity 1, which it keeps from running, makes \
+                     no progress\n",
+                )
+            })
+            .and_then(|seconds| seconds.parse::<u64>().ok());
+        assert!(
+            waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+            "{wait}: {stderr}"
+        );
+    }
 }
 
 /// A `lineIn` waiting on the session queue keeps waiting when a background command starts the
@@ -519,6 +656,26 @@ fn a_session_wait_survives_the_queue_moving_to_the_service() {
              say '['l']' (time('e') - t > 2.5)\n"
         ));
         assert_eq!(stdout(&output), "[late] 1\n", "{wait}: {}", stderr(&output));
+        assert_eq!(output.status.code(), Some(0), "{wait}");
+    }
+}
+
+/// A `lineIn` waiting on the session queue held in process, at its root or pinned inside
+/// INTERPRET, gets the line a command adds that another activity starts during the wait: the
+/// command's start moves the queue to the service, and the wait goes on there.
+#[test]
+fn a_session_wait_gets_a_line_a_command_started_during_it_adds() {
+    for wait in [
+        "l = linein('QUEUE:')",
+        "l = .RexxQueue~new('SESSION')~lineIn",
+        "interpret \"l = .RexxQueue~new('SESSION')~lineIn\"",
+    ] {
+        let service = Service::new();
+        let output = service.run(&format!(
+            ".adder~new~start('go')\n{wait}\nsay '['l']'\n\
+             ::class adder\n::method go\n  call SysSleep 0.5\n  'echo late | rxqueue'\n"
+        ));
+        assert_eq!(stdout(&output), "[late]\n", "{wait}: {}", stderr(&output));
         assert_eq!(output.status.code(), Some(0), "{wait}");
     }
 }

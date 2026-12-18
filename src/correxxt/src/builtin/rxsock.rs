@@ -834,6 +834,12 @@ pub(crate) fn block_again(interp: &mut Interp) -> Option<ParkReason> {
     if wait_over(interp) {
         return None;
     }
+    // The helper whose end woke the wait is over: where none starts in its
+    // place, the wait polls, and is watched as one that does
+    // ([`polls`]).
+    if let Some(wait) = interp.activity.socket_wait.as_mut() {
+        wait.helper.take_if(|helper| helper.ended);
+    }
     if start_helper(interp) {
         return Some(ParkReason::Socket);
     }
@@ -858,6 +864,18 @@ pub(crate) fn helper_ended(activity: &mut crate::activity::Activity, token: u64)
     {
         helper.ended = true;
     }
+}
+
+/// Whether `activity`'s socket wait has no deadline, so that only its sockets, which another
+/// process may make ready, end it.
+pub(crate) fn waits_untimed(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.deadline.is_none())
+}
+
+/// Whether `activity` has a socket wait that nothing waits for off the
+/// baton, so that it polls its sockets on a short sleep.
+pub(crate) fn polls(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.helper.is_none())
 }
 
 /// Whether `activity` is parked in an external wait ([`park_external`]).
@@ -892,7 +910,24 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     let (polls, deadline) = (wait.polls.clone(), wait.deadline);
-    let registered = if rxsock_wait::reactor_available() {
+    #[cfg(test)]
+    if interp.refuse_socket_helper {
+        return false;
+    }
+    #[cfg(test)]
+    let deadline = match interp.lapse_socket_helper.take() {
+        Some(lapse) => {
+            interp.refuse_socket_helper = !interp.replace_lapsed_socket_helper;
+            let lapsed = interp.now() + lapse;
+            Some(deadline.map_or(lapsed, |deadline| deadline.min(lapsed)))
+        }
+        None => deadline,
+    };
+    #[cfg(test)]
+    let reactor = rxsock_wait::reactor_available() && !interp.refuse_socket_reactor;
+    #[cfg(not(test))]
+    let reactor = rxsock_wait::reactor_available();
+    let registered = if reactor {
         interp.register_socket_wait(&polls, deadline)
     } else {
         None

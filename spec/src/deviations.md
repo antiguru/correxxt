@@ -124,19 +124,25 @@ activity that has not yet started to run
 
 ## 14. A nested wait only a buried activity can end
 
-An activity waiting inside a nested construct, such as INTERPRET or a method
-that `run` runs, for something, such as a lock, a result or the change of a
-variable, that only an activity suspended beneath it can provide is refused,
-exit code 120. ooRexx runs each activity on its own thread and completes. The
-refusal comes once nothing else can run, and only where the wait provably
-never ends: while no native code from outside the interpreter can run, as
-[the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.
-Once such code is present, a thread it started may still end the wait, so the
-wait goes on. Once it has waited five seconds with nothing else left to run, a
-line on stderr says so, and the program otherwise runs as it would without the
-line. A HALT the host asks for ends such a wait where it ends the same wait
-elsewhere. A trace line's delivery that holds a guard and spins inside a
-nested construct until another activity acts ([the locks page's
+An activity waiting inside a nested construct, such as INTERPRET, a method that
+`run` runs, a package's prologue or the installation of a `::REQUIRES`, for
+something, such as a lock, a result, the change of a variable, a line of a
+queue or the end of a package's prologue, that only an activity suspended
+beneath it can provide is refused, exit code 120. ooRexx runs each activity on
+its own thread and completes. The refusal comes once nothing else can run, and
+only where the wait provably never ends: while no native code from outside the
+interpreter can run, as [the rule of Deviation
+20](r:conc.activities.deviation.20) defines such code. Once such code is
+present, a thread it started may still end the wait, so the wait goes on. A
+wait another process may end always goes on: for a line of a queue the API
+service holds, for a command's end, or for sockets without a timeout. Once it
+has waited five seconds with nothing else left to run, a line on stderr says
+so, and the program otherwise runs as it would without the line. A HALT the
+host asks for ends such a wait where it ends the same wait elsewhere. Under a
+`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
+for a result ends first in the error the activity beneath ends in, and the
+program ends with exit code 252. A trace line's delivery that holds a guard and
+spins inside a nested construct until another activity acts ([the locks page's
 rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
 only while no such code is present.
 
@@ -918,8 +924,8 @@ second message chooses the file as well. When the replacement names no file
 that can be found, the error names the name as it was written, not the
 replacement, so the mapping the manager made is not revealed. ooRexx uses a replacement made at the
 first message only to look for a package that is already loaded under that
-name; otherwise it sends the second message with the full name of the file
-the program asked for, and loads that file.
+name and for a macro of that name; otherwise it sends the second message
+with the full name of the file the program asked for, and loads that file.
 
 ## 112. Array items of a loadPackage source are read through request
 
@@ -2062,13 +2068,11 @@ it the null string after `connect` and an empty `Array` after `send`
 ([rule](r:rxsock.smtp.deviation.220)). Ruled by the owner on 2026-12-13
 (#1550).
 
-## 221. A required package is not looked for in the macrospace
+## 221. Withdrawn
 
 A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
-`Package` given only a name, look for a file and nothing else. ooRexx also
-looks in the macrospace, and installs a macro of that name that it finds there
-as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
-2026-12-15 (#864); #1673 revisits the choice.
+`Package` given only a name, find a macro in the macrospace as ooRexx does
+([the required rule](r:env.search.required)). Withdrawn (#1673).
 
 ## 222. Network resolves no null string
 
@@ -2157,6 +2161,19 @@ the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.
 
+## 236. A macro package that two activities load at once is installed once
+
+When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
+activity loads a macro from the macrospace as its package while a load of the
+same name in another activity waits for the macrospace and has not installed
+it, the later load is answered the package that the earlier installs: one
+package is installed, its prologue runs once, and both loads answer it
+([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
+each such load, for a macro of either order, so that the two loads answer
+different packages, and runs the prologue of one of them or of both. Loads of
+the name that do not overlap answer one package on both. Ruled by the
+owner on 2026-12-17 (#1757).
+
 ## 237. A HALT during a forwarded command is taken in the method that forwards it
 
 The classes of the interpreter that correxxt writes in Rexx behave as methods
@@ -2180,6 +2197,20 @@ issues the command is evaluated, before any of these methods has been entered,
 asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).
+
+## 238. A package native code loads is answered before another activity's prologue ends
+
+A load of a package by native code through the interface's `LoadPackage` or
+`LoadPackageFromData`, while another activity runs that package's prologue,
+answers the package at once, before the prologue has ended
+([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
+has ended. A call into the interface is a callback from native code, so such
+a wait would be made with native code from outside the interpreter present and
+could keep the activity that runs the prologue from running; [Deviation
+14](#14-a-nested-wait-only-a-buried-activity-can-end) does not refuse a wait
+while such code is present, so the load could wait for ever. Ruled by the owner
+on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+revisit it.
 
 ## 239. An answer used as a truth value is read as an IF reads it
 

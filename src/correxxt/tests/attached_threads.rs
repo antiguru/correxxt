@@ -227,9 +227,9 @@ enum Oracle {
     UpToRefusal,
 }
 
-/// [`run_timed`], asking the oracle as `oracle` says, our run killed after `seconds` and given
-/// the environment variables `environment` besides. Each comparison of stderr with the oracle's
-/// cuts the message texts of both sides ([`support::error_text::cut_error_texts`]).
+/// [`run_timed`], asking the oracle as `oracle` says, our run killed after `seconds`, both runs
+/// given the environment variables `environment` besides. Each comparison of stderr with the
+/// oracle's cuts the message texts of both sides ([`support::error_text::cut_error_texts`]).
 fn run_against(
     name: &str,
     program: &str,
@@ -295,13 +295,9 @@ fn run_in(
         } else {
             std::time::Duration::from_secs(seconds.parse().expect("a whole number of seconds"))
         };
-        let theirs = located.run_in_within(
-            &program,
-            dir,
-            &[("LD_LIBRARY_PATH", &library_path)],
-            None,
-            deadline,
-        );
+        let mut theirs_environment = vec![("LD_LIBRARY_PATH", library_path.as_str())];
+        theirs_environment.extend(environment.iter().copied());
+        let theirs = located.run_in_within(&program, dir, &theirs_environment, None, deadline);
         let cut = |stderr: &str| {
             String::from_utf8_lossy(&support::error_text::cut_error_texts(stderr.as_bytes()))
                 .into_owned()
@@ -1377,6 +1373,44 @@ fn an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it() {
     );
 }
 
+/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] with the routine called
+/// back waiting for a command that another process ends twelve seconds in, or for a connection
+/// another process makes then to a listening socket, with no timeout. The wait is on something
+/// outside the process, so it goes on (Deviation 14); after five seconds stderr says that the
+/// callback waits while the main program it stopped makes no progress, and the other process then
+/// ends the wait. The oracle prints the same stdout.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
+    for (name, program, what, result) in [
+        (
+            "attach-pausecmd",
+            "pausecmd.rex",
+            "a command's end",
+            "ended",
+        ),
+        (
+            "attach-pausesock",
+            "pausesock.rex",
+            "a socket",
+            "accepted 1",
+        ),
+    ] {
+        let (stdout, stderr, status) = run_agreeing_on_stdout(name, program);
+        assert_eq!(
+            (stdout, status),
+            (format!("main saw done, result {result}\n"), 0),
+            "{program}: {stderr}"
+        );
+        assert_stalled(
+            &stderr,
+            "a callback",
+            what,
+            "the main program, which it stopped",
+        );
+    }
+}
+
 /// A routine called back as in
 /// [`an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded`] waits on an
 /// event semaphore nothing posts, while the main program runs Rexx clauses for ever. The inverted
@@ -1398,6 +1432,234 @@ fn a_halt_ends_an_inverted_wait_that_goes_on() {
         "a semaphore",
         "the main program, which it stopped",
     );
+}
+
+/// The waits [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`]'s routine
+/// makes in place of its event semaphore's, each of which a thread of the extension wakes `STEAL`
+/// milliseconds in with nothing for it to take, so that it re-tests and waits again, and another
+/// thread ends `GIVE` milliseconds in. Each is `(program, what the stall line names, stdout)`:
+/// an untimed `SysWaitEventSem` whose post is reset at once, a `MutexSemaphore~acquire` whose
+/// release the releasing activity follows with an acquire of its own, a session queue `lineIn`
+/// whose line is read back at once, and one whose queue moves to the API service as a command
+/// starts.
+const RETESTED_WAITS: [(&str, &str, &str); 4] = [
+    (
+        "retestsem.rex",
+        "a semaphore",
+        "main saw done, result posted 0\n",
+    ),
+    (
+        "retestmutex.rex",
+        "a semaphore",
+        "main saw done, result acquired\nholder released\n",
+    ),
+    (
+        "retestqueue.rex",
+        "a queue's line",
+        "main saw done, result read fed\n",
+    ),
+    (
+        "retestshare.rex",
+        "a queue's line",
+        "main saw done, result read fed\n",
+    ),
+];
+
+/// Runs [`RETESTED_WAITS`]' program `index` with the re-test `steal` seconds and the end `give`
+/// seconds after the wait begins, and asserts that it ends as the run without a re-test would,
+/// and that stderr is the one stall line, which names five or six seconds: it is written five
+/// seconds after the wait began, whenever it re-tested. The oracle prints the same stdout, unless
+/// the program is one of [`ORACLE_LOSES_THE_WAIT`].
+fn assert_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
+    let (program, what, expected) = RETESTED_WAITS[index];
+    assert_reported_once(
+        (program, expected, steal, give),
+        &format!(
+            "correxxt: a callback has waited {{}} s for {what} while the main program, which it \
+             stopped, makes no progress\n"
+        ),
+    );
+}
+
+/// The waits of [`RETESTED_WAITS`] made with no callback: as in `setaside.rex`, a started
+/// activity waits in a comparator above the main program, which waits in a comparator of its own
+/// for a message the activity sent and is set aside, so the wait is a pinned one, not a
+/// callback's. Each is `(program, what the stall line names, stdout)`: the untimed
+/// `SysWaitEventSem` whose post is reset at once, and the session queue `lineIn` whose line is
+/// read back at once.
+const ASIDE_RETESTED_WAITS: [(&str, &str, &str); 2] = [
+    (
+        "asideretestsem.rex",
+        "a semaphore",
+        "main got 3\nmain sorted\nrun posted\n",
+    ),
+    (
+        "asideretestqueue.rex",
+        "a queue's line",
+        "main got 3\nmain sorted\nrun read\n",
+    ),
+];
+
+/// [`assert_retested_wait_reported_once`] for [`ASIDE_RETESTED_WAITS`]' program `index`, whose
+/// stall line is a pinned wait's that names the main program as the activity it keeps from
+/// running.
+fn assert_aside_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
+    let (program, what, expected) = ASIDE_RETESTED_WAITS[index];
+    assert_reported_once(
+        (program, expected, steal, give),
+        &format!(
+            "correxxt: a pinned wait has waited {{}} s for {what} while the main program, which it \
+             keeps from running, makes no progress\n"
+        ),
+    );
+}
+
+/// The programs of [`RETESTED_WAITS`] and [`ASIDE_RETESTED_WAITS`] that the oracle is not asked
+/// to run even under `REXX_CORPUS_GATE`: the untimed `SysWaitEventSem` by handle whose post is
+/// reset at once. The oracle's wait either takes that post before the reset, so it never re-tests,
+/// or, where the reset comes first, never ends, whatever posts follow; a second activity's timed
+/// wait meanwhile finds those posts. Its run thus has no re-test to compare, and may hang.
+const ORACLE_LOSES_THE_WAIT: [&str; 2] = ["retestsem.rex", "asideretestsem.rex"];
+
+/// Runs `program` with the re-test `steal` seconds and the end `give` seconds after its wait
+/// begins, and asserts that it prints `expected` and ends with 0, and that stderr is `line` once,
+/// with five or six seconds in place of its `{}`. The oracle prints the same stdout, unless
+/// `program` is one of [`ORACLE_LOSES_THE_WAIT`].
+fn assert_reported_once((program, expected, steal, give): (&str, &str, u64, u64), line: &str) {
+    let asked = if gate_mode() && !ORACLE_LOSES_THE_WAIT.contains(&program) {
+        Oracle::Stdout
+    } else {
+        Oracle::Not
+    };
+    let (steal, give) = ((steal * 1000).to_string(), (give * 1000).to_string());
+    let ((stdout, stderr, status), _) = run_against(
+        &format!("attach-{}", program.trim_end_matches(".rex")),
+        program,
+        asked,
+        SECONDS,
+        &[("STEAL", &steal), ("GIVE", &give)],
+    );
+    assert_eq!(
+        (stdout.as_str(), status),
+        (expected, 0),
+        "{program}: {stderr}"
+    );
+    let (before, after) = line
+        .split_once("{}")
+        .expect("the line has a place for the seconds");
+    let waited = stderr
+        .strip_prefix(before)
+        .and_then(|rest| rest.strip_suffix(after))
+        .and_then(|seconds| seconds.parse::<u64>().ok());
+    assert!(
+        waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+        "{program}: {stderr}"
+    );
+}
+
+/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] where the waiting
+/// callback's untimed event semaphore wait by handle wakes three seconds in to find its post
+/// already reset, and waits again until a post seven seconds in: the stall line still comes five
+/// seconds after the wait began, not after the re-test, so it is written before the post.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_retested_wait_reported_once(0, 3, 7);
+}
+
+/// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] with the
+/// re-test six seconds in, after the line, and the post thirteen seconds in: the wait is reported
+/// once, not again once it waits again.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_handle_semaphore_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_retested_wait_reported_once(0, 6, 13);
+}
+
+/// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] for a
+/// mutex semaphore's untimed acquire, which a release three seconds in wakes only for the
+/// releasing activity to acquire the mutex again before it runs.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_mutex_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_retested_wait_reported_once(1, 3, 7);
+}
+
+/// [`a_handle_semaphore_wait_retested_after_its_stall_line_is_reported_once`] for the mutex
+/// semaphore's acquire.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_mutex_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_retested_wait_reported_once(1, 6, 13);
+}
+
+/// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] for a
+/// read of the session queue, whose line queued three seconds in is read back by the thread that
+/// queued it before the wait runs.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_queue_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_retested_wait_reported_once(2, 3, 7);
+}
+
+/// [`a_handle_semaphore_wait_retested_after_its_stall_line_is_reported_once`] for the read of the
+/// session queue.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_queue_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_retested_wait_reported_once(2, 6, 13);
+}
+
+/// [`a_queue_wait_retested_before_its_stall_line_is_reported_from_its_start`] where what wakes the
+/// read three seconds in is the session queue's move to the API service as a command starts: the
+/// wait goes on as a wait for the service.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_queue_wait_moved_to_the_service_before_its_stall_line_is_reported_from_its_start() {
+    assert_retested_wait_reported_once(3, 3, 7);
+}
+
+/// [`a_queue_wait_retested_after_its_stall_line_is_reported_once`] where the queue moves to the
+/// API service six seconds in.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_queue_wait_moved_to_the_service_after_its_stall_line_is_reported_once() {
+    assert_retested_wait_reported_once(3, 6, 13);
+}
+
+/// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] where the
+/// wait is no callback's but a pinned one above the main program, which is set aside: the line
+/// still comes five seconds after the wait began, before the post seven seconds in.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_aside_retested_wait_reported_once(0, 3, 7);
+}
+
+/// [`a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] with the
+/// re-test six seconds in, after the line, and the post thirteen seconds in: the wait is reported
+/// once.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_semaphore_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_aside_retested_wait_reported_once(0, 6, 13);
+}
+
+/// [`a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] for a
+/// read of the session queue, whose line queued three seconds in is read back before the wait
+/// runs.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_aside_retested_wait_reported_once(1, 3, 7);
+}
+
+/// [`a_pinned_semaphore_wait_retested_after_its_stall_line_is_reported_once`] for the read of the
+/// session queue.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_aside_retested_wait_reported_once(1, 6, 13);
 }
 
 /// The main program waits in a comparator for a message a started activity sends. The activity
