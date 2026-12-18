@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `623a5c2ebb4b1adcc3d502b4f0681587bc6d97f6`
+- Correxxt inventory commit `f194bd145b514c22393838b4d987577b5407d1da`
 - ooRexx pin `0029bd817c28769d09ffeae7d14bd7137974961c` from `third_party/ooRexx`
 - ooTest pin r13936
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1608 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 190 active and 34 withdrawn Deviations.
+- `deviations.tsv` lists 198 active and 34 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -24,16 +24,21 @@ the gate excludes on correxxt, each with its reason.
 | ooTest area | Test licences | Assertion allowances | Framework exclusions | Excluded groups |
 | --- | --- | --- | --- | --- |
 | Built-in functions | 0 | 7 | 0 | 0 |
-| Classes | 36 | 0 | 0 | 0 |
-| Concurrency | 1 | 0 | 0 | 0 |
+| Classes | 37 | 0 | 0 | 0 |
+| Concurrency | 2 | 3 | 0 | 0 |
 | Directives | 0 | 3 | 0 | 0 |
-| Keywords | 6 | 37 | 0 | 0 |
+| Documentation examples | 0 | 0 | 1 | 0 |
+| Keywords | 6 | 34 | 0 | 0 |
 | Native API | 3 | 4 | 0 | 0 |
-| Other | 8 | 12 | 19 | 0 |
+| Other extensions | 0 | 10 | 0 | 0 |
 | Platform extensions | 8 | 0 | 141 | 0 |
-| RexxUtil | 2 | 0 | 167 | 0 |
+| Regressions | 0 | 0 | 2 | 0 |
+| RexxUtil | 0 | 0 | 167 | 0 |
+| Runtime and source | 4 | 2 | 0 | 0 |
+| Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
-| ooSockets | 0 | 0 | 0 | 14 |
+| Utilities | 4 | 0 | 0 | 0 |
+| ooSockets | 0 | 0 | 0 | 13 |
 
 ## Observed results
 
@@ -54,29 +59,43 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 
 | Area | Engine | Started | Passed | Failed | Blocked in test | Started without verdict | Blocked at load | Not started | Excluded |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Built-in functions | correxxt | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Built-in functions | ooRexx | 5112 | 5112 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Classes | correxxt | 11257 | 11221 | 36 | 0 | 0 | 0 | 0 | 0 |
-| Classes | ooRexx | 11257 | 11257 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | correxxt | 166 | 165 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 166 | 166 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Directives | correxxt | 472 | 472 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Directives | ooRexx | 472 | 472 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Keywords | correxxt | 2537 | 2528 | 9 | 0 | 0 | 0 | 0 | 0 |
-| Keywords | ooRexx | 2537 | 2537 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Built-in functions | correxxt | 5110 | 5110 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Built-in functions | ooRexx | 5110 | 5110 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Classes | correxxt | 11237 | 11200 | 37 | 0 | 0 | 0 | 0 | 0 |
+| Classes | ooRexx | 11237 | 11237 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | correxxt | 225 | 225 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 225 | 225 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Documentation examples | ooRexx | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Expressions | correxxt | 2907 | 2907 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Expressions | ooRexx | 2907 | 2907 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | correxxt | 2518 | 2512 | 6 | 0 | 0 | 0 | 0 | 0 |
+| Keywords | ooRexx | 2518 | 2518 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Native API | correxxt | 902 | 899 | 3 | 0 | 0 | 0 | 0 | 0 |
 | Native API | ooRexx | 902 | 902 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Other | correxxt | 4724 | 4717 | 7 | 0 | 0 | 0 | 19 | 0 |
-| Other | ooRexx | 4724 | 4724 | 0 | 0 | 0 | 0 | 19 | 0 |
+| Other | correxxt | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | correxxt | 1612 | 1612 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Other extensions | ooRexx | 1612 | 1612 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Platform extensions | correxxt | 31 | 23 | 8 | 0 | 0 | 0 | 141 | 0 |
 | Platform extensions | ooRexx | 31 | 31 | 0 | 0 | 0 | 0 | 141 | 0 |
-| RexxUtil | correxxt | 228 | 228 | 0 | 0 | 0 | 0 | 167 | 0 |
-| RexxUtil | ooRexx | 228 | 228 | 0 | 0 | 0 | 0 | 167 | 0 |
+| Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
+| Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
+| RexxUtil | correxxt | 219 | 219 | 0 | 0 | 0 | 0 | 167 | 0 |
+| RexxUtil | ooRexx | 219 | 219 | 0 | 0 | 0 | 0 | 167 | 0 |
+| Runtime and source | correxxt | 78 | 74 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Runtime and source | ooRexx | 78 | 78 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | correxxt | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RxSock | ooRexx | 38 | 38 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Streams | correxxt | 258 | 258 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Streams | ooRexx | 258 | 258 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ooSockets | correxxt | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 537 |
+| Samples | correxxt | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
+| Samples | ooRexx | 37 | 37 | 0 | 0 | 0 | 0 | 16 | 0 |
+| Streams | correxxt | 257 | 257 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Streams | ooRexx | 257 | 257 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Utilities | correxxt | 74 | 71 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Utilities | ooRexx | 74 | 74 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ooSockets | correxxt | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 522 |
 | ooSockets | ooRexx | 537 | 536 | 1 | 0 | 0 | 0 | 0 | 0 |
 
 ## Recorded exclusions and allowances
@@ -102,20 +121,25 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | Deviation 4 | line 163 asserts that hasIndex("1223"~substr(2,2)) misses the indexes "22" and "2"&#124;&#124;"2"; the other assertions pass | 1 |
 | Classes | Deviation 4 | line 78 asserts that coll~at("2"&#124;&#124;"2") misses the index "2"&#124;&#124;"2" built in init; the other assertions pass | 1 |
 | Classes | Deviation 4 | line 89 asserts that coll["2"&#124;&#124;"2"] misses the index "2"&#124;&#124;"2" built in init; the other assertions pass | 1 |
+| Classes | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the last line is stdout's rather than the error report's; what the test checks of the conditions is r[class.message.result.changed]'s example | 1 |
 | Classes | Deviation 44 | lines 406-409 assert that .true, .false, 1 + 0 and 2 - 2 pass the group's isInteger, which reads the oracle's integer representation through n~min | 1 |
 | Classes | Deviation 44 | the group's isInteger reads the oracle's integer representation through n~min | 19 |
 | Classes | Deviation 45 | the test's one assertion expects the oracle's .nil from hasItem with an index unequal to the item | 1 |
-| Concurrency | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the last line is stdout's rather than the error report's; what the test checks of the conditions is r[class.message.result.changed]'s example | 1 |
+| Concurrency | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_CONCURRENT | 1 |
+| Concurrency | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION | 1 |
+| Concurrency | Unspecified | assertions 1211 1228 1231; each expected line is a method announcement, whose wording is that of message 101.18 or 101.19, r[conv.error.text]: the first call checks that a line of the caller's thread starts with one, and with it the order of the caller's announcements, and the other two check that the other threads' lines start with the expected blocks of them; the programs' results and the count of the caller's lines stay gated | 1 |
+| Concurrency | Unspecified | assertions 282 415; conditions 356 384 as trObj~attributepool~isNil; each call checks that a sorted trace line starts with an expected one, the announcements' wording that of messages 101.18 and 101.19, r[conv.error.text], together with the clause lines; each condition picks the routine or the method form of the S and F prefix by the wording of a routine announcement or by a clause with a return, so the test picks it by whether the object has an ATTRIBUTEPOOL entry, which a line traced in a method has; the entries, the counts and the T, S and F formats stay gated | 1 |
+| Concurrency | Unspecified | assertions 700; each call compares a trace line, an announcement whose wording is that of message 101.18 or 101.19, r[conv.error.text], and with it the order of the lines under option P; the CALLERSTACKFRAME and THREAD entries stay gated | 1 |
 | Directives | Unspecified | assertions 601; one call compares the whole trace, so it checks the wording of the &gt;I&gt; and &lt;I&lt; announcements, messages 101.18 and 101.19, r[conv.error.text], together with the label's clause line and the order and count of the lines | 1 |
 | Directives | Unspecified | assertions 84; the test compares the message text of error 25.936, whose wording is unspecified, r[conv.error.text] | 1 |
 | Directives | Unspecified | assertions 87; the test compares the message text of error 25.937, whose wording is unspecified, r[conv.error.text] | 1 |
+| Documentation examples | NotRun | test type DOC_EXAMPLE_NOISE_TEST | 1 |
 | Keywords | Deviation 151 | assertions 2124; typed HALT unwinds the protected block and the child exits with error 4.1 | 1 |
 | Keywords | Deviation 196 | assertions 345; missing NOLABEL raises 16.1 outside the CATCH | 1 |
 | Keywords | Deviation 196 | assertions 364; the pending handler does not make the missing label catchable | 1 |
 | Keywords | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `replied`, the first line the test expects; the 4.901 text it compares at line 638 has wording that is unspecified, r[conv.error.text] | 1 |
 | Keywords | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `replied`, the first line the test expects; the message text it compares at its last assertion is the same as ooRexx's | 1 |
 | Keywords | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before the lines the FINALLY clauses wrote; what the test checks of the clauses is r[instr.finally.order]'s example | 1 |
-| Keywords | Unspecified | assertions 1211 1228 1231; each expected line is a method announcement, whose wording is that of message 101.18 or 101.19, r[conv.error.text]: the first call checks that a line of the caller's thread starts with one, and with it the order of the caller's announcements, and the other two check that the other threads' lines start with the expected blocks of them; the programs' results and the count of the caller's lines stay gated | 1 |
 | Keywords | Unspecified | assertions 1336; the test compares the message text of error 99.951 for RAISE, whose wording is unspecified, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 1363; the test compares the message text of error 99.951 for REPLY, whose wording is unspecified, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 1479; the test compares the message text of error 99.951 for EXIT, whose wording is unspecified, r[conv.error.text] | 1 |
@@ -128,7 +152,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Keywords | Unspecified | assertions 196; the helper's comparison of a trace line other than a method announcement checks the wording of the notice of interactive tracing, message 101.5, r[conv.error.text], in the same call as the clause lines that show which clauses a numeric TRACE skips; the count of lines stays gated | 1 |
 | Keywords | Unspecified | assertions 2131; the child resumes and prints the expected result, but its pause notice uses lowercase error, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 2131; the helper looks for the text Error 42.3 in the child's output, the wording of the error notice at an interactive pause, r[conv.error.text]; the child's exit code and the record of the clauses that ran stay gated | 8 |
-| Keywords | Unspecified | assertions 282 415; conditions 356 384 as trObj~attributepool~isNil; each call checks that a sorted trace line starts with an expected one, the announcements' wording that of messages 101.18 and 101.19, r[conv.error.text], together with the clause lines; each condition picks the routine or the method form of the S and F prefix by the wording of a routine announcement or by a clause with a return, so the test picks it by whether the object has an ATTRIBUTEPOOL entry, which a line traced in a method has; the entries, the counts and the T, S and F formats stay gated | 1 |
 | Keywords | Unspecified | assertions 430; the test compares the message text of error 98.940, whose wording is unspecified, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 443 453; the test compares the message text of error 33.905, whose wording is unspecified, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 514; only the wording of error 98.941 is unspecified, r[conv.error.text]; the code and additional information are checked independently | 1 |
@@ -140,7 +163,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Keywords | Unspecified | assertions 645 647; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text] | 1 |
 | Keywords | Unspecified | assertions 662; the test compares the whole text of the error notice at an interactive pause, whose words other than the code are unspecified, r[env.debugging.input.error]; the code it shows is checked by the example of r[env.debugging.input.raise] whose typed lines THROW; the assertion that the pause goes on after the notice stays gated | 1 |
 | Keywords | Unspecified | assertions 667; the test compares the whole text of the error notice at an interactive pause, whose words other than the code are unspecified, r[env.debugging.input.error]; the code it shows is checked by the example of r[env.debugging.input.raise] whose typed lines THROW; the assertion that the pause goes on after the notice stays gated | 1 |
-| Keywords | Unspecified | assertions 700; each call compares a trace line, an announcement whose wording is that of message 101.18 or 101.19, r[conv.error.text], and with it the order of the lines under option P; the CALLERSTACKFRAME and THREAD entries stay gated | 1 |
 | Keywords | Unspecified | conditions 624 as (traceObj~hasIndex('CALLERSTACKFRAME') &amp; traceObj~stackframe~name=='OHA'); the condition picks the invocation entry of routine OHA by the wording of the routine announcement, that of message 101.18, r[conv.error.text], so the test picks the line that has a CALLERSTACKFRAME entry, which the announcements carry, r[class.traceobject.entries], and whose STACKFRAME has the name OHA, r[class.stackframe.name]; the clause the STACKFRAME shows is not used because it is unspecified; the comparisons of the frames and the other assertions stay gated | 1 |
 | Native API | Deviation 173 | the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made | 1 |
 | Native API | Deviation 173 | the second assertion expects the oracle's false from IsString for 1, a number written as a literal | 1 |
@@ -149,41 +171,44 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Native API | Unspecified | assertions 3454; the test compares the message text of error 93.984, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 3453 | 1 |
 | Native API | Unspecified | assertions 3958; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]; the nonzero return code stays checked | 1 |
 | Native API | Unspecified | assertions 3981; each compares the message text of an error 93.979 to 93.982, whose wording is unspecified, r[conv.error.text]; the code and that the condition was not thrown stay checked | 1 |
-| Other | Deviation 111 | the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two | 1 |
-| Other | Deviation 111 | the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives | 1 |
-| Other | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over | 1 |
-| Other | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects | 2 |
-| Other | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
-| Other | Deviation 86 | the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672 | 1 |
-| Other | Deviation 86 | the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi | 1 |
-| Other | NotRun | restrictOS line 41 | 3 |
-| Other | NotRun | restrictOS line 42 | 10 |
-| Other | NotRun | restrictOS line 52 | 5 |
-| Other | NotRun | test type DOC_EXAMPLE_NOISE_TEST | 1 |
-| Other | Unspecified | assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 274; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 295 298; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 297; the call compares the 35.1 line of the error report, code and wording in one string, and the wording is unspecified, r[conv.error.text]; the line count, the word Error on the third line and exit status 221 stay gated | 1 |
-| Other | Unspecified | assertions 306; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 314; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 321; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 329; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 358-361 364; each compares a line the parser builds from the message texts of error 35 and 35.1, whose wording is unspecified, r[conv.error.text] | 1 |
-| Other | Unspecified | assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated | 1 |
+| Other extensions | Unspecified | assertions 1423; the test compares the message text of error 98.958, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 1433; the test compares the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 1446; the test compares the message text of error 98.959, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 274; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 295 298; the message and the report hold the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 306; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 314; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 321; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 329; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 358-361 364; each compares a line the parser builds from the message texts of error 35 and 35.1, whose wording is unspecified, r[conv.error.text] | 1 |
 | Platform extensions | Deviation 90 | SysWordexp refuses the unquoted pathname pattern * | 1 |
 | Platform extensions | Environment | SysCrypt raises 43.1 on both sides, no SysCrypt routine being found; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 1 |
 | Platform extensions | Environment | the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 6 |
 | Platform extensions | NotRun | platform windows | 141 |
-| RexxUtil | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_CONCURRENT | 1 |
-| RexxUtil | Flaky | common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION | 1 |
+| Regressions | NotRun | restrictOS line 41 | 2 |
 | RexxUtil | NotRun | restrictOS line 42 | 80 |
 | RexxUtil | NotRun | restrictOS line 43 | 72 |
 | RexxUtil | NotRun | restrictOS line 44 | 15 |
+| Runtime and source | Deviation 111 | the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two | 1 |
+| Runtime and source | Deviation 111 | the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives | 1 |
+| Runtime and source | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects | 2 |
+| Runtime and source | Unspecified | assertions 297; the call compares the 35.1 line of the error report, code and wording in one string, and the wording is unspecified, r[conv.error.text]; the line count, the word Error on the third line and exit status 221 stay gated | 1 |
+| Runtime and source | Unspecified | assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated | 1 |
+| Samples | NotRun | restrictOS line 41 | 1 |
+| Samples | NotRun | restrictOS line 42 | 10 |
+| Samples | NotRun | restrictOS line 52 | 5 |
 | Streams | Flaky | common.txt: CHAROUT.testGroup/TEST_STDOUT_START | 1 |
 | Streams | Flaky | common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT | 1 |
-| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 14 |
+| Utilities | Deviation 40 | a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over | 1 |
+| Utilities | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
+| Utilities | Deviation 86 | the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672 | 1 |
+| Utilities | Deviation 86 | the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi | 1 |
+| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 8 |
+| ooSockets | Excluded | its STARTTLS test needs parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | its TLSSocket and MulticastSocket tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | its UDP, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | its UDPSocket, MulticastSocket and TLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of abort during another activity's read expects the description Deviation 224 replaces | 1 |
+| ooSockets | Excluded | its UDPSocket, MulticastSocket, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
 
 ### Corpus programs outside the differential
 
