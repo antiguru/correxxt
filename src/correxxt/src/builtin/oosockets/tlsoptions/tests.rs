@@ -59,7 +59,8 @@ fn copy_shares_the_lists() {
             .expect("the fixture is a certificate with its key");
     let original = super::Held::default();
     let cloned = original.clone_fields();
-    let copy = (&*cloned as &dyn std::any::Any)
+    let cloned: &dyn std::any::Any = &*cloned;
+    let copy = cloned
         .downcast_ref::<super::Held>()
         .expect("a copy's state is a Held");
     original
