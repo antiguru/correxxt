@@ -1873,13 +1873,18 @@ clause of the text of an INTERPRET ran is still waiting when the text ends.
 Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
 clause, before a RETURN that ended the text returns or a SIGNAL that ended it
 goes to its label, so that no such condition is lost, a HALT that a host asked
-for included. ooRexx does the same where the host has a halt exit installed.
-With no exits, as with its `rexx` command, it defers the condition to the next
-condition that a `CALL ON` trap takes in that activation, and runs its handler
-then, with that clause's line in `SIGL`; the condition is lost when the
-activation ends first. Where the text ends with an EXIT, both drop it
+for included. The same holds for a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait there, though that
+clause owes no handler: its `CALL ON HALT` handler runs at the INTERPRET
+clause's boundary. ooRexx does the same for a condition the handlers took
+where the host has a halt exit installed. With no exits, as with its `rexx`
+command, it defers that condition, and such a HALT, to the next condition that
+a `CALL ON` trap takes in that activation, and runs its handler then, with
+that clause's line in `SIGL`; the condition is lost when the activation ends
+first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04
-(#1344).
+(#1344), and widened to a HALT asked for while the text's last clause runs on
+2026-12-18 (#1883).
 
 ## 200. Withdrawn
 
@@ -2319,6 +2324,19 @@ it checks the mode and before it reads the collection: when it then raises,
 such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
 file that did not exist is left behind empty, and with `Replace` an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+
+## 245. A HALT pending as a CATCH or FINALLY clause starts
+
+A HALT that the host asks for while a clause runs, and that is still to be
+taken when the CATCH clause that takes the clause's condition, or the FINALLY
+clause that the clause left its block through, starts, is taken at the start
+of that CATCH or FINALLY clause, the clause boundary at which a host's request
+is raised: a `SIGNAL ON HALT` trap sees the line of the CATCH or FINALLY
+clause in `SIGL`, and a `CALL ON HALT` handler runs once the clause's first
+instruction has run ([rule](r:conc.halt.deviation.245)). ooRexx takes it one
+clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
+first instruction, and the CALL handler after its second. Ruled by the owner
+on 2026-12-18 (#1883).
 
 ## 247. renameTo reads the argument's absolutePath
 
