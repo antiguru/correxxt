@@ -555,8 +555,7 @@ impl Interp {
         stale: bool,
         header: &mut Option<LoopHeaderValues>,
         end: u32,
-        mut ops: &'c [Op],
-        mut from: u32,
+        ops: &'c [Op],
         top: bool,
     ) -> RegionExit {
         let ran: Result<RegionEnd, Failure> = 'cold: {
@@ -1962,10 +1961,9 @@ impl Interp {
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk reserved"
                                     );
-                                    match self.list_test_op(registers.get(*src), *last) {
-                                        Ok(None) => {}
-                                        Ok(Some(answer)) => {
-                                            registers.set(*src, answer);
+                                    match self.list_decide_op(registers, *src, *last) {
+                                        Ok(false) => {}
+                                        Ok(true) => {
                                             if *skip > 0
                                                 && remaining
                                                     .nth(usize::cast_from(*skip) - 1)
@@ -1993,20 +1991,11 @@ impl Interp {
                                         chunk.holds_register(*src),
                                         "op reads register {src} outside the region the chunk reserved"
                                     );
-                                    match self.guard_test(
-                                        usize::cast_from(*at),
-                                        registers.get(*src),
-                                        *list,
+                                    match self.guard_test_op(
+                                        chunk, registers, *at, *src, *list, *exec, end,
                                     ) {
-                                        Ok(true) => {}
-                                        Ok(false) => {
-                                            let Some(again) = chunk.ops_in(*exec, end) else {
-                                                break 'cold Err(Loud::jump_out_of_range().into());
-                                            };
-                                            ops = again;
-                                            from = *exec;
-                                            remaining = ops.iter();
-                                        }
+                                        Ok(None) => {}
+                                        Ok(Some(again)) => remaining = again.iter(),
                                         Err(failure) => break 'cold Err(failure),
                                     }
                                 }
@@ -2028,7 +2017,7 @@ impl Interp {
                             continue 'region_loop;
                         };
                         break 'park Park {
-                            at: op_after(ops, region_op, from),
+                            at: chunk.op_after(region_op),
                             header: header.take().map(Box::new),
                             deliver,
                         };
@@ -2278,7 +2267,7 @@ impl Interp {
                         };
                         match self.region_ops(
                             code, chunk, registers, source, clause, index, stale, header, end, ops,
-                            from, top,
+                            top,
                         ) {
                             RegionExit::Done => end,
                             RegionExit::Next(next) => next,
@@ -3401,7 +3390,6 @@ impl Interp {
                         &mut header,
                         end,
                         ops,
-                        from,
                         false,
                     ) {
                         RegionExit::Done => {}
@@ -3424,6 +3412,51 @@ impl Interp {
                 Err(Loud::op_not_driven("a value region that answers nothing").into())
             }
             Err(failure) => Err(failure),
+        }
+    }
+
+    /// One [`Op::ListDecide`]: [`Interp::list_test_op`]'s work on the item
+    /// in register `src`, which leaves the list's value there where the item
+    /// decides it, and answers whether it did.
+    #[inline(never)]
+    fn list_decide_op(
+        &mut self,
+        registers: RegFrame<'_>,
+        src: u16,
+        last: bool,
+    ) -> Result<bool, Failure> {
+        let Some(answer) = self.list_test_op(registers.get(src), last)? else {
+            return Ok(false);
+        };
+        registers.set(src, answer);
+        Ok(true)
+    }
+
+    /// One [`Op::GuardTest`]: the test [`Interp::guard_test`] makes of the
+    /// value in register `src`, and, where the condition is false, the ops
+    /// of the clause from the `GUARD`'s [`Op::Exec`] at `exec`, which the
+    /// region runs again.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the op's fields, and the chunk and frame it reads"
+    )]
+    #[inline(never)]
+    fn guard_test_op<'c>(
+        &mut self,
+        chunk: &'c Chunk,
+        registers: RegFrame<'_>,
+        index: u32,
+        src: u16,
+        list: bool,
+        exec: u32,
+        end: u32,
+    ) -> Result<Option<&'c [Op]>, Failure> {
+        if self.guard_test(usize::cast_from(index), registers.get(src), list)? {
+            return Ok(None);
+        }
+        match chunk.ops_in(exec, end) {
+            Some(again) => Ok(Some(again)),
+            None => Err(Loud::jump_out_of_range().into()),
         }
     }
 
@@ -5939,17 +5972,6 @@ fn debug_assert_names_the_clause(code: &Code<'_>, index: u32, clause: &Instructi
         Some(std::ptr::from_ref(clause)),
         "a {op} op names an instruction that is not the clause of the region it sits in"
     );
-}
-
-/// The position of the op after `op` in its chunk's stream, for `op` one of
-/// `ops`, which start at position `from`.
-fn op_after(ops: &[Op], op: &Op, from: u32) -> u32 {
-    let offset = (std::ptr::from_ref(op).addr() - ops.as_ptr().addr()) / std::mem::size_of::<Op>();
-    debug_assert!(
-        std::ptr::eq(&ops[offset], op),
-        "an op outside the region it was found in"
-    );
-    from + u32::try_from(offset).expect("a position in a stream op_index holds to u32") + 1
 }
 
 /// The op instruction `target` resumes at, or the loud failure a chunk whose

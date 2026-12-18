@@ -1081,6 +1081,17 @@ impl Chunk {
 
     /// The ops of `[at, end)`, or `None` when that is not a range of this
     /// stream.
+    /// The index of the op after `op`, which is one of this chunk's own.
+    pub(crate) fn op_after(&self, op: &Op) -> u32 {
+        let offset =
+            (std::ptr::from_ref(op).addr() - self.ops.as_ptr().addr()) / std::mem::size_of::<Op>();
+        debug_assert!(
+            std::ptr::eq(&self.ops[offset], op),
+            "an op outside the chunk it was found in"
+        );
+        u32::try_from(offset).expect("a position in a stream op_index holds to u32") + 1
+    }
+
     fn ops_in(&self, at: u32, end: u32) -> Option<&[Op]> {
         self.ops.get(usize::cast_from(at)..usize::cast_from(end))
     }
