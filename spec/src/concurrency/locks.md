@@ -921,7 +921,8 @@ r[conc.locks.deviation.14]
 An activity that waits inside a nested construct, such as the code of an
 INTERPRET, a method that [`run`](r:class.object.run) runs, a package's
 prologue or the installation of a `::REQUIRES`, for something, such as a lock,
-a result, the change of a variable or the end of a package's prologue
+a result, the change of a variable, a line of the `SESSION` queue
+([rule](r:class.rexxqueue.linein)) or the end of a package's prologue
 ([rule](r:env.search.required)), that only an activity that is suspended
 beneath it can provide is refused, and the program ends with exit code 120.
 ooRexx runs each activity on a thread of its own, so the activity that waits

@@ -119,6 +119,9 @@ pub(crate) enum ParkReason {
     /// A load of a package whose prologue another activity runs, until that
     /// prologue ends (`r[env.search.required]`).
     Prologue(crate::plan::ProgramId),
+    /// A `lineIn` of the session queue held in process, until a line is added
+    /// to it or the queue moves to the service.
+    QueueLine,
     /// `SysSleep`, until `deadline`.
     Sleep { deadline: Instant },
     /// A timer's wait, until `deadline` or a post to `cancel`.
@@ -145,6 +148,7 @@ impl ParkReason {
             ParkReason::GuardWhen => "a guard's WHEN",
             ParkReason::MessageResult(_) | ParkReason::MessageWait(_) => "a message's completion",
             ParkReason::Prologue(_) => "a package's prologue",
+            ParkReason::QueueLine => "a queue's line",
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
@@ -381,6 +385,9 @@ pub(crate) struct Activities {
     /// The parked activities waiting for each package's prologue to end, in
     /// the order they parked.
     prologue_waiters: FxHashMap<crate::plan::ProgramId, Vec<ActivityId>>,
+    /// The parked activities waiting for a line of the session queue held in
+    /// process, in the order they parked.
+    queue_waiters: Vec<ActivityId>,
     /// Each activity delivering a trace line, by the activity that wrote the
     /// line, whose guards and mutexes it holds as its own
     /// (`r[instr.trace.delivery.owner]`).
@@ -568,6 +575,7 @@ impl Activities {
             waiters: FxHashMap::default(),
             prologues: FxHashMap::default(),
             prologue_waiters: FxHashMap::default(),
+            queue_waiters: Vec::new(),
             delivery_owners: FxHashMap::default(),
             handoff: None,
             retired: Vec::new(),
@@ -878,6 +886,10 @@ impl Scheduler for Interp {
                 table
                     .guards
                     .set_waiting(running, crate::guards::Waiting::Prologue(id));
+            }
+            ParkReason::QueueLine => {
+                self.activity.asleep = None;
+                table.queue_waiters.push(running);
             }
             ParkReason::Sleep { deadline } => {
                 table.next_sleeper += 1;
@@ -1632,6 +1644,21 @@ impl Interp {
         }
     }
 
+    /// Wakes every activity waiting for a line of the session queue held in
+    /// process: a line was added to it, or it moved to the service.
+    pub(crate) fn queue_line_added(&mut self) {
+        if self.activities.queue_waiters.is_empty() {
+            return;
+        }
+        let mark = self.activities.ready.len();
+        for waiter in std::mem::take(&mut self.activities.queue_waiters) {
+            self.unpark(waiter);
+        }
+        if self.sim.is_some() {
+            self.sim_order_event(mark);
+        }
+    }
+
     /// The activity other than the running one that runs `package`'s
     /// prologue now, which a load of `package` waits for.
     pub(crate) fn prologue_runner_elsewhere(
@@ -1728,7 +1755,8 @@ impl Interp {
             .iter()
             .map(|Reverse((_, _, sleeper))| *sleeper);
         let waiters = (table.waiters.values().flatten().copied())
-            .chain(table.prologue_waiters.values().flatten().copied());
+            .chain(table.prologue_waiters.values().flatten().copied())
+            .chain(table.queue_waiters.iter().copied());
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
                 *mark = true;
@@ -1914,6 +1942,7 @@ impl Interp {
         for waiters in self.activities.prologue_waiters.values_mut() {
             waiters.retain(|waiter| *waiter != running);
         }
+        (self.activities.queue_waiters).retain(|waiter| *waiter != running);
         self.activities.semaphores.withdraw(running);
         self.activities.timers.retain(|_, timer| {
             let before = timer.waiters.len();
@@ -2240,7 +2269,8 @@ impl Interp {
             | ParkReason::GuardWhen
             | ParkReason::MessageResult(_)
             | ParkReason::MessageWait(_)
-            | ParkReason::Prologue(_) => true,
+            | ParkReason::Prologue(_)
+            | ParkReason::QueueLine => true,
             ParkReason::Semaphore(wait) => wait.deadline.is_none(),
             _ => false,
         };
@@ -3796,13 +3826,12 @@ impl Interp {
     pub(crate) fn retest_wait(&mut self, reason: ParkReason) -> Option<ParkReason> {
         match reason {
             ParkReason::Semaphore(wait) => self.retest_semaphore(wait).map(ParkReason::Semaphore),
-            ParkReason::Sleep { .. }
+            ParkReason::Sleep { .. } | ParkReason::QueueLine
                 if !self.activity.woken_by_halt
                     && self.queue_wait_pending()
                     && !self.queue_wait_is_unending() =>
             {
-                let deadline = self.now() + crate::dispatch::queue_methods::WAIT_POLL;
-                Some(ParkReason::Sleep { deadline })
+                Some(self.queue_wait_reason())
             }
             #[cfg(windows)]
             ParkReason::Sleep { .. }
@@ -4586,6 +4615,13 @@ impl Interp {
                 _ => return false,
             }
         };
+        let queued = table.queue_waiters.len();
+        table.queue_waiters.retain(|waiter| *waiter != activity);
+        if table.queue_waiters.len() < queued {
+            record.woken_by_halt = true;
+            self.unpark(activity);
+            return true;
+        }
         if let Some(order) = record.asleep.take() {
             let before = table.sleepers.len();
             table

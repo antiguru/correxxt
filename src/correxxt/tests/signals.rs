@@ -1065,6 +1065,44 @@ fn sigint_ends_a_semaphore_wait() {
     );
 }
 
+/// The halt ends main's wait for a line of the session queue, made at its root
+/// or pinned inside INTERPRET, while a started activity sleeps; the activity is
+/// woken from its sleep and takes its own.
+#[test]
+fn sigint_ends_a_queue_wait() {
+    for (wait, traceback) in [
+        ("x = .rexxqueue~new~lineIn", ""),
+        (
+            "interpret 'x = .rexxqueue~new~lineIn'",
+            "     4 *-* x = .rexxqueue~new~lineIn\n",
+        ),
+    ] {
+        halts(
+            "queue",
+            &format!(
+                "o = .w~new\no~start('w')\nsay 'ready'\n{wait}\nsay 'after'\nexit\n\
+                 ::class w\n::method w\n  call SysSleep 10\n  say 'w after'\n"
+            ),
+            "ready\n",
+            "INT",
+            Launch::Plain,
+            &Ended {
+                code: Some(252),
+                stdout: "ready\n".to_string(),
+                stderr: expand(&format!(
+                    "{traceback}     4 *-* {wait}\n\
+                     Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+                     Error 4.1:  ⟨4.1¦HALT⟩\n\
+                     \x20    9 *-* call SysSleep 10\n\
+                     Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+                     Error 4.1:  ⟨4.1¦HALT⟩\n"
+                ))
+                .to_string(),
+            },
+        );
+    }
+}
+
 /// Ctrl-C at a redirected command kills the child, and the halt ends the
 /// wait. The oracle's pipe read returns `EINTR` and it raises 98.923
 /// "Interrupted system call" instead. DEVIATIONS entry 12.

@@ -326,6 +326,99 @@ fn a_started_wait_nothing_can_end_is_refused_at_the_programs_end() {
     );
 }
 
+/// Main waits inside INTERPRET, with `$WAIT`, for a line of the session queue
+/// that a started activity queues once its own pinned sleep ends. Main's wait
+/// runs on top of that sleep, so the activity is suspended beneath the wait.
+/// The oracle prints `main got fed` and `fed`.
+const BURIED_FEEDER: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+    interpret \"$WAIT\"\nsay 'main got' x\nsay t~result\n\
+    ::class feeder\n::method go\n  interpret 'call SysSleep 1; queue \"fed\"'\n  return 'fed'\n";
+
+/// The reads of the session queue that wait for a line, `lineIn` and the
+/// `LINEIN` of `QUEUE:`, which sends it.
+const QUEUE_WAITS: [&str; 2] = ["x = .rexxqueue~new~lineIn", "x = linein('QUEUE:')"];
+
+/// A pinned wait for a line of the session queue that only an activity
+/// suspended beneath it can queue is refused as inverted, exit code 120, as
+/// the other inverted waits are (Deviation 14), on the plain schedule and the
+/// simulation's.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused() {
+    let sim = SwitchMode::Sim(crate::SimConfig::parse("sim:1").expect("a sim spec"));
+    for wait in QUEUE_WAITS {
+        for mode in [None, Some(sim.clone())] {
+            let mut invocation =
+                Invocation::none().with_deadline(std::time::Duration::from_secs(30));
+            if let Some(mode) = mode {
+                invocation = invocation.with_switch_mode(mode);
+            }
+            let outcome = run_with(&BURIED_FEEDER.replace("$WAIT", wait), invocation);
+            assert_eq!(
+                (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+                (
+                    120,
+                    "main waits\n".to_owned(),
+                    "correxxt: a pinned wait for a queue's line that only an activity pinned \
+                     below it can end is not implemented\n"
+                        .to_owned()
+                ),
+                "{wait}"
+            );
+        }
+    }
+}
+
+/// A pinned wait for a line of the session queue ends with the line another
+/// activity queues meanwhile, by the `QUEUE` instruction or by the queue's
+/// `queue` method, as on the oracle.
+#[test]
+fn a_pinned_queue_wait_gets_the_line_another_activity_queues() {
+    for wait in QUEUE_WAITS {
+        for queue in ["queue 'fed'", ".rexxqueue~new~queue('fed')"] {
+            let outcome = run(&format!(
+                "t = .feeder~new~start('go')\ninterpret \"{wait}\"\nsay 'main got' x\n\
+                 say t~result\n::class feeder\n::method go\n  call SysSleep 0.5\n  {queue}\n\
+                 \x20 return 'fed'\n"
+            ));
+            assert_eq!(
+                (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+                (0, "main got fed\nfed\n".to_owned(), String::new()),
+                "{wait} {queue}"
+            );
+        }
+    }
+}
+
+/// A wait for a line of the session queue while every other activity waits
+/// for something nothing can end is refused as a wait nothing can end, exit
+/// code 120, pinned or not, where the oracle blocks for ever (Deviation 20).
+// spec: conc.activities.deviation.20
+#[test]
+fn a_queue_wait_the_other_activities_cannot_end_is_refused() {
+    for wait in [
+        "x = .rexxqueue~new~lineIn",
+        "interpret 'x = .rexxqueue~new~lineIn'",
+    ] {
+        let outcome = run_with(
+            &format!(
+                "m = .reader~new~start('go')\nsay 'result' m~result\n\
+                 ::class reader\n::method go\n  {wait}\n  return x\n"
+            ),
+            Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+        );
+        assert_eq!(
+            (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+            (
+                120,
+                String::new(),
+                "correxxt: a wait that nothing left to run can end is not implemented\n".to_owned()
+            ),
+            "{wait}"
+        );
+    }
+}
+
 /// The worktree's `build/lib`, which holds the extensions built from the
 /// oracle's test sources.
 fn build_libraries() -> std::path::PathBuf {
@@ -417,7 +510,13 @@ fn the_switch_stays_off_after_a_classic_load_and_drop() {
 /// A run of `source` with `build/lib` on the library path, bounded by a
 /// deadline, with `library` (a `::REQUIRES` directive or nothing) after it.
 fn run_loading(source: &str, library: &str) -> Outcome {
-    run_with(
+    finished(run_loading_until_its_deadline(source, library))
+}
+
+/// [`run_loading`] for a test that waits for the deadline on purpose: a run
+/// stopped at it is handed back, not failed.
+fn run_loading_until_its_deadline(source: &str, library: &str) -> Outcome {
+    run_until_its_deadline(
         &format!("{source}{library}"),
         Invocation::none()
             .with_environment(vec![(
@@ -426,6 +525,50 @@ fn run_loading(source: &str, library: &str) -> Outcome {
             )])
             .with_deadline(std::time::Duration::from_secs(10)),
     )
+}
+
+/// [`a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused`] with an
+/// external native library loaded: the wait goes on (Deviation 14), and once
+/// it has waited five seconds with nothing else left to run, stderr says so,
+/// naming the activity it keeps from running. The run then lasts until its
+/// deadline.
+// spec: conc.locks.deviation.14
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the run must last until its deadline"
+)]
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library_loaded() {
+    let began = std::time::Instant::now();
+    let outcome = run_loading_until_its_deadline(
+        &BURIED_FEEDER.replace("$WAIT", QUEUE_WAITS[0]),
+        LOADED_OR_NOT[0],
+    );
+    assert!(
+        began.elapsed() >= std::time::Duration::from_secs(10),
+        "the wait ended before the deadline: {} {}",
+        outcome.exit_code,
+        stderr(&outcome)
+    );
+    assert_eq!(stdout(&outcome), "main waits\n");
+    // The seconds the line names are at least the five after which it is
+    // written, and fewer than the deadline's, so a loaded machine that writes
+    // it late still passes.
+    let stderr = stderr(&outcome);
+    let waited = stderr
+        .strip_prefix("correxxt: a pinned wait has waited ")
+        .and_then(|rest| {
+            rest.split_once(
+                " s for a queue's line while activity 1, which it keeps from running, makes no \
+                 progress\ncorrexxt: the run exceeded its deadline\n",
+            )
+        })
+        .filter(|(_, rest)| rest.is_empty())
+        .and_then(|(seconds, _)| seconds.parse::<u64>().ok());
+    assert!(
+        waited.is_some_and(|seconds| (5..10).contains(&seconds)),
+        "{stderr}"
+    );
 }
 
 /// The `::REQUIRES` of an external native library, and none.

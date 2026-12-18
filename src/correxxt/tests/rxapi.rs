@@ -571,6 +571,26 @@ fn a_session_wait_survives_the_queue_moving_to_the_service() {
     }
 }
 
+/// A `lineIn` waiting on the session queue held in process, at its root or pinned inside
+/// INTERPRET, gets the line a command adds that another activity starts during the wait: the
+/// command's start moves the queue to the service, and the wait goes on there.
+#[test]
+fn a_session_wait_gets_a_line_a_command_started_during_it_adds() {
+    for wait in [
+        "l = linein('QUEUE:')",
+        "l = .RexxQueue~new('SESSION')~lineIn",
+        "interpret \"l = .RexxQueue~new('SESSION')~lineIn\"",
+    ] {
+        let service = Service::new();
+        let output = service.run(&format!(
+            ".adder~new~start('go')\n{wait}\nsay '['l']'\n\
+             ::class adder\n::method go\n  call SysSleep 0.5\n  'echo late | rxqueue'\n"
+        ));
+        assert_eq!(stdout(&output), "[late]\n", "{wait}: {}", stderr(&output));
+        assert_eq!(output.status.code(), Some(0), "{wait}");
+    }
+}
+
 /// The character builtins refuse `QUEUE:`, as the oracle does.
 #[test]
 fn character_builtins_refuse_the_queue() {
