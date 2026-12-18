@@ -2161,6 +2161,26 @@ reads can be set again. ooRexx takes only whole seconds and raises
 to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
 2026-12-16 (#1245).
 
+## 233. A socket on 0.0.0.0 answers from where the question came
+
+A `UDPSocket` of the `oosockets.cls` package made with the address `0.0.0.0`
+or `::` sends a datagram to one of its recent senders from the machine's
+address that sender's datagram came to, as a socket made without an address
+does, while the datagrams it receives keep `0.0.0.0` or `::` as their
+`localAddress`. ooRexx sends from the address the system chooses, so that a
+sender that waits for the answer from where it sent the question never gets it
+([rule](r:oosockets.udpsocket.deviation.233)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 234. A UDP peek leaves a reported error
+
+`peek` of a `UDPSocket` of the `oosockets.cls` package raises an error the
+system reported for the socket, such as a refused connection, and leaves it,
+so that the next `receive` raises it as well and clears it. ooRexx's `peek`
+uses the error up, and the next `receive` waits for a datagram
+([rule](r:oosockets.udpsocket.deviation.234)). Ruled by the owner on
+2026-12-16 (#1245).
+
 ## 235. A blocked native call returns after a nested construct it let run
 
 While a call into a native library that is not built in, or a wait for an

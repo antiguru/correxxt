@@ -74,7 +74,9 @@ pub(crate) trait Selectable {
 
 /// The socket `object` is, `None` for an object that is none.
 pub(crate) fn selectable(interp: &Interp, object: ObjRef) -> Option<Box<dyn Selectable>> {
-    stream::selectable(interp, object).or_else(|| super::server::selectable(interp, object))
+    stream::selectable(interp, object)
+        .or_else(|| super::server::selectable(interp, object))
+        .or_else(|| super::udp::selectable(interp, object))
 }
 
 /// How often a socket held by another activity's call is looked at again.

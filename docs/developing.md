@@ -209,6 +209,11 @@ says: a checkout deep enough to put its socket path past the limit gets no API s
 `tests_reach_only_private_services` in `tests/rxapi.rs` fails naming the path; move the
 checkout to a shorter path.
 
+The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
+`127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on
+the loopback interface `lo`, as on a stock Linux system. Without them those tests fail, printing
+the addresses or datagrams they got; they do not skip.
+
 * Probe from a fresh empty directory, with absolute paths: the current directory is on the external
   routine search path, and a stray `.rex` there runs instead of a typo'd name.
 * Give each ooRexx run its own `XDG_RUNTIME_DIR`, so its `rxapi` daemon is private, and each

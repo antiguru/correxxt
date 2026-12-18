@@ -23,15 +23,22 @@
 //! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
 //! - [`options`](oosockets::options): the socket options of every class.
 //! - [`select`](oosockets::select): waiting on several sockets at once.
+//!
+//! The datagram sockets:
+//!
+//! - [`udp`](oosockets::udp): `UDPSocket`, and the `Datagram` objects a receive answers.
+//! - [`multicast`](oosockets::multicast): `MulticastSocket`'s groups and settings.
 
 pub(crate) mod address;
 pub(crate) mod connect;
 pub(crate) mod error;
 pub(crate) mod lookup;
+pub(crate) mod multicast;
 pub(crate) mod network;
 pub(crate) mod options;
 pub(crate) mod select;
 pub(crate) mod server;
 pub(crate) mod stream;
 pub(crate) mod transport;
+pub(crate) mod udp;
 pub(crate) mod wait;

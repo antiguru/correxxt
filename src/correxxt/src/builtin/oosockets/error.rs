@@ -213,6 +213,8 @@ fn os_words(errno: i32) -> Option<&'static str> {
         libc::EINVAL => "invalid argument",
         libc::ENOPROTOOPT => "option not supported",
         libc::EOPNOTSUPP => "operation not supported",
+        libc::EMSGSIZE => "message too long",
+        libc::EAFNOSUPPORT => "address family not supported",
         _ => return None,
     })
 }
@@ -232,6 +234,8 @@ fn os_words(errno: i32) -> Option<&'static str> {
         wsa::WSAEINVAL => "invalid argument",
         wsa::WSAENOPROTOOPT => "option not supported",
         wsa::WSAEOPNOTSUPP => "operation not supported",
+        wsa::WSAEMSGSIZE => "message too long",
+        wsa::WSAEAFNOSUPPORT => "address family not supported",
         _ => return None,
     })
 }
@@ -371,6 +375,7 @@ pub(crate) fn errno_name(errno: i32) -> Option<&'static str> {
         (wsa::WSAEALREADY, "WSAEALREADY"),
         (wsa::WSAENOTSOCK, "WSAENOTSOCK"),
         (wsa::WSAEMSGSIZE, "WSAEMSGSIZE"),
+        (wsa::WSAEAFNOSUPPORT, "WSAEAFNOSUPPORT"),
         (wsa::WSAEADDRINUSE, "WSAEADDRINUSE"),
         (wsa::WSAEADDRNOTAVAIL, "WSAEADDRNOTAVAIL"),
         (wsa::WSAENETDOWN, "WSAENETDOWN"),

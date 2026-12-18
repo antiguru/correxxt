@@ -1,0 +1,159 @@
+# spec: oosockets.udpsocket.send.from oosockets.multicastsocket.joined
+# spec: oosockets.udpsocket.connect oosockets.udpsocket.peek
+# spec: oosockets.multicastsocket.interface oosockets.datagram.localaddress
+# What needs Linux: every 127.x.y.z address is the machine's, 127.255.255.255
+# is a broadcast address, the loopback interface is "lo", a group's datagrams
+# sent on it come back, and a connected socket hears of a port with nothing
+# on it.
+
+# an answer leaves from the address the question was sent to, so that a
+# client connected to that address takes it
+program
+srv = .UDPSocket~new(0)
+c = .UDPSocket~new(0, "127.0.0.1")
+c~connect("127.0.0.2", srv~localPort)
+c~send("question")
+d = srv~receive
+say d d~localAddress
+srv~send("answer", d~address, d~port)
+c~receiveTimeout = 2
+a = c~receive
+say a a~address
+srv~close; c~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> question 127.0.0.2
+out> answer 127.0.0.2
+
+# a socket made with 0.0.0.0 answers from the address the question was sent
+# to as well, while its datagrams show 0.0.0.0 as where they came to
+program
+srv = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~connect("127.0.0.2", srv~localPort)
+c~send("question")
+d = srv~receive
+say d d~localAddress
+srv~send("answer", d~address, d~port)
+c~receiveTimeout = 2
+a = c~receive
+say a a~address
+srv~close; c~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> question 0.0.0.0
+out> answer 127.0.0.2
+
+# an answer to a question sent to a broadcast address leaves from the
+# address the system chooses, on a socket made without an address and on one
+# made with 0.0.0.0
+program
+do address over .array~of("", "0.0.0.0")
+  srv = .UDPSocket~new(0, address)
+  c = .UDPSocket~new(0, "127.0.0.1")
+  c~broadcast = .true
+  c~send("question", "127.255.255.255", srv~localPort)
+  srv~receiveTimeout = 2
+  d = srv~receive
+  say d d~localAddress
+  do
+    srv~send("answer", d~address, d~port)
+    c~receiveTimeout = 2
+    a = c~receive
+    say a a~address
+  catch e = syntax
+    say e~code e~additional[2]
+  end
+  srv~close; c~close
+end
+::requires "oosockets.cls"
+----
+rc> 0
+out> question 127.255.255.255
+out> answer 127.0.0.1
+out> question 0.0.0.0
+out> answer 127.0.0.1
+
+# a peek leaves an error the system reported for the next receive: a socket
+# connected to a port with nothing on it
+program
+p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+u~receiveTimeout = 2
+say u~readable(2)
+do i = 1 to 3
+  do
+    if i < 3 then say "peek" u~peek
+    else say "receive" u~receive
+  catch c = syntax
+    say c~code c~additional[2]
+  end
+end
+u~receiveTimeout = 0.2
+say u~receive
+u~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1
+out> 48.3 ECONNREFUSED
+out> 48.3 ECONNREFUSED
+out> 48.3 ECONNREFUSED
+out> The NIL object
+
+# a socket receives the datagrams of the groups it joined, not those of a
+# group another socket on its port joined, which Linux gives every IPv4
+# socket of the port; a socket made with an address says the datagram came
+# to that address
+program
+a = .MulticastSocket~new(0, "0.0.0.0")
+b = .MulticastSocket~new(a~localPort, "0.0.0.0")
+a~joinGroup("239.255.42.11", "lo")
+b~joinGroup("239.255.42.12", "127.0.0.1")
+s = .MulticastSocket~new
+s~networkInterface = "lo"
+s~send("to 11", "239.255.42.11", a~localPort)
+a~receiveTimeout = 2; b~receiveTimeout = 0.5
+d = a~receive
+say d d~localAddress
+say b~receive
+say b~available
+s~send("to 12", "239.255.42.12", a~localPort)
+say b~receive
+a~close; b~close; s~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> to 11 0.0.0.0
+out> The NIL object
+out> 0
+out> to 12
+
+# a connect the system refuses (broadcast without SO_BROADCAST) keeps the
+# old peer
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+p = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", p~localPort)
+do
+  u~connect("255.255.255.255", 9)
+catch c = syntax
+  say c~code c~additional[2]
+end
+say u~connected u~remoteAddress (u~remotePort = p~localPort)
+p~send("from the peer", "127.0.0.1", u~localPort)
+u~receiveTimeout = 2
+say u~receive
+u~close; p~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.3 EACCES
+out> 1 127.0.0.1 1
+out> from the peer
