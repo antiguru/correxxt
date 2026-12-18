@@ -1690,6 +1690,19 @@ an object outside the array class hierarchy supplies no array. ooRexx raises
 argument. ooRexx sends `STRIP` to the mode itself, so a mode object without
 that method raises `SYNTAX 97.1` even if it can supply valid mode text.
 
+`File` reads what `absolutePath` answers for an argument that claims to be a
+`File` as `Stream~new` reads it: the `dir` of `new`, the argument of `renameTo`
+and of `compareTo`, and so of the comparison operators, an item of an array
+`path` of `searchPath`, and the name of `readChars`, `readLines`, `writeChars`
+and `writeLines`. An answer that is no string, `.nil` included, raises
+`SYNTAX 93.938`, an instance of a subclass of `String` is read by its own
+characters, and no message is sent to the answer. ooRexx sends an answer that
+is no string `REQUEST('STRING')`, and raises `SYNTAX 88.909` from `new`,
+`compareTo`, the comparison operators and `searchPath`; its `renameTo` sends
+the argument `qualifiedPath` instead of `absolutePath`, and raises
+`SYNTAX 97.1` for an object that is not a `File`
+([example](r:class.file.deviation.183)).
+
 `Properties` reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and `getWhole` can return the original default object. When loading or
