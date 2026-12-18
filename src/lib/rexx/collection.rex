@@ -117,7 +117,9 @@ asarray: procedure
   copy = self~copy
   checked = require(other, 'ITEMS', '')
   count = other~items
-  if count == .nil then raise syntax 93.948 array(1, 'Collection')
+  -- r[class.collection.operand.answer]: an answer that is not a String, .nil
+  -- among them, is not a count
+  if \count~isA:.Object(.String) then raise syntax 93.948 array(1, 'Collection')
   checked = ''
   do position = 1 to count
     checked = require(answer, '[]', checked)

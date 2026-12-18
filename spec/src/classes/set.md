@@ -922,9 +922,11 @@ positions as it has items, not as its size. An answer that is a `List`, or an
 instance of a subclass of `List`, is the one kind read otherwise: its members
 are all its items, in the order of the list, not the entries at the positions 1
 up to its number of items ([Deviation 125](r:class.set.deviation.125)). The
-answer of `items` is read as a number: one that is not a number raises `SYNTAX
-41.1`, and a negative one reads no position. An error that `[]` raises is the
-error of the operation, after the members before it have been handled.
+answer of `items` is read as a number: a string that is not a number raises
+`SYNTAX 41.1`, a negative one reads no position, and an answer that is not an
+instance of `String`, `.nil` and an `Array` among them, raises `SYNTAX 93.948`
+before any position is read. An error that `[]` raises is the error of the
+operation, after the members before it have been handled.
 
 ```rexx
 a = .array~new(5)
@@ -939,6 +941,8 @@ s = .set~new
 s~putAll(.pk~new(.logarr~of('p', 'q')))
 say s~allItems~sort~makeString('L', ',')
 call try 's~putAll(.pk~new(.walk~new("x", "e")))'
+call try 's~union(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 's~putAll(.pk~new(.walk~new(.nil, "e")))'
 s = .set~new
 call try 's~putAll(.pk~new(.walk~new(2, "boom")))'
 say s~items s~hasItem('boom1')
@@ -990,6 +994,8 @@ items
 [] 2
 p,q
 s~putAll(.pk~new(.walk~new("x", "e"))) => 41.1
+s~union(.pk~new(.walk~new(.array~of(1), "e"))) => 93.948
+s~putAll(.pk~new(.walk~new(.nil, "e"))) => 93.948
 s~putAll(.pk~new(.walk~new(2, "boom"))) => 93.900
 1 1
 s~putAll(.pk~new(.object~new)) => 93.948
