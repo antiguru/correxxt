@@ -1245,7 +1245,13 @@ accepts. The method receives the `TraceObject` and answers the text. From then o
 `makeString`, whatever the `option` is, until `unsetMakeString` takes it away.
 When the interpreter calls the method to render a trace line, it runs
 without producing trace lines of its own. A second `setMakeString` replaces the
-first. It answers no value. A source that
+first. It answers no value. Whether the argument is a `Method` object is asked
+of the argument: it is sent `isA` with the class `Method`, once, before any
+other message, and the answer is read as [a truth
+value](r:expr.logical.truth), so an answer that is neither 0 nor 1, `.nil`
+among them, raises `SYNTAX 34.1`. An argument that answers 1 is kept as it is
+and is read as a source only when the method is used; one that answers 0 is
+read as a source at once, even when it is a `Method` object. A source that
 does not translate raises the error that `Method~new` raises for it. An argument
 that cannot supply a source, such as `.nil`, raises `SYNTAX 93.961`. No argument
 raises `93.901` and a second one raises `93.902`. `unsetMakeString` takes no argument and answers no value.
@@ -1334,6 +1340,53 @@ say n~makeString
 ```output
 from source
 from lines
+```
+
+```rexx
+t = .traceobject
+.local~answer = 1
+.local~log = ''
+t~setMakeString(.source~new)
+say 'set:' .local~log~strip
+.local~log = ''
+say t~new~makeString
+say 'used:' .local~log~strip
+.local~answer = 0
+.local~log = ''
+call try 't~setMakeString(.formula~new("m", "return 1"))'
+say 'sent:' .local~log~strip
+.local~answer = .nil
+call try 't~setMakeString(.source~new)'
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class answers mixinclass object
+::method isA
+  .local~log = .local~log 'isA'
+  return .local~answer
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return .local~answer
+::class source inherit answers
+::method makeString
+  .local~log = .local~log 'makeString'
+  return 'return "from source"'
+::class formula subclass method inherit answers
+```
+
+```output
+set: isA
+from source
+used: makeString
+t~setMakeString(.formula~new("m", "return 1")) => 93.961
+sent: isA
+t~setMakeString(.source~new) => 34.1
 ```
 
 ## Instance methods
