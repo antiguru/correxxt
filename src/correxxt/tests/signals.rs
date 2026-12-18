@@ -1585,7 +1585,8 @@ fn a_stdin_read_waits_without_spinning() {
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
     assert!(
         ended,
-        "rexx still running {END_WAIT:?} after the read's input"
+        "rexx still running {END_WAIT:?} after the read's input\n--- stdout\n{}",
+        String::from_utf8_lossy(&output.stdout)
     );
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "v=[hi]\n");

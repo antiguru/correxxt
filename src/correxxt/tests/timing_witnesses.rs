@@ -95,13 +95,13 @@ fn the_oracle_prints_the_expected_output_every_time() {
         let oracle_dir = dir.join(format!("oracle-{index}"));
         std::fs::create_dir(&oracle_dir).unwrap();
         let run = oracle.run_in(&path, &oracle_dir, &[]);
-        eprintln!(
-            "oracle status={:?} stdout={} stderr={:?}",
-            run.termination,
-            String::from_utf8_lossy(&run.stdout),
+        support::oracle::assert_finished(&run, &format!("the oracle's run {index}"));
+        assert_eq!(
+            run.exit_code(),
+            0,
+            "the oracle's run {index}: {}",
             String::from_utf8_lossy(&run.stderr)
         );
-        assert_eq!(run.termination, support::oracle::Termination::Exited(0));
         assert_eq!(
             run.stdout,
             EXPECTED,

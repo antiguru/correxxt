@@ -191,6 +191,7 @@ not (
   | (binary_id(=correxxt::classic_api) & test(=a_group_signal_before_the_outer_command_halts_both_interpreters))
   | (binary_id(=correxxt::classic_api) & test(=a_macrospace_change_through_the_c_api_reaches_a_resolved_call_site))
   | (binary_id(=correxxt::classic_api) & test(=the_c_api_and_the_program_share_the_session_queue))
+  | (binary_id(=correxxt::classic_api) & test(=a_program_run_reaches_the_service_in_its_own_directory))
   | (binary_id(=correxxt::classic_api) & test(=rexx_start_runs_programs_in_process_and_from_a_driver))
   | (binary_id(=correxxt::classic_api) & test(=rexx_start_runs_twice_and_from_two_activities_at_once))
   | (binary_id(=correxxt::classic_api) & test(=the_invocation_group_runs_programs_in_instances))

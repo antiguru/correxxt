@@ -7,11 +7,21 @@ use correxxt_parse::parse_program;
 const RUN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn run(source: &str) -> Outcome {
-    run_program(
-        "/tmp/scheduler.rex",
-        source.as_bytes().to_vec(),
-        Invocation::none().with_deadline(RUN_DEADLINE),
-    )
+    run_with(source, Invocation::none().with_deadline(RUN_DEADLINE))
+}
+
+/// Fails, showing what the run printed, where `outcome` is a run stopped at
+/// its deadline: what it printed before it stopped is where it stopped, never
+/// an answer, however much of the expected one it is.
+fn finished(outcome: Outcome) -> Outcome {
+    assert!(
+        !(outcome.exit_code == crate::DEADLINE_EXIT
+            && outcome.stderr.ends_with(crate::DEADLINE_REPORT)),
+        "the run did not end on its own\n--- stdout\n{}\n--- stderr\n{}",
+        stdout(&outcome),
+        stderr(&outcome)
+    );
+    outcome
 }
 
 fn stdout(outcome: &Outcome) -> String {
@@ -20,6 +30,38 @@ fn stdout(outcome: &Outcome) -> String {
 
 fn stderr(outcome: &Outcome) -> String {
     String::from_utf8_lossy(&outcome.stderr).into_owned()
+}
+
+/// `finished` fails a run stopped at its deadline, showing what it printed,
+/// and hands back a run that ended by itself.
+#[test]
+fn a_run_stopped_at_its_deadline_fails_with_what_it_printed() {
+    let message = |outcome: Outcome| {
+        std::panic::catch_unwind(|| finished(outcome))
+            .err()
+            .map(|panic| {
+                panic
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .expect("a formatted message")
+            })
+    };
+    let stopped = Outcome::new(
+        crate::DEADLINE_EXIT,
+        b"the answer\n".to_vec(),
+        [&b"a complaint\n"[..], crate::DEADLINE_REPORT].concat(),
+    );
+    let text = message(stopped).expect("a run stopped at its deadline passed");
+    assert!(
+        text.contains("did not end on its own")
+            && text.contains("the answer")
+            && text.contains("a complaint"),
+        "{text}"
+    );
+    assert_eq!(
+        message(Outcome::new(3, b"the answer\n".to_vec(), Vec::new())),
+        None
+    );
 }
 
 /// rexxref, CALL ON: a trap is delayed from the raise on, and an ERROR raised
@@ -317,7 +359,7 @@ fn a_wait_after_an_external_library_loaded_is_not_refused() {
          ::class w\n::method waiton\n  use arg m\n  say 'waits'\n  return m~result\n",
     ] {
         let began = std::time::Instant::now();
-        let outcome = run_with(
+        let outcome = run_until_its_deadline(
             source,
             Invocation::none()
                 .with_environment(environment.clone())
@@ -918,7 +960,14 @@ fn a_request_through_the_instance_of_a_dropped_interpreter_posts_nothing() {
     assert_eq!(inbox.drain().len(), 0, "a dropped interpreter's inbox grew");
 }
 
+/// `source` run under `invocation`, failing where it is stopped at its
+/// deadline.
 fn run_with(source: &str, invocation: Invocation) -> Outcome {
+    finished(run_until_its_deadline(source, invocation))
+}
+
+/// `source` run under `invocation`, for a test of where a deadline stops it.
+fn run_until_its_deadline(source: &str, invocation: Invocation) -> Outcome {
     run_program("/tmp/scheduler.rex", source.as_bytes().to_vec(), invocation)
 }
 
@@ -1380,7 +1429,7 @@ fn a_sleeper_wakes_while_main_is_busy() {
 #[test]
 fn a_deadline_ends_a_wait_on_a_later_sleeper() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "call SysSleep 30\nsay 'woke'\n",
         Invocation::none().with_deadline(std::time::Duration::from_millis(300)),
     );
@@ -1394,7 +1443,7 @@ fn a_deadline_ends_a_wait_on_a_later_sleeper() {
 #[test]
 fn a_deadline_ends_the_programs_wait_on_a_started_sleeper() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "t = .t~new~start('nap')\nsay 'main'\n::class t\n::method nap\n  call SysSleep 30\n",
         Invocation::none().with_deadline(std::time::Duration::from_millis(300)),
     );
@@ -2040,7 +2089,7 @@ fn a_blocked_guard_when_is_refused_at_the_programs_end() {
 #[test]
 fn an_uncancelled_ticker_keeps_the_programs_end_waiting() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "t = .t~new\nk = .ticker~new(0.05, t)\nsay 'main done'\n\
          ::class t inherit AlarmNotification\n::method init\n  expose n\n  n = 0\n\
          ::method triggered\n  expose n\n  n = n + 1\n  if n = 3 then say 'ticked'\n",

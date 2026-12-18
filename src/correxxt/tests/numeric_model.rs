@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, run_program};
-use support::oracle::{did_not_finish, locate};
+use support::oracle::{assert_finished, locate};
 
 const CASES: &str = "tests/numeric_model";
 
@@ -422,12 +422,7 @@ fn on_the_oracle_the_model_parts_only_where_the_numeric_deviations_say() {
                 .parent()
                 .expect("the case sits in its own directory");
             let cpp = oracle.run_in(&run.path, dir, &[]);
-            assert!(
-                !did_not_finish(&cpp),
-                "[{}] the oracle did not finish: {:?}",
-                run.name,
-                cpp.termination
-            );
+            assert_finished(&cpp, &format!("[{}] the oracle", run.name));
             let (native, model) = answers(&run.name, "the oracle", &cpp.stdout, &cpp.stderr);
             assert_eq!(
                 model, run.model,

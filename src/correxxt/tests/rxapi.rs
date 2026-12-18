@@ -2,6 +2,8 @@
 //! stops its daemon after. `rxapi` and `rxqueue` are the `correxxt-rxapi` binaries beside `rexx`,
 //! which a workspace build makes.
 
+#[path = "support/bounded.rs"]
+mod bounded;
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
 #[path = "support/process_tree.rs"]
@@ -48,6 +50,11 @@ impl Service {
     }
 
     fn command(&self, program: &str) -> Command {
+        self.command_with(program, &[])
+    }
+
+    /// [`Service::command`] with `options` given to `bounded-run` before its duration.
+    fn command_with(&self, program: &str, options: &[std::ffi::OsString]) -> Command {
         let file = self.root.join("work/program.rex");
         std::fs::write(&file, program).expect("the program is written");
         let path = std::env::join_paths(std::iter::once(bin_dir()).chain(std::env::split_paths(
@@ -56,6 +63,7 @@ impl Service {
         .expect("a PATH");
         let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
         command
+            .args(options)
             .args(["-k", "5", "30"])
             .arg(REXX)
             .arg(&file)
@@ -69,7 +77,7 @@ impl Service {
     }
 
     fn run(&self, program: &str) -> Output {
-        self.command(program).output().expect("rexx runs")
+        bounded::ended_on_its_own(self.command(program).output().expect("rexx runs"), "rexx")
     }
 
     /// Whether a daemon is listening in this service's directory.
@@ -542,7 +550,10 @@ fn character_builtins_refuse_the_queue() {
 /// user's: in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's
 /// daemon through `XDG_RUNTIME_DIR`. `.cargo/config.toml` names that directory relative to the
 /// checkout, so it is the same when `CARGO_TARGET_DIR` puts the build elsewhere, and then does
-/// not exist: the checkout is compared, not the directory.
+/// not exist: the checkout is compared, not the directory. The socket path each names must fit
+/// `sun_path`: a `REXX_API_DIR` that does not is refused, leaving every run with no service, and an
+/// `XDG_RUNTIME_DIR` that does not is passed over for the temp directory, which is not the
+/// checkout's own, so a checkout whose path is too long fails here, naming the cause.
 #[test]
 fn tests_reach_only_private_services() {
     let checkout = std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -561,6 +572,21 @@ fn tests_reach_only_private_services() {
             in_checkout,
             "{name} is {value:?}, not a directory in {}",
             checkout.join("target").display()
+        );
+        let dir = if name == "XDG_RUNTIME_DIR" {
+            Path::new(&value).join("correxxt")
+        } else {
+            PathBuf::from(&value)
+        };
+        let socket = correxxt_rxapi::transport::unix::socket_path(
+            &dir,
+            correxxt_rxapi::message::wire::PROTOCOL_VERSION,
+        );
+        assert!(
+            std::os::unix::net::SocketAddr::from_pathname(&socket).is_ok(),
+            "{name} names {}, whose socket path {} is too long: use a shorter checkout path",
+            dir.display(),
+            socket.display()
         );
     }
 }
@@ -596,6 +622,7 @@ fn a_session_queue_goes_with_its_program() {
         .command("say queued()\n")
         .env("RXQUEUESESSION", handle.trim())
         .output()
+        .map(|output| bounded::ended_on_its_own(output, "rexx"))
         .expect("rexx runs");
     assert_eq!(stdout(&second), "0\n", "{}", stderr(&second));
 }
@@ -605,7 +632,18 @@ fn a_session_queue_goes_with_its_program() {
 #[test]
 fn a_killed_programs_session_queue_goes() {
     let service = Service::new();
-    let output = service.run("queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n");
+    // The program is killed by SIGKILL and answers 137 as a run stopped at its bound does, so
+    // `bounded-run`'s report says which it was.
+    let report = bounded::Report::new();
+    let output = service
+        .command_with(
+            "queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n",
+            &report.options(),
+        )
+        .output()
+        .expect("rexx runs");
+    let output = report.ended_on_its_own(output, "rexx");
+    assert_eq!(output.status.code(), Some(137), "{}", stderr(&output));
     assert_eq!(stdout(&output), "", "{}", stderr(&output));
     assert!(
         daemon_exits(&service),
@@ -683,36 +721,57 @@ fn a_command_without_a_service() {
     );
 }
 
-/// A `REXX_API_DIR` too long for a socket path is passed over for the next candidate, with one
-/// warning from each process that chose a directory.
+/// A `REXX_API_DIR` too long for a socket path is refused like one that is not private: the run
+/// and the `rxqueue` it starts each get no API service and say why on standard error, and no
+/// service is started anywhere else, in the directory or in the runtime directory's. The program
+/// creates a named queue, which keeps a service it reached running for the check.
 #[test]
-fn a_service_directory_too_long_for_a_socket_is_passed_over() {
+fn a_service_directory_too_long_for_a_socket_is_refused() {
     let service = Service::new();
     let long = service.root.join("d".repeat(120));
     let runtime = service.root.join("runtime");
+    std::fs::create_dir(&runtime).expect("a runtime directory");
     let output = service
-        .command("'printf \"x\\n\" | rxqueue'\nsay queued()\n")
+        .command("'printf \"x\\n\" | rxqueue'\nsay queued()\ncall rxqueue 'create', 'I1829'\n")
         .env("REXX_API_DIR", &long)
         .env("XDG_RUNTIME_DIR", &runtime)
         .output()
+        .map(|output| bounded::ended_on_its_own(output, "rexx"))
         .expect("rexx runs");
+    let shared = runtime.join("correxxt");
+    let made = shared.exists();
+    let served = std::fs::read_dir(&shared).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().ends_with(".sock"))
+    });
+    // A service started there all the same is stopped before anything is asserted.
     let _ = Command::new(bin_dir().join("rxapi"))
         .arg("--stop")
         .env("REXX_API_DIR", runtime.join("correxxt"))
         .output();
-    assert_eq!(stdout(&output), "1\n", "{}", stderr(&output));
+    assert!(!served, "no service is started in the runtime directory");
+    assert!(!made, "nothing is made in the runtime directory");
+    assert_eq!(
+        stdout(&output),
+        "The rxapi queue service cannot be reached.\n0\n",
+        "{}",
+        stderr(&output)
+    );
     let socket = correxxt_rxapi::transport::unix::socket_path(
         &std::fs::canonicalize(&service.root)
             .expect("the service root")
             .join("d".repeat(120)),
         correxxt_rxapi::message::wire::PROTOCOL_VERSION,
     );
-    let warning = format!(
-        "rxapi: REXX_API_DIR {} is not used: its socket path {} is too long\n",
+    let refusal = format!(
+        "correxxt: no API service: the service directory {} is too long: its socket path {} is \
+         longer than this system allows\n",
         long.display(),
         socket.display()
     );
-    assert_eq!(stderr(&output), warning.repeat(2));
+    assert_eq!(stderr(&output), refusal.repeat(2));
+    assert!(!long.exists(), "the refused directory is not made");
 }
 
 /// The child half of the test below: one oracle run, in this process's private runtime.
@@ -752,6 +811,7 @@ fn run_the_oracle_once() {
         .stdin(Stdio::null())
         .output()
         .expect("the oracle runs");
+    let output = bounded::ended_on_its_own(output, "the oracle");
     assert_eq!(stdout(&output), "1\n", "{}", stderr(&output));
 }
 
@@ -996,6 +1056,7 @@ fn a_registered_routine_whose_loader_raises_leaves_no_registration() {
             .command(program)
             .env("LD_LIBRARY_PATH", &fixture)
             .output()
+            .map(|output| bounded::ended_on_its_own(output, "rexx"))
             .expect("rexx runs")
     };
     let first = run("signal on syntax name e\n\
@@ -1039,6 +1100,7 @@ fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
             ))
             .env("LD_LIBRARY_PATH", &fixture)
             .output()
+            .map(|output| bounded::ended_on_its_own(output, "rexx"))
             .expect("rexx runs")
     };
     let failing = run("x = 1/0");
@@ -1083,4 +1145,173 @@ fn a_waiting_line_in_lets_a_line_out_through_its_guard() {
         );
         assert_eq!(output.status.code(), Some(0), "{wait}");
     }
+}
+
+/// The nextest setup script that gives the `method_bodies` tests one service directory per run.
+fn method_bodies_setup_script() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/scripts/method-bodies-api.sh")
+}
+
+/// A scratch directory standing for the temporary directory the setup script makes its service
+/// directories in, removed on drop.
+struct ScriptTmp {
+    root: PathBuf,
+}
+
+impl ScriptTmp {
+    fn new() -> ScriptTmp {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "mbs-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&root).expect("a scratch directory");
+        ScriptTmp { root }
+    }
+}
+
+impl Drop for ScriptTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// Polls `done` for up to ten seconds.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a real daemon and a real watcher, polled"
+)]
+fn within_ten_seconds(mut done: impl FnMut() -> bool) -> bool {
+    (0..200).any(|_| {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        false
+    })
+}
+
+/// Runs the setup script with `tmp` as its temporary directory, as nextest runs it: its parent
+/// stays until the run ends, here a `sleep` standing for nextest. Answers the parent, and the
+/// service directory the script named in the file nextest reads.
+fn run_setup_script(tmp: &ScriptTmp) -> (std::process::Child, PathBuf) {
+    let env_file = tmp.root.join("nextest-env");
+    let mut parent = Command::new("sh")
+        .arg("-c")
+        .arg("sh \"$0\" && exec sleep 600")
+        .arg(method_bodies_setup_script())
+        .env("TMPDIR", &tmp.root)
+        .env("NEXTEST_ENV", &env_file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the setup script runs");
+    let mut dir = None;
+    let named = within_ten_seconds(|| {
+        dir = std::fs::read_to_string(&env_file).ok().and_then(|text| {
+            text.lines()
+                .find_map(|line| line.strip_prefix("REXX_API_DIR="))
+                .map(PathBuf::from)
+        });
+        dir.is_some()
+    });
+    if !named {
+        let _ = parent.kill();
+        let _ = parent.wait();
+    }
+    (parent, dir.expect("the setup script named no REXX_API_DIR"))
+}
+
+/// Starts this crate's daemon in `dir`, as the first test of a run does, and waits until it has
+/// written its process to the directory's lock file.
+fn start_daemon_in(dir: &Path) -> std::process::Child {
+    let mut daemon = Command::new(bin_dir().join("rxapi"))
+        .env("REXX_API_DIR", dir)
+        // A daemon that has served a client never exits on its own; this one serves none, so
+        // its idle exit is put out of the test's reach.
+        .env("REXX_API_IDLE_MS", "600000")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("rxapi runs");
+    let pid = daemon.id().to_string();
+    let listening = within_ten_seconds(|| {
+        std::fs::read_dir(dir).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                name.starts_with("rxapi.")
+                    && name.ends_with(".lock")
+                    && std::fs::read_to_string(entry.path()).is_ok_and(|text| text.trim() == pid)
+            })
+        })
+    });
+    if !listening {
+        let _ = daemon.kill();
+        let _ = daemon.wait();
+    }
+    assert!(
+        listening,
+        "the daemon never took the lock in {}",
+        dir.display()
+    );
+    daemon
+}
+
+/// Whether `daemon` exits within ten seconds; one that does not is killed, so that no run leaves
+/// it behind.
+fn daemon_stops(daemon: &mut std::process::Child) -> bool {
+    let stopped = within_ten_seconds(|| daemon.try_wait().is_ok_and(|status| status.is_some()));
+    if !stopped {
+        let _ = daemon.kill();
+        let _ = daemon.wait();
+    }
+    stopped
+}
+
+/// Nextest runs no teardown, so the setup script leaves a watcher that stops the run's daemon and
+/// removes its directory once the nextest that ran the script has ended.
+#[test]
+fn the_method_bodies_daemon_stops_when_the_run_ends() {
+    let tmp = ScriptTmp::new();
+    let (mut parent, dir) = run_setup_script(&tmp);
+    let mut daemon = start_daemon_in(&dir);
+    parent.kill().expect("the run's stand-in is killed");
+    parent.wait().expect("the run's stand-in ends");
+    assert!(
+        daemon_stops(&mut daemon),
+        "the daemon in {} outlived its run",
+        dir.display()
+    );
+    assert!(
+        within_ten_seconds(|| !dir.exists()),
+        "{} outlived its run",
+        dir.display()
+    );
+}
+
+/// A directory of an earlier run that its watcher did not get to (the watcher was killed) is
+/// over two hours old by the time the script prunes it, and its daemon is stopped before it goes.
+#[test]
+fn the_setup_script_stops_the_daemon_of_a_directory_it_prunes() {
+    let tmp = ScriptTmp::new();
+    let old = tmp.root.join("rxa-mb.earlier");
+    std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
+        .create(&old)
+        .expect("the earlier run's directory");
+    let mut daemon = start_daemon_in(&old);
+    // Any time over two hours ago; the clock is not read.
+    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(24 * 60 * 60);
+    std::fs::File::open(&old)
+        .and_then(|handle| handle.set_modified(long_ago))
+        .expect("the earlier run's directory is aged");
+    let (mut parent, _) = run_setup_script(&tmp);
+    let stopped = daemon_stops(&mut daemon);
+    let pruned = within_ten_seconds(|| !old.exists());
+    parent.kill().expect("the run's stand-in is killed");
+    parent.wait().expect("the run's stand-in ends");
+    assert!(stopped, "the pruned directory's daemon kept running");
+    assert!(pruned, "{} was not pruned", old.display());
 }

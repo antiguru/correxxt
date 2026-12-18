@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use correxxt::{Invocation, Outcome};
 use gate_tables::{Report, excerpt};
-use support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
+use support::oracle::{CppOutcome, assert_finished, wrapped_exit_code};
 
 /// The `class-set.txt` status this guard is about.
 const UNREACHABLE_STATUS: &str = "unreachable";
@@ -88,13 +88,9 @@ fn a_class_marked_unreachable_still_has_no_route_to_an_instance() {
         let path = abs.to_str().expect("the staging path is valid UTF-8");
 
         let crate_side: Outcome =
-            watchdog::run_bounded(path, text.clone().into_bytes(), Invocation::none());
+            watchdog::run_to_its_end(path, text.clone().into_bytes(), Invocation::none());
         let cpp: CppOutcome = oracle.run(&abs);
-        assert!(
-            !did_not_finish(&cpp),
-            "the oracle did not finish {route}: {:?}",
-            cpp.termination
-        );
+        assert_finished(&cpp, &format!("the oracle's run of {route}"));
 
         report.line("");
         report.line(&format!("  {name}: {route}"));
@@ -105,7 +101,7 @@ fn a_class_marked_unreachable_still_has_no_route_to_an_instance() {
                 &crate_side.stdout,
                 &crate_side.stderr,
             ),
-            ("oracle", cpp.expect_exit_code(), &cpp.stdout, &cpp.stderr),
+            ("oracle", cpp.exit_code(), &cpp.stdout, &cpp.stderr),
         ] {
             report.line(&format!(
                 "      {side:<12} rc={exit:<4} out={} err={}",

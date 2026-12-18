@@ -4,6 +4,8 @@ use correxxt::Invocation;
 use correxxt_cast::CastFrom;
 use std::path::Path;
 
+#[path = "support/bounded.rs"]
+mod bounded;
 mod watchdog;
 
 #[test]
@@ -155,6 +157,12 @@ fn check_owned_stdout(case: &str, source: &[u8], expected: &[u8], errors: &[u8],
         .stderr(Stdio::piped())
         .output()
         .unwrap();
+    bounded::assert_ended_on_its_own(
+        child.status,
+        case,
+        &std::fs::read(directory.join("captured-output.bin")).unwrap_or_default(),
+        &child.stderr,
+    );
     assert!(child.status.success(), "{:?}", child.stderr);
     assert_eq!(child.stderr, errors, "{case}");
     assert_eq!(

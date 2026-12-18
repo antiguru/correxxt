@@ -12,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use support::oracle::{ORACLE_DEADLINE, Termination, did_not_finish};
+use support::oracle::{ORACLE_DEADLINE, unfinished};
 
 const GATE_ENV: &str = "REXX_CORPUS_GATE";
 
@@ -64,16 +64,15 @@ fn a_program_that_never_finishes_reddens_at_the_deadline_instead_of_hanging() {
     let outcome = oracle.run(&abs);
     let elapsed = started.elapsed();
 
-    assert_eq!(
-        outcome.termination,
-        Termination::TimedOut,
+    assert!(
+        outcome.timed_out(),
         "a program that never exits must be classified as the harness's own \
          kill, not a signal death or (impossibly) a normal exit; got {:?}",
-        outcome.termination
+        unfinished(&outcome, "the run")
     );
     assert!(
-        did_not_finish(&outcome),
-        "did_not_finish must agree with the classification above -- the \
+        unfinished(&outcome, "the run").is_some(),
+        "unfinished must agree with the classification above -- the \
          same fact read through the helper a caller actually reaches for"
     );
     assert!(
@@ -157,17 +156,16 @@ fn a_background_process_holding_the_pipe_open_does_not_hang_the_run() {
          background process holding its own pipe open must not block for \
          that process's own lifetime (30s here)"
     );
-    assert_eq!(
-        outcome.termination,
-        Termination::TimedOut,
+    assert!(
+        outcome.timed_out(),
         "the transcript could not be read in full within the deadline, so \
          this must read as a non-finish rather than as the direct \
          process's own successful exit; got {:?}",
-        outcome.termination
+        unfinished(&outcome, "the run")
     );
     assert!(
-        did_not_finish(&outcome),
-        "did_not_finish must agree with the classification above"
+        unfinished(&outcome, "the run").is_some(),
+        "unfinished must agree with the classification above"
     );
 
     assert_eq!(

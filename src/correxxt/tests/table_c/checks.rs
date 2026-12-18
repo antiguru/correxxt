@@ -9,10 +9,10 @@ use std::path::Path;
 use crate::Concept;
 use crate::gate_tables::{
     Descriptors, Structural, compare_raw, excerpt, is_loud, refused_construct, run_gate_probe,
-    stdout_lines,
+    stdout_lines, unfinished_probe,
 };
 use crate::support;
-use crate::support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
+use crate::support::oracle::{CppOutcome, unfinished, wrapped_exit_code};
 
 use super::probes::{
     DOCUMENTED_EDGE_MARKER, ENTRY_MARKER, class_probe_class_questions, class_probe_entry_questions,
@@ -250,15 +250,15 @@ pub(crate) fn run_probe(
     }
 
     let crate_side = run_gate_probe(&abs);
+    if let Some(failure) = unfinished_probe(&crate_side, probe) {
+        structural.push(failure);
+        return None;
+    }
     let cpp: CppOutcome = oracle.run(&abs);
-    if did_not_finish(&cpp) {
+    if let Some(detail) = unfinished(&cpp, "the oracle") {
         structural.push(Structural {
             subject: probe.to_string(),
-            detail: format!(
-                "the oracle did not finish: {:?}. Whatever it left on its descriptors is \
-                 where it was interrupted, not an answer to compare",
-                cpp.termination
-            ),
+            detail,
         });
         return None;
     }
@@ -270,7 +270,7 @@ pub(crate) fn run_probe(
         crate_refused: refused_construct(&crate_side.stderr),
         crate_stdout: crate_side.stdout,
         crate_stderr: crate_side.stderr,
-        oracle_exit: cpp.expect_exit_code(),
+        oracle_exit: cpp.exit_code(),
         oracle_stdout: cpp.stdout,
         oracle_stderr: cpp.stderr,
         differs,

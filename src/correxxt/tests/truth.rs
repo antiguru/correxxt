@@ -114,7 +114,7 @@ fn answer(context: &str, program: &str, expression: &str) -> String {
         text.push_str("exit\n");
     }
     text.push_str(CLASSES);
-    let outcome = watchdog::run_bounded("truth.rex", text.into_bytes(), Invocation::none());
+    let outcome = watchdog::run_to_its_end("truth.rex", text.into_bytes(), Invocation::none());
     let stdout = String::from_utf8_lossy(&outcome.stdout);
     let stderr = String::from_utf8_lossy(&outcome.stderr);
     match (outcome.exit_code, stdout.trim_end()) {

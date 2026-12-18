@@ -290,3 +290,25 @@ fn a_row_that_ends_leaves_its_thread_holding_no_turn() {
     });
     assert_eq!(held, None);
 }
+
+/// A run of ours stopped at its deadline is a difference that keeps what it
+/// printed, not a refusal: the deadline's report starts `correxxt: ` as a
+/// refusal does, and a refusal is a row a test may list as expected.
+#[test]
+fn a_run_stopped_at_its_deadline_differs_with_its_output() {
+    let printed = b"Tests ran:           1\nFailures:            0\n".to_vec();
+    let theirs = Run {
+        stdout: printed.clone(),
+        stderr: Vec::new(),
+        status: Some(0),
+    };
+    let ours = Run {
+        stdout: printed.clone(),
+        stderr: correxxt::DEADLINE_REPORT.to_vec(),
+        status: None,
+    };
+    match compare(theirs, ours) {
+        Outcome::Differ { ours, .. } => assert_eq!(ours.stdout, printed),
+        other => panic!("read as {}", other.label()),
+    }
+}

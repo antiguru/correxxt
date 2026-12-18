@@ -154,7 +154,7 @@ fn each_of_the_four_search_routes_finds_the_required_file() {
         );
         assert_eq!(
             exit_code,
-            cpp.expect_exit_code(),
+            cpp.exit_code(),
             "route {name}: exit status differs from the oracle"
         );
         match route.holder {
@@ -225,7 +225,7 @@ fn the_earliest_route_wins_when_every_one_of_them_holds_a_copy() {
     );
     assert_eq!(
         exit_code,
-        cpp.expect_exit_code(),
+        cpp.exit_code(),
         "exit status differs from the oracle"
     );
     assert_eq!(
@@ -269,7 +269,7 @@ fn a_requires_cycle_is_the_oracles_own_report() {
     );
     assert_eq!(
         exit_code,
-        cpp.expect_exit_code(),
+        cpp.exit_code(),
         "exit status differs from the oracle"
     );
     let stderr = String::from_utf8_lossy(&stderr).into_owned();
@@ -332,7 +332,7 @@ fn noprolog_suppresses_a_required_files_prologue_and_not_a_programs_own() {
         );
         assert_eq!(
             exit_code,
-            cpp.expect_exit_code(),
+            cpp.exit_code(),
             "{label}: exit status differs from the oracle"
         );
     }

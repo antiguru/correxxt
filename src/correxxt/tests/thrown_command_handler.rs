@@ -9,6 +9,8 @@
     reason = "this harness builds and runs a real extension"
 )]
 
+mod watchdog;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -105,7 +107,10 @@ fn run_in(dir: &Path, name: &str, program: &str) -> Outcome {
         )])
         .with_deadline(Duration::from_secs(60));
     let path = dir.join(name).to_string_lossy().into_owned();
-    run_program(&path, program.as_bytes().to_vec(), invocation)
+    watchdog::finished(
+        run_program(&path, program.as_bytes().to_vec(), invocation),
+        &path,
+    )
 }
 
 /// **A `SYNTAX` or thrown condition the handler leaves in place is raised at

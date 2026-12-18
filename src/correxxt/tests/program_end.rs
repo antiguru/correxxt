@@ -130,7 +130,12 @@ fn a_started_message_waiting_on_itself_is_refused_after_main_ends() {
         .read_to_string(&mut err)
         .expect("stderr");
     std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
-    let status = status.expect("the process ended where the oracle waits for ever");
+    let status = status.unwrap_or_else(|| {
+        panic!(
+            "the process was killed where it should end, the oracle waiting for ever\n\
+             --- stdout\n{out}\n--- stderr\n{err}"
+        )
+    });
     assert_eq!(status.code(), Some(120));
     assert_eq!(out, "main done\nwaiting on itself\n");
     assert_eq!(

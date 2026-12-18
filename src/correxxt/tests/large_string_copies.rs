@@ -4,6 +4,9 @@
 //! string. Each case holds its operand and its answer and nothing more; the
 //! corpus runs this crate in-process, where no such peak can be read.
 
+#[path = "support/bounded.rs"]
+mod bounded;
+
 use correxxt_cast::CastLossy;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -34,6 +37,7 @@ fn peak_kib(dir: &Path, fill: char, case: &str) -> u64 {
         .stdin(Stdio::null())
         .output()
         .expect("the run spawns");
+    let output = bounded::ended_on_its_own(output, case);
     assert_eq!(
         (
             output.status.code(),

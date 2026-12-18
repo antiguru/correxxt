@@ -48,7 +48,7 @@ side() { # oracle|crate DIR ARGS...
 stop_services() {
     REXX_API_DIR="$work/service" "$crate/rxapi" --stop >/dev/null 2>&1 || true
     for pid in $(pgrep -x rxapi); do
-        if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null |
+        if tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" |
             grep -qx "XDG_RUNTIME_DIR=$work/service"; then
             kill "$pid"
         fi

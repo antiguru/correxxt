@@ -3,6 +3,7 @@
 mod gate_tables;
 mod support;
 mod table_c;
+mod watchdog;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

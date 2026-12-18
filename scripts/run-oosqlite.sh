@@ -173,20 +173,27 @@ echo "run-oosqlite.sh: built ooSQLite $version (r$OOSQLITE_REVISION) into $lib"
 
 # One API service directory for every run of both interpreters, outside the per-example copies
 # (which are removed while a daemon could still be using them), and the daemons serving it
-# stopped when the script ends, however it ends.
-service=$work/service
-mkdir -m 700 "$service"
+# stopped and the directory removed when the script ends, however it ends. It is a fresh one under
+# the temporary directory, not the work directory: the service's socket lives in it, a Unix socket
+# path is bounded, and a directory whose socket path does not fit is refused by correxxt and, for
+# the oracle, passed over for another, which would not be this run's. The length is checked below.
+service=$(mktemp -d "${TMPDIR:-/tmp}/rxa-sq.XXXXXX")
 stop_services() {
     REXX_API_DIR="$service" "$release/rxapi" --stop >/dev/null 2>&1 || true
     local pid
     for pid in $(pgrep -x rxapi); do
-        if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null |
+        if tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" |
             grep -qx -e "XDG_RUNTIME_DIR=$service" -e "REXX_API_DIR=$service"; then
             kill "$pid" 2>/dev/null || true
         fi
     done
+    rm -rf "$service"
 }
 trap stop_services EXIT
+# The oracle's socket name is the longer: `.ooRexx-VERSION-BITS-USER.service`.
+if [ $((${#service} + 41)) -gt 107 ]; then
+    die "the API service directory $service leaves no room for a socket path; set TMPDIR to a shorter directory"
+fi
 
 # The memory cap every run is under: a systemd scope where the user manager can make one, the
 # RSS watchdog otherwise.

@@ -13,14 +13,12 @@
    PROGRAM ARG... the original rexx arguments
 
    Each replay runs PROGRAM under --rexx with REXX_SWITCH_MODE set, standard
-   input empty, through `bounded-run -s KILL`, which kills the replay's whole
-   process group at the bound. A replay that was killed at the bound has no
-   signature. Like a shell, bounded-run reports a run that a signal ended as
-   128 plus the signal, so such a run counts as a failure with that status.
-   A replay counts as killed when it answers 124 or 137 once the bound has
-   passed, timed around the shell and bounded-run too, so a program that
-   itself exits 124 or 137 within a few milliseconds of the bound is also
-   taken as killed. */
+   input empty, through `bounded-run -s KILL -r FILE`, which kills the
+   replay's whole process group at the bound and writes to FILE whether it
+   did. A replay that FILE says was cut off has no signature, whatever its
+   status: a program may itself exit 124 or 137, the statuses a cut-off
+   answers. Like a shell, bounded-run reports a run that a signal ended as
+   128 plus the signal, so such a run counts as a failure with that status. */
 signal on syntax name failed
 tmp = ''
 
@@ -277,12 +275,16 @@ failed:
   child = setting[5]
   out = dir'/stdout'
   err = dir'/stderr'
-  call time 'R'
-  address system 'REXX_SWITCH_MODE='quote(mode) quote(bounded) '-s KILL' timeout command ,
-    '< /dev/null >' quote(out) '2>' quote(err)
+  report = dir'/report'
+  file = .file~new(report)
+  if file~exists then file~delete
+  address system 'REXX_SWITCH_MODE='quote(mode) quote(bounded) '-s KILL -r' quote(report) ,
+    timeout command '< /dev/null >' quote(out) '2>' quote(err)
   status = rc
-  elapsed = time('E')
-  if (status = 124 | status = 137) & elapsed >= timeout then return .nil
+  said = slurp(report)
+  if said == 'cut off' || '0a'x then return .nil
+  if said \== 'ended' || '0a'x then
+    call fail 'bounded-run did not report how the replay ended (status' status')'
   stdout = slurp(out)
   stderr = slurp(err)
   if stdout == .nil | stderr == .nil then call fail 'the replay left no output'
