@@ -255,6 +255,7 @@ dependencies = [
  "libloading",
  "object",
  "rustc-hash",
+ "serde_json",
 ]
 
 [[package]]
