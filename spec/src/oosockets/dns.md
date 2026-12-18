@@ -395,6 +395,7 @@ r[oosockets.dns.nameserverattempts]
 `nameServerAttempts` returns the rounds a lookup makes, a whole number, as set,
 or the system's.
 
+A number above 0 that is smaller than a nanosecond is a nanosecond.
 r[oosockets.dns.nameserverattempts.set]
 `nameServerAttempts=` sets them, for every lookup begun from then on, to a whole
 number from 1 to 100, or to `.nil`, the system's again. A value that is not a

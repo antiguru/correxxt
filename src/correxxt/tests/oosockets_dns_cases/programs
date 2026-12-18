@@ -358,3 +358,29 @@ say .Network~lookup("example.test", "A")[1]~address
 rc> 0
 out> 1e400
 out> 192.0.2.1
+
+# a positive number of seconds too small for a clock is taken, and a zero of
+# any spelling is not
+program
+n = .Network
+n~nameServerTimeout = "0.0000000001"
+say n~nameServerTimeout
+n~nameServerTimeout = "1e-400"
+say n~nameServerTimeout
+call try "0.000"
+call try "0E5"
+exit
+try:
+  signal on syntax
+  n~nameServerTimeout = arg(1)
+  say "taken"
+  return
+syntax: say condition("o")~code
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0.0000000001
+out> 1e-400
+out> 88.917
+out> 88.917
