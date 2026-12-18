@@ -2255,7 +2255,6 @@ impl Driven<'_, '_> {
                         &mut header,
                         end,
                         ops,
-                        pc,
                         top,
                     ) {
                         RegionExit::Done => return CONTINUE,

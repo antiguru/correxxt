@@ -1578,6 +1578,18 @@ impl Interp {
         } else {
             Step::Done
         };
+        // **The wait for a change, entered where the test filed it**, without
+        // taking the run out of its box: the test boxed it, and boxing it again
+        // here cost an allocation on every wait.
+        let id = self.activation().id;
+        if let Some(parked) = self.activity.guard_exec.as_deref_mut()
+            && parked.activation == id
+            && parked.index == index
+            && let GuardExecWait::Owed { reacquire } = parked.wait
+        {
+            parked.wait = GuardExecWait::When { reacquire };
+            return Ok(ExecOutcome::Park(crate::scheduler::ParkReason::GuardWhen));
+        }
         let (mut exec, mut step) = match self.take_guard_exec(index) {
             Some(mut exec) => {
                 let step = match exec.wait {
@@ -1589,8 +1601,10 @@ impl Interp {
                     GuardExecWait::When { reacquire: true } => Step::Reserve,
                     GuardExecWait::When { reacquire: false } => Step::Evaluate,
                     // The test found the condition false and nothing changed
-                    // while it ran: the wait for a change.
+                    // while it ran: the wait for a change, which the branch
+                    // above enters for every such run.
                     GuardExecWait::Owed { reacquire } => {
+                        debug_assert!(false, "an owed GUARD wait reached the take");
                         exec.wait = GuardExecWait::When { reacquire };
                         self.activity.guard_exec = Some(Box::new(exec));
                         return Ok(ExecOutcome::Park(crate::scheduler::ParkReason::GuardWhen));
