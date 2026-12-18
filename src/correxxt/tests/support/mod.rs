@@ -84,6 +84,9 @@ pub mod rexx_service;
 /// directory, because the platform bounds its socket path.
 pub mod api_socket;
 
+/// The check on a run started through `bounded-run`: one stopped at its bound fails.
+pub mod bounded;
+
 /// The oracle's trace prefix table, all nineteen -- not only the subset this
 /// crate has an emitter for. See the module doc for why the markers nothing
 /// here has ever produced are carried anyway: the alternative is a list that

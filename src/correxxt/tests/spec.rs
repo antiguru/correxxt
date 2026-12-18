@@ -1420,7 +1420,11 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                     }
                     message
                 }
-                other => format!("\n  the oracle did not finish: {other:?}"),
+                other => format!(
+                    "\n  the oracle did not finish: {other:?}\n  oracle output: {:?}\n  oracle stderr: {:?}",
+                    String::from_utf8_lossy(&outcome.stdout),
+                    String::from_utf8_lossy(&outcome.stderr)
+                ),
             };
             if let Some(issue) = example.upstream {
                 if message.is_empty() {

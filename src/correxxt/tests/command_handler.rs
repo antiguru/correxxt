@@ -9,6 +9,8 @@ use std::process::{Command, Output, Stdio};
 
 #[path = "support/api_socket.rs"]
 mod api_socket;
+#[path = "support/bounded.rs"]
+mod bounded;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
@@ -58,7 +60,7 @@ fn run_rexx(arguments: &[&str], cwd: &Path, library_path: Option<&Path>) -> Outp
         .arg("--stop")
         .env("REXX_API_DIR", api)
         .output();
-    output
+    bounded::ended_on_its_own(output, &format!("{arguments:?}"))
 }
 
 fn copy(from: &Path, to: &Path) {

@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[path = "support/api_socket.rs"]
 mod api_socket;
+#[path = "support/bounded.rs"]
+mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
@@ -299,9 +301,6 @@ const NOT_RUN: &[(&str, &str, &str)] = &[(
      accept and the program never ends",
 )];
 
-/// The statuses `bounded-run` answers when it stopped the command at its bound.
-const CUT_OFF: [i32; 2] = [124, 137];
-
 /// Renames the method `test` in the copied group file `group_file`, so the framework does not
 /// count it a test; it must be defined there once.
 fn leave_out(group_file: &Path, test: &str, reason: &str) {
@@ -410,18 +409,9 @@ fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &P
     stop_service(&api);
     api_socket::end_api_dir(&run);
     let _ = std::fs::remove_dir_all(&run);
-    let output = output.expect("rexx runs");
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     // A run that has printed its summary can still be waiting for an activity a test left behind.
-    assert!(
-        !output
-            .status
-            .code()
-            .is_some_and(|code| CUT_OFF.contains(&code)),
-        "{group} did not end on its own: {}\n{stdout}\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = bounded::ended_on_its_own(output.expect("rexx runs"), group);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(
         stdout.contains("Tests ran:"),
         "no summary:\n{stdout}\n{}",
@@ -817,15 +807,20 @@ fn interrupt_group(child: &mut std::process::Child) {
     }
 }
 
-/// Waits for `child` to end, killing it after `deadline`.
+/// Waits for `child` to end, killing it after `deadline`; whether it ended before the kill.
 #[expect(clippy::disallowed_methods, reason = "this waits on a real process")]
-fn finish(child: &mut std::process::Child, deadline: std::time::Duration) {
+fn finish(child: &mut std::process::Child, deadline: std::time::Duration) -> bool {
     let began = std::time::Instant::now();
-    while child.try_wait().ok().flatten().is_none() && began.elapsed() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
+    let mut ended = false;
+    while !ended && began.elapsed() < deadline {
+        ended = child.try_wait().ok().flatten().is_some();
+        if !ended {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
     let _ = child.kill();
     let _ = child.wait();
+    ended
 }
 
 /// Queue item 4: two interpreters in one process, `rexx` and one an extension starts with
@@ -889,9 +884,11 @@ fn a_group_signal_halts_both_interpreters_waiting_on_commands() {
             })
             .collect();
         for (id, out, mut child) in signalled {
-            finish(&mut child, deadline);
+            let ended = finish(&mut child, deadline);
             let stdout = std::fs::read_to_string(&out).unwrap_or_default();
-            if stdout != "outer halted inner halted\n" {
+            if !ended {
+                wrong.push(format!("{id}: killed after {deadline:?}: {stdout:?}"));
+            } else if stdout != "outer halted inner halted\n" {
                 wrong.push(format!("{id}: {stdout:?}"));
             }
         }
@@ -936,12 +933,10 @@ fn a_group_signal_before_the_outer_command_halts_both_interpreters() {
             deadline,
         );
         interrupt_group(&mut child);
-        finish(&mut child, deadline);
-        assert_eq!(
-            std::fs::read_to_string(&out).unwrap_or_default(),
-            "outer halted inner halted\n",
-            "{id}"
-        );
+        let ended = finish(&mut child, deadline);
+        let stdout = std::fs::read_to_string(&out).unwrap_or_default();
+        assert!(ended, "{id}: killed after {deadline:?}: {stdout:?}");
+        assert_eq!(stdout, "outer halted inner halted\n", "{id}");
         assert!(!work.join(format!("outer.{id}")).exists(), "{id}");
     }
     stop_service(&api);
@@ -1105,6 +1100,7 @@ fn concurrent_instances_start_run_and_terminate() {
         .output()
         .expect("provoke_locks runs");
     stop_service(&api);
+    let output = bounded::ended_on_its_own(output, "provoke_locks");
     assert!(
         output.status.success(),
         "{:?}\n{}",
@@ -1443,6 +1439,12 @@ fn c_stdio_and_rexx_output_keep_their_order_in_files() {
         .status()
         .expect("the driver runs");
     stop_service(&api);
+    bounded::assert_ended_on_its_own(
+        status,
+        "the driver",
+        &std::fs::read(&out).unwrap_or_default(),
+        &std::fs::read(&err).unwrap_or_default(),
+    );
     assert!(status.success(), "{status:?}");
     assert_eq!(
         std::fs::read_to_string(&out).expect("the output"),

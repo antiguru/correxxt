@@ -396,6 +396,21 @@ fn the_multiset_stdout_licence_covers_order_and_nothing_else() {
         let cpp = oracle.run_in(&abs, &dir, &[]);
         empty_run_directory(&dir);
         let rust = run_rust(&abs, &dir, &[], None);
+        // A side stopped at its deadline answers whatever it printed before, which the
+        // multiset comparison would take for its answer.
+        assert!(
+            !support::oracle::did_not_finish(&cpp),
+            "{listed}: the oracle did not finish: {:?}\n--- stdout\n{}\n--- stderr\n{}",
+            cpp.termination,
+            String::from_utf8_lossy(&cpp.stdout),
+            String::from_utf8_lossy(&cpp.stderr)
+        );
+        assert!(
+            !watchdog::did_not_finish(&rust),
+            "{listed}: this crate did not finish\n--- stdout\n{}\n--- stderr\n{}",
+            String::from_utf8_lossy(&rust.stdout),
+            String::from_utf8_lossy(&rust.stderr)
+        );
         assert!(
             !cpp.stdout.is_empty(),
             "{listed}: on HASH_ORDERED_STDOUT and the oracle wrote no stdout, so the \

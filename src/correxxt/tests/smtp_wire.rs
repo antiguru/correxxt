@@ -14,6 +14,8 @@ use std::process::{Command, Stdio};
 
 #[path = "support/api_socket.rs"]
 mod api_socket;
+#[path = "support/bounded.rs"]
+mod bounded;
 
 /// The session's client bytes (extensions-behaviour.md, "smtp.cls"). `{local}` is the local
 /// host's name, which `EHLO` sends: here `SockGetHostName`'s answer, and on the oracle the
@@ -150,6 +152,7 @@ fn session(mut rexx: Command) -> (String, String) {
         .stdin(Stdio::null())
         .output()
         .expect("rexx runs");
+    let output = bounded::ended_on_its_own(output, "the SMTP session");
     let received = server.join().expect("the server ends");
     assert!(
         output.status.success(),

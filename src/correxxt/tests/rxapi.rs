@@ -2,6 +2,8 @@
 //! stops its daemon after. `rxapi` and `rxqueue` are the `correxxt-rxapi` binaries beside `rexx`,
 //! which a workspace build makes.
 
+#[path = "support/bounded.rs"]
+mod bounded;
 #[path = "support/oracle_runtime.rs"]
 mod oracle_runtime;
 #[path = "support/process_tree.rs"]
@@ -69,7 +71,7 @@ impl Service {
     }
 
     fn run(&self, program: &str) -> Output {
-        self.command(program).output().expect("rexx runs")
+        bounded::ended_on_its_own(self.command(program).output().expect("rexx runs"), "rexx")
     }
 
     /// Whether a daemon is listening in this service's directory.
@@ -614,6 +616,7 @@ fn a_session_queue_goes_with_its_program() {
         .command("say queued()\n")
         .env("RXQUEUESESSION", handle.trim())
         .output()
+        .map(|output| bounded::ended_on_its_own(output, "rexx"))
         .expect("rexx runs");
     assert_eq!(stdout(&second), "0\n", "{}", stderr(&second));
 }
@@ -623,7 +626,12 @@ fn a_session_queue_goes_with_its_program() {
 #[test]
 fn a_killed_programs_session_queue_goes() {
     let service = Service::new();
-    let output = service.run("queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n");
+    // Not `run`: the program is killed by SIGKILL, and answers 137 as a run stopped at its
+    // bound does.
+    let output = service
+        .command("queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n")
+        .output()
+        .expect("rexx runs");
     assert_eq!(stdout(&output), "", "{}", stderr(&output));
     assert!(
         daemon_exits(&service),
@@ -716,6 +724,7 @@ fn a_service_directory_too_long_for_a_socket_is_refused() {
         .env("REXX_API_DIR", &long)
         .env("XDG_RUNTIME_DIR", &runtime)
         .output()
+        .map(|output| bounded::ended_on_its_own(output, "rexx"))
         .expect("rexx runs");
     let shared = runtime.join("correxxt");
     let made = shared.exists();
@@ -790,6 +799,7 @@ fn run_the_oracle_once() {
         .stdin(Stdio::null())
         .output()
         .expect("the oracle runs");
+    let output = bounded::ended_on_its_own(output, "the oracle");
     assert_eq!(stdout(&output), "1\n", "{}", stderr(&output));
 }
 
@@ -1034,6 +1044,7 @@ fn a_registered_routine_whose_loader_raises_leaves_no_registration() {
             .command(program)
             .env("LD_LIBRARY_PATH", &fixture)
             .output()
+            .map(|output| bounded::ended_on_its_own(output, "rexx"))
             .expect("rexx runs")
     };
     let first = run("signal on syntax name e\n\
@@ -1077,6 +1088,7 @@ fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
             ))
             .env("LD_LIBRARY_PATH", &fixture)
             .output()
+            .map(|output| bounded::ended_on_its_own(output, "rexx"))
             .expect("rexx runs")
     };
     let failing = run("x = 1/0");

@@ -90,6 +90,7 @@ fn run(root: &Path, name: usize, program: &str, oracle: bool) -> (i32, String, S
         .output()
         .expect("rexx runs");
     drop(api);
+    let output = support::bounded::ended_on_its_own(output, "probe.rex");
     let _ = std::fs::remove_dir_all(&dir);
     // The message text of an error report is not specified, so a recorded
     // answer holds the code and subcode of each report on stderr and not its
