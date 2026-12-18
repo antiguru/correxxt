@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206, 239]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242]
 ---
 
 # File
@@ -2175,7 +2175,11 @@ then sent `request` with the argument `ARRAY`, a `List` subclass among them
 ([Deviation 118](r:class.file.deviation.118)), and the items of the array that
 answers are written in order, each as its string value ([the string
 rule](r:class.index.string)); a position with no item is left out, and an
-answer that is not an array raises `SYNTAX 98.913`. An `Array`, a `List` and a
+answer that is not an array raises `SYNTAX 98.913`. An instance of a subclass
+of `Array` is an array ([Deviation 242](r:class.file.deviation.242)). Whether a
+position has an item is asked of the array with `hasIndex`, and the answer is
+read as [a truth value](r:expr.logical.truth): one that is then neither 0 nor
+1 raises `SYNTAX 34.901`. An `Array`, a `List` and a
 `Queue` are ordered collections. With `Replace` an empty collection empties the
 file, and with `Append` it leaves it as it was. No argument raises `SYNTAX
 93.901`, one with only the name `93.901` too, and a fourth argument `93.902`.
@@ -2685,4 +2689,76 @@ bad: return condition('o')~code
 0 0 0 0 98.913
 34.901 34.901 34.901 34.901 34.901
 34.901 34.901 34.901 34.901 34.901
+```
+
+r[class.file.deviation.242]
+When the answer to the `request` with `ARRAY` that `writeLines` sends the
+collection is an instance of a subclass of `Array`, it is accepted as an array,
+as [the writeLines rule](r:class.file.writelines) says, and its items are
+written: it is sent `hasIndex` for each position, so an override decides which
+are left out. ooRexx raises `SYNTAX 98.913` for such an answer and sends it no
+`hasIndex`, so the first example prints `SYNTAX 98.913` and `request ARRAY`
+there. The second example shows how the answer of `hasIndex` is read: `1`
+keeps the item, `.false` leaves it out, and ` 1` and a plain object raise
+`SYNTAX 34.901`.
+
+```rexx
+f = 'spec-file-dev242.tmp'
+.environment~log = ''
+say try(f)
+say .environment~log~strip
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, 'Replace')
+  return 'written' .file~readLines(f)~toString(,' ')
+bad: return 'SYNTAX' condition('o')~code
+::class giver inherit orderedcollection
+::method isA
+  return 1
+::method request
+  .environment~log = .environment~log 'request' arg(1)
+  return .sub~of('one', 'two')
+::class sub subclass array
+::method hasIndex
+  .environment~log = .environment~log 'hasIndex' arg(1)
+  return self~hasIndex:super(arg(1))
+```
+
+```output
+written one two
+request ARRAY hasIndex 1 hasIndex 2
+```
+
+```rexx
+f = 'spec-file-hasindex242.tmp'
+do v over .array~of('1', ' 1', .object~new, .false)
+  .local~answer = v
+  say strip(try(f))
+end
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, 'Replace')
+  return 'written' c2x(.file~readChars(f))
+bad: return 'SYNTAX' condition('o')~code
+::class giver inherit orderedcollection
+::method isA
+  return 1
+::method request
+  return .sub~of('a', 'b')
+::class sub subclass array
+::method hasIndex
+  return .local~answer
+```
+
+```output
+written 610A620A
+SYNTAX 34.901
+SYNTAX 34.901
+written
 ```
