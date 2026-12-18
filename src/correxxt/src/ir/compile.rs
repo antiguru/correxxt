@@ -1769,34 +1769,56 @@ fn compile_attempt(
                         expression.id(),
                         dst,
                     )?;
-                    // An `ADDRESS` that issues a command evaluates the
-                    // expressions of its own `WITH` redirections after the
-                    // command's `>>>` line, in the step function, so each is a
-                    // value region, above the command's register
+                    // An `ADDRESS` that issues a command opens it after its
+                    // expression, which writes the command's `>>>` line, and
+                    // then resolves its streams one at a time, `INPUT`,
+                    // `OUTPUT`, `ERROR`: each expression of its own `WITH`
+                    // redirections runs here, above the command's register,
+                    // just before the op that resolves its stream
                     // (`r[instr.address.with.using]`,
                     // `r[instr.address.with.stream]`).
                     if let InstructionKind::Address(address) = kind
                         && address.command.is_some()
                         && let Some(io) = &address.io
                     {
-                        for redirection in [&io.input, &io.output, &io.error] {
-                            if let correxxt_parse::Redirection::Stream(root)
-                            | correxxt_parse::Redirection::Using(root) = redirection
-                            {
-                                compile_value_region(
-                                    &mut value_ops,
-                                    &mut value_regions,
-                                    echoes_values,
-                                    &mut consts,
-                                    &mut registers,
-                                    &mut hints,
-                                    &mut calls,
-                                    &mut stack,
-                                    plan,
-                                    &body.exprs,
-                                    *root,
-                                )?;
-                            }
+                        let at_index = instruction_index(index)?;
+                        ops.push(Op::CommandOpen {
+                            index: at_index,
+                            src: dst,
+                        });
+                        for (stream, redirection) in [
+                            (crate::redirect::Stream::Input, &io.input),
+                            (crate::redirect::Stream::Output, &io.output),
+                            (crate::redirect::Stream::Error, &io.error),
+                        ] {
+                            let held = registers.mark();
+                            let src = match redirection {
+                                correxxt_parse::Redirection::Stream(root)
+                                | correxxt_parse::Redirection::Using(root) => {
+                                    let value = registers.alloc()?;
+                                    compile_slot(
+                                        &mut ops,
+                                        echoes_values,
+                                        &mut consts,
+                                        &mut registers,
+                                        &mut hints,
+                                        &mut calls,
+                                        &mut stack,
+                                        plan,
+                                        &body.exprs,
+                                        *root,
+                                        value,
+                                    )?;
+                                    value
+                                }
+                                _ => Op::ARG_OMITTED,
+                            };
+                            ops.push(Op::Redirect {
+                                index: at_index,
+                                stream,
+                                src,
+                            });
+                            registers.release(held);
                         }
                     }
                     // An instruction whose rest can transfer control or run Rexx

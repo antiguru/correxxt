@@ -277,6 +277,8 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::SelectCase { index, .. }
                 | Op::ExecValue { index, .. }
                 | Op::ExecWith { index, .. }
+                | Op::CommandOpen { index, .. }
+                | Op::Redirect { index, .. }
                 | Op::ReplyCheck { index }
                 | Op::RaisePart { index, .. }
                 | Op::ForwardPart { index, .. }
