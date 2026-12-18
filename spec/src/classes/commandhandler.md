@@ -281,6 +281,50 @@ USER MINE mine 0
 user went through, rc 0
 ```
 
+r[class.commandhandler.conditions.redirected]
+When such a condition ends `command` after the method wrote lines to the
+[output or error](r:class.commandcontext.output) of a command sent with `WITH
+OUTPUT` or `WITH ERROR`, those lines reach their targets as they would if the
+method had returned, and then the condition is raised: a halt that ends a
+command keeps what the command wrote too ([the halt
+rule](r:conc.halt.deviation.12)). The text that `charOut` has kept after the
+last line end is not written, since the method did not return ([the pending
+rule](r:class.commandoutput.pending)). When a target raises a condition of its
+own while it takes one of these lines, which of the two conditions is raised
+is unspecified.
+
+```rexx
+x = .commandhandler~register('spec_ch_kept', .writer~new)
+signal on syntax name s
+s.0 = 5; s.1 = 'old'
+address spec_ch_kept 'stem' with output stem s. error stem e.
+back1:
+signal on syntax name a
+o = .array~of('x')
+address spec_ch_kept 'array' with output using (o) error using (o)
+back2:
+x = .commandhandler~deregister('spec_ch_kept')
+exit
+s: say condition('o')~code s.0 s.1 symbol('s.2') e.0 e.1
+  signal back1
+a: say condition('o')~code o~items o~toString('l', '|')
+  signal back2
+::class writer inherit CommandHandler
+::method command
+  use arg command, caller
+  caller~output~lineout('one')
+  caller~error~lineout('bad')
+  caller~output~charout('part')
+  if command = 'stem' then raise syntax 40.1 array('f')
+  x = 1 + 'a'
+  return 0
+```
+
+```output
+40.1 1 one LIT 1 bad
+41.1 2 one|bad
+```
+
 ## Class methods
 
 r[class.commandhandler.register]
