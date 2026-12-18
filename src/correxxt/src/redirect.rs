@@ -20,6 +20,36 @@ use crate::activation::{ActivationId, IoConfigs};
 use crate::error::{Failure, Raised};
 use crate::{Code, Interp, Loud};
 
+/// Drops the issues of `ended` and of any activation it called, as `ended`
+/// ends: a raise out of an `ADDRESS ... WITH` clause left them, and nothing
+/// that runs later can issue their command. Without this, each call of a
+/// routine that caught such a raise left one more issue, and its resolved
+/// streams, on the activity.
+#[cold]
+#[inline(never)]
+pub(crate) fn drop_ended_issues(issues: &mut Vec<Issue>, ended: ActivationId) {
+    issues.retain(|issue| issue.activation.0 < ended.0);
+}
+
+// Test-only instrumentation: the most issues this thread's activity has held
+// as a command opened.
+#[cfg(test)]
+thread_local! {
+    static MOST_ISSUES_HELD: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note_issues_held(held: usize) {
+    MOST_ISSUES_HELD.with(|most| most.set(most.get().max(held)));
+}
+
+/// The most issues this thread's activity has held as a command opened,
+/// set back to none.
+#[cfg(test)]
+pub(crate) fn take_most_issues_held() -> usize {
+    MOST_ISSUES_HELD.with(|most| most.replace(0))
+}
+
 /// A command an `ADDRESS env command WITH ...` has opened
 /// ([`crate::ir::Op::CommandOpen`]) and not yet issued: its command and the
 /// redirections resolved so far, which its [`crate::ir::Op::Redirect`]s fill
@@ -29,8 +59,8 @@ use crate::{Code, Interp, Loud};
 pub(crate) struct Issue {
     /// The activation and the clause that opened it. An issue that a raise
     /// left behind is one of an activation that has since run another clause
-    /// or ended, which the next [`Interp::command_open`] in that activation
-    /// or a caller of it drops.
+    /// or ended: the next [`Interp::command_open`] in that activation drops
+    /// it, and so does the activation's end ([`drop_ended_issues`]).
     activation: ActivationId,
     index: usize,
     /// The command, its trace indent and the environment it goes to.
@@ -820,6 +850,8 @@ impl Interp {
             stored,
             streams: Streams::new(),
         });
+        #[cfg(test)]
+        note_issues_held(self.activity.issues.len());
         Ok(())
     }
 
