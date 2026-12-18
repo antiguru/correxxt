@@ -349,7 +349,10 @@ internal routine that the block calls itself raises its condition at that CALL,
 in the block, which catches it. The block does not catch a condition that a
 RAISE in its own instructions raises, nor one that a RAISE with EXIT, the form
 with neither option, raises in an internal routine it calls: RAISE raises that
-condition for the caller of the code that holds it, past the block. The
+condition for the caller of the code that holds it, past the block. In the
+main program, which has no caller, such a RAISE ends the program, and no
+CATCH or trap takes the condition, save the SYNTAX that a HALT or NOMETHOD
+becomes ([the rule for the main program](r:instr.raise.main)). The
 exception is RAISE SYNTAX, which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
 A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
@@ -545,6 +548,39 @@ own code 4
 ext 97 14
 finally in ext
 ext 4
+```
+
+```rexx
+call on error name t
+do
+  call f
+catch error
+  say 'the caller' condition('d')
+end
+do
+  'exit 5'
+catch error 5
+  say 'a command' rc
+end
+do
+  raise error 5 exit 6
+catch error
+  say 'not caught'
+end
+say 'not reached'
+exit
+t: say 'not the trap'; return
+::routine f
+do
+  raise error 5 description 'from f' return
+catch error
+  say 'not in f'
+end
+```
+
+```output rc=6
+the caller from f
+a command 5
 ```
 
 r[instr.catch.ends]
