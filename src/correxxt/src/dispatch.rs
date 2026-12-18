@@ -3939,15 +3939,9 @@ impl Interp {
         if self.activity.pin_depth > 0 {
             let frame = self.roots.activity_mut().push_frame();
             self.roots.activity_mut().push_temp(receiver);
-            let mut reason = reason;
-            let sent = loop {
-                if let Some(failure) = self.pinned_wait(reason) {
-                    break Err(failure);
-                }
-                match self.retest_wait(reason) {
-                    Some(again) => reason = again,
-                    None => break resume(self, receiver),
-                }
+            let sent = match self.pinned_wait_retested(reason) {
+                Some(failure) => Err(failure),
+                None => resume(self, receiver),
             };
             self.roots.activity_mut().pop_frame(frame);
             return sent.map(NativeStarted::Ran);

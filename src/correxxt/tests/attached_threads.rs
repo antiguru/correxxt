@@ -1377,6 +1377,44 @@ fn an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it() {
     );
 }
 
+/// [`an_inverted_wait_that_goes_on_is_reported_and_a_later_post_ends_it`] with the routine called
+/// back waiting for a command that another process ends twelve seconds in, or for a connection
+/// another process makes then to a listening socket, with no timeout. The wait is on something
+/// outside the process, so it goes on (Deviation 14); after five seconds stderr says that the
+/// callback waits while the main program it stopped makes no progress, and the other process then
+/// ends the wait. The oracle prints the same stdout.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_callbacks_outside_wait_is_reported_and_the_other_process_ends_it() {
+    for (name, program, what, result) in [
+        (
+            "attach-pausecmd",
+            "pausecmd.rex",
+            "a command's end",
+            "ended",
+        ),
+        (
+            "attach-pausesock",
+            "pausesock.rex",
+            "a socket",
+            "accepted 1",
+        ),
+    ] {
+        let (stdout, stderr, status) = run_agreeing_on_stdout(name, program);
+        assert_eq!(
+            (stdout, status),
+            (format!("main saw done, result {result}\n"), 0),
+            "{program}: {stderr}"
+        );
+        assert_stalled(
+            &stderr,
+            "a callback",
+            what,
+            "the main program, which it stopped",
+        );
+    }
+}
+
 /// A routine called back as in
 /// [`an_inverted_wait_above_an_interrupted_activity_goes_on_with_a_library_loaded`] waits on an
 /// event semaphore nothing posts, while the main program runs Rexx clauses for ever. The inverted

@@ -543,6 +543,9 @@ struct Stall {
     /// that is reported only where it is inverted (Deviation 14), naming the
     /// activity below it that it keeps from running.
     lender: Option<ActivityId>,
+    /// Whether it is a socket wait that polls its sockets on a short sleep
+    /// ([`Interp::pinned_wait_retested`]), with no operation in flight.
+    polled: bool,
 }
 
 /// How long a callback waits, for something only an activity a lend stopped
@@ -1937,6 +1940,48 @@ impl Interp {
         Some(failure)
     }
 
+    /// [`Interp::pinned_wait`] for `reason`, waited again for as long as its
+    /// re-test ([`Interp::retest_wait`]) says. A socket wait with no deadline
+    /// that polls its sockets on a short sleep, where neither the process's
+    /// reactor nor a pool thread waits for them, is watched here as a socket
+    /// wait, once for the whole wait rather than once for each sleep: it is
+    /// reported as the others are (Deviation 14).
+    pub(crate) fn pinned_wait_retested(&mut self, mut reason: ParkReason) -> Option<Failure> {
+        let mut polled = None;
+        let failure = loop {
+            if polled.is_none() {
+                polled = self.watch_polled_socket_wait(reason);
+            }
+            if let Some(failure) = self.pinned_wait(reason) {
+                break Some(failure);
+            }
+            match self.retest_wait(reason) {
+                Some(again) => reason = again,
+                None => break None,
+            }
+        };
+        // Where its line was written during the wait, the watch stays consumed.
+        if let Some(previous) = polled {
+            self.activities.stall = previous;
+        }
+        failure
+    }
+
+    /// Starts watching the running activity's socket wait as
+    /// [`Interp::watch_stall`] watches one for [`ParkReason::Socket`], where
+    /// `reason` is the sleep on which it polls its sockets, answering the
+    /// watch it replaced as that does. A wait with a deadline is not watched.
+    fn watch_polled_socket_wait(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
+        #[cfg(any(unix, windows))]
+        if matches!(reason, ParkReason::Sleep { .. })
+            && crate::builtin::rxsock::polls(&self.activity)
+        {
+            return self.watch_stall_polled(ParkReason::Socket, true);
+        }
+        let _ = reason;
+        None
+    }
+
     /// A wait for `reason` with Rust frames between the scheduler and the
     /// running driver: the other activities run
     /// on this stack until the running one is woken. Where nothing can run,
@@ -2359,6 +2404,12 @@ impl Interp {
     /// sleep's or a timed one's, are not watched, and a wait that is not a
     /// callback's leaves a callback's watch in place.
     fn watch_stall(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
+        self.watch_stall_polled(reason, false)
+    }
+
+    /// [`Interp::watch_stall`], for a socket wait that polls its sockets on a
+    /// short sleep where `polled`.
+    fn watch_stall_polled(&mut self, reason: ParkReason, polled: bool) -> Option<Option<Stall>> {
         let previous = self.activities.stall;
         let endless = match reason {
             ParkReason::Guard(_)
@@ -2392,6 +2443,7 @@ impl Interp {
                 due: self.now() + STALL_REPORT,
                 reason,
                 lender: Some(lender),
+                polled,
             });
             Some(previous)
         } else if endless && goes_on && previous.is_none_or(|stall| stall.lender.is_none()) {
@@ -2404,6 +2456,7 @@ impl Interp {
                 due: self.now() + STALL_REPORT,
                 reason,
                 lender: None,
+                polled,
             });
             Some(previous)
         } else {
@@ -2415,10 +2468,11 @@ impl Interp {
     /// callback's wait, or a pinned wait that is inverted there, with nothing
     /// but a stopped activity left that could end it. A command or socket
     /// wait that is watched is itself in flight, and does not count as
-    /// something else that could end it.
+    /// something else that could end it; a socket wait that polls has
+    /// nothing in flight.
     fn counted_stall(&self, level: usize) -> Option<Stall> {
         (self.activities.stall).filter(|stall| {
-            let own = usize::from(stall.reason.runs_off_the_baton());
+            let own = usize::from(!stall.polled && stall.reason.runs_off_the_baton());
             (stall.lender.is_some() || self.stopped_below(level).is_some())
                 && self.only_stopped_activities_remain(own)
         })

@@ -866,6 +866,12 @@ pub(crate) fn waits_untimed(activity: &crate::activity::Activity) -> bool {
     (activity.socket_wait.as_ref()).is_some_and(|wait| wait.deadline.is_none())
 }
 
+/// Whether `activity` has a socket wait that nothing waits for off the
+/// baton, so that it polls its sockets on a short sleep.
+pub(crate) fn polls(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.helper.is_none())
+}
+
 /// Whether `activity` is parked in an external wait ([`park_external`]).
 pub(crate) fn waits_externally(activity: &crate::activity::Activity) -> bool {
     activity
@@ -898,7 +904,11 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     let (polls, deadline) = (wait.polls.clone(), wait.deadline);
-    let registered = if rxsock_wait::reactor_available() {
+    #[cfg(test)]
+    let reactor = rxsock_wait::reactor_available() && !interp.refuse_socket_reactor;
+    #[cfg(not(test))]
+    let reactor = rxsock_wait::reactor_available();
+    let registered = if reactor {
         interp.register_socket_wait(&polls, deadline)
     } else {
         None
