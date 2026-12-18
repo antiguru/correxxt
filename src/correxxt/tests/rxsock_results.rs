@@ -67,13 +67,13 @@ fn run(root: &Path, name: usize, program: &str, oracle: bool) -> (i32, String, S
     let program = program.replace("{dir}", &dir.display().to_string());
     let path = dir.join("probe.rex");
     std::fs::write(&path, &program).expect("the program");
-    let api = rexx_service::service_dir(root, name);
+    let api = rexx_service::service(oracle);
     let rexx = if oracle {
         rexx_service::oracle_rexx()
     } else {
         rexx_service::own_rexx().to_path_buf()
     };
-    let mut command = rexx_service::with_service(rexx_service::bounded(&rexx), oracle, &api);
+    let mut command = rexx_service::with_service(rexx_service::bounded(&rexx), oracle, api.dir());
     if oracle {
         // The packages' links, which `::REQUIRES` finds on the `PATH`.
         let path = std::env::var_os("PATH").unwrap_or_default();
@@ -89,9 +89,7 @@ fn run(root: &Path, name: usize, program: &str, oracle: bool) -> (i32, String, S
         .stdin(Stdio::null())
         .output()
         .expect("rexx runs");
-    if !oracle {
-        rexx_service::stop_own_service(&api);
-    }
+    drop(api);
     let _ = std::fs::remove_dir_all(&dir);
     // The message text of an error report is not specified, so a recorded
     // answer holds the code and subcode of each report on stderr and not its

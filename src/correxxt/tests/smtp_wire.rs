@@ -5,12 +5,15 @@
 //! `SMTP_WIRE_ORACLE=1` runs the same session on the oracle
 //! (`REXX_ORACLE_ROOT`) as well, which finds this crate's packages through
 //! the clean tree's links in its `bin` directory, with an `XDG_RUNTIME_DIR`
-//! of its own whose `rxapi` daemon is the caller's to stop.
+//! of its own whose `rxapi` daemon is stopped after.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
+
+#[path = "support/api_socket.rs"]
+mod api_socket;
 
 /// The session's client bytes (extensions-behaviour.md, "smtp.cls"). `{local}` is the local
 /// host's name, which `EHLO` sends: here `SockGetHostName`'s answer, and on the oracle the
@@ -159,41 +162,27 @@ fn session(mut rexx: Command) -> (String, String) {
     )
 }
 
-fn crate_rexx() -> Command {
-    let api = Path::new(env!("CARGO_TARGET_TMPDIR")).join("smtp-wire-api");
-    let _ = std::fs::remove_dir_all(&api);
-    std::fs::create_dir_all(&api).expect("a service directory");
-    // The service refuses a directory that others can use, and says so.
-    std::fs::set_permissions(&api, std::os::unix::fs::PermissionsExt::from_mode(0o700))
-        .expect("a private service directory");
+fn crate_rexx(api: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
     command
         .args(["-k", "5", "60"])
         .arg(env!("CARGO_BIN_EXE_rexx"))
-        .env("REXX_API_DIR", &api)
+        .env("REXX_API_DIR", api)
         .env_remove("LD_LIBRARY_PATH");
     command
 }
 
-fn stop_crate_service() {
-    let api = Path::new(env!("CARGO_TARGET_TMPDIR")).join("smtp-wire-api");
-    let _ = Command::new(Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi"))
-        .arg("--stop")
-        .env("REXX_API_DIR", &api)
-        .output();
-}
-
 #[test]
 fn smtp_and_mime_send_the_oracles_bytes_to_a_scripted_server() {
-    let (received, printed) = session(crate_rexx());
-    stop_crate_service();
+    let service = api_socket::private_service();
+    let (received, printed) = session(crate_rexx(service.dir()));
+    drop(service);
     let local = local_name(&printed);
     assert_eq!(received, CLIENT_BYTES.replace("{local}", local));
     assert_eq!(printed, PRINTED.replace("{local}", local));
     if std::env::var_os("SMTP_WIRE_ORACLE").is_some() {
         let oracle = Path::new(env!("REXX_ORACLE_ROOT"));
-        let runtime = Path::new(env!("CARGO_TARGET_TMPDIR")).join("smtp-wire-oracle");
-        std::fs::create_dir_all(&runtime).expect("a runtime directory");
+        let runtime = api_socket::private_service_for(api_socket::Side::Oracle);
         let path = std::env::var_os("PATH").unwrap_or_default();
         let mut directories = vec![oracle.join("bin")];
         directories.extend(std::env::split_paths(&path));
@@ -203,7 +192,7 @@ fn smtp_and_mime_send_the_oracles_bytes_to_a_scripted_server() {
             .arg(oracle.join("bin/rexx"))
             .env("LD_LIBRARY_PATH", oracle.join("lib"))
             .env("PATH", std::env::join_paths(directories).expect("a PATH"))
-            .env("XDG_RUNTIME_DIR", &runtime);
+            .env("XDG_RUNTIME_DIR", runtime.dir());
         let (received, printed) = session(command);
         let local = local_name(&printed);
         assert_eq!(received, CLIENT_BYTES.replace("{local}", local), "oracle");

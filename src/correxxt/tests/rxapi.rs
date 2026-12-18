@@ -542,7 +542,9 @@ fn character_builtins_refuse_the_queue() {
 /// user's: in-process programs and the `rexx` a test starts through `REXX_API_DIR`, the oracle's
 /// daemon through `XDG_RUNTIME_DIR`. `.cargo/config.toml` names that directory relative to the
 /// checkout, so it is the same when `CARGO_TARGET_DIR` puts the build elsewhere, and then does
-/// not exist: the checkout is compared, not the directory.
+/// not exist: the checkout is compared, not the directory. The socket path each names must fit
+/// `sun_path`: one that does not is passed over for another directory, which is no longer the
+/// checkout's own, so a checkout whose path is too long fails here instead.
 #[test]
 fn tests_reach_only_private_services() {
     let checkout = std::fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -561,6 +563,21 @@ fn tests_reach_only_private_services() {
             in_checkout,
             "{name} is {value:?}, not a directory in {}",
             checkout.join("target").display()
+        );
+        let dir = if name == "XDG_RUNTIME_DIR" {
+            Path::new(&value).join("correxxt")
+        } else {
+            PathBuf::from(&value)
+        };
+        let socket = correxxt_rxapi::transport::unix::socket_path(
+            &dir,
+            correxxt_rxapi::message::wire::PROTOCOL_VERSION,
+        );
+        assert!(
+            std::os::unix::net::SocketAddr::from_pathname(&socket).is_ok(),
+            "{name} names {}, whose socket path {} is too long: use a shorter checkout path",
+            dir.display(),
+            socket.display()
         );
     }
 }
