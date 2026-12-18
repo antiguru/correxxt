@@ -2227,6 +2227,26 @@ answer otherwise in these places:
 
 Ruled by the owner on 2026-12-17 (#1806).
 
+## 241. The session queue with no API service
+
+The `SESSION` queue works when the API service cannot be reached, whether no
+service runs and none can be started or its directory is refused (Deviation
+86): the queue is then kept in the program's process
+([rule](r:bif.rxqueue.session.deviation.241)). QUEUE and PUSH, and the
+`queue`, `push`, `lineOut` and `say` methods of a `.RexxQueue` on it, keep
+their lines, QUEUED and the `queued` method count them, and PULL, PARSE PULL
+and the `pull` method take them out. A command, which would share the queue,
+runs while the queue is empty and raises `SYNTAX 48.1` while it holds lines.
+A program that inherits the handle of a session queue in the environment
+variable `RXQUEUESESSION`, as one that a command of another program starts
+does when that program has a service, uses that queue, in the service, and
+with no service its QUEUE and PUSH raise `SYNTAX 48.1`, as in ooRexx.
+ooRexx keeps the `SESSION` queue in its service alone: with no service, QUEUE,
+PUSH and those methods raise `SYNTAX 48.1` with `RXAPI_NORXAPI`, and QUEUED
+answers `0`. The `lineIn` method on the empty `SESSION` queue is refused as a
+wait that nothing can end, exit code 120, as Deviation 20 says; ooRexx answers
+`.nil`. Ruled by the owner on 2026-12-18 (#1839).
+
 ## 242. writeLines takes an Array subclass from request
 
 `File~writeLines` accepts an instance of a subclass of `Array` as the answer to
