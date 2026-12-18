@@ -19,8 +19,12 @@ on:
 permissions:
   contents: read
 
+# One group per ref. Each run has its own runner and its own artifacts, and `cache: false` leaves no
+# shared cache, so nothing needs runs of different pull requests to queue behind each other. A
+# single global group let one pull request's pending run replace another's. Within a ref, a newer
+# pending run replaces an older pending one and a run in progress finishes.
 concurrency:
-  group: windows-cargo-check
+  group: windows-cargo-check-${{ github.ref }}
   cancel-in-progress: false
 
 env:
