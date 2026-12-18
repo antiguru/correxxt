@@ -688,6 +688,159 @@ fn sigint_leaves_a_pinned_wait_that_is_not_inverted() {
     );
 }
 
+/// [`PINNED_WAITS`] with a `CALL ON HALT` trap set in main, on the line its
+/// first clause is on, and its label after main's last clause, so that each
+/// line keeps its number.
+fn under_call_on_halt(source: &str) -> String {
+    let (main, directives) = source
+        .split_once("\n::requires")
+        .expect("each pinned wait requires a library");
+    format!("call on halt; {main}; exit; halt: say 'halt trap ran'; return\n::requires{directives}")
+}
+
+/// The halt ends a pinned wait under a `CALL ON HALT` trap as it does
+/// untrapped (Deviation 14): the trap would run its call at the end of the
+/// clause that waits, which comes only once the wait has ended, so the trap
+/// never runs and the program ends with exit code 252. The waits are the
+/// prologue's and the result's of [`PINNED_WAITS`], whose trap main sets, and
+/// a `GUARD ON` in a method that sets the trap itself: the guard wait of
+/// [`PINNED_WAITS`] is made before its method's first clause, where no trap
+/// is set.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_ends_pinned_waits_under_call_on_halt() {
+    let cases = [
+        (under_call_on_halt(PINNED_WAITS[0].0), PINNED_WAITS[0].1),
+        (
+            "o = .holder~new\nt = o~start('hold')\ncall SysSleep 0.3\nsay 'main waits'\n\
+             interpret \"x = o~get\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
+             ::class holder\n::method hold\n  interpret 'call SysSleep 1'\n\
+             ::method get unguarded\n  call on halt; guard on\n  return 'got'\n\
+             \x20 halt: say 'halt trap ran'; return\n"
+                .to_string(),
+            "    10 *-* call SysSleep 1\n\
+             \x20   10 *-* interpret 'call SysSleep 1'\n\
+             Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n\
+             \x20   12 *-* guard on\n\
+             \x20    5 *-* x = o~get\n\
+             \x20    5 *-* interpret \"x = o~get\"\n\
+             Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n",
+        ),
+        (under_call_on_halt(PINNED_WAITS[2].0), PINNED_WAITS[2].1),
+    ];
+    for (index, (source, stderr)) in cases.iter().enumerate() {
+        halts_after(
+            &format!("pinnedcall{index}"),
+            source,
+            "main waits\n",
+            &[Step::Pause(SETTLE), Step::Signal("INT")],
+            Launch::Library,
+            &Ended {
+                code: Some(252),
+                stdout: "main waits\n".to_string(),
+                stderr: expand(stderr).to_string(),
+            },
+        );
+    }
+}
+
+/// The halt request that ends a pinned wait under a `CALL ON HALT` trap stays
+/// queued, as it does where the activity beneath ends the wait: a `SIGNAL ON
+/// SYNTAX` handler takes the error, and the trap's call runs at the end of the
+/// handler's first clause. The oracle gives these bytes for the same program,
+/// whose wait it does not pin.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_leaves_the_halt_queued_once_it_ends_a_pinned_wait_under_call_on_halt() {
+    halts_after(
+        "pinnedqueued",
+        "call on halt; signal on syntax\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
+         say 'main waits'\ninterpret \"x = t~result\"\nsay 'main got' x\nexit\n\
+         halt: say 'halt trap ran'; return\nsyntax: say 'syntax' rc; exit 3\n\
+         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
+         \x20 interpret 'call SysSleep 1'\n  return 'slept'\n",
+        "main waits\n",
+        &[Step::Pause(SETTLE), Step::Signal("INT")],
+        Launch::Library,
+        &Ended {
+            code: Some(3),
+            stdout: "main waits\nsyntax 4\nhalt trap ran\n".to_string(),
+            stderr: expand(
+                "    13 *-* call SysSleep 1\n\
+                 \x20   13 *-* interpret 'call SysSleep 1'\n\
+                 Error 4 running PROGRAM line 13:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// A `SIGNAL ON HALT` trap takes the halt that ends a pinned wait in the
+/// clause that waits, as before the `CALL ON HALT` case was settled: main's
+/// handler ends the program, and the activity beneath takes its own HALT.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_ends_a_pinned_wait_through_signal_on_halt() {
+    halts_after(
+        "pinnedsignal",
+        "signal on halt\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
+         say 'main waits'\ninterpret \"x = t~result\"\nsay 'main got' x\nexit\n\
+         halt: say 'halt signalled' sigl; exit 5\n\
+         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
+         \x20 interpret 'call SysSleep 1'\n  return 'slept'\n",
+        "main waits\n",
+        &[Step::Pause(SETTLE), Step::Signal("INT")],
+        Launch::Library,
+        &Ended {
+            code: Some(5),
+            stdout: "main waits\nhalt signalled 5\n".to_string(),
+            stderr: expand(
+                "    12 *-* call SysSleep 1\n\
+                 \x20   12 *-* interpret 'call SysSleep 1'\n\
+                 Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// The same wait for a result as the last of [`PINNED_WAITS`], not pinned,
+/// under a `CALL ON HALT` trap: the started activity takes its own HALT, and
+/// the error it ends in is raised in main by `result` before the trap's call
+/// runs, so the program ends with exit code 252.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_ends_an_unpinned_result_wait_under_call_on_halt() {
+    let block = "    12 *-* call SysSleep 1\n\
+                 \x20   12 *-* interpret 'call SysSleep 1'\n";
+    halts_after(
+        "unpinnedcall",
+        "call on halt\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
+         say 'main waits'\nx = t~result\nsay 'main got' x\nexit\n\
+         halt: say 'halt trap ran'; return\n\
+         ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
+         \x20 interpret 'call SysSleep 1'\n  return 'slept'\n",
+        "main waits\n",
+        &[Step::Pause(SETTLE), Step::Signal("INT")],
+        Launch::Library,
+        &Ended {
+            code: Some(252),
+            stdout: "main waits\n".to_string(),
+            stderr: expand(&format!(
+                "{block}Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n\
+                 {block}Error 4 running PROGRAM line 5:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n"
+            ))
+            .to_string(),
+        },
+    );
+}
+
 /// A signal ignored before the interpreter starts stays ignored: under
 /// `nohup` SIGHUP does not end the sleep, on the oracle either (rc 0, 30 of
 /// 30 runs).
