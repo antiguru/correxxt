@@ -2014,7 +2014,10 @@ impl Interp {
     /// well whether the line of the watch it started was written during it.
     /// A wait re-tested after its reactor or pool thread ended and another
     /// took its place is one wait: its watch counts from the wait's start,
-    /// and once its line was written it is not watched again.
+    /// and once its line was written it is not watched again. Its line
+    /// consumed its watch, so a part not watched holds the slot empty, as the
+    /// written watch left it: the watch the wait's first part replaced counts
+    /// again only once the wait is over.
     fn pinned_wait_reported(
         &mut self,
         reason: ParkReason,
@@ -2040,7 +2043,7 @@ impl Interp {
             let replaced = if watched {
                 self.watch_stall_since(reason, false, began)
             } else {
-                None
+                Some(self.activities.stall.take())
             };
             self.activities
                 .pinned_waits

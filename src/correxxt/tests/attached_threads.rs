@@ -1471,6 +1471,52 @@ const RETESTED_WAITS: [(&str, &str, &str); 4] = [
 /// seconds after the wait began, whenever it re-tested. The oracle prints the same stdout.
 fn assert_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
     let (program, what, expected) = RETESTED_WAITS[index];
+    assert_reported_once(
+        (program, expected, steal, give),
+        &format!(
+            "correxxt: a callback has waited {{}} s for {what} while the main program, which it \
+             stopped, makes no progress\n"
+        ),
+    );
+}
+
+/// The waits of [`RETESTED_WAITS`] made with no callback: as in `setaside.rex`, a started
+/// activity waits in a comparator above the main program, which waits in a comparator of its own
+/// for a message the activity sent and is set aside, so the wait is a pinned one, not a
+/// callback's. Each is `(program, what the stall line names, stdout)`: the untimed
+/// `SysWaitEventSem` whose post is reset at once, and the session queue `lineIn` whose line is
+/// read back at once.
+const ASIDE_RETESTED_WAITS: [(&str, &str, &str); 2] = [
+    (
+        "asideretestsem.rex",
+        "a semaphore",
+        "main got 3\nmain sorted\nrun posted\n",
+    ),
+    (
+        "asideretestqueue.rex",
+        "a queue's line",
+        "main got 3\nmain sorted\nrun read\n",
+    ),
+];
+
+/// [`assert_retested_wait_reported_once`] for [`ASIDE_RETESTED_WAITS`]' program `index`, whose
+/// stall line is a pinned wait's that names the main program as the activity it keeps from
+/// running.
+fn assert_aside_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
+    let (program, what, expected) = ASIDE_RETESTED_WAITS[index];
+    assert_reported_once(
+        (program, expected, steal, give),
+        &format!(
+            "correxxt: a pinned wait has waited {{}} s for {what} while the main program, which it \
+             keeps from running, makes no progress\n"
+        ),
+    );
+}
+
+/// Runs `program` with the re-test `steal` seconds and the end `give` seconds after its wait
+/// begins, and asserts that it prints `expected` and ends with 0, and that stderr is `line` once,
+/// with five or six seconds in place of its `{}`. The oracle prints the same stdout.
+fn assert_reported_once((program, expected, steal, give): (&str, &str, u64, u64), line: &str) {
     let asked = if gate_mode() {
         Oracle::Stdout
     } else {
@@ -1489,13 +1535,12 @@ fn assert_retested_wait_reported_once(index: usize, steal: u64, give: u64) {
         (expected, 0),
         "{program}: {stderr}"
     );
+    let (before, after) = line
+        .split_once("{}")
+        .expect("the line has a place for the seconds");
     let waited = stderr
-        .strip_prefix("correxxt: a callback has waited ")
-        .and_then(|rest| {
-            rest.strip_suffix(&format!(
-                " s for {what} while the main program, which it stopped, makes no progress\n"
-            ))
-        })
+        .strip_prefix(before)
+        .and_then(|rest| rest.strip_suffix(after))
         .and_then(|seconds| seconds.parse::<u64>().ok());
     assert!(
         waited.is_some_and(|seconds| (5..7).contains(&seconds)),
@@ -1571,6 +1616,41 @@ fn a_queue_wait_moved_to_the_service_before_its_stall_line_is_reported_from_its_
 #[test]
 fn a_queue_wait_moved_to_the_service_after_its_stall_line_is_reported_once() {
     assert_retested_wait_reported_once(3, 6, 13);
+}
+
+/// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] where the
+/// wait is no callback's but a pinned one above the main program, which is set aside: the line
+/// still comes five seconds after the wait began, before the post seven seconds in.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_aside_retested_wait_reported_once(0, 3, 7);
+}
+
+/// [`a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] with the
+/// re-test six seconds in, after the line, and the post thirteen seconds in: the wait is reported
+/// once.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_semaphore_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_aside_retested_wait_reported_once(0, 6, 13);
+}
+
+/// [`a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] for a
+/// read of the session queue, whose line queued three seconds in is read back before the wait
+/// runs.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_retested_before_its_stall_line_is_reported_from_its_start() {
+    assert_aside_retested_wait_reported_once(1, 3, 7);
+}
+
+/// [`a_pinned_semaphore_wait_retested_after_its_stall_line_is_reported_once`] for the read of the
+/// session queue.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_retested_after_its_stall_line_is_reported_once() {
+    assert_aside_retested_wait_reported_once(1, 6, 13);
 }
 
 /// The main program waits in a comparator for a message a started activity sends. The activity
