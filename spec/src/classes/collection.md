@@ -1859,8 +1859,9 @@ because an index and its item are the same there. The answer of that `isA` is
 read as [a truth value](r:expr.logical.truth): an answer that is not a string
 counts as the string it converts to, and one that is then neither 0 nor 1,
 `.nil` included, raises `SYNTAX 34.901` ([Deviation
-239](r:class.collection.deviation.239)). The answer of `\=` is read as a truth
-value too: what is neither 0 nor 1 raises `SYNTAX 34.6`.
+239](r:class.collection.deviation.239)). So is the answer of the `hasItem` that
+`subset` sends what the argument supplies, with the same error. The answer of
+`\=` is read as a truth value too: what is neither 0 nor 1 raises `SYNTAX 34.6`.
 
 ```rexx
 a = .box~new('a b')
@@ -2502,18 +2503,20 @@ put answered answered
 ```
 
 r[class.collection.deviation.239]
-The answer of the `hasIndex` that `union` sends its copy of the receiver, and
-of the `isA` with the class `Set` that `subset` sends its argument, is read as
-a truth value, as [the logical rule](r:class.collection.operand.logical) and
-[the subset rule](r:class.collection.subset) say, so an object that converts to
-`1` counts as 1 and `.nil` raises `SYNTAX 34.901`, whether the argument of
-`union` is read as a map or as a list. ooRexx raises `SYNTAX 93.948` for both
-answers in both methods.
+The answer of the `hasIndex` that `union` sends its copy of the receiver, of
+the `isA` with the class `Set` that `subset` sends its argument, and of the
+`hasItem` that `subset` sends what the argument supplies, is read as a truth
+value, as [the logical rule](r:class.collection.operand.logical) and [the subset
+rule](r:class.collection.subset) say, so an object that converts to `1` counts
+as 1 and `.nil` raises `SYNTAX 34.901`, whether the argument of `union` is read
+as a map or as a list. ooRexx raises `SYNTAX 93.948` for both answers at each
+of these places.
 
 ```rexx
 do v over .array~of(.yes~new, .nil)
   .local~answer = v
-  say 'union' try('union') 'union-map' try('map') 'subset' try('subset')
+  say 'union' try('union') 'union-map' try('map') 'subset' try('subset'),
+    'hasItem' try('hasItem')
 end
 exit
 try: procedure
@@ -2525,6 +2528,7 @@ try: procedure
   if op == 'map' then return t~union(.table~new~~put(7, 'b'))~items
   t = .table~new
   t['a'] = 1
+  if op == 'hasItem' then return t~subset(.hh~new)
   return t~subset(.ss~new)
 bad: return condition('o')~code
 ::class tt subclass table
@@ -2538,12 +2542,18 @@ bad: return condition('o')~code
   use arg class
   if class == .Set then return .local~answer
   forward class (super)
+::class hh subclass array
+::method allItems
+  return .asked~new
+::class asked
+::method hasItem
+  return .local~answer
 ::class yes
 ::method makestring
   return 1
 ```
 
 ```output
-union 1 union-map 1 subset 1
-union 34.901 union-map 34.901 subset 34.901
+union 1 union-map 1 subset 1 hasItem 1
+union 34.901 union-map 34.901 subset 34.901 hasItem 34.901
 ```

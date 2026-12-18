@@ -2132,6 +2132,9 @@ the end. A missing first argument raises `SYNTAX 93.901` when there is no other
 argument, and `SYNTAX 93.903` when the option follows it; that check comes
 before the option is read. More than two arguments raise `SYNTAX 93.902`. An
 empty array writes nothing and does not open the stream.
+Whether the answer of `request`, or what the option's `makeString` answers, is
+an array or a string is a property of its class, and no message is sent to it
+for that.
 
 ```rexx
 f = 'spec-stream-arrayout-zq.tmp'
@@ -2198,6 +2201,38 @@ s~arrayout(.array~of("p", .nil, "q")) => 88.909
 s~arrayout(.array~of("a", .object~new), "C") => 88.909
 one~two~three~45six~eight~x~y~zset~q1~q2~p~a
 3 ERROR 0
+```
+
+```rexx
+.local~log = ''
+s = .stream~new('spec_never_written.txt')
+say try(s, .giver~new) try(s, .array~of('a'), .giver~new)
+say 'sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg s, items, option
+  signal on syntax name bad
+  if arg(3, 'E') then s~arrayOut(items, option)
+  else s~arrayOut(items)
+  return 'written'
+bad: return 'refused'
+::class giver
+::method makeArray
+  return .claims~new
+::method makeString
+  return .claims~new
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+```
+
+```output
+refused refused
+sent 0 times
 ```
 
 r[class.stream.arrayout.sends]

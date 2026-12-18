@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206]
+deviations: [109, 118, 126, 137, 183, 206, 239]
 ---
 
 # File
@@ -1080,6 +1080,9 @@ answers false raises `SYNTAX 88.914`, as does a string or `.nil`, and no
 argument raises `SYNTAX 93.901`, a second one `93.902`. What happens when a
 directory is at the argument's path is the subject of [the next
 rule](r:class.file.renameto.directory).
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)).
 
 ```rexx
 d = 'spec-file-ren.tmp'
@@ -1281,6 +1284,9 @@ argument is sent `isA` with `.DateTime`; one that answers false raises
 `SYNTAX 88.914`, and so does a string, a number, `.nil` or a `TimeSpan`. Sent
 as a message, `lastModified=` takes exactly one argument: none raises
 `SYNTAX 93.901` and a second one `93.902`.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)).
 
 ```rexx
 f = .file~new('spec-file-time.tmp')
@@ -1501,6 +1507,9 @@ the paths with their letters from `a` to `z` written as capitals. No argument
 raises `SYNTAX 93.901`, and a second one `93.902`. The comparison operators of a
 `File` answer from `compareTo` as [those of
 `Orderable`](r:class.orderable.compare) say.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)).
 
 ```rexx
 a = .file~new('/t/a'); b = .file~new('/t/b')
@@ -1737,7 +1746,9 @@ the directories, each read as [a string argument](r:class.index.string), so a
 `.nil` item raises `SYNTAX 88.909`. A path object outside the `Array` class and
 its subclasses can supply a string through `request('STRING')` when the
 array request gives no array. A path that supplies neither valid form raises
-`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). An omitted
+`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). Whether an
+answer of `request` is an array is a property of its class, and no message is
+sent to it for that. An omitted
 `path` stands for the directories of the environment
 variable `PATH`. The directories are tried in order, and the answer is the first
 one that holds a file of that name, as `new` of `File` with `name` as `path` and
@@ -2168,6 +2179,11 @@ answer that is not an array raises `SYNTAX 98.913`. An `Array`, a `List` and a
 `Queue` are ordered collections. With `Replace` an empty collection empties the
 file, and with `Append` it leaves it as it was. No argument raises `SYNTAX
 93.901`, one with only the name `93.901` too, and a fourth argument `93.902`.
+The answer of the collection's `isA` is read as [a truth
+value](r:expr.logical.truth): one that is then neither 0 nor 1 raises `SYNTAX
+34.901` ([Deviation 239](r:class.file.deviation.239)). Whether the answer of
+`request` is an array is a property of its class, and no message is sent to it
+for that.
 
 ```rexx
 f = 'spec-file-writelines.tmp'
@@ -2253,6 +2269,34 @@ an Object
 .file~writeLines(f, .array~of("a"), "A", 1) => 93.902
 .file~writeLines(f, .spy~new) => 88.914
 isA OrderedCollection
+```
+
+```rexx
+.local~log = ''
+say try('searchPath') try('writeLines')
+say 'isA sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg m
+  signal on syntax name bad
+  if m == 'searchPath' then return .file~searchPath('x', .giver~new)
+  .file~writeLines('spec_never_written.txt', .giver~new)
+  return 'written'
+bad: return condition('o')~code
+::class giver
+::method isA
+  return 1
+::method makeArray
+  return .claims~new
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+98.913 98.913
+isA sent 0 times
 ```
 
 ## Deviations
@@ -2591,4 +2635,54 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+```
+
+r[class.file.deviation.239]
+The answer of the `isA` that `renameTo`, `lastModified=`, `lastAccessed=` and
+`compareTo` send their argument, and that `writeLines` sends the collection, is
+read as a truth value, as [the renameTo rule](r:class.file.renameto), [the
+lastModified= rule](r:class.file.lastmodified-set), [the compareTo
+rule](r:class.file.compareto) and [the writeLines rule](r:class.file.writelines)
+say, so an object that converts to `1` is accepted and `.nil` and a plain object
+raise `SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+f = .file~new('/spec-nonexistent-239/a')
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  line = ''
+  do m over 'RENAMETO LASTMODIFIED= LASTACCESSED= COMPARETO WRITELINES'~makeArray(' ')
+    line = line try(f, m)
+  end
+  say line~strip
+end
+exit
+try: procedure
+  use arg f, m
+  signal on syntax name bad
+  if m == 'WRITELINES' then do
+    .file~writeLines('spec_never_written.txt', .fake~new)
+    return 'written'
+  end
+  return f~send(m, .fake~new)
+bad: return condition('o')~code
+::class fake
+::method isA
+  return .local~answer
+::method absolutePath
+  return '/spec-nonexistent-239/a'
+::method fullDate
+  return 0
+::method makeArray
+  return 'no array'
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+0 0 0 0 98.913
+34.901 34.901 34.901 34.901 34.901
+34.901 34.901 34.901 34.901 34.901
 ```

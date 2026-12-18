@@ -47,7 +47,7 @@ done:
   use strict arg collection
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array (collection)
-  if \items~isA(.array) then raise syntax 98.913 array (collection)
+  if \items~isA:.Object(.array) then raise syntax 98.913 array (collection)
   do item over items
     self~lineOut(item)
   end
@@ -226,7 +226,7 @@ done:
   use arg value, n
   if value~isInstanceOf(.string) then return value~makeString:.string
   text = value~request('STRING')
-  if \text~isInstanceOf(.string) then raise syntax 88.909 array (n)
+  if \text~isInstanceOf:.Object(.string) then raise syntax 88.909 array (n)
   return text
 
 /* r[class.stream.say] and r[class.stream.say.sends] */
@@ -275,7 +275,7 @@ done:
   if letter \== 'L' & letter \== 'C' then raise syntax 93.0
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array (collection)
-  if \items~isA(.array) then raise syntax 98.913 array (collection)
+  if \items~isA:.Object(.array) then raise syntax 98.913 array (collection)
   total = items~items
   written = 0
   signal on notready name stopped

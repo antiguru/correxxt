@@ -44,7 +44,7 @@
       given~request('STRING')
       text = .nil
       if var('RESULT') then text = result
-      if \text~isInstanceOf(.string) then do
+      if \text~isInstanceOf:.Object(.string) then do
         given~string
         if var('RESULT') then text = result
       end

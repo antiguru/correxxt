@@ -195,7 +195,7 @@
 ::method renameTo
   expose qualifiedPath
   use strict arg destination
-  if \destination~isA(.File) then raise syntax 88.914 array('destination', 'File')
+  if \ ('' || destination~isA(.File)) then raise syntax 88.914 array('destination', 'File')
   return self~renameToImpl(qualifiedPath, destination~absolutePath)
 
 -- r[class.file.permissions]: neither answers anything.
@@ -224,7 +224,7 @@
 ::attribute lastModified set
   expose qualifiedPath
   use strict arg date
-  if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
+  if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
   return self~setLastModifiedImpl(qualifiedPath, date~fullDate)
 
 -- r[class.file.lastaccessed], r[class.file.lastaccessed-set]
@@ -238,7 +238,7 @@
 ::attribute lastAccessed set
   expose qualifiedPath
   use strict arg date
-  if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
+  if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
   return self~setLastAccessedImpl(qualifiedPath, date~fullDate)
 
 -- r[class.file.list]
@@ -262,7 +262,7 @@
 -- no File raises before anything else is sent.
 ::method compareTo
   use strict arg other
-  if \other~isA(.File) then do
+  if \ ('' || other~isA(.File)) then do
     if askedForEquality(self) then return 1
     raise syntax 88.914 array('other', 'File')
   end
@@ -332,7 +332,7 @@
       items = .nil
       if var('RESULT') then items = result
       if .nil \== items then do
-        if \items~isA(.Array) then items = .nil
+        if \items~isA:.Object(.Array) then items = .nil
       end
       if .nil == items then do
         if path~isInstanceOf(.Array) then raise syntax 98.913 array(path)
@@ -452,7 +452,7 @@
 -- mode and the name are checked in that order.
 ::method writeLines class
   use strict arg name, collection, mode = 'A'
-  if \collection~isA(.OrderedCollection) then
+  if \ ('' || collection~isA(.OrderedCollection)) then
     raise syntax 88.914 array('collection', 'OrderedCollection')
   if arg(3, 'E') then letter = self~correxxt_write_mode(mode)
   else letter = 'A'
@@ -464,7 +464,7 @@
   end
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array(collection)
-  if \items~isA(.Array) then raise syntax 98.913 array(collection)
+  if \items~isA:.Object(.Array) then raise syntax 98.913 array(collection)
   content = .MutableBuffer~new
   do i = 1 to items~size
     if \items~hasIndex(i) then iterate

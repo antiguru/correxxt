@@ -202,7 +202,11 @@ finished:
   entries = self~supplier
   do while entries~available
     item = entries~item
-    if \item~isInstanceOf(.string) then item = item~request('STRING')
+    if \item~isInstanceOf:.Object(.string) then do
+      text = item~request('STRING')
+      if \text~isInstanceOf:.Object(.string) then text = item~string
+      item = text
+    end
     target~lineout(entries~index || '=' || item)
     entries~next
   end
@@ -274,15 +278,16 @@ finished:
   end
   if kind == 'classType' then do
     class = args[3]
-    if value~isA(class) == 1 then return
-    raise syntax 88.914 array (name, class~id)
+    -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+    if \ ('' || value~isA(class)) then raise syntax 88.914 array (name, class~id)
+    return
   end
   if kind == 'requestClassType' then do
     class = args[3]
     id = class~id
     answer = value~request(id)
-    if answer~isA(class) == 1 then return answer
-    raise syntax 93.978 array (name, id, value)
+    if \ ('' || answer~isA(class)) then raise syntax 93.978 array (name, id, value)
+    return answer
   end
   /* The number checks. */
   if kind == 'numberRange' | kind == 'wholeNumberRange' then digitsAt = 5

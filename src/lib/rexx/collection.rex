@@ -284,7 +284,8 @@ asarray: procedure
   do i = 1 to last
     item = receiver~at(i)
     checked = require(answer, 'HASITEM', checked)
-    if \ answer~hasItem(item) then return .false
+    -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+    if \ ('' || answer~hasItem(item)) then return .false
     if map & \ setlike then do
       mine = self[item]
       theirs = other[item]

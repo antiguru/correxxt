@@ -64,7 +64,8 @@ missing:
 
 ::method correxxt_union private
   use arg member, copy
-  if \copy~hasIndex(member) then copy~put(member)
+  -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+  if \ ('' || copy~hasIndex(member)) then copy~put(member)
 
 /* r[class.set.intersection] */
 ::method intersection

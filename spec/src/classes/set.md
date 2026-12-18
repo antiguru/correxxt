@@ -2,7 +2,7 @@
 element: "Set"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Set Class; Builtin Classes > Collection Classes > Set Class > new (Class Method); Builtin Classes > Collection Classes > Set Class > of (Class Method); Builtin Classes > Collection Classes > Set Class > []; Builtin Classes > Collection Classes > Set Class > []=; Builtin Classes > Collection Classes > Set Class > allIndexes; Builtin Classes > Collection Classes > Set Class > allItems; Builtin Classes > Collection Classes > Set Class > at; Builtin Classes > Collection Classes > Set Class > empty; Builtin Classes > Collection Classes > Set Class > hasIndex; Builtin Classes > Collection Classes > Set Class > hasItem; Builtin Classes > Collection Classes > Set Class > index; Builtin Classes > Collection Classes > Set Class > intersection; Builtin Classes > Collection Classes > Set Class > isEmpty; Builtin Classes > Collection Classes > Set Class > items; Builtin Classes > Collection Classes > Set Class > makeArray; Builtin Classes > Collection Classes > Set Class > put; Builtin Classes > Collection Classes > Set Class > putAll; Builtin Classes > Collection Classes > Set Class > remove; Builtin Classes > Collection Classes > Set Class > removeItem; Builtin Classes > Collection Classes > Set Class > subset; Builtin Classes > Collection Classes > Set Class > supplier; Builtin Classes > Collection Classes > Set Class > union; Builtin Classes > Collection Classes > Set Class > xor"
-deviations: [33, 84, 109, 125]
+deviations: [33, 84, 109, 125, 239]
 ---
 
 # Set
@@ -1001,8 +1001,12 @@ r[class.set.union]
 each member of the argument has been added to it: for each member, in the
 order of [the list rule](r:class.set.operand.list), `hasIndex` is sent to the
 copy with the member and, when that answers false, `put` with the member as
-the only argument. The receiver and the argument are not changed, and the copy
-is an instance of the class of the receiver.
+the only argument. The answer of `hasIndex` is read as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to, and one that is then neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.901` ([Deviation 239](r:class.set.deviation.239)). The
+receiver and the argument are not changed, and the copy is an instance of the
+class of the receiver.
 
 ```rexx
 a = .set~of('a', 'b')
@@ -1473,4 +1477,35 @@ say .set~of('q', 'r')~subset(.pk~new(.list~of('q', 'r')))
 ```output
 3 1 1 1 0
 1
+```
+
+r[class.set.deviation.239]
+The answer of the `hasIndex` that `union` sends its copy of the receiver is read
+as a truth value, as [the union rule](r:class.set.union) says, so an object that
+converts to `1` counts as 1 and `.nil` raises `SYNTAX 34.901`. ooRexx raises
+`SYNTAX 93.948` for both.
+
+```rexx
+do v over .array~of(.yes~new, .nil)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .ss~of('a')~union(.array~of('b'))~items
+  return
+bad: say condition('o')~code
+  return
+::class ss subclass set
+::method hasIndex
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+1
+34.901
 ```

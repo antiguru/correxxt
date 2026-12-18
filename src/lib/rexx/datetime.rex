@@ -954,7 +954,8 @@ weeks: procedure
   if \var('STAMP') then parse value 0 0 with stamp zone
   span = 0
   if arg(1, 'E') then do
-    if \arg(1)~isA(.TimeSpan) then raise syntax 93.948 array(1, 'TimeSpan')
+    if arg(1)~isA(.TimeSpan) then nop
+    else raise syntax 93.948 array(1, 'TimeSpan')
     span = arg(1)~totalMicroseconds
   end
   answer = self~class~new(stamp + span, self~offset)
@@ -973,8 +974,8 @@ weeks: procedure
     answer~setTimestamp(stamp - span, zone)
     return answer
   end
-  if \other~isA(.DateTime) then
-    raise syntax 88.914 array('subtractor', 'DateTime or TimeSpan')
+  if other~isA(.DateTime) then nop
+  else raise syntax 88.914 array('subtractor', 'DateTime or TimeSpan')
   return .TimeSpan~new(stamp - zone - other~utcDate)
 
 -- r[class.datetime.compare], r[class.datetime.sends.compare],
@@ -984,7 +985,7 @@ weeks: procedure
   use strict arg other
   numeric digits 18
   if \var('STAMP') then parse value 0 0 with stamp zone
-  if \other~isA(.DateTime) then do
+  if \ ('' || other~isA(.DateTime)) then do
     if askedForEquality(self) then return 1
     raise syntax 88.914 array(1, 'DateTime')
   end
