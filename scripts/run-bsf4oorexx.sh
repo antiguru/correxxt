@@ -201,8 +201,8 @@ for group in "${!retried[@]}"; do
 done
 
 mkdir -p "$work"
-rm -rf "${work:?}/classes" "${work:?}/lib" "${work:?}/logs" "${work:?}/api"
-mkdir -p "$work/classes" "$work/lib" "$work/logs" "$work/api"
+rm -rf "${work:?}/classes" "${work:?}/lib" "${work:?}/logs"
+mkdir -p "$work/classes" "$work/lib" "$work/logs"
 work=$(cd "$work" && pwd)
 lib=$work/lib
 
@@ -237,7 +237,29 @@ export CLASSPATH=.:$work/classes:$sources:$sources/jars/Xalan/xalan.jar:$units/b
 export REXX_PATH=$dev/bin:$ootest:$ootest/framework
 export PATH=$dev/bin:$PATH
 export LD_LIBRARY_PATH=$lib
-export REXX_API_DIR=$work/api
+
+# The API service directory every group uses, and the daemon serving it stopped and the directory
+# removed when the script ends, however it ends. correxxt refuses a service directory that is not
+# private to this user (mode 700) and one whose socket path does not fit, and a group then runs
+# without a service, so it is a fresh one under the temporary directory: `mktemp -d` makes it
+# private, and a path there is short where the work directory's may not be.
+service=$(mktemp -d "${TMPDIR:-/tmp}/rxa-bsf.XXXXXX")
+stop_services() {
+    REXX_API_DIR="$service" "$release/rxapi" --stop >/dev/null 2>&1 || true
+    local pid
+    for pid in $(pgrep -x rxapi); do
+        if tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" | grep -qx "REXX_API_DIR=$service"; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done
+    rm -rf "$service"
+}
+trap stop_services EXIT
+# correxxt's socket name, `rxapi.VERSION.sock`, and the path's terminating NUL must fit in 108 bytes.
+if [ $((${#service} + 16)) -gt 107 ]; then
+    die "the API service directory $service leaves no room for a socket path; set TMPDIR to a shorter directory"
+fi
+export REXX_API_DIR=$service
 
 results=$work/results.tsv
 printf 'group\trc\tran\tassertions\tfailures\terrors\tsecs\tverdict\n' > "$results"

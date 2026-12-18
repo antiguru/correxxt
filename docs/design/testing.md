@@ -199,8 +199,9 @@ listed group that passes, crashes, times out or runs no tests. Tests that assert
 how long a sleep took are listed in `ci/bsf-retried-tests.txt` (#1224): a loaded host stretches the
 measured window past the test's margin under the oracle and correxxt alike. A group listed there
 runs once more when its run ends normally and fails only the tests listed for it, and its second
-run decides its verdict. The script also runs locally, with the environment overrides listed in its
-header.
+run decides its verdict. Every group uses one API service, in a fresh private directory under the
+temporary directory, which the script stops and removes when it ends. The script also runs locally,
+with the environment overrides listed in its header.
 
 ## The ooSQLite examples
 

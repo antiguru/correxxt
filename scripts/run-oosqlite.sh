@@ -182,7 +182,7 @@ stop_services() {
     REXX_API_DIR="$service" "$release/rxapi" --stop >/dev/null 2>&1 || true
     local pid
     for pid in $(pgrep -x rxapi); do
-        if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null |
+        if tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" |
             grep -qx -e "XDG_RUNTIME_DIR=$service" -e "REXX_API_DIR=$service"; then
             kill "$pid" 2>/dev/null || true
         fi
