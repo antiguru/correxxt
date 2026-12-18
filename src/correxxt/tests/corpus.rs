@@ -20,8 +20,8 @@ use std::process::{Command, Stdio};
 
 use correxxt::Outcome;
 use support::oracle::{
-    Oracle, StderrComparison, StdoutComparison, descriptor_diffs_modes, did_not_finish,
-    wrapped_exit_code,
+    CppOutcome, Oracle, StderrComparison, StdoutComparison, Termination, descriptor_diffs_modes,
+    did_not_finish, wrapped_exit_code,
 };
 use support::sidecar::{
     self, Half, Sidecar, empty_run_directory, prepare_run_directory, resolved_environment,
@@ -850,10 +850,7 @@ fn a_sidecar_changes_what_an_interpreter_answers(shard: usize) {
             // stderr -- an interactive-debug transcript, say -- reads as inert
             // against stdout alone, which this control was measured doing.
             let oracle_without = run_oracle(&partial);
-            if oracle_with.stdout != oracle_without.stdout
-                || oracle_with.stderr != oracle_without.stderr
-                || oracle_with.termination != oracle_without.termination
-            {
+            if !oracle_blind_to(&rel_path, &half, &oracle_with, &oracle_without) {
                 continue;
             }
             asked.push((rel_path.clone(), abs.clone(), dirs.len(), half, partial));
@@ -947,6 +944,51 @@ fn a_sidecar_changes_what_one_of_the_interpreters_answers_6() {
 #[test]
 fn a_sidecar_changes_what_one_of_the_interpreters_answers_7() {
     a_sidecar_changes_what_an_interpreter_answers(7);
+}
+
+/// Whether the oracle answers `rel_path` alike with its whole sidecar
+/// (`with`) and without its `half` (`without`), on all three descriptors.
+/// Fails first where either run did not finish, with what it printed: a run
+/// stopped at its deadline is no answer, and against a finished one it would
+/// read as the half changing the oracle's, which leaves this interpreter
+/// unasked.
+fn oracle_blind_to(
+    rel_path: &str,
+    half: &impl std::fmt::Debug,
+    with: &CppOutcome,
+    without: &CppOutcome,
+) -> bool {
+    for (which, run) in [("with", with), ("without", without)] {
+        assert!(
+            !did_not_finish(run),
+            "{rel_path}: the oracle's run {which} its {half:?} did not finish: {:?}\n\
+             --- stdout\n{}\n--- stderr\n{}",
+            run.termination,
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+    with.stdout == without.stdout
+        && with.stderr == without.stderr
+        && with.termination == without.termination
+}
+
+/// An oracle run the deadline stopped fails the sidecar control, with its
+/// output, whether or not the other run answered: it is no answer to compare.
+#[test]
+#[should_panic(expected = "printed before the deadline")]
+fn the_sidecar_control_fails_an_oracle_run_that_did_not_finish() {
+    let finished = CppOutcome {
+        stdout: b"an answer\n".to_vec(),
+        stderr: Vec::new(),
+        termination: Termination::Exited(0),
+    };
+    let stopped = CppOutcome {
+        stdout: b"printed before the deadline\n".to_vec(),
+        stderr: Vec::new(),
+        termination: Termination::TimedOut,
+    };
+    oracle_blind_to("lang/x.rex", &"stdin", &finished, &stopped);
 }
 
 /// The stem of every `<name>.env` or `<name>.d/` beside a corpus program.

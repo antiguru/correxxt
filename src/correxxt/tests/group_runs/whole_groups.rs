@@ -365,7 +365,8 @@ fn difference(theirs: &Run, ours: &Run) -> String {
 
 /// One row's result: the table's cells, the tests each of our runs
 /// started, whether each mode agrees with the oracle, whether each ended
-/// in an inverted wait, and the output of each that did not finish.
+/// in an inverted wait, the output of each that did not finish, and the
+/// output of the first of the oracle's runs that did not finish.
 struct Row {
     part: Part,
     cells: String,
@@ -374,6 +375,7 @@ struct Row {
     agrees: [bool; 2],
     inverted: [bool; 2],
     unfinished: [Option<String>; 2],
+    oracle_unfinished: Option<String>,
 }
 
 fn dump(file: &str, part: Part, side: &str, run: &Run) {
@@ -468,8 +470,14 @@ fn left_out_of(file: &str, part: Part, derived: &BTreeSet<String>) -> BTreeSet<S
 fn verdict(file: &str, row: &Row, at: usize) -> Result<(), String> {
     let mode = ["normal", "every"][at];
     // Before the list: a run stopped at its deadline fails, with its
-    // output, whatever `DIFFERING` says of the row.
-    if let Some(message) = &row.unfinished[at] {
+    // output, whatever `DIFFERING` says of the row. An oracle run stopped
+    // so is no outcome of the oracle's, and against it a listed row's key
+    // reads as the listed difference.
+    if let Some(message) = row
+        .oracle_unfinished
+        .as_ref()
+        .or(row.unfinished[at].as_ref())
+    {
         return Err(message.clone());
     }
     let listed = DIFFERING.iter().find(|(group, part, listed_mode, ..)| {
@@ -550,6 +558,10 @@ fn one_row(
         let more: Vec<usize> = (ORACLE_RUNS..ORACLE_RUNS_UNSETTLED).collect();
         theirs.extend(at_once(&more, oracle_run));
     }
+    let oracle_unfinished = theirs
+        .iter()
+        .enumerate()
+        .find_map(|(k, (run, _))| unfinished(run, &format!("the oracle's run o{k:02}")));
     let seen = distribution(&theirs);
     dump(file, part, "oracle", seen[0].0);
     dump(file, part, "normal", &ours[0]);
@@ -603,6 +615,7 @@ fn one_row(
         agrees,
         inverted: waits_inverted,
         unfinished: hung,
+        oracle_unfinished,
     };
     (row, normal)
 }
@@ -816,10 +829,48 @@ fn a_hang_on_a_row_listed_as_differing_fails_with_its_output() {
                 unfinished(&hang, "this crate's normal run"),
                 unfinished(&hang, "this crate's every run"),
             ],
+            oracle_unfinished: None,
         };
         let why = verdict(file, &row, at).expect_err("a hang is no listed difference");
         assert!(
             why.contains("did not end on its own") && why.contains("TEST_WHERE_IT_STOPPED"),
+            "{file} {part} {mode}: {why}"
+        );
+    }
+}
+
+/// Every row `DIFFERING` lists fails in both modes where one of the oracle's
+/// runs was stopped at its deadline, with that run's output, though each of
+/// our runs ended on its own with the key listed.
+#[test]
+fn an_oracle_hang_on_a_row_listed_as_differing_fails_with_its_output() {
+    let hang = Run {
+        stdout: b"started TEST_WHERE_THE_ORACLE_STOPPED\n".to_vec(),
+        stderr: Vec::new(),
+        status: None,
+    };
+    for (file, part, mode, key, _) in DIFFERING {
+        let at = ["normal", "every"]
+            .iter()
+            .position(|listed| listed == mode)
+            .expect("a listed mode is normal or every");
+        let row = Row {
+            part: [Part::Whole, Part::Derived, Part::Rest]
+                .into_iter()
+                .find(|known| known.label() == *part)
+                .expect("a listed part is a part"),
+            cells: String::new(),
+            started: String::new(),
+            keys: [key.to_string(), key.to_string()],
+            agrees: [false; 2],
+            inverted: [false; 2],
+            unfinished: [None, None],
+            oracle_unfinished: unfinished(&hang, "the oracle's run o00"),
+        };
+        let why = verdict(file, &row, at).expect_err("an oracle hang is no listed difference");
+        assert!(
+            why.contains("the oracle's run o00 did not end on its own")
+                && why.contains("TEST_WHERE_THE_ORACLE_STOPPED"),
             "{file} {part} {mode}: {why}"
         );
     }

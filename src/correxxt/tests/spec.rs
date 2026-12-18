@@ -1368,7 +1368,8 @@ fn loader_path_with_fixture(oracle: &Oracle) -> std::ffi::OsString {
 /// whose exit code is not `rc`. An example under a rule `….deviation.N`
 /// whose page lists `N` in its `deviations` is the place the oracle is known
 /// to answer differently, and is exempt. An example marked `upstream=#N` is
-/// expected to be answered differently, and is reported when it is not. `only`
+/// expected to be answered differently, and is reported when it is not. An
+/// example the oracle does not finish is reported, marked or not. `only`
 /// selects the pages, as [`examples_selected`] says.
 fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>) -> Vec<Problem> {
     let (pages, mut problems) = correxxt_spec::load(spec_root);
@@ -1418,11 +1419,22 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                     }
                     message
                 }
-                other => format!(
-                    "\n  the oracle did not finish: {other:?}\n  oracle output: {:?}\n  oracle stderr: {:?}",
-                    String::from_utf8_lossy(&outcome.stdout),
-                    String::from_utf8_lossy(&outcome.stderr)
-                ),
+                // Before the marker is read: an oracle run that did not
+                // finish is no answer, and an `upstream=#N` example would
+                // take it for the difference it expects.
+                other => {
+                    problems.push(problem(
+                        &page.path,
+                        example.line,
+                        format!(
+                            "example under `{}`: the oracle did not finish: {other:?}\n  oracle output: {:?}\n  oracle stderr: {:?}",
+                            example.rule,
+                            String::from_utf8_lossy(&outcome.stdout),
+                            String::from_utf8_lossy(&outcome.stderr)
+                        ),
+                    ));
+                    continue;
+                }
             };
             if let Some(issue) = example.upstream {
                 if message.is_empty() {
@@ -1524,6 +1536,35 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
         problems[0].message.contains("bif.t.deviation.1"),
         "{}",
         problems[0].message
+    );
+}
+
+/// An example the oracle does not finish is reported, with what the oracle
+/// printed, even where an `upstream=#N` marker expects it to answer
+/// otherwise.
+#[test]
+fn an_example_the_oracle_does_not_finish_is_reported_though_marked_upstream() {
+    if !oracle_gate_on() {
+        eprintln!("note: REXX_SPEC_ORACLE is not set; the oracle self-test was skipped");
+        return;
+    }
+    let oracle = support::oracle::locate();
+    let scratch = Scratch::new("oracle-unfinished");
+    let root = tree_with_page(
+        &scratch,
+        &page_with_example(
+            "say 'printed before the hang'\ndo forever\nend",
+            " upstream=#7\nprinted before the hang",
+        ),
+    );
+    let problems = oracle_disagreements(&root, &oracle, None);
+    assert_eq!(problems.len(), 1, "{}", render(&problems));
+    let m = &problems[0].message;
+    assert!(
+        m.contains("bif.t.one")
+            && m.contains("did not finish")
+            && m.contains("printed before the hang"),
+        "{m}"
     );
 }
 
