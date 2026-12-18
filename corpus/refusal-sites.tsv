@@ -154,6 +154,7 @@ Raised	forward_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	
 Loud	frame_without_executable	send	src/correxxt/src/lib.rs	agrees	no	no route: every frame is built with its executable but a package hook's and one from a failure site that names none, and no probe reached either	corpus/lang/stackframe_library_routine_executable.rex and stackframe_merged_library_executable.rex: each library routine frame answers its Routine object, identical on both
 Raised	from	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	guard_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Loud	guard_test_unopened	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	halt	body+send	src/correxxt/src/error.rs	agrees	yes	4.1	t~rc('HALT', 'stop') untrapped, over ::method rc external "LIBRARY orxmethod TestRaiseCondition": rc 252, the native level a routine's and the major line naming the package with no line (corpus/lang/library_condition_reported_on_return.rex)
 Loud	hash_collection_without_store	send	src/correxxt/src/lib.rs	not-run	no	oracle-crashes.txt entry 50: never run	-
 Loud	immovable_reply	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
