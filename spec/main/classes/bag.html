@@ -1095,9 +1095,12 @@ b~putAll(.nil) =&gt; 93.948
 <h2 id="combining-bags"><a class="header" href="#combining-bags">Combining bags</a></h2>
 <div class="rule" id="r-class.bag.operand"><a href="#r-class.bag.operand">[class.bag.operand]</a></div>
 <p><code>putAll</code>, <code>union</code>, <code>difference</code>, <code>intersection</code>, <code>xor</code> and <code>subset</code> read their
-argument by sending it <code>isA</code> with the class <code>Collection</code>: an answer of 1 means
-the argument is sent <code>allItems</code>, an answer of 0 means it is sent <code>makeArray</code>,
-and any other answer, <code>.nil</code> among them, raises <code>SYNTAX 34.1</code>. An argument
+argument by sending it <code>isA</code> with the class <code>Collection</code>, whose answer is read
+as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>, with the code of <a href="../instructions/if.html#r-instr.if.value">an
+IF</a>: 1 means the argument is sent
+<code>allItems</code>, 0 means it is sent <code>makeArray</code>, an answer that is not a string
+counts as the string it converts to, and any other value, <code>.nil</code> among them,
+raises <code>SYNTAX 34.1</code>. An argument
 that does not understand the message it is sent, <code>.nil</code> among them, raises
 <code>SYNTAX 93.948</code>. The operations check the number of arguments first: none
 raises <code>SYNTAX 93.901</code> and a second raises <code>SYNTAX 93.902</code>. What the argument
@@ -1155,6 +1158,39 @@ intersection: isA+allItems isA+makeArray 34.1 93.948
 xor: isA+allItems isA+makeArray 34.1 93.948
 subset: isA+allItems isA+makeArray 34.1 93.948
 </code></pre>
+<pre><code class="language-rexx">do v over .array~of(.one~new, .zero~new, .two~new, ' 1')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .bag~of('x')~union(.asker~new)~items
+  return
+bad: say condition('o')~code
+  return
+::class one
+::method makestring
+  return '1'
+::class zero
+::method makestring
+  return '0'
+::class two
+::method makestring
+  return '2'
+::class asker
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('a', 'b')
+::method makearray
+  return .array~of('a')
+</code></pre>
+<pre><code class="language-output">3
+2
+34.1
+34.1
+</code></pre>
 <div class="rule" id="r-class.bag.operand.list"><a href="#r-class.bag.operand.list">[class.bag.operand.list]</a></div>
 <p>The answer of <code>allItems</code> or <code>makeArray</code> is read by sending it <code>items</code>, with no
 argument, and then <code>[]</code> with each position from 1 up to the number that <code>items</code>
@@ -1167,8 +1203,11 @@ positions as it has items, not as its size. An answer that is a <code>List</code
 instance of a subclass of <code>List</code>, is the one kind read otherwise: its members
 are all its items, in the order of the list, not the entries at the positions 1
 up to its number of items (<a href="#r-class.bag.deviation.125">Deviation 125</a>). The
-answer of <code>items</code> is read as a number: one that is not a number raises <code>SYNTAX 41.1</code>, and a negative one reads no position. An error that <code>[]</code> raises is the
-error of the operation, after the members before it have been handled.</p>
+answer of <code>items</code> is read as a number: a string that is not a number raises
+<code>SYNTAX 41.1</code>, a negative one reads no position, and an answer that is not an
+instance of <code>String</code>, <code>.nil</code> and an <code>Array</code> among them, raises <code>SYNTAX 93.948</code>
+before any position is read. An error that <code>[]</code> raises is the error of the
+operation, after the members before it have been handled.</p>
 <pre><code class="language-rexx">a = .array~new(5)
 a[2] = 'two'
 b = .bag~new
@@ -1181,6 +1220,9 @@ b = .bag~new
 b~putAll(.pk~new(.logarr~of('p', 'q')))
 say b~allItems~sort~makeString('L', ',')
 call try 'b~putAll(.pk~new(.walk~new("x", "e")))'
+call try 'b~union(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 'b~difference(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 'b~subset(.pk~new(.walk~new(.nil, "e")))'
 b = .bag~new
 call try 'b~putAll(.pk~new(.walk~new(2, "boom")))'
 say b~items b~hasItem('boom1')
@@ -1230,6 +1272,9 @@ items
 [] 2
 p,q
 b~putAll(.pk~new(.walk~new("x", "e"))) =&gt; 41.1
+b~union(.pk~new(.walk~new(.array~of(1), "e"))) =&gt; 93.948
+b~difference(.pk~new(.walk~new(.array~of(1), "e"))) =&gt; 93.948
+b~subset(.pk~new(.walk~new(.nil, "e"))) =&gt; 93.948
 b~putAll(.pk~new(.walk~new(2, "boom"))) =&gt; 93.900
 1 1
 b~putAll(.pk~new(.object~new)) =&gt; 93.948

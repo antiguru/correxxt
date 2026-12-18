@@ -3095,218 +3095,232 @@
 <a href=#3095 id=3095 data-nosnippet>3095</a>            <span class="self">self</span>.supplier_send(supplier, <span class="string">b"NEXT"</span>)<span class="question-mark">?</span>;
 <a href=#3096 id=3096 data-nosnippet>3096</a>        }
 <a href=#3097 id=3097 data-nosnippet>3097</a>        with.first = <span class="bool-val">false</span>;
-<a href=#3098 id=3098 data-nosnippet>3098</a>        <span class="kw">let </span>available = <span class="self">self</span>.supplier_send(supplier, <span class="string">b"AVAILABLE"</span>)<span class="question-mark">?</span>;
-<a href=#3099 id=3099 data-nosnippet>3099</a>        <span class="self">self</span>.roots.activity_mut().push_temp(available);
-<a href=#3100 id=3100 data-nosnippet>3100</a>        <span class="kw">if </span>!<span class="self">self</span>.truth(available, raised_available_not_logical)<span class="question-mark">? </span>{
-<a href=#3101 id=3101 data-nosnippet>3101</a>            <span class="self">self</span>.roots.activity_mut().pop_frame(pass);
-<a href=#3102 id=3102 data-nosnippet>3102</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
-<a href=#3103 id=3103 data-nosnippet>3103</a>        }
-<a href=#3104 id=3104 data-nosnippet>3104</a>        <span class="kw">for </span>(name, message) <span class="kw">in </span>[(with.index, <span class="kw-2">&amp;</span><span class="string">b"INDEX"</span>[..]), (with.item, <span class="kw-2">&amp;</span><span class="string">b"ITEM"</span>[..])] {
-<a href=#3105 id=3105 data-nosnippet>3105</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = name {
-<a href=#3106 id=3106 data-nosnippet>3106</a>                <span class="kw">let </span>value = <span class="self">self</span>.supplier_send(supplier, message)<span class="question-mark">?</span>;
-<a href=#3107 id=3107 data-nosnippet>3107</a>                <span class="self">self</span>.roots.activity_mut().push_temp(value);
-<a href=#3108 id=3108 data-nosnippet>3108</a>                <span class="self">self</span>.bind_control(
-<a href=#3109 id=3109 data-nosnippet>3109</a>                    code,
-<a href=#3110 id=3110 data-nosnippet>3110</a>                    name,
-<a href=#3111 id=3111 data-nosnippet>3111</a>                    loop_indent,
-<a href=#3112 id=3112 data-nosnippet>3112</a>                    value,
-<a href=#3113 id=3113 data-nosnippet>3113</a>                    control_slot(code, name),
-<a href=#3114 id=3114 data-nosnippet>3114</a>                    shape_of(code.symbols.name(name).as_bytes()),
-<a href=#3115 id=3115 data-nosnippet>3115</a>                )<span class="question-mark">?</span>;
-<a href=#3116 id=3116 data-nosnippet>3116</a>            }
-<a href=#3117 id=3117 data-nosnippet>3117</a>        }
-<a href=#3118 id=3118 data-nosnippet>3118</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(pass);
-<a href=#3119 id=3119 data-nosnippet>3119</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(remaining) = with.remaining.as_mut() {
-<a href=#3120 id=3120 data-nosnippet>3120</a>            <span class="kw">if </span><span class="kw-2">*</span>remaining == <span class="number">0 </span>{
-<a href=#3121 id=3121 data-nosnippet>3121</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
-<a href=#3122 id=3122 data-nosnippet>3122</a>            }
-<a href=#3123 id=3123 data-nosnippet>3123</a>            <span class="kw-2">*</span>remaining -= <span class="number">1</span>;
-<a href=#3124 id=3124 data-nosnippet>3124</a>        }
-<a href=#3125 id=3125 data-nosnippet>3125</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
-<a href=#3126 id=3126 data-nosnippet>3126</a>    }
-<a href=#3127 id=3127 data-nosnippet>3127</a>
-<a href=#3128 id=3128 data-nosnippet>3128</a>    <span class="doccomment">/// `message` sent to a `DO WITH`'s supplier, `.nil` for no result.
-<a href=#3129 id=3129 data-nosnippet>3129</a>    </span><span class="kw">fn </span>supplier_send(<span class="kw-2">&amp;mut </span><span class="self">self</span>, supplier: ObjRef, message: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#3130 id=3130 data-nosnippet>3130</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#3131 id=3131 data-nosnippet>3131</a>        <span class="kw">let </span>answered = <span class="macro">pinned!</span>(
-<a href=#3132 id=3132 data-nosnippet>3132</a>            <span class="self">self</span>,
-<a href=#3133 id=3133 data-nosnippet>3133</a>            <span class="kw">crate</span>::pinning::PinKind::LoopHeader,
-<a href=#3134 id=3134 data-nosnippet>3134</a>            <span class="self">self</span>.send_message(supplier, message, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)
-<a href=#3135 id=3135 data-nosnippet>3135</a>        )<span class="question-mark">?</span>;
-<a href=#3136 id=3136 data-nosnippet>3136</a>        <span class="prelude-val">Ok</span>(answered.unwrap_or(ObjRef::NIL))
-<a href=#3137 id=3137 data-nosnippet>3137</a>    }
-<a href=#3138 id=3138 data-nosnippet>3138</a>
-<a href=#3139 id=3139 data-nosnippet>3139</a>    <span class="doccomment">/// Writes `value` into `control`'s own variable, through whichever of
-<a href=#3140 id=3140 data-nosnippet>3140</a>    /// the three shapes (`shape_of`) its own spelling is.
-<a href=#3141 id=3141 data-nosnippet>3141</a>    </span><span class="kw">fn </span>bind_control(
-<a href=#3142 id=3142 data-nosnippet>3142</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#3143 id=3143 data-nosnippet>3143</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#3144 id=3144 data-nosnippet>3144</a>        control: SymbolId,
-<a href=#3145 id=3145 data-nosnippet>3145</a>        indent: usize,
-<a href=#3146 id=3146 data-nosnippet>3146</a>        value: ObjRef,
-<a href=#3147 id=3147 data-nosnippet>3147</a>        at: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#3148 id=3148 data-nosnippet>3148</a>        shape: NameShape,
-<a href=#3149 id=3149 data-nosnippet>3149</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#3150 id=3150 data-nosnippet>3150</a>        <span class="macro">debug_assert_eq!</span>(
-<a href=#3151 id=3151 data-nosnippet>3151</a>            shape,
-<a href=#3152 id=3152 data-nosnippet>3152</a>            shape_of(code.symbols.name(control).as_bytes()),
-<a href=#3153 id=3153 data-nosnippet>3153</a>            <span class="string">"a control variable's write was told a shape its name does not give"
-<a href=#3154 id=3154 data-nosnippet>3154</a>        </span>);
-<a href=#3155 id=3155 data-nosnippet>3155</a>        <span class="kw">match </span>shape {
-<a href=#3156 id=3156 data-nosnippet>3156</a>            NameShape::Simple =&gt; {
-<a href=#3157 id=3157 data-nosnippet>3157</a>                <span class="comment">// The tripwire `crate::ir::Op::Load` and `Op::Store` each carry,
-<a href=#3158 id=3158 data-nosnippet>3158</a>                // on the one write that keeps its slot across passes rather
-<a href=#3159 id=3159 data-nosnippet>3159</a>                // than reading it out of an op: a kept index that is not the
-<a href=#3160 id=3160 data-nosnippet>3160</a>                // one this body's plan gives the name would write into another
-<a href=#3161 id=3161 data-nosnippet>3161</a>                // variable's slot rather than fail.
-<a href=#3162 id=3162 data-nosnippet>3162</a>                </span><span class="macro">debug_assert!</span>(
-<a href=#3163 id=3163 data-nosnippet>3163</a>                    at.is_none() || control_slot(code, control) == at,
-<a href=#3164 id=3164 data-nosnippet>3164</a>                    <span class="string">"a loop's kept control slot is not the one this body's plan gives its name"
-<a href=#3165 id=3165 data-nosnippet>3165</a>                </span>);
-<a href=#3166 id=3166 data-nosnippet>3166</a>                <span class="kw">let </span>slot = <span class="kw">match </span>at {
-<a href=#3167 id=3167 data-nosnippet>3167</a>                    <span class="prelude-val">Some</span>(slot) =&gt; slot,
-<a href=#3168 id=3168 data-nosnippet>3168</a>                    <span class="comment">// The name is looked up here rather than above the
-<a href=#3169 id=3169 data-nosnippet>3169</a>                    // `match`, so that a loop whose slot was resolved when it
-<a href=#3170 id=3170 data-nosnippet>3170</a>                    // was entered -- every counted loop -- never asks for its
-<a href=#3171 id=3171 data-nosnippet>3171</a>                    // own name again on a pass.
-<a href=#3172 id=3172 data-nosnippet>3172</a>                    </span><span class="prelude-val">None </span>=&gt; <span class="self">self</span>.slot_of(code.symbols.name(control).as_bytes()),
-<a href=#3173 id=3173 data-nosnippet>3173</a>                };
-<a href=#3174 id=3174 data-nosnippet>3174</a>                <span class="kw">let </span>frame = <span class="self">self</span>.activation().frame;
-<a href=#3175 id=3175 data-nosnippet>3175</a>                <span class="self">self</span>.set_variable(frame, slot, value);
-<a href=#3176 id=3176 data-nosnippet>3176</a>                <span class="comment">// `trace_assignment` carries its own `intermediates` gate, so
-<a href=#3177 id=3177 data-nosnippet>3177</a>                // the check below is not a second decision about whether to
-<a href=#3178 id=3178 data-nosnippet>3178</a>                // *print*: it decides whether to *build* the two `Vec`s, and
-<a href=#3179 id=3179 data-nosnippet>3179</a>                // it exists because this function runs once per loop pass.
-<a href=#3180 id=3180 data-nosnippet>3180</a>                </span><span class="kw">if </span><span class="self">self</span>.tracing_intermediates() {
-<a href=#3181 id=3181 data-nosnippet>3181</a>                    <span class="kw">let </span>name = code.symbols.name(control).as_bytes().to_vec();
-<a href=#3182 id=3182 data-nosnippet>3182</a>                    <span class="kw">let </span>rendered = <span class="self">self</span>.traced_string_value_text(value)<span class="question-mark">?</span>;
-<a href=#3183 id=3183 data-nosnippet>3183</a>                    <span class="self">self</span>.trace_assignment(indent, <span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>rendered, value);
-<a href=#3184 id=3184 data-nosnippet>3184</a>                }
-<a href=#3185 id=3185 data-nosnippet>3185</a>                <span class="prelude-val">Ok</span>(())
-<a href=#3186 id=3186 data-nosnippet>3186</a>            }
-<a href=#3187 id=3187 data-nosnippet>3187</a>            NameShape::Stem =&gt; {
-<a href=#3188 id=3188 data-nosnippet>3188</a>                <span class="comment">// `None`, and a literal one rather than the loop's kept
-<a href=#3189 id=3189 data-nosnippet>3189</a>                // slot: `assign_name_target`'s `Stem` arm finds this stem's
-<a href=#3190 id=3190 data-nosnippet>3190</a>                // slot on its own entry, and a value here in place of the
-<a href=#3191 id=3191 data-nosnippet>3191</a>                // constant costs every controlled loop 2 instructions a pass
-<a href=#3192 id=3192 data-nosnippet>3192</a>                // (`control_slot`'s doc has the measurement).
-<a href=#3193 id=3193 data-nosnippet>3193</a>                </span><span class="self">self</span>.assign_name_target(code, NameShape::Stem, control, value, indent, <span class="prelude-val">None</span>)
-<a href=#3194 id=3194 data-nosnippet>3194</a>            }
-<a href=#3195 id=3195 data-nosnippet>3195</a>            NameShape::Compound =&gt; {
-<a href=#3196 id=3196 data-nosnippet>3196</a>                <span class="comment">// `None` because a compound writes one tail through a key
-<a href=#3197 id=3197 data-nosnippet>3197</a>                // resolved on this pass, so the symbol's own slot is not what
-<a href=#3198 id=3198 data-nosnippet>3198</a>                // is written and there is none to carry.
-<a href=#3199 id=3199 data-nosnippet>3199</a>                </span><span class="self">self</span>.assign_name_target(code, NameShape::Compound, control, value, indent, <span class="prelude-val">None</span>)
+<a href=#3098 id=3098 data-nosnippet>3098</a>        <span class="comment">// An `available` that answers nothing is no truth value: 91.999, as
+<a href=#3099 id=3099 data-nosnippet>3099</a>        // an IF's (`r[expr.logical.truth]`).
+<a href=#3100 id=3100 data-nosnippet>3100</a>        </span><span class="kw">let </span>available = <span class="self">self</span>.supplier_answer(supplier, <span class="string">b"AVAILABLE"</span>)<span class="question-mark">?</span>;
+<a href=#3101 id=3101 data-nosnippet>3101</a>        <span class="self">self</span>.roots.activity_mut().push_temp(available);
+<a href=#3102 id=3102 data-nosnippet>3102</a>        <span class="kw">if </span>!<span class="self">self</span>.truth(available, raised_available_not_logical)<span class="question-mark">? </span>{
+<a href=#3103 id=3103 data-nosnippet>3103</a>            <span class="self">self</span>.roots.activity_mut().pop_frame(pass);
+<a href=#3104 id=3104 data-nosnippet>3104</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#3105 id=3105 data-nosnippet>3105</a>        }
+<a href=#3106 id=3106 data-nosnippet>3106</a>        <span class="kw">for </span>(name, message) <span class="kw">in </span>[(with.index, <span class="kw-2">&amp;</span><span class="string">b"INDEX"</span>[..]), (with.item, <span class="kw-2">&amp;</span><span class="string">b"ITEM"</span>[..])] {
+<a href=#3107 id=3107 data-nosnippet>3107</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = name {
+<a href=#3108 id=3108 data-nosnippet>3108</a>                <span class="comment">// An `index` or `item` that answers nothing raises 91.999,
+<a href=#3109 id=3109 data-nosnippet>3109</a>                // as the same send used as a term would (`r[instr.do.with]`).
+<a href=#3110 id=3110 data-nosnippet>3110</a>                </span><span class="kw">let </span>value = <span class="self">self</span>.supplier_answer(supplier, message)<span class="question-mark">?</span>;
+<a href=#3111 id=3111 data-nosnippet>3111</a>                <span class="self">self</span>.roots.activity_mut().push_temp(value);
+<a href=#3112 id=3112 data-nosnippet>3112</a>                <span class="self">self</span>.bind_control(
+<a href=#3113 id=3113 data-nosnippet>3113</a>                    code,
+<a href=#3114 id=3114 data-nosnippet>3114</a>                    name,
+<a href=#3115 id=3115 data-nosnippet>3115</a>                    loop_indent,
+<a href=#3116 id=3116 data-nosnippet>3116</a>                    value,
+<a href=#3117 id=3117 data-nosnippet>3117</a>                    control_slot(code, name),
+<a href=#3118 id=3118 data-nosnippet>3118</a>                    shape_of(code.symbols.name(name).as_bytes()),
+<a href=#3119 id=3119 data-nosnippet>3119</a>                )<span class="question-mark">?</span>;
+<a href=#3120 id=3120 data-nosnippet>3120</a>            }
+<a href=#3121 id=3121 data-nosnippet>3121</a>        }
+<a href=#3122 id=3122 data-nosnippet>3122</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(pass);
+<a href=#3123 id=3123 data-nosnippet>3123</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(remaining) = with.remaining.as_mut() {
+<a href=#3124 id=3124 data-nosnippet>3124</a>            <span class="kw">if </span><span class="kw-2">*</span>remaining == <span class="number">0 </span>{
+<a href=#3125 id=3125 data-nosnippet>3125</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#3126 id=3126 data-nosnippet>3126</a>            }
+<a href=#3127 id=3127 data-nosnippet>3127</a>            <span class="kw-2">*</span>remaining -= <span class="number">1</span>;
+<a href=#3128 id=3128 data-nosnippet>3128</a>        }
+<a href=#3129 id=3129 data-nosnippet>3129</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
+<a href=#3130 id=3130 data-nosnippet>3130</a>    }
+<a href=#3131 id=3131 data-nosnippet>3131</a>
+<a href=#3132 id=3132 data-nosnippet>3132</a>    <span class="doccomment">/// `message` sent to a `DO WITH`'s supplier, and its answer if it gave one.
+<a href=#3133 id=3133 data-nosnippet>3133</a>    </span><span class="kw">fn </span>supplier_send(
+<a href=#3134 id=3134 data-nosnippet>3134</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#3135 id=3135 data-nosnippet>3135</a>        supplier: ObjRef,
+<a href=#3136 id=3136 data-nosnippet>3136</a>        message: <span class="kw-2">&amp;</span>[u8],
+<a href=#3137 id=3137 data-nosnippet>3137</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#3138 id=3138 data-nosnippet>3138</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#3139 id=3139 data-nosnippet>3139</a>        <span class="macro">pinned!</span>(
+<a href=#3140 id=3140 data-nosnippet>3140</a>            <span class="self">self</span>,
+<a href=#3141 id=3141 data-nosnippet>3141</a>            <span class="kw">crate</span>::pinning::PinKind::LoopHeader,
+<a href=#3142 id=3142 data-nosnippet>3142</a>            <span class="self">self</span>.send_message(supplier, message, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)
+<a href=#3143 id=3143 data-nosnippet>3143</a>        )
+<a href=#3144 id=3144 data-nosnippet>3144</a>    }
+<a href=#3145 id=3145 data-nosnippet>3145</a>
+<a href=#3146 id=3146 data-nosnippet>3146</a>    <span class="doccomment">/// `message` sent to a `DO WITH`'s supplier for a value: one that answers
+<a href=#3147 id=3147 data-nosnippet>3147</a>    /// nothing raises 91.999 naming it.
+<a href=#3148 id=3148 data-nosnippet>3148</a>    </span><span class="kw">fn </span>supplier_answer(<span class="kw-2">&amp;mut </span><span class="self">self</span>, supplier: ObjRef, message: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#3149 id=3149 data-nosnippet>3149</a>        <span class="self">self</span>.supplier_send(supplier, message)<span class="question-mark">?
+<a href=#3150 id=3150 data-nosnippet>3150</a>            </span>.ok_or_else(|| Failure::from(Raised::no_result(message)))
+<a href=#3151 id=3151 data-nosnippet>3151</a>    }
+<a href=#3152 id=3152 data-nosnippet>3152</a>
+<a href=#3153 id=3153 data-nosnippet>3153</a>    <span class="doccomment">/// Writes `value` into `control`'s own variable, through whichever of
+<a href=#3154 id=3154 data-nosnippet>3154</a>    /// the three shapes (`shape_of`) its own spelling is.
+<a href=#3155 id=3155 data-nosnippet>3155</a>    </span><span class="kw">fn </span>bind_control(
+<a href=#3156 id=3156 data-nosnippet>3156</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#3157 id=3157 data-nosnippet>3157</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#3158 id=3158 data-nosnippet>3158</a>        control: SymbolId,
+<a href=#3159 id=3159 data-nosnippet>3159</a>        indent: usize,
+<a href=#3160 id=3160 data-nosnippet>3160</a>        value: ObjRef,
+<a href=#3161 id=3161 data-nosnippet>3161</a>        at: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#3162 id=3162 data-nosnippet>3162</a>        shape: NameShape,
+<a href=#3163 id=3163 data-nosnippet>3163</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#3164 id=3164 data-nosnippet>3164</a>        <span class="macro">debug_assert_eq!</span>(
+<a href=#3165 id=3165 data-nosnippet>3165</a>            shape,
+<a href=#3166 id=3166 data-nosnippet>3166</a>            shape_of(code.symbols.name(control).as_bytes()),
+<a href=#3167 id=3167 data-nosnippet>3167</a>            <span class="string">"a control variable's write was told a shape its name does not give"
+<a href=#3168 id=3168 data-nosnippet>3168</a>        </span>);
+<a href=#3169 id=3169 data-nosnippet>3169</a>        <span class="kw">match </span>shape {
+<a href=#3170 id=3170 data-nosnippet>3170</a>            NameShape::Simple =&gt; {
+<a href=#3171 id=3171 data-nosnippet>3171</a>                <span class="comment">// The tripwire `crate::ir::Op::Load` and `Op::Store` each carry,
+<a href=#3172 id=3172 data-nosnippet>3172</a>                // on the one write that keeps its slot across passes rather
+<a href=#3173 id=3173 data-nosnippet>3173</a>                // than reading it out of an op: a kept index that is not the
+<a href=#3174 id=3174 data-nosnippet>3174</a>                // one this body's plan gives the name would write into another
+<a href=#3175 id=3175 data-nosnippet>3175</a>                // variable's slot rather than fail.
+<a href=#3176 id=3176 data-nosnippet>3176</a>                </span><span class="macro">debug_assert!</span>(
+<a href=#3177 id=3177 data-nosnippet>3177</a>                    at.is_none() || control_slot(code, control) == at,
+<a href=#3178 id=3178 data-nosnippet>3178</a>                    <span class="string">"a loop's kept control slot is not the one this body's plan gives its name"
+<a href=#3179 id=3179 data-nosnippet>3179</a>                </span>);
+<a href=#3180 id=3180 data-nosnippet>3180</a>                <span class="kw">let </span>slot = <span class="kw">match </span>at {
+<a href=#3181 id=3181 data-nosnippet>3181</a>                    <span class="prelude-val">Some</span>(slot) =&gt; slot,
+<a href=#3182 id=3182 data-nosnippet>3182</a>                    <span class="comment">// The name is looked up here rather than above the
+<a href=#3183 id=3183 data-nosnippet>3183</a>                    // `match`, so that a loop whose slot was resolved when it
+<a href=#3184 id=3184 data-nosnippet>3184</a>                    // was entered -- every counted loop -- never asks for its
+<a href=#3185 id=3185 data-nosnippet>3185</a>                    // own name again on a pass.
+<a href=#3186 id=3186 data-nosnippet>3186</a>                    </span><span class="prelude-val">None </span>=&gt; <span class="self">self</span>.slot_of(code.symbols.name(control).as_bytes()),
+<a href=#3187 id=3187 data-nosnippet>3187</a>                };
+<a href=#3188 id=3188 data-nosnippet>3188</a>                <span class="kw">let </span>frame = <span class="self">self</span>.activation().frame;
+<a href=#3189 id=3189 data-nosnippet>3189</a>                <span class="self">self</span>.set_variable(frame, slot, value);
+<a href=#3190 id=3190 data-nosnippet>3190</a>                <span class="comment">// `trace_assignment` carries its own `intermediates` gate, so
+<a href=#3191 id=3191 data-nosnippet>3191</a>                // the check below is not a second decision about whether to
+<a href=#3192 id=3192 data-nosnippet>3192</a>                // *print*: it decides whether to *build* the two `Vec`s, and
+<a href=#3193 id=3193 data-nosnippet>3193</a>                // it exists because this function runs once per loop pass.
+<a href=#3194 id=3194 data-nosnippet>3194</a>                </span><span class="kw">if </span><span class="self">self</span>.tracing_intermediates() {
+<a href=#3195 id=3195 data-nosnippet>3195</a>                    <span class="kw">let </span>name = code.symbols.name(control).as_bytes().to_vec();
+<a href=#3196 id=3196 data-nosnippet>3196</a>                    <span class="kw">let </span>rendered = <span class="self">self</span>.traced_string_value_text(value)<span class="question-mark">?</span>;
+<a href=#3197 id=3197 data-nosnippet>3197</a>                    <span class="self">self</span>.trace_assignment(indent, <span class="kw-2">&amp;</span>name, <span class="kw-2">&amp;</span>rendered, value);
+<a href=#3198 id=3198 data-nosnippet>3198</a>                }
+<a href=#3199 id=3199 data-nosnippet>3199</a>                <span class="prelude-val">Ok</span>(())
 <a href=#3200 id=3200 data-nosnippet>3200</a>            }
-<a href=#3201 id=3201 data-nosnippet>3201</a>        }
-<a href=#3202 id=3202 data-nosnippet>3202</a>    }
-<a href=#3203 id=3203 data-nosnippet>3203</a>
-<a href=#3204 id=3204 data-nosnippet>3204</a>    <span class="doccomment">/// LOSTDIGITS for a repetitor or `FOR` count with more digits than
-<a href=#3205 id=3205 data-nosnippet>3205</a>    /// DIGITS, which is checked as a whole number at that precision and so is
-<a href=#3206 id=3206 data-nosnippet>3206</a>    /// rounded as though added to 0; the description is the count's number,
-<a href=#3207 id=3207 data-nosnippet>3207</a>    /// unrounded, rendered at DIGITS, whether it was written as a literal or a
-<a href=#3208 id=3208 data-nosnippet>3208</a>    /// string.
-<a href=#3209 id=3209 data-nosnippet>3209</a>    </span><span class="attr">#[inline(always)]
-<a href=#3210 id=3210 data-nosnippet>3210</a>    </span><span class="kw">fn </span>count_lostdigits(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#3211 id=3211 data-nosnippet>3211</a>        <span class="kw">if </span>!<span class="self">self</span>.lostdigits_armed {
-<a href=#3212 id=3212 data-nosnippet>3212</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
-<a href=#3213 id=3213 data-nosnippet>3213</a>        }
-<a href=#3214 id=3214 data-nosnippet>3214</a>        <span class="self">self</span>.count_lostdigits_raise(value)
-<a href=#3215 id=3215 data-nosnippet>3215</a>    }
-<a href=#3216 id=3216 data-nosnippet>3216</a>
-<a href=#3217 id=3217 data-nosnippet>3217</a>    <span class="attr">#[cold]
-<a href=#3218 id=3218 data-nosnippet>3218</a>    #[inline(never)]
-<a href=#3219 id=3219 data-nosnippet>3219</a>    </span><span class="kw">fn </span>count_lostdigits_raise(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#3220 id=3220 data-nosnippet>3220</a>        <span class="kw">let </span><span class="prelude-val">Ok</span>(number) = <span class="self">self</span>.to_number(value) <span class="kw">else </span>{
-<a href=#3221 id=3221 data-nosnippet>3221</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
-<a href=#3222 id=3222 data-nosnippet>3222</a>        };
-<a href=#3223 id=3223 data-nosnippet>3223</a>        <span class="kw">let </span>digits = <span class="self">self</span>.activation().settings.digits();
-<a href=#3224 id=3224 data-nosnippet>3224</a>        <span class="kw">let </span>form = <span class="self">self</span>.activation().settings.form();
-<a href=#3225 id=3225 data-nosnippet>3225</a>        <span class="self">self</span>.lostdigits_check_with(<span class="kw-2">&amp;</span>number, |<span class="kw">_</span>| {
-<a href=#3226 id=3226 data-nosnippet>3226</a>            number.render_unrounded(digits, form).into_bytes()
-<a href=#3227 id=3227 data-nosnippet>3227</a>        })
-<a href=#3228 id=3228 data-nosnippet>3228</a>    }
-<a href=#3229 id=3229 data-nosnippet>3229</a>
-<a href=#3230 id=3230 data-nosnippet>3230</a>    <span class="doccomment">/// Validates `value` as "zero or a positive whole number" -- the rule a
-<a href=#3231 id=3231 data-nosnippet>3231</a>    /// bare `DO`'s own repeat count and a `FOR` expression share (26.2/26.3
-<a href=#3232 id=3232 data-nosnippet>3232</a>    /// respectively; the caller supplies which raiser applies, since that
-<a href=#3233 id=3233 data-nosnippet>3233</a>    /// is the only way the two differ), and answers it as a `u64`, or
-<a href=#3234 id=3234 data-nosnippet>3234</a>    /// `None` if it fails either check.
-<a href=#3235 id=3235 data-nosnippet>3235</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>whole_nonneg(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#3236 id=3236 data-nosnippet>3236</a>        <span class="kw">let </span>digits = usize::try_from(<span class="self">self</span>.activation().settings.digits()).ok()<span class="question-mark">?</span>;
-<a href=#3237 id=3237 data-nosnippet>3237</a>        <span class="comment">// **A tagged integer already is the answer**, when it is small enough
-<a href=#3238 id=3238 data-nosnippet>3238</a>        // that `whole_value` would round nothing -- which is what `whole_i64`
-<a href=#3239 id=3239 data-nosnippet>3239</a>        // decides, and `builtin::whole_number` takes the same shortcut against
-<a href=#3240 id=3240 data-nosnippet>3240</a>        // its own fixed width. Going the long way builds a `Number` out of the
-<a href=#3241 id=3241 data-nosnippet>3241</a>        // tag, digit by digit, and takes the `i64` straight back out of it. A
-<a href=#3242 id=3242 data-nosnippet>3242</a>        // `None` here means only that the rounding rule has to run, so the
-<a href=#3243 id=3243 data-nosnippet>3243</a>        // general path below still does.
-<a href=#3244 id=3244 data-nosnippet>3244</a>        </span><span class="kw">if let </span>Decoded::SmallInt(small) = value.decode()
-<a href=#3245 id=3245 data-nosnippet>3245</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(whole) = correxxt_num::whole_i64(small, digits)
-<a href=#3246 id=3246 data-nosnippet>3246</a>        {
-<a href=#3247 id=3247 data-nosnippet>3247</a>            <span class="kw">return </span>u64::try_from(whole).ok();
-<a href=#3248 id=3248 data-nosnippet>3248</a>        }
-<a href=#3249 id=3249 data-nosnippet>3249</a>        <span class="kw">let </span>number = <span class="self">self</span>.to_number(value).ok()<span class="question-mark">?</span>;
-<a href=#3250 id=3250 data-nosnippet>3250</a>        <span class="kw">let </span>whole = number.whole_value(digits)<span class="question-mark">?</span>;
-<a href=#3251 id=3251 data-nosnippet>3251</a>        u64::try_from(whole).ok()
-<a href=#3252 id=3252 data-nosnippet>3252</a>    }
-<a href=#3253 id=3253 data-nosnippet>3253</a>
-<a href=#3254 id=3254 data-nosnippet>3254</a>    <span class="doccomment">/// [`Interp::whole_nonneg`] for a value that is not a string or a number,
-<a href=#3255 id=3255 data-nosnippet>3255</a>    /// read through its string value first (`Interp::requested_number`).
-<a href=#3256 id=3256 data-nosnippet>3256</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>whole_nonneg_requested(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;u64&gt;, Failure&gt; {
-<a href=#3257 id=3257 data-nosnippet>3257</a>        <span class="kw">let </span><span class="prelude-val">Ok</span>(digits) = usize::try_from(<span class="self">self</span>.activation().settings.digits()) <span class="kw">else </span>{
-<a href=#3258 id=3258 data-nosnippet>3258</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#3259 id=3259 data-nosnippet>3259</a>        };
-<a href=#3260 id=3260 data-nosnippet>3260</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(number) = <span class="self">self</span>.requested_number(value)<span class="question-mark">? </span><span class="kw">else </span>{
-<a href=#3261 id=3261 data-nosnippet>3261</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#3262 id=3262 data-nosnippet>3262</a>        };
-<a href=#3263 id=3263 data-nosnippet>3263</a>        <span class="prelude-val">Ok</span>(number
-<a href=#3264 id=3264 data-nosnippet>3264</a>            .whole_value(digits)
-<a href=#3265 id=3265 data-nosnippet>3265</a>            .and_then(|whole| u64::try_from(whole).ok()))
+<a href=#3201 id=3201 data-nosnippet>3201</a>            NameShape::Stem =&gt; {
+<a href=#3202 id=3202 data-nosnippet>3202</a>                <span class="comment">// `None`, and a literal one rather than the loop's kept
+<a href=#3203 id=3203 data-nosnippet>3203</a>                // slot: `assign_name_target`'s `Stem` arm finds this stem's
+<a href=#3204 id=3204 data-nosnippet>3204</a>                // slot on its own entry, and a value here in place of the
+<a href=#3205 id=3205 data-nosnippet>3205</a>                // constant costs every controlled loop 2 instructions a pass
+<a href=#3206 id=3206 data-nosnippet>3206</a>                // (`control_slot`'s doc has the measurement).
+<a href=#3207 id=3207 data-nosnippet>3207</a>                </span><span class="self">self</span>.assign_name_target(code, NameShape::Stem, control, value, indent, <span class="prelude-val">None</span>)
+<a href=#3208 id=3208 data-nosnippet>3208</a>            }
+<a href=#3209 id=3209 data-nosnippet>3209</a>            NameShape::Compound =&gt; {
+<a href=#3210 id=3210 data-nosnippet>3210</a>                <span class="comment">// `None` because a compound writes one tail through a key
+<a href=#3211 id=3211 data-nosnippet>3211</a>                // resolved on this pass, so the symbol's own slot is not what
+<a href=#3212 id=3212 data-nosnippet>3212</a>                // is written and there is none to carry.
+<a href=#3213 id=3213 data-nosnippet>3213</a>                </span><span class="self">self</span>.assign_name_target(code, NameShape::Compound, control, value, indent, <span class="prelude-val">None</span>)
+<a href=#3214 id=3214 data-nosnippet>3214</a>            }
+<a href=#3215 id=3215 data-nosnippet>3215</a>        }
+<a href=#3216 id=3216 data-nosnippet>3216</a>    }
+<a href=#3217 id=3217 data-nosnippet>3217</a>
+<a href=#3218 id=3218 data-nosnippet>3218</a>    <span class="doccomment">/// LOSTDIGITS for a repetitor or `FOR` count with more digits than
+<a href=#3219 id=3219 data-nosnippet>3219</a>    /// DIGITS, which is checked as a whole number at that precision and so is
+<a href=#3220 id=3220 data-nosnippet>3220</a>    /// rounded as though added to 0; the description is the count's number,
+<a href=#3221 id=3221 data-nosnippet>3221</a>    /// unrounded, rendered at DIGITS, whether it was written as a literal or a
+<a href=#3222 id=3222 data-nosnippet>3222</a>    /// string.
+<a href=#3223 id=3223 data-nosnippet>3223</a>    </span><span class="attr">#[inline(always)]
+<a href=#3224 id=3224 data-nosnippet>3224</a>    </span><span class="kw">fn </span>count_lostdigits(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#3225 id=3225 data-nosnippet>3225</a>        <span class="kw">if </span>!<span class="self">self</span>.lostdigits_armed {
+<a href=#3226 id=3226 data-nosnippet>3226</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#3227 id=3227 data-nosnippet>3227</a>        }
+<a href=#3228 id=3228 data-nosnippet>3228</a>        <span class="self">self</span>.count_lostdigits_raise(value)
+<a href=#3229 id=3229 data-nosnippet>3229</a>    }
+<a href=#3230 id=3230 data-nosnippet>3230</a>
+<a href=#3231 id=3231 data-nosnippet>3231</a>    <span class="attr">#[cold]
+<a href=#3232 id=3232 data-nosnippet>3232</a>    #[inline(never)]
+<a href=#3233 id=3233 data-nosnippet>3233</a>    </span><span class="kw">fn </span>count_lostdigits_raise(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#3234 id=3234 data-nosnippet>3234</a>        <span class="kw">let </span><span class="prelude-val">Ok</span>(number) = <span class="self">self</span>.to_number(value) <span class="kw">else </span>{
+<a href=#3235 id=3235 data-nosnippet>3235</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#3236 id=3236 data-nosnippet>3236</a>        };
+<a href=#3237 id=3237 data-nosnippet>3237</a>        <span class="kw">let </span>digits = <span class="self">self</span>.activation().settings.digits();
+<a href=#3238 id=3238 data-nosnippet>3238</a>        <span class="kw">let </span>form = <span class="self">self</span>.activation().settings.form();
+<a href=#3239 id=3239 data-nosnippet>3239</a>        <span class="self">self</span>.lostdigits_check_with(<span class="kw-2">&amp;</span>number, |<span class="kw">_</span>| {
+<a href=#3240 id=3240 data-nosnippet>3240</a>            number.render_unrounded(digits, form).into_bytes()
+<a href=#3241 id=3241 data-nosnippet>3241</a>        })
+<a href=#3242 id=3242 data-nosnippet>3242</a>    }
+<a href=#3243 id=3243 data-nosnippet>3243</a>
+<a href=#3244 id=3244 data-nosnippet>3244</a>    <span class="doccomment">/// Validates `value` as "zero or a positive whole number" -- the rule a
+<a href=#3245 id=3245 data-nosnippet>3245</a>    /// bare `DO`'s own repeat count and a `FOR` expression share (26.2/26.3
+<a href=#3246 id=3246 data-nosnippet>3246</a>    /// respectively; the caller supplies which raiser applies, since that
+<a href=#3247 id=3247 data-nosnippet>3247</a>    /// is the only way the two differ), and answers it as a `u64`, or
+<a href=#3248 id=3248 data-nosnippet>3248</a>    /// `None` if it fails either check.
+<a href=#3249 id=3249 data-nosnippet>3249</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>whole_nonneg(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#3250 id=3250 data-nosnippet>3250</a>        <span class="kw">let </span>digits = usize::try_from(<span class="self">self</span>.activation().settings.digits()).ok()<span class="question-mark">?</span>;
+<a href=#3251 id=3251 data-nosnippet>3251</a>        <span class="comment">// **A tagged integer already is the answer**, when it is small enough
+<a href=#3252 id=3252 data-nosnippet>3252</a>        // that `whole_value` would round nothing -- which is what `whole_i64`
+<a href=#3253 id=3253 data-nosnippet>3253</a>        // decides, and `builtin::whole_number` takes the same shortcut against
+<a href=#3254 id=3254 data-nosnippet>3254</a>        // its own fixed width. Going the long way builds a `Number` out of the
+<a href=#3255 id=3255 data-nosnippet>3255</a>        // tag, digit by digit, and takes the `i64` straight back out of it. A
+<a href=#3256 id=3256 data-nosnippet>3256</a>        // `None` here means only that the rounding rule has to run, so the
+<a href=#3257 id=3257 data-nosnippet>3257</a>        // general path below still does.
+<a href=#3258 id=3258 data-nosnippet>3258</a>        </span><span class="kw">if let </span>Decoded::SmallInt(small) = value.decode()
+<a href=#3259 id=3259 data-nosnippet>3259</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(whole) = correxxt_num::whole_i64(small, digits)
+<a href=#3260 id=3260 data-nosnippet>3260</a>        {
+<a href=#3261 id=3261 data-nosnippet>3261</a>            <span class="kw">return </span>u64::try_from(whole).ok();
+<a href=#3262 id=3262 data-nosnippet>3262</a>        }
+<a href=#3263 id=3263 data-nosnippet>3263</a>        <span class="kw">let </span>number = <span class="self">self</span>.to_number(value).ok()<span class="question-mark">?</span>;
+<a href=#3264 id=3264 data-nosnippet>3264</a>        <span class="kw">let </span>whole = number.whole_value(digits)<span class="question-mark">?</span>;
+<a href=#3265 id=3265 data-nosnippet>3265</a>        u64::try_from(whole).ok()
 <a href=#3266 id=3266 data-nosnippet>3266</a>    }
-<a href=#3267 id=3267 data-nosnippet>3267</a>}
-<a href=#3268 id=3268 data-nosnippet>3268</a>
-<a href=#3269 id=3269 data-nosnippet>3269</a><span class="doccomment">/// The frame slot a loop's control variable writes and re-reads, resolved
-<a href=#3270 id=3270 data-nosnippet>3270</a>/// **once, when the loop is entered**, or `None` for a control this cannot
-<a href=#3271 id=3271 data-nosnippet>3271</a>/// answer for.
-<a href=#3272 id=3272 data-nosnippet>3272</a></span><span class="kw">fn </span>control_slot(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, control: SymbolId) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#3273 id=3273 data-nosnippet>3273</a>    <span class="kw">match </span>shape_of(code.symbols.name(control).as_bytes()) {
-<a href=#3274 id=3274 data-nosnippet>3274</a>        NameShape::Simple =&gt; code.slot_for(control),
-<a href=#3275 id=3275 data-nosnippet>3275</a>        NameShape::Stem | NameShape::Compound =&gt; <span class="prelude-val">None</span>,
-<a href=#3276 id=3276 data-nosnippet>3276</a>    }
-<a href=#3277 id=3277 data-nosnippet>3277</a>}
-<a href=#3278 id=3278 data-nosnippet>3278</a>
-<a href=#3279 id=3279 data-nosnippet>3279</a><span class="doccomment">/// Whether `a &lt; b`, numerically, through `correxxt-num`'s own `compare_decoded`
-<a href=#3280 id=3280 data-nosnippet>3280</a>/// rather than a hand-rolled sign comparison -- this crate's standing rule
-<a href=#3281 id=3281 data-nosnippet>3281</a>/// against a second copy of a comparison `correxxt-num` already owns
-<a href=#3282 id=3282 data-nosnippet>3282</a>/// (`compare_values`' own doc comment states it for the expression
-<a href=#3283 id=3283 data-nosnippet>3283</a>/// operators; a controlled loop's own bound test and its `BY`'s sign are
-<a href=#3284 id=3284 data-nosnippet>3284</a>/// the same rule applied to two `Number`s this crate already holds, not a
-<a href=#3285 id=3285 data-nosnippet>3285</a>/// different one).
-<a href=#3286 id=3286 data-nosnippet>3286</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>numeric_less(
-<a href=#3287 id=3287 data-nosnippet>3287</a>    a: <span class="kw-2">&amp;</span>Number,
-<a href=#3288 id=3288 data-nosnippet>3288</a>    b: <span class="kw-2">&amp;</span>Number,
-<a href=#3289 id=3289 data-nosnippet>3289</a>    digits: u64,
-<a href=#3290 id=3290 data-nosnippet>3290</a>    fuzz: u64,
-<a href=#3291 id=3291 data-nosnippet>3291</a>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, ArithError&gt; {
-<a href=#3292 id=3292 data-nosnippet>3292</a>    compare_decoded(<span class="string">b""</span>, <span class="prelude-val">Some</span>(a), <span class="string">b""</span>, <span class="prelude-val">Some</span>(b), digits, fuzz, CompareOp::Less)
-<a href=#3293 id=3293 data-nosnippet>3293</a>}
-<a href=#3294 id=3294 data-nosnippet>3294</a>
-<a href=#3295 id=3295 data-nosnippet>3295</a><span class="doccomment">/// Rounds `number` under `digits`, as a unary `+` does, at a controlled loop's entry:
-<a href=#3296 id=3296 data-nosnippet>3296</a>/// `initial`, `to` and `by` are all rounded before the loop ever starts. This is invisible
-<a href=#3297 id=3297 data-nosnippet>3297</a>/// while `NUMERIC DIGITS` stays constant (every later use re-rounds to the same width
-<a href=#3298 id=3298 data-nosnippet>3298</a>/// anyway) and matters the moment digits changes inside the loop body: `numeric digits 3;
-<a href=#3299 id=3299 data-nosnippet>3299</a>/// do i = 1.23456 to 3; say i; numeric digits 9; end` is `1.23 / 2.23 / 3.23`, the header
-<a href=#3300 id=3300 data-nosnippet>3300</a>/// values having been rounded once, at entry, under digits 3, and staying that width even
-<a href=#3301 id=3301 data-nosnippet>3301</a>/// after digits widens.
-<a href=#3302 id=3302 data-nosnippet>3302</a></span><span class="kw">fn </span>round_via_unary_plus(number: Number, digits: u64) -&gt; <span class="prelude-ty">Result</span>&lt;Number, ArithError&gt; {
-<a href=#3303 id=3303 data-nosnippet>3303</a>    number.plus(digits)
-<a href=#3304 id=3304 data-nosnippet>3304</a>}
-<a href=#3305 id=3305 data-nosnippet>3305</a>
-<a href=#3306 id=3306 data-nosnippet>3306</a><span class="doccomment">/// Whether a failed advance is a message-driven loop's first test, which is
-<a href=#3307 id=3307 data-nosnippet>3307</a>/// made inside the block just opened: blamed on the `DO` clause at the body's
-<a href=#3308 id=3308 data-nosnippet>3308</a>/// indent, as a `WHILE` is.
-<a href=#3309 id=3309 data-nosnippet>3309</a></span><span class="kw">fn </span>by_message_first_pass(blame: HeaderClause, state: <span class="kw-2">&amp;</span>LoopState) -&gt; bool {
-<a href=#3310 id=3310 data-nosnippet>3310</a>    <span class="macro">matches!</span>(blame, HeaderClause::Do) &amp;&amp; <span class="macro">matches!</span>(state, LoopState::ObjectControlled(<span class="kw">_</span>))
-<a href=#3311 id=3311 data-nosnippet>3311</a>}
+<a href=#3267 id=3267 data-nosnippet>3267</a>
+<a href=#3268 id=3268 data-nosnippet>3268</a>    <span class="doccomment">/// [`Interp::whole_nonneg`] for a value that is not a string or a number,
+<a href=#3269 id=3269 data-nosnippet>3269</a>    /// read through its string value first (`Interp::requested_number`).
+<a href=#3270 id=3270 data-nosnippet>3270</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>whole_nonneg_requested(<span class="kw-2">&amp;mut </span><span class="self">self</span>, value: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;u64&gt;, Failure&gt; {
+<a href=#3271 id=3271 data-nosnippet>3271</a>        <span class="kw">let </span><span class="prelude-val">Ok</span>(digits) = usize::try_from(<span class="self">self</span>.activation().settings.digits()) <span class="kw">else </span>{
+<a href=#3272 id=3272 data-nosnippet>3272</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#3273 id=3273 data-nosnippet>3273</a>        };
+<a href=#3274 id=3274 data-nosnippet>3274</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(number) = <span class="self">self</span>.requested_number(value)<span class="question-mark">? </span><span class="kw">else </span>{
+<a href=#3275 id=3275 data-nosnippet>3275</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#3276 id=3276 data-nosnippet>3276</a>        };
+<a href=#3277 id=3277 data-nosnippet>3277</a>        <span class="prelude-val">Ok</span>(number
+<a href=#3278 id=3278 data-nosnippet>3278</a>            .whole_value(digits)
+<a href=#3279 id=3279 data-nosnippet>3279</a>            .and_then(|whole| u64::try_from(whole).ok()))
+<a href=#3280 id=3280 data-nosnippet>3280</a>    }
+<a href=#3281 id=3281 data-nosnippet>3281</a>}
+<a href=#3282 id=3282 data-nosnippet>3282</a>
+<a href=#3283 id=3283 data-nosnippet>3283</a><span class="doccomment">/// The frame slot a loop's control variable writes and re-reads, resolved
+<a href=#3284 id=3284 data-nosnippet>3284</a>/// **once, when the loop is entered**, or `None` for a control this cannot
+<a href=#3285 id=3285 data-nosnippet>3285</a>/// answer for.
+<a href=#3286 id=3286 data-nosnippet>3286</a></span><span class="kw">fn </span>control_slot(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, control: SymbolId) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#3287 id=3287 data-nosnippet>3287</a>    <span class="kw">match </span>shape_of(code.symbols.name(control).as_bytes()) {
+<a href=#3288 id=3288 data-nosnippet>3288</a>        NameShape::Simple =&gt; code.slot_for(control),
+<a href=#3289 id=3289 data-nosnippet>3289</a>        NameShape::Stem | NameShape::Compound =&gt; <span class="prelude-val">None</span>,
+<a href=#3290 id=3290 data-nosnippet>3290</a>    }
+<a href=#3291 id=3291 data-nosnippet>3291</a>}
+<a href=#3292 id=3292 data-nosnippet>3292</a>
+<a href=#3293 id=3293 data-nosnippet>3293</a><span class="doccomment">/// Whether `a &lt; b`, numerically, through `correxxt-num`'s own `compare_decoded`
+<a href=#3294 id=3294 data-nosnippet>3294</a>/// rather than a hand-rolled sign comparison -- this crate's standing rule
+<a href=#3295 id=3295 data-nosnippet>3295</a>/// against a second copy of a comparison `correxxt-num` already owns
+<a href=#3296 id=3296 data-nosnippet>3296</a>/// (`compare_values`' own doc comment states it for the expression
+<a href=#3297 id=3297 data-nosnippet>3297</a>/// operators; a controlled loop's own bound test and its `BY`'s sign are
+<a href=#3298 id=3298 data-nosnippet>3298</a>/// the same rule applied to two `Number`s this crate already holds, not a
+<a href=#3299 id=3299 data-nosnippet>3299</a>/// different one).
+<a href=#3300 id=3300 data-nosnippet>3300</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>numeric_less(
+<a href=#3301 id=3301 data-nosnippet>3301</a>    a: <span class="kw-2">&amp;</span>Number,
+<a href=#3302 id=3302 data-nosnippet>3302</a>    b: <span class="kw-2">&amp;</span>Number,
+<a href=#3303 id=3303 data-nosnippet>3303</a>    digits: u64,
+<a href=#3304 id=3304 data-nosnippet>3304</a>    fuzz: u64,
+<a href=#3305 id=3305 data-nosnippet>3305</a>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, ArithError&gt; {
+<a href=#3306 id=3306 data-nosnippet>3306</a>    compare_decoded(<span class="string">b""</span>, <span class="prelude-val">Some</span>(a), <span class="string">b""</span>, <span class="prelude-val">Some</span>(b), digits, fuzz, CompareOp::Less)
+<a href=#3307 id=3307 data-nosnippet>3307</a>}
+<a href=#3308 id=3308 data-nosnippet>3308</a>
+<a href=#3309 id=3309 data-nosnippet>3309</a><span class="doccomment">/// Rounds `number` under `digits`, as a unary `+` does, at a controlled loop's entry:
+<a href=#3310 id=3310 data-nosnippet>3310</a>/// `initial`, `to` and `by` are all rounded before the loop ever starts. This is invisible
+<a href=#3311 id=3311 data-nosnippet>3311</a>/// while `NUMERIC DIGITS` stays constant (every later use re-rounds to the same width
+<a href=#3312 id=3312 data-nosnippet>3312</a>/// anyway) and matters the moment digits changes inside the loop body: `numeric digits 3;
+<a href=#3313 id=3313 data-nosnippet>3313</a>/// do i = 1.23456 to 3; say i; numeric digits 9; end` is `1.23 / 2.23 / 3.23`, the header
+<a href=#3314 id=3314 data-nosnippet>3314</a>/// values having been rounded once, at entry, under digits 3, and staying that width even
+<a href=#3315 id=3315 data-nosnippet>3315</a>/// after digits widens.
+<a href=#3316 id=3316 data-nosnippet>3316</a></span><span class="kw">fn </span>round_via_unary_plus(number: Number, digits: u64) -&gt; <span class="prelude-ty">Result</span>&lt;Number, ArithError&gt; {
+<a href=#3317 id=3317 data-nosnippet>3317</a>    number.plus(digits)
+<a href=#3318 id=3318 data-nosnippet>3318</a>}
+<a href=#3319 id=3319 data-nosnippet>3319</a>
+<a href=#3320 id=3320 data-nosnippet>3320</a><span class="doccomment">/// Whether a failed advance is a message-driven loop's first test, which is
+<a href=#3321 id=3321 data-nosnippet>3321</a>/// made inside the block just opened: blamed on the `DO` clause at the body's
+<a href=#3322 id=3322 data-nosnippet>3322</a>/// indent, as a `WHILE` is.
+<a href=#3323 id=3323 data-nosnippet>3323</a></span><span class="kw">fn </span>by_message_first_pass(blame: HeaderClause, state: <span class="kw-2">&amp;</span>LoopState) -&gt; bool {
+<a href=#3324 id=3324 data-nosnippet>3324</a>    <span class="macro">matches!</span>(blame, HeaderClause::Do) &amp;&amp; <span class="macro">matches!</span>(state, LoopState::ObjectControlled(<span class="kw">_</span>))
+<a href=#3325 id=3325 data-nosnippet>3325</a>}
 </code></pre></div></section></main></body></html>

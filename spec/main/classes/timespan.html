@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="timespan"><a class="header" href="#timespan">TimeSpan</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TimeSpan Class; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; init; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromDays (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromHours (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMicroseconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMinutes (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromSeconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromStringFormat (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; days; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; duration; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; sign; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; string; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalSeconds</p>
-<p class="deviations">Deviations: D109, D126, D127, D130, D131, D132, D133, D163, D183, D206</p>
+<p class="deviations">Deviations: D109, D126, D127, D130, D131, D132, D133, D163, D183, D206, D239</p>
 <p>A <code>TimeSpan</code> is a length of time: a signed count of microseconds, at most
 3652058 days and 23:59:59.999999 either way, read as days, hours, minutes,
 seconds and microseconds. It is the difference of two <a href="datetime.html#r-class.datetime.minus"><code>DateTime</code>
@@ -1420,7 +1420,11 @@ error. The number that the other methods take is read for its string value: once
 by <code>*</code>, <code>/</code>, <code>%</code> and <code>//</code>, and twice by <code>addMicroseconds</code>; <code>addDays</code>,
 <code>addHours</code>, <code>addMinutes</code>, <code>addSeconds</code> and <code>addWeeks</code> read it once and multiply
 the converted string by the microseconds of the unit
-(<a href="#r-class.timespan.deviation.183">Deviation 183</a>). The first example
+(<a href="#r-class.timespan.deviation.183">Deviation 183</a>). The answer of the <code>isA</code>
+that <code>-</code> sends is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is
+then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.timespan.deviation.239">Deviation
+239</a>); those that <code>+</code> sends are read as the
+value of an IF is, and raise <code>SYNTAX 34.1</code>. The first example
 gives a receiver and the span that it is added to methods that log every
 message, and prints what each call logged: the message itself first, then what
 it sent; the second passes an object that logs the messages that it got in the
@@ -1541,7 +1545,10 @@ probe:
 126</a>). A comparison operator sends <code>compareTo</code>
 to the receiver with the argument it got, as <a href="orderable.html#r-class.orderable.compare.sends">the sends rule of
 <code>Orderable</code></a> says in full; <code>&lt;&gt;</code>, <code>&gt;&lt;</code>, <code>\&lt;</code>,
-<code>\&gt;</code>, <code>\&lt;&lt;</code> and <code>\&gt;&gt;</code> send another operator first.</p>
+<code>\&gt;</code>, <code>\&lt;&lt;</code> and <code>\&gt;&gt;</code> send another operator first.
+The answer of <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that
+is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.timespan.deviation.239">Deviation
+239</a>).</p>
 <pre><code class="language-rexx">names = 'COMPARETO = == &lt; &gt; &lt;= &gt;= &lt;&gt; &gt;&lt; &lt;&lt; &gt;&gt; &lt;&lt;= &gt;&gt;= \= \== \&lt; \&gt; \&lt;&lt;',
   '\&gt;&gt;'
 do n over names~makearray(' ')
@@ -2109,6 +2116,38 @@ tally 1
 05:02:00.000000
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-class.timespan.deviation.239"><a href="#r-class.timespan.deviation.239">[class.timespan.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that <code>-</code> and <code>compareTo</code> send their argument is read as
+a truth value, as <a href="#r-class.timespan.sends.arithmetic">the arithmetic sends rule</a>
+and <a href="#r-class.timespan.sends.compare">the compare sends rule</a> say, so an object
+that converts to <code>1</code> makes the argument a <code>TimeSpan</code> and <code>.nil</code> and a plain
+object raise <code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it
+raises <code>SYNTAX 97.1</code> for each of the three.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try('-') try('compareTo')
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .timespan~new(5)~send(op, .span~new)
+  if r~isA(.TimeSpan) then return 'TimeSpan'
+  return r
+bad: return condition('o')~code
+::class span
+::method isA
+  return .local~answer
+::method totalMicroseconds
+  return 2
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">TimeSpan 1
+34.901 34.901
+34.901 34.901
+</code></pre>
 
                     </main>
 

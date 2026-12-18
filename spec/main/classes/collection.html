@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="collection"><a class="header" href="#collection">Collection</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Collection Class; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; [] (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; []= (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; allIndexes (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; allItems (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; at (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; difference; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; disjoint; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; equivalent; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; index (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; intersection; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; put (Abstract Method); Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; subset; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; union; Builtin Classes &gt; Collection Classes &gt; Collection Class &gt; xor</p>
-<p class="deviations">Deviations: D109, D118</p>
+<p class="deviations">Deviations: D109, D118, D239</p>
 <p><code>Collection</code> is the mixin class that all the collection classes have in
 common. It defines nineteen methods. Seven of them are abstract: they name
 what a collection has to be able to do, reading and writing an entry by its
@@ -407,8 +407,10 @@ collections and of <code>Array</code>, <code>List</code>, <code>Queue</code> and
 <code>uniqueIndexes</code> for an index object stored in more than one entry; and the check
 of a Set's or Bag's <code>put</code> and <code>[]=</code> that the index equals the item, when both are
 the same object. An object is found at its own entry whatever its <code>==</code> answers.
-A bare Stem or VariableReference that would receive the comparison matches
-only itself. Other comparisons use <code>==</code> as the page of the class says.</p>
+Where <code>==</code> is sent, its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>,
+and one that is neither <code>0</code> nor <code>1</code> raises <code>SYNTAX 34.901</code>. A bare Stem or
+VariableReference that would receive the comparison matches only itself. Other
+comparisons use <code>==</code> as the page of the class says.</p>
 <pre><code class="language-rexx">x = .liar~new
 .local~n = 0
 t = .table~new
@@ -733,14 +735,15 @@ end
 <p>Each of the seven operations asks the argument what it is by sending
 <a href="object.html#r-class.object.isa"><code>isA</code></a> with the class <code>OrderedCollection</code> and, when the
 answer is not 1, <code>isA</code> with the class <code>MapCollection</code>. An answer of 1 to the
-first question ends the questions. The answers are used as logical values, so
-what an object answers to <code>isA</code> is what decides, not the classes it inherits:
-an object that inherits no mixin and answers 1 is read as an ordered argument,
-and an instance of a class that inherits <code>OrderedCollection</code> and answers 0 to
-both is read as a plain one. An answer that is neither 0 nor 1 raises
-<code>SYNTAX 34.1</code>, and so does <code>.nil</code>. <code>equivalent</code> asks after its two <code>items</code>
-messages, as part of the <code>subset</code> it sends, and <code>subset</code> asks once more, with
-the class <code>Set</code>, as <a href="#r-class.collection.subset">its rule</a> says.</p>
+first question ends the questions. The answers are read as <a href="../expressions/logical.html#r-expr.logical.truth">truth
+values</a>, so what an object answers to <code>isA</code> is what
+decides, not the classes it inherits: an object that inherits no mixin and
+answers 1 is read as an ordered argument, and an instance of a class that
+inherits <code>OrderedCollection</code> and answers 0 to both is read as a plain one. An
+answer that is neither 0 nor 1 raises <code>SYNTAX 34.1</code>, and so does <code>.nil</code>.
+<code>equivalent</code> asks after its two <code>items</code> messages, as part of the <code>subset</code> it
+sends, and <code>subset</code> asks once more, with the class <code>Set</code>, as <a href="#r-class.collection.subset">its
+rule</a> says.</p>
 <pre><code class="language-rexx">a = .box~new('a')
 say a~union(.liar~new)
 say a~union(.shy~new)
@@ -997,9 +1000,10 @@ operations that read a list send <code>makeArray</code> to an answer that is not
 understand one raises <code>SYNTAX 93.948</code>, an <code>UNKNOWN</code> method that answers the
 message counting as understanding it. <code>difference</code> and <code>subset</code> also send
 <code>items</code> to the argument itself, after <code>copy</code>, and what that answers is how
-many positions <code>difference</code> takes: an answer that is not a number raises
-<code>SYNTAX 41.1</code>, and <code>.nil</code> raises <code>SYNTAX 93.948</code>, and a position beyond the
-end of the answer reads <code>.nil</code>.</p>
+many positions <code>difference</code> takes: a string that is not a number raises
+<code>SYNTAX 41.1</code>, an answer that is not an instance of <code>String</code>, <code>.nil</code> and an
+<code>Array</code> among them, raises <code>SYNTAX 93.948</code>, and a position beyond the end of
+the answer reads <code>.nil</code>.</p>
 <pre><code class="language-rexx">a = .box~new('a b')
 call try 'union', .pk~new(.object~new), 'plain object'
 call try 'union', .pk~new(.unk~new), 'UNKNOWN only'
@@ -1011,6 +1015,7 @@ call try 'subset', .pk~new(.object~new), 'plain object'
 call try 'subset', .pk~new(.unk~new), 'UNKNOWN only'
 call try 'difference', .counted~new('abc'), 'items abc'
 call try 'difference', .counted~new(.nil), 'items .nil'
+call try 'difference', .counted~new(.array~of(3)), 'items Array'
 call try 'difference', .counted~new(3), 'items 3'
 exit
 try:
@@ -1090,19 +1095,21 @@ subset plain object =&gt; 93.948
 subset UNKNOWN only -&gt; String
 difference items abc =&gt; 41.1
 difference items .nil =&gt; 93.948
+difference items Array =&gt; 93.948
 difference items 3 -&gt; BOX
 </code></pre>
 <div class="rule" id="r-class.collection.operand.logical"><a href="#r-class.collection.operand.logical">[class.collection.operand.logical]</a></div>
-<p><code>union</code>, <code>intersection</code> and <code>xor</code> use what <code>hasIndex</code> answers as a logical
-value. <code>union</code> refuses an answer that is not a string, <code>.nil</code> included, with
-<code>SYNTAX 93.948</code> whatever its string value, and a string that is neither 0 nor 1
-with <code>SYNTAX 34.901</code>. <code>intersection</code> and <code>xor</code> read an answer that is not a
-string by its string value, and an answer whose value is neither 0 nor 1, <code>.nil</code>
-included, raises <code>SYNTAX 34.1</code> there, and so from <code>disjoint</code>, which reads its
-argument through <code>intersection</code>. The answer of <code>isA</code> is used in the same way, as
+<p><code>union</code>, <code>intersection</code> and <code>xor</code> read what <code>hasIndex</code> answers as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: an answer that is not a string counts as the
+string it converts to. An answer that is then neither 0 nor 1, <code>.nil</code> included,
+raises <code>SYNTAX 34.901</code> from <code>union</code> (<a href="#r-class.collection.deviation.239">Deviation
+239</a>) and <code>SYNTAX 34.1</code> from <code>intersection</code>
+and <code>xor</code>, and so from <code>disjoint</code>, which reads its argument through
+<code>intersection</code>. The answer of <code>isA</code> is used in the same way, as
 <a href="#r-class.collection.operand.isa">the isA rule</a> says.</p>
-<pre><code class="language-rexx">do v over .array~of('maybe', .nil, .yes~new)
-  do op over 'union intersection xor disjoint'~makearray(' ')
+<pre><code class="language-rexx">call try 'union', 'maybe'
+do v over .array~of('maybe', .nil, .yes~new)
+  do op over 'intersection xor disjoint'~makearray(' ')
     call try op, v
   end
 end
@@ -1137,28 +1144,26 @@ bad: say arg(1) arg(2)~string '=&gt;' condition('o')~code
 intersection maybe =&gt; 34.1
 xor maybe =&gt; 34.1
 disjoint maybe =&gt; 34.1
-union The NIL object =&gt; 93.948
 intersection The NIL object =&gt; 34.1
 xor The NIL object =&gt; 34.1
 disjoint The NIL object =&gt; 34.1
-union a YES =&gt; 93.948
 intersection a YES =&gt; ok
 xor a YES =&gt; ok
 disjoint a YES =&gt; ok
 </code></pre>
 <div class="rule" id="r-class.collection.operand.error"><a href="#r-class.collection.operand.error">[class.collection.operand.error]</a></div>
-<p>Each of the seven operations takes exactly one argument: none raises
-<code>SYNTAX 93.901</code> and a second raises <code>SYNTAX 93.902</code>. An argument that <code>isA</code>
-does not report as ordered or as a map and that has no <code>makeArray</code> method,
-<code>.nil</code> and an object of a class with no such method included, raises
-<code>SYNTAX 93.948</code> from <code>union</code>, <code>difference</code>, <code>intersection</code>, <code>xor</code>, <code>subset</code>
-and <code>disjoint</code>. <code>equivalent</code> sends <code>items</code> to the argument first, and raises
-<code>SYNTAX 97.1</code> for the same objects. A string is read by its <code>makeArray</code>, so
-<code>union</code>, <code>intersection</code>, <code>xor</code> and <code>disjoint</code> read a string without line ends
-as a list of one element. A string has no <code>items</code> method, which <code>difference</code>
-and <code>subset</code> need after they have read the argument and <code>equivalent</code> needs
-first: a string raises <code>SYNTAX 93.948</code> from the first two and <code>SYNTAX 97.1</code>
-from <code>equivalent</code>.</p>
+<p>Each of the seven operations takes exactly one argument: none raises <code>SYNTAX 93.901</code> and a second raises <code>SYNTAX 93.902</code>. An argument that <code>isA</code> does not
+report as ordered or as a map and that has neither a <code>makeArray</code> method nor an
+<code>unknown</code> method, <code>.nil</code> and an object of a class with neither included, raises
+<code>SYNTAX 93.948</code> from <code>union</code>, <code>difference</code>, <code>intersection</code>, <code>xor</code>, <code>subset</code> and
+<code>disjoint</code>. An <code>unknown</code> method stands in for the <code>makeArray</code> that the argument
+lacks, for each of the six, and the argument is not asked what it understands.
+<code>equivalent</code> sends <code>items</code> to the argument first, and raises <code>SYNTAX 97.1</code> for
+the same objects. A string is read by its <code>makeArray</code>, so <code>union</code>,
+<code>intersection</code>, <code>xor</code> and <code>disjoint</code> read a string without line ends as a list
+of one element. A string has no <code>items</code> method, which <code>difference</code> and <code>subset</code>
+need after they have read the argument and <code>equivalent</code> needs first: a string
+raises <code>SYNTAX 93.948</code> from the first two and <code>SYNTAX 97.1</code> from <code>equivalent</code>.</p>
 <pre><code class="language-rexx">a = .box~new('a b')
 ops = 'union difference intersection xor subset disjoint equivalent'
 do op over ops~makearray(' ')
@@ -1217,6 +1222,45 @@ a~difference("b c") =&gt; 93.948
 a~subset("b") =&gt; 93.948
 a~equivalent("b") =&gt; 97.1
 3
+</code></pre>
+<pre><code class="language-rexx">do kind over .array~of(.table, .directory)
+  say kind~id
+  do op over 'union difference intersection xor subset disjoint'~makearray(' ')
+    .local~log = ''
+    say ' ' op '=&gt;' try(kind, op) .local~log
+  end
+end
+exit
+try: procedure
+  use arg kind, op
+  signal on syntax name bad
+  r = kind~new~send(op, .quiet~new)
+  return 'ok'
+bad: return condition('o')~code
+::class quiet
+::method hasMethod
+  .local~log = space(.local~log 'hasMethod')
+  return .false
+::method unknown
+  .local~log = space(.local~log arg(1))
+  if arg(1) == 'MAKEARRAY' then return .array~of('x')
+  if arg(1) == 'ITEMS' then return 1
+  return .nil
+</code></pre>
+<pre><code class="language-output">Table
+  union =&gt; ok MAKEARRAY
+  difference =&gt; ok MAKEARRAY ITEMS
+  intersection =&gt; ok MAKEARRAY
+  xor =&gt; ok MAKEARRAY
+  subset =&gt; ok MAKEARRAY ITEMS
+  disjoint =&gt; ok MAKEARRAY
+Directory
+  union =&gt; ok MAKEARRAY
+  difference =&gt; ok MAKEARRAY ITEMS
+  intersection =&gt; ok MAKEARRAY
+  xor =&gt; ok MAKEARRAY
+  subset =&gt; ok MAKEARRAY ITEMS
+  disjoint =&gt; ok MAKEARRAY
 </code></pre>
 <div class="rule" id="r-class.collection.union"><a href="#r-class.collection.union">[class.collection.union]</a></div>
 <p><code>union(other)</code> answers a new collection: the object that the receiver's <code>copy</code>
@@ -1280,7 +1324,10 @@ rule</a>. For each entry in the order the
 argument gives them it sends <code>hasIndex</code> to the copy with the index, and, when
 that answers 0, <code>put</code> to the copy with the item and then the index. The answer
 of <code>hasIndex</code> is used as <a href="#r-class.collection.operand.logical">a logical
-value</a>. Nothing else is sent. The copy is
+value</a>. Nothing else is sent: an argument
+that is neither ordered nor a map is not asked what it understands, so its own
+<code>hasMethod</code> is not called, and an <code>unknown</code> method stands in for a <code>makeArray</code>
+that it lacks. The copy is
 made before the argument is read, so an argument that cannot be read leaves
 the <code>copy</code> already sent.</p>
 <pre><code class="language-rexx">a = .lbox~new('a b')
@@ -1354,6 +1401,29 @@ put x x
 a b x
 copy
 93.948
+</code></pre>
+<pre><code class="language-rexx">do receiver over .table~new, .set~new, .list~new
+  say receiver~class~id
+  r = receiver~union(.quiet~new)
+  say r~items
+end
+::class quiet
+::method hasmethod
+  say 'hasMethod' arg(1)
+  return .false
+::method unknown
+  say 'unknown' arg(1)
+  return .array~of('x')
+</code></pre>
+<pre><code class="language-output">Table
+unknown MAKEARRAY
+1
+Set
+unknown MAKEARRAY
+1
+List
+unknown MAKEARRAY
+1
 </code></pre>
 <div class="rule" id="r-class.collection.difference"><a href="#r-class.collection.difference">[class.collection.difference]</a></div>
 <p><code>difference(other)</code> answers a new collection: the object that the receiver's
@@ -1793,10 +1863,12 @@ answer of 1 makes the result 0, so a receiver whose entries do not override <cod
 compares them as <code>=</code> does, where <code>1</code> and <code>1.0</code> are equal and <code>a</code> and <code>A</code> are
 not. When <code>isA</code> says that the argument is a <code>Set</code>, its entries are not compared,
 because an index and its item are the same there. The answer of that <code>isA</code> is
-used as a logical value: a string that is neither 0 nor 1 raises
-<code>SYNTAX 34.901</code>, and an answer that is not a string, <code>.nil</code> included, raises
-<code>SYNTAX 93.948</code> whatever its string value. The answer of <code>\=</code> is used as a
-logical value: what is neither 0 nor 1 raises <code>SYNTAX 34.6</code>.</p>
+read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: an answer that is not a string
+counts as the string it converts to, and one that is then neither 0 nor 1,
+<code>.nil</code> included, raises <code>SYNTAX 34.901</code> (<a href="#r-class.collection.deviation.239">Deviation
+239</a>). So is the answer of the <code>hasItem</code> that
+<code>subset</code> sends what the argument supplies, with the same error. The answer of
+<code>\=</code> is read as a truth value too: what is neither 0 nor 1 raises <code>SYNTAX 34.6</code>.</p>
 <pre><code class="language-rexx">a = .box~new('a b')
 say a~subset(.box~new('a b c')) a~subset(.box~new('a')) a~subset(a)
 say .box~new~subset(.box~new)
@@ -1813,16 +1885,7 @@ say x~subset(t)
 signal on syntax name bad
 say x~subset(.setliar~new(2))
 bad: say condition('o')~code
-signal on syntax name bad2
-say x~subset(.setliar~new(.nil))
-bad2: say condition('o')~code
-signal on syntax name bad3
-say x~subset(.setliar~new(.yes~new))
-bad3: say condition('o')~code
 exit
-::class yes
-::method makestring
-  return 1
 ::class setliar inherit mapcollection
 ::method init
   expose answer
@@ -1893,8 +1956,6 @@ exit
 1
 0
 34.901
-93.948
-93.948
 </code></pre>
 <div class="rule" id="r-class.collection.subset.sends"><a href="#r-class.collection.subset.sends">[class.collection.subset.sends]</a></div>
 <p><code>subset</code> first reads the argument: it sends <code>isA</code> with <code>OrderedCollection</code> and,
@@ -2207,12 +2268,12 @@ say a~equivalent(.box~new('a b')) a~equivalent(.array~of('a', 'b', 'c'))
 <div class="rule" id="r-class.collection.equivalent.sends"><a href="#r-class.collection.equivalent.sends">[class.collection.equivalent.sends]</a></div>
 <p><code>equivalent</code> sends <code>items</code> to the receiver and then <code>items</code> to the argument,
 each with no argument. It then sends <code>=</code> to the answer of the receiver's
-<code>items</code>, with the answer of the argument's as the argument, and uses what that
-answers as a logical value. When it is 0 <code>equivalent</code> answers 0 and sends
-nothing more. Otherwise it sends <code>subset</code> to the receiver with the argument,
-which sends what <a href="#r-class.collection.subset.sends">its rule</a> says, and answers
-what that answers, which is a logical value as well. An answer of <code>=</code> or of
-<code>subset</code> that is neither 0 nor 1 raises <code>SYNTAX 34.6</code>.</p>
+<code>items</code>, with the answer of the argument's as the argument, and reads what that
+answers as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>. When it is 0 <code>equivalent</code>
+answers 0 and sends nothing more. Otherwise it sends <code>subset</code> to the receiver
+with the argument, which sends what <a href="#r-class.collection.subset.sends">its rule</a>
+says, and answers what that answers, which is a logical value as well. An answer
+of <code>=</code> or of <code>subset</code> that is neither 0 nor 1 raises <code>SYNTAX 34.6</code>.</p>
 <pre><code class="language-rexx">a = .lbox2~new('a b')
 say a~equivalent(.other~new(3))
 say a~equivalent(.other~new(2))
@@ -2401,6 +2462,57 @@ other items than it holds.</p>
 makearray sent
 hasIndex answered
 put answered answered
+</code></pre>
+<div class="rule" id="r-class.collection.deviation.239"><a href="#r-class.collection.deviation.239">[class.collection.deviation.239]</a></div>
+<p>The answer of the <code>hasIndex</code> that <code>union</code> sends its copy of the receiver, of
+the <code>isA</code> with the class <code>Set</code> that <code>subset</code> sends its argument, and of the
+<code>hasItem</code> that <code>subset</code> sends what the argument supplies, is read as a truth
+value, as <a href="#r-class.collection.operand.logical">the logical rule</a> and <a href="#r-class.collection.subset">the subset
+rule</a> say, so an object that converts to <code>1</code> counts
+as 1 and <code>.nil</code> raises <code>SYNTAX 34.901</code>, whether the argument of <code>union</code> is read
+as a map or as a list. ooRexx raises <code>SYNTAX 93.948</code> for both answers at each
+of these places.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil)
+  .local~answer = v
+  say 'union' try('union') 'union-map' try('map') 'subset' try('subset'),
+    'hasItem' try('hasItem')
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  t = .tt~new
+  t['a'] = 1
+  if op == 'union' then return t~union(.array~of(7, 8))~items
+  if op == 'map' then return t~union(.table~new~~put(7, 'b'))~items
+  t = .table~new
+  t['a'] = 1
+  if op == 'hasItem' then return t~subset(.hh~new)
+  return t~subset(.ss~new)
+bad: return condition('o')~code
+::class tt subclass table
+::method hasIndex
+  return .local~answer
+::class ss subclass table
+::method init
+  self~init:super
+  self['a'] = 2
+::method isA
+  use arg class
+  if class == .Set then return .local~answer
+  forward class (super)
+::class hh subclass array
+::method allItems
+  return .asked~new
+::class asked
+::method hasItem
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">union 1 union-map 1 subset 1 hasItem 1
+union 34.901 union-map 34.901 subset 34.901 hasItem 34.901
 </code></pre>
 
                     </main>

@@ -969,8 +969,9 @@ directory. The interpreter sends the manager the message of the checkpoint's
 name with one argument, a <code>Directory</code> that holds the entries; the manager
 answers <code>1</code> to say it handled the action, and the entries that the checkpoint
 reads from the directory are used, or <code>0</code> to let the action go on as it would.
-An answer that is neither <code>0</code> nor <code>1</code> raises <code>SYNTAX 34.903</code>, and an answer of
-no value raises <code>SYNTAX 91.999</code>. A manager that has no method of the
+The answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is neither
+<code>0</code> nor <code>1</code> raises <code>SYNTAX 34.903</code>, and an answer of no value raises
+<code>SYNTAX 91.999</code>. A manager that has no method of the
 checkpoint's name is sent <code>UNKNOWN</code> as any object is, with the name and an
 array that holds the directory; when it has none either, the message raises
 <code>SYNTAX 97.1</code> at the clause that caused the action. A manager may raise a

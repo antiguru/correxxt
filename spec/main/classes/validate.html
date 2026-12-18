@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="validate"><a class="header" href="#validate">Validate</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Validate Class; Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; classType (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; length (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; logical (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; nonNegativeNumber (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; nonNegativeWholeNumber (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; number (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; numberRange (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; position (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; positiveNumber (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; positiveWholeNumber (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; requestClassType (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; wholeNumber (Class Method); Builtin Classes &gt; Utility Classes &gt; Validate Class &gt; wholeNumberRange (Class Method)</p>
-<p class="deviations">Deviations: D109, D183</p>
+<p class="deviations">Deviations: D109, D183, D239</p>
 <p><code>Validate</code> is a set of class methods that check the arguments of a method
 written in Rexx: that an argument is a number, a whole number in a range, a
 position, a logical value or an instance of a class. A check that fails raises
@@ -627,7 +627,10 @@ wholeNumberRange 5 1.5 9.5 - =&gt; ok
 <p>The number checks convert the value to a string once, as <a href="../conventions.html#r-conv.string.object">the conversion
 rule</a> says (apart from <a href="#r-class.validate.deviation.109">the
 deviation</a>). They check that string as a
-number, and as a whole number for the whole-number checks.
+number, and as a whole number for the whole-number checks. Whether the value,
+or what its <code>request</code> or its <code>string</code> answers, is a string is a property of its
+class, and no message is sent to it for that: in the example the objects that
+answer 1 to <code>isInstanceOf</code> are not asked.
 <code>positiveNumber</code>, <code>positiveWholeNumber</code> and <code>position</code> then compare the string
 with zero using <code>&gt;</code>. <code>nonNegativeNumber</code>, <code>nonNegativeWholeNumber</code> and
 <code>length</code> compare it with zero using <code>&gt;=</code>. The range checks compare it with the
@@ -638,6 +641,8 @@ comparisons and the difference from ooRexx.</p>
 <pre><code class="language-rexx">call t .withstr~new
 call t .withms~new
 call t .withreq~new
+call t .withobj~new
+call t .withbad~new
 exit
 t: procedure
   use arg o
@@ -659,6 +664,24 @@ bad: say o~class~id condition('o')~code
 ::method request
   say '  request' arg(1)
   return '5'
+::method isInstanceOf
+  say '  isInstanceOf'
+  return 1
+::class withobj
+::method request
+  say '  request' arg(1)
+  return .claims~new
+::method string
+  say '  string'
+  return '5'
+::class withbad
+::method string
+  say '  string'
+  return .claims~new
+::class claims
+::method isInstanceOf
+  say '  isInstanceOf'
+  return 1
 </code></pre>
 <pre><code class="language-output">  string
 WITHSTR ok
@@ -666,6 +689,11 @@ WITHSTR ok
 WITHMS ok
   request STRING
 WITHREQ ok
+  request STRING
+  string
+WITHOBJ ok
+  string
+WITHBAD 88.902
 </code></pre>
 <h2 id="logical-values-and-classes"><a class="header" href="#logical-values-and-classes">Logical values and classes</a></h2>
 <div class="rule" id="r-class.validate.logical"><a href="#r-class.validate.logical">[class.validate.logical]</a></div>
@@ -782,14 +810,17 @@ requestClassType The String class =&gt; 93.978 N
 </code></pre>
 <div class="rule" id="r-class.validate.classtype.sends"><a href="#r-class.validate.classtype.sends">[class.validate.classtype.sends]</a></div>
 <p><code>classType</code> sends the object <code>isA</code> with <code>class</code> and accepts it when the answer
-is <code>1</code>. So the <code>88.914</code> that a <code>class</code> that is not a class raises, naming the
+is <code>1</code>. The answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that
+is not a string counts as the string it converts to, and one that is then
+neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.validate.deviation.239">Deviation
+239</a>). So the <code>88.914</code> that a <code>class</code> that is not a class raises, naming the
 argument <code>class</code>, is that of <code>isA</code> of <code>Object</code>, and an object whose own <code>isA</code>
 answers <code>1</code> is accepted whatever <code>class</code> is. For any other answer it sends
 <code>class</code> the message <code>id</code> for the error, so that a <code>class</code> that is not a class
 raises the error of that message, <code>97.1</code> for a string and for <code>.nil</code>.
 <code>requestClassType</code> sends <code>class</code> the message <code>id</code> first, then sends the object
 <code>request</code> with that id, and last sends the answer <code>isA</code> with <code>class</code>, accepting
-it when that answers <code>1</code>.</p>
+it when that answers <code>1</code>, and reads that answer as <code>classType</code> does.</p>
 <pre><code class="language-rexx">call c 'classType', .liar~new, .array
 call c 'classType', .liar~new, .liar
 call c 'classType', .liar~new, 'string'
@@ -833,6 +864,28 @@ requestClassType =&gt; 97.1
 requestClassType =&gt; 97.1
 classType =&gt; 97.1
 classType =&gt; 88.914
+</code></pre>
+<pre><code class="language-rexx">.local~answer = ' 1'
+call c 'classType', .liar~new
+call c 'requestClassType', .conv~new
+exit
+c: procedure
+  use arg m, o
+  signal on syntax name bad
+  .validate~send(m, 'N', o, .array)
+  say m 'ok'
+  return
+bad: say m '=&gt;' condition('o')~code
+  return
+::class liar
+::method isA
+  return .local~answer
+::class conv
+::method request
+  return .liar~new
+</code></pre>
+<pre><code class="language-output">classType =&gt; 34.901
+requestClassType =&gt; 34.901
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.validate.deviation.109"><a href="#r-class.validate.deviation.109">[class.validate.deviation.109]</a></div>
@@ -930,6 +983,35 @@ logical ok
 convert flag
 logical 88.927
 logical ok
+</code></pre>
+<div class="rule" id="r-class.validate.deviation.239"><a href="#r-class.validate.deviation.239">[class.validate.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that <code>classType</code> and <code>requestClassType</code> send is read as
+a truth value, as <a href="#r-class.validate.classtype.sends">the sends rule</a> says, so an
+object that converts to <code>1</code> is accepted and <code>.nil</code> and a plain object raise
+<code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it raises <code>SYNTAX 97.1</code> for each of the three.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try('classType') try('requestClassType')
+end
+exit
+try: procedure
+  use arg m
+  signal on syntax name bad
+  .validate~send(m, 'N', .liar~new, .array)
+  return 'ok'
+bad: return condition('o')~code
+::class liar
+::method isA
+  return .local~answer
+::method request
+  return self
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">ok ok
+34.901 34.901
+34.901 34.901
 </code></pre>
 
                     </main>

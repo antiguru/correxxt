@@ -488,7 +488,9 @@ is as many arguments as it has lines; a <code>MutableBuffer</code> likewise, by 
 string; a number and <code>.true</code> are one argument each, as their strings;
 a <code>List</code> or a <code>Set</code> answers its items;
 and an object that answers no array to <code>request</code>, <code>.nil</code> and an <code>Object</code> among
-them, raises <code>SYNTAX 98.946</code> and forwards nothing.</p>
+them, raises <code>SYNTAX 98.946</code> and forwards nothing.
+Whether the second argument, or what its <code>request</code> answers, is an <code>Array</code> is a
+property of its class, and no message is sent to it for that.</p>
 <pre><code class="language-rexx">m = .monitor~new(.target~new)
 call try "m~unknown('echo', 'abc')"
 call try "m~unknown('echo', 'a b  c')"
@@ -530,6 +532,33 @@ m~unknown('echo', .mutablebuffer~new('q')) =&gt; 1 [q] [] []
 m~unknown('echo', 'a'||'0a'x||'b') =&gt; 2 [a] [b] []
 m~unknown('echo', .mutablebuffer~new('c'||'0d0a'x||'d')) =&gt; 2 [c] [d] []
 m~unknown('echo', 'a'||'0a'x) =&gt; 1 [a] [] []
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+m = .monitor~new(.counter~new)
+say m~unknown('COUNT', .claims~new)
+signal on syntax name bad
+say m~unknown('COUNT', .giver~new)
+done:
+say 'isA sent' .local~log~words 'times'
+exit
+bad: say 'refused' condition('o')~code
+signal done
+::class counter
+::method count
+  return arg()
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+::method makeArray
+  return .array~of('x', 'y')
+::class giver
+::method makeArray
+  return .claims~new
+</code></pre>
+<pre><code class="language-output">2
+refused 98.946
+isA sent 0 times
 </code></pre>
 <div class="rule" id="r-class.monitor.object"><a href="#r-class.monitor.object">[class.monitor.object]</a></div>
 <p>Every instance method that <code>Object</code> defines (<a href="object.html">the Object page</a>) is

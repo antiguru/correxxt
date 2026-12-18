@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="commandcontext"><a class="header" href="#commandcontext">CommandContext</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandContext Class; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]=; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; dropVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; environment; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; error; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; getVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; hasVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; input; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isRedirected; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isValid; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; output; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raise; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseError; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseFailure; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; setVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; variables</p>
-<p class="deviations">Deviations: D109, D183, D206</p>
+<p class="deviations">Deviations: D109, D183, D206, D239</p>
 <p>When a command reaches a handler written in Rexx, the interpreter makes a
 <code>CommandContext</code> for that one command and passes it to the method <code>command</code> of
 the <a href="commandhandler.html"><code>CommandHandler</code></a> as the second argument. The context
@@ -495,7 +495,13 @@ answer a string. A name of a compound variable has its tail resolved in the
 code that sent the command, as <a href="../expressions/variables.html#r-expr.variables.tail">the tail rule</a> says for
 a program; the example sets <code>c.i</code> while <code>i</code> holds <code>3</code>, and reads the variable
 back as <code>c.3</code>. Special names such as <code>RC</code>, <code>RESULT</code> and <code>SIGL</code> are names of
-variables like the others.</p>
+variables like the others.
+Whether the name, or what <code>request</code> answers, is a string is a property of its
+class: neither is sent a message for it, so an <code>isA</code> or an <code>isInstanceOf</code> of
+its own plays no part, and the same holds for the <code>condition</code> and the <code>code</code>
+that <a href="#r-class.commandcontext.raise"><code>raise</code></a> reads through <code>request</code>. In the
+second example each argument and each answer claims to be a string and is
+refused, and is never asked.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_name', .namer~new)
 i = 3; word = 'abc'; rc = 'my rc'
 address spec_cc_name 'go'
@@ -547,6 +553,43 @@ simple abc abc
 &lt;The NIL object&gt; 93.985
 &lt;an Object&gt; 93.985
 compound !X?_ X..Y
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+x = .commandhandler~register('spec_cc_noask', .asker~new)
+address spec_cc_noask 'go'
+x = .commandhandler~deregister('spec_cc_noask')
+say 'isA and isInstanceOf sent' .local~log~words 'times'
+::class asker inherit CommandHandler
+::method command
+  use arg command, caller
+  call try caller, 'getVar', .giver~new
+  call try caller, 'raise', .giver~new, 1
+  call try caller, 'raise', 'SYNTAX', .giver~new
+  return 0
+try: procedure
+  use arg caller, name, a1, a2
+  signal on syntax name bad
+  if arg(4, 'E') then caller~send(name, a1, a2)
+  else caller~send(name, a1)
+  say name 'accepted'
+  return
+bad: say name 'refused'
+  return
+::class giver
+::method request
+  return .liar~new
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::class liar
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+</code></pre>
+<pre><code class="language-output">getVar refused
+raise refused
+raise refused
+isA and isInstanceOf sent 0 times
 </code></pre>
 <div class="rule" id="r-class.commandcontext.getvar"><a href="#r-class.commandcontext.getvar">[class.commandcontext.getvar]</a></div>
 <p><code>getVar(name)</code> and <code>[name]</code> answer the value of the variable, as the program
@@ -945,6 +988,10 @@ bad: say x '=&gt;' condition('o')~code
 command that was sent without <code>WITH INPUT</code> has no such stream, and <code>input</code>
 raises <code>SYNTAX 98.955</code>, which
 <a href="#r-class.commandcontext.isredirected"><code>isRedirected('Input')</code></a> tells beforehand.
+<code>input</code>, <code>output</code> and <code>error</code> find that out by sending the receiver
+<code>isRedirected</code> with <code>Input</code>, <code>Output</code> or <code>Error</code>, and read its answer as <a href="../expressions/logical.html#r-expr.logical.truth">a
+truth value</a>: an answer that is not a string counts as
+the string it converts to, and one that is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.commandcontext.deviation.239">Deviation 239</a>).
 Arguments to the method are ignored. The source is read line by line, as <a href="commandinput.html">the
 page of the stream</a> says; the example reads what <code>USING</code> gave.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_input', .reader~new)
@@ -1389,6 +1436,10 @@ array contains just that code, written as <code>major.sub</code>. For a code tha
 message, an <code>Array</code> given as <code>additional</code> supplies the values for its places in
 order, and any other object supplies one value, so the <code>ADDITIONAL</code> entry of the
 condition is always an <code>Array</code>, empty when <code>additional</code> is omitted or <code>.nil</code>.
+Whether <code>additional</code> is an <code>Array</code> is asked by sending it <code>isA</code> with <code>Array</code>,
+whose answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is then
+neither 0 nor 1 raises <code>SYNTAX 34.901</code> in the handler (<a href="#r-class.commandcontext.deviation.239">Deviation
+239</a>).
 The text of the message is not specified. <code>code</code> is required (<code>SYNTAX 93.901</code>).
 The method reads a string by its own characters and sends other code objects
 <code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.986</code> in
@@ -1677,7 +1728,17 @@ copy-later: rc 1 1
 that code to <code>CommandContext~raise('SYNTAX', code)</code>. The handler receives
 the original code object back, and the command's caller gets the condition
 when the handler returns. ooRexx raises <code>SYNTAX 97.1</code> in the handler for
-the object in this example.</p>
+the object in the first example. A variable name and a condition name are
+read through <code>request</code> with <code>String</code> too (<a href="#r-class.commandcontext.name">the name
+rule</a>, <a href="#r-class.commandcontext.raise">the raise
+rule</a>), and an answer that is no string is
+refused with no message sent to it. In the second example the <code>request</code> of
+each variable name, of the condition name and of the first code answers an
+object whose <code>makeString</code> gives valid text and that logs the messages it is
+sent; the last code is a plain object. ooRexx sends the answer
+<code>\==</code> and then <code>LEFT</code> for a variable name and <code>==</code> and then <code>SPACE</code> for the
+condition name, and sends each code <code>DATATYPE</code>, so it raises <code>SYNTAX 97.1</code> in
+the handler for each line.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_code_object', .handler~new)
 call try
 x = .commandhandler~deregister('spec_cc_code_object')
@@ -1707,6 +1768,59 @@ refused:
 <pre><code class="language-output">returned code object 1
 caller 40.1
 </code></pre>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_dev183_obj', .handler~new)
+tests = 'getVar hasVar setVar dropVar [] []= raise answer code'
+do test over tests~makeArray(' ')
+  address spec_cc_dev183_obj test
+end
+x = .commandhandler~deregister('spec_cc_dev183_obj')
+::class handler inherit CommandHandler
+::method command
+  use arg command, context
+  .local~log = ''
+  signal on syntax name refused
+  select
+    when command == 'getVar' then context~getVar(.wrapper~new)
+    when command == 'hasVar' then context~hasVar(.wrapper~new)
+    when command == 'setVar' then context~setVar(.wrapper~new, 1)
+    when command == 'dropVar' then context~dropVar(.wrapper~new)
+    when command == '[]' then x = context[.wrapper~new]
+    when command == '[]=' then context[.wrapper~new] = 1
+    when command == 'raise' then context~raise(.wrapper~new, 1)
+    when command == 'answer' then context~raise('SYNTAX', .wrapper~new)
+    otherwise context~raise('SYNTAX', .object~new)
+  end
+  say command 'went through |'.log
+  return 0
+refused:
+  say command 'raised' condition('o')~code '|'.log
+  return 0
+::class wrapper
+::method request
+  return .text~new
+::class text
+::method makeString
+  return 'NAME'
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+</code></pre>
+<pre><code class="language-output">getVar raised 93.985 |
+hasVar raised 93.985 |
+setVar raised 93.985 |
+dropVar raised 93.985 |
+[] raised 93.985 |
+[]= raised 93.985 |
+raise raised 93.938 |
+answer raised 93.986 |
+code raised 93.986 |
+</code></pre>
 <div class="rule" id="r-class.commandcontext.deviation.109"><a href="#r-class.commandcontext.deviation.109">[class.commandcontext.deviation.109]</a></div>
 <p>A <code>name</code> of <code>[]</code>, <code>getVar</code>, <code>[]=</code>, <code>setVar</code>, <code>hasVar</code> or <code>dropVar</code>, the <code>which</code>
 of <code>isRedirected</code> and the <code>description</code> of <code>raise</code>, that is an instance of a
@@ -1715,7 +1829,13 @@ and <code>string</code> are not sent to it (<a href="string.html#r-class.string.
 ooRexx sends such an instance <code>request</code>, with <code>String</code> for a variable name and
 with <code>STRING</code> for <code>which</code> and <code>description</code>, so an override can change what is
 read. In the examples the overrides would change what is read; they count their
-sends, and the string is read as it is without one.</p>
+sends, and the string is read as it is without one.
+Such an instance that the <code>request</code> of a variable name or of the <code>SYNTAX</code> code
+of <code>raise</code> answers is read by its own characters too, and no message is sent to
+it (<a href="../conventions.html#r-conv.string.object">the conversion rule</a>). ooRexx sends what a variable
+name's <code>request</code> answers messages, <code>upper</code> among them. In the last example each
+<code>request</code> answers an instance that logs every message it is sent, and none is
+logged.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_dev109', .reader~new)
 a = 'avalue'
 .environment~sent = 0
@@ -1787,6 +1907,69 @@ trap: say condition('d') .environment~sent
 </code></pre>
 <pre><code class="language-output">own 0
 </code></pre>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_dev109_answer', .reader~new)
+signal on syntax name raised
+address spec_cc_dev109_answer 'go'
+raised:
+say 'caller' condition('o')~code
+x = .commandhandler~deregister('spec_cc_dev109_answer')
+::class reader inherit CommandHandler
+::method command
+  use arg command, caller
+  .local~log = ''
+  say caller~getVar(.wrapper~new('abc')) caller~getVar(.wrapper~new('st.1')) '|'.log
+  caller~raise('SYNTAX', .wrapper~new('40.1'))
+  say 'raise |'.log
+  return 0
+::class wrapper
+::method init
+  expose text
+  use arg text
+::method request
+  expose text
+  return .logged~new(text)
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+</code></pre>
+<pre><code class="language-output">ABC ST.1 |
+raise |
+caller 40.1
+</code></pre>
 <div class="rule" id="r-class.commandcontext.deviation.206"><a href="#r-class.commandcontext.deviation.206">[class.commandcontext.deviation.206]</a></div>
 <p>The methods of <code>CommandContext</code> that use the object's state are <code>environment</code>,
 <code>error</code>, <code>finish</code>, <code>init</code>, <code>input</code>, <code>isRedirected</code>, <code>isValid</code>, <code>output</code>,
@@ -1814,6 +1997,55 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+</code></pre>
+<div class="rule" id="r-class.commandcontext.deviation.239"><a href="#r-class.commandcontext.deviation.239">[class.commandcontext.deviation.239]</a></div>
+<p>The answer of the <code>isRedirected</code> that <code>input</code>, <code>output</code> and <code>error</code> send the
+receiver, and of the <code>isA</code> with <code>Array</code> that <code>raise</code> sends <code>additional</code>, is
+read as a truth value, as <a href="#r-class.commandcontext.input">the input rule</a> and
+<a href="#r-class.commandcontext.raise.syntax">the SYNTAX rule</a> say, so an object that
+converts to <code>1</code> counts as 1 and <code>.nil</code> and a plain object raise <code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it raises <code>SYNTAX 97.1</code>
+for each of the three.</p>
+<pre><code class="language-rexx">x = .commandhandler~register('spec_cc_truth_dev', .raiser~new)
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  c = .asker~new(.nil, 'X')
+  say try(c, 'input') try(c, 'output') try(c, 'error') raised()
+end
+x = .commandhandler~deregister('spec_cc_truth_dev')
+exit
+try: procedure
+  use arg c, name
+  signal on syntax name bad
+  return c~send(name)~class~id
+bad: return condition('o')~code
+raised: procedure
+  .local~seen = 'none'
+  signal on syntax name caught
+  address spec_cc_truth_dev 'go'
+  return .local~seen
+caught: return 'caller' condition('o')~code
+::class asker subclass CommandContext
+::method isRedirected
+  return .local~answer
+::class raiser inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax name bad
+  caller~raise('SYNTAX', '40.1', .shaky~new)
+  return 0
+bad:
+  .local~seen = 'handler' condition('o')~code
+  return 0
+::class shaky
+::method isA
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">CommandInput CommandOutput CommandOutput caller 40.1
+34.901 34.901 34.901 handler 34.901
+34.901 34.901 34.901 handler 34.901
 </code></pre>
 
                     </main>

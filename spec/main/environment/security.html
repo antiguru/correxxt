@@ -2336,15 +2336,16 @@ exit
 </code></pre>
 <h2 id="answers-and-errors"><a class="header" href="#answers-and-errors">Answers and errors</a></h2>
 <div class="rule" id="r-env.security.answer"><a href="#r-env.security.answer">[env.security.answer]</a></div>
-<p>Every checkpoint takes the same answers. The answer is <code>0</code> or <code>1</code> and nothing
-else: the strings <code>0</code> and <code>1</code> and the objects <code>.false</code> and <code>.true</code> are
-accepted, and any other value, such as <code>2</code>, <code>01</code>, <code> 1</code>, the empty string or an
-object, raises <code>SYNTAX 34.903</code>. A method that ends without an answer raises
-<code>SYNTAX 91.999</code>, whether it falls off its end or ends with a <code>return</code> or an
-<code>exit</code> that has no value. The error is raised by the clause that reached the
-checkpoint, in the code that the manager governs, so a handler of that code
-receives it as it does any error of the clause. In the example, one manager
-per checkpoint answers each of five ways, and the table shows what the
+<p>Every checkpoint takes the same answers. The answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, so it is <code>0</code> or <code>1</code> and nothing else: the strings
+<code>0</code> and <code>1</code>, the objects <code>.false</code> and <code>.true</code> and an object that converts to one
+of them are accepted, and any other value, such as <code>2</code>, <code>01</code>, <code> 1</code>, the empty
+string or a plain object, raises <code>SYNTAX 34.903</code>. A method that ends without an
+answer raises <code>SYNTAX 91.999</code>, whether it falls off its end or ends with a
+<code>return</code> or an <code>exit</code> that has no value. The error is raised by the clause that
+reached the checkpoint, in the code that the manager governs, so a handler of
+that code receives it as it does any error of the clause. In the example, one
+manager per checkpoint answers each of five ways, and the table shows what the
 governed code gets. The answers <code>0</code> and <code>1</code> are shown by the examples of the
 class rules.</p>
 <pre><code class="language-rexx">names = .array~of('CALL', 'COMMAND', 'LOCAL', 'ENVIRONMENT', 'REQUIRES', -

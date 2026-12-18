@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="datetime"><a class="header" href="#datetime">DateTime</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; DateTime Class; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; init; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromBaseDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromEuropeanDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrderedDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrdinalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromStandardDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromTicks (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUsaDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUtcIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromWeekNumberDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; maxDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; today (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addYears; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; baseDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; civilTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; date; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; day; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daySeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInMonth; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; elapsed; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; europeanDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fullDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isLeapYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; languageDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; longTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; month; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; monthName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; offset; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; orderedDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ordinalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; standardDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; string; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ticks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; timeOfDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toLocalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toTimezone; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toUtcTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; usaDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcIsoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumber; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weeksInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; year; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; yearDay</p>
-<p class="deviations">Deviations: D109, D126, D127, D128, D129, D130, D131, D132, D163, D183, D206, D210, D211, D212</p>
+<p class="deviations">Deviations: D109, D126, D127, D128, D129, D130, D131, D132, D163, D183, D206, D210, D211, D212, D239</p>
 <p>A <code>DateTime</code> is one moment of the Gregorian calendar, from the first
 microsecond of 1 January 0001 to the last of 31 December 9999, that carries
 the offset of the time zone it is read in. Its methods answer the parts of the
@@ -2124,7 +2124,10 @@ message <code>+</code> with no argument and sends the same. <code>-</code> with 
 receiver nothing. The argument of <code>+</code> is sent <code>isA</code> with <code>TimeSpan</code>, and a
 <code>TimeSpan</code> then <code>totalMicroseconds</code>. The argument of <code>-</code> is sent <code>isA</code> with
 <code>TimeSpan</code> and, when that is false, <code>isA</code> with <code>DateTime</code>; a <code>TimeSpan</code> is then
-sent <code>totalMicroseconds</code> and a <code>DateTime</code> <code>utcDate</code>.</p>
+sent <code>totalMicroseconds</code> and a <code>DateTime</code> <code>utcDate</code>.
+The answers of these <code>isA</code> are read as the value of an IF is (<a href="../expressions/logical.html#r-expr.logical.truth">the truth
+rule</a>): an object that converts to <code>1</code> counts as 1, and an
+answer that is then neither 0 nor 1, <code>.nil</code> included, raises <code>SYNTAX 34.1</code>.</p>
 <pre><code class="language-rexx">names = '+ - OFFSET ADDDAYS ADDHOURS ADDMICROSECONDS ADDMINUTES ADDSECONDS',
   'ADDWEEKS UTCDATE'
 do n over names~makearray(' ')
@@ -2168,6 +2171,35 @@ addWeeks:  ADDWEEKS OFFSET NEW2 INIT2 =&gt; SPY
 +:  + OFFSET NEW2 INIT2 =&gt; SPY
 prefix +:  + OFFSET NEW2 INIT2 =&gt; SPY
 - date:  - UTCDATE =&gt; TimeSpan
+</code></pre>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, ' 1', .nil)
+  .local~answer = v
+  say try('+') try('-')
+end
+exit
+try: procedure
+  use arg op
+  .local~op = op
+  signal on syntax name bad
+  return .datetime~new~send(op, .span~new)~class~id
+bad: return condition('o')~code
+::class span
+::method isA
+  use arg class
+  if class == .TimeSpan then
+    if .local~op == '-' then return 0
+  return .local~answer
+::method totalMicroseconds
+  return 2
+::method utcDate
+  return 0
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">DateTime TimeSpan
+34.1 34.1
+34.1 34.1
 </code></pre>
 <div class="rule" id="r-class.datetime.sends.zone"><a href="#r-class.datetime.sends.zone">[class.datetime.sends.zone]</a></div>
 <p><code>addYears</code> sends the receiver <code>date</code>, <code>timeOfDay</code>, <code>year</code>, <code>month</code>, <code>day</code> and
@@ -2264,7 +2296,10 @@ string:  TOTIMEZONE[ 3E1 ] NEW2 INIT2 [ 3E1 ]
 is sent nothing but <code>isA</code> (<a href="#r-class.datetime.deviation.126">Deviation 126</a>). A
 comparison operator sends the messages that <a href="orderable.html#r-class.orderable.compare.sends">the sends rule of
 <code>Orderable</code></a> states: <code>compareTo</code> to the
-receiver with the argument it got, after another operator for some of them.</p>
+receiver with the argument it got, after another operator for some of them.
+The answer of <code>isA</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that
+is then neither 0 nor 1 raises <code>SYNTAX 34.901</code> (<a href="#r-class.datetime.deviation.239">Deviation
+239</a>).</p>
 <pre><code class="language-rexx">names = 'COMPARETO UTCDATE = == &lt; &gt; &lt;= &gt;= &lt;&gt; &gt;&lt; &lt;&lt; &gt;&gt; &lt;&lt;= &gt;&gt;= \= \== \&lt; \&gt;',
   '\&lt;&lt; \&gt;&gt;'
 do n over names~makearray(' ')
@@ -2936,6 +2971,34 @@ refused:
 88.902
 41.1
 88.907
+</code></pre>
+<div class="rule" id="r-class.datetime.deviation.239"><a href="#r-class.datetime.deviation.239">[class.datetime.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that <code>compareTo</code> sends its argument is read as a truth
+value, as <a href="#r-class.datetime.sends.compare">the sends rule</a> says, so an object
+that converts to <code>1</code> makes the argument a <code>DateTime</code> and <code>.nil</code> and a plain
+object raise <code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it
+raises <code>SYNTAX 97.1</code> for each of the three.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try()
+end
+exit
+try: procedure
+  signal on syntax name bad
+  return .datetime~new~compareTo(.moment~new)
+bad: return condition('o')~code
+::class moment
+::method isA
+  return .local~answer
+::method utcDate
+  return 0
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">1
+34.901
+34.901
 </code></pre>
 
                     </main>

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="commandhandler"><a class="header" href="#commandhandler">CommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandHandler Class; Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; deregister (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; environments (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; handler (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; handlers (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; register (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; command</p>
-<p class="deviations">Deviations: D109, D208</p>
+<p class="deviations">Deviations: D109, D183, D208, D239</p>
 <p>A command that a program sends to an environment is run by whatever the
 environment is. <code>CommandHandler</code> is the mixin class for environments written
 in Rexx: an object whose class inherits it, registered under a name, receives
@@ -471,8 +471,12 @@ is allowed, and the null string and an object that is not a string raise
 <code>SYNTAX 93.911</code>. <code>handler</code> must be an object of a class that inherits
 <code>CommandHandler</code>: the object is asked <code>isA</code> with <code>.CommandHandler</code> as the
 argument, once, after the name was read, and it is accepted when the answer is
-true; <code>.nil</code> raises <code>SYNTAX 93.903</code>, without being asked, and a class and an
-object of another class raise <code>SYNTAX 93.948</code>.
+1; <code>.nil</code> raises <code>SYNTAX 93.903</code>, without being asked, and a class and an
+object of another class raise <code>SYNTAX 93.948</code>. The answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: an answer that is not a string counts as the
+string it converts to, 0 raises <code>SYNTAX 93.948</code>, and another string, <code>.nil</code>
+included, raises <code>SYNTAX 34.901</code> (<a href="#r-class.commandhandler.deviation.239">Deviation
+239</a>).
 The handler it covers is not lost: it comes back into use when this one is
 removed by <a href="#r-class.commandhandler.deregister"><code>deregister</code></a>, and <code>handlers</code>
 lists it. The same object can be registered more than once, under several
@@ -534,6 +538,30 @@ b
 .commandhandler~register('spec_ch_register', .object~new) 93.948
 .commandhandler~register('spec_ch_register', .echo) 93.948
 0
+</code></pre>
+<pre><code class="language-rexx">do v over .array~of(.true, '0', ' 1', '1.0')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_answer', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_answer')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+</code></pre>
+<pre><code class="language-output">registered
+93.948
+34.901
+34.901
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deregister"><a href="#r-class.commandhandler.deregister">[class.commandhandler.deregister]</a></div>
 <p><code>deregister(name)</code> removes the handler in use for the environment <code>name</code>, and
@@ -757,8 +785,11 @@ the answer, when it is a string, is the name; the <code>request</code> of <code>
 what <code>makeString</code> does, so an object that has <code>makeString</code>, an <code>Array</code> or a
 <code>MutableBuffer</code> is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: <code>register</code> and <code>deregister</code>
-raise <code>SYNTAX 93.911</code> for it, and <code>handler</code> and <code>handlers</code> raise
-<code>SYNTAX 88.909</code>.</p>
+raise <code>SYNTAX 93.911</code> for it (<a href="#r-class.commandhandler.deviation.183">Deviation
+183</a>), and <code>handler</code> and <code>handlers</code> raise
+<code>SYNTAX 88.909</code>. Whether the name, or the answer, is a string is a property of
+its class: it is sent no message for it, so an <code>isA</code> or an <code>isInstanceOf</code> of its
+own plays no part.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ch_name', .echo~new)
 n = .named~new
 .environment~log = ''
@@ -790,6 +821,9 @@ bad: say arg(1) condition('o')~code
 ::method request
   .environment~log = .environment~log 'request' arg(1)
   return 'SPEC_CH_NAME'
+::method isInstanceOf
+  .environment~log = .environment~log 'isInstanceOf'
+  forward class (super)
 </code></pre>
 <pre><code class="language-output">ECHO | request STRING
 1 | request STRING
@@ -800,6 +834,35 @@ ECHO
 .commandhandler~handlers(.object~new) 88.909
 .commandhandler~register(.nil, .echo~new) 93.911
 .commandhandler~deregister(.object~new) 93.911
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+call try 'register'
+call try 'deregister'
+say 'isA sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg name
+  signal on syntax name bad
+  if name == 'register' then x = .commandhandler~register(.giver~new, .echo~new)
+  else x = .commandhandler~deregister(.giver~new)
+  say name 'accepted'
+  return
+bad: say name 'refused'
+  return
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class giver
+::method request
+  return .liar~new
+::class liar
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+</code></pre>
+<pre><code class="language-output">register refused
+deregister refused
+isA sent 0 times
 </code></pre>
 <div class="rule" id="r-class.commandhandler.register.sends"><a href="#r-class.commandhandler.register.sends">[class.commandhandler.register.sends]</a></div>
 <p><code>register</code> sends the message <code>request</code> with the argument <code>String</code> to a name
@@ -847,7 +910,12 @@ an instance of a subclass of <code>String</code> is read by its own characters, 
 with <code>String</code> from <code>register</code> and <code>deregister</code> and with <code>STRING</code> from <code>handler</code>
 and <code>handlers</code>, so an override can change the name that is read. In the examples
 the overrides would change the name; they count their sends, and the string is
-read as it is without one.</p>
+read as it is without one.
+Such an instance that the <code>request</code> of a <code>register</code> or <code>deregister</code> name
+answers is read by its own characters too, and no message is sent to it (<a href="../conventions.html#r-conv.string.object">the
+conversion rule</a>). ooRexx sends it <code>==</code>. In the last
+example the <code>request</code> answers an instance that logs every message it is sent,
+and none is logged.</p>
 <pre><code class="language-rexx">.environment~sent = 0
 h = .echo~new
 x = .commandhandler~register('spec_ch_dev109', h)
@@ -893,6 +961,114 @@ ECHO 1
 ECHO 0
 1
 </code></pre>
+<pre><code class="language-rexx">.local~log = ''
+h = .echo~new
+say .commandhandler~register(.wrapper~new, h)~isNil '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~class~id
+.local~log = ''
+say .commandhandler~deregister(.wrapper~new)~class~id '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~isNil
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .logged~new('spec_ch_dev109_answer')
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+</code></pre>
+<pre><code class="language-output">1 |
+ECHO
+ECHO |
+1
+</code></pre>
+<div class="rule" id="r-class.commandhandler.deviation.183"><a href="#r-class.commandhandler.deviation.183">[class.commandhandler.deviation.183]</a></div>
+<p>When what a name's <code>request</code> with <code>String</code> answers is no string, <code>register</code>
+and <code>deregister</code> raise <code>SYNTAX 93.911</code>, as <a href="#r-class.commandhandler.name">the name
+rule</a> says, and send that answer nothing. ooRexx
+sends the answer <code>==</code> twice and converts it once more, sending it <code>request</code> with
+<code>STRING</code> and then <code>makeString</code>: it takes the name when that gives a string and
+raises <code>SYNTAX 88.909</code> when it does not. In the example the name's <code>request</code>
+answers first an object whose <code>makeString</code> gives the name and that logs the
+messages it is sent, and then a plain object. ooRexx registers and deregisters
+the handler for the first and raises <code>SYNTAX 88.909</code> for the second.</p>
+<pre><code class="language-rexx">do name over .array~of(.text~new, .object~new)
+  .local~name = name
+  call try 'register'
+  call try 'deregister'
+end
+exit
+try:
+  .local~log = ''
+  signal on syntax name refused
+  if arg(1) == 'register' then
+    x = .commandhandler~register(.wrapper~new, .handler~new)
+  else x = .commandhandler~deregister(.wrapper~new)
+  say arg(1) 'went through |'.log
+  return
+refused:
+  say arg(1) 'raised' condition('o')~code '|'.log
+  return
+::class handler inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .local~name
+::class text
+::method makeString
+  .local~log = .log 'makeString'
+  return 'spec_ch_dev183'
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+</code></pre>
+<pre><code class="language-output">register raised 93.911 |
+deregister raised 93.911 |
+register raised 93.911 |
+deregister raised 93.911 |
+</code></pre>
 <div class="rule" id="r-class.commandhandler.deviation.208"><a href="#r-class.commandhandler.deviation.208">[class.commandhandler.deviation.208]</a></div>
 <p><code>register</code> and <code>deregister</code> tell a <code>.nil</code> handler apart by its identity and
 send the handler no message for it
@@ -918,6 +1094,38 @@ say 'deregistered' x~class~id .environment~log
 </code></pre>
 <pre><code class="language-output">registered SAME sent:
 deregistered SAME sent:
+</code></pre>
+<div class="rule" id="r-class.commandhandler.deviation.239"><a href="#r-class.commandhandler.deviation.239">[class.commandhandler.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that <code>register</code> sends the handler is read as a truth
+value, as <a href="#r-class.commandhandler.register">the register rule</a> says, so an
+object that converts to <code>1</code> is accepted and <code>.nil</code> and a plain object raise
+<code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it raises
+<code>SYNTAX 97.1</code> for each of the three.</p>
+<pre><code class="language-rexx">do v over .array~of(.one~new, .nil, .object~new)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_dev', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_dev')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+::class one
+::method makestring
+  return '1'
+</code></pre>
+<pre><code class="language-output">registered
+34.901
+34.901
 </code></pre>
 
                     </main>

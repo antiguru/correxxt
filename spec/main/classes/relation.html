@@ -1059,31 +1059,32 @@ argument, the other collection: none, or an omitted one, raises <code>SYNTAX 93.
 and a second raises <code>SYNTAX 93.902</code>. The argument is read as a list of entries
 as <a href="collection.html#r-class.collection.operand">the operand rule</a> says: what its <code>isA</code> answers
 decides whether it is sent <code>allItems</code>, <code>supplier</code> or <code>makeArray</code>, and an answer
-that is neither 0 nor 1 raises <code>SYNTAX 34.1</code>. All five send <code>supplier</code> to a
-map, <code>difference</code> and <code>subset</code> included, and none of them sends <code>items</code> to the
+that is neither 0 nor 1 raises <code>SYNTAX 34.1</code>. All five send <code>supplier</code> to a map,
+<code>difference</code> and <code>subset</code> included, and none of them sends <code>items</code> to the
 argument; in both the five differ from the operations of
 <a href="collection.html"><code>Collection</code></a>. An element of a list is an index and an item at
 once, and an entry of a map is its own index with its own item. The answers of
 <code>allItems</code> and <code>makeArray</code> are read as <a href="collection.html#r-class.collection.operand.list">the list
-rule</a> says, an instance of a subclass of
-<code>List</code> included (<a href="#r-class.relation.deviation.118">Deviation 118</a>); one with no
+rule</a> says, an instance of a subclass of <code>List</code>
+included (<a href="#r-class.relation.deviation.118">Deviation 118</a>); one with no
 <code>makeArray</code> method raises <code>SYNTAX 98.913</code>. A supplier is sent <code>available</code>, and
 while that answers true <code>index</code> and <code>item</code>, then <code>next</code>: <code>union</code>, <code>difference</code>
-and <code>subset</code> send <code>item</code> before <code>index</code>, <code>intersection</code> and <code>xor</code> <code>index</code>
-before <code>item</code>. An argument that <code>isA</code> does not report as ordered or as a map
-and that has no <code>makeArray</code> method, <code>.nil</code> included, raises <code>SYNTAX 93.948</code>,
-and so does a supplier that is <code>.nil</code>. The five work on the object that <code>copy</code>
-of the receiver answers, and <code>intersection</code> and <code>xor</code> also on the one that
-<code>new</code> of its class answers (<a href="#r-class.relation.setops.sends">their rule</a>), so
-the answers are instances of the class of the receiver unless a subclass
-overrides those; any object that understands the messages sent to it will do.
-A message that the copy, the new object or the supplier does not understand
-raises <code>SYNTAX 93.948</code> when it is sent; an <code>UNKNOWN</code> method counts as
-understanding it. The entries are compared as pairs: an index is equal by
-<a href="#r-class.relation.indexes">the index rule</a> and an item by <code>==</code>. In the example
-each kind of argument records the message it is sent, then a map argument
-records the order of the messages to its supplier, and the last cases show
-errors.</p>
+and <code>subset</code> send <code>item</code> before <code>index</code>, <code>intersection</code> and <code>xor</code> <code>index</code> before
+<code>item</code>. An argument that <code>isA</code> does not report as ordered or as a map and that
+has neither a <code>makeArray</code> method nor an <code>unknown</code> method, <code>.nil</code> included,
+raises <code>SYNTAX 93.948</code>, and so does a supplier that is <code>.nil</code>. An <code>unknown</code>
+method stands in for the <code>makeArray</code> that the argument lacks, and the argument
+is not asked what it understands. The five work on the object that <code>copy</code> of the
+receiver answers, and <code>intersection</code> and <code>xor</code> also on the one that <code>new</code> of its
+class answers (<a href="#r-class.relation.setops.sends">their rule</a>), so the answers are
+instances of the class of the receiver unless a subclass overrides those; any
+object that understands the messages sent to it will do. A message that the
+copy, the new object or the supplier does not understand raises <code>SYNTAX 93.948</code>
+when it is sent; an <code>UNKNOWN</code> method counts as understanding it. The entries are
+compared as pairs: an index is equal by <a href="#r-class.relation.indexes">the index
+rule</a> and an item by <code>==</code>. In the example each kind of
+argument records the message it is sent, then a map argument records the order
+of the messages to its supplier, and the last cases show errors.</p>
 <pre><code class="language-rexx">.local~log = .array~new
 do op over 'union difference intersection xor subset'~makeArray(' ')
   line = op':'
@@ -1225,6 +1226,32 @@ r~union(.pk~new(.object~new))  =&gt; 98.913
 r~xor(.ord~new) =&gt; 98.913
 .nocopy~new~union(.array~of(1)) =&gt; 93.948
 r~union(.noitem~new) =&gt; 93.948
+</code></pre>
+<pre><code class="language-rexx">do op over 'union difference intersection xor subset'~makeArray(' ')
+  .local~log = ''
+  say op '=&gt;' try(op) .local~log
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .relation~new~send(op, .quiet~new)
+  return 'ok'
+bad: return condition('o')~code
+::class quiet
+::method hasMethod
+  .local~log = space(.local~log 'hasMethod')
+  return .false
+::method unknown
+  .local~log = space(.local~log arg(1))
+  if arg(1) == 'MAKEARRAY' then return .array~of('x')
+  return .nil
+</code></pre>
+<pre><code class="language-output">union =&gt; ok MAKEARRAY
+difference =&gt; ok MAKEARRAY
+intersection =&gt; ok MAKEARRAY
+xor =&gt; ok MAKEARRAY
+subset =&gt; ok MAKEARRAY
 </code></pre>
 <div class="rule" id="r-class.relation.union"><a href="#r-class.relation.union">[class.relation.union]</a></div>
 <p><code>union(other)</code> answers the object that <code>copy</code> of the receiver answers, after

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="ticker"><a class="header" href="#ticker">Ticker</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Ticker Class; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; attachment; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; cancel; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; canceled/cancelled; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Ticker Class &gt; interval</p>
-<p class="deviations">Deviations: D109, D119, D135, D183, D206</p>
+<p class="deviations">Deviations: D109, D119, D135, D183, D206, D239</p>
 <p>A <code>Ticker</code> is a repeating timer. It is made for an interval, a target that
 wants to hear of it and, if the program likes, an object to attach; at the end
 of every interval it sends its target <code>triggered</code>, until it is cancelled, and
@@ -377,8 +377,14 @@ When the span is negative <code>init</code> stops after <code>sign</code>; the f
 build the text of the error are not specified. A ticker that is refused for
 its target sends the interval nothing. <code>init</code> sends no message to the
 attachment, and none to the ticker itself, so an override of <code>attachment</code> or
-<code>interval</code> does not run. The example logs the sends of an override of each
-message in a subclass of <code>TimeSpan</code>.</p>
+<code>interval</code> does not run. The answer of the <code>isA</code> that the target is sent is read
+as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: one that is then neither 0 nor 1
+raises <code>SYNTAX 34.901</code> (<a href="#r-class.ticker.deviation.239">Deviation 239</a>). The
+interval is sent <code>isA</code> with <code>TimeSpan</code>, whose answer is read as the value of an
+IF is: one that is neither 0 nor 1 raises <code>SYNTAX 34.1</code>. Whether the interval is
+a <code>DateTime</code>, and whether it or what its <code>request</code> or <code>string</code> answers is a
+string, is a property of its class, and no message is sent for it. The example
+logs the sends of an override of each message in a subclass of <code>TimeSpan</code>.</p>
 <pre><code class="language-rexx">.environment~log = .list~new
 n = .note~new
 ts = .span~fromSeconds(600)
@@ -424,6 +430,71 @@ c~cancel
 seconds: isA AlarmNotification
 negative: 93.951 isA AlarmNotification sign
 refused: 88.914 0
+</code></pre>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, ' 1', .nil)
+  .local~answer = v
+  line = ''
+  do kind over .array~of(.TimeSpan)
+    .local~kind = kind
+    line = line try()
+  end
+  say line~strip
+end
+exit
+try: procedure
+  signal on syntax name bad
+  a = .ticker~new(.time~new, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method triggered
+::class time
+::method isA
+  use arg class
+  if class == .local~kind then return .local~answer
+  return 0
+::method totalMicroseconds
+  return 1000000000
+::method sign
+  return 1
+::method days
+  return 0
+::method '-'
+  return .timespan~new(1000000000)
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">made
+34.1
+34.1
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+say try(.giver~new) try(.claims~new)
+say 'isInstanceOf sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg time
+  signal on syntax name bad
+  a = .ticker~new(time, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method triggered
+::class giver
+::method request
+  return .claims~new
+::method string
+  return .claims~new
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+</code></pre>
+<pre><code class="language-output">93.951 93.951
+isInstanceOf sent 0 times
 </code></pre>
 <h2 id="what-the-ticker-answers"><a class="header" href="#what-the-ticker-answers">What the ticker answers</a></h2>
 <div class="rule" id="r-class.ticker.interval"><a href="#r-class.ticker.interval">[class.ticker.interval]</a></div>
@@ -795,6 +866,35 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+</code></pre>
+<div class="rule" id="r-class.ticker.deviation.239"><a href="#r-class.ticker.deviation.239">[class.ticker.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> with <code>AlarmNotification</code> that <code>init</code> sends the target is
+read as a truth value, as <a href="#r-class.ticker.init.sends">the sends rule</a> says, so
+an object that converts to <code>1</code> accepts the target and <code>.nil</code> and a plain object
+raise <code>SYNTAX 34.901</code>. ooRexx sends the answer the operator <code>\</code>, so it raises
+<code>SYNTAX 97.1</code> for each of the three.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try()
+end
+exit
+try: procedure
+  signal on syntax name bad
+  a = .ticker~new(1000, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method isA
+  return .local~answer
+::method triggered
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">made
+34.901
+34.901
 </code></pre>
 
                     </main>

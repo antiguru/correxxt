@@ -617,14 +617,15 @@ false the walk ends. What <code>index</code> and <code>item</code> answer become
 the two arrays, whatever an override answers, and those arrays are the ones
 that every later call answers. An error raised by one of these messages ends
 the method with that error: an <code>available</code> that never answers 0 makes <code>next</code>
-raise <code>93.937</code>, one that answers anything other than the string <code>0</code> or <code>1</code>,
-even <code>' 1'</code> or <code>'1.0'</code>, raises <code>34.3</code>, and an <code>available</code>, <code>index</code> or <code>item</code>
-that answers no value raises <code>91.999</code>. The two methods send nothing to the
-arrays and nothing to the answers. A call that finds the arrays collected
-already sends the private message only, and the same messages are sent
-whichever of the two methods is the first call. In the example the first class
-counts the messages it receives, the second changes what <code>item</code> and <code>index</code>
-answer, and the third ends the walk early; the last example shows the errors.</p>
+raise <code>93.937</code>, one whose answer is not <code>0</code> or <code>1</code> as <a href="../expressions/logical.html#r-expr.logical.truth">the truth
+rule</a> reads it, even <code>' 1'</code> or <code>'1.0'</code>, raises <code>34.3</code>, and
+an <code>available</code>, <code>index</code> or <code>item</code> that answers no value raises <code>91.999</code>. The two
+methods send nothing to the arrays and nothing to the answers. A call that finds
+the arrays collected already sends the private message only, and the same
+messages are sent whichever of the two methods is the first call. In the example
+the first class counts the messages it receives, the second changes what <code>item</code>
+and <code>index</code> answer, and the third ends the walk early; the last example shows
+the errors.</p>
 <pre><code class="language-rexx">.local~log = .array~new
 .local~on = 0
 s = .spy~new(.array~of(1, 2, 3), .array~of('a', 'b', 'c'))

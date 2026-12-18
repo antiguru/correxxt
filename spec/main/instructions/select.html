@@ -321,7 +321,8 @@ first true comparison. The comparison is the strict one, so <code>1</code> does 
 <code>1.0</code>, a blank counts, and the case of letters counts. The expressions need
 not be <code>0</code> or <code>1</code>, and no value of a WHEN raises <code>SYNTAX 34.2</code>, so a case that
 matches no WHEN raises <code>SYNTAX 7.3</code> as above. When the case value is an
-object, the <code>==</code> message goes to it, and its answer must be <code>0</code> or <code>1</code>: any
+object, the <code>==</code> message goes to it, and its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: any
 other answer, such as the text <code>banana</code> or the number <code>2</code>, raises
 <code>SYNTAX 34.905</code>.</p>
 <pre><code class="language-rexx">x = 'b'

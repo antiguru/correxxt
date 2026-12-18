@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="circularqueue"><a class="header" href="#circularqueue">CircularQueue</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; CircularQueue Class; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; init; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; append; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; insert; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; intersection; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; makeString; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; push; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; queue; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; resize; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; section; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; size; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; string; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; union; Builtin Classes &gt; Collection Classes &gt; CircularQueue Class &gt; xor</p>
-<p class="deviations">Deviations: D109, D121, D183, D206</p>
+<p class="deviations">Deviations: D109, D121, D183, D206, D239</p>
 <p>A <code>CircularQueue</code> is a <a href="queue.html"><code>Queue</code></a> that has a size, fixed when it is
 made and changed by <code>resize</code>: it never holds more items than that. An item
 added to a full queue pushes another out at the opposite end, so a circular
@@ -1155,8 +1155,9 @@ receiver, or, when it holds more items, their number. <code>difference</code>, <
 answers a circular queue of the receiver's class and size, and <code>appendAll</code>
 answers the receiver and adds through <code>append</code>, so that the items that do not
 fit push the first ones out. The argument is read as <a href="orderedcollection.html#r-class.orderedcollection.operand">the operand
-rule</a> says, and each takes exactly one:
-none raises <code>SYNTAX 93.901</code> and a second raises <code>SYNTAX 93.902</code>.</p>
+rule</a> says, the answer of its <code>isA</code> as a
+truth value (<a href="#r-class.circularqueue.deviation.239">Deviation 239</a>), and each
+takes exactly one: none raises <code>SYNTAX 93.901</code> and a second raises <code>SYNTAX 93.902</code>.</p>
 <pre><code class="language-rexx">a = .circularqueue~new(6)
 a~queue(1); a~queue(2); a~queue(3)
 call show a~union(.array~of(9))
@@ -1821,6 +1822,42 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 enhanced Object
+</code></pre>
+<div class="rule" id="r-class.circularqueue.deviation.239"><a href="#r-class.circularqueue.deviation.239">[class.circularqueue.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that <code>union</code>, <code>intersection</code> and <code>xor</code> send their
+argument is read as a truth value, as <a href="#r-class.circularqueue.set">the set rule</a>
+says, so an object that converts to <code>1</code> makes the argument a list and <code>.nil</code>
+and a plain object raise <code>SYNTAX 34.901</code>. ooRexx raises <code>SYNTAX 93.948</code> for each
+of the three.</p>
+<pre><code class="language-rexx">do op over 'union intersection xor'~makeArray(' ')
+  line = op
+  do v over .array~of(.yes~new, .nil, .object~new)
+    .local~answer = v
+    line = line try(op)
+  end
+  say line
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .circularqueue~of('a')~send(op, .vague~new)
+  return '['r~makeArray~makeString('L', '+')']'
+bad: return condition('o')~code
+::class vague
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('x')
+::method items
+  return 1
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">union [a+x] 34.901 34.901
+intersection [] 34.901 34.901
+xor [a+x] 34.901 34.901
 </code></pre>
 
                     </main>

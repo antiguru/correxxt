@@ -244,7 +244,8 @@ bad: say arg(1) condition('o')~code
 <code>string</code>, or with an omitted place, the line is that text alone and nothing more
 is added, so that <code>lineOut</code> alone ends a line that <code>charOut</code> began, and writes
 nothing when no line is begun. A <code>string</code> that is not a string is replaced by
-the answer of its <code>string</code> method, and not of its <code>makeString</code> or its <code>request</code>;
+the answer of its <code>string</code> method, and not of its <code>makeString</code> or its <code>request</code>,
+and whether it is a string is a property of its class, which no message asks;
 an instance of a subclass of <code>String</code> is a string here (<a href="#r-class.commandoutput.deviation.109">the deviation
 rule</a>); <code>.nil</code> is <code>The NIL object</code>. A line
 end inside <code>string</code> does not split the line: it is written as one line, with the
@@ -278,6 +279,8 @@ x = .commandhandler~deregister('spec_co_lineout')
   return 'from makestring'
 ::method string
   return 'from string'
+::method isInstanceOf
+  return 1
 ::class made
 ::method makestring
   return 'only makestring'
@@ -325,7 +328,7 @@ x = .commandhandler~deregister('spec_co_charout')
   say o~charout('0a'x),
     o~charout('ef' || '0a'x || 'gh' || '0a'x || '0a'x || 'ij')
   say o~charout('a' || '0d0a'x || 'b' || '0d'x || 'c')
-  say o~charout(12.50) o~charout(.nil)
+  say o~charout(12.50) o~charout(.nil) o~charout(.claims~new)
   do e over .array~of("o~charout('a', 1)", "o~charout(, 1)",,
       "o~charout('a', , 3)")
     self~try(o, e)
@@ -339,11 +342,16 @@ x = .commandhandler~deregister('spec_co_charout')
   return
 bad: say e condition('o')~code
   return
+::class claims
+::method string
+  return '!'
+::method isInstanceOf
+  return 1
 </code></pre>
 <pre><code class="language-output">0 0 0 0
 0 0
 0
-0 0
+0 0 0
 o~charout('a', 1) 93.963
 o~charout(, 1) 93.963
 o~charout('a', , 3) 93.902
@@ -352,7 +360,7 @@ o~charout('a', , 3) 93.902
 3 &lt;gh&gt;
 4 &lt;&gt;
 5 &lt;ija\r&gt;
-6 &lt;b\rc12.50The NIL object&gt;
+6 &lt;b\rc12.50The NIL object!&gt;
 </code></pre>
 <div class="rule" id="r-class.commandoutput.pending"><a href="#r-class.commandoutput.pending">[class.commandoutput.pending]</a></div>
 <p>The text that <code>charOut</code> has written after the last line end is not yet a line,

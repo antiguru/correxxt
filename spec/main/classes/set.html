@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="set"><a class="header" href="#set">Set</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; Set Class; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; new (Class Method); Builtin Classes &gt; Collection Classes &gt; Set Class &gt; of (Class Method); Builtin Classes &gt; Collection Classes &gt; Set Class &gt; []; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; []=; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; allIndexes; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; allItems; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; at; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; empty; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; hasIndex; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; hasItem; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; index; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; intersection; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; isEmpty; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; items; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; makeArray; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; put; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; putAll; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; remove; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; removeItem; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; subset; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; supplier; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; union; Builtin Classes &gt; Collection Classes &gt; Set Class &gt; xor</p>
-<p class="deviations">Deviations: D33, D84, D109, D125</p>
+<p class="deviations">Deviations: D33, D84, D109, D125, D239</p>
 <p>A <code>Set</code> holds members, each an object that is its own index: <code>put</code> stores an
 item and the item is the index it is found by, so a member occurs once however
 often it is put. Members are found as a <a href="table.html">table</a> finds its indexes,
@@ -869,17 +869,19 @@ s~putAll(.nil) =&gt; 93.948
 <h2 id="combining-sets"><a class="header" href="#combining-sets">Combining sets</a></h2>
 <div class="rule" id="r-class.set.operand"><a href="#r-class.set.operand">[class.set.operand]</a></div>
 <p><code>putAll</code>, <code>union</code>, <code>intersection</code> and <code>xor</code> read their argument by sending it
-<code>isA</code> with the class <code>Collection</code>: an answer of 1 means the argument is sent
-<code>allItems</code>, an answer of 0 means it is sent <code>makeArray</code>, and any other answer,
+<code>isA</code> with the class <code>Collection</code>, whose answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, with the code of <a href="../instructions/if.html#r-instr.if.value">an IF</a>: 1
+means the argument is sent <code>allItems</code>, 0 means it is sent <code>makeArray</code>, an answer
+that is not a string counts as the string it converts to, and any other value,
 <code>.nil</code> among them, raises <code>SYNTAX 34.1</code>. An argument that does not understand
 the message it is sent, <code>.nil</code> among them, raises <code>SYNTAX 93.948</code>. <code>subset</code>
-sends no <code>isA</code>: it sends <code>allItems</code> to its argument whatever it is.
-<code>difference</code> is not declared by <code>Set</code>; <a href="collection.html#r-class.collection.operand">the operand rule of
+sends no <code>isA</code>: it sends <code>allItems</code> to its argument whatever it is. <code>difference</code>
+is not declared by <code>Set</code>; <a href="collection.html#r-class.collection.operand">the operand rule of
 <code>Collection</code></a> reads its argument. The operations
 check the number of arguments first: none raises <code>SYNTAX 93.901</code> and a second
 raises <code>SYNTAX 93.902</code>. What the argument answers is read as <a href="#r-class.set.operand.list">the list
-rule</a> says. The example records the messages that
-each kind of argument is sent.</p>
+rule</a> says. The example records the messages that each
+kind of argument is sent.</p>
 <pre><code class="language-rexx">.local~log = .array~new
 do op over 'putAll union intersection xor subset'~makeArray(' ')
   line = op':'
@@ -929,6 +931,39 @@ intersection: isA+allItems isA+makeArray 34.1 93.948
 xor: isA+allItems isA+makeArray 34.1 93.948
 subset: allItems allItems allItems 93.948
 </code></pre>
+<pre><code class="language-rexx">do v over .array~of(.one~new, .zero~new, .two~new, ' 1')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .set~of('x')~union(.asker~new)~items
+  return
+bad: say condition('o')~code
+  return
+::class one
+::method makestring
+  return '1'
+::class zero
+::method makestring
+  return '0'
+::class two
+::method makestring
+  return '2'
+::class asker
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('a', 'b')
+::method makearray
+  return .array~of('a')
+</code></pre>
+<pre><code class="language-output">3
+2
+34.1
+34.1
+</code></pre>
 <div class="rule" id="r-class.set.operand.list"><a href="#r-class.set.operand.list">[class.set.operand.list]</a></div>
 <p>The answer of <code>allItems</code> or <code>makeArray</code> is read by sending it <code>items</code>, with no
 argument, and then <code>[]</code> with each position from 1 up to the number that <code>items</code>
@@ -941,8 +976,11 @@ positions as it has items, not as its size. An answer that is a <code>List</code
 instance of a subclass of <code>List</code>, is the one kind read otherwise: its members
 are all its items, in the order of the list, not the entries at the positions 1
 up to its number of items (<a href="#r-class.set.deviation.125">Deviation 125</a>). The
-answer of <code>items</code> is read as a number: one that is not a number raises <code>SYNTAX 41.1</code>, and a negative one reads no position. An error that <code>[]</code> raises is the
-error of the operation, after the members before it have been handled.</p>
+answer of <code>items</code> is read as a number: a string that is not a number raises
+<code>SYNTAX 41.1</code>, a negative one reads no position, and an answer that is not an
+instance of <code>String</code>, <code>.nil</code> and an <code>Array</code> among them, raises <code>SYNTAX 93.948</code>
+before any position is read. An error that <code>[]</code> raises is the error of the
+operation, after the members before it have been handled.</p>
 <pre><code class="language-rexx">a = .array~new(5)
 a[2] = 'two'
 s = .set~new
@@ -955,6 +993,8 @@ s = .set~new
 s~putAll(.pk~new(.logarr~of('p', 'q')))
 say s~allItems~sort~makeString('L', ',')
 call try 's~putAll(.pk~new(.walk~new("x", "e")))'
+call try 's~union(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 's~putAll(.pk~new(.walk~new(.nil, "e")))'
 s = .set~new
 call try 's~putAll(.pk~new(.walk~new(2, "boom")))'
 say s~items s~hasItem('boom1')
@@ -1004,6 +1044,8 @@ items
 [] 2
 p,q
 s~putAll(.pk~new(.walk~new("x", "e"))) =&gt; 41.1
+s~union(.pk~new(.walk~new(.array~of(1), "e"))) =&gt; 93.948
+s~putAll(.pk~new(.walk~new(.nil, "e"))) =&gt; 93.948
 s~putAll(.pk~new(.walk~new(2, "boom"))) =&gt; 93.900
 1 1
 s~putAll(.pk~new(.object~new)) =&gt; 93.948
@@ -1014,8 +1056,12 @@ s~putAll(.pk~new(.object~new)) =&gt; 93.948
 each member of the argument has been added to it: for each member, in the
 order of <a href="#r-class.set.operand.list">the list rule</a>, <code>hasIndex</code> is sent to the
 copy with the member and, when that answers false, <code>put</code> with the member as
-the only argument. The receiver and the argument are not changed, and the copy
-is an instance of the class of the receiver.</p>
+the only argument. The answer of <code>hasIndex</code> is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: an answer that is not a string counts as the
+string it converts to, and one that is then neither 0 nor 1, <code>.nil</code> included,
+raises <code>SYNTAX 34.901</code> (<a href="#r-class.set.deviation.239">Deviation 239</a>). The
+receiver and the argument are not changed, and the copy is an instance of the
+class of the receiver.</p>
 <pre><code class="language-rexx">a = .set~of('a', 'b')
 b = .set~of('b', 'c')
 u = a~union(b)
@@ -1415,6 +1461,32 @@ say .set~of('q', 'r')~subset(.pk~new(.list~of('q', 'r')))
 </code></pre>
 <pre><code class="language-output">3 1 1 1 0
 1
+</code></pre>
+<div class="rule" id="r-class.set.deviation.239"><a href="#r-class.set.deviation.239">[class.set.deviation.239]</a></div>
+<p>The answer of the <code>hasIndex</code> that <code>union</code> sends its copy of the receiver is read
+as a truth value, as <a href="#r-class.set.union">the union rule</a> says, so an object that
+converts to <code>1</code> counts as 1 and <code>.nil</code> raises <code>SYNTAX 34.901</code>. ooRexx raises
+<code>SYNTAX 93.948</code> for both.</p>
+<pre><code class="language-rexx">do v over .array~of(.yes~new, .nil)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .ss~of('a')~union(.array~of('b'))~items
+  return
+bad: say condition('o')~code
+  return
+::class ss subclass set
+::method hasIndex
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">1
+34.901
 </code></pre>
 
                     </main>

@@ -252,7 +252,9 @@ rule</a> gives. An object that
 converts to <code>1</code> takes the THEN branch, and one that converts to any other
 string, such as <code>.nil</code>, raises <code>34.1</code>. The test does not look at the number
 form: <code>1 + 0</code> and <code>5 - 5</code> are logical because they come out as <code>1</code> and <code>0</code>,
-and <code>01</code> is not logical because it is the text <code>01</code>.</p>
+and <code>01</code> is not logical because it is the text <code>01</code>. An answer to a message
+that an instruction or a built-in method uses as a truth value is read in the
+same way, as <a href="../expressions/logical.html#r-expr.logical.truth">the truth rule</a> says.</p>
 <pre><code class="language-rexx">call try '1 + 0'
 call try '5 - 5'
 call try '2'

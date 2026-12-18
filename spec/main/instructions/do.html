@@ -177,7 +177,7 @@
 <pre><code>DO [LABEL name] [COUNTER name] [repetitor] [conditional]; instructions; END [name]
 </code></pre>
 <p class="references">ANSI: 6.3.2.12, 8.3.6; rexxref: Keyword Instructions &gt; DO</p>
-<p class="deviations">Deviations: D1, D25, D26, D38, D47, D118</p>
+<p class="deviations">Deviations: D1, D25, D26, D38, D47, D118, D243</p>
 <p>DO opens a block of instructions that ends at a matching END. Without
 anything after the keyword it groups the clauses so that they stand where
 the language expects one instruction. With a repetitor, a condition, or both,
@@ -695,7 +695,12 @@ number of entries as it does in an OVER loop. A phrase repeated raises
 <code>SYNTAX 27.902</code>. WITH starts this form only when INDEX, ITEM or OVER follows
 it, and such a clause with no OVER raises <code>SYNTAX 27.904</code>. An object that does
 not answer <code>SUPPLIER</code> raises <code>SYNTAX 97.1</code>, and an answer that is not a
-Supplier raises <code>SYNTAX 98.994</code>.</p>
+Supplier raises <code>SYNTAX 98.994</code>. What the supplier's <code>available</code> answers is read
+as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>: an answer that is neither <code>0</code> nor <code>1</code>
+raises <code>SYNTAX 34.906</code>, and an <code>available</code> that answers nothing raises
+<code>SYNTAX 91.999</code>. An <code>index</code> or an <code>item</code> that answers nothing raises <code>SYNTAX 91.999</code> too, as the same message <a href="../expressions/messages.html#r-expr.messages.cascade">used as a term</a>
+does, and the variable it was for keeps the value it had (<a href="#r-instr.do.deviation.243">Deviation
+243</a>).</p>
 <pre><code class="language-rexx">a = .array~of('x', 'y', 'z')
 do with index ix item it over a
   say ix it
@@ -764,6 +769,30 @@ five
 do with over 5; say "five"; end =&gt; ok
 do with over .onlysup~new; say "p"; end =&gt; 98.913
 </code></pre>
+<pre><code class="language-rexx">.local~answer = .nil
+call try
+.local~answer = 'none'
+call try
+exit
+try:
+  signal on syntax name e
+  do with item it over .sup~new
+    say 'pass' it
+  end
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class sup subclass supplier
+::method init
+  self~init:super(.array~of('v'), .array~of(1))
+::method available
+  if .local~answer == 'none' then return
+  return .local~answer
+</code></pre>
+<pre><code class="language-output no-oracle">34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
+91.999 No result returned from message "AVAILABLE".
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="conditions"><a class="header" href="#conditions">Conditions</a></h2>
 <div class="rule" id="r-instr.do.while"><a href="#r-instr.do.while">[instr.do.while]</a></div>
 <p>A WHILE phrase ends the loop when its expression is false. It is tested before
@@ -771,12 +800,12 @@ every pass, after the step and the LIMIT and FOR tests of a controlled loop
 and after the item of an OVER or WITH loop was assigned, so the expression
 sees the control variable of the pass that it guards. A WHILE that is false
 the first time runs no pass. The expression must be a <a href="../expressions/logical.html#r-expr.logical.value">logical
-value</a>, and a value that is not <code>0</code> or <code>1</code> raises
-<code>SYNTAX 34.3</code>. The list form <code>WHILE a, b</code> follows <a href="if.html#r-instr.if.list">the list rule of
-IF</a>: the expressions are evaluated from left to right up to
-the first that is false, and an expression that is evaluated and is not <code>0</code> or
-<code>1</code> raises <code>SYNTAX 34.6</code>. WHILE and UNTIL cannot both appear in one clause,
-and the attempt raises <code>SYNTAX 27.1</code>.</p>
+value</a>, read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth value</a>, and
+a value that is not <code>0</code> or <code>1</code> raises <code>SYNTAX 34.3</code>. The list form <code>WHILE a, b</code>
+follows <a href="if.html#r-instr.if.list">the list rule of IF</a>: the expressions are evaluated
+from left to right up to the first that is false, and an expression that is
+evaluated and is not <code>0</code> or <code>1</code> raises <code>SYNTAX 34.6</code>. WHILE and UNTIL cannot
+both appear in one clause, and the attempt raises <code>SYNTAX 27.1</code>.</p>
 <pre><code class="language-rexx">n = 0
 do while n &lt; 3
   n = n + 1
@@ -1180,7 +1209,8 @@ BETA GAMMA ALPHA
 </code></pre>
 <div class="rule" id="r-instr.do.deviation.25"><a href="#r-instr.do.deviation.25">[instr.do.deviation.25]</a></div>
 <p>When the TO test or the direction test of a controlled loop sends a comparison
-message to an object, the loop reads the answer as it reads a WHILE. The
+message to an object, the loop reads the answer as it reads a WHILE, as <a href="../expressions/logical.html#r-expr.logical.truth">a
+truth value</a>. The
 answer <code>1</code> ends the loop, <code>0</code> lets it go on, and any other answer raises
 <code>SYNTAX 34.901</code>. ooRexx ends the loop only when the answer is the <code>.true</code>
 object itself, and goes on for every other answer, a computed <code>1</code> included, so
@@ -1386,6 +1416,49 @@ end
 </code></pre>
 <pre><code class="language-output">makearray sent
 answered
+</code></pre>
+<div class="rule" id="r-instr.do.deviation.243"><a href="#r-instr.do.deviation.243">[instr.do.deviation.243]</a></div>
+<p>A supplier's <code>index</code> or <code>item</code> that answers nothing raises <code>SYNTAX 91.999</code>,
+which names the message, and the variable it was for keeps the value it had.
+ooRexx raises nothing: it drops that variable for the pass and goes on, so
+that a value set before the loop is gone. In the example it runs every pass
+and prints <code>i 0 I / v b</code> for the first loop, <code>i 2 / v 0 V</code> for the second and
+<code>x.1 0 X.1 / x.2 b</code> for the third, with no error line.</p>
+<pre><code class="language-rexx">i = 'pre'; v = 'pre'
+s = .noindex~new
+call try 'do with index i item v over s; end'
+say 'i' var('i') i '/ v' v
+s = .noitem~new
+call try 'do with item v index i over s; end'
+say 'i' i '/ v' var('v') v
+x. = 'stem'
+s = .noindex~new
+call try 'do with index x.1 item x.2 over s; end'
+say 'x.1' var('x.1') x.1 '/ x.2' x.2
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class noindex subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method index
+  nop
+::class noitem subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method item
+  nop
+</code></pre>
+<pre><code class="language-output">91.999 No result returned from message "INDEX".
+i 1 pre / v pre
+91.999 No result returned from message "ITEM".
+i 1 / v 1 pre
+91.999 No result returned from message "INDEX".
+x.1 1 stem / x.2 stem
 </code></pre>
 
                     </main>

@@ -340,6 +340,57 @@ bad: say arg(1) '=&gt;' condition('o')~code
 \ .nil =&gt; 97.1
 1 &amp; .one~new =&gt; 1
 </code></pre>
+<h2 id="answers-used-as-truth-values"><a class="header" href="#answers-used-as-truth-values">Answers used as truth values</a></h2>
+<div class="rule" id="r-expr.logical.truth"><a href="#r-expr.logical.truth">[expr.logical.truth]</a></div>
+<p>An answer to a message that an instruction or a built-in method uses as a truth
+value is read as <a href="../instructions/if.html#r-instr.if.value">the value of an IF</a> is read. An answer that
+is not a string counts as the string that <a href="../conventions.html#r-conv.string.object">the conversion
+rule</a> makes of it, an instance of a subclass of <code>String</code>
+counts as its own characters, and that string must be exactly <code>0</code> or exactly
+<code>1</code>, as <a href="#r-expr.logical.value">the value rule</a> says. Any other answer raises
+<code>SYNTAX 34</code>, with the minor code that the rule of the instruction or method
+names. The <code>.true</code> object, the string <code>1</code> and an object that converts to <code>1</code> are
+therefore read alike, and <code>' 1'</code>, <code>'1.0'</code>, <code>.nil</code> and a plain object are refused
+alike. The rules that read an answer this way include IF, WHEN, the <code>WHILE</code> and
+<code>UNTIL</code> of a loop, <code>GUARD ... WHEN</code>, the <code>==</code> that <code>SELECT CASE</code> and a CATCH
+code send, the <code>available</code> of <code>DO ... OVER</code>, a security manager's answer, the
+lookups of a collection by <code>==</code>, and what a collection operation asks its
+argument with <code>isA</code> or the receiver with <code>hasIndex</code>. A message that answers
+nothing is not a truth value either: wherever its answer is read so, it raises
+<code>SYNTAX 91.999</code>, as it does where an IF reads it. The logical operators do not
+read their left operand this way: an operator is a message to its left operand,
+as <a href="#r-expr.logical.object">the object rule</a> says, so an object there is sent the
+operator, and one that does not define it raises <code>SYNTAX 97.1</code>.</p>
+<pre><code class="language-rexx">answers = .array~of(.true, '1', '0', ' 1', '1.0', .nil, .one~new)
+do a over answers
+  .local~answer = a
+  say left('['a~string']', 16) iftest() itemtest()
+end
+exit
+iftest: procedure
+  signal on syntax name ifbad
+  if .liar~new == 1 then return 'IF:1'
+  return 'IF:0'
+ifbad: return 'IF:'condition('o')~code
+itemtest: procedure
+  signal on syntax name itembad
+  return 'hasItem:'.array~of(1)~hasItem(.liar~new)
+itembad: return 'hasItem:'condition('o')~code
+::class liar
+::method '=='
+  return .local~answer
+::class one
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">[1]              IF:1 hasItem:1
+[1]              IF:1 hasItem:1
+[0]              IF:0 hasItem:0
+[ 1]             IF:34.1 hasItem:34.901
+[1.0]            IF:34.1 hasItem:34.901
+[The NIL object] IF:34.1 hasItem:34.901
+[an ONE]         IF:1 hasItem:1
+</code></pre>
 
                     </main>
 

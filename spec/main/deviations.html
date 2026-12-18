@@ -1442,7 +1442,27 @@ before uppercasing it. ooRexx sends <code>UPPER</code> to the name object, which
 <code>REQUEST('String')</code> and uses the returned string as the code. ooRexx sends
 <code>DATATYPE('N')</code> and <code>POS('.')</code> directly to the code object. An object that
 can supply valid code as text can still raise <code>SYNTAX 97.1</code> in the handler
-if it lacks a method ooRexx sends.</p>
+if it lacks a method ooRexx sends, and an object that supplies no text,
+which correxxt refuses with <code>SYNTAX 93.986</code>, raises <code>SYNTAX 97.1</code> there too.
+A variable name that <code>getVar</code>, <code>[]</code>, <code>setVar</code>, <code>[]=</code>, <code>hasVar</code> or <code>dropVar</code>
+takes, and the condition name of <code>raise</code>, are refused with <code>SYNTAX 93.985</code>
+and <code>SYNTAX 93.938</code> when what their <code>REQUEST('String')</code> answers is no string.
+ooRexx sends that answer <code>LEFT</code> for a variable name and <code>SPACE</code> for a
+condition name, so an answer without that method raises <code>SYNTAX 97.1</code> in the
+handler, even when it can supply valid text
+(<a href="classes/commandcontext.html#r-class.commandcontext.deviation.183">example</a>).</p>
+<p><code>Stream~new</code> refuses a name whose <code>REQUEST('STRING')</code> answers no string, and
+a name that claims to be a <code>File</code> whose <code>absolutePath</code> answers no string, with
+<code>SYNTAX 93.938</code>, <code>.nil</code> included, and sends that answer no message. ooRexx
+sends the answer <code>==</code> and converts it once more, with <code>REQUEST('STRING')</code> and
+then <code>makeString</code>: it takes the name when that gives a string, keeping the
+answer object as the name that <code>string</code> answers, and raises <code>SYNTAX 88.909</code>
+when it does not (<a href="classes/stream.html#r-class.stream.deviation.183">example</a>).</p>
+<p><code>CommandHandler~register</code> and <code>deregister</code> refuse a name whose
+<code>REQUEST('String')</code> answers no string with <code>SYNTAX 93.911</code>. ooRexx converts
+that answer once more, with <code>REQUEST('STRING')</code> and then <code>makeString</code>: it takes
+the name when that gives a string and raises <code>SYNTAX 88.909</code> when it does not
+(<a href="classes/commandhandler.html#r-class.commandhandler.deviation.183">example</a>).</p>
 <p><code>File~searchPath</code> can read a directory list through a string request when
 an object outside the array class hierarchy supplies no array. ooRexx raises
 <code>SYNTAX 98.913</code> when the array conversion fails.</p>
@@ -1838,6 +1858,71 @@ issues the command is evaluated, before any of these methods has been entered,
 asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).</p>
+<h2 id="239-an-answer-used-as-a-truth-value-is-read-as-an-if-reads-it"><a class="header" href="#239-an-answer-used-as-a-truth-value-is-read-as-an-if-reads-it">239. An answer used as a truth value is read as an IF reads it</a></h2>
+<p>Wherever an instruction or a built-in method uses the answer to a message as a
+truth value, correxxt reads it as the value of an IF is read
+(<a href="expressions/logical.html#r-expr.logical.truth">rule</a>): an object counts as the string it converts to,
+an instance of a subclass of <code>String</code> counts as its own characters, and an
+answer that is then neither <code>0</code> nor <code>1</code> raises <code>SYNTAX 34</code>. ooRexx reads the
+answer otherwise in these places:</p>
+<ul>
+<li>The <code>==</code> that a CATCH code that is not a string is sent
+(<a href="instructions/catch.html#r-instr.catch.deviation.239">rule</a>): ooRexx matches only when it answers
+the <code>.true</code> object, and takes every other answer, the string <code>1</code> included,
+and no answer as no match without an error, where correxxt raises
+<code>SYNTAX 34.1</code>, or <code>SYNTAX 91.999</code> for no answer.</li>
+<li>The <code>isA</code> with the class <code>Collection</code> that the operations of
+<code>OrderedCollection</code> send their argument
+(<a href="classes/orderedcollection.html#r-class.orderedcollection.deviation.239">rule</a>), and those of
+<code>CircularQueue</code> (<a href="classes/circularqueue.html#r-class.circularqueue.deviation.239">rule</a>), the <code>hasIndex</code>
+that <code>union</code> of <code>Collection</code> sends its copy of the receiver, the <code>isA</code> with
+the class <code>Set</code> that <code>subset</code> of <code>Collection</code> sends its argument, and the
+<code>hasItem</code> that it sends what the argument supplies
+(<a href="classes/collection.html#r-class.collection.deviation.239">rule</a>), and the <code>hasIndex</code> that <code>union</code> of
+<code>Set</code> sends its copy of the receiver (<a href="classes/set.html#r-class.set.deviation.239">rule</a>):
+ooRexx raises <code>SYNTAX 93.948</code> for an answer that is not a string, whatever
+string it converts to, and sends an instance of a subclass of <code>String</code> the
+operator it tests it with.</li>
+<li>The <code>isA</code> that <code>register</code> of <code>CommandHandler</code> sends the handler
+(<a href="classes/commandhandler.html#r-class.commandhandler.deviation.239">rule</a>), the <code>isA</code> and the <code>dimension</code>
+that <code>of</code> of <code>MapCollection</code> sends an argument
+(<a href="classes/mapcollection.html#r-class.mapcollection.deviation.239">rule</a>), the <code>isRedirected</code> that
+<code>input</code>, <code>output</code> and <code>error</code> of <code>CommandContext</code> send the receiver and the
+<code>isA</code> that its <code>raise</code> sends <code>additional</code>
+(<a href="classes/commandcontext.html#r-class.commandcontext.deviation.239">rule</a>), the <code>isA</code> that <code>classType</code> and
+<code>requestClassType</code> of <code>Validate</code> send
+(<a href="classes/validate.html#r-class.validate.deviation.239">rule</a>), the <code>isA</code> that <code>renameTo</code>,
+<code>lastModified=</code>, <code>lastAccessed=</code>, <code>compareTo</code> and <code>writeLines</code> of <code>File</code> send
+(<a href="classes/file.html#r-class.file.deviation.239">rule</a>), the <code>isA</code> that <code>compareTo</code> of <code>DateTime</code>
+sends (<a href="classes/datetime.html#r-class.datetime.deviation.239">rule</a>), the <code>isA</code> that <code>-</code> and
+<code>compareTo</code> of <code>TimeSpan</code> send (<a href="classes/timespan.html#r-class.timespan.deviation.239">rule</a>), and
+the <code>isA</code> that <code>init</code> of <code>Alarm</code> and of <code>Ticker</code> sends the target
+(<a href="classes/alarm.html#r-class.alarm.deviation.239">rule</a>, <a href="classes/ticker.html#r-class.ticker.deviation.239">rule</a>):
+ooRexx sends the answer the operator <code>\</code>, so an answer that does not define
+it, <code>.nil</code> included, raises <code>SYNTAX 97.1</code>.</li>
+</ul>
+<p>Ruled by the owner on 2026-12-17 (#1806).</p>
+<h2 id="242-writelines-takes-an-array-subclass-from-request"><a class="header" href="#242-writelines-takes-an-array-subclass-from-request">242. writeLines takes an Array subclass from request</a></h2>
+<p><code>File~writeLines</code> accepts an instance of a subclass of <code>Array</code> as the answer to
+the <code>request</code> with <code>ARRAY</code> that it sends the collection, since such an
+instance is an array, and writes its items; it sends the answer <code>hasIndex</code> for
+each position and reads that answer as an IF reads its value
+(<a href="classes/file.html#r-class.file.deviation.242">rule</a>). ooRexx raises <code>SYNTAX 98.913</code> for such an
+answer and sends it no <code>hasIndex</code>. Ruled by the owner on 2026-12-18 (#1854).</p>
+<h2 id="243-do-with-an-index-or-item-that-answers-nothing"><a class="header" href="#243-do-with-an-index-or-item-that-answers-nothing">243. DO WITH: an index or item that answers nothing</a></h2>
+<p>A supplier's <code>index</code> or <code>item</code> that answers nothing in a DO WITH loop raises
+<code>SYNTAX 91.999</code>, as the same message used as a term does, and the variable it
+was for keeps its value (<a href="instructions/do.html#r-instr.do.deviation.243">rule</a>). ooRexx raises
+nothing: it drops that variable for the pass and goes on with the loop. Ruled
+by the owner on 2026-12-18 (#1863).</p>
+<h2 id="244-a-writelines-that-raises-leaves-no-file"><a class="header" href="#244-a-writelines-that-raises-leaves-no-file">244. A writeLines that raises leaves no file</a></h2>
+<p><code>File~writeLines</code> reads the collection and the strings of its items before it
+opens the file, so a call that raises neither creates the file nor changes one
+that exists (<a href="classes/file.html#r-class.file.deviation.244">rule</a>). ooRexx opens the file after
+it checks the mode and before it reads the collection: when it then raises,
+such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
+file that did not exist is left behind empty, and with <code>Replace</code> an existing
+file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
 
                     </main>
 

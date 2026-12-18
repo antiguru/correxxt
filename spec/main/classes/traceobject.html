@@ -657,7 +657,9 @@ provide the option through <code>REQUEST('STRING')</code> or, if that produces n
 string, through <code>STRING</code>. <code>.nil</code> reads as <code>The NIL object</code> and sets the
 option to <code>T</code>. A string that does not begin with one of the five letters,
 the null string included, raises <code>SYNTAX 93.914</code>. <code>option=</code> takes no more
-than its first argument into account.</p>
+than its first argument into account.
+Whether the argument, or what its <code>request</code> answers, is a string is a property
+of its class, and no message is sent to it for that.</p>
 <pre><code class="language-rexx">t = .traceobject
 say t~option
 do v over 'n Normal thread Standard FULL profiling probing tx'~makearray(' ')
@@ -739,6 +741,31 @@ fallback STRING
 P
 T
 93.914 T
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+.traceobject~option = .giver~new
+say .traceobject~option
+signal on syntax name bad
+.traceobject~option = .lost~new
+bad: say condition('o')~code .traceobject~option
+say 'isInstanceOf sent' .local~log~words 'times'
+.traceobject~option = 'N'
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::class giver subclass claims
+::method request
+  return .claims~new
+::method string
+  return 'Thread'
+::class lost
+::method string
+  return .claims~new
+</code></pre>
+<pre><code class="language-output">T
+93.914 T
+isInstanceOf sent 0 times
 </code></pre>
 <div class="rule" id="r-class.traceobject.sends"><a href="#r-class.traceobject.sends">[class.traceobject.sends]</a></div>
 <p>These are the messages that the methods of <code>TraceObject</code> send to objects that a
@@ -1145,9 +1172,10 @@ message <code>TRACELINE</code> and then <code>[]</code> with <code>THREAD</code>
 <code>ISGUARDED</code>, <code>HASSCOPELOCK</code> and <code>SCOPELOCKCOUNT</code>, and last <code>TRACELINE</code>. For <code>F</code>
 it reads <code>INTERPRETER</code> first and then what <code>S</code> reads. For <code>P</code> it reads <code>OPTION</code>
 and then what the format that the value chooses reads. An argument that is a
-string raises <code>SYNTAX 93.924</code>; any other object that does not answer these
-messages raises their error, such as <code>93.907</code> for an <code>Array</code> and <code>97.1</code> for
-<code>.nil</code>.</p>
+string raises <code>SYNTAX 93.924</code>; whether it is one is a property of its class,
+and no message is sent to it for that. Any other object that does not answer
+these messages raises their error, such as <code>93.907</code> for an <code>Array</code> and <code>97.1</code>
+for <code>.nil</code>.</p>
 <pre><code class="language-rexx">t = .traceobject
 s = .spy~new
 s['TRACELINE'] = '    11 *-* x = 1'
@@ -1177,6 +1205,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::class spy subclass stringtable
 ::method '[]'
   say '  []' arg(1)
+  forward class (super)
+::method isInstanceOf
+  say '  isInstanceOf'
   forward class (super)
 ::method traceline
   say '  traceline'
@@ -1270,7 +1301,20 @@ accepts. The method receives the <code>TraceObject</code> and answers the text. 
 <code>makeString</code>, whatever the <code>option</code> is, until <code>unsetMakeString</code> takes it away.
 When the interpreter calls the method to render a trace line, it runs
 without producing trace lines of its own. A second <code>setMakeString</code> replaces the
-first. It answers no value. A source that
+first. It answers no value. Whether the argument is a <code>Method</code> object is asked
+of the argument: it is sent <code>isA</code> with the class <code>Method</code>, once, before any
+other message, and the answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, so an answer that is neither 0 nor 1, <code>.nil</code>
+among them, raises <code>SYNTAX 34.1</code>. An argument that answers 1 is kept as it is
+and is read as a source only when the method is used; one that answers 0 is
+read as a source at once, even when it is a <code>Method</code> object. Each time the
+method is used, a kept argument is used as <a href="object.html#r-class.object.run"><code>run</code></a> uses its
+first argument: an instance of <code>Method</code> itself runs as it is, and an instance
+of a subclass of <code>Method</code> is read as a source with the messages of <a href="object.html#r-class.object.run.sends"><code>run</code>'s
+sends rule</a>. So such an instance that declares
+neither <code>MAKEARRAY</code> nor <code>MAKESTRING</code> is accepted and raises <code>SYNTAX 93.974</code>
+each time the method is used, and one that declares either runs the code that
+it answers in place of its own. A source that
 does not translate raises the error that <code>Method~new</code> raises for it. An argument
 that cannot supply a source, such as <code>.nil</code>, raises <code>SYNTAX 93.961</code>. No argument
 raises <code>93.901</code> and a second one raises <code>93.902</code>. <code>unsetMakeString</code> takes no argument and answers no value.</p>
@@ -1351,6 +1395,89 @@ say n~makeString
 </code></pre>
 <pre><code class="language-output">from source
 from lines
+</code></pre>
+<pre><code class="language-rexx">t = .traceobject
+.local~answer = 1
+.local~log = ''
+t~setMakeString(.source~new)
+say 'set:' .local~log~strip
+.local~log = ''
+say t~new~makeString
+say 'used:' .local~log~strip
+.local~answer = 0
+.local~log = ''
+call try 't~setMakeString(.formula~new("m", "return 1"))'
+say 'sent:' .local~log~strip
+.local~answer = .nil
+call try 't~setMakeString(.source~new)'
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class answers mixinclass object
+::method isA
+  .local~log = .local~log 'isA'
+  return .local~answer
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return .local~answer
+::class source inherit answers
+::method makeString
+  .local~log = .local~log 'makeString'
+  return 'return "from source"'
+::class formula subclass method inherit answers
+</code></pre>
+<pre><code class="language-output">set: isA
+from source
+used: makeString
+t~setMakeString(.formula~new("m", "return 1")) =&gt; 93.961
+sent: isA
+t~setMakeString(.source~new) =&gt; 34.1
+</code></pre>
+<pre><code class="language-rexx">t = .traceobject
+n = t~new
+t~setMakeString(.plain~new('m', 'return "own code"'))
+say 'accepted'
+call try 'say n~makeString'
+call try 'say t~makeStringImpl(n)'
+call try 'say n'
+t~setMakeString(.withSource~new('m', 'return "own code"'))
+say n~makeString
+say t~makeStringImpl(n)
+t~setMakeString(.withLines~new('m', 'return "own code"'))
+say n~makeString
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=&gt; no error'
+  return
+bad: say arg(1) '=&gt;' condition('o')~code
+  return
+::class plain subclass method
+::class withSource subclass method
+::method makeString
+  say 'makeString sent'
+  return 'return "from makeString"'
+::class withLines subclass method
+::method makeArray
+  return .array~of('use arg o', 'return "from makeArray" o~number')
+</code></pre>
+<pre><code class="language-output">accepted
+say n~makeString =&gt; 93.974
+say t~makeStringImpl(n) =&gt; 93.974
+say n =&gt; 93.974
+makeString sent
+from makeString
+makeString sent
+from makeString
+from makeArray 1
 </code></pre>
 <h2 id="instance-methods"><a class="header" href="#instance-methods">Instance methods</a></h2>
 <div class="rule" id="r-class.traceobject.compareto"><a href="#r-class.traceobject.compareto">[class.traceobject.compareto]</a></div>

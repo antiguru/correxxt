@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="orderedcollection"><a class="header" href="#orderedcollection">OrderedCollection</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; append (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; appendAll; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; delete (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; difference; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; first (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; firstItem (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; insert (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; intersection; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; last (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; lastItem (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; next (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; previous (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; section (Abstract Method); Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; sort; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; sortWith; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; stableSort; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; stableSortWith; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; subset; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; union; Builtin Classes &gt; Collection Classes &gt; OrderedCollection Class &gt; xor</p>
-<p class="deviations">Deviations: D109, D118</p>
+<p class="deviations">Deviations: D109, D118, D239</p>
 <p><code>OrderedCollection</code> is the mixin class of the collections whose entries have
 an order of their own: the arrays, the lists, the queues and the circular
 queues. It inherits <a href="collection.html"><code>Collection</code></a> and declares twenty methods
@@ -616,19 +616,17 @@ answer of 1 makes the argument a list that is sent <code>allItems</code>, and an
 0 makes it an object that is sent <code>makeArray</code>. The answer decides, not the
 classes the object inherits: an object that inherits no mixin and answers 1 is
 read through <code>allItems</code>, and an instance of a class that inherits <code>Collection</code>
-and answers 0 is read through <code>makeArray</code>. The answer is used as a logical
-value: a string that is neither 0 nor 1 raises <code>SYNTAX 34.901</code>, and an answer
-that is not a string, <code>.nil</code> included, raises <code>SYNTAX 93.948</code> whatever its
-string value. <code>appendAll</code> does not send <code>isA</code>.</p>
+and answers 0 is read through <code>makeArray</code>. The answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>: an answer that is not a string counts as the
+string it converts to, and one that is neither 0 nor 1, <code>.nil</code> included, raises
+<code>SYNTAX 34.901</code> (<a href="#r-class.orderedcollection.deviation.239">Deviation 239</a>).
+<code>appendAll</code> does not send <code>isA</code>.</p>
 <pre><code class="language-rexx">a = .seq~new('a')
 say a~union(.liar~new)
 say a~union(.shy~new)
 signal on syntax name bad
 say a~union(.odd~new)
 bad: say condition('o')~code
-signal on syntax name bad2
-say a~union(.vague~new)
-bad2: say condition('o')~code
 ::class liar
 ::method isa
   say '  isA' arg(1)~id
@@ -652,12 +650,6 @@ bad2: say condition('o')~code
 ::class odd
 ::method isa
   return 2
-::class vague
-::method isa
-  return .yes~new
-::class yes
-::method makestring
-  return 1
 ::class seq inherit orderedcollection
 ::method init
   expose a
@@ -692,7 +684,6 @@ a from allItems
   allItems
 a from allItems
 34.901
-93.948
 </code></pre>
 <div class="rule" id="r-class.orderedcollection.operand.answer"><a href="#r-class.orderedcollection.operand.answer">[class.orderedcollection.operand.answer]</a></div>
 <p>The answer of <code>allItems</code> is read as <a href="../instructions/do.html#r-instr.do.over"><code>DO OVER</code></a> reads a
@@ -767,10 +758,10 @@ argument gives them. An item that the receiver already has is appended again,
 so the result has as many copies of an item as the receiver and the argument
 have together. The receiver is not changed. After the items have been
 appended, at once when the argument has none, the copy is sent
-<code>isA</code> with the class <code>Array</code>; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, <code>.nil</code> included, raises
-<code>SYNTAX 34.1</code>. On 1 the answer is what the copy answers to <code>makeArray</code>, sent
-with no argument, and on 0 it is the copy.</p>
+<code>isA</code> with the class <code>Array</code>; its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, and one that is neither 0 nor 1, <code>.nil</code> included,
+raises <code>SYNTAX 34.1</code>. On 1 the answer is what the copy answers to <code>makeArray</code>,
+sent with no argument, and on 0 it is the copy.</p>
 <pre><code class="language-rexx">a = .seq~new('a b b')
 u = a~union(.seq~new('b c'))
 say u '|' a '|' (u == a)
@@ -950,10 +941,10 @@ argument that the copy no longer has removes nothing. The receiver is not
 changed. <code>removeItem</code> is not declared by the mixin: a receiver without it
 raises <code>SYNTAX 93.948</code> at the first removal. After the items have been
 removed, at once when the argument has none, the copy is sent
-<code>isA</code> with the class <code>Array</code>; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, <code>.nil</code> included, raises
-<code>SYNTAX 34.1</code>. On 1 the answer is what the copy answers to <code>makeArray</code>, sent
-with no argument, and on 0 it is the copy.</p>
+<code>isA</code> with the class <code>Array</code>; its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, and one that is neither 0 nor 1, <code>.nil</code> included,
+raises <code>SYNTAX 34.1</code>. On 1 the answer is what the copy answers to <code>makeArray</code>,
+sent with no argument, and on 0 it is the copy.</p>
 <pre><code class="language-rexx">a = .seq~new('a b b c')
 say a~difference(.seq~new('b c c d')) '|' a
 say a~difference(.array~new)
@@ -1265,10 +1256,10 @@ otherwise. Occurrences therefore cancel one against one: an item that the
 argument has more often than the receiver has it is appended once for each
 occurrence left over. The receiver is not changed. After the items have been
 appended or removed, at once when the argument has none, the result is sent
-<code>isA</code> with the class <code>Array</code>; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, <code>.nil</code> included, raises
-<code>SYNTAX 34.1</code>. On 1 the answer is what the result answers to <code>makeArray</code>, sent
-with no argument, and on 0 it is the result.</p>
+<code>isA</code> with the class <code>Array</code>; its answer is read as <a href="../expressions/logical.html#r-expr.logical.truth">a truth
+value</a>, and one that is neither 0 nor 1, <code>.nil</code> included,
+raises <code>SYNTAX 34.1</code>. On 1 the answer is what the result answers to <code>makeArray</code>,
+sent with no argument, and on 0 it is the result.</p>
 <pre><code class="language-rexx">a = .seq~new('a b b c')
 say a~xor(.seq~new('b c c d'))
 say a~xor(.array~of('b', 'b', 'b'))
@@ -1664,6 +1655,43 @@ say s~union(.src~new(.llist~of('held')))~items
 1 answered
 makearray sent
 1
+</code></pre>
+<div class="rule" id="r-class.orderedcollection.deviation.239"><a href="#r-class.orderedcollection.deviation.239">[class.orderedcollection.deviation.239]</a></div>
+<p>The answer of the <code>isA</code> that the five operations send their argument is read as
+a truth value, as <a href="#r-class.orderedcollection.operand.isa">the isA rule</a> says, so
+an object that converts to <code>1</code> makes the argument a list and <code>.nil</code> and a plain
+object raise <code>SYNTAX 34.901</code>. ooRexx raises <code>SYNTAX 93.948</code> for each of the
+three, as for an argument that does not understand a message it is sent.</p>
+<pre><code class="language-rexx">do op over 'union difference intersection xor subset'~makeArray(' ')
+  line = op
+  do v over .array~of(.yes~new, .nil, .object~new)
+    .local~answer = v
+    line = line try(op)
+  end
+  say line
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .array~of('a')~send(op, .vague~new)
+  if r~isA(.Array) then return '['r~makeString('L', '+')']'
+  return r
+bad: return condition('o')~code
+::class vague
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('x')
+::class yes
+::method makestring
+  return 1
+</code></pre>
+<pre><code class="language-output">union [a+x] 34.901 34.901
+difference [a] 34.901 34.901
+intersection [] 34.901 34.901
+xor [a+x] 34.901 34.901
+subset 0 34.901 34.901
 </code></pre>
 
                     </main>

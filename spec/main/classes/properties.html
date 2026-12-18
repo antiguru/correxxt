@@ -853,7 +853,9 @@ message does the writing. The writing sends <code>supplier</code> to the receive
 <code>lineout</code> with the line as the only argument to the target for each entry. The
 answer is nothing, and an object that does not understand <code>lineout</code> raises
 <code>SYNTAX 97.1</code>. It takes exactly one argument: none raises <code>SYNTAX 93.901</code>, a
-second raises <code>SYNTAX 93.902</code>.</p>
+second raises <code>SYNTAX 93.902</code>.
+Whether a value, or what its <code>request</code> answers, is a string is a property of its
+class, and no message is sent to it for that.</p>
 <pre><code class="language-rexx">f = 'spec-properties-save.tmp'
 call sysfiledelete f
 p = .properties~new
@@ -948,6 +950,31 @@ say t~lines~makeString('L', '|')
   return lines
 </code></pre>
 <pre><code class="language-output">O=val
+</code></pre>
+<pre><code class="language-rexx">.local~log = ''
+.local~lines = ''
+.pp~new~save(.sink~new)
+say .local~lines~strip
+say 'isInstanceOf sent' .local~log~words 'times'
+::class pp subclass properties
+::method supplier
+  return .supplier~new(.array~of(.claims~new, .plain~new), .array~of('k', 'j'))
+::class sink
+::method lineout
+  .local~lines = .local~lines arg(1)
+  return 0
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::method string
+  return 'its string'
+::class plain
+::method string
+  return 'plain'
+</code></pre>
+<pre><code class="language-output">k=its string j=plain
+isInstanceOf sent 0 times
 </code></pre>
 <h2 id="what-a-properties-object-inherits"><a class="header" href="#what-a-properties-object-inherits">What a properties object inherits</a></h2>
 <div class="rule" id="r-class.properties.inherited"><a href="#r-class.properties.inherited">[class.properties.inherited]</a></div>
