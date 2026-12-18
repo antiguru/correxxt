@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::bounded::Report;
+
 /// The scratch directory one run of a test binary works under, named for the
 /// process, so that two runs sharing a target directory do not empty each
 /// other's cases. The API service is not in it ([`service`]).
@@ -42,11 +44,26 @@ pub fn oracle_root() -> &'static Path {
     Path::new(env!("REXX_ORACLE_ROOT"))
 }
 
+/// The time limit on one case's `rexx`, in seconds, as `bounded-run` reads it.
+pub const CASE_BOUND: &str = "60";
+
 /// `rexx` under a time limit, so that a call that waits for ever fails the
 /// case rather than the run.
 pub fn bounded(rexx: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
-    command.args(["-k", "5", "60"]).arg(rexx);
+    command.args(["-k", "5", CASE_BOUND]).arg(rexx);
+    command
+}
+
+/// `rexx` under `bound` seconds, with `bounded-run` saying in `report` whether it stopped the
+/// run there, for a case whose recorded status may be one a cut-off answers.
+pub fn bounded_within(rexx: &Path, report: &Report, bound: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command
+        .args(["-k", "5"])
+        .args(report.options())
+        .arg(bound)
+        .arg(rexx);
     command
 }
 

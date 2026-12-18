@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use correxxt::Invocation;
 
 use crate::cdylibs;
-use crate::support::oracle::{self, did_not_finish};
+use crate::support::oracle;
 use crate::watchdog;
 
 pub const GATE_ENV: &str = "REXX_CORPUS_GATE";
@@ -508,7 +508,7 @@ pub fn run_oracle_within(
         deadline,
         &[("PATH", path)],
     );
-    let status = (!did_not_finish(&outcome)).then(|| outcome.expect_exit_code());
+    let status = outcome.exit_code();
     Run {
         stdout: outcome.stdout,
         stderr: outcome.stderr,

@@ -1507,7 +1507,7 @@ mod sim_gate {
                 .map(|(name, value)| (name.as_str(), value.as_str()))
                 .collect();
             let theirs = oracle.run_in_with(&path, &cwd, &borrowed, side.stdin.as_deref());
-            let status = (!oracle::did_not_finish(&theirs)).then(|| theirs.expect_exit_code());
+            let status = theirs.exit_code();
             return Run {
                 stdout: theirs.stdout,
                 stderr: theirs.stderr,

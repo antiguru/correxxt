@@ -21,7 +21,7 @@ use gate_tables::{
     Descriptors, Report, Structural, assert_no_structural_failures, compare_raw, excerpt, is_loud,
     refused_construct, verdict,
 };
-use support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
+use support::oracle::{CppOutcome, assert_finished, unfinished, wrapped_exit_code};
 
 fn corpus_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus")
@@ -1103,14 +1103,10 @@ fn run_table(shard: Option<usize>) {
             continue;
         }
         let cpp: CppOutcome = oracle.run(&abs);
-        if did_not_finish(&cpp) {
+        if let Some(detail) = unfinished(&cpp, "the oracle") {
             structural.push(Structural {
                 subject: subject.clone(),
-                detail: format!(
-                    "the oracle did not finish: {:?}. Whatever it left on its descriptors is \
-                     where it was interrupted, not an answer to compare",
-                    cpp.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1138,14 +1134,15 @@ fn run_table(shard: Option<usize>) {
                 oracle.run_in_zone(&row.abs, SHIFTED_ZONES.1),
             ),
         ];
-        if let Some((zone, unfinished)) = shifted.iter().find(|(_, out)| did_not_finish(out)) {
+        // A zone run that did not finish leaves no answer to whether this row's verdict turns
+        // on the environment.
+        if let Some(detail) = shifted
+            .iter()
+            .find_map(|(zone, out)| unfinished(out, &format!("the oracle under TZ={zone}")))
+        {
             structural.push(Structural {
                 subject: row.subject.clone(),
-                detail: format!(
-                    "the oracle did not finish under TZ={zone}: {:?}, so whether this row's \
-                     verdict turns on the environment has no answer",
-                    unfinished.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1198,14 +1195,12 @@ fn run_table(shard: Option<usize>) {
         // call a divergence, and only here, where a divergence is what it
         // would otherwise call.
         let again: CppOutcome = oracle.run(&row.abs);
-        if did_not_finish(&again) {
+        // A repeat run that did not finish leaves unknown whether the oracle reproduces this
+        // row, and no divergence can rest on it.
+        if let Some(detail) = unfinished(&again, "the oracle's repeat run") {
             structural.push(Structural {
                 subject: row.subject.clone(),
-                detail: format!(
-                    "the oracle did not finish its repeat run: {:?}, so whether it reproduces \
-                     this row is unknown and no divergence can rest on it",
-                    again.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1452,12 +1447,7 @@ fn a_stem_of_several_tails_answers_as_the_oracle_does_up_to_order() {
             .unwrap_or_else(|e| panic!("cannot canonicalize {}: {e}", file.display()));
         let mut ours = run_crate_in_zone(&abs, support::PINNED_ZONE);
         let mut cpp: CppOutcome = oracle.run(&abs);
-        assert!(
-            !did_not_finish(&cpp),
-            "the oracle did not finish Stem {}: {:?}",
-            row.method,
-            cpp.termination
-        );
+        assert_finished(&cpp, &format!("the oracle's run of Stem {}", row.method));
         ours.stdout = sorted_lines(&ours.stdout);
         cpp.stdout = sorted_lines(&cpp.stdout);
         compared += 1;

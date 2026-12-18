@@ -11,6 +11,7 @@
 
 #[path = "support/bounded.rs"]
 mod bounded;
+mod watchdog;
 
 use std::io::{BufRead as _, BufReader, Read, Write as _};
 use std::net::TcpStream;
@@ -124,7 +125,13 @@ impl Out {
 
     /// The rest of the output, up to its end, which must come within [`BOUND`].
     fn rest(&mut self) -> String {
-        let deadline = Instant::now() + BOUND;
+        self.rest_within(BOUND)
+    }
+
+    /// The rest of the output, up to its end, which must come within `bound` of the call, however
+    /// many lines arrive before it.
+    fn rest_within(&mut self, bound: Duration) -> String {
+        let deadline = Instant::now() + bound;
         let mut rest = String::new();
         while let Some(text) =
             self.next_within(deadline.saturating_duration_since(Instant::now()), "end")
@@ -199,9 +206,22 @@ fn a_blocked_receive_answers_as_the_data_arrives() {
     );
     let mut out = Out::of(&mut child);
     let port: u16 = out.line().parse().expect("a port");
+    let mut trips = echo_trips(port, BOUND);
+    finish(child, &dir);
+    trips.sort();
+    let median = trips[trips.len() / 2];
+    assert!(
+        median < Duration::from_millis(1),
+        "the median round trip was {median:?}: {trips:?}"
+    );
+}
+
+/// The round trips of one byte each to the echo at `port`, each sent a few milliseconds after the
+/// last reply came. A reply that does not come within `bound` fails the test.
+fn echo_trips(port: u16, bound: Duration) -> Vec<Duration> {
     let mut peer = TcpStream::connect(("127.0.0.1", port)).expect("a connection");
     peer.set_nodelay(true).expect("no delay");
-    peer.set_read_timeout(Some(BOUND)).expect("a read timeout");
+    peer.set_read_timeout(Some(bound)).expect("a read timeout");
     let mut trips = Vec::new();
     let mut reply = [0u8; 8];
     for _ in 0..41 {
@@ -211,14 +231,26 @@ fn a_blocked_receive_answers_as_the_data_arrives() {
         peer.read_exact(&mut reply[..1]).expect("the echo");
         trips.push(sent.elapsed());
     }
-    drop(peer);
-    finish(child, &dir);
-    trips.sort();
-    let median = trips[trips.len() / 2];
-    assert!(
-        median < Duration::from_millis(1),
-        "the median round trip was {median:?}: {trips:?}"
-    );
+    trips
+}
+
+/// An echo that never replies fails the round trips at the bound rather than hanging the test:
+/// the listener here accepts and then holds the connection without writing; the check must
+/// answer well within the twenty seconds it is given.
+#[test]
+fn an_echo_that_never_replies_fails_at_the_bound() {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+    let port = listener.local_addr().expect("its address").port();
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(|| echo_trips(port, Duration::from_secs(1)));
+        let _ = sent.send(waited.is_err());
+    });
+    let (_held, _) = listener.accept().expect("the connection");
+    let failed = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the echo ends at its bound");
+    assert!(failed, "the round trips answered with no echo");
 }
 
 /// `SockSelect` with a timeout and nothing ready answers 0 once the timeout
@@ -546,8 +578,8 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
 /// other closes it a second later, and the waiting accept answers -1 with `EBADF`
 /// (`r[rxsock.sockets.deviation.204]`). The accept also says whether it waited half a
 /// second or more: one that started only after the close would answer the same at once, so
-/// this keeps a late waiter from passing. The wait is bounded, so a wait that goes on fails
-/// the test rather than hanging it.
+/// this keeps a late waiter from passing. The wait and the closer's run are bounded, so either
+/// going on fails the test rather than hanging it.
 #[test]
 fn a_close_in_another_instance_ends_the_wait() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -577,11 +609,7 @@ fn a_close_in_another_instance_ends_the_wait() {
         );
         let _ = sent.send(outcome.stdout);
     });
-    let closed = correxxt::run_program(
-        "closer.rex",
-        closer.into_bytes(),
-        correxxt::Invocation::none(),
-    );
+    let closed = run_in_process_within("closer.rex", closer, watchdog::ROW_DEADLINE);
     assert_eq!(String::from_utf8_lossy(&closed.stdout), "0\n");
     let waited = answered
         .recv_timeout(Duration::from_secs(10))
@@ -590,6 +618,48 @@ fn a_close_in_another_instance_ends_the_wait() {
     let port = waited.lines().next().unwrap_or_default();
     assert_eq!(waited, format!("{port}\n-1 9 1\n"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `source` run in this process, failing the test, with what it printed, where it has not ended
+/// within `deadline`; the wait for it is given half as long again.
+fn run_in_process_within(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
+    let outcome = watchdog::run_bounded_with(
+        path,
+        source.into_bytes(),
+        correxxt::Invocation::none().with_deadline(deadline),
+        deadline.mul_f64(1.5),
+    );
+    watchdog::finished(outcome, path)
+}
+
+/// An in-process run that does not end within its deadline fails the test, with what it printed,
+/// rather than hanging it. The program prints a line and then sleeps for half a minute; the
+/// check must answer well within that.
+#[test]
+fn an_in_process_run_past_its_deadline_fails_with_its_output() {
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(|| {
+            run_in_process_within(
+                "sleeper.rex",
+                "say 'before the deadline'\ncall SysSleep 30\n".to_string(),
+                Duration::from_secs(1),
+            )
+        });
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the run ends at its deadline")
+        .expect("the run fails");
+    assert!(
+        failure.starts_with("sleeper.rex did not end on its own")
+            && failure.contains("--- stdout\nbefore the deadline\n"),
+        "{failure}"
+    );
 }
 
 /// A halt reaches every activity waiting on a socket: with a hundred
@@ -731,5 +801,42 @@ fn a_line_that_never_comes_fails_at_the_bound() {
         rustix::process::test_kill_process(pid),
         Err(rustix::io::Errno::SRCH),
         "the child is still there"
+    );
+}
+
+/// The rest of a child's output fails the test once its bound has passed, even while lines keep
+/// coming, and shows what was read. The child writes a line every tenth of a second for a minute;
+/// the check must answer well within that.
+#[test]
+fn the_rest_of_an_output_that_keeps_coming_fails_at_the_bound() {
+    let child = Command::new("sh")
+        .args([
+            "-c",
+            "i=0; while [ $i -lt 600 ]; do echo line; sleep 0.1; i=$((i+1)); done",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut child = Owned::new(child);
+    let mut out = Out::of(&mut child);
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _child = child;
+            out.rest_within(Duration::from_secs(1))
+        }));
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the rest ends at its bound")
+        .expect("the wait for the rest fails");
+    assert!(
+        failure.starts_with("no end within ") && failure.contains("read so far:\nline\n"),
+        "{failure}"
     );
 }

@@ -37,7 +37,7 @@ fn oversized_stdin_to_a_never_reader_obeys_run_within_env_deadline() {
         &[],
     );
     assert_eq!(outcome.termination, Termination::TimedOut);
-    assert!(did_not_finish(&outcome));
+    assert!(unfinished(&outcome, "the run").is_some());
     assert!(start.elapsed() < Duration::from_secs(8));
     fs::remove_dir_all(dir).expect("remove witness");
 }
@@ -53,7 +53,7 @@ fn oversized_stdin_to_a_never_reader_obeys_run_in_with_deadline() {
     let start = Instant::now();
     let outcome = support::oracle::locate().run_in_with(&file, &dir, &[], Some(&input));
     assert_eq!(outcome.termination, Termination::TimedOut);
-    assert!(did_not_finish(&outcome));
+    assert!(unfinished(&outcome, "the run").is_some());
     assert!(start.elapsed() < ORACLE_DEADLINE * 3);
     fs::remove_dir_all(dir).expect("remove witness");
 }
