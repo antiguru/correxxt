@@ -84,6 +84,11 @@ jobs:
         run: |
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the simulation trace shrinker
+        # The archive build leaves `bounded-run` beside `rexx`, where the shrinker looks for it.
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/shrink_sim_trace_tests.sh
       - name: Check the test preflight
         # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
         # controls run here with the other script tests.
