@@ -13,7 +13,8 @@ use super::{Cleared, NativeStarted};
 use crate::error::Raised;
 use crate::{Failure, Interp};
 
-/// How often a waiting `lineIn` of a queue in the service looks for its line.
+/// How often a waiting `lineIn` of a queue in the service, made with no connection to the
+/// service, looks for one.
 pub(crate) const WAIT_POLL: Duration = Duration::from_millis(5);
 
 /// `RXAPI_MEMFAIL`.

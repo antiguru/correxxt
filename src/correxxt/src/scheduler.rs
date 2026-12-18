@@ -119,9 +119,11 @@ pub(crate) enum ParkReason {
     /// A load of a package whose prologue another activity runs, until that
     /// prologue ends (`r[env.search.required]`).
     Prologue(crate::plan::ProgramId),
-    /// A `lineIn` of the session queue held in process, until a line is added
-    /// to it or the queue moves to the service.
-    QueueLine,
+    /// A `lineIn` of a queue: of the session queue held in process, until a
+    /// line is added to it or the queue moves to the service; of a queue the
+    /// service holds (`service`), until the service's reply has been posted
+    /// ([`Posted::QueueLined`]).
+    QueueLine { service: bool },
     /// `SysSleep`, until `deadline`.
     Sleep { deadline: Instant },
     /// A timer's wait, until `deadline` or a post to `cancel`.
@@ -148,7 +150,7 @@ impl ParkReason {
             ParkReason::GuardWhen => "a guard's WHEN",
             ParkReason::MessageResult(_) | ParkReason::MessageWait(_) => "a message's completion",
             ParkReason::Prologue(_) => "a package's prologue",
-            ParkReason::QueueLine => "a queue's line",
+            ParkReason::QueueLine { .. } => "a queue's line",
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
@@ -178,6 +180,12 @@ pub(crate) enum Posted {
         token: u64,
         error: bool,
         bytes: Vec<u8>,
+    },
+    /// The service has replied to `activity`'s waiting pull of a queue, made
+    /// under `token`: a line, a failure, or the end of a cancelled pull.
+    QueueLined {
+        activity: ActivityId,
+        token: u64,
     },
     /// `activity`'s socket wait, started under `token`, has ended: its
     /// sockets are ready, its deadline has passed, or it was cancelled.
@@ -388,6 +396,12 @@ pub(crate) struct Activities {
     /// The parked activities waiting for a line of the session queue held in
     /// process, in the order they parked.
     queue_waiters: Vec<ActivityId>,
+    /// The parked activities waiting for a line of a queue the service holds,
+    /// each with the token its reply is posted under. Not counted in flight:
+    /// only another process may end such a wait, so a loop with nothing else
+    /// to run idles for the post rather than refusing a wait, and a pinned
+    /// wait it keeps going is still reported as stalled.
+    service_waiters: Vec<(ActivityId, u64)>,
     /// Each activity delivering a trace line, by the activity that wrote the
     /// line, whose guards and mutexes it holds as its own
     /// (`r[instr.trace.delivery.owner]`).
@@ -576,6 +590,7 @@ impl Activities {
             prologues: FxHashMap::default(),
             prologue_waiters: FxHashMap::default(),
             queue_waiters: Vec::new(),
+            service_waiters: Vec::new(),
             delivery_owners: FxHashMap::default(),
             handoff: None,
             retired: Vec::new(),
@@ -887,9 +902,19 @@ impl Scheduler for Interp {
                     .guards
                     .set_waiting(running, crate::guards::Waiting::Prologue(id));
             }
-            ParkReason::QueueLine => {
+            ParkReason::QueueLine { service: false } => {
                 self.activity.asleep = None;
                 table.queue_waiters.push(running);
+            }
+            ParkReason::QueueLine { service: true } => {
+                self.activity.asleep = None;
+                match self.service_wait_state() {
+                    // Its reply landed before the park: woken at once.
+                    Some((_, true)) | None => self.unpark(running),
+                    Some((token, false)) => {
+                        self.activities.service_waiters.push((running, token));
+                    }
+                }
             }
             ParkReason::Sleep { deadline } => {
                 table.next_sleeper += 1;
@@ -1644,6 +1669,20 @@ impl Interp {
         }
     }
 
+    /// The token a waiting pull of a queue in the service for the running
+    /// activity posts its reply under, and the post itself, which its helper
+    /// thread makes ([`Posted::QueueLined`]).
+    pub(crate) fn queue_line_notice(&mut self) -> (u64, Box<dyn FnOnce() + Send>) {
+        self.activities.next_block += 1;
+        let token = self.activities.next_block;
+        let inbox = self.timer.inbox();
+        let activity = self.activities.running;
+        let post = move || {
+            inbox.post_unless_closed(Posted::QueueLined { activity, token });
+        };
+        (token, Box::new(post))
+    }
+
     /// Wakes every activity waiting for a line of the session queue held in
     /// process: a line was added to it, or it moved to the service.
     pub(crate) fn queue_line_added(&mut self) {
@@ -1756,7 +1795,8 @@ impl Interp {
             .map(|Reverse((_, _, sleeper))| *sleeper);
         let waiters = (table.waiters.values().flatten().copied())
             .chain(table.prologue_waiters.values().flatten().copied())
-            .chain(table.queue_waiters.iter().copied());
+            .chain(table.queue_waiters.iter().copied())
+            .chain(table.service_waiters.iter().map(|&(waiter, _)| waiter));
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
                 *mark = true;
@@ -1943,6 +1983,7 @@ impl Interp {
             waiters.retain(|waiter| *waiter != running);
         }
         (self.activities.queue_waiters).retain(|waiter| *waiter != running);
+        (self.activities.service_waiters).retain(|&(waiter, _)| waiter != running);
         self.activities.semaphores.withdraw(running);
         self.activities.timers.retain(|_, timer| {
             let before = timer.waiters.len();
@@ -2270,10 +2311,15 @@ impl Interp {
             | ParkReason::MessageResult(_)
             | ParkReason::MessageWait(_)
             | ParkReason::Prologue(_)
-            | ParkReason::QueueLine => true,
+            | ParkReason::QueueLine { .. } => true,
             ParkReason::Semaphore(wait) => wait.deadline.is_none(),
             _ => false,
         };
+        // Another process may add the line a queue in the service is waited
+        // for, so such a wait goes on even where waits are refused as
+        // unending, and is only reported.
+        let goes_on = !self.refuses_unending_waits()
+            || matches!(reason, ParkReason::QueueLine { service: true });
         let running = self.activities.running;
         let lend = (self.activities.lends.iter().rev()).find(|lend| lend.lendee == running);
         // An instance's root call waits until `Terminate` whatever the lend
@@ -2294,10 +2340,7 @@ impl Interp {
                 lender: Some(lender),
             });
             Some(previous)
-        } else if endless
-            && !self.refuses_unending_waits()
-            && previous.is_none_or(|stall| stall.lender.is_none())
-        {
+        } else if endless && goes_on && previous.is_none_or(|stall| stall.lender.is_none()) {
             // An inverted wait goes on where native code from outside may
             // end it (Deviation 14). Whether it is inverted shows only once
             // the loop has nothing to run, so the watch counts only then.
@@ -2631,6 +2674,13 @@ impl Interp {
                         parked
                     });
                     if woken {
+                        self.unpark(activity);
+                    }
+                }
+                Posted::QueueLined { activity, token } => {
+                    let waiters = &mut self.activities.service_waiters;
+                    if let Some(at) = waiters.iter().position(|&held| held == (activity, token)) {
+                        waiters.swap_remove(at);
                         self.unpark(activity);
                     }
                 }
@@ -3556,10 +3606,13 @@ impl Interp {
                 // whose send is to be sent again counts as held before its
                 // recall arrives, as its place in a guard lock's queue may
                 // be the turn the other waits wait for.
+                // Nor is a wait refused while an activity waits for a line
+                // of a queue in the service, which another process may add.
                 if sleeper.is_none()
                     && self.activities.nothing_held_or_in_flight()
                     && (self.waits_on_a_message_it_runs(me)
                         || (self.activities.callbacks_lent == 0
+                            && self.activities.service_waiters.is_empty()
                             && !self.waits_for_attaching_threads(level)))
                 {
                     return Ok(None);
@@ -3826,7 +3879,7 @@ impl Interp {
     pub(crate) fn retest_wait(&mut self, reason: ParkReason) -> Option<ParkReason> {
         match reason {
             ParkReason::Semaphore(wait) => self.retest_semaphore(wait).map(ParkReason::Semaphore),
-            ParkReason::Sleep { .. } | ParkReason::QueueLine
+            ParkReason::Sleep { .. } | ParkReason::QueueLine { .. }
                 if !self.activity.woken_by_halt
                     && self.queue_wait_pending()
                     && !self.queue_wait_is_unending() =>
@@ -4615,9 +4668,10 @@ impl Interp {
                 _ => return false,
             }
         };
-        let queued = table.queue_waiters.len();
+        let queued = table.queue_waiters.len() + table.service_waiters.len();
         table.queue_waiters.retain(|waiter| *waiter != activity);
-        if table.queue_waiters.len() < queued {
+        (table.service_waiters).retain(|&(waiter, _)| waiter != activity);
+        if table.queue_waiters.len() + table.service_waiters.len() < queued {
             record.woken_by_halt = true;
             self.unpark(activity);
             return true;

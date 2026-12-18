@@ -1532,6 +1532,7 @@ impl Interp {
                 Posted::Recall(_) => "a recall of the baton",
                 Posted::Output { .. } | Posted::Captured { .. } => "a command's output",
                 Posted::Unblocked { .. } => "a command's end",
+                Posted::QueueLined { .. } => "a queue line from the service",
                 #[cfg(any(unix, windows))]
                 Posted::SocketWaited { .. } => "a socket wait's end",
                 Posted::Input(_) => "a standard input chunk",
