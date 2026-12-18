@@ -31,6 +31,9 @@ missing:
     return
   end
   n = self~correxxt_ask(answer, 'items')
+  -- r[class.set.operand.list]: an answer that is not a String, .nil among
+  -- them, is not a count
+  if \n~isA:.Object(.String) then raise syntax 93.948 array (1, 'Collection')
   do i = 1 to n
     self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end
@@ -132,6 +135,9 @@ missing:
     return
   end
   n = self~correxxt_ask(answer, 'items')
+  -- r[class.bag.operand.list]: an answer that is not a String, .nil among
+  -- them, is not a count
+  if \n~isA:.Object(.String) then raise syntax 93.948 array (1, 'Collection')
   do i = 1 to n
     self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end

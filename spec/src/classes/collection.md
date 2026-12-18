@@ -932,9 +932,10 @@ operations that read a list send `makeArray` to an answer that is not an
 understand one raises `SYNTAX 93.948`, an `UNKNOWN` method that answers the
 message counting as understanding it. `difference` and `subset` also send
 `items` to the argument itself, after `copy`, and what that answers is how
-many positions `difference` takes: an answer that is not a number raises
-`SYNTAX 41.1`, and `.nil` raises `SYNTAX 93.948`, and a position beyond the
-end of the answer reads `.nil`.
+many positions `difference` takes: a string that is not a number raises
+`SYNTAX 41.1`, an answer that is not an instance of `String`, `.nil` and an
+`Array` among them, raises `SYNTAX 93.948`, and a position beyond the end of
+the answer reads `.nil`.
 
 ```rexx
 a = .box~new('a b')
@@ -948,6 +949,7 @@ call try 'subset', .pk~new(.object~new), 'plain object'
 call try 'subset', .pk~new(.unk~new), 'UNKNOWN only'
 call try 'difference', .counted~new('abc'), 'items abc'
 call try 'difference', .counted~new(.nil), 'items .nil'
+call try 'difference', .counted~new(.array~of(3)), 'items Array'
 call try 'difference', .counted~new(3), 'items 3'
 exit
 try:
@@ -1029,6 +1031,7 @@ subset plain object => 93.948
 subset UNKNOWN only -> String
 difference items abc => 41.1
 difference items .nil => 93.948
+difference items Array => 93.948
 difference items 3 -> BOX
 ```
 
