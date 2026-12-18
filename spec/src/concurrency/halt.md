@@ -1601,8 +1601,9 @@ above](r:conc.halt.deviation.245) says: a CALL trap for HALT lets the first
 instruction of the clause finish and calls its routine with that
 instruction's line in `SIGL`, a SAY included. ooRexx, where that first
 instruction is a SAY, raises the HALT while the SAY writes its line, where no
-trap for HALT is on, and ends the program with Error 4.1 before the line is
-written ([Deviation
+trap for HALT is on, and what follows depends on timing: in some runs the
+program ends with Error 4.1 before the line is written, in others the HALT is
+lost ([Deviation
 246](../deviations.md#246-a-halt-pending-at-a-catch-after-an-interpret-ends-the-program-in-oorexx)).
 In the example the text of the INTERPRET sends the signal with a command that
 then fails, so that the clause raises ERROR, which the block takes.
@@ -1643,5 +1644,7 @@ end
 
 > **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
 > second interpreter runs the program that sends the signal; its text is the
-> `::RESOURCE`. ooRexx prints none of these lines: the second interpreter
-> reports Error 4.1 on its standard error, at the SAY on line 5, and ends.
+> `::RESOURCE`. What ooRexx does depends on timing. In some runs the second
+> interpreter reports Error 4.1 on its standard error, at the SAY on line 5,
+> and ends before writing the line; in others it loses the HALT and prints only
+> `end`. In neither does it print `caught` or `halt`.

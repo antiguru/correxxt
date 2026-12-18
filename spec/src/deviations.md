@@ -2367,7 +2367,9 @@ takes, is taken at the start of the CATCH clause, as [Deviation
 `CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
 included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
 instruction is a SAY, raises the HALT while the SAY writes its line, where no
-trap for HALT is on, and ends the program with Error 4.1. Ruled by the owner
+trap for HALT is on. What ooRexx does depends on timing: in some runs it ends
+the program with Error 4.1 from the SAY's monitor before the line is written,
+in others it loses the HALT and prints only `end`. Ruled by the owner
 on 2026-12-18 (#1933).
 
 ## 247. renameTo reads the argument's absolutePath
