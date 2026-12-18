@@ -1658,7 +1658,21 @@ before uppercasing it. ooRexx sends `UPPER` to the name object, which raises
 `REQUEST('String')` and uses the returned string as the code. ooRexx sends
 `DATATYPE('N')` and `POS('.')` directly to the code object. An object that
 can supply valid code as text can still raise `SYNTAX 97.1` in the handler
-if it lacks a method ooRexx sends.
+if it lacks a method ooRexx sends, and an object that supplies no text,
+which correxxt refuses with `SYNTAX 93.986`, raises `SYNTAX 97.1` there too.
+A variable name that `getVar`, `[]`, `setVar`, `[]=`, `hasVar` or `dropVar`
+takes, and the condition name of `raise`, are refused with `SYNTAX 93.985`
+and `SYNTAX 93.938` when what their `REQUEST('String')` answers is no string.
+ooRexx sends that answer `LEFT` for a variable name and `SPACE` for a
+condition name, so an answer without that method raises `SYNTAX 97.1` in the
+handler, even when it can supply valid text
+([example](r:class.commandcontext.deviation.183)).
+
+`CommandHandler~register` and `deregister` refuse a name whose
+`REQUEST('String')` answers no string with `SYNTAX 93.911`. ooRexx converts
+that answer once more, with `REQUEST('STRING')` and then `makeString`: it takes
+the name when that gives a string and raises `SYNTAX 88.909` when it does not
+([example](r:class.commandhandler.deviation.183)).
 
 `File~searchPath` can read a directory list through a string request when
 an object outside the array class hierarchy supplies no array. ooRexx raises
@@ -2219,3 +2233,13 @@ A supplier's `index` or `item` that answers nothing in a DO WITH loop raises
 was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
 nothing: it drops that variable for the pass and goes on with the loop. Ruled
 by the owner on 2026-12-18 (#1863).
+
+## 244. A writeLines that raises leaves no file
+
+`File~writeLines` reads the collection and the strings of its items before it
+opens the file, so a call that raises neither creates the file nor changes one
+that exists ([rule](r:class.file.deviation.244)). ooRexx opens the file after
+it checks the mode and before it reads the collection: when it then raises,
+such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
+file that did not exist is left behind empty, and with `Replace` an existing
+file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
