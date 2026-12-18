@@ -354,11 +354,12 @@ code that sent the command, as [the tail rule](r:expr.variables.tail) says for
 a program; the example sets `c.i` while `i` holds `3`, and reads the variable
 back as `c.3`. Special names such as `RC`, `RESULT` and `SIGL` are names of
 variables like the others.
-Whether what `request` answers is a string is a property of its class: the
-answer is sent no message for it, so an `isA` of its own plays no part, and the
-same holds for the `condition` and the `code` that
-[`raise`](r:class.commandcontext.raise) reads through `request`. In the second
-example each answer claims to be a string and is refused, and is never asked.
+Whether the name, or what `request` answers, is a string is a property of its
+class: neither is sent a message for it, so an `isA` or an `isInstanceOf` of
+its own plays no part, and the same holds for the `condition` and the `code`
+that [`raise`](r:class.commandcontext.raise) reads through `request`. In the
+second example each argument and each answer claims to be a string and is
+refused, and is never asked.
 
 ```rexx
 x = .commandhandler~register('spec_cc_name', .namer~new)
@@ -421,7 +422,7 @@ compound !X?_ X..Y
 x = .commandhandler~register('spec_cc_noask', .asker~new)
 address spec_cc_noask 'go'
 x = .commandhandler~deregister('spec_cc_noask')
-say 'isA sent' .local~log~words 'times'
+say 'isA and isInstanceOf sent' .local~log~words 'times'
 ::class asker inherit CommandHandler
 ::method command
   use arg command, caller
@@ -441,6 +442,9 @@ bad: say name 'refused'
 ::class giver
 ::method request
   return .liar~new
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
 ::class liar
 ::method isA
   .local~log = .local~log 'isA'
@@ -451,7 +455,7 @@ bad: say name 'refused'
 getVar refused
 raise refused
 raise refused
-isA sent 0 times
+isA and isInstanceOf sent 0 times
 ```
 
 r[class.commandcontext.getvar]

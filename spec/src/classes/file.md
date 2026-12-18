@@ -1746,9 +1746,9 @@ the directories, each read as [a string argument](r:class.index.string), so a
 `.nil` item raises `SYNTAX 88.909`. A path object outside the `Array` class and
 its subclasses can supply a string through `request('STRING')` when the
 array request gives no array. A path that supplies neither valid form raises
-`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). Whether an
-answer of `request` is an array is a property of its class, and no message is
-sent to it for that. An omitted
+`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). Whether the
+`path`, or an answer of `request`, is an array is a property of its class, and
+no message is sent to it for that. An omitted
 `path` stands for the directories of the environment
 variable `PATH`. The directories are tried in order, and the answer is the first
 one that holds a file of that name, as `new` of `File` with `name` as `path` and
@@ -2492,7 +2492,8 @@ r[class.file.deviation.183]
 rule](r:class.index.string). ooRexx sends `STRIP` to the mode itself, so an
 object without that method raises `SYNTAX 97.1` even if `MAKESTRING` supplies
 a valid mode. `searchPath` also accepts a directory list from an object's
-`request('STRING')` when its array conversion gives no array. ooRexx
+`request('STRING')` when its array conversion gives no array; the `textPath`
+of the second example answers 1 to `isInstanceOf` and is not asked. ooRexx
 raises `SYNTAX 98.913` in that case.
 
 ```rexx
@@ -2571,6 +2572,8 @@ bad: say condition('o')~code
 ::method makeString
   expose path
   return path
+::method isInstanceOf
+  return 1
 ::class bothPaths subclass textPath
 ::method init
   expose dirs

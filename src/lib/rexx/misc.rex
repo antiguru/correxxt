@@ -366,11 +366,11 @@ finished:
 ::method '!text' class private
   use arg object
   if .nil == object then return .nil
-  if object~isInstanceOf(.string) then return object~makeString:.string
+  if object~isInstanceOf:.Object(.string) then return object~makeString:.string
   text = object~request('STRING')
-  if text~isInstanceOf(.string) then return text~makeString:.string
+  if text~isInstanceOf:.Object(.string) then return text~makeString:.string
   text = object~string
-  if text~isInstanceOf(.string) then return text~makeString:.string
+  if text~isInstanceOf:.Object(.string) then return text~makeString:.string
   return .nil
 
 ::routine propertyText

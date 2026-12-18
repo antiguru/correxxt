@@ -688,8 +688,9 @@ what `makeString` does, so an object that has `makeString`, an `Array` or a
 `MutableBuffer` is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: `register` and `deregister`
 raise `SYNTAX 93.911` for it, and `handler` and `handlers` raise
-`SYNTAX 88.909`. Whether the answer is a string is a property of its class: the
-answer is sent no message for it, so an `isA` of its own plays no part.
+`SYNTAX 88.909`. Whether the name, or the answer, is a string is a property of
+its class: it is sent no message for it, so an `isA` or an `isInstanceOf` of its
+own plays no part.
 
 ```rexx
 x = .commandhandler~register('spec_ch_name', .echo~new)
@@ -723,6 +724,9 @@ bad: say arg(1) condition('o')~code
 ::method request
   .environment~log = .environment~log 'request' arg(1)
   return 'SPEC_CH_NAME'
+::method isInstanceOf
+  .environment~log = .environment~log 'isInstanceOf'
+  forward class (super)
 ```
 
 ```output

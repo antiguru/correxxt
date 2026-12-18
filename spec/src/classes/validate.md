@@ -505,7 +505,10 @@ r[class.validate.sends]
 The number checks convert the value to a string once, as [the conversion
 rule](r:conv.string.object) says (apart from [the
 deviation](r:class.validate.deviation.109)). They check that string as a
-number, and as a whole number for the whole-number checks.
+number, and as a whole number for the whole-number checks. Whether the value,
+or what its `request` or its `string` answers, is a string is a property of its
+class, and no message is sent to it for that: in the example the objects that
+answer 1 to `isInstanceOf` are not asked.
 `positiveNumber`, `positiveWholeNumber` and `position` then compare the string
 with zero using `>`. `nonNegativeNumber`, `nonNegativeWholeNumber` and
 `length` compare it with zero using `>=`. The range checks compare it with the
@@ -518,6 +521,8 @@ comparisons and the difference from ooRexx.
 call t .withstr~new
 call t .withms~new
 call t .withreq~new
+call t .withobj~new
+call t .withbad~new
 exit
 t: procedure
   use arg o
@@ -539,6 +544,24 @@ bad: say o~class~id condition('o')~code
 ::method request
   say '  request' arg(1)
   return '5'
+::method isInstanceOf
+  say '  isInstanceOf'
+  return 1
+::class withobj
+::method request
+  say '  request' arg(1)
+  return .claims~new
+::method string
+  say '  string'
+  return '5'
+::class withbad
+::method string
+  say '  string'
+  return .claims~new
+::class claims
+::method isInstanceOf
+  say '  isInstanceOf'
+  return 1
 ```
 
 ```output
@@ -548,6 +571,11 @@ WITHSTR ok
 WITHMS ok
   request STRING
 WITHREQ ok
+  request STRING
+  string
+WITHOBJ ok
+  string
+WITHBAD 88.902
 ```
 
 ## Logical values and classes

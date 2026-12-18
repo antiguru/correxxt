@@ -641,21 +641,28 @@ T
 .local~log = ''
 .traceobject~option = .giver~new
 say .traceobject~option
+signal on syntax name bad
+.traceobject~option = .lost~new
+bad: say condition('o')~code .traceobject~option
 say 'isInstanceOf sent' .local~log~words 'times'
 .traceobject~option = 'N'
-::class giver
-::method request
-  return .claims~new
-::method string
-  return 'Thread'
 ::class claims
 ::method isInstanceOf
   .local~log = .local~log 'isInstanceOf'
   return 1
+::class giver subclass claims
+::method request
+  return .claims~new
+::method string
+  return 'Thread'
+::class lost
+::method string
+  return .claims~new
 ```
 
 ```output
 T
+93.914 T
 isInstanceOf sent 0 times
 ```
 
@@ -1094,9 +1101,10 @@ message `TRACELINE` and then `[]` with `THREAD`. For `S` it reads `THREAD`,
 `ISGUARDED`, `HASSCOPELOCK` and `SCOPELOCKCOUNT`, and last `TRACELINE`. For `F`
 it reads `INTERPRETER` first and then what `S` reads. For `P` it reads `OPTION`
 and then what the format that the value chooses reads. An argument that is a
-string raises `SYNTAX 93.924`; any other object that does not answer these
-messages raises their error, such as `93.907` for an `Array` and `97.1` for
-`.nil`.
+string raises `SYNTAX 93.924`; whether it is one is a property of its class,
+and no message is sent to it for that. Any other object that does not answer
+these messages raises their error, such as `93.907` for an `Array` and `97.1`
+for `.nil`.
 
 ```rexx
 t = .traceobject
@@ -1128,6 +1136,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::class spy subclass stringtable
 ::method '[]'
   say '  []' arg(1)
+  forward class (super)
+::method isInstanceOf
+  say '  isInstanceOf'
   forward class (super)
 ::method traceline
   say '  traceline'

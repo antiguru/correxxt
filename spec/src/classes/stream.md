@@ -236,6 +236,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::method makestring
   self~log = self~log 'makestring'
   return 'counted-name'
+::method isInstanceOf
+  self~log = self~log 'isInstanceOf'
+  forward class (super)
 ```
 
 ```output
@@ -788,6 +791,9 @@ answer, the argument's `string` answer is used. `.nil` is read as `The NIL objec
 command starts with, and so is an object whose `string` method answers an
 object with no string value, which is read as its default string value: `query`
 raises `SYNTAX 93.0` and `command` `SYNTAX 93.914` for it.
+Whether the argument of `query` and `command`, or what its `request` or its
+`string` answers, is a string is a property of its class, and no message is
+sent to it for that; the last example has objects that claim to be strings.
 The option that `arrayIn`, `makeArray` and `arrayOut` take is read as a
 string argument as that of `open` is, through `makeString` alone, so an object
 with no such method, `.nil` among them, raises `SYNTAX 88.909` at its position,
@@ -948,6 +954,40 @@ s~lineout(o, 1) => 88.909
 s~open(o) => 88.909
 ```
 
+```rexx
+.local~log = ''
+f = 'spec-stream-claims-zq.tmp'
+call charout f, 'abc'
+call charout f
+s = .stream~new(f)
+say s~query(.claims~new(.claims~new(.nil, 'x'), 'size'))
+say s~command(.claims~new(.claims~new(.nil, 'x'), 'query size'))
+signal on syntax name bad
+say s~query(.claims~new(.nil, .claims~new(.nil, 'size')))
+bad: say condition('o')~code 'isInstanceOf sent' .local~log~words 'times'
+s~close
+call sysfiledelete f
+::class claims
+::method init
+  expose answer text
+  use arg answer, text
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::method request
+  expose answer
+  return answer
+::method string
+  expose text
+  return text
+```
+
+```output
+3
+3
+93.0 isInstanceOf sent 0 times
+```
+
 r[class.stream.deviation.183]
 The option of `arrayIn`, `makeArray` and `arrayOut` is read as a string
 argument, as the option of `open` is: its `makeString` method is sent to it,
@@ -959,7 +999,9 @@ string whose first character is neither is the wrong option, `SYNTAX 93.915` for
 `arrayIn` and `makeArray` and `SYNTAX 93.0` for `arrayOut`. ooRexx sends the
 option the message `caselessStartsWith` instead, so for every object that is no
 string, one whose `makeString` answers `L` among them, and for `.nil`, it
-raises `SYNTAX 97.1`.
+raises `SYNTAX 97.1`. Whether the option is a string is a property of its
+class: an object that answers 1 to `isInstanceOf` is not asked, as the
+`claims` line shows.
 
 ```rexx
 f = 'spec-stream-optobj-zq.tmp'
@@ -973,6 +1015,7 @@ call try 's~arrayin(.ms~new("L"))~items'
 call try 's~makearray(.ms~new("c"))~items'
 call try 's~arrayin(.ms~new("Q"))'
 call try 's~arrayin(.os~new("L"))'
+call try 's~arrayin(.claims~new("L"))~items'
 call try 's~makearray(.nil)'
 call try 'w~arrayout(a, .ms~new("L"))'
 call try 'w~arrayout(a, .ms~new("Q"))'
@@ -1005,6 +1048,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::method string
   expose v
   return v
+::class claims subclass ms
+::method isInstanceOf
+  return 1
 ```
 
 ```output
@@ -1012,6 +1058,7 @@ s~arrayin(.ms~new("L"))~items => [1]
 s~makearray(.ms~new("c"))~items => [2]
 s~arrayin(.ms~new("Q")) => 93.915
 s~arrayin(.os~new("L")) => 88.909
+s~arrayin(.claims~new("L"))~items => [1]
 s~makearray(.nil) => 88.909
 w~arrayout(a, .ms~new("L")) => [0]
 w~arrayout(a, .ms~new("Q")) => 93.0

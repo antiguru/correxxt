@@ -89,7 +89,7 @@ done:
   expose stream_name
   use strict arg name
   if name~isA(.File) then text = name~absolutePath
-  else if name~isInstanceOf(.string) then text = name~makeString:.string
+  else if name~isInstanceOf:.Object(.string) then text = name~makeString:.string
   else text = name~request('STRING')
   if .nil == text then raise syntax 93.938 array (1)
   stream_name = text
@@ -209,13 +209,13 @@ done:
   use arg value
   /* An instance of a String subclass is read by its own characters
      (Deviation 109). */
-  if value~isInstanceOf(.string) then return value~makeString:.string
+  if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   value~request('STRING')
   if var('RESULT') then
-    if result~isInstanceOf(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result
   value~string
   if var('RESULT') then
-    if result~isInstanceOf(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result
   return .nil~string
 
 /* The string value of the option of arrayIn and arrayOut, which sits at
@@ -224,7 +224,7 @@ done:
    (r[class.stream.deviation.183]). */
 ::method correxxt_option private
   use arg value, n
-  if value~isInstanceOf(.string) then return value~makeString:.string
+  if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   text = value~request('STRING')
   if \text~isInstanceOf:.Object(.string) then raise syntax 88.909 array (n)
   return text

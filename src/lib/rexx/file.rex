@@ -335,7 +335,7 @@
         if \items~isA:.Object(.Array) then items = .nil
       end
       if .nil == items then do
-        if path~isInstanceOf(.Array) then raise syntax 98.913 array(path)
+        if path~isInstanceOf:.Object(.Array) then raise syntax 98.913 array(path)
         path~request('STRING')
         if var('RESULT') then list = self~correxxt_string(result)
         if .nil == list then raise syntax 98.913 array(path)
