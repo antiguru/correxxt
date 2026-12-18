@@ -1,7 +1,7 @@
 ---
 element: "Search"
 kind: concept
-deviations: [236]
+deviations: [236, 238]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -471,6 +471,10 @@ nested construct, and the installation of a `::REQUIRES` that names the
 package, wait for a prologue that runs beneath them, and the wait is refused as
 [Deviation 14](r:conc.locks.deviation.14) says. A load of the package from
 inside its own prologue, in the activity that runs it, is answered at once.
+A load of the package that native code makes through the interface's
+`LoadPackage` or `LoadPackageFromData` does not wait either: it answers the
+package at once, while the prologue may still run ([the rule of Deviation
+238](r:env.search.required.deviation.238)).
 A wait of this kind that would close a ring of waits is refused as [the deadlock
 rule](r:conc.locks.deadlock) says. The macro is installed as the package, and
 the name as it was given, with no ending added, is the name of the package and
@@ -965,3 +969,13 @@ prologue runs once, and both loads answer that package ([Deviation
 ooRexx installs a package for each load, so that the loads answer different
 packages, and runs the prologue of one of them or of both. The tests of this
 rule need an API service that does not answer, so they run outside this page.
+
+r[env.search.required.deviation.238]
+A load of a package that native code makes through the interface's
+`LoadPackage` or `LoadPackageFromData` while another activity runs the
+package's prologue answers the package at once, before the prologue has ended
+([Deviation
+238](../deviations.md#238-a-package-native-code-loads-is-answered-before-another-activitys-prologue-ends)).
+ooRexx waits until the prologue has ended, as [the required
+rule](r:env.search.required) says of `new` and `loadPackage`. The tests of this
+rule need a native library that loads a package, so they run outside this page.
