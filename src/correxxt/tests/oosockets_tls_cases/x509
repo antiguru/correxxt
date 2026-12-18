@@ -1,10 +1,12 @@
 # spec: oosockets.certificate.fields oosockets.certificate.subject
 # spec: oosockets.certificate.names oosockets.certificate.new oosockets.certificate.pem
+# spec: oosockets.index.trust.issuer
 # The fields of certificates, distinguished names, times and PEM text.
 #
 # certificate: the parts of a certificate (see tls/x509/tests.rs), and its
 # fields or "refused". name: a Name, and its text. time: a UTCTime or a
-# GeneralizedTime, and the moment with its seconds since 1970. pem: text in
+# GeneralizedTime, and the moment with its seconds since 1970. issues: the
+# parts of a certificate, and whether, trusted, it may issue others. pem: text in
 # which {ca} is the base64 of tests/oosockets_tls/ca.der in lines,
 # {ca-one-line} the same in one line and \r a carriage return.
 
@@ -330,3 +332,87 @@ pem
 -----END CERTIFICATE-----
 ----
 refused
+
+# issues: a certificate of version 3 without basic constraints or key usage
+# does not; one of version 1 does
+issues
+----
+issues nothing
+
+issues
+version none
+----
+may issue
+
+issues
+version 00
+----
+may issue
+
+issues
+version 01
+----
+issues nothing
+
+# issues: basic constraints that say it is an authority, or not; malformed
+# ones say it is not
+issues
+extension 2.5.29.19 30030101FF
+----
+may issue
+
+issues
+extension 2.5.29.19 3000
+----
+issues nothing
+
+issues
+extension 2.5.29.19 3003010100
+----
+issues nothing
+
+issues
+extension 2.5.29.19 30060101FF020100
+----
+may issue
+
+issues
+extension 2.5.29.19 30040101FF00
+----
+issues nothing
+
+issues
+version none
+extension 2.5.29.19 3000
+----
+issues nothing
+
+# issues: a key usage must allow signing certificates (keyCertSign), with or
+# without basic constraints; a malformed one does not
+issues
+extension 2.5.29.15 03020204
+----
+may issue
+
+issues
+extension 2.5.29.19 30030101FF
+extension 2.5.29.15 03020780
+----
+issues nothing
+
+issues
+extension 2.5.29.19 30030101FF
+extension 2.5.29.15 03020186
+----
+may issue
+
+issues
+extension 2.5.29.15 030100
+----
+issues nothing
+
+issues
+extension 2.5.29.19 30030101FF
+extension 2.5.29.15 0402FFFF
+----
+issues nothing

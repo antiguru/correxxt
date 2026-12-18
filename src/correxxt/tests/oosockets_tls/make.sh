@@ -48,6 +48,13 @@ cat "$work/self.crt" "$work/enc.key" > encrypted.pem
 openssl rsa -in "$work/self.key" -aes128 -passout pass:test -traditional -out "$work/legacy.key" 2>/dev/null
 cat "$work/self.crt" "$work/legacy.key" > legacyencrypted.pem
 
+# A certificate that says it is not an authority (CA:FALSE), and one issued
+# with its key: trusted, it issues nothing that is verified.
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/notca.key" -subj "/CN=correxxt test not a CA" \
+  -set_serial 0x14 -addext basicConstraints=critical,CA:FALSE $long -out notca.pem 2>/dev/null
+leaf notcaleaf "/CN=localhost" notca 0x15 "subjectAltName=DNS:localhost,IP:127.0.0.1
+extendedKeyUsage=serverAuth"
+
 # A certificate with another's key.
 cat "$work/server.crt" "$work/other.key" > mismatch.pem
 

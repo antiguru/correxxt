@@ -220,7 +220,7 @@ for the host name or the address the client was given, as its subject's
 [alternative names](r:oosockets.certificate.names) say (its common name is not
 looked at), for a TLS server where its extended key usage names purposes, and
 trusted: issued, through the certificates the server sent with it, by a
-certificate trusted. A server that asks its clients for a certificate verifies
+certificate trusted that may issue others. A server that asks its clients for a certificate verifies
 a client's in the same way, without a host name, for a TLS client, and with
 [the certificates trusted explicitly](r:oosockets.tlsoptions.trust) only.
 
@@ -237,6 +237,15 @@ r[oosockets.index.trust.explicit]
 Where certificates are trusted explicitly
 ([`TLSOptions~trust`](r:oosockets.tlsoptions.trust)), only those count, on
 every system: the system's trusted certificates do not.
+
+r[oosockets.index.trust.issuer]
+A certificate trusted explicitly may issue others where its key usage
+extension, if it has one, allows signing certificates; its basic constraints
+extension, if it has one, says it is a certificate authority; and it has at
+least one of these two extensions or is of version 1. Any other certificate
+trusted explicitly, such as a server's own that is not an authority, issues no
+certificate that is verified: it counts only as the other end's certificate
+itself ([the exact rule](r:oosockets.index.trust.exact)).
 
 r[oosockets.index.trust.exact]
 A certificate trusted explicitly is also taken as the other end's certificate

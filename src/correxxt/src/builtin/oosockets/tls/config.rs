@@ -231,12 +231,27 @@ fn for_host(names: &[AltName], host: &ServerName<'_>) -> bool {
     }
 }
 
+/// The certificates trusted explicitly that may issue others, as anchors
+/// of a chain (`r[oosockets.index.trust.issuer]`). The others count only
+/// as the other end's certificate itself.
+fn anchors(settings: &Settings) -> RootCertStore {
+    let mut roots = RootCertStore::empty();
+    roots.add_parsable_certificates(
+        settings
+            .trusted
+            .iter()
+            .filter(|der| x509::read(der).is_some_and(|fields| fields.may_issue()))
+            .cloned(),
+    );
+    roots
+}
+
 /// The verification of a server's certificate by a client.
 #[derive(Debug)]
 pub(crate) struct ServerVerifier {
     /// The chain's verification, by the certificates trusted or by the
     /// system. `None` where nothing can be an anchor: no certificate trusted
-    /// explicitly can be one, or the system's verifier cannot be made.
+    /// explicitly may issue others, or the system's verifier cannot be made.
     chain: Option<Arc<dyn ServerCertVerifier>>,
     settings: Arc<Settings>,
     provider: Arc<CryptoProvider>,
@@ -269,8 +284,7 @@ impl ServerVerifier {
                 Err(_) => None,
             }
         } else {
-            let mut roots = RootCertStore::empty();
-            roots.add_parsable_certificates(settings.trusted.iter().cloned());
+            let roots = anchors(&settings);
             if roots.is_empty() {
                 None
             } else {
@@ -386,8 +400,7 @@ impl ClientVerifier {
     /// The verifier of `settings`, whose `client_auth` asks.
     pub(crate) fn new(settings: Arc<Settings>) -> Result<ClientVerifier, Error> {
         let provider = provider();
-        let mut roots = RootCertStore::empty();
-        roots.add_parsable_certificates(settings.trusted.iter().cloned());
+        let roots = anchors(&settings);
         let chain = if roots.is_empty() {
             None
         } else {

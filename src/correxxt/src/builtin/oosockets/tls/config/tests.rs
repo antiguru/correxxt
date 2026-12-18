@@ -247,7 +247,8 @@ fn handshake(input: &str) -> String {
 /// oosockets.tlsoptions.certificate.sni oosockets.tlsoptions.certificate.client
 /// oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
 /// oosockets.tlsoptions.protocols oosockets.tlsoptions.pin
-/// oosockets.tlsoptions.server oosockets.index.trust).
+/// oosockets.tlsoptions.server oosockets.index.trust
+/// oosockets.index.trust.issuer).
 #[test]
 fn config_cases() {
     let mut cases = 0;

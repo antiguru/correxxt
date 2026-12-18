@@ -3,8 +3,9 @@
 //! written in.
 //!
 //! The reading takes the structure RFC 5280 gives a certificate and the
-//! fields a `Certificate` object shows. It checks no signature and no
-//! extension but the subject's alternative names.
+//! fields a `Certificate` object shows, and what the verification needs of
+//! a certificate trusted explicitly: its alternative names, extended key
+//! usage, basic constraints and key usage. It checks no signature.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
@@ -88,11 +89,39 @@ pub(crate) struct Fields {
     /// The purposes of the extended key usage extension, each an object
     /// identifier's content. `None` where the certificate has none.
     pub(crate) purposes: Option<Vec<Vec<u8>>>,
+    /// Whether the certificate is of version 1, which has no extensions.
+    pub(crate) version_1: bool,
+    /// Whether the basic constraints extension says the certificate is an
+    /// authority, `false` where it is malformed. `None` where the
+    /// certificate has none.
+    pub(crate) authority: Option<bool>,
+    /// Whether the key usage extension allows signing certificates, `false`
+    /// where it is malformed. `None` where the certificate has none.
+    pub(crate) signs_certificates: Option<bool>,
+}
+
+impl Fields {
+    /// Whether the certificate, trusted explicitly, may issue others
+    /// (`r[oosockets.index.trust.issuer]`): its key usage, where it has one,
+    /// allows signing certificates, its basic constraints, where it has
+    /// them, say it is an authority, and it has one of the two or is of
+    /// version 1.
+    pub(crate) fn may_issue(&self) -> bool {
+        if self.signs_certificates == Some(false) {
+            return false;
+        }
+        match self.authority {
+            Some(authority) => authority,
+            None => self.version_1 || self.signs_certificates.is_some(),
+        }
+    }
 }
 
 /// The object identifiers of the extensions read.
 const SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1D, 0x11];
 const EXTENDED_KEY_USAGE: &[u8] = &[0x55, 0x1D, 0x25];
+const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1D, 0x13];
+const KEY_USAGE: &[u8] = &[0x55, 0x1D, 0x0F];
 
 /// What the certificate whose DER is `der` holds, or `None` where `der` is
 /// not one certificate and nothing after it.
@@ -109,9 +138,10 @@ fn read_fields(der: &[u8]) -> Result<Fields, Malformed> {
     certificate.read(tag::BIT_STRING)?;
     certificate.end()?;
 
+    let mut version_1 = true;
     if let Some(version) = tbs.optional(tag::explicit(0))? {
         let mut version = version.inner();
-        version.read(tag::INTEGER)?;
+        version_1 = version.content(tag::INTEGER)? == [0];
         version.end()?;
     }
     let serial = serial_bytes(tbs.content(tag::INTEGER)?);
@@ -129,6 +159,8 @@ fn read_fields(der: &[u8]) -> Result<Fields, Malformed> {
     tbs.optional(tag::implicit(2))?;
     let mut names = Vec::new();
     let mut purposes = None;
+    let mut authority = None;
+    let mut signs_certificates = None;
     if let Some(extensions) = tbs.optional(tag::explicit(3))? {
         let mut wrapper = extensions.inner();
         let mut list = wrapper.sequence()?;
@@ -144,6 +176,10 @@ fn read_fields(der: &[u8]) -> Result<Fields, Malformed> {
             } else if id == EXTENDED_KEY_USAGE {
                 // A malformed list of purposes allows none.
                 purposes = Some(key_purposes(value).unwrap_or_default());
+            } else if id == BASIC_CONSTRAINTS {
+                authority = Some(is_authority(value).unwrap_or(false));
+            } else if id == KEY_USAGE {
+                signs_certificates = Some(key_cert_sign(value).unwrap_or(false));
             }
         }
     }
@@ -156,6 +192,9 @@ fn read_fields(der: &[u8]) -> Result<Fields, Malformed> {
         not_after,
         names,
         purposes,
+        version_1,
+        authority,
+        signs_certificates,
     })
 }
 
@@ -257,6 +296,37 @@ fn alt_names(value: &[u8]) -> Result<Vec<AltName>, Malformed> {
 }
 
 /// The purposes of an extended key usage extension's value.
+/// The `cA` flag of a basic constraints extension's value: a SEQUENCE of an
+/// optional BOOLEAN, false where omitted, and an optional path length.
+fn is_authority(value: &[u8]) -> Result<bool, Malformed> {
+    let mut outer = Reader::new(value);
+    let mut constraints = outer.sequence()?;
+    outer.end()?;
+    let authority = match constraints.optional(tag::BOOLEAN)? {
+        Some(flag) => match flag.content {
+            [byte] => *byte != 0,
+            _ => return Err(Malformed),
+        },
+        None => false,
+    };
+    constraints.optional(tag::INTEGER)?;
+    constraints.end()?;
+    Ok(authority)
+}
+
+/// Whether a key usage extension's value, a BIT STRING, has the bit
+/// `keyCertSign` (bit 5, counted from the first byte's highest bit).
+fn key_cert_sign(value: &[u8]) -> Result<bool, Malformed> {
+    let mut outer = Reader::new(value);
+    let bits = outer.content(tag::BIT_STRING)?;
+    outer.end()?;
+    match bits {
+        [unused, first, ..] if *unused < 8 => Ok(first & 0x04 != 0),
+        [0] => Ok(false),
+        _ => Err(Malformed),
+    }
+}
+
 fn key_purposes(value: &[u8]) -> Result<Vec<Vec<u8>>, Malformed> {
     let mut outer = Reader::new(value);
     let mut list = outer.sequence()?;

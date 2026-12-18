@@ -107,12 +107,14 @@ fn time_der(text: &str) -> Vec<u8> {
     }
 }
 
-/// The DER of a certificate from lines `key value`: `serial HEX`, `issuer
-/// NAME`, `subject NAME`, `notBefore TIME`, `notAfter TIME`, `extension OID
-/// HEX` for an extension's value, `raw HEX` for bytes after the extensions'
-/// list, `trailing HEX` for bytes after the certificate. Parts not given
-/// take a default.
+/// The DER of a certificate from lines `key value`: `version HEX` for the
+/// version's INTEGER (`none` to leave the field out, which is version 1),
+/// `serial HEX`, `issuer NAME`, `subject NAME`, `notBefore TIME`, `notAfter
+/// TIME`, `extension OID HEX` for an extension's value, `raw HEX` for bytes
+/// after the extensions' list, `trailing HEX` for bytes after the
+/// certificate. Parts not given take a default.
 fn build(input: &str) -> Vec<u8> {
+    let mut version = "02".to_string();
     let mut serial = "01".to_string();
     let mut issuer = "2.5.4.3=utf8:issuer".to_string();
     let mut subject = "2.5.4.3=utf8:subject".to_string();
@@ -123,6 +125,7 @@ fn build(input: &str) -> Vec<u8> {
     for line in input.lines() {
         let (key, value) = line.split_once(' ').unwrap_or((line, ""));
         match key {
+            "version" => version = value.to_string(),
             "serial" => serial = value.to_string(),
             "issuer" => issuer = value.to_string(),
             "subject" => subject = value.to_string(),
@@ -139,7 +142,11 @@ fn build(input: &str) -> Vec<u8> {
         }
     }
     let algorithm = tlv(tag::SEQUENCE, &tlv(tag::OID, &oid("1.2.840.113549.1.1.11")));
-    let mut tbs = tlv(tag::explicit(0), &tlv(tag::INTEGER, &[2]));
+    let mut tbs = if version == "none" {
+        Vec::new()
+    } else {
+        tlv(tag::explicit(0), &tlv(tag::INTEGER, &unhex(&version)))
+    };
     tbs.extend(tlv(tag::INTEGER, &unhex(&serial)));
     tbs.extend(&algorithm);
     tbs.extend(name(&issuer));
@@ -197,7 +204,7 @@ fn fixture_der() -> Vec<u8> {
 /// **Certificates, names, times and PEM text** (spec:
 /// oosockets.certificate.fields oosockets.certificate.subject
 /// oosockets.certificate.names oosockets.certificate.new
-/// oosockets.certificate.pem).
+/// oosockets.certificate.pem oosockets.index.trust.issuer).
 #[test]
 fn x509_cases() {
     let mut cases = 0;
@@ -206,6 +213,11 @@ fn x509_cases() {
             cases += 1;
             match case.directive.as_str() {
                 "certificate" => fields_text(&build(&case.input)),
+                "issues" => match read(&build(&case.input)) {
+                    Some(fields) if fields.may_issue() => "may issue\n".to_string(),
+                    Some(_) => "issues nothing\n".to_string(),
+                    None => "refused\n".to_string(),
+                },
                 "name" => match name_text(&name(case.input.trim_end())) {
                     Some(text) if text.is_empty() => "the null string\n".to_string(),
                     Some(text) => format!("{}\n", shown(&text)),

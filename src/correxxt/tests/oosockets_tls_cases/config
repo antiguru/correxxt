@@ -7,6 +7,7 @@
 # spec: oosockets.tlsoptions.clientcertificate.issuers oosockets.index.trust
 # spec: oosockets.index.trust.exact oosockets.index.trust.explicit
 # spec: oosockets.index.trust.system oosockets.index.trust.words
+# spec: oosockets.index.trust.issuer
 # The files of tests/oosockets_tls/ as TLSOptions~certificate and ~trust read
 # them, and handshakes in memory between ends with settings.
 #
@@ -126,6 +127,22 @@ client trust=ca.pem
 server certificate=expired.pem
 ----
 client: certificate has expired
+
+# a certificate trusted that says it is not an authority issues nothing
+# verified; it, or the one it signed, counts only as itself
+handshake
+client trust=notca.pem
+server certificate=notcaleaf.pem
+----
+client: certificate is not trusted
+
+handshake
+client trust=notcaleaf.pem
+server certificate=notcaleaf.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
 
 # a certificate trusted itself, though it is a CA's, for its host only
 handshake
