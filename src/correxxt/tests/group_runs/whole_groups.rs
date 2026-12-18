@@ -1639,13 +1639,32 @@ mod sim_gate {
         }
     }
 
-    /// One red: its kind, the test it is in (`-` for a program) and
-    /// the line that shows it.
+    /// One red: its kind, the test it is in (`-` for a program), the
+    /// line that shows it, and for a hang what the run printed before it
+    /// was killed (empty for every other kind). An exemption matches the
+    /// line, never the output.
     #[derive(Clone, Debug)]
     struct Red {
         kind: Kind,
         test: String,
         line: String,
+        output: String,
+    }
+
+    /// How the report and the failing gate show `red` of the run `name`,
+    /// which `replay` repeats: a hang with what the run printed.
+    fn shown(red: &Red, name: &str, replay: &str) -> String {
+        let mut line = format!(
+            "{} {name} in {}: {}\n  replay: {replay}",
+            red.kind.label(),
+            red.test,
+            red.line,
+        );
+        if !red.output.is_empty() {
+            line.push('\n');
+            line.push_str(&red.output);
+        }
+        line
     }
 
     /// The reds of one run (spec section 4, "Gate"; ruling R6).
@@ -1662,14 +1681,21 @@ mod sim_gate {
                 kind,
                 test: test.clone(),
                 line: line.to_string(),
+                output: String::new(),
             }]
         };
         match ran.ended {
             Ended::Killed => {
-                return red(
-                    Kind::Hang,
-                    &format!("killed at the deadline, {} s", row.deadline().as_secs()),
-                );
+                return vec![Red {
+                    kind: Kind::Hang,
+                    test,
+                    line: format!("killed at the deadline, {} s", row.deadline().as_secs()),
+                    output: format!(
+                        "--- stdout\n{}\n--- stderr\n{}",
+                        String::from_utf8_lossy(&run.stdout),
+                        String::from_utf8_lossy(&run.stderr)
+                    ),
+                }];
             }
             Ended::Signaled(signal) => {
                 return red(Kind::Crash, &format!("ended by signal {signal}"));
@@ -1717,6 +1743,7 @@ mod sim_gate {
                     kind: Kind::Check,
                     test: test.clone(),
                     line: line.to_string(),
+                    output: String::new(),
                 })
                 .collect();
         }
@@ -1733,6 +1760,7 @@ mod sim_gate {
                 kind: Kind::Check,
                 line: format!("{name} fails; no oracle outcome of the part fails it"),
                 test: name,
+                output: String::new(),
             })
             .collect()
     }
@@ -1810,6 +1838,7 @@ mod sim_gate {
                 kind: Kind::Determinism,
                 line: format!("{first} failed, and the rerun of the same seed and mode passed"),
                 test: first,
+                output: String::new(),
             });
         }
         reds
@@ -2072,14 +2101,7 @@ mod sim_gate {
                 found.sim
             );
             for red in &found.reds {
-                let line = format!(
-                    "{} {} in {}: {}\n  replay: {}",
-                    red.kind.label(),
-                    unit.name(),
-                    red.test,
-                    red.line,
-                    unit.replay()
-                );
+                let line = shown(red, &unit.name(), &unit.replay());
                 if exempted(&exempt, &unit.row, red) {
                     exempted_reds.push(line);
                 } else {
@@ -2498,6 +2520,35 @@ mod sim_gate {
         );
     }
 
+    /// A run killed at its deadline is a hang red that shows what the run
+    /// printed before it was killed, which an exemption does not match.
+    #[test]
+    fn a_hang_red_shows_what_the_run_printed() {
+        let row = group_row("base/x/Y.testGroup");
+        let mut ran = finished("partial answer\n", None, 0);
+        ran.run.status = None;
+        ran.ended = Ended::Killed;
+        let reds = judge(&row, "pre:1,k=1", &ran, None);
+        let [red] = &reds[..] else {
+            panic!("one red: {reds:?}");
+        };
+        assert_eq!(red.kind, Kind::Hang);
+        assert_eq!(red.test, "T");
+        let line = shown(red, "base/x/Y.testGroup:whole:1:pre:1,k=1", "the replay");
+        assert!(
+            line.starts_with(
+                "hang base/x/Y.testGroup:whole:1:pre:1,k=1 in T: killed at the deadline"
+            ) && line.contains("--- stdout\npartial answer\n")
+                && line.contains("--- stderr\nstarted T\n"),
+            "{line}"
+        );
+        let exempt = |cell: &str| Exempt {
+            cells: ["*", "*", "*", "hang", cell].map(str::to_string),
+        };
+        assert!(exempted(&[exempt("*")], &row, red));
+        assert!(!exempted(&[exempt("partial answer")], &row, red));
+    }
+
     /// A WALL_CLOCK rerun that passes is a determinism red outside
     /// `clock=real` and not under it; a rerun that fails keeps its
     /// own reds.
@@ -2530,6 +2581,7 @@ mod sim_gate {
             kind: Kind::Check,
             test: "TEST_QUERYDIR_EXISTS".to_string(),
             line: "fails".to_string(),
+            output: String::new(),
         }];
         let kept = after_rerun(&virtual_clock, "TEST_QUERYDIR_EXISTS".to_string(), failed);
         assert_eq!(kept.len(), 1);

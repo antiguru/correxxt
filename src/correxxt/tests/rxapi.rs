@@ -50,6 +50,11 @@ impl Service {
     }
 
     fn command(&self, program: &str) -> Command {
+        self.command_with(program, &[])
+    }
+
+    /// [`Service::command`] with `options` given to `bounded-run` before its duration.
+    fn command_with(&self, program: &str, options: &[std::ffi::OsString]) -> Command {
         let file = self.root.join("work/program.rex");
         std::fs::write(&file, program).expect("the program is written");
         let path = std::env::join_paths(std::iter::once(bin_dir()).chain(std::env::split_paths(
@@ -58,6 +63,7 @@ impl Service {
         .expect("a PATH");
         let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
         command
+            .args(options)
             .args(["-k", "5", "30"])
             .arg(REXX)
             .arg(&file)
@@ -626,12 +632,18 @@ fn a_session_queue_goes_with_its_program() {
 #[test]
 fn a_killed_programs_session_queue_goes() {
     let service = Service::new();
-    // Not `run`: the program is killed by SIGKILL, and answers 137 as a run stopped at its
-    // bound does.
+    // The program is killed by SIGKILL and answers 137 as a run stopped at its bound does, so
+    // `bounded-run`'s report says which it was.
+    let report = bounded::Report::new();
     let output = service
-        .command("queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n")
+        .command_with(
+            "queue 'x'\n'true'\nqueue 'y'\n'kill -9 $PPID'\nsay 'survived'\n",
+            &report.options(),
+        )
         .output()
         .expect("rexx runs");
+    let output = report.ended_on_its_own(output, "rexx");
+    assert_eq!(output.status.code(), Some(137), "{}", stderr(&output));
     assert_eq!(stdout(&output), "", "{}", stderr(&output));
     assert!(
         daemon_exits(&service),

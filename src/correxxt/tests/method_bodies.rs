@@ -542,9 +542,20 @@ fn unseeded_environment() -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 /// This crate's answer to `abs` with `TZ` set, as a subprocess, under a hash
-/// seed of its own ([`unseeded_environment`]).
+/// seed of its own ([`unseeded_environment`]). The run is bounded as the
+/// in-process run is, and one stopped at the bound fails the test, with what
+/// it printed: a probe that ends in-process but hangs as a subprocess would
+/// otherwise hold the shard.
 fn run_crate_in_zone(abs: &Path, zone: &str) -> Outcome {
-    let out = Command::new(env!("CARGO_BIN_EXE_rexx"))
+    run_crate_in_zone_within(abs, zone, watchdog::ROW_ABANDON)
+}
+
+/// [`run_crate_in_zone`] under `bound`.
+fn run_crate_in_zone_within(abs: &Path, zone: &str, bound: std::time::Duration) -> Outcome {
+    let out = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5"])
+        .arg(format!("{}", bound.as_secs_f64()))
+        .arg(env!("CARGO_BIN_EXE_rexx"))
         .arg(abs)
         .env("TZ", zone)
         .env_remove(correxxt::HASH_SEED_ENV)
@@ -556,7 +567,39 @@ fn run_crate_in_zone(abs: &Path, zone: &str) -> Outcome {
                 abs.display()
             )
         });
+    let out = support::bounded::ended_on_its_own(
+        out,
+        &format!("this crate's run of {} under TZ={zone}", abs.display()),
+    );
     Outcome::new(out.status.code().unwrap_or(-1), out.stdout, out.stderr)
+}
+
+/// A subprocess run of a probe that does not end within its bound fails, with
+/// what it printed.
+#[test]
+fn a_subprocess_run_past_its_bound_fails_with_what_it_printed() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("method-bodies-bound-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("the probe directory");
+    let probe = dir.join("probe.rex");
+    fs::write(&probe, "say 'begun'\ncall SysSleep 30\n").expect("the probe");
+    let failed = std::panic::catch_unwind(|| {
+        run_crate_in_zone_within(
+            &probe,
+            support::PINNED_ZONE,
+            std::time::Duration::from_secs(1),
+        )
+    });
+    let _ = fs::remove_dir_all(&dir);
+    let message = failed
+        .expect_err("a run past its bound passed")
+        .downcast_ref::<String>()
+        .cloned()
+        .expect("a formatted message");
+    assert!(
+        message.contains("did not end on its own") && message.contains("begun"),
+        "{message}"
+    );
 }
 
 /// A row this crate answered, held between the oracle's first run and the

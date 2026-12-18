@@ -11,10 +11,18 @@
     reason = "the line is written a real second after the program starts reading"
 )]
 
+#[path = "support/bounded.rs"]
+mod bounded;
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+
+use bounded::Owned;
+
+/// How long `rexx` gets to reach its read, and then to end after it.
+const BOUND: Duration = Duration::from_secs(60);
 
 /// The program, with `read` as the clause that reads the line into `line`.
 fn program(read: &str) -> String {
@@ -51,20 +59,33 @@ fn fixture(name: &str, source: &str) -> PathBuf {
 }
 
 /// Starts `rexx` on the fixture in `dir` with `stdin`, and returns it once it
-/// has written the file `reading`, just before its read.
-fn started(dir: &Path, stdin: Stdio) -> Child {
-    let child = Command::new(env!("CARGO_BIN_EXE_rexx"))
-        .arg("p.rex")
-        .current_dir(dir)
-        .stdin(stdin)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("rexx starts");
+/// has written the file `reading`, just before its read. The program is named
+/// by its full path, which a test can look for among the running processes. A
+/// program that has not reached its read within `bound` fails the test, and is
+/// killed.
+fn started(dir: &Path, stdin: Stdio, bound: Duration) -> Owned {
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg(dir.join("p.rex"))
+            .current_dir(dir)
+            .stdin(stdin)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
     let marker = dir.join("reading");
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + bound;
     while std::fs::read(&marker).map_or(true, |text| text.is_empty()) {
         assert!(Instant::now() < deadline, "rexx never reached its read");
+        assert!(
+            child
+                .child()
+                .try_wait()
+                .expect("the child's state")
+                .is_none(),
+            "rexx ended before its read"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
     child
@@ -72,8 +93,8 @@ fn started(dir: &Path, stdin: Stdio) -> Child {
 
 /// How far the count went during the read, from the program's output, after
 /// checking the line it read and that the read waited.
-fn counted(child: Child) -> u64 {
-    let output = child.wait_with_output().expect("rexx ends");
+fn counted(child: Owned) -> u64 {
+    let output = child.output_within(BOUND, "rexx");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{output:?}");
     let count = stdout
@@ -89,8 +110,8 @@ fn counted(child: Child) -> u64 {
 #[test]
 fn reading_the_default_input_stream_holds_every_activity() {
     let dir = fixture("blocking-read-stdin", &program("parse pull line"));
-    let mut child = started(&dir, Stdio::piped());
-    let mut stdin = child.stdin.take().expect("a piped stdin");
+    let mut child = started(&dir, Stdio::piped(), BOUND);
+    let mut stdin = child.child().stdin.take().expect("a piped stdin");
     std::thread::sleep(Duration::from_secs(1));
     stdin.write_all(b"hello\n").expect("the line written");
     drop(stdin);
@@ -110,7 +131,7 @@ fn a_blocked_stream_builtin_holds_every_activity() {
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "mkfifo failed");
-    let child = started(&dir, Stdio::null());
+    let child = started(&dir, Stdio::null(), BOUND);
     std::thread::sleep(Duration::from_secs(1));
     // Opening for writing waits until the program has opened the FIFO to read.
     let mut file = std::fs::OpenOptions::new()
@@ -122,4 +143,36 @@ fn a_blocked_stream_builtin_holds_every_activity() {
     let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(count < 10, "the count went {count} during the read");
+}
+
+/// A program that never reaches its read fails the test, and is not left running: the
+/// panic in [`started`] kills it. `pgrep -f`, run directly and so not matching itself, looks
+/// for the program's full path, which only this test's run carries.
+#[test]
+fn a_program_that_never_reaches_its_read_is_not_left_running() {
+    let dir = fixture(
+        &format!("blocking-read-never-{}", std::process::id()),
+        "call syssleep 60\n",
+    );
+    let path = dir.join("p.rex");
+    let path = path.to_str().expect("a UTF-8 path").to_owned();
+    let running = || {
+        Command::new("pgrep")
+            .args(["-f", &path])
+            .output()
+            .expect("pgrep runs")
+            .status
+            .success()
+    };
+    let failed = std::panic::catch_unwind(|| {
+        started(&dir, Stdio::null(), Duration::from_secs(1));
+    });
+    let message = failed
+        .expect_err("a program that never reached its read passed")
+        .downcast_ref::<&str>()
+        .copied()
+        .unwrap_or_default();
+    assert_eq!(message, "rexx never reached its read");
+    assert!(!running(), "the program outlived the test's panic");
+    let _ = std::fs::remove_dir_all(&dir);
 }
