@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use support::oracle::{Termination, locate};
+use support::oracle::{assert_finished, locate};
 
 /// The address-space limit in KiB each run is under, which `bounded-run -v` sets.
 const MEMORY_LIMIT_KIB: &str = "4194304";
@@ -70,12 +70,15 @@ fn date_and_time_read_the_same_zone_the_oracle_does() {
 
         for zone in ZONES {
             let cpp = oracle.run_in(&program, &dir, &[("TZ", zone)]);
+            assert_finished(
+                &cpp,
+                &format!("the oracle's run of `{source}` under TZ={zone}"),
+            );
             assert_eq!(
-                cpp.termination,
-                Termination::Exited(0),
-                "the oracle did not run `{source}` under TZ={zone}, so there is nothing to \
-                 compare against: {:?}",
-                cpp.termination
+                cpp.exit_code(),
+                Some(0),
+                "the oracle's exit status for `{source}` under TZ={zone}: {:?}",
+                String::from_utf8_lossy(&cpp.stderr)
             );
             let (stdout, stderr, exit_code) = run_crate(&program, zone);
             assert_eq!(
@@ -171,9 +174,10 @@ fn the_file_date_time_witness_reads_the_zone_the_oracle_does() {
             .env("TZ", zone)
             .output()
             .unwrap_or_else(|e| panic!("cannot run this crate under TZ={zone}: {e}"));
+        assert_finished(&cpp, &format!("the oracle's run under TZ={zone}"));
         assert_eq!(
-            cpp.termination,
-            Termination::Exited(out.status.code().unwrap_or(-1)),
+            cpp.exit_code(),
+            Some(out.status.code().unwrap_or(-1)),
             "exit status under TZ={zone}"
         );
         // The message text of an error report is not specified, so the error
@@ -253,9 +257,10 @@ fn an_overlap_probe_restores_absent_empty_and_present_timezone_settings() {
             .output()
             .unwrap();
         let out = support::bounded::ended_on_its_own(out, name);
+        assert_finished(&cpp, &format!("{name}: the oracle's run"));
         assert_eq!(
-            cpp.termination,
-            Termination::Exited(0),
+            cpp.exit_code(),
+            Some(0),
             "{name}: {:?}",
             String::from_utf8_lossy(&cpp.stderr)
         );

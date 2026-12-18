@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::Invocation;
-use support::oracle::{Termination, locate};
+use support::oracle::{assert_finished, locate};
 
 const CASES: &str = "tests/library_errors";
 
@@ -77,11 +77,7 @@ fn oracle(name: &str, program: &str) -> String {
     fs::write(&file, program).unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
     let outcome = locate().run(&file);
     let _ = fs::remove_dir_all(&dir);
-    assert!(
-        matches!(outcome.termination, Termination::Exited(_)),
-        "the oracle did not finish {name}: {:?}",
-        outcome.termination
-    );
+    assert_finished(&outcome, &format!("the oracle's run of {name}"));
     String::from_utf8_lossy(&outcome.stdout).into_owned()
 }
 

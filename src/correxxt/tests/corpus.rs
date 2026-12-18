@@ -954,9 +954,7 @@ fn oracle_blind_to(
             &format!("{rel_path}: the oracle's run {which} its {half:?}"),
         );
     }
-    with.stdout == without.stdout
-        && with.stderr == without.stderr
-        && with.termination == without.termination
+    with.stdout == without.stdout && with.stderr == without.stderr && with.ended_as(without)
 }
 
 /// An oracle run the deadline stopped fails the sidecar control, with its
@@ -964,16 +962,12 @@ fn oracle_blind_to(
 #[test]
 #[should_panic(expected = "printed before the deadline")]
 fn the_sidecar_control_fails_an_oracle_run_that_did_not_finish() {
-    let finished = CppOutcome {
-        stdout: b"an answer\n".to_vec(),
-        stderr: Vec::new(),
-        termination: Termination::Exited(0),
-    };
-    let stopped = CppOutcome {
-        stdout: b"printed before the deadline\n".to_vec(),
-        stderr: Vec::new(),
-        termination: Termination::TimedOut,
-    };
+    let finished = CppOutcome::new(b"an answer\n".to_vec(), Vec::new(), Termination::Exited(0));
+    let stopped = CppOutcome::new(
+        b"printed before the deadline\n".to_vec(),
+        Vec::new(),
+        Termination::TimedOut,
+    );
     oracle_blind_to("lang/x.rex", &"stdin", &finished, &stopped);
 }
 

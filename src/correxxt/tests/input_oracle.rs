@@ -397,11 +397,11 @@ fn run_rust(path: &Path, args: &[&str], stdin: Option<&[u8]>) -> CppOutcome {
     // code here can only be a signal death, never the harness's own kill.
     // See `support::oracle::write_and_wait`'s doc for why this stays the
     // simpler, un-deadlined form rather than gaining one.
-    CppOutcome {
-        stdout: output.stdout,
-        stderr: output.stderr,
-        termination: classify_termination(output.status.code(), false),
-    }
+    CppOutcome::new(
+        output.stdout,
+        output.stderr,
+        classify_termination(output.status.code(), false),
+    )
 }
 
 /// Which of the three channels disagree. A local copy of
@@ -420,7 +420,7 @@ fn diffs(rust: &CppOutcome, cpp: &CppOutcome) -> Vec<&'static str> {
     {
         out.push("stderr");
     }
-    if rust.termination != cpp.termination {
+    if !rust.ended_as(cpp) {
         out.push("exit code");
     }
     out
