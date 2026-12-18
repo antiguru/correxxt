@@ -918,8 +918,8 @@ second message chooses the file as well. When the replacement names no file
 that can be found, the error names the name as it was written, not the
 replacement, so the mapping the manager made is not revealed. ooRexx uses a replacement made at the
 first message only to look for a package that is already loaded under that
-name; otherwise it sends the second message with the full name of the file
-the program asked for, and loads that file.
+name and for a macro of that name; otherwise it sends the second message
+with the full name of the file the program asked for, and loads that file.
 
 ## 112. Array items of a loadPackage source are read through request
 
@@ -2062,13 +2062,11 @@ it the null string after `connect` and an empty `Array` after `send`
 ([rule](r:rxsock.smtp.deviation.220)). Ruled by the owner on 2026-12-13
 (#1550).
 
-## 221. A required package is not looked for in the macrospace
+## 221. Withdrawn
 
 A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
-`Package` given only a name, look for a file and nothing else. ooRexx also
-looks in the macrospace, and installs a macro of that name that it finds there
-as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
-2026-12-15 (#864); #1673 revisits the choice.
+`Package` given only a name, find a macro in the macrospace as ooRexx does
+([the required rule](r:env.search.required)). Withdrawn (#1673).
 
 ## 222. Network resolves no null string
 
