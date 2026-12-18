@@ -2360,3 +2360,13 @@ it checks the mode and before it reads the collection: when it then raises,
 such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
 file that did not exist is left behind empty, and with `Replace` an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+
+## 250. Names in SOA data are written out
+
+The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
+the other types RFC 1035 defines with names, that `Network~lookup` of the
+`oosockets.cls` package returns hold each name written out in full, as RFC
+3597's section 4 says a reader of those types must take them. ooRexx leaves the
+compression pointers the server sent, which mean nothing outside the server's
+message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
+2026-12-19 (#1245).

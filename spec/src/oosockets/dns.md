@@ -1,7 +1,7 @@
 ---
 element: "DNSRecord"
 kind: class
-deviations: [223, 230, 231, 232, 240]
+deviations: [223, 230, 231, 232, 240, 250]
 ---
 
 # Network~lookup and DNSRecord
@@ -327,9 +327,9 @@ servers of the network interfaces that are up, interface by interface in the
 order the system lists them, as the book's description of `lookup` has it,
 but for the site-local addresses (`fec0::/10`), which a system lists in the
 place of servers an interface does not have, and with a link-local address
-(`fe80::/10`) reached through the interface that lists it; this machine (`127.0.0.1`) where none of them has any; and 5 seconds and 2
-rounds. They are read anew for each lookup begun and each reading of the
-attributes.
+(`fe80::/10`) reached through the interface that lists it; this machine
+(`127.0.0.1`) where none of them has any; and 5 seconds and 2 rounds. They are
+read anew for each lookup begun and each reading of the attributes.
 
 r[oosockets.dns.servers.test]
 The environment variable `OOSOCKETS_TEST_DNS`, which is for the package's own
@@ -523,7 +523,7 @@ name in the data of the other types that RFC 1035 defines with names, `MD`,
 `MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO` (3, 4, 6, 7, 8, 9 and 14), whose
 `data` is the generic form of those bytes; a record of one of them whose data
 is not its type's, or whose names cannot be read, is an answer that cannot be
-read.
+read ([the deviation rule](r:oosockets.dns.deviation.250)).
 
 ```rexx
 s = .Dns~new
@@ -712,4 +712,41 @@ syntax: say condition("o")~code
 
 ```output
 88.917
+```
+
+r[oosockets.dns.deviation.250]
+The names in the data of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
+the other types RFC 1035 defines with names, are written out in full in its
+`rdata` and `data`, as RFC 3597's section 4 says a reader of those types must
+take them. ooRexx leaves the pointers the server compressed them with, which
+mean nothing outside the server's message, so that the example below prints
+`\# 24 C00CC00C0000000100000002000000030000000400000005` there, the bytes
+as they came ([Deviation 250](../deviations.md)).
+
+```rexx
+s = .Dns~new
+s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
+say .Network~lookup("example.test", 6)[1]~data
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+```
+
+```output
+\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 ```
