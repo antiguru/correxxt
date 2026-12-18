@@ -3026,6 +3026,11 @@ change what is read. The example prints what the own characters of the
 instances give, and the number of messages that were sent to them, which is 0.
 Each line is trapped, so that every line runs also where an override changes
 what is read.
+Such an instance that an option, a `query` request or a `command` answers to
+`request` with `STRING`, or to `string` when it has no `makeString`, is read by
+its own characters too, and no message is sent to it ([the conversion
+rule](r:conv.string.object)). In the last example each of those answers is an
+instance that logs every message it is sent, and none is logged.
 
 ```rexx
 f = 'spec-stream-dev109-zq.tmp'
@@ -3089,6 +3094,88 @@ s~query(.digits~new("size")) => [15]
 s~command(.digits~new("query size")) => [15]
 s~close => [READY:]
 sent 0
+```
+
+```rexx
+f = 'spec-stream-dev109-answer-zq.tmp'
+s = .stream~new(f)
+s~open('write replace')
+call try "s~arrayOut(.array~of('a', 'b'), .wrapper~new('lines'))"
+s~close
+s~open('read')
+call try "s~arrayIn(.wrapper~new('lines'))~items"
+call try "s~makeArray(.wrapper~new('lines'))~items"
+call try "s~query(.wrapper~new('size'))"
+call try "s~query(.stringonly~new('exists'))~length > 0"
+call try "s~command(.wrapper~new('query size'))"
+s~close
+call sysfiledelete f
+exit
+try:
+  .local~log = ''
+  interpret 'r =' arg(1)
+  say arg(1) '=> [' || r || '] |'.log
+  return
+::class wrapper
+::method init
+  expose text
+  use arg text
+::method request
+  expose text
+  return .logged~new(text)
+::class stringonly
+::method init
+  expose text
+  use arg text
+::method string
+  expose text
+  return .logged~new(text)
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+```
+
+```output
+s~arrayOut(.array~of('a', 'b'), .wrapper~new('lines')) => [0] |
+s~arrayIn(.wrapper~new('lines'))~items => [2] |
+s~makeArray(.wrapper~new('lines'))~items => [0] |
+s~query(.wrapper~new('size')) => [4] |
+s~query(.stringonly~new('exists'))~length > 0 => [1] |
+s~command(.wrapper~new('query size')) => [4] |
 ```
 
 r[class.stream.deviation.135]

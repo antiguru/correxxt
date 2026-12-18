@@ -1829,6 +1829,12 @@ ooRexx sends such an instance `request`, with `String` for a variable name and
 with `STRING` for `which` and `description`, so an override can change what is
 read. In the examples the overrides would change what is read; they count their
 sends, and the string is read as it is without one.
+Such an instance that the `request` of a variable name or of the `SYNTAX` code
+of `raise` answers is read by its own characters too, and no message is sent to
+it ([the conversion rule](r:conv.string.object)). ooRexx sends what a variable
+name's `request` answers messages, `upper` among them. In the last example each
+`request` answers an instance that logs every message it is sent, and none is
+logged.
 
 ```rexx
 x = .commandhandler~register('spec_cc_dev109', .reader~new)
@@ -1911,6 +1917,73 @@ trap: say condition('d') .environment~sent
 
 ```output
 own 0
+```
+
+```rexx
+x = .commandhandler~register('spec_cc_dev109_answer', .reader~new)
+signal on syntax name raised
+address spec_cc_dev109_answer 'go'
+raised:
+say 'caller' condition('o')~code
+x = .commandhandler~deregister('spec_cc_dev109_answer')
+::class reader inherit CommandHandler
+::method command
+  use arg command, caller
+  .local~log = ''
+  say caller~getVar(.wrapper~new('abc')) caller~getVar(.wrapper~new('st.1')) '|'.log
+  caller~raise('SYNTAX', .wrapper~new('40.1'))
+  say 'raise |'.log
+  return 0
+::class wrapper
+::method init
+  expose text
+  use arg text
+::method request
+  expose text
+  return .logged~new(text)
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+```
+
+```output
+ABC ST.1 |
+raise |
+caller 40.1
 ```
 
 r[class.commandcontext.deviation.206]

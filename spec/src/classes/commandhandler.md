@@ -784,6 +784,11 @@ with `String` from `register` and `deregister` and with `STRING` from `handler`
 and `handlers`, so an override can change the name that is read. In the examples
 the overrides would change the name; they count their sends, and the string is
 read as it is without one.
+Such an instance that the `request` of a `register` or `deregister` name
+answers is read by its own characters too, and no message is sent to it ([the
+conversion rule](r:conv.string.object)). ooRexx sends it `==`. In the last
+example the `request` answers an instance that logs every message it is sent,
+and none is logged.
 
 ```rexx
 .environment~sent = 0
@@ -835,6 +840,65 @@ say .commandhandler~handler('spec_ch_dev109_reg')~isNil
 1 0
 ECHO 1
 ECHO 0
+1
+```
+
+```rexx
+.local~log = ''
+h = .echo~new
+say .commandhandler~register(.wrapper~new, h)~isNil '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~class~id
+say .commandhandler~deregister(.wrapper~new)~class~id '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~isNil
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .logged~new('spec_ch_dev109_answer')
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+```
+
+```output
+1 |
+ECHO
+ECHO |
 1
 ```
 
