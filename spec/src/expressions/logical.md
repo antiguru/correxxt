@@ -216,20 +216,18 @@ rule](r:conv.string.object) makes of it, an instance of a subclass of `String`
 counts as its own characters, and that string must be exactly `0` or exactly
 `1`, as [the value rule](r:expr.logical.value) says. Any other answer raises
 `SYNTAX 34`, with the minor code that the rule of the instruction or method
-names. The `.true` object, the string `1` and an object that converts to `1`
-are therefore read alike, and `' 1'`, `'1.0'`, `.nil` and a plain object are
-refused alike. The rules that read an answer this way include IF, WHEN, the
-`WHILE` and `UNTIL` of a loop, `GUARD ... WHEN`, the `==` that `SELECT CASE`
-and a CATCH code send, the `available` of `DO ... OVER`, a security manager's
-answer, the lookups of a collection by `==`, and what a collection operation
-asks its argument with `isA` or the receiver with `hasIndex`. A message that
-answers nothing is not a truth value, and the rule of each instruction or
-method says what it does then. Here CATCH does not read as an IF does: an IF
-raises `SYNTAX 91.999`, and the `==` that a CATCH code is sent is [no
-match](r:instr.catch.code.object) when it answers nothing. The logical operators
-do not read their left operand this way: an operator is a message to its left
-operand, as [the object rule](r:expr.logical.object) says, so an object there is
-sent the operator, and one that does not define it raises `SYNTAX 97.1`.
+names. The `.true` object, the string `1` and an object that converts to `1` are
+therefore read alike, and `' 1'`, `'1.0'`, `.nil` and a plain object are refused
+alike. The rules that read an answer this way include IF, WHEN, the `WHILE` and
+`UNTIL` of a loop, `GUARD ... WHEN`, the `==` that `SELECT CASE` and a CATCH
+code send, the `available` of `DO ... OVER`, a security manager's answer, the
+lookups of a collection by `==`, and what a collection operation asks its
+argument with `isA` or the receiver with `hasIndex`. A message that answers
+nothing is not a truth value either: wherever its answer is read so, it raises
+`SYNTAX 91.999`, as it does where an IF reads it. The logical operators do not
+read their left operand this way: an operator is a message to its left operand,
+as [the object rule](r:expr.logical.object) says, so an object there is sent the
+operator, and one that does not define it raises `SYNTAX 97.1`.
 
 ```rexx
 answers = .array~of(.true, '1', '0', ' 1', '1.0', .nil, .one~new)

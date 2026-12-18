@@ -583,8 +583,9 @@ number of entries as it does in an OVER loop. A phrase repeated raises
 it, and such a clause with no OVER raises `SYNTAX 27.904`. An object that does
 not answer `SUPPLIER` raises `SYNTAX 97.1`, and an answer that is not a
 Supplier raises `SYNTAX 98.994`. What the supplier's `available` answers is read
-as [a truth value](r:expr.logical.truth), and an answer that is neither `0` nor
-`1` raises `SYNTAX 34.906`.
+as [a truth value](r:expr.logical.truth): an answer that is neither `0` nor `1`
+raises `SYNTAX 34.906`, and an `available` that answers nothing raises
+`SYNTAX 91.999`.
 
 ```rexx
 a = .array~of('x', 'y', 'z')
@@ -656,6 +657,33 @@ do with item it over .badsup~new; end => 98.994
 five
 do with over 5; say "five"; end => ok
 do with over .onlysup~new; say "p"; end => 98.913
+```
+
+```rexx
+.local~answer = .nil
+call try
+.local~answer = 'none'
+call try
+exit
+try:
+  signal on syntax name e
+  do with item it over .sup~new
+    say 'pass' it
+  end
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class sup subclass supplier
+::method init
+  self~init:super(.array~of('v'), .array~of(1))
+::method available
+  if .local~answer == 'none' then return
+  return .local~answer
+```
+
+```output no-oracle
+34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
+91.999 No result returned from message "AVAILABLE".
 ```
 
 ## Conditions
