@@ -190,9 +190,10 @@ bytes is taken. A server that answers it with `FORMERR` is asked again without
 EDNS, and for the rest of the lookup without it; an answer that says it did
 not fit is asked for again over TCP. A datagram that is not the answer to the
 question (another id, or another question) is dropped, and the answer is
-waited for still. A server that answers with an error other than `NXDOMAIN`,
-whose answer cannot be read, whose socket fails, or that does not answer in
-time, is left for the next one.
+waited for still; so is a message that does not say it is an answer to a
+`QUERY`. A server that answers with an error other than `NXDOMAIN`, whose
+answer cannot be read, whose socket fails, or that does not answer in time, is
+left for the next one.
 
 ```rexx
 first = .Dns~new
@@ -496,7 +497,9 @@ r[oosockets.dns.record.type]
 r[oosockets.dns.record.data]
 `data` is the record's data as zone files write it: an `A` record's address, an
 `AAAA` record's as RFC 5952 writes it, an IPv4-mapped one with its last 32
-bits in dotted decimal ([the deviation rule](r:oosockets.dns.deviation.232)); the `host` of a `CNAME`, `NS` or `PTR`
+bits in dotted decimal ([the deviation rule](r:oosockets.dns.deviation.232)),
+every other one, the deprecated IPv4-compatible range (`::a.b.c.d`) included,
+in hexadecimal (`::1:2`); the `host` of a `CNAME`, `NS` or `PTR`
 record; the preference and the host of an `MX` record, and the priority, the
 weight, the port and the target of an `SRV` record, separated by blanks; the
 strings of a `TXT` record, each in double quotes with `\` before a double quote
@@ -507,7 +510,12 @@ the bytes in upper-case hexadecimal.
 r[oosockets.dns.record.rdata]
 `rdata` is the record's data as bytes. A name in the data of one of the eight
 types is written out in full, label by label, however the server compressed it,
-so that the bytes are the record's own whichever server sent them.
+so that the bytes are the record's own whichever server sent them. So is each
+name in the data of the other types that RFC 1035 defines with names, `MD`,
+`MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO` (3, 4, 6, 7, 8, 9 and 14), whose
+`data` is the generic form of those bytes; a record of one of them whose data
+is not its type's, or whose names cannot be read, is an answer that cannot be
+read.
 
 ```rexx
 s = .Dns~new
@@ -644,7 +652,7 @@ SOCKET
 r[oosockets.dns.deviation.232]
 The address of an `AAAA` record that is an IPv4-mapped address is written
 with its last 32 bits in dotted decimal, as RFC 5952's section 5 says it is
-best written, and as the package shows such an address everywhere else.
+best written.
 ooRexx writes those bits as two hexadecimal groups, so that the example below
 prints `::ffff:102:304` there ([Deviation 232](../deviations.md)).
 

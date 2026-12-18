@@ -42,6 +42,9 @@ const RECURSION_DESIRED: u16 = 0x0100;
 const RESPONSE: u16 = 0x8000;
 const TRUNCATED: u16 = 0x0200;
 
+/// The flags' four opcode bits, which are 0 for a QUERY.
+const OPCODE: u16 = 0x7800;
+
 /// The two high bits of a label's length byte that make it a pointer to a
 /// name earlier in the message.
 const POINTER: u8 = 0xC0;
@@ -369,7 +372,9 @@ pub(crate) fn read_reply(
     else {
         return Reply::NotOurs;
     };
-    if answer_id != id || flags & RESPONSE == 0 {
+    // An answer to a question is a QUERY's; another opcode is a message
+    // that is not ours.
+    if answer_id != id || flags & RESPONSE == 0 || flags & OPCODE != 0 {
         return Reply::NotOurs;
     }
     // The authority and additional counts: their records are not read.
@@ -421,12 +426,15 @@ fn read_record(reader: &mut Reader<'_>, kind: u16) -> Option<Option<Record>> {
     if found != kind || class != CLASS_IN {
         return Some(None);
     }
-    let value = if type_name(kind).is_some() {
-        value_of(reader.message, start, length, kind)?
+    let (value, rdata) = if type_name(kind).is_some() {
+        let value = value_of(reader.message, start, length, kind)?;
+        let rdata = full_rdata(&value, raw.to_vec());
+        (value, rdata)
+    } else if let Some(layout) = NameLayout::of(kind) {
+        (Value::Other, layout.expand(reader.message, start, length)?)
     } else {
-        Value::Other
+        (Value::Other, raw.to_vec())
     };
-    let rdata = full_rdata(&value, raw.to_vec());
     Some(Some(Record {
         owner,
         kind,
@@ -471,6 +479,46 @@ fn value_of(message: &[u8], start: usize, length: usize, kind: u16) -> Option<Va
         _ => return None,
     };
     (data.at == end).then_some(value)
+}
+
+/// The data of a type RFC 3597 section 4 names as holding compressible
+/// names, though it is none of the eight types with values: some names, then
+/// bytes that hold none (`r[oosockets.dns.record.rdata]`).
+struct NameLayout {
+    names: usize,
+    tail: usize,
+}
+
+impl NameLayout {
+    /// The layout of type `kind`, `None` where its data holds no name or is
+    /// of one of the eight types.
+    fn of(kind: u16) -> Option<NameLayout> {
+        let (names, tail) = match kind {
+            // MD, MF, MB, MG and MR: one name.
+            3 | 4 | 7..=9 => (1, 0),
+            // SOA: the primary server and the mailbox, then the serial,
+            // refresh, retry, expire and minimum as 32 bits each.
+            6 => (2, 20),
+            // MINFO: the mailbox of the list and of its errors.
+            14 => (2, 0),
+            _ => return None,
+        };
+        Some(NameLayout { names, tail })
+    }
+
+    /// The `length` bytes of `message` at `start` with each name in full;
+    /// `None` where they are not this layout's data, or do not end where it
+    /// does.
+    fn expand(&self, message: &[u8], start: usize, length: usize) -> Option<Vec<u8>> {
+        let end = start.checked_add(length)?;
+        let mut data = Reader { message, at: start };
+        let mut bytes = Vec::new();
+        for _ in 0..self.names {
+            name_bytes(&data.name()?, &mut bytes);
+        }
+        bytes.extend_from_slice(data.bytes(self.tail)?);
+        (data.at == end).then_some(bytes)
+    }
 }
 
 /// A record's bytes as its own (`r[oosockets.dns.record.rdata]`): a name in
@@ -534,11 +582,12 @@ fn generic_text(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// An address as a record shows it: IPv4 dotted, IPv6 as RFC 5952 writes
-/// it, an IPv4-mapped one in mixed form (`r[oosockets.dns.deviation.232]`).
+/// it, an IPv4-mapped one in mixed form (`r[oosockets.dns.deviation.232]`)
+/// and every other one in hexadecimal.
 pub(crate) fn address_text(address: IpAddr) -> String {
     match address {
         IpAddr::V4(v4) => v4.to_string(),
-        IpAddr::V6(v6) => super::super::address::ipv6_text(&v6),
+        IpAddr::V6(v6) => super::super::address::ipv6_text_rfc5952(&v6),
     }
 }
 
