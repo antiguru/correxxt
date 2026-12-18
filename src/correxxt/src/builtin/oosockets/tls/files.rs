@@ -134,12 +134,24 @@ fn trusted_of(data: &[u8], password: &[u8]) -> Result<Vec<CertificateDer<'static
     let certificates = match form(data)? {
         Form::Pem(blocks) => pem_certificates(&blocks),
         Form::Der => vec![CertificateDer::from(data.to_vec())],
-        Form::Keystore => pkcs12::read(data, password)
-            .map_err(keystore_error)?
-            .certificates
-            .into_iter()
-            .map(|(der, _)| CertificateDer::from(der))
-            .collect(),
+        Form::Keystore => {
+            let certificates = pkcs12::read(data, password)
+                .map_err(keystore_error)?
+                .certificates;
+            // A certificate that cannot be read is trusted as nothing, and
+            // is not dropped: the keystore is damaged
+            // (`r[oosockets.tlsoptions.files]`).
+            if certificates
+                .iter()
+                .any(|(der, _)| x509::read(der).is_none())
+            {
+                return Err(FileError::KeystoreUnreadable("damaged file"));
+            }
+            certificates
+                .into_iter()
+                .map(|(der, _)| CertificateDer::from(der))
+                .collect()
+        }
     };
     if certificates.is_empty() {
         return Err(FileError::NoCertificate);

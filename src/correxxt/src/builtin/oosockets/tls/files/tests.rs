@@ -101,3 +101,57 @@ fn malformed_input_never_panics() {
     assert!(reads > 0);
     assert!(panics.is_empty(), "panicked on: {panics:#?}");
 }
+
+/// The DER of `content` under `tag`, its length in the short or long form.
+fn der(tag: u8, content: &[u8]) -> Vec<u8> {
+    let mut out = vec![tag];
+    if content.len() < 128 {
+        out.push(u8::try_from(content.len()).unwrap());
+    } else {
+        let length = u16::try_from(content.len()).unwrap().to_be_bytes();
+        out.extend([0x82, length[0], length[1]]);
+    }
+    out.extend_from_slice(content);
+    out
+}
+
+/// An unencrypted keystore with no MAC whose one certificate bag holds `cert`.
+fn keystore_holding(cert: &[u8]) -> Vec<u8> {
+    const DATA: [u8; 9] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01];
+    const CERT_BAG: [u8; 11] = [
+        0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x0C, 0x0A, 0x01, 0x03,
+    ];
+    const X509: [u8; 10] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x16, 0x01];
+    let certificate = der(
+        0x30,
+        &[der(0x06, &X509), der(0xA0, &der(0x04, cert))].concat(),
+    );
+    let bag = der(
+        0x30,
+        &[der(0x06, &CERT_BAG), der(0xA0, &certificate)].concat(),
+    );
+    let safe = der(0x30, &bag);
+    let info = |content: &[u8]| {
+        der(
+            0x30,
+            &[der(0x06, &DATA), der(0xA0, &der(0x04, content))].concat(),
+        )
+    };
+    let auth_safe = info(&der(0x30, &info(&safe)));
+    der(0x30, &[der(0x02, &[3]), auth_safe].concat())
+}
+
+/// A keystore's certificate that cannot be read is refused where it would be
+/// trusted, not dropped (`r[oosockets.tlsoptions.files]`).
+#[test]
+fn a_keystore_certificate_that_cannot_be_read_is_refused() {
+    let fixture = std::fs::read(format!("{FIXTURES}/ca.der")).unwrap();
+    assert!(x509::read(&fixture).is_some());
+    let readable = trusted_of(&keystore_holding(&fixture), b"").unwrap();
+    assert_eq!(readable.len(), 1);
+    let garbage = keystore_holding(b"not a certificate");
+    assert!(matches!(
+        trusted_of(&garbage, b""),
+        Err(FileError::KeystoreUnreadable("damaged file"))
+    ));
+}
