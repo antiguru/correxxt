@@ -1,6 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
+deviations: [223]
 ---
 
 # TLSOptions
@@ -17,8 +18,9 @@ r[oosockets.tlsoptions.new]
 `new` returns a `TLSOptions` that trusts no certificate explicitly, so that the
 system decides ([the system rule](r:oosockets.index.trust.system)), has no
 certificate of its own, pins nothing, speaks no application protocol, has
-`clientCertificate` `none` and `minVersion` `1.2`. It takes no argument; what
-an argument does is not specified.
+`clientCertificate` `none` and `minVersion` `1.2`. It takes no argument, and
+one raises `SYNTAX 93.902` ([the deviation
+rule](r:oosockets.tlsoptions.deviation.223)).
 
 ```rexx
 o = .TLSOptions~new
@@ -340,3 +342,25 @@ ABCD000000000000000000000000000000000000000000000000000000000000
 r[oosockets.tlsoptions.opensslversion]
 The class method `openSSLVersion` returns `.nil`: the package uses no OpenSSL.
 It takes no argument; one raises `SYNTAX 93.902`.
+
+## Deviations
+
+r[oosockets.tlsoptions.deviation.223]
+A method of the package that takes no arguments raises `SYNTAX 93.902` when
+given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
+it. ooRexx ignores an argument of `TLSOptions~new`, so that the example below
+prints `made 1.2` there ([Deviation 223](../deviations.md)).
+
+```rexx
+signal on syntax
+o = .TLSOptions~new("1.3")
+say "made" o~minVersion
+exit
+syntax:
+say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+93.902
+```
