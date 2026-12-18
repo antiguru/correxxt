@@ -239,7 +239,7 @@ From the repository root, under the memory cap:
   `*** SKIPPED` and return when `REXX_CORPUS_GATE` is unset, and stay in the profile, as the comment
   above its filter in `.config/nextest.toml` says. A new test that reads the submodule or runs the
   oracle is added to the filter with its tier and reason. The `build` CI job checks every name in
-  the filter against the test archive (`scripts/check_standalone_filter.py`), so a renamed test
+  the filter against the test archive (`scripts/check_standalone_filter.rex`), so a renamed test
   cannot leave the filter unnoticed. The `build`, `shard`, `doctest`, `clippy` and `jit` CI jobs run
   on a checkout with no submodule, no `third_party/` directory and no `build` link, each asserting
   that before it starts, and `build`, `doctest`, `clippy`, `jit` and `msrv-standalone` keep a cargo
@@ -280,12 +280,19 @@ From the repository root, under the memory cap:
   stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
 * `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
-  `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`;
+  `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`,
+  and a path with the `.md` suffix (`REXX_SPEC_ONLY=rexxutil/syseventsem.md`) those of one page;
   the other checks still cover every page. The native chapter's examples load fixture libraries
   that `scripts/build-spec-fixture.sh` compiles from `spec/fixture/` against `include/`, so no
   example is skipped.
 * ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=ci/tsan.supp`, which hides the dynamic
   linker's `dl_close` race that two interpreters in one process show.
+* `RUSTFLAGS="--cfg loom" cargo test --release -p correxxt --test loom` runs the `loom` models of
+  the baton, the inbox and the timer (`src/correxxt/tests/loom.rs`), which compile `baton.rs`,
+  `sync.rs` and `timer.rs` on their own, with stand-ins in the test for what else of the crate
+  they name. A new reference from those files to another module breaks that build. The
+  `loom` CI workflow runs them on a pull request that changes one of those files or the models,
+  and nightly on `main`. A change to the baton's protocol adds a model of it there.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
 * Fuzz targets live in `fuzz/` and run on a nightly toolchain; [Fuzzing](design/testing.md#fuzzing)
   says how.

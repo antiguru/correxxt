@@ -151,7 +151,8 @@ see; `Network`'s are class methods and unguarded.
   numbers-and-dots forms `inet_aton` takes, IPv6 with a numeric zone or an interface's name,
   IPv4-mapped shown as IPv4). `error` builds the 48.3 and 48.4 conditions and their five
   `ADDITIONAL` items from a `NetError`. `wait` reads timeout arguments and parks a native method.
-  `lookup` is the lookup engine. `network` holds `Network`'s methods.
+  `lookup` is the lookup engine. `network` holds `Network`'s methods. `transport`, `stream`,
+  `connect` and `server` are the stream sockets'.
 * **Wait model.** A native method that has to wait calls `wait::park` with the descriptors to
   poll, a deadline, an `EndMark`, the one object to keep rooted (an `Array` for several), and a
   continuation, which is handed that object back; what else it holds holds no object. The
@@ -179,6 +180,24 @@ see; `Network`'s are class methods and unguarded.
   with the system's text after a colon, and the system's text is also the fourth item.
 * `interfaces` and `localAddresses` list interfaces through `getifaddrs`; on Windows they raise
   48.3.
+* **Stream sockets.** `transport` is the seam a connection's bytes go through: `Transport` has
+  one variant per kind of byte stream (`Plain` over the socket now), and every read, write,
+  count of bytes that have arrived, shutdown, address and close of a `TCPSocket` goes through
+  it, with the poll interest it needs for reading and for writing, so that a TLS session can
+  replace a plain transport in place. `stream` keeps a `TCPSocket`'s state as the object's
+  native state (`Rc<RefCell<Connection>>`, so that a copy of the object is the same socket):
+  the transport (`None` once closed), the bytes read ahead, what `bufferOutput` keeps, the
+  timeouts, the description, and a `Gate` for reads and one for writes. A gate lets one call
+  at a time through; a call that finds it busy queues an `EndMark` and parks on it, and the call
+  leaving ends the first mark whose waiter is still there. Each waiting call is a `Pending`
+  (the job, the deadline, the bytes being sent) held across its parks and run again from the
+  socket's state when it resumes. A read that has to wait first sends what was kept, holding the
+  write gate while it does. `close` closes the descriptor through `rxsock::end_waits_on`, so
+  every wait on it ends at once, and ends every gate's queue. `connect` makes the connections
+  (several attempts at once, each a non-blocking socket polled in one wait together with the
+  lookups' marks), and `server` the listening sockets. An `accept` keeps the server and the
+  class of the socket it makes in an `Array` across its wait, since the class is found while
+  the method's package is the running one.
 
 ## Rexx packages
 

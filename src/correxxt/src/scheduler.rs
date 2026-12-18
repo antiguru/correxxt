@@ -270,6 +270,23 @@ pub(crate) struct Recall {
     pub(crate) room: Option<usize>,
 }
 
+/// What serving a recall changed for its lend, which its end restores
+/// ([`Interp::leave_recall`]).
+pub(crate) struct RecallServed {
+    /// The activity that ran before the lend.
+    outgoing: ActivityId,
+    /// The activity the lend runs, where it is not `outgoing`.
+    activity: Option<ActivityId>,
+    /// The temporaries' frame an attached activity's callback roots in.
+    temps: Option<correxxt_core::FrameId>,
+    /// How many calls counted as run below before the lend.
+    counted: usize,
+    /// Whether the lend is a callback through a thread context.
+    callback: bool,
+    /// The stack base and room before the lend.
+    stack: (usize, usize),
+}
+
 /// Which activity runs while a recalled baton is lent.
 pub(crate) enum Recaller {
     /// A pool thread running `activity`'s native call in the native frame
@@ -431,6 +448,13 @@ pub(crate) struct Activities {
     /// The thread contexts whose callback gave the baton back to wait for a
     /// guard lock, each with that lock, until the callback's next recall.
     retrying: Vec<(usize, crate::guards::GuardKey)>,
+    /// The recalls their own threads serve in a vacancy they claimed
+    /// ([`Interp::serve_own_recall`]), innermost last, each with what its
+    /// end restores and the guard lock it was granted.
+    own_recalls: Vec<(
+        Option<RecallServed>,
+        Option<(crate::guards::GuardKey, ActivityId)>,
+    )>,
     /// When the innermost callback wait that only an activity a lend stopped
     /// may end, or the innermost inverted wait that goes on, is reported on
     /// stderr, unless it has ended by then ([`Interp::report_stall`]).
@@ -557,6 +581,7 @@ impl Activities {
             lends: Vec::new(),
             held: VecDeque::new(),
             retrying: Vec::new(),
+            own_recalls: Vec::new(),
             stall: None,
         }
     }
@@ -801,6 +826,7 @@ impl Scheduler for Interp {
         if self.sim.is_some() {
             self.sim_spawned(id.index());
         }
+        self.watch_vacancies_awaiting_others();
         id
     }
 
@@ -2071,7 +2097,7 @@ impl Interp {
         loop {
             for post in inbox.idle() {
                 match post {
-                    Posted::Recall(recall) => self.serve_recall(recall, DrainAt::Stopped),
+                    Posted::Recall(recall) => self.serve_recall(recall, DrainAt::Stopped, true),
                     Posted::Completed(completion) => {
                         self.sim_stage_native(completion);
                         return;
@@ -2294,30 +2320,81 @@ impl Interp {
     /// `drain` is where the drain serving them finds the running
     /// activity.
     fn serve_held(&mut self, drain: DrainAt) {
-        let mut at = 0;
-        while at < self.activities.held.len() && !self.holds_callbacks() {
-            let granted = match self.activities.held[at].1 {
-                Some((key, held)) => self.activities.guards.owner(key) == Some(held),
-                None => true,
-            };
-            if !granted {
-                at += 1;
-                continue;
-            }
+        while let Some(at) = self.next_held() {
             let Some((recall, waited)) = self.activities.held.remove(at) else {
                 break;
             };
-            self.serve_recall(recall, drain);
-            // A send that did not reserve the lock it was granted, as one
-            // refused once the interpreter has ended, passes it on.
-            if let Some((key, held)) = waited
-                && self.activities.guards.granted_unreserved(key, held)
-                && let Some(next) = self.activities.guards.pass_unreserved(key)
-            {
-                self.grant_guard(key, next);
-            }
-            at = 0;
+            self.serve_recall(recall, drain, true);
+            self.pass_unreserved_grant(waited);
         }
+    }
+
+    /// Where the earliest held callback that nothing holds any more is in
+    /// [`Activities::held`], `None` where none is or a callback that runs
+    /// holds them all.
+    fn next_held(&self) -> Option<usize> {
+        if self.holds_callbacks() {
+            return None;
+        }
+        (self.activities.held.iter()).position(|(_, waited)| match *waited {
+            Some((key, held)) => self.activities.guards.owner(key) == Some(held),
+            None => true,
+        })
+    }
+
+    /// After a held callback's lend: a send that did not reserve the lock it
+    /// was granted, as one refused once the interpreter has ended, passes it
+    /// on.
+    fn pass_unreserved_grant(&mut self, waited: Option<(crate::guards::GuardKey, ActivityId)>) {
+        if let Some((key, held)) = waited
+            && self.activities.guards.granted_unreserved(key, held)
+            && let Some(next) = self.activities.guards.pass_unreserved(key)
+        {
+            self.grant_guard(key, next);
+        }
+    }
+
+    /// On a thread that posted a recall and then claimed the innermost
+    /// vacancy, for which the pool gave no thread to serve it
+    /// ([`crate::island::wait_served`]): serves the recall on this thread,
+    /// as a callback takes a free baton, rather than waiting for the
+    /// vacating thread, whose call may wait for this thread's callback. It
+    /// files what is posted, lends the baton to the held callbacks that come
+    /// before this thread's own in the order a server serves them, and
+    /// enters this thread's own as [`Interp::serve_recall`] does, with no
+    /// lend: [`Interp::leave_own_recall`] ends it once its callback gives the
+    /// baton back. Answers whether it did; not where this thread's callback
+    /// is not the next to serve, as one held for a guard lock, so that this
+    /// thread frees the vacancy and waits to be served.
+    pub(crate) fn serve_own_recall(&mut self) -> bool {
+        let me = std::thread::current().id();
+        let posted = self.timer.drain();
+        self.file_posts(posted, DrainAt::Stopped, true);
+        while let Some(at) = self.next_held() {
+            let Some((recall, waited)) = self.activities.held.remove(at) else {
+                break;
+            };
+            if recall.thread == me {
+                let served = self.enter_recall(recall, DrainAt::Stopped);
+                self.activities.own_recalls.push((served, waited));
+                return true;
+            }
+            self.serve_recall(recall, DrainAt::Stopped, false);
+            self.pass_unreserved_grant(waited);
+        }
+        false
+    }
+
+    /// Ends the innermost recall its own thread serves
+    /// ([`Interp::serve_own_recall`]), once its callback has given the
+    /// baton back, as [`Interp::serve_recall`] ends a lend. Answers the
+    /// baton, whose vacancy the caller frees once this borrow has ended.
+    pub(crate) fn leave_own_recall(&mut self) -> crate::sync::Arc<crate::island::InterpBaton> {
+        let (served, waited) = (self.activities.own_recalls.pop())
+            .expect("a recall served on its own thread is ended once");
+        self.leave_recall(served);
+        self.pass_unreserved_grant(waited);
+        crate::sync::Arc::clone(&self.baton)
     }
 
     /// Holds `recall`, queued for the guard lock of `retrying` where its
@@ -2521,11 +2598,38 @@ impl Interp {
     /// the activity that ran last, whose frames stay below. A thread running
     /// no native call of this interpreter's gets no stack to run Rexx code
     /// on. `at` says whether the activity that ran last is in the middle of
-    /// its run.
-    fn serve_recall(&mut self, recall: Recall, at: DrainAt) {
+    /// its run, and `measured` whether the stack the interpreter measures is
+    /// this thread's own, as it is not on a thread that serves held callbacks
+    /// in a vacancy it claimed ([`Interp::serve_own_recall`]).
+    fn serve_recall(&mut self, recall: Recall, at: DrainAt, measured: bool) {
+        let thread = recall.thread;
+        let served = self.enter_recall(recall, at);
+        let baton = crate::sync::Arc::clone(&self.baton);
+        let island = crate::island::Island::of(self);
+        match served.as_ref().map(|served| served.stack) {
+            Some(stack) if measured && stack.1 != 0 => {
+                // A vacancy the callback's thread makes above this lend may
+                // be handed to this thread ([`Interp::start_vacancy_server`]),
+                // which serves it on its own stack, measured as before the
+                // lend. A thread with no stack to run Rexx code on serves
+                // none, nor does one whose stack is not the one measured, nor
+                // the lend of a refused callback.
+                baton.lend_serving(thread, island, |island| {
+                    crate::island::serve_handed(&baton, island, stack);
+                });
+            }
+            _ => baton.lend(thread, island),
+        }
+        self.leave_recall(served);
+    }
+
+    /// What [`Interp::serve_recall`] does before its lend: answers what its
+    /// end restores ([`Interp::leave_recall`]), `None` for a callback refused
+    /// because the interpreter has terminated, whose lend changes nothing.
+    fn enter_recall(&mut self, recall: Recall, at: DrainAt) -> Option<RecallServed> {
         let Recall {
             by,
-            thread,
+            thread: _,
             base,
             room,
         } = recall;
@@ -2535,9 +2639,7 @@ impl Interp {
         if matches!(by, Recaller::Context(address) if address != 0)
             && self.timer.inbox().is_ending()
         {
-            let baton = crate::sync::Arc::clone(&self.baton);
-            baton.lend(thread, crate::island::Island::of(self));
-            return;
+            return None;
         }
         let outgoing = self.activities.running;
         // An embedding instance's root call counts as run below for every
@@ -2608,8 +2710,30 @@ impl Interp {
             (Some(_), None) => self.pool.stack().saturating_sub(STACK_MARGIN),
             (None, _) => 0,
         };
-        let baton = crate::sync::Arc::clone(&self.baton);
-        baton.lend(thread, crate::island::Island::of(self));
+        Some(RecallServed {
+            outgoing,
+            activity,
+            temps,
+            counted,
+            callback,
+            stack,
+        })
+    }
+
+    /// What [`Interp::serve_recall`] does once its lend is given back:
+    /// restores what [`Interp::enter_recall`] changed.
+    fn leave_recall(&mut self, served: Option<RecallServed>) {
+        let Some(RecallServed {
+            outgoing,
+            activity,
+            temps,
+            counted,
+            callback,
+            stack,
+        }) = served
+        else {
+            return;
+        };
         (self.stack_base, self.stack_room) = stack;
         self.activities.runs_below.truncate(counted);
         self.activities.callbacks_lent -= usize::from(callback);
@@ -2763,6 +2887,7 @@ impl Interp {
         table.idle[id.index()] = Some(idle);
         table.attached += 1;
         self.with_idle_activity(id, Interp::push_attached_frame);
+        self.watch_vacancies_awaiting_others();
         Some(id)
     }
 
@@ -2802,9 +2927,16 @@ impl Interp {
     /// vacated: it is handed the vacancy, runs the other activities and
     /// serves the recalls posted meanwhile, until the call returns
     /// ([`Interp::serve_vacancy`]). Answers the thread, or `None` where the
-    /// pool has none to give, so that the vacating thread serves what was
-    /// posted once it has the baton back.
+    /// pool has none to give, so that the claimer serves its own recall in
+    /// the vacancy ([`Interp::serve_own_recall`]) or frees it again. Where
+    /// the call was made by a callback that a thread lent the baton for and
+    /// waits on ([`Interp::serve_recall`]), that thread serves it instead,
+    /// and no pool thread is started: so a callback recursion whose calls
+    /// block costs no thread a level.
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
+        if let Some(lender) = self.baton.lender_serving_below() {
+            return Some(lender);
+        }
         let worker = self.pool.reserve().ok().flatten()?;
         let server = worker.thread();
         let baton = crate::sync::Arc::clone(&self.baton);
@@ -2813,21 +2945,24 @@ impl Interp {
             pool::posting_panics(&inbox, &baton, || {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
-                lent.interp().serve_vacancy((&raw const probe).addr());
+                let interp = lent.interp();
+                let room = interp.pool.stack().saturating_sub(STACK_MARGIN);
+                interp.serve_vacancy((&raw const probe).addr(), room);
             });
         }));
         Some(server)
     }
 
     /// On the thread the innermost vacancy was handed to, `base` the address
-    /// of a local near its stack's base: runs the other activities, with the
+    /// of a local near its stack's base and `room` the stack it may use from
+    /// there: runs the other activities, with the
     /// one whose call vacated the baton buried below, since its frames are on
     /// the vacating thread's stack, and serves what is posted, until that
     /// call has returned. The call counts in flight meanwhile, so a loop
     /// idles for its return rather than refusing a wait. A failure the other
     /// activities answer that is not a condition is kept for the program's
     /// end, and only posts are served after it.
-    pub(crate) fn serve_vacancy(&mut self, base: usize) {
+    pub(crate) fn serve_vacancy(&mut self, base: usize, room: usize) {
         let Some(at) = self.activities.vacancies.len().checked_sub(1) else {
             return;
         };
@@ -2840,7 +2975,7 @@ impl Interp {
         self.activities.in_flight += 1;
         let stack = (self.stack_base, self.stack_room);
         self.stack_base = base;
-        self.stack_room = self.pool.stack().saturating_sub(STACK_MARGIN);
+        self.stack_room = room;
         let mut running_others = true;
         while !self.activities.vacancies[at].returned {
             if running_others {
@@ -2943,6 +3078,33 @@ impl Interp {
         if self.activity.trace_request.is_some() {
             self.clause_exits = true;
         }
+    }
+
+    /// Has the timer watch each vacancy of a native call that began while no
+    /// other activity was alive ([`Interp::vacated`]), now that one is: a
+    /// callback of such a call that starts an activity the call then waits
+    /// for does not leave the call stopping it. Costs nothing where no
+    /// vacancy is on the stack.
+    pub(crate) fn watch_vacancies_awaiting_others(&self) {
+        if self.activities.vacancies.is_empty() {
+            return;
+        }
+        let timer = self.timer.handle();
+        for number in self.baton.take_awaiting_others() {
+            timer.watch(crate::sync::Arc::clone(&self.baton), number);
+        }
+    }
+
+    /// Whether the running activity delivers another activity's trace line,
+    /// pinned, while an activation of it holds a guard. Such a delivery does
+    /// not give the kernel to another activity
+    /// (`r[conc.locks.trace.deviation.14]`): one that ran meanwhile and traced
+    /// into the same destination would wait for that guard on an activity
+    /// buried below it. So its native calls and its requests of the API
+    /// service do not have the vacated baton handed to a thread that runs the
+    /// others once they have run a slice ([`Interp::vacated`]).
+    pub(crate) fn delivery_keeps_the_kernel(&self) -> bool {
+        self.activity.pin_depth > 0 && self.activity.delivering && self.delivering_holds_a_guard()
     }
 
     /// Whether an activity other than the running one is alive.
@@ -4304,19 +4466,33 @@ impl Interp {
     /// called another is taken in that call (`r[conc.halt.signal]`), and ends
     /// no wait of the one it called.
     fn wake_for_pending_halt(&mut self) {
-        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
-            return;
-        };
-        let owed =
-            |pending: &PendingTrap| pending.request && pending.wakes && pending.activation == here;
-        if !self.activity.pending_traps.iter().any(owed) {
+        if !self.halt_owes_a_wait() {
             return;
         }
         let running = self.activities.running;
         if self.wake_for_halt(running) {
-            for pending in self.activity.pending_traps.iter_mut() {
-                pending.wakes = false;
-            }
+            self.halt_ended_a_wait();
+        }
+    }
+
+    /// Whether a halt request queued for the running call has yet to end a
+    /// wait, which the next wait a halt ends that the call begins does
+    /// ([`Interp::wake_for_pending_halt`]).
+    pub(crate) fn halt_owes_a_wait(&self) -> bool {
+        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
+            return false;
+        };
+        self.activity
+            .pending_traps
+            .iter()
+            .any(|pending| pending.request && pending.wakes && pending.activation == here)
+    }
+
+    /// Records that the running activity's halt requests have ended their
+    /// one wait.
+    pub(crate) fn halt_ended_a_wait(&mut self) {
+        for pending in self.activity.pending_traps.iter_mut() {
+            pending.wakes = false;
         }
     }
 

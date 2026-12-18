@@ -557,3 +557,38 @@ fn a_positional_operand_must_be_a_whole_number_within_the_active_digits() {
         "an operand past the string's own end is a clamp, not an error"
     );
 }
+
+/// **The fold changes the ASCII letters alone**: every byte value, at every
+/// place in an eight-byte word and in the bytes past the last whole word,
+/// folds as the standard library folds it under `UPPER` and under `LOWER`,
+/// and stays under neither.
+#[test]
+fn the_fold_changes_the_ascii_letters_alone() {
+    for (upper, lower) in [(true, false), (false, true), (false, false)] {
+        let parse = Parse {
+            source: ParseSource::Arg,
+            upper,
+            lower,
+            caseless: false,
+            template: Vec::new(),
+        };
+        for shift in 0..8 {
+            let mut bytes: Vec<u8> = (0..=255u8).collect();
+            bytes.rotate_left(shift);
+            for length in [0, 1, 7, 8, 9, 15, 16, 17, 255, 256] {
+                let mut folded = bytes[..length].to_vec();
+                fold(&parse, &mut folded);
+                let mut expected = bytes[..length].to_vec();
+                if upper {
+                    expected.make_ascii_uppercase();
+                } else if lower {
+                    expected.make_ascii_lowercase();
+                }
+                assert_eq!(
+                    folded, expected,
+                    "upper {upper}, lower {lower}, shift {shift}"
+                );
+            }
+        }
+    }
+}

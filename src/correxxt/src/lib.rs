@@ -399,7 +399,22 @@ fn new_pool() -> crate::scheduler::Pool {
     if POOL_FIXED.with(std::cell::Cell::get) {
         pool.fix_at_bound();
     }
+    pool.refuse(POOL_REFUSALS.with(std::cell::Cell::get));
     pool
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many reservations the pools of interpreters this thread makes
+    /// refuse first.
+    static POOL_REFUSALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Has the pools of interpreters this thread makes refuse their first
+/// `reservations` reservations, as where the system refuses a thread.
+#[cfg(test)]
+pub(crate) fn set_pool_refusals(reservations: usize) {
+    POOL_REFUSALS.with(|refusals| refusals.set(reservations));
 }
 
 #[cfg(test)]
@@ -1076,6 +1091,17 @@ impl Loud {
         Loud {
             message: "a compiled body has no value region for an expression a step function \
                       evaluates"
+                .to_string(),
+        }
+    }
+
+    /// The template engine reached a `PARSE` pattern operand it does not
+    /// read in place, or a message-term target, both of which the compiled
+    /// walk takes -- a gap in the compiler, never a program error.
+    fn parse_part_not_walked() -> Loud {
+        Loud {
+            message: "the template engine reached a PARSE operand or target that the compiled \
+                      walk takes"
                 .to_string(),
         }
     }
@@ -2525,6 +2551,10 @@ struct NativeFrame {
     packaged: bool,
     /// Whether a method's call holds its guard lock.
     reserved: bool,
+    /// Whether the frame is a registered command handler's, whose condition
+    /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
+    /// the CATCH clauses (`r[instr.catch.options]`).
+    handler: bool,
     /// The temporaries' length when the call began, below which
     /// `register_local` pops nothing.
     temps_floor: usize,
@@ -3011,7 +3041,12 @@ impl Interp {
         arguments: Vec<Option<ObjRef>>,
         call_type: CallType,
     ) -> Result<Option<ObjRef>, Failure> {
-        let Some(image) = crate::builtin::rexxutil::macros::macro_image(name) else {
+        // The arguments are rooted through the request: once it has answered,
+        // the call context below is the first place that roots them.
+        let image = self.api_request(&arguments, || {
+            crate::builtin::rexxutil::macros::macro_image(name)
+        });
+        let Some(image) = image else {
             return Err(Raised::routine_not_found(name).into());
         };
         self.enter_program_text(name, name, image, arguments, call_type)
@@ -5414,6 +5449,8 @@ fn execute_kept(
     let chunks_refused = interp.chunks_refused;
     #[cfg(test)]
     crate::dispatch::library::note_callback_takes(interp.baton.takes());
+    #[cfg(test)]
+    crate::timer::note_busy_claims(interp.baton.busy_claims());
     #[cfg(test)]
     crate::scheduler::note_abandoned_held(&interp.activities);
 

@@ -99,6 +99,15 @@ pub(crate) struct CommandOutcome {
     /// the command as written: one the interpreter ran itself without the
     /// blanks before its word (`r[env.commands.inprocess]`).
     pub(crate) shown: Option<Vec<u8>>,
+    /// Whether the condition was raised before the command returned: by one
+    /// of the interpreter's own environments, or by a native handler through
+    /// its thread context. The `::OPTIONS` that makes a SYNTAX error of it
+    /// then acts before the command is traced and before `RC` and `.RS` are
+    /// set (`r[instr.trace.setting.commands.options]`). An environment
+    /// nothing answers, a handler written in Rexx, a classic subcommand
+    /// handler, a command exit and a security manager report the condition
+    /// when the command returns, and it is raised after the trace lines.
+    pub(crate) raised_before_return: bool,
 }
 
 /// A condition a registered handler raised through its thread context, as the
@@ -129,6 +138,16 @@ pub(crate) struct HandlerCondition {
     pub(crate) result_entry: bool,
 }
 
+impl HandlerCondition {
+    /// The objects it holds.
+    fn roots(&self) -> Vec<ObjRef> {
+        [self.additional, self.result, self.rc, self.entries]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+}
+
 /// The `RC` a security manager set, as both halves are needed: the object
 /// the variable is assigned, and the text the `+++ "RC(n)"` line renders.
 pub(crate) struct Supplied {
@@ -151,6 +170,7 @@ impl CommandOutcome {
             status,
             supplied: None,
             condition: None,
+            raised_before_return: true,
         }
     }
 
@@ -162,6 +182,7 @@ impl CommandOutcome {
             status: ReturnStatus::Failure,
             supplied: None,
             condition: None,
+            raised_before_return: false,
         }
     }
 }
@@ -723,6 +744,55 @@ impl Blocked {
 /// as a signal's code is. DEVIATIONS entry 10.
 const INTERRUPTED: i32 = -4;
 
+/// What a collector on the baton sends ([`Interp::collect_on_baton`]).
+enum Arrived {
+    /// A piece the child wrote, as it arrives.
+    Piece(Piece, Vec<u8>),
+    /// The child's end, with what was not sent as pieces.
+    Ended(Waited),
+}
+
+/// How long a command's wait on the baton goes between looks for a posted
+/// halt ([`Interp::collect_on_baton`]): the halt ends the wait at most this
+/// much after it arrives.
+const HALT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+
+/// What kills a simulation-mode command child's process group, which the
+/// child leads, once the child itself has been handed to a thread.
+struct ChildEnd {
+    #[cfg(unix)]
+    group: Option<rustix::process::Pid>,
+    #[cfg(windows)]
+    process: Option<std::os::windows::io::OwnedHandle>,
+}
+
+impl ChildEnd {
+    fn of(running: &std::process::Child) -> Self {
+        Self {
+            #[cfg(unix)]
+            group: i32::try_from(running.id())
+                .ok()
+                .and_then(rustix::process::Pid::from_raw),
+            #[cfg(windows)]
+            process: {
+                use std::os::windows::io::AsHandle as _;
+                running.as_handle().try_clone_to_owned().ok()
+            },
+        }
+    }
+
+    fn kill(&self) {
+        #[cfg(unix)]
+        if let Some(group) = self.group {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
+        #[cfg(windows)]
+        if let Some(process) = &self.process {
+            crate::host::terminate(process);
+        }
+    }
+}
+
 /// A started child, or what a command that started none answers.
 /// A command's worker reservation, returned if child creation or dispatch unwinds.
 pub(crate) struct ReservedWorker(Option<crate::scheduler::Worker>);
@@ -1000,55 +1070,172 @@ impl Interp {
                 running,
                 input,
                 merged,
-            } => self.collect_on_baton(running, input, merged, ends)?,
+            } => match self.sim_halt_ends_command(running) {
+                Ok(halted) => halted,
+                Err(running) => self.collect_on_baton(running, input, merged, ends)?,
+            },
         };
         self.command_ended(io, &spawned, None).map(Commanded::Done)
     }
 
-    /// [`collect`] on the baton. In the simulation mode no other activity
-    /// runs meanwhile, so a wait past [`Interp::sim_block_bound`]'s real time
-    /// is abandoned, its child's process group killed, and refused.
+    /// A command child of the simulation mode, issued directly or forwarded
+    /// (`r[class.nativecommandhandler.command]`), whose wait is made on the
+    /// baton and never parks: a halt request that is owed a wait
+    /// ([`Interp::halt_owes_a_wait`]) ends this one at once, as it ends a
+    /// parked command's ([`Blocks::abandon`]): the command answers
+    /// [`INTERRUPTED`] and nothing it wrote. The child's process group is
+    /// killed, as a wait past `block=` kills it, so nothing it writes later
+    /// lands at a time the simulation does not choose. Answers `running`
+    /// back where no halt ends the wait.
+    fn sim_halt_ends_command(
+        &mut self,
+        mut running: std::process::Child,
+    ) -> Result<Waited, std::process::Child> {
+        if self.sim_block_bound().is_none() || !self.halt_owes_a_wait() {
+            return Err(running);
+        }
+        self.halt_ended_a_wait();
+        ChildEnd::of(&running).kill();
+        std::thread::spawn(move || {
+            crate::signal::block();
+            let _ = running.wait();
+        });
+        Ok(Waited {
+            rc: INTERRUPTED,
+            out: Vec::new(),
+            err: Vec::new(),
+        })
+    }
+
+    /// [`collect`] on the baton, made on a thread of its own while this one
+    /// waits for its answer.
+    ///
+    /// In the simulation mode no other activity runs meanwhile, so a wait
+    /// past [`Interp::sim_block_bound`]'s real time is abandoned, its child's
+    /// process group killed, and refused.
+    ///
+    /// Otherwise each piece the child writes is taken as it arrives, as a
+    /// parked command's is ([`Block::stream`]): one for this interpreter's
+    /// output or error is written there, and one for the output target is
+    /// kept for it. A halt ends the wait as it ends a parked command's
+    /// ([`Blocks::abandon`], `r[conc.halt.deviation.10]`): one owed a wait
+    /// when it begins ([`Interp::halt_owes_a_wait`]), or one posted while it
+    /// lasts, which this thread serves as the drive loop would. The command
+    /// answers [`INTERRUPTED`], the target keeps the pieces that arrived
+    /// before (`r[conc.halt.deviation.12]`), and its child runs on unwaited
+    /// for, as a parked command's does: what it writes to this interpreter's
+    /// output or error from then on is posted to the inbox, which the drive
+    /// loop writes ([`crate::scheduler::Posted::Output`]).
     fn collect_on_baton(
-        &self,
+        &mut self,
         running: std::process::Child,
         input: Option<Vec<u8>>,
         merged: Option<std::io::PipeReader>,
         ends: [bool; 2],
     ) -> Result<Waited, Failure> {
-        let Some(bound) = self.sim_block_bound() else {
-            return Ok(collect(running, input, merged, ends, None));
-        };
-        #[cfg(unix)]
-        let pid = running.id();
-        #[cfg(windows)]
-        let process = {
-            use std::os::windows::io::AsHandle as _;
-            running.as_handle().try_clone_to_owned().ok()
-        };
+        let end = ChildEnd::of(&running);
         let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            crate::signal::block();
-            let waited = crate::signal::unblocked(|| collect(running, input, merged, ends, None));
-            let _ = sender.send(waited);
-        });
-        match receiver.recv_timeout(bound) {
-            Ok(waited) => Ok(waited),
-            Err(_) => {
-                #[cfg(unix)]
-                let group = i32::try_from(pid)
-                    .ok()
-                    .and_then(rustix::process::Pid::from_raw);
-                #[cfg(unix)]
-                if let Some(group) = group {
-                    let _ =
-                        rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        if let Some(bound) = self.sim_block_bound() {
+            std::thread::spawn(move || {
+                crate::signal::block();
+                let waited =
+                    crate::signal::unblocked(|| collect(running, input, merged, ends, None));
+                let _ = sender.send(Arrived::Ended(waited));
+            });
+            return match receiver.recv_timeout(bound) {
+                Ok(Arrived::Ended(waited)) => Ok(waited),
+                Ok(Arrived::Piece(..)) => unreachable!("an unrouted collector sends no piece"),
+                Err(_) => {
+                    end.kill();
+                    Err(crate::Loud::sim_blocked_command().into())
                 }
-                #[cfg(windows)]
-                if let Some(process) = process {
-                    crate::host::terminate(&process);
+            };
+        }
+        // Set, under its lock, once a halt has ended the wait: the pieces
+        // then go to the inbox, and none is sent after the last one this
+        // thread drains.
+        let abandoned = crate::sync::Arc::new(crate::sync::Mutex::new(false));
+        let posts = self.timer.inbox();
+        let collector = {
+            let abandoned = crate::sync::Arc::clone(&abandoned);
+            std::thread::spawn(move || {
+                crate::signal::block();
+                let written = |piece: Piece, bytes: Vec<u8>| {
+                    let abandoned = crate::sync::lock(&abandoned);
+                    if !*abandoned {
+                        let _ = sender.send(Arrived::Piece(piece, bytes));
+                        return;
+                    }
+                    match piece {
+                        Piece::Out => posts.post(crate::scheduler::Posted::Output {
+                            error: false,
+                            bytes,
+                        }),
+                        Piece::Err => {
+                            posts.post(crate::scheduler::Posted::Output { error: true, bytes });
+                        }
+                        // The target is finished with what arrived before.
+                        Piece::Captured => {}
+                    }
+                };
+                let out = match ends[0] {
+                    true => Piece::Out,
+                    false => Piece::Captured,
+                };
+                let err = ends[1].then_some(Piece::Err);
+                let waited = crate::signal::unblocked(|| {
+                    collect(running, input, merged, ends, Some((&written, out, err)))
+                });
+                let _ = sender.send(Arrived::Ended(waited));
+            })
+        };
+        let mut captured = Vec::new();
+        loop {
+            if self.halt_owes_a_wait() {
+                self.halt_ended_a_wait();
+                *crate::sync::lock(&abandoned) = true;
+                for arrived in receiver.try_iter() {
+                    if let Arrived::Piece(piece, bytes) = arrived {
+                        self.take_written_piece(piece, &bytes, &mut captured);
+                    }
                 }
-                Err(crate::Loud::sim_blocked_command().into())
+                return Ok(Waited {
+                    rc: INTERRUPTED,
+                    out: captured,
+                    err: Vec::new(),
+                });
             }
+            match receiver.recv_timeout(HALT_POLL) {
+                Ok(Arrived::Piece(piece, bytes)) => {
+                    self.take_written_piece(piece, &bytes, &mut captured);
+                    self.serve_signal_now();
+                }
+                Ok(Arrived::Ended(waited)) => {
+                    // A routed stream left nothing in the answer.
+                    return Ok(Waited {
+                        out: captured,
+                        ..waited
+                    });
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => self.serve_signal_now(),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    // The collector ended without an answer: it panicked.
+                    match collector.join() {
+                        Err(panic) => std::panic::resume_unwind(panic),
+                        Ok(()) => unreachable!("the collector answers before it ends"),
+                    }
+                }
+            }
+        }
+    }
+
+    /// A piece a command's child wrote, taken on the baton: written to this
+    /// interpreter's output or error, or kept in `captured` for the target.
+    fn take_written_piece(&mut self, piece: Piece, bytes: &[u8], captured: &mut Vec<u8>) {
+        match piece {
+            Piece::Out => self.write_out(bytes),
+            Piece::Err => self.write_err(bytes),
+            Piece::Captured => captured.extend_from_slice(bytes),
         }
     }
 
@@ -1166,6 +1353,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition,
+            raised_before_return: true,
         })
     }
 
@@ -1220,6 +1408,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition: None,
+            raised_before_return: false,
         })
     }
 
@@ -1486,21 +1675,31 @@ impl Interp {
         // `RC` in a `SIGNAL ON SYNTAX` handler is 98, the raise's own, rather
         // than the command's code or a stale one.
         //
+        // That holds only for a condition raised before the command
+        // returned (`CommandOutcome::raised_before_return`). One that is
+        // reported as the command returns -- an environment nothing answers,
+        // a Rexx handler's raise, a classic handler's or a command exit's
+        // flags, a security manager's entries -- is traced first, sets `RC`
+        // and `.RS`, and meets its `::OPTIONS` in `raise_command_condition`
+        // or `raise_handler_condition`, which act on ERROR and FAILURE alone
+        // (`r[instr.trace.setting.commands.options]`).
+        //
         // The **original** condition is what is tested here. A `FAILURE` with
         // only `ERROR SYNTAX` set escalates at neither point: it traces, finds
         // no trap, is renamed, and is caught by the check in
         // `raise_command_condition` -- the second test.
         //
-        // A handler's `LOSTDIGITS`, `NOSTRING` and `NOTREADY` escalate here
-        // too, under their own `::OPTIONS`; `NOVALUE` has none.
+        // A native handler's `LOSTDIGITS`, `NOSTRING` and `NOTREADY` escalate
+        // here too, under their own `::OPTIONS`; `NOVALUE` has none.
         //
         // A CATCH clause that takes the condition answers it, so it is not
         // escalated here and goes on to be raised as itself below.
         match &outcome.condition {
+            _ if !outcome.raised_before_return => {}
             Some(held) => {
                 if held.name != b"NOVALUE"
                     && self.condition_raises_syntax(&held.name)
-                    && !self.handler_condition_caught(held, &held.name)
+                    && !self.handler_condition_caught(held, &held.name)?
                 {
                     return Err(self.handler_escalation(held, &held.name));
                 }
@@ -1510,11 +1709,15 @@ impl Interp {
                     && self.condition_raises_syntax(condition.as_bytes())
                 {
                     let rc = outcome.rc.to_string().into_bytes();
-                    let code = match &outcome.supplied {
-                        Some(supplied) => supplied.text.as_slice(),
-                        None => rc.as_slice(),
+                    let (code, keep) = match &outcome.supplied {
+                        Some(supplied) => (
+                            self.return_code(Some(supplied.object), Some(&supplied.text)),
+                            Some(supplied.object),
+                        ),
+                        None => (crate::ir::drive::RaisedCode::Text(&rc), None),
                     };
-                    if !self.caught_by_catch(condition.as_bytes(), Some(code)) {
+                    let keep: Vec<ObjRef> = keep.into_iter().collect();
+                    if !self.caught_by_catch(condition.as_bytes(), code, &keep)? {
                         return Err(escalated(condition.as_bytes(), command, &rc).into());
                     }
                 }
@@ -1591,21 +1794,40 @@ impl Interp {
     /// acts only on one that nothing answers (`r[dir.options.condition]`), and
     /// a CATCH clause that matches it answers it ahead of any trap
     /// (`r[instr.catch.precedence]`).
-    fn caught_by_catch(&self, condition: &[u8], code: Option<&[u8]>) -> bool {
-        let code = match code {
-            Some(text) => crate::ir::drive::RaisedCode::Text(text),
-            None => crate::ir::drive::RaisedCode::None,
-        };
-        self.trap_or_catch_for(condition, code)
-            .is_some_and(|trap| trap.catch)
+    /// `keep` are values the caller holds while a clause's `==` runs
+    /// (`r[instr.catch.code.object]`).
+    pub(crate) fn caught_by_catch(
+        &mut self,
+        condition: &[u8],
+        code: crate::ir::drive::RaisedCode<'_>,
+        keep: &[ObjRef],
+    ) -> Result<bool, Failure> {
+        let trap = self.resolve_catch(code, keep, |interp| {
+            interp.trap_or_catch_for(condition, code)
+        })?;
+        Ok(trap.is_some_and(|trap| trap.catch))
     }
 
     /// [`Interp::caught_by_catch`] for a handler's condition raised as
     /// `name`: an `ERROR` or `FAILURE` carries the code
     /// [`Interp::raise_handler_condition`] gives it.
-    fn handler_condition_caught(&self, held: &HandlerCondition, name: &[u8]) -> bool {
-        let code = self.handler_code_text(held, name);
-        self.caught_by_catch(name, code.as_deref())
+    fn handler_condition_caught(
+        &mut self,
+        held: &HandlerCondition,
+        name: &[u8],
+    ) -> Result<bool, Failure> {
+        let text = self.handler_code_text(held, name);
+        let code = self.return_code(self.handler_code_object(held, name), text.as_deref());
+        self.caught_by_catch(name, code, &held.roots())
+    }
+
+    /// The return code of a handler's condition raised as `name` where it is
+    /// an object that is not a string (`r[instr.catch.code.object]`).
+    fn handler_code_object(&self, held: &HandlerCondition, name: &[u8]) -> Option<ObjRef> {
+        match name {
+            b"ERROR" | b"FAILURE" => self.rc_object(held.rc.or(held.result)),
+            _ => None,
+        }
     }
 
     /// The code a CATCH clause compares for a handler's condition raised as
@@ -1656,14 +1878,18 @@ impl Interp {
         // (`r[instr.catch.code]`); `pending_rc` still gives the condition
         // and `RC` the object itself.
         let rc_text = self.handler_code_text(held, name);
-        let raised = Raised {
+        let mut raised = Raised {
             description: held.description.clone(),
             rc: rc_text,
             ..Raised::condition(std::borrow::Cow::Owned(
                 String::from_utf8_lossy(name).into_owned(),
             ))
         };
-        let trap = self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised));
+        raised.set_rc_object(self.handler_code_object(held, name));
+        let code = crate::ir::drive::RaisedCode::of(&raised);
+        let trap = self.resolve_catch(code, &held.roots(), |interp| {
+            interp.trap_or_catch_for(name, code)
+        })?;
         if command_status
             && self.condition_raises_syntax(name)
             && !trap.as_ref().is_some_and(|trap| trap.catch)
@@ -1744,8 +1970,14 @@ impl Interp {
             Some(supplied) => supplied.text.clone(),
             None => rc.to_string().into_bytes(),
         };
+        let rc_object = self.rc_object(supplied.map(|supplied| supplied.object));
+        let keep: Vec<ObjRef> = rc_object.into_iter().collect();
         if self.condition_raises_syntax(condition.as_bytes())
-            && !self.caught_by_catch(condition.as_bytes(), Some(&code))
+            && !self.caught_by_catch(
+                condition.as_bytes(),
+                self.return_code(rc_object, Some(&code)),
+                &keep,
+            )?
         {
             return Err(
                 escalated(condition.as_bytes(), command, &rc.to_string().into_bytes()).into(),
@@ -1755,7 +1987,7 @@ impl Interp {
         // a command's condition from every other: measured, its directory
         // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
         // `raise error 5` carries `RC` alone.
-        let raised = Raised {
+        let mut raised = Raised {
             // A supplied `RC` is already the variable's value, and
             // `pending_rc` carries it into the condition object; its text
             // is only the code a CATCH clause compares.
@@ -1764,11 +1996,13 @@ impl Interp {
             description: Some(command.to_vec()),
             ..Raised::condition(std::borrow::Cow::Borrowed(condition))
         };
+        raised.set_rc_object(rc_object);
         let supplied_object = supplied.map(|supplied| supplied.object);
-        match self.trap_or_catch_for(
-            condition.as_bytes(),
-            crate::ir::drive::RaisedCode::of(&raised),
-        ) {
+        let code = crate::ir::drive::RaisedCode::of(&raised);
+        let trap = self.resolve_catch(code, &keep, |interp| {
+            interp.trap_or_catch_for(condition.as_bytes(), code)
+        })?;
+        match trap {
             // rexxref (Condition traps, CALL ON): a trap is in the delayed
             // state from the raise on, and an ERROR or FAILURE raised again
             // while it is delayed is ignored -- as here, after a redirect

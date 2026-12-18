@@ -10,6 +10,7 @@
 #   PCT     budget: a whole-process delta over PCT percent fails (flagged OVER)
 #   -T      print the table for OUTDIR's summary.tsv without running
 # env: REXX_LIB_DIR  put on LD_LIBRARY_PATH (default: the oracle's build/lib)
+#      REXX          the rexx that runs tools/*.rex (default: the checkout's target/release/rexx)
 #
 # Table: the whole-process median per binary and its delta against the first binary,
 # which the budget judges; the libc-and-ld-subtracted median and delta; the
@@ -38,6 +39,10 @@ if [ $# -lt 1 ]; then
 fi
 lib=${REXX_LIB_DIR:-$(dirname "$0")/../../third_party/oracle/lib}
 [ -f "$lib/liborxfunction.so" ] || { echo "no liborxfunction.so in $lib; set REXX_LIB_DIR" >&2; exit 2; }
+rexx=${REXX:-$here/../../target/release/rexx}
+# Run it once here: a rexx built without its interpreter library beside it
+# would otherwise fail only inside each cgsum row and at the table.
+[ -x "$rexx" ] && "$rexx" -e 'exit 0' || { echo "no working rexx at $rexx to run tools/*.rex: cargo build --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx, or set REXX" >&2; exit 2; }
 [ -n "$out" ] || out=$(mktemp -d)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -89,7 +94,7 @@ one() { # binary-index program round
         --log-file="$f.vg" --callgrind-out-file="$f.cg" "${bins[$1]}" "$(prog "$2")" \
         > "$f.out" 2> "$f.err"; echo $? > "$f.rc")
     rmdir "$d" 2>/dev/null
-    printf '%s\t%s\tr%s\t%s\trc=%s\n' "$name" "$2" "$3" "$(python3 "$here/cgsum.py" "$f.cg")" "$(cat "$f.rc")" > "$f.row"
+    printf '%s\t%s\tr%s\t%s\trc=%s\n' "$name" "$2" "$3" "$("$rexx" "$here/tools/cgsum.rex" "$f.cg")" "$(cat "$f.rc")" > "$f.row"
 }
 job() { # program round: every binary in turn, starting at binary (round - 1) mod n
     local k
@@ -120,47 +125,7 @@ for p in $PROGRAMS; do
     done
 done
 fi
-python3 - "$out/summary.tsv" "$budget" "${names[@]}" > "$out/table.txt" <<'EOF'
-import statistics
-import sys
-whole = {}
-less = {}
-flagged = False
-for line in open(sys.argv[1]):
-    b, p, r, summ, libc, ld, ex, rc = line.rstrip("\n").split("\t")
-    whole.setdefault((b, p), []).append(int(summ))
-    less.setdefault((b, p), []).append(int(ex))
-budget = float(sys.argv[2]) if sys.argv[2] else None
-names = sys.argv[3:]
-progs = list(dict.fromkeys(p for (_, p) in whole))
-head = ["program"] + names + [f"{b} d%" for b in names[1:]]
-head += [f"{b} -libc" for b in names] + [f"{b} -libc d%" for b in names[1:]]
-head += [f"{b} spread%" for b in names]
-print("\t".join(head))
-for p in progs:
-    cells = [p]
-    deltas = {}
-    for kind, counts in (("whole", whole), ("less", less)):
-        mid = {b: statistics.median(counts[(b, p)]) for b in names}
-        deltas[kind] = {b: 100 * (mid[b] - mid[names[0]]) / mid[names[0]] for b in names[1:]}
-        cells += [f"{mid[b]:.0f}" for b in names]
-        cells += [f"{deltas[kind][b]:+.4f}" for b in names[1:]]
-    spread = {
-        b: 100 * (max(whole[(b, p)]) - min(whole[(b, p)])) / statistics.median(whole[(b, p)])
-        for b in names
-    }
-    cells += [f"{spread[b]:.4f}" for b in names]
-    print("\t".join(cells))
-    for b in names:
-        if spread[b] > 0.01:
-            print(f"SPREAD {p} {b} {spread[b]:.4f}%", file=sys.stderr)
-            flagged = True
-    for b in names[1:]:
-        if budget is not None and deltas["whole"][b] > budget:
-            print(f"OVER {p} {b} {deltas['whole'][b]:+.4f}% > {budget}%", file=sys.stderr)
-            flagged = True
-sys.exit(1 if flagged else 0)
-EOF
+"$rexx" "$here/tools/cgtable.rex" "$out/summary.tsv" "$budget" "${names[@]}" > "$out/table.txt"
 [ $? = 0 ] || status=1
 cat "$out/table.txt"
 echo "# outputs in $out" >&2

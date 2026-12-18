@@ -1218,13 +1218,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
-/// A `PARSE` pattern operand, and each part of a message-term target of
-/// `PARSE` and `USE ARG`, runs from its value region wherever it is
-/// evaluated -- in a clause the compiler hands the template engine, in a
-/// walked clause the engine takes at run time, under `TRACE I` and in the
-/// compiled walk.
+/// A `PARSE` pattern operand, folded or traced, and each part of a
+/// message-term target of `PARSE` and `USE ARG` run from their ops, and none
+/// runs a value region.
 #[test]
-fn parse_operands_and_message_targets_run_from_their_value_regions() {
+fn parse_operands_and_message_targets_run_their_ops() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = value_region_runs();
         let outcome = execute(
@@ -1240,27 +1238,96 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
     let f = "exit\nf: return '-'\n";
     assert_eq!(
         runs(
+            &format!("s.1 = 'a-b'\nparse var s.1 x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a compound source"
+    );
+    assert_eq!(
+        runs(
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
-        1,
-        "the template engine's pattern"
+        0,
+        "a folded source, filed past its operand"
     );
+    // A parse string that is not a string is asked for its string value by
+    // the walk's opening, which then runs the pattern's ops: an object, a
+    // number too long to carry in a handle, a stem, and a later argument.
     assert_eq!(
         runs(
             &format!("parse value .object~new with x (f()) y\nsay x '|' y\n{f}"),
             "an Object | \n"
         ),
-        1,
-        "a walked clause the engine takes at run time"
+        0,
+        "an object source"
+    );
+    assert_eq!(
+        runs(
+            &format!("n = 2**70\nparse var n x (f()) y\nsay x '|' y\n{f}"),
+            "1.18059162E+21 | \n"
+        ),
+        0,
+        "a number source"
+    );
+    assert_eq!(
+        runs(
+            &format!("s. = 'a-b'\nparse value s. with x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a stem source"
+    );
+    assert_eq!(
+        runs(
+            "call g 'a', .object~new\nexit\ng: parse arg x, y (f()) z\nsay x '|' y '|' z\nreturn\n\
+             f: return 'Ob'\n",
+            "a | an  | ject\n"
+        ),
+        0,
+        "an object argument past a comma"
+    );
+    // A line read or built by the interpreter is walked by the opening too.
+    assert_eq!(
+        runs(
+            &format!("queue 'a-b'\nparse pull x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        0,
+        "a pulled line"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse linein x (f()) y\nsay x '|' y\n{f}"),
+            " | \n"
+        ),
+        0,
+        "a line from LINEIN"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse version x (f()) y (f()) .\nsay x\n{f}"),
+            "REXX\n"
+        ),
+        0,
+        "the version string"
+    );
+    assert_eq!(
+        runs(
+            "parse source x (f()) .\nsay x\nexit\nf: return ' '\n",
+            "LINUX\n"
+        ),
+        0,
+        "the source string"
     );
     assert_eq!(
         runs(
             &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),
             "a b c\n"
         ),
-        2,
-        "under TRACE I, a literal pattern runs from its region too"
+        0,
+        "under TRACE I, the operand from its ops and a literal pattern read in place"
     );
     assert_eq!(
         runs(
@@ -1268,7 +1335,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              k: return 'K'\n",
             "a b\n"
         ),
-        3,
+        0,
         "the compiled walk's message-term targets: two receivers and an argument"
     );
     assert_eq!(
@@ -1277,18 +1344,48 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              r: use arg d~a, d[k()] = 'z'\nreturn\nk: return 'K'\n",
             "1 z\n"
         ),
-        5,
-        "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
+        0,
+        "USE ARG's message-term targets, bound, defaulted and omitted"
     );
 }
 
-/// A value region's registers lie above the ones the `PARSE` step function
-/// holds while it runs: the register the parse string was evaluated into is
-/// all that roots it while the walk reads it in place, so a region that
-/// reused it would leave the string to a collection inside the target's
-/// setter, and the pieces after the target would read a dead string.
+/// The compiled walk folds a `PARSE UPPER` or `PARSE LOWER` source, and `ARG`'s
+/// strings, before it splits them: past a pattern operand its opening
+/// evaluates, into a whole-string piece taken after it, over a later
+/// argument, and for a string the fold leaves as it is.
 #[test]
-fn a_parse_target_region_leaves_the_parse_string_rooted() {
+fn the_compiled_walk_folds_its_source() {
+    let outcome = execute(
+        TEST_PATH,
+        b"parse upper value 'ab-cd ef' with x (f()) y z\nsay x '|' y '|' z\n\
+          parse lower value 'AB-CD EF' with x (f()) y\nsay x '|' y\n\
+          s = 'Gh-Ij'\nparse upper var s x (f()) +0 y\nsay x '|' y '|' s\n\
+          call g 'kl-mn', 'Op qr'\nparse upper value 'ST-12' with x (f()) y\nsay x '|' y\nexit\n\
+          f: return '-'\n\
+          g: arg x (f()) y, z w\nsay x '|' y '|' z '|' w\nreturn\n"
+            .to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "stderr: {:?}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "AB | CD | EF\nab | cd ef\nGH | -IJ | Gh-Ij\nKL | MN | OP | QR\nST | 12\n"
+    );
+}
+
+/// A message-term target's parts are evaluated into registers apart from the
+/// walk's own: the walk's filed parse string is all that roots it while the
+/// walk reads it in place, so a part that reused its register would leave the
+/// string to a collection inside the target's setter, and the pieces after
+/// the target would read a dead string.
+#[test]
+fn a_parse_target_leaves_the_parse_string_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ns = copies('ab', 20)\n\
@@ -1308,12 +1405,11 @@ fn a_parse_target_region_leaves_the_parse_string_rooted() {
     );
 }
 
-/// A `USE ARG` message-term target's regions may reuse the register its
-/// default was evaluated into, so the binder roots the default itself across
-/// the regions and the setter: a call in the target's argument collects, and
-/// the setter must still be sent the default.
+/// A `USE ARG` message-term target's value, the argument or its default, is
+/// held in a register the target's parts do not reuse: a call in the target's
+/// argument collects, and the setter must still be sent the default.
 #[test]
-fn a_use_arg_target_region_leaves_the_default_rooted() {
+fn a_use_arg_target_leaves_the_default_rooted() {
     let outcome = crate::run_program_collect_every_alloc(
         TEST_PATH,
         b"d = .directory~new\ncall r\nsay d['K']\nexit\n\
@@ -1489,5 +1585,52 @@ fn an_untraced_body_that_runs_off_its_end_allocates_no_cold_part() {
         "ten more calls of routines and methods that run off their ends \
          allocated {} more cold parts",
         more - few
+    );
+}
+
+/// A SYNTAX error that a CATCH clause's `==` raises while a FINALLY clause
+/// is owed takes the place of the ERROR it was matching
+/// (`r[instr.catch.code.object]`): the search at the raise has the clause
+/// take the ERROR, and the one that claims a trap before the inner block's
+/// FINALLY clause runs gets 42.3 from `==`, which the same block's
+/// `CATCH SYNTAX` takes after the FINALLY clause has run. ooRexx prints the
+/// same.
+#[test]
+fn a_syntax_error_from_eq_while_a_finally_is_owed_replaces_the_error() {
+    let program = "\
+.local~calls = 0
+flaky = .flaky~new
+do
+  do
+    call fail .object~new
+  finally
+    say 'finally'
+  end
+catch error flaky
+  say 'caught error'
+catch c = syntax
+  say 'syntax' c~code 'after' .calls 'calls'
+end
+exit
+::routine fail
+  use arg rc
+  raise error (rc)
+::class flaky
+::method '=='
+  .local~calls = .calls + 1
+  if .calls = 1 then return .true
+  return 1/0
+";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "finally\nsyntax 42.3 after 2 calls\n"
     );
 }

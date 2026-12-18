@@ -60,13 +60,21 @@ impl Meeting {
     }
 }
 
-static MEETINGS: [Meeting; 3] = [Meeting::new(), Meeting::new(), Meeting::new()];
+static MEETINGS: [Meeting; 5] = [
+    Meeting::new(),
+    Meeting::new(),
+    Meeting::new(),
+    Meeting::new(),
+    Meeting::new(),
+];
 
 /// How long the meeting in each slot waits for its second call.
-const PATIENCE: [Duration; 3] = [
+const PATIENCE: [Duration; 5] = [
     Duration::from_secs(10),
     Duration::from_millis(300),
     Duration::from_secs(2),
+    Duration::from_secs(10),
+    Duration::from_secs(5),
 ];
 
 extern "C-unwind" fn meet<const SLOT: usize>(
@@ -118,9 +126,13 @@ fn library() -> correxxt_api::load::Library {
         ("MEET", meet::<0>),
         ("MEETBRIEFLY", meet::<1>),
         ("MEETATFULLPOOL", meet::<2>),
+        ("MEETNESTED", meet::<3>),
+        ("MEETAGAIN", meet::<4>),
+        ("AWAITTHENSEND", correxxt_api::load::await_then_send),
         ("NAP", nap),
         ("HERE", here),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
+        ("AWAITSENDTWICE", correxxt_api::load::await_send_twice),
         ("BOOM", boom),
         ("BOOMMARKED", boom_marked),
     ])
@@ -157,6 +169,8 @@ pub(super) struct Shape {
     pub(super) stack: Option<usize>,
     pub(super) bound: Option<usize>,
     pub(super) fixed: bool,
+    /// How many reservations the pool refuses first, as where the system refuses a thread.
+    pub(super) refusals: usize,
     pub(super) deadline: Duration,
     pub(super) library: (&'static [u8], fn() -> correxxt_api::load::Library),
     pub(super) interpreter_stack: usize,
@@ -169,6 +183,7 @@ pub(super) const SHAPE: Shape = Shape {
     stack: None,
     bound: None,
     fixed: false,
+    refusals: 0,
     deadline: Duration::from_secs(60),
     library: (b"pooltest", library),
     interpreter_stack: crate::INTERPRETER_STACK_BYTES,
@@ -183,6 +198,12 @@ pub(super) const SHAPE: Shape = Shape {
 pub(super) struct Ran {
     pub(super) outcome: Outcome,
     pub(super) exits: u64,
+    /// The pool threads the run's pool spawned, from whichever thread reserved them.
+    pub(super) spawned: u64,
+    /// The vacancies the interpreter's thread had the timer watch.
+    pub(super) watched: u64,
+    /// How many times the timer found a vacancy of the run's busy.
+    pub(super) busy: u64,
     pub(super) beyond: u64,
     pub(super) thread: ThreadId,
     pub(super) takes: u64,
@@ -249,6 +270,7 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             if shape.fixed {
                 crate::set_pool_fixed();
             }
+            crate::set_pool_refusals(shape.refusals);
             if let Some(path) = shape.panic_at_call_end {
                 crate::set_panic_at_call_end(path);
             }
@@ -265,6 +287,9 @@ pub(super) fn run_shaped(source: &str, shape: Shape) -> std::thread::Result<Ran>
             Ran {
                 outcome,
                 exits: crate::scheduler::native_exits(),
+                spawned: crate::scheduler::threads_spawned(),
+                watched: crate::timer::vacancies_watched(),
+                busy: crate::timer::busy_claims(),
                 beyond: crate::scheduler::threads_beyond_bound(),
                 thread: std::thread::current().id(),
                 takes: crate::dispatch::library::callback_takes(),
@@ -305,6 +330,357 @@ fn two_native_calls_waiting_for_each_other_meet_on_pool_threads() {
     assert_eq!(ran.stdout(), "main\nother\n");
     assert_eq!(ran.exits, 2);
     assert_eq!(MEETINGS[0].outcome(), (2, 0));
+}
+
+/// A native call that returns at once, made under `INTERPRET`, which pins it, so that it runs
+/// with the baton vacated, while another activity's `GC('FORCE')` runs an `UNINIT` that waits
+/// for main to set a flag: the call is not served by a thread that would leave main below the
+/// `UNINIT` until the method ended, and main sets the flag within the method's wait. The first
+/// example of `conc.halt.uninit.runs` with the quick call in main's loop.
+// spec: conc.halt.uninit.runs, native.threads.blocking
+#[test]
+fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         do 600 until .environment~started > 0\n\
+           interpret 'call HERE'\n\
+           call syssleep 0.01\n\
+         end\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
+    );
+}
+
+/// The leftover of a served vacancy (Deviation 235): main's pinned `NAP` outlasts a slice, so a
+/// thread runs the forcer meanwhile, whose `GC('FORCE')` runs an `UNINIT` that waits for main to
+/// set a flag. Once `NAP` has returned, main goes on only when the `UNINIT` has ended, its wait
+/// for the flag having run out.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         interpret 'call NAP'\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 50 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|uninit ends|GC returns|main goes on\n"
+    );
+}
+
+/// A native call that blocks, made by a callback of another native call that runs with the
+/// baton vacated: the other activities run while it blocks. Main's pinned `SENDTHENAWAIT` sends
+/// `INNER`, which raises a flag and waits in `MEETNESTED` for a started activity that calls it
+/// only once it has seen the flag, so the two meet only where that activity runs meanwhile.
+// spec: native.threads.blocking
+#[test]
+fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
+    MEETINGS[3].reset();
+    let ran = run(
+        ".environment~flag = 0\n\
+         t = .t~new~start('other')\n\
+         interpret \"r = SENDTHENAWAIT(.k~new, 'INNER', '/nonexistent/correxxt-nested')\"\n\
+         say 'main' r t~result\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class k\n\
+         ::method inner\n\
+           .environment~flag = 1\n\
+           call MEETNESTED\n\
+         ::class t\n\
+         ::method other\n\
+           do until .environment~flag = 1\n\
+             call syssleep 0.01\n\
+           end\n\
+           call MEETNESTED\n\
+           return 'other'\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 0 other\n");
+    assert_eq!(MEETINGS[3].outcome(), (2, 0));
+}
+
+/// A native call that blocks, made by a callback of another native call whose vacancy a thread
+/// serves already: the other activities run while it blocks. Main's pinned `AWAITTHENSEND`
+/// waits for a file that the started `T` writes, which it does only once a thread serves the
+/// call's vacancy, and then sends `INNER`, which raises a flag and waits in `MEETAGAIN` for the
+/// started `W`, which waits on the flag under a guard and so runs only while `INNER` blocks.
+/// `T` goes on running until main is done, so that it, not `W`, is the activity that ran last
+/// when the callback began, which stays stopped until the callback returns (#1701).
+// spec: native.threads.blocking
+#[test]
+fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {
+    MEETINGS[4].reset();
+    let path = awaited_file("served-then-nested");
+    let ran = run(
+        &format!(
+            ".environment~done = 0\n\
+             .environment~w = .w~new\n\
+             u = .environment~w~start('awaitflag')\n\
+             t = .t~new~start('other')\n\
+             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             .environment~done = 1\n\
+             say 'main' u~result t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method inner\n\
+               .environment~w~raise\n\
+               call MEETAGAIN\n\
+             ::class w\n\
+             ::method init\n\
+               expose flag\n\
+               flag = 0\n\
+             ::method raise\n\
+               expose flag\n\
+               flag = 1\n\
+             ::method awaitflag\n\
+               expose flag\n\
+               guard on when flag = 1\n\
+               call MEETAGAIN\n\
+               return 'w'\n\
+             ::class t\n\
+             ::method other\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               do until .environment~done = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+               return 't'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main w t\n");
+    assert_eq!(MEETINGS[4].outcome(), (2, 0));
+}
+
+/// A lone activity's pinned native calls, which run with the baton vacated, have the timer
+/// watch none of their vacancies, so a program with one activity costs the timer nothing; a
+/// callback that starts an activity has the call's vacancy watched from then on.
+// spec: native.threads.blocking
+#[test]
+fn a_lone_activitys_vacated_calls_have_no_watch() {
+    let lone = run(
+        "do 50\n  interpret 'call HERE'\nend\nsay 'done'\n::requires 'pooltest' LIBRARY\n",
+        None,
+    );
+    assert_eq!(lone.outcome.exit_code, 0, "{}", lone.stderr());
+    assert_eq!(lone.stdout(), "done\n");
+    assert_eq!(lone.watched, 0);
+    let path = awaited_file("lone-then-started");
+    let started = run(
+        &format!(
+            "interpret \"r = SENDTHENAWAIT(.k~new, 'LAUNCH', '{path}')\"\n\
+             say 'main' r .environment~t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method launch\n\
+               .environment~t = .t~new~start('other')\n\
+             ::class t\n\
+             ::method other\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(started.outcome.exit_code, 0, "{}", started.stderr());
+    assert!(started.watched >= 1, "{} watched", started.watched);
+}
+
+/// A file for a test to wait on, named for it and this process, removed first.
+fn awaited_file(test: &str) -> String {
+    let path = std::env::temp_dir().join(format!("correxxt-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path.to_string_lossy().into_owned()
+}
+
+/// A native call whose callback holds the baton for longer than a slice, and which then
+/// blocks until a started activity acts: the other activities run once the callback has
+/// returned. Main's pinned `SENDTHENAWAIT` sends `SLOW`, which runs for a while before it raises
+/// a flag, and then waits for a file that a started activity writes only once it has seen the
+/// flag. The slice after the call vacated the baton passes while the callback holds it, so
+/// the call's vacancy is watched again once the callback has given it up, and the timer
+/// thread then starts the pool thread that serves it, which the run's count of spawned threads
+/// sees. The timer finds the vacancy busy once, not at each slice the callback runs for.
+// spec: native.threads.blocking
+#[test]
+fn a_vacated_call_that_blocks_after_a_long_callback_runs_the_others() {
+    let path = awaited_file("long-callback");
+    let ran = run(
+        &format!(
+            ".environment~flag = 0\n\
+             t = .t~new~start('other')\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'SLOW', '{path}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method slow\n\
+               call time 'R'\n\
+               do until time('E') > 0.2\n\
+               end\n\
+               .environment~flag = 1\n\
+             ::class t\n\
+             ::method other\n\
+               do until .environment~flag = 1\n\
+                 call syssleep 0.01\n\
+               end\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
+    assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
+    assert!(
+        ran.busy <= 1,
+        "the vacancy was found busy {} times",
+        ran.busy
+    );
+}
+
+/// A native call that blocks where the system refuses the pool a thread runs the other
+/// activities once it gives one: the timer, finding no thread a slice after the call vacated
+/// the baton, looks again at each slice. The pool refuses its first reservations, while main's
+/// pinned `SENDTHENAWAIT` raises a flag and then waits for a file that a started activity writes
+/// only once it has seen the flag.
+// spec: native.threads.blocking
+#[test]
+fn a_vacated_call_that_blocks_where_a_thread_is_refused_runs_the_others_once_one_is_given() {
+    let path = awaited_file("refused-thread");
+    let ran = run_shaped(
+        &format!(
+            ".environment~flag = 0\n\
+             t = .t~new~start('other')\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'RAISE', '{path}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method raise\n\
+               .environment~flag = 1\n\
+             ::class t\n\
+             ::method other\n\
+               do until .environment~flag = 1\n\
+               end\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+               return 'other'\n"
+        ),
+        Shape {
+            refusals: 3,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
+    assert!(ran.spawned >= 1, "{} pool threads spawned", ran.spawned);
+}
+
+/// A pool thread whose callback finds the baton vacated by a native call that blocks, and no
+/// pool thread to serve the vacancy, runs the callback on its own thread, as a callback takes a
+/// free baton, rather than waiting for the blocked call to return. The pool has one thread,
+/// which a started activity's `AWAITSENDTWICE` runs on. Main's pinned `SENDTHENAWAIT` calls back
+/// to write the file the pool thread waits for, and then waits for the file that the pool
+/// thread's own callback writes.
+// spec: native.threads.blocking
+#[test]
+fn a_recall_that_finds_no_pool_thread_runs_its_callback_in_the_vacancy() {
+    let started = awaited_file("recall-no-thread-started");
+    let called = awaited_file("recall-no-thread-called");
+    let ran = run_shaped(
+        &format!(
+            "t = .t~new~start('other')\n\
+             call syssleep 0.1\n\
+             interpret \"r = SENDTHENAWAIT(.k~new, 'GO', '{called}')\"\n\
+             say 'main' r t~result\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method go\n\
+               call lineout '{started}', 'x'\n\
+               call lineout '{started}'\n\
+             ::method ping\n\
+               call lineout '{called}', 'x'\n\
+               call lineout '{called}'\n\
+             ::method pong\n\
+               return 'other'\n\
+             ::class t\n\
+             ::method other\n\
+               return AWAITSENDTWICE('{started}', .k~new, 'PING', 'PONG')\n"
+        ),
+        Shape {
+            bound: Some(1),
+            fixed: true,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    let _ = std::fs::remove_file(&started);
+    let _ = std::fs::remove_file(&called);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 1 other\n");
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread
@@ -425,7 +801,10 @@ fn a_call_on_a_pool_thread_with_no_thread_free_runs_on_its_lend() {
     .expect("the run did not panic");
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "ok 4\n");
-    assert_eq!(ran.beyond, 0);
+    // A fixed pool refuses to spawn past its bound: `reserve_for` returns `None` before
+    // spawning, so `beyond` stays zero whatever the run does. `spawned == 2` therefore shows
+    // only that both pool threads were busy, the test's precondition, not that the lend held.
+    assert_eq!(ran.spawned, 2);
 }
 
 /// With every pool thread busy, a command whose child waits for another
@@ -682,11 +1061,12 @@ fn a_redirected_command_does_not_stop_another_activity() {
     assert_eq!(ran.stdout(), "w 1\nw 2\nw 3\nmain 0\n");
 }
 
-/// A lone activity's native call keeps the baton for its whole length,
-/// so an activity its callback starts runs only once the call
-/// has returned: the call waits for that activity's file in vain.
+/// A native call made while its activity is alone, whose callback starts an activity, and
+/// which then blocks until that activity acts: the started activity runs meanwhile, once the
+/// call has blocked for a slice, and writes the file the call waits for.
+// spec: native.threads.blocking
 #[test]
-fn a_lone_call_keeps_the_baton_after_its_callback_starts_an_activity() {
+fn a_lone_call_runs_an_activity_its_callback_starts() {
     let path = std::env::temp_dir().join(format!("rexx-pool-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let path = path.to_string_lossy().into_owned();
@@ -700,7 +1080,7 @@ fn a_lone_call_keeps_the_baton_after_its_callback_starts_an_activity() {
     );
     let _ = std::fs::remove_file(&path);
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
-    assert_eq!(ran.stdout(), "0\nw\n");
+    assert_eq!(ran.stdout(), "w\n1\n");
     assert_eq!(ran.exits, 0);
 }
 

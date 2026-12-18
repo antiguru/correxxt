@@ -227,6 +227,116 @@ struct Live {
     slice_began: Option<Instant>,
     /// The deadline it idles until, while it is idle.
     idle_until: Option<Instant>,
+    /// The vacancies the timer thread serves once their instant is due
+    /// ([`TimerHandle::watch`]).
+    watches: Vec<(Instant, Watch)>,
+}
+
+/// A native call's vacancy for the timer thread to have served once a slice
+/// has passed: the baton it was vacated on, as the vacancy numbered `number`
+/// ([`crate::baton::Baton::vacate_awaiting`]), and the
+/// interpreter's entry, to watch it again from.
+#[derive(Clone)]
+pub(crate) struct Watch {
+    handle: TimerHandle,
+    baton: Arc<crate::island::InterpBaton>,
+    number: u64,
+}
+
+impl Watch {
+    /// Serves the vacancy where it is free, and has it watched again a
+    /// slice from now where no pool thread could be started for it, or once
+    /// it is free again where it is busy ([`crate::island::serve_late`]).
+    fn run(self) {
+        let rewatch = self.clone();
+        let rewatch = move || rewatch.handle.arm(rewatch);
+        if crate::island::serve_late(&self.baton, self.number, rewatch) {
+            self.handle.arm(self);
+        }
+    }
+}
+
+/// An interpreter's entry in the timer, for another thread of its to name.
+#[derive(Clone, Copy)]
+pub(crate) struct TimerHandle {
+    id: u64,
+}
+
+impl TimerHandle {
+    /// Has the timer thread serve the vacancy numbered `number` of `baton`,
+    /// once a slice from now is due, unless the interpreter is gone by then.
+    pub(crate) fn watch(self, baton: Arc<crate::island::InterpBaton>, number: u64) {
+        #[cfg(all(test, not(loom)))]
+        WATCHED.with(|watched| watched.set(watched.get() + 1));
+        self.arm(Watch {
+            handle: self,
+            baton,
+            number,
+        });
+    }
+
+    /// Files `watch` to fall due a slice from now ([`file_watch`]).
+    fn arm(self, watch: Watch) {
+        let at = now() + SLICE_LENGTH;
+        let mut live = live();
+        let Some(entry) = live.entry(self.id) else {
+            return;
+        };
+        file_watch(&mut entry.watches, at, watch);
+        // An armed entry is ticked within a slice anyway.
+        let armed = entry.slice_began.is_some();
+        drop(live);
+        if !armed {
+            registry().wake.notify();
+        }
+    }
+}
+
+#[cfg(all(test, not(loom)))]
+std::thread_local! {
+    /// How many vacancies this thread has had the timer watch.
+    static WATCHED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// [`WATCHED`]'s count.
+#[cfg(all(test, not(loom)))]
+pub(crate) fn vacancies_watched() -> u64 {
+    WATCHED.with(std::cell::Cell::get)
+}
+
+#[cfg(all(test, not(loom)))]
+std::thread_local! {
+    /// How many late claims found a vacancy of the interpreters this thread
+    /// ran busy ([`note_busy_claims`]).
+    static BUSY: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Adds an interpreter's count of late claims that found a vacancy busy to
+/// [`BUSY`], as it ends.
+#[cfg(all(test, not(loom)))]
+pub(crate) fn note_busy_claims(busy: u64) {
+    BUSY.with(|counted| counted.set(counted.get() + busy));
+}
+
+/// [`BUSY`]'s count.
+#[cfg(all(test, not(loom)))]
+pub(crate) fn busy_claims() -> u64 {
+    BUSY.with(std::cell::Cell::get)
+}
+
+/// Adds `watch`, due `at`, to `watches`, in place of one of the same vacancy.
+/// The watches of the same baton's vacancies made before it that are taken
+/// back are dropped: a call that vacates over and over, as a loop of requests
+/// does, keeps one.
+fn file_watch(watches: &mut Vec<(Instant, Watch)>, at: Instant, watch: Watch) {
+    watch.baton.with_vacancies(|made| {
+        watches.retain(|(_, kept)| {
+            !Arc::ptr_eq(&kept.baton, &watch.baton)
+                || kept.number > watch.number
+                || (kept.number < watch.number && made(kept.number))
+        });
+    });
+    watches.push((at, watch));
 }
 
 struct State {
@@ -260,20 +370,32 @@ impl State {
         drop(timer);
     }
 
-    /// One round of the timer at `now`: sets `SLICE` in each armed
-    /// interpreter whose slice has run out, then wakes each idle one whose
-    /// deadline is due, and answers the next instant either falls due.
-    fn tick(&mut self, now: Instant) -> Option<Instant> {
+    /// One round of the timer at `now`: moves each watch that has fallen due
+    /// to `due`, for the timer thread to run outside the registry's lock,
+    /// sets `SLICE` in each armed interpreter whose slice has run out, then
+    /// wakes each idle one whose deadline is due, and answers the next
+    /// instant any of them falls due.
+    fn tick(&mut self, now: Instant, due: &mut Vec<Watch>) -> Option<Instant> {
         let mut next: Option<Instant> = None;
         for entry in &mut self.live {
+            let mut at = 0;
+            while at < entry.watches.len() {
+                if entry.watches[at].0 <= now {
+                    due.push(entry.watches.swap_remove(at).1);
+                } else {
+                    let when = entry.watches[at].0;
+                    next = Some(next.map_or(when, |next| next.min(when)));
+                    at += 1;
+                }
+            }
             if let Some(began) = entry.slice_began {
-                let mut due = began + SLICE_LENGTH;
-                if due <= now {
+                let mut slice_ends = began + SLICE_LENGTH;
+                if slice_ends <= now {
                     entry.inbox.requests().set(SLICE);
                     entry.slice_began = Some(now);
-                    due = now + SLICE_LENGTH;
+                    slice_ends = now + SLICE_LENGTH;
                 }
-                next = Some(next.map_or(due, |next| next.min(due)));
+                next = Some(next.map_or(slice_ends, |next| next.min(slice_ends)));
             }
             if let Some(at) = entry.idle_until {
                 if at <= now {
@@ -352,6 +474,7 @@ impl Registration {
             inbox: Arc::clone(&inbox),
             slice_began: None,
             idle_until: None,
+            watches: Vec::new(),
         });
         Registration {
             id,
@@ -362,6 +485,11 @@ impl Registration {
 
     pub(crate) fn requests(&self) -> &Requests {
         self.inbox.requests()
+    }
+
+    /// This entry, for another thread to name.
+    pub(crate) fn handle(&self) -> TimerHandle {
+        TimerHandle { id: self.id }
     }
 
     /// The inbox, borrowed: [`Registration::inbox`] without the count a clone costs.
@@ -493,7 +621,12 @@ fn run_timer() {
     #[cfg(not(all(loom, test)))]
     crate::signal::block();
     let registry = registry();
+    let mut due: Vec<Watch> = Vec::new();
     loop {
+        // Outside the registry's lock: serving a vacancy starts a pool thread.
+        for watch in due.drain(..) {
+            watch.run();
+        }
         let timeout = {
             let mut live = lock(&registry.state);
             if live.live.is_empty() {
@@ -502,8 +635,72 @@ fn run_timer() {
             }
             post_signal_halts(&registry.wake, &live);
             let now = now();
-            live.tick(now).map(|at| at.saturating_duration_since(now))
+            let next = live.tick(now, &mut due);
+            if !due.is_empty() {
+                continue;
+            }
+            next.map(|at| at.saturating_duration_since(now))
         };
         registry.wake.wait(timeout);
+    }
+}
+
+#[cfg(all(test, not(loom)))]
+mod tests {
+    use super::{Arc, TimerHandle, Watch, file_watch, now};
+
+    /// A watch drops the older watches of vacancies taken back before its
+    /// own was made, and one of its own vacancy, and keeps those of
+    /// vacancies still made and those numbered after it.
+    #[test]
+    fn a_watch_drops_the_watches_of_vacancies_taken_back_before_it() {
+        let baton = Arc::new(crate::island::InterpBaton::new());
+        let watch = |number| Watch {
+            handle: TimerHandle { id: 0 },
+            baton: Arc::clone(&baton),
+            number,
+        };
+        let at = now();
+        let mut watches = Vec::new();
+        let filed = |watches: &Vec<(_, Watch)>| {
+            let mut filed: Vec<_> = watches.iter().map(|(_, w)| w.number).collect();
+            filed.sort_unstable();
+            filed
+        };
+        // The baton's island is never reached: nothing claims the vacancies.
+        let island = |_: &crate::island::InterpBaton| crate::island::Island::dangling();
+        baton.acquire();
+        let outer = baton.vacate(island(&baton));
+        // A callback takes the outer vacancy back and vacates again, twice.
+        assert!(baton.take_vacancy(outer));
+        let first = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(outer));
+        file_watch(&mut watches, at, watch(first));
+        assert!(baton.reclaim_free(first));
+        let second = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(second));
+        assert_eq!(filed(&watches), [outer, second]);
+        // The outer call's watch filed again: the inner one stays.
+        file_watch(&mut watches, at, watch(outer));
+        assert_eq!(filed(&watches), [outer, second]);
+        assert!(baton.reclaim_free(second));
+        baton.give_back_or_free();
+        assert!(baton.reclaim_free(outer));
+        let later = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(later));
+        assert_eq!(filed(&watches), [later]);
+        assert!(baton.reclaim_free(later));
+        // A vacancy taken back and given back, not freed, is gone too.
+        let given = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(given));
+        assert_eq!(filed(&watches), [given]);
+        assert!(baton.take_vacancy(given));
+        baton.give_back();
+        assert!(!baton.has_vacancy(given));
+        let last = baton.vacate(island(&baton));
+        file_watch(&mut watches, at, watch(last));
+        assert_eq!(filed(&watches), [last]);
+        assert!(baton.reclaim_free(last));
+        baton.release();
     }
 }

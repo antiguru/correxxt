@@ -145,6 +145,23 @@ pub(crate) enum Op {
     /// **empty** value line an omitted position owes when `src` is
     /// [`Op::ARG_OMITTED`] -- which is not the absence of a line.
     TraceArgument { src: u16 },
+    /// The `>>>` line one argument of a message-term target owes, for the
+    /// value now in `src`, or the empty one an omitted position owes when
+    /// `src` is [`Op::ARG_OMITTED`].
+    TargetArgument { src: u16 },
+    /// Assigns the value in register `value` through the message-term target
+    /// at `node` of a `PARSE` or `USE ARG` (`r[parse.templates.targets]`,
+    /// `r[instr.use.message]`): sends its setter to the receiver in register
+    /// `parts`, scoped to the class in the register after it where the term
+    /// names one, with the value ahead of the term's arguments in the
+    /// registers after those, `count` registers from `parts` in all. An
+    /// omitted argument's register is not read.
+    AssignTarget {
+        node: ExprId,
+        value: u16,
+        parts: u16,
+        count: u16,
+    },
     /// The call at `node` over the `argc` arguments now on top of the
     /// driver's argument stack, into register `dst`, through the resolution
     /// site `site` keeps.
@@ -289,20 +306,24 @@ pub(crate) enum Op {
     /// The `PARSE`, `ARG` or `PULL` at `index`: takes its first parse
     /// string, from register `src` for `PARSE VALUE`, and walks the
     /// template's entries up to `to`, the first whose operand the stream
-    /// evaluates. Where entries are left it files the walk in the registers
-    /// from `base` on ([`crate::parse_template::WALK_REGISTERS`] of them) for
-    /// the [`Op::ParseRun`]s after it; a template with none has `base`
-    /// [`Op::ARG_OMITTED`]. A clause the walk does not take -- a line will be
-    /// traced, a fold, a source read as a line, a parse string that is not a
-    /// string it can read in place -- is run whole by `Interp::exec_parse`,
-    /// and the runs after this op are not driven.
+    /// evaluates, or to its first message-term target ([`Op::ParseRun`]).
+    /// Where entries are left it files the walk in the registers from `base`
+    /// on for the [`Op::ParseRun`]s after it:
+    /// [`crate::parse_template::WALK_REGISTERS`] of them, or
+    /// [`crate::parse_template::STOPPING_WALK_REGISTERS`] for a template
+    /// with a message-term target. A template with neither has `base`
+    /// [`Op::ARG_OMITTED`]. A parse string that is not a string is asked for
+    /// its string value here, and `PULL` or `LINEIN` reads its line here. A
+    /// clause the walk does not take -- `PARSE VAR` into words alone, none a
+    /// message term, or literal pieces the plan prepared where a line will be
+    /// traced -- is run whole by `Interp::exec_parse`, and the ops after this
+    /// one are not driven.
     ParseBegin {
         index: u32,
         src: u16,
         base: u16,
         to: u16,
         opening: ParseOpening,
-        strings: u8,
     },
     /// A literal template piece prepared by the plan, after the opening
     /// checked that the clause doesn't owe parse trace lines.
@@ -314,7 +335,12 @@ pub(crate) enum Op {
     /// Walks template entries `from..to` of the `PARSE` at `index` on from
     /// the walk filed from register `base`: entry `from` with its operand in
     /// register `operand`, and the entries after it, whose operands are read
-    /// off the template.
+    /// off the template. Where `operand` is [`Op::ARG_OMITTED`] the walk
+    /// stopped at a message-term target of entry `from`, which an
+    /// [`Op::AssignTarget`] then assigned, and goes on from the target after
+    /// it. A walk stops at each message-term target it reaches: it files the
+    /// target's piece and its own place, and the ops after it evaluate the
+    /// target's parts and assign it.
     ParseRun {
         index: u32,
         base: u16,
@@ -467,15 +493,14 @@ impl ConditionKeyword {
 }
 
 /// How an [`Op::ParseBegin`] takes its clause, as far as the compiler can
-/// tell: the template engine whole, or the walk over a source it reads in
-/// place, which the opening still hands back to the engine where a line will
-/// be traced or the value is not its own string value.
+/// tell: the template engine whole, or the walk over its source's string
+/// value, which traces the lines the engine would. The literal pieces the
+/// plan prepared go back to the engine where a line will be traced.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub(crate) enum ParseOpening {
-    /// A fold, a source read as a line or built by the interpreter, `PARSE
-    /// VAR` into words or of a stem or a compound, or an `ARG` with more
-    /// strings than [`Op::ParseBegin`]'s count holds.
+    /// `PARSE VAR` into words alone, none a message term, which the
+    /// template engine has a walk of its own for.
     Engine,
     /// `PARSE VALUE`, from the op's `src` or the null string.
     Value,
@@ -483,8 +508,13 @@ pub(crate) enum ParseOpening {
     Literal,
     /// `PARSE VAR` of a simple name.
     Var,
-    /// `PARSE ARG`, over the op's `strings` parse strings.
+    /// `PARSE VAR` of a stem or a compound, read with its tail resolved.
+    Compound,
+    /// `PARSE ARG`, over the call's arguments.
     Arg,
+    /// `PARSE LINEIN`, `PULL`, `SOURCE` or `VERSION`: a line read, or a
+    /// string the interpreter builds.
+    Line,
 }
 
 /// Which driver steps the member clauses of a construct that resolves the
@@ -501,12 +531,27 @@ pub(crate) enum BodyEngine<'a> {
 }
 
 /// A `USE ARG` clause checks its argument count before binding targets
-/// in order. Only an absent argument enters its default's region.
+/// in order. Only an absent argument runs its default's ops.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum UseArgOp {
     CheckCount,
-    Bind { slot: u16, skip: u32 },
-    BindDefault { slot: u16, src: u16 },
+    Bind {
+        slot: u16,
+        skip: u32,
+    },
+    BindDefault {
+        slot: u16,
+        src: u16,
+    },
+    /// A message-term target's argument, held in register `held` for the
+    /// [`Op::AssignTarget`] after its parts' ops. Skips `skip` ops: its
+    /// default's where the argument is there, or, for a target with no
+    /// default, its parts' and the assignment's where it is not.
+    Hold {
+        slot: u16,
+        held: u16,
+        skip: u32,
+    },
 }
 
 /// The frame slot a symbol resolves to, worked out when this chunk was

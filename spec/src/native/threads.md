@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 166, 176, 177, 178]
+deviations: [10, 19, 166, 176, 177, 178, 235]
 ---
 
 # Threads and halting
@@ -55,6 +55,37 @@ rc 0
 1
 posted
 ```
+
+r[native.threads.blocking]
+While a routine or method of a native library that is not built in runs, the
+program's other activities run, at the latest once it has run for a scheduling
+slice ([the rule of Deviation 235](r:native.threads.blocking.deviation.235)),
+also where the call is made inside a nested construct, such as `INTERPRET` or a
+program that a `CALL` runs. They run as well while the interpreter waits for an
+answer from the API service: to an operation on an external data queue, a
+registration, a macrospace routine, or the search for and the call of a macro.
+This holds too for a call made while no other activity is alive, once a
+callback of it starts one, and for a call whose callbacks ran for longer than
+the slice before it blocked. A trace line's delivery that holds a guard is the
+exception: its calls and its waits for the service need not give the other
+activities a turn ([the rule of Deviation
+14](r:conc.locks.trace.deviation.14)). It holds as well for a call made by a
+callback of a call that has blocked and has the others run on another thread,
+with a known limit: the activity that ran last before that callback began
+stays stopped until the callback returns (#1701). The tests of this rule need a
+call that blocks until another activity acts, or an API service that does not
+answer, so they run outside this page.
+
+r[native.threads.blocking.deviation.235]
+A call or a wait for the service that has blocked for longer than a scheduling
+slice has the other activities run on another thread meanwhile; one that
+returns within the slice runs none. Once the blocked call has returned, its
+activity goes on only when the activity running on that thread has left every
+nested construct it entered, such as INTERPRET, a method that `run` runs or an
+`UNINIT` method that a collection runs ([Deviation
+235](../deviations.md#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run)).
+ooRexx lets it go on at once. The tests of this rule need a call that blocks,
+so they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
@@ -371,18 +402,23 @@ main HALT / worker not halted
 r[native.threads.halt.deviation.10]
 When native code asks the interpreter to halt every activity, an activity
 that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
-`EventSemaphore` or for a `MutexSemaphore` stops waiting and takes the HALT at
-once, as for [a HALT that a signal asks for](r:conc.halt.deviation.10)
-([Deviation 10](../deviations.md#10-signals-halt-and-wake)). So does the first
-such wait that the activity begins after the halt was asked for and before it
-takes the HALT, in the call it was running then. ooRexx ends none of these
+`EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
+`SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
+that a signal asks for](r:conc.halt.deviation.10) ([Deviation
+10](../deviations.md#10-signals-halt-and-wake)). So does the first such wait
+that the activity begins after the halt was asked for and before it takes the
+HALT, in the call it was running then. A `SysWaitEventSem` or
+`SysRequestMutexSem` that the halt ends answers `0` with no limit and `121`
+with one ([the event rule](r:util.syseventsem.wait), [the mutex
+rule](r:util.sysmutexsem.request)). ooRexx ends none of these
 waits for such a halt: the sleep runs its full time, the wait for a post or a
 release goes on until it comes or the time is up, and the guard waits until its
 condition holds, and only then does the activity take the HALT. In the examples
 the worker sleeps for three seconds, or waits up to three seconds for a post
 that never comes, waits for a guard condition that never holds, or waits up to
 three seconds for a mutex that the main activity holds, and the last word is 1
-when the halt ended the wait before two seconds had passed.
+when the halt ended the wait before two seconds had passed. The last two wait
+in `SysWaitEventSem` and `SysRequestMutexSem`, and show their answer too.
 
 ```rexx
 w = .n3zqw~new
@@ -535,6 +571,84 @@ h: how = 'halted'
 
 ```output
 main HALT / worker halted 1
+```
+
+```rexx
+w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  never = SysCreateEventSem()
+  ready~post
+  r = SysWaitEventSem(never, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+```
+
+```output
+main HALT / worker halted 121 1
+```
+
+```rexx
+w = .n3zqw~new
+call SysRequestMutexSem w~lock
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = SysCreateMutexSem()
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  r = SysRequestMutexSem(lock, 3000)
+  how = 'not halted' r
+  done~post
+  return
+h: how = 'halted' r
+  done~post
+```
+
+```output
+main HALT / worker halted 121 1
 ```
 
 ## Tracing

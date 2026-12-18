@@ -1,0 +1,40 @@
+# spec: oosockets.unixsocket.server.new oosockets.unixsocket.new oosockets.unixsocket.server.names
+# A relative path names a file in the current directory DIRECTORY answers,
+# not the process's, and path and string keep it as given.
+
+# a relative path is made, connected to and removed in the current directory
+program
+base = value("TMPDIR",, "ENVIRONMENT")
+if base == "" then base = "/tmp"
+dir = base"/correxxt-paths-"random(1, 99999)
+call SysMkDir dir
+old = directory()
+call directory dir
+name = "rel-"random(1, 99999)".sock"
+srv = oo:UnixServerSocket~new(name)
+say sysFileExists(dir"/"name) (srv~path == name) (srv~string == "a UnixServerSocket on" name)
+call directory old
+call directory dir"/.."
+c = .nil
+signal on syntax
+c = oo:UnixSocket~new(name)
+syntax:
+say "elsewhere" (c == .nil)
+call directory dir
+c = oo:UnixSocket~new(name)
+s = srv~accept
+c~lineOut("hi")
+say s~lineIn (c~path == name) (c~string == name)
+c~close; s~close
+call directory base
+srv~close
+say sysFileExists(dir"/"name)
+call directory old
+call SysRmDir dir
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1 1
+out> elsewhere 1
+out> hi 1 1
+out> 0

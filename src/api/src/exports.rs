@@ -324,24 +324,21 @@ exports! {
     RexxCreateQueue in "rexx.h" pointer PFNREXXCREATEQUEUE
         = extern "C" fn(*mut c_char, usize, CSTRING, *mut usize) -> RexxReturnCode;
     /// Opens the queue of the name, creating it where it does not exist, and sets the flag to 1
-    /// where it existed already and 0 where it was created. `SESSION`, compared without regard to
-    /// case, names the session queue. `NULL` does not: it names a queue of its own, apart from the
-    /// session queue. That queue outlives the process and keeps the API service running until
-    /// something deletes it. Answers `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and
-    /// `RXQUEUE_NOTINIT` where the service is unreachable.
+    /// where it existed already and 0 where it was created. `NULL` or `SESSION`, compared without
+    /// regard to case, names the session queue, which always exists, so the flag is 1. Answers
+    /// `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the
+    /// service is unreachable.
     RexxOpenQueue in "rexx.h" pointer PFNREXXOPENQUEUE
         = extern "C" fn(CSTRING, *mut usize) -> RexxReturnCode;
     /// Answers `RXQUEUE_OK` where a queue of the name, compared without regard to case, exists,
     /// `RXQUEUE_NOTREG` where none does, `RXQUEUE_BADQNAME` for an invalid name, and
-    /// `RXQUEUE_NOTINIT` where the service is unreachable. `SESSION` names the session queue, for
-    /// which it answers `RXQUEUE_OK`. `NULL` names the queue `RexxOpenQueue` makes for `NULL`, not
-    /// the session queue.
+    /// `RXQUEUE_NOTINIT` where the service is unreachable. `NULL` or `SESSION` names the session
+    /// queue, for which it answers `RXQUEUE_OK`.
     RexxQueueExists in "rexx.h" pointer PFNREXXQUEUEEXISTS = extern "C" fn(CSTRING) -> RexxReturnCode;
     /// Deletes the queue of the name with the lines it holds. Answers `RXQUEUE_OK`,
     /// `RXQUEUE_NOTREG` where there is no such queue, `RXQUEUE_ACCESS` where a pull waits on it,
-    /// `RXQUEUE_BADQNAME` for an invalid name or `SESSION`, and `RXQUEUE_NOTINIT` where the service
-    /// is unreachable. `NULL` names the queue `RexxOpenQueue` makes for `NULL`, not the session
-    /// queue.
+    /// `RXQUEUE_BADQNAME` for an invalid name or for `NULL` or `SESSION`, which name the session
+    /// queue, and `RXQUEUE_NOTINIT` where the service is unreachable.
     RexxDeleteQueue in "rexx.h" pointer PFNREXXDELETEQUEUE = extern "C" fn(CSTRING) -> RexxReturnCode;
     /// Writes through the count pointer the number of lines the queue of the name holds, where
     /// `NULL` or `SESSION` names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` with a

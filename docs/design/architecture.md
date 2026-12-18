@@ -68,19 +68,24 @@ shape the parser never builds and the image decoder refuses.
 * **INTERPRET** compiles its fragment to a chunk of its own, resolved against the enclosing frame.
 * **PARSE templates compile to a walk.** Every `PARSE`, `ARG` and `PULL` opens with
   `ParseBegin`, which carries what the compiler knows about how to take it: the template
-  engine whole (a fold, a source read as a line or built by the interpreter, `PARSE VAR` into
-  words or of a stem or compound), or the walk over a value, a simple variable or the
-  arguments, with their count. The walk goes up to the first operand the stream computes;
-  in a clause that cannot trace, each such operand's ops are followed by a `ParseRun` that
-  walks on to the next. Literals and simple variables are read where the walk reaches them.
-  Between two ops the parse string and cursor live in the clause's registers. At run time
-  `ParseBegin` still hands the clause to the engine when a line will be traced or a parse
-  string is not its own string value, before anything is sent. Wherever the engine has the
-  clause, it takes each pattern operand that it does not read in place from that operand's
-  value region: the operand's ops, compiled with the body and placed after its last op, which
-  the step function runs. So does each part of a message-term target, in the walk as in the
-  engine, and in `USE ARG`. A call or send in a value region runs its callee nested on the
-  step function's Rust stack, with the activity pinned for as long as it runs.
+  engine whole (`PARSE VAR` into words alone, none a message term), or the walk over a
+  value, a simple variable, a stem or compound, the arguments, or a line read or built by
+  the interpreter. The walk
+  goes up to the first operand the stream computes; each such operand's ops are followed by
+  a `ParseRun` that walks on to the next. Literals and simple variables are read where the
+  walk reaches them. Between two ops the parse string and cursor live in the clause's
+  registers. The walk traces the lines the engine would, and the operands' ops carry the
+  echoes a clause that may trace owes; only literal pieces the plan prepared go back to the
+  engine where a line will be traced, and their operands are all read in place. A parse
+  string that is not its own string value is asked for it where the walk takes it up, at
+  `ParseBegin` or at a comma of `PARSE ARG`, which can run `makeString`; one rendered from a
+  number is kept in a buffer, as is a line and a string the clause's fold changed. A walk
+  filed for a `ParseRun` makes a line a string of its own, and files the others as the
+  value they came from, which each op renders or folds again. The walk also stops at each
+  message-term target and files the piece it holds; the target's parts are ops of the clause,
+  `AssignTarget` sends its setter, and a `ParseRun` goes on from the target after it, so a
+  call in a target runs in the driver loop like any other. `USE ARG` holds the argument (or
+  computes its default) and assigns a message-term target with the same ops.
 
 ## Values and the object model
 
@@ -156,11 +161,29 @@ table, not guessed.
   native library has loaded or an outside host runs the program; after that it goes on, as
   **Waits nothing can end** says.
 * **External calls give up the baton.** Outside the simulation mode, a call into an external
-  library, or a classic handler, that runs on its activity's thread runs with the baton vacated. The
-  first thread that calls back from elsewhere meanwhile starts a pool thread, which runs the
-  scheduler until the call returns. A call nobody calls back from starts none, so a program with one
-  activity pays nothing. System exit handlers and the libraries built into the interpreter run on
-  the baton.
+  library, or a classic handler, that runs on its activity's thread runs with the baton vacated. So
+  does every wait for an answer of the API service where another activity is alive
+  (`Interp::api_request`), except the move of the session queue's lines to the service as a command
+  starts, which stays on the baton so that no other activity sees the queue half moved. Where
+  another activity is alive as the call starts, or once a callback of it starts one
+  (`Interp::watch_vacancies_awaiting_others`), and the call is not made in a trace delivery that
+  holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
+  thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
+  until the call returns. A vacancy the timer finds busy, as where a callback has taken it back,
+  keeps its watch for the thread that frees it to file again, so it is watched again a slice after
+  it is free; one for which the pool gives no thread is watched again a slice later; and a timer
+  entry keeps one watch per vacancy still on the stack. A call that
+  returns within the slice costs no thread. A call made by a callback that a thread lent the baton
+  for, as a server lends it for a callback of the call it serves, is served by that thread, which
+  waits for the callback anyway (`Baton::lend_serving`, `Interp::start_vacancy_server`), so that
+  callback recursion whose calls block does not start a thread a level. A returned call whose server runs an activity inside a nested construct waits for
+  it to leave the construct (Deviation 235). Before the slice, or without another activity, the
+  first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
+  from starts none, so a program with one activity pays nothing. A thread that calls back and finds
+  the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton
+  (`Interp::serve_own_recall`), and frees the vacancy once the callback returns, so a blocked call
+  that waits for that callback does not wait for itself. System exit handlers and the
+  libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached
@@ -206,7 +229,9 @@ table, not guessed.
 seam serves every clock read; virtual time starts at a seeded epoch, advances per clause and jumps
 to the next deadline when every activity waits. Each kind of decision (schedule, order, clock,
 collection, children, the hash seed) draws from its own stream, so a knob does not re-roll the
-schedule. By default native calls, commands and stdin reads run on the baton. The opt-in
+schedule. By default native calls, commands and stdin reads run on the baton. A command whose
+call is owed a halt when it starts ends at once with RC `-4`, as a parked command's wait does,
+and its child's process group is killed. The opt-in
 `pool=K` runs native calls that leave their driver on real pool workers. The interpreter
 serves each worker's own recalls and waits for its answer at launch. A separate seed stream
 then delays delivery to the calling activity by 1 to K clause boundaries. When all activities

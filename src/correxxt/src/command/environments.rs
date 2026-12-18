@@ -677,6 +677,7 @@ impl Interp {
             status,
             supplied: Some(Supplied { object, text }),
             condition,
+            raised_before_return: false,
         })
     }
 
@@ -815,7 +816,15 @@ impl Interp {
                 merged,
             } => {
                 drop(worker);
-                self.collect_on_baton(running, input, merged, [!redirects[0], !redirects[1]])?
+                match self.sim_halt_ends_command(running) {
+                    Ok(halted) => halted,
+                    Err(running) => self.collect_on_baton(
+                        running,
+                        input,
+                        merged,
+                        [!redirects[0], !redirects[1]],
+                    )?,
+                }
             }
         };
         self.adopt_input_offset();

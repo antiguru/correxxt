@@ -22,10 +22,12 @@ fn boolean(interp: &mut Interp, failed: bool) -> ObjRef {
 }
 
 impl Interp {
-    /// Whether a function `upper` names is loaded in this interpreter: an internal package's or
-    /// a loaded library's.
+    /// Whether a function `upper` names is loaded in this interpreter: a `REXXUTIL` routine or
+    /// a loaded library's. r[bif.rxfuncquery.answer]: the `REXX` package's routines share their
+    /// names with builtins, and a builtin's name is not one a library made available.
     fn function_loaded(&self, upper: &[u8]) -> bool {
-        internal_routines::lookup(upper).is_some_and(|row| row.body.is_some())
+        internal_routines::lookup(upper)
+            .is_some_and(|row| row.body.is_some() && row.package == Package::RexxUtil)
             || self.package_routine(upper).is_some()
     }
 }
@@ -48,8 +50,11 @@ pub(crate) fn rxfuncadd(
     if interp.function_loaded(&upper) || interp.classic_functions.contains_key(&upper) {
         return Ok(boolean(interp, false));
     }
+    // r[bif.rxfuncadd.rexx-package]: no routine of the `REXX` package is a
+    // function this call can make available.
     if let Some(package) = Package::named(&module) {
-        let found = internal_routines::package_routine(package, &upper).is_some();
+        let found = package == Package::RexxUtil
+            && internal_routines::package_routine(package, &upper).is_some();
         return Ok(boolean(interp, !found));
     }
     match interp.resolve_library(&module) {
@@ -63,10 +68,12 @@ pub(crate) fn rxfuncadd(
         LibraryLoad::Version => return Err(Raised::library_version(&module).into()),
         LibraryLoad::Missing => {}
     }
-    let made = register_function(&upper, &module, &procedure);
-    let resolved = interp.resolve_classic_function(&upper);
+    // The service is asked through `Interp::api_request`; the arguments wait
+    // rooted in the value buffer.
+    let made = interp.api_request(&[], || register_function(&upper, &module, &procedure));
+    let resolved = interp.resolve_classic_function(&upper).is_some();
     if !resolved && made {
-        drop_function(&upper);
+        interp.api_request(&[], || drop_function(&upper));
     }
     interp.routines_changed();
     Ok(boolean(interp, !resolved))
@@ -110,21 +117,18 @@ pub(crate) fn rxfuncquery(
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
     let upper = required_string(interp, args, 1).to_ascii_uppercase();
-    // r[bif.rxfuncquery.answer]: the REXX package's routines share their names
-    // with builtins, and a builtin's name is not one a library made available.
-    let util_routine = internal_routines::lookup(&upper)
-        .is_some_and(|row| row.body.is_some() && row.package == Package::RexxUtil);
-    if util_routine
-        || interp.package_routine(&upper).is_some()
+    if interp.function_loaded(&upper)
         || interp.classic_functions.contains_key(&upper)
         || capi::registered_entry(Registry::Function, &upper).is_some()
     {
         return Ok(boolean(interp, false));
     }
-    let status = registry_status(Request::QueryRegistration {
-        registry: Registry::Function,
-        name: upper,
-        library: Vec::new(),
+    let status = interp.api_request(&[], || {
+        registry_status(Request::QueryRegistration {
+            registry: Registry::Function,
+            name: upper,
+            library: Vec::new(),
+        })
     });
     Ok(boolean(interp, status != OK))
 }
@@ -139,13 +143,15 @@ pub(crate) fn rxfuncdrop(
     interp.classic_functions.remove(&upper);
     interp.routines_changed();
     if capi::registered_entry(Registry::Function, &upper).is_some() {
-        let status = capi::deregister(Registry::Function, &upper, None);
+        let status = interp.api_request(&[], || capi::deregister(Registry::Function, &upper, None));
         return Ok(boolean(interp, status != OK));
     }
-    let status = registry_status(Request::Deregister {
-        registry: Registry::Function,
-        name: upper,
-        library: Vec::new(),
+    let status = interp.api_request(&[], || {
+        registry_status(Request::Deregister {
+            registry: Registry::Function,
+            name: upper,
+            library: Vec::new(),
+        })
     });
     Ok(boolean(interp, status != OK))
 }

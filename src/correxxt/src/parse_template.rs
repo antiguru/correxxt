@@ -10,19 +10,52 @@ mod trigger;
 mod walk;
 
 pub(crate) use literal::literal_writes;
-pub(crate) use walk::WALK_REGISTERS;
+pub(crate) use walk::{HELD, STOPPING_WALK_REGISTERS, WALK_REGISTERS};
 
 use crate::error::{Failure, Raised};
-use crate::ir::ClauseRegions;
+use crate::trace::TraceMode;
 use crate::version::{PLATFORM, VERSION};
 use crate::{Code, Interp, Loud};
 use correxxt_core::{Bytes, Decoded, InlineText, ObjRef};
-use correxxt_parse::{Parse, ParseSource, ParseTrigger, TriggerKind};
+use correxxt_parse::{ExprView, Parse, ParseSource, ParseTrigger, TriggerKind};
 
 /// The two bytes `PARSE` treats as whitespace when carving a section into
 /// words: blank and tab, and nothing else.
 fn is_blank(byte: u8) -> bool {
     byte == b' ' || byte == b'\t'
+}
+
+/// `bytes` under `PARSE UPPER`'s or `PARSE LOWER`'s fold, in place: the
+/// ASCII letters alone change case, every other byte stays. The fold runs a
+/// word of eight bytes at a time, since a parse string folded at
+/// `ParseBegin` is folded again at each `ParseRun` after it.
+fn fold(parse: &Parse, bytes: &mut [u8]) {
+    const ONES: u64 = u64::from_ne_bytes([1; 8]);
+    const HIGH: u64 = u64::from_ne_bytes([0x80; 8]);
+    let (first, last) = match (parse.upper, parse.lower) {
+        (true, _) => (b'a', b'z'),
+        (false, true) => (b'A', b'Z'),
+        (false, false) => return,
+    };
+    // A byte's low seven bits plus `0x80 - first` reach its high bit where
+    // they are at least `first`, plus `0x7f - last` where they are past
+    // `last`, and neither sum carries into the next byte. A letter has
+    // the first and not the second, and its own high bit clear; its case
+    // is the bit `0x20`, two below the high bit.
+    let at_least_first = ONES * u64::from(0x80 - first);
+    let past_last = ONES * u64::from(0x7f - last);
+    let (words, rest) = bytes.as_chunks_mut::<8>();
+    for chunk in words {
+        let word = u64::from_ne_bytes(*chunk);
+        let low = word & !HIGH;
+        let letters = (low + at_least_first) & !(low + past_last) & !word & HIGH;
+        *chunk = (word ^ (letters >> 2)).to_ne_bytes();
+    }
+    if parse.upper {
+        rest.make_ascii_uppercase();
+    } else {
+        rest.make_ascii_lowercase();
+    }
 }
 
 /// Whether `PARSE UPPER`'s or `PARSE LOWER`'s fold leaves `bytes` as they
@@ -575,13 +608,12 @@ impl Interp {
     /// `evaluated` is the source already in hand: `PARSE VALUE`'s expression
     /// as the stream evaluated it, or a simple `PARSE VAR` name as the
     /// compiled walk read it before handing the clause over, so that neither
-    /// is evaluated or read, nor a `NOVALUE` hook sent, a second time. A
-    /// pattern operand and a message-term target's parts run from the
-    /// clause's value `regions`.
+    /// is evaluated or read, nor a `NOVALUE` hook sent, a second time. The
+    /// compiled walk takes every clause with a pattern operand it does not
+    /// read in place or a message-term target, so this one has neither.
     pub(crate) fn exec_parse(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         parse: &Parse,
         evaluated: Option<ObjRef>,
     ) -> Result<(), Failure> {
@@ -594,10 +626,10 @@ impl Interp {
         {
             let traced = self.traced_mode();
             if !(traced.results || traced.intermediates) {
-                return self.parse_var_words(code, regions, parse, id, trigger);
+                return self.parse_var_words(code, parse, id, trigger);
             }
         }
-        self.exec_parse_general(code, regions, parse, evaluated)
+        self.exec_parse_general(code, parse, evaluated)
     }
 
     /// [`Interp::exec_parse`] for every shape [`Interp::parse_var_words`]
@@ -606,7 +638,6 @@ impl Interp {
     fn exec_parse_general(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         parse: &Parse,
         evaluated: Option<ObjRef>,
     ) -> Result<(), Failure> {
@@ -626,11 +657,17 @@ impl Interp {
                 self.give_source(spent);
                 continue;
             };
-            self.apply_trigger(code, regions, trigger, &source, &mut cursor, indent)?;
+            self.apply_trigger(code, trigger, &source, &mut cursor, indent)?;
             // A refused line of the pattern stops the clause before the
             // targets to its left are assigned.
             self.raise_refused_trace()?;
-            self.assign_targets(code, regions, trigger, &source, &mut cursor, indent)?;
+            let traced = self.traced_mode();
+            if self
+                .assign_targets(code, trigger, &source, &mut cursor, indent, 0, traced)?
+                .is_some()
+            {
+                return Err(Loud::parse_part_not_walked().into());
+            }
         }
         // Only on the way out through the bottom: a template that leaves
         // through `?` above drops its buffers instead, which is the same
@@ -656,14 +693,13 @@ impl Interp {
     fn parse_var_words(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         parse: &Parse,
         id: correxxt_parse::SymbolId,
         trigger: &ParseTrigger,
     ) -> Result<(), Failure> {
         let name = code.symbols.name(id).as_bytes();
         if !matches!(crate::run::shape_of(name), crate::run::NameShape::Simple) {
-            return self.exec_parse_general(code, regions, parse, None);
+            return self.exec_parse_general(code, parse, None);
         }
         let indent = self.activity.clause_state.current_value_indent;
         let (value, novalue) = self.read(code, id);
@@ -702,7 +738,9 @@ impl Interp {
                 .and_then(|id| code.slot_for(id).map(|slot| (id, slot)));
             match bound {
                 Some((id, slot)) => self.assign_bound_variable(code, id, slot, value, None, indent),
-                None => self.assign_target(code, regions, *target, value, indent)?,
+                None => {
+                    self.assign_expr_target(code, code.body.expr(*target), value, indent, None)?
+                }
             }
         }
         self.give_source(source);
@@ -745,14 +783,8 @@ impl Interp {
         };
         // A borrowed string is one the fold leaves unchanged;
         // `Interp::source_text` is where that is decided.
-        if (parse.upper || parse.lower)
-            && let SourceText::Owned(buffer) = &mut source
-        {
-            if parse.upper {
-                buffer.make_ascii_uppercase();
-            } else {
-                buffer.make_ascii_lowercase();
-            }
+        if let SourceText::Owned(buffer) = &mut source {
+            fold(parse, buffer);
         }
         let mut cursor = Cursor::new(source.len());
         cursor.origin = origin;
@@ -791,8 +823,7 @@ impl Interp {
                 ("VALUE", Subject::Bytes(Vec::new()))
             }
             // Held by the register the compiled stream evaluated it into, for
-            // the whole clause: every value region the template runs is
-            // allocated above it. The stream evaluates every `PARSE VALUE`'s
+            // the whole clause. The stream evaluates every `PARSE VALUE`'s
             // expression before the clause reaches this engine.
             ParseSource::Value(Some(_)) => match evaluated {
                 Some(value) => ("VALUE", Subject::Value(value)),
@@ -813,40 +844,17 @@ impl Interp {
                 };
                 ("VAR", Subject::Value(value))
             }
-            // The second word is the *calling context* rather than the call
-            // depth, and it is the running activation's rather than this
-            // clause's: `crate::activation::CallType` carries the measured
-            // table and is set where each activation is built.
-            ParseSource::Source => {
-                let mut source = self.take_parse_buffer();
-                source.extend_from_slice(PLATFORM);
-                source.push(b' ');
-                source.extend_from_slice(self.activation().call_type.token());
-                source.push(b' ');
-                // The third word is the executable's own name, which is the
-                // program's path for a program and the method's name for a
-                // method compiled from source text: `parse source` inside a
-                // `setMethod` body answers `LINUX METHOD MM`.
-                let program = self.activation().program_id;
-                source.extend_from_slice(self.program_display_name(program));
-                ("SOURCE", Subject::Bytes(source))
-            }
-            ParseSource::Version => {
-                let mut version = self.take_parse_buffer();
-                version.extend_from_slice(VERSION);
-                ("VERSION", Subject::Bytes(version))
-            }
             // No `>K>` line of any kind, and the one source with more than one
             // string (the `ARG` source, which is the only one that does not
             // trace a keyword result).
             ParseSource::Arg => return Ok(ParseStrings::Arg(0)),
-            // The two sources that read a line rather than evaluating a value.
-            // The split between them is entirely in which reader is called --
-            // `PULL` takes the queue's head when there is one, `LINEIN` never
-            // consults the queue at all -- and `input.rs` owns that rule and
-            // the measurements behind it.
-            ParseSource::Pull => ("PULL", Subject::Bytes(self.pull_line()?)),
-            ParseSource::LineIn => ("LINEIN", Subject::Bytes(self.linein_line()?)),
+            ParseSource::LineIn
+            | ParseSource::Pull
+            | ParseSource::Source
+            | ParseSource::Version => {
+                let (keyword, line) = self.source_line(&parse.source)?;
+                (keyword, Subject::Bytes(line))
+            }
         };
         let value = match value {
             Subject::Bytes(bytes) => {
@@ -872,6 +880,46 @@ impl Interp {
             }
         };
         Ok(ParseStrings::One(Some(value)))
+    }
+
+    /// The parse string of a source read as a line or built by the
+    /// interpreter, in a pool buffer, and the keyword its `>K>` line names;
+    /// for any other source, the null string. The compiled walk and the
+    /// template engine both take it from here.
+    fn source_line(&mut self, source: &ParseSource) -> Result<(&'static str, Vec<u8>), Failure> {
+        Ok(match source {
+            // The second word is the *calling context* rather than the call
+            // depth, and it is the running activation's rather than this
+            // clause's: `crate::activation::CallType` carries the measured
+            // table and is set where each activation is built.
+            ParseSource::Source => {
+                let mut source = self.take_parse_buffer();
+                source.extend_from_slice(PLATFORM);
+                source.push(b' ');
+                source.extend_from_slice(self.activation().call_type.token());
+                source.push(b' ');
+                // The third word is the executable's own name, which is the
+                // program's path for a program and the method's name for a
+                // method compiled from source text: `parse source` inside a
+                // `setMethod` body answers `LINUX METHOD MM`.
+                let program = self.activation().program_id;
+                source.extend_from_slice(self.program_display_name(program));
+                ("SOURCE", source)
+            }
+            ParseSource::Version => {
+                let mut version = self.take_parse_buffer();
+                version.extend_from_slice(VERSION);
+                ("VERSION", version)
+            }
+            // The two sources that read a line rather than evaluating a value.
+            // The split between them is entirely in which reader is called --
+            // `PULL` takes the queue's head when there is one, `LINEIN` never
+            // consults the queue at all -- and `input.rs` owns that rule and
+            // the measurements behind it.
+            ParseSource::Pull => ("PULL", self.pull_line()?),
+            ParseSource::LineIn => ("LINEIN", self.linein_line()?),
+            ParseSource::Value(_) | ParseSource::Var(_) | ParseSource::Arg => ("", Vec::new()),
+        })
     }
 
     /// Raises a refused VALUE line before converting the subject or assigning
@@ -952,25 +1000,35 @@ impl Interp {
         }
     }
 
-    /// Carves the current section into this trigger's targets: a blank
-    /// delimited word each, and the whole remainder for the last one.
+    /// Carves the current section into this trigger's targets, from target
+    /// `first` on: a blank delimited word each, and the whole remainder for
+    /// the last one. Stops at a message-term target, whose parts the stream
+    /// evaluates, and answers its index and its piece, which the stream
+    /// assigns before the walk goes on from the target after it.
+    ///
+    /// `traced` is the setting taken for the whole trigger, after its
+    /// pattern. A message-term target's parts and its setter run Rexx code,
+    /// which can change the setting (`trace('r')` in an argument); the
+    /// trigger's later targets keep the setting taken for it, and the change
+    /// shows from the next trigger on.
     #[inline(always)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the trigger and the walk in hand, and where and how its targets are carved"
+    )]
     fn assign_targets(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         trigger: &ParseTrigger,
         source: &SourceText,
         cursor: &mut Cursor,
         indent: usize,
-    ) -> Result<(), Failure> {
+        first: usize,
+        traced: TraceMode,
+    ) -> Result<Option<(usize, ObjRef)>, Failure> {
         let last = trigger.targets.len().saturating_sub(1);
-        // **Decided once for the whole trigger.** A message-term target's
-        // parts and its setter run Rexx code, which can change the setting
-        // (`trace('r')` in an argument); the trigger's later targets keep the
-        // decision taken here, and the change shows from the next trigger on.
-        let traced = self.traced_mode();
-        for (index, target) in trigger.targets.iter().enumerate() {
+        let targets = trigger.targets.get(first..).unwrap_or(&[]);
+        for (index, target) in (first..).zip(targets) {
             match target {
                 Some(target) => {
                     // **The value is built inside this arm because the other
@@ -989,11 +1047,13 @@ impl Interp {
                     // changed: of the `slot_of` calls that program makes,
                     // 2,800,003 were `PARSE` targets and every one of them
                     // resolved to the slot `by_symbol` already held.
-                    let bound = code
-                        .body
-                        .expr(*target)
+                    let target = code.body.expr(*target);
+                    let bound = target
                         .variable()
                         .and_then(|id| code.slot_for(id).map(|slot| (id, slot)));
+                    if bound.is_none() && matches!(target.kind(), ExprView::Message { .. }) {
+                        return Ok(Some((index, value)));
+                    }
                     // One copy of the piece for whichever of the two lines
                     // below will print it, taken only where one of them will
                     // -- the parse string itself may not be borrowed across
@@ -1008,7 +1068,7 @@ impl Interp {
                     if let Some((id, slot)) = bound {
                         self.assign_bound_variable(code, id, slot, value, rendered, indent);
                     } else {
-                        self.assign_target(code, regions, *target, value, indent)?;
+                        self.assign_expr_target(code, target, value, indent, None)?;
                     }
                     // The `TRACE R` half of the pair -- see this module's own
                     // `exec_parse` doc for why it is a choice of prefix and
@@ -1046,7 +1106,7 @@ impl Interp {
                 }
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 

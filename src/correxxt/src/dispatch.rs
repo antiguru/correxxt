@@ -186,6 +186,12 @@ use class_protocol::{
     native_superclass, native_superclasses, native_uninherit, new_instance, scoped_method,
 };
 pub(crate) use class_protocol::{array_store, builds_in_place, charge_class, new_subclass};
+
+/// A new instance of `class` without its `INIT`: for a native that makes an
+/// object whose state it then sets itself, rooted as a temporary.
+pub(crate) fn new_bare_instance(interp: &mut Interp, class: ObjRef) -> Result<ObjRef, Failure> {
+    new_instance(interp, class)
+}
 pub(crate) use collection::supplier::SupplierNames;
 
 // The native constructors, and `Pointer`'s and `WeakReference`'s methods,

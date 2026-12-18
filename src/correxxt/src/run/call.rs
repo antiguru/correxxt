@@ -193,7 +193,9 @@ pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 impl Interp {
     /// Resolves `name` to the thing a call of it runs, with no argument
     /// evaluated and nothing entered: [`Interp::resolve_fixed_call`], then
-    /// [`Interp::resolve_routine_call`].
+    /// [`Interp::resolve_routine_call`]. Its arguments hold nothing the
+    /// resolution must root: they are not evaluated yet, or wait in the
+    /// activity's value buffer, each rooted as a temp where it was pushed.
     pub(crate) fn resolve_call(
         &mut self,
         name: &[u8],
@@ -201,7 +203,7 @@ impl Interp {
     ) -> Result<Resolved, Failure> {
         match self.resolve_fixed_call(name, search_labels)? {
             Some(resolved) => Ok(resolved),
-            None => self.resolve_routine_call(name),
+            None => self.resolve_routine_call(name, &[]),
         }
     }
 
@@ -262,12 +264,18 @@ impl Interp {
     }
 
     /// The half of a call's resolution searched once the arguments have run,
-    /// for a name [`Interp::resolve_fixed_call`] answered `None` for.
-    pub(crate) fn resolve_routine_call(&mut self, name: &[u8]) -> Result<Resolved, Failure> {
+    /// for a name [`Interp::resolve_fixed_call`] answered `None` for. Its
+    /// requests of the API service keep `held` rooted, the objects the caller
+    /// uses once it has resolved ([`Interp::api_request`]).
+    pub(crate) fn resolve_routine_call(
+        &mut self,
+        name: &[u8],
+        held: &[Option<ObjRef>],
+    ) -> Result<Resolved, Failure> {
         let resolved = match self.package_routine_lookup(name)? {
             Some(resolved) => resolved,
             // A macro searched before the routines below.
-            None if crate::builtin::rexxutil::macros::macro_position(name)
+            None if self.macro_position(name, held)
                 == Some(crate::builtin::rexxutil::macros::BEFORE) =>
             {
                 Resolved::Macro
@@ -291,9 +299,9 @@ impl Interp {
             // where the file is entered, because a `Resolved` is `Copy` and this
             // resolver is `&self`. **A registered classic function**, which is tried
             // after the macros searched first and before the external file search.
-            None if self.classic_function(name).is_some() => Resolved::Registered,
+            None if self.classic_function(name, held).is_some() => Resolved::Registered,
             None if self.external_program(name).is_some() => Resolved::External,
-            None if crate::builtin::rexxutil::macros::macro_position(name)
+            None if self.macro_position(name, held)
                 == Some(crate::builtin::rexxutil::macros::AFTER) =>
             {
                 Resolved::Macro
@@ -306,6 +314,18 @@ impl Interp {
             None => Resolved::Unresolved,
         };
         Ok(resolved)
+    }
+
+    /// The search position of the macro `name`, asked of the API service with
+    /// `held` rooted ([`Interp::api_request`]). With no service there is no
+    /// macro, and nothing to wait for.
+    fn macro_position(&mut self, name: &[u8], held: &[Option<ObjRef>]) -> Option<u64> {
+        if !crate::rxapi_client::service_present() {
+            return None;
+        }
+        self.api_request(held, || {
+            crate::builtin::rexxutil::macros::macro_position(name)
+        })
     }
 
     /// The routine `name` reaches from the running package, through
@@ -1358,7 +1378,7 @@ impl Interp {
     ) -> Result<Ended, Failure> {
         let resolved = match self.resolve_fixed_call(name, true)? {
             Some(resolved) => resolved,
-            None => self.resolve_routine_call(name)?,
+            None => self.resolve_routine_call(name, &arguments)?,
         };
         let label = matches!(resolved, Resolved::Label(_));
         if !label {

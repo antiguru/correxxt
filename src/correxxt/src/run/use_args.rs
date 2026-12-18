@@ -1,4 +1,4 @@
-use crate::ir::{ClauseRegions, UseArgOp};
+use crate::ir::UseArgOp;
 use crate::plan::UseLocalPlan;
 use correxxt_cast::CastFrom;
 
@@ -188,7 +188,7 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
-        regions: &ClauseRegions<'_>,
+        registers: RegFrame<'_>,
         op: UseArgOp,
     ) -> Result<usize, Failure> {
         let InstructionKind::Use(use_) = &clause.kind else {
@@ -215,7 +215,11 @@ impl Interp {
                 }
                 (slot, argument, skip)
             }
-            UseArgOp::BindDefault { slot, src } => (slot, Some(regions.registers.get(src)), 0),
+            UseArgOp::BindDefault { slot, src } => (slot, Some(registers.get(src)), 0),
+            UseArgOp::Hold { slot, held, skip } => {
+                return self
+                    .hold_use_target(registers, targets, slot, held, skip, *strict, in_method);
+            }
         };
         let index = usize::from(slot);
         let Some(Some(target)) = targets.get(index) else {
@@ -229,20 +233,70 @@ impl Interp {
         if argument.is_none() && target.default.is_some() {
             return Err(Loud::instruction(&clause.kind).into());
         }
-        self.bind_use_target(code, regions, index, target, argument, *strict, in_method)?;
+        self.bind_use_target(code, index, target, argument, *strict, in_method)?;
         Ok(usize::cast_from(skip))
+    }
+
+    /// [`UseArgOp::Hold`]: a message or bracket term target's argument,
+    /// which it assigns as a `PARSE` target does, its parts evaluated after
+    /// the value's `>>>` line, by the ops after this one. Answers how many
+    /// ops to skip: its default's where the argument is there. It has no
+    /// `drop`, so an omitted argument without a default leaves it alone and
+    /// skips its parts and its assignment, which evaluates none of it.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the clause's frame and targets, the op's own fields, and how the clause binds"
+    )]
+    #[cold]
+    #[inline(never)]
+    fn hold_use_target(
+        &mut self,
+        registers: RegFrame<'_>,
+        targets: &[Option<UseTarget>],
+        slot: u16,
+        held: u16,
+        skip: u32,
+        strict: bool,
+        in_method: bool,
+    ) -> Result<usize, Failure> {
+        let Some(Some(target)) = targets.get(usize::from(slot)) else {
+            return Err(Loud::op_not_driven("Hold").into());
+        };
+        let defaulted = target.default.is_some();
+        match self.use_argument_at(usize::from(slot)) {
+            Some(value) => {
+                registers.set(held, value);
+                self.trace_held_argument(value)?;
+                Ok(if defaulted { usize::cast_from(skip) } else { 0 })
+            }
+            None if defaulted => Ok(0),
+            None if strict => {
+                let position = usize::from(slot) + 1;
+                Err(if in_method {
+                    Raised::missing_method_argument(position).into()
+                } else {
+                    let call = Rc::clone(&self.activity.call_context.name);
+                    Raised::missing_argument(&call, position).into()
+                })
+            }
+            None => Ok(usize::cast_from(skip)),
+        }
+    }
+
+    /// The `>>>` line of a message or bracket term target's value.
+    fn trace_held_argument(&mut self, value: ObjRef) -> Result<(), Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        if let Some(rendered) = self.result_text(value)? {
+            self.trace_result(indent, &rendered);
+        }
+        Ok(())
     }
 
     /// Binds one `USE ARG` target to one argument, or to its default, or to
     /// nothing.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the clause's regions, the target and its argument, and how the clause binds"
-    )]
     fn bind_use_target(
         &mut self,
         code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
         index: usize,
         target: &UseTarget,
         argument: Option<ObjRef>,
@@ -323,31 +377,17 @@ impl Interp {
         // absent target does not keep whatever it held before. A target with
         // a default is never absent here (`Interp::use_arg_op` says why).
         let value = argument;
-        // A message or bracket term assigns as a `PARSE` target does, its
-        // parts evaluated after the value's `>>>` line; it has no `drop`, so
-        // an omitted argument without a default leaves it alone and
-        // evaluates none of it.
+        // A message or bracket term's default, which its ops evaluated into
+        // the register its `Op::AssignTarget` reads: its `>>>` line, ahead of
+        // the parts' ops (`Interp::hold_use_target`).
         if matches!(
             code.body.expr(target.target).kind(),
             ExprView::Message { .. }
         ) {
-            return match value {
-                Some(value) => {
-                    let indent = self.activity.clause_state.current_value_indent;
-                    let rendered = self.result_text(value)?;
-                    if let Some(rendered) = &rendered {
-                        self.trace_result(indent, rendered);
-                    }
-                    self.assign_target(code, regions, target.target, value, indent)
-                }
-                None if strict => Err(if in_method {
-                    Raised::missing_method_argument(position).into()
-                } else {
-                    let call = Rc::clone(&self.activity.call_context.name);
-                    Raised::missing_argument(&call, position).into()
-                }),
-                None => Ok(()),
-            };
+            if let Some(value) = value {
+                self.trace_held_argument(value)?;
+            }
+            return Ok(());
         }
         // A simple variable the plan bound a slot to is assigned through the
         // slot, which is the one `assign_by_name` finds by the name's shape

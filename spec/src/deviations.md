@@ -93,11 +93,13 @@ ooRexx a collection reclaims the old storage and the routine reads garbage.
 SIGINT and SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as
 under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
-WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
-wait for the result or the end of a message, or for a lock, is not woken. A
-halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
-When native code asks for a halt of every activity, that halt wakes the same
-waits, and ooRexx leaves them waiting as it does for a signal.
+WHEN condition or for a semaphore; a wait for the result or the end of a
+message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
+SysWaitEventSem or SysRequestMutexSem with no time limit and the wait for a
+command of the activity that the program began on, and can leave the other
+waits waiting for ever. A halted wait for a command sets RC to -4, where
+ooRexx's RC is unpredictable. When native code asks for a halt of every
+activity, that halt wakes the same waits, and ooRexx ends none of them.
 
 ## 11. SIGPIPE in a command's child
 
@@ -2051,3 +2053,106 @@ as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
 of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
+
+## 223. ooSockets methods without arguments take none
+
+A method of the `oosockets.cls` package that its book documents without
+arguments, such as `close`, `flush`, `description` or `localAddress`, raises
+`SYNTAX 93.902` when it is given one, as a built-in method does. ooRexx raises
+it for some of them, such as `shutdownInput` and the getters of attributes
+like `lineEnd` and `readTimeout`, and ignores the argument for the others,
+which then do what they do without it
+([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 224. A close from another activity leaves NOTREADY:closed
+
+A read or a write of a `TCPSocket` of the `oosockets.cls` package that waits
+while another activity closes the socket, by `close`, a `close` that lingers or
+`abort`, ends with `NOTREADY`, the description
+`NOTREADY:closed`, which the ooSockets book gives for a socket this program
+closed. ooRexx raises `NOTREADY` with the description `ERROR:EBADF socket is
+closed` there ([rule](r:oosockets.tcpsocket.deviation.224)). Ruled by the
+owner on 2026-12-15 (#1245).
+
+## 225. bufferOutput takes no .nil
+
+Setting `bufferOutput` of a `TCPSocket` of the `oosockets.cls` package to
+`.nil` raises `SYNTAX 88.917`, as any other value that is not `.true`,
+`.false` or a positive whole number does. ooRexx raises `SYNTAX 97.1`
+([rule](r:oosockets.tcpsocket.deviation.225)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 226. select takes a collection's items
+
+`select` of the `Network` class from the `oosockets.cls` package takes the
+sockets of any collection from its items, a `Directory`'s and a `Stem`'s as
+well. ooRexx takes a `Directory`'s indexes and a `Stem`'s tails, and raises
+`SYNTAX 88.917` for them as items that are not sockets
+([rule](r:oosockets.network.deviation.226)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 227. read takes what has come since
+
+`read` of a `TCPSocket` of the `oosockets.cls` package returns, besides the
+bytes it has taken in already, what has come since, as far as it goes without
+waiting, as the ooSockets book's "the bytes that have come" says. ooRexx
+returns only the bytes it had taken in
+([rule](r:oosockets.tcpsocket.deviation.227)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 228. IP_TOS outside a byte raises
+
+Setting the option `IP_TOS` of a socket of the `oosockets.cls` package to a
+value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`. ooRexx keeps the
+value's low byte, so that 300 becomes 44
+([rule](r:oosockets.options.deviation.228)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 229. SO_LINGER takes a fraction of a second
+
+The option `SO_LINGER` of a `TCPSocket` of the `oosockets.cls` package takes
+its seconds with a fraction, as the `linger` attribute does, so that what it
+reads can be set again. ooRexx takes only whole seconds and raises
+`SYNTAX 88.917` for a fraction, though it reads the fraction `linger` was set
+to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 235. A blocked native call returns after a nested construct it let run
+
+While a call into a native library that is not built in, or a wait for an
+answer of the API service, has kept an activity off the interpreter for longer
+than a scheduling slice, the other activities run on another thread
+([rule](r:native.threads.blocking.deviation.235)). One that enters a nested
+construct there, such as INTERPRET, a method that `run` runs or an `UNINIT`
+method that a collection runs, holds the blocked activity back once its call
+has returned, until the construct ends; a construct that waits for the blocked
+activity to act waits until its wait ends some other way, or for ever. ooRexx
+runs each activity on its own thread, so the call's activity goes on as soon as
+the call returns. A call that returns within the slice runs no other activity
+and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
+redesigns the hand-back.
+
+## 237. A HALT during a forwarded command is taken in the method that forwards it
+
+The classes of the interpreter that correxxt writes in Rexx behave as methods
+written in Rexx do in all that a program can see apart from their speed: the
+conditions they raise or leave untrapped, the HALT they take at their own
+clause boundaries, and the lines they add to a traceback. A HALT that a signal
+asks for while one of their methods runs is taken in that method and, where the
+method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
+message. The method `command` of `NativeCommandHandler` is one of them
+([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
+for while it waits for the command it forwards ends that wait, and RC is `-4`,
+as for a command issued directly, but the HALT is taken in `command` and becomes
+`SYNTAX 4.1` in the handler that called it. The code that issued the command
+takes no HALT. So is the method `init` of the `CommandContext` that the
+interpreter makes for a command before it sends it to a handler written in
+Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
+issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
+handler sees nothing, and the code that issued the command takes the HALT, as
+it does for a command issued directly. A signal that comes while the clause that
+issues the command is evaluated, before any of these methods has been entered,
+asks for a HALT of the code that issued it in both: the forwarded command runs
+to its end, and that code takes the HALT afterwards. Ruled by the owner on
+2026-12-17 (#1799).

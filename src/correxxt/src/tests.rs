@@ -485,13 +485,15 @@ fn a_command_traced_for_its_error_prints_the_debug_banner() {
 
 /// The reported span comes from the call chain that reached the deepest
 /// level, so a shallower call made later, from another point of the Rust
-/// stack, cannot change it. Each level's call is in a pattern of a `PARSE`
-/// the template engine runs, so its callee runs nested on the Rust stack
-/// and the chain spans some.
+/// stack, cannot change it. Each level's call is in the `makeString` method
+/// of a `PARSE` source, which the walk asks for its string value, so the
+/// method runs nested on the Rust stack and the chain spans some.
 #[test]
 fn the_stack_span_comes_from_the_deepest_call_chain() {
-    let routine = "exit\nf: if arg(1) = 0 then return 0\n\
-                   parse upper value 'x' with a (f(arg(1) - 1)) b\nreturn 1\n";
+    let routine = "exit\n::routine f\nif arg(1) = 0 then return 0\n\
+                   parse value .m~new(arg(1)) with a b\nreturn 1\n\
+                   ::class m\n::method init\nexpose n\nuse arg n\n\
+                   ::method makeString\nexpose n\nreturn f(n - 1)\n";
     let alone = format!("say f(20)\n{routine}");
     let then_a_fragment = format!("say f(20)\ninterpret \"say length('b')\"\n{routine}");
 
@@ -991,6 +993,7 @@ fn a_native_activations_local_references_are_roots_only_while_it_lives() {
         id: 0,
         packaged: false,
         reserved: false,
+        handler: false,
         temps_floor: 0,
     };
     let handle = frame.locals.register(object);
@@ -1060,6 +1063,7 @@ fn a_native_activations_call_state_is_rooted_only_while_it_lives() {
             id: 0,
             packaged: false,
             reserved: false,
+            handler: false,
             temps_floor: 0,
         }));
     let held = [

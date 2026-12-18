@@ -1,0 +1,40 @@
+# spec: oosockets.options.unix
+# The options of the Unix domain sockets, which have none of TCP's and IP's.
+
+# a Unix domain socket refuses the options of TCP and IP, and its tables
+# show them as .nil
+program
+path = value("TMPDIR",, "ENVIRONMENT")
+if path == "" then path = "/tmp"
+path = path"/correxxt-options-"random(1, 99999)".sock"
+srv = oo:UnixServerSocket~new(path)
+c = oo:UnixSocket~new(path)
+call try 'c~option("TCP_NODELAY")'
+call try 'c~option("SO_BROADCAST", 1)'
+call try 'srv~option("IP_TTL")'
+call try 'c~keepAliveCount = 3'
+call try 'c~noDelay = 1'
+say (c~noDelay == .nil) (c~keepAlive == .nil) (c~keepAliveIdle == .nil)
+t = c~options
+say (t["TCP_NODELAY"] == .nil) (t["IP_TOS"] == .nil) t["SO_TYPE"]
+say c~option("SO_LINGER", "1 5") c~linger
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.938
+out> 88.938
+out> 88.938
+out> 88.938
+out> 88.938
+out> 1 1 1
+out> 1 1 STREAM
+out> 1 5 5

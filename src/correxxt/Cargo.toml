@@ -129,6 +129,18 @@ cranelift-native = { version = "=0.137.3", optional = true }
 name = "bounded-run"
 path = "tests/support/bounded_run.rs"
 
+# A test helper that execs a program with an exited, unreaped child
+# (`tests/support/owned_child.rs`).
+[[bin]]
+name = "owned-child"
+path = "tests/support/owned_child.rs"
+
+# A test helper that runs a program behind output sinks of an embedding's own
+# (`tests/support/sinks_run.rs`).
+[[bin]]
+name = "sinks-run"
+path = "tests/support/sinks_run.rs"
+
 # The Debian package `cargo deb -p correxxt` builds, run from the repository root.
 #
 # Assets name `target/release/` whatever the real target directory is: cargo-deb
@@ -140,7 +152,7 @@ path = "tests/support/bounded_run.rs"
 # `librexx.so.4` in `NEEDED`, so each SONAME is a link to its library. The
 # library itself keeps the `.so` name because cargo-deb strips and splits debug
 # info only from files whose name ends in `.so`.
-# `bounded-run` is test support and stays out.
+# `bounded-run`, `owned-child` and `sinks-run` are test support and stay out.
 #
 # The release profile keeps full debug info for profiling. `dbgsym` moves it
 # into a separate `correxxt-dbgsym` package, so the main package ships
@@ -192,6 +204,10 @@ sharing = ["correxxt-core/sharing"]
 jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
 
 [target.'cfg(windows)'.dependencies]
+# `IP_TOS` of the `oosockets` package's sockets, which `rustix` does not
+# reach on Windows: a safe borrowed-socket call (`src/builtin/oosockets/options.rs`).
+# Already in the graph through the networking crates.
+socket2 = "0.6.5"
 windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
