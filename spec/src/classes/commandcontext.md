@@ -1722,12 +1722,13 @@ the object in the first example. A variable name and a condition name are
 read through `request` with `String` too ([the name
 rule](r:class.commandcontext.name), [the raise
 rule](r:class.commandcontext.raise)), and an answer that is no string is
-refused. In the second example the `request` of the variable name and of the
-condition name answers an object whose `makeString` gives valid text, and the
-code is a plain object. ooRexx
-sends the answer `LEFT` for the variable name and `SPACE` for the condition
-name, and sends the code `DATATYPE`, so it raises `SYNTAX 97.1` in the handler
-for each of the three.
+refused with no message sent to it. In the second example the `request` of
+each variable name, of the condition name and of the first code answers an
+object whose `makeString` gives valid text and that logs the messages it is
+sent; the last code is a plain object. ooRexx sends the answer
+`\==` and then `LEFT` for a variable name and `==` and then `SPACE` for the
+condition name, and sends each code `DATATYPE`, so it raises `SYNTAX 97.1` in
+the handler for each line.
 
 ```rexx
 x = .commandhandler~register('spec_cc_code_object', .handler~new)
@@ -1764,23 +1765,31 @@ caller 40.1
 
 ```rexx
 x = .commandhandler~register('spec_cc_dev183_obj', .handler~new)
-do test over 'getVar', 'raise', 'code'
+tests = 'getVar hasVar setVar dropVar [] []= raise answer code'
+do test over tests~makeArray(' ')
   address spec_cc_dev183_obj test
 end
 x = .commandhandler~deregister('spec_cc_dev183_obj')
 ::class handler inherit CommandHandler
 ::method command
   use arg command, context
+  .local~log = ''
   signal on syntax name refused
   select
     when command == 'getVar' then context~getVar(.wrapper~new)
+    when command == 'hasVar' then context~hasVar(.wrapper~new)
+    when command == 'setVar' then context~setVar(.wrapper~new, 1)
+    when command == 'dropVar' then context~dropVar(.wrapper~new)
+    when command == '[]' then x = context[.wrapper~new]
+    when command == '[]=' then context[.wrapper~new] = 1
     when command == 'raise' then context~raise(.wrapper~new, 1)
+    when command == 'answer' then context~raise('SYNTAX', .wrapper~new)
     otherwise context~raise('SYNTAX', .object~new)
   end
-  say command 'went through'
+  say command 'went through |'.log
   return 0
 refused:
-  say command 'raised' condition('o')~code
+  say command 'raised' condition('o')~code '|'.log
   return 0
 ::class wrapper
 ::method request
@@ -1788,12 +1797,27 @@ refused:
 ::class text
 ::method makeString
   return 'NAME'
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
 ```
 
 ```output
-getVar raised 93.985
-raise raised 93.938
-code raised 93.986
+getVar raised 93.985 |
+hasVar raised 93.985 |
+setVar raised 93.985 |
+dropVar raised 93.985 |
+[] raised 93.985 |
+[]= raised 93.985 |
+raise raised 93.938 |
+answer raised 93.986 |
+code raised 93.986 |
 ```
 
 r[class.commandcontext.deviation.109]

@@ -28,7 +28,7 @@
   use strict arg name, handler
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.911 array(1)
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
   -- the answer is read as the value of an IF (r[expr.logical.truth]), with
@@ -43,7 +43,7 @@
   use strict arg name
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.911 array(1)
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
   if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
@@ -91,7 +91,7 @@
   use arg name
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA:.Object(.string) then raise syntax 93.985 array(arg(1))
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.985 array(arg(1))
   return name
 
 -- The text of a variable that has no value: its name in upper case, with
@@ -190,7 +190,7 @@
   if pending \== .nil then raise syntax 98.957
   if condition~isInstanceOf:.Object(.string) then given = condition~makeString:.string
   else given = condition~request('String')
-  if given == .nil | \given~isA:.Object(.string) then raise syntax 93.938 array(1)
+  if \given~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
   kind = space(translate(given, ' ', '09'x), 1)~upper
   wordcount = kind~words
   select
@@ -202,7 +202,7 @@
       -- The number is major * 1000 + minor, as the interpreter reads it.
       if rc~isInstanceOf:.Object(.string) then text = rc~makeString:.string
       else text = rc~request('String')
-      if text == .nil | \text~isA:.Object(.string) then raise syntax 93.986 array(2, rc)
+      if \text~isInstanceOf:.Object(.string) then raise syntax 93.986 array(2, rc)
       parse value text with major '.' minor
       if text~countStr('.') \= 1 then raise syntax 93.986 array(2, text)
       if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.986 array(2, text)
