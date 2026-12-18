@@ -640,6 +640,14 @@ say s.1 symbol('e.2')
 p LIT
 ```
 
+r[instr.address.with.ended]
+A command that a condition ends leaves its output and error targets the lines
+it wrote before: a command that a halt ends while the program waits for it
+([the halt rule](r:conc.halt.deviation.12)), and one that a handler written in
+Rexx runs and that ends with a condition the handler raised or did not trap
+([the conditions rule](r:class.commandhandler.conditions.redirected)). The
+condition is raised once those lines are written.
+
 r[instr.address.with.set]
 A clause with a redirection and no command sets the redirection of the
 environment that it names, and makes that environment current as

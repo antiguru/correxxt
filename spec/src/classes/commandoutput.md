@@ -209,7 +209,9 @@ The text that `charOut` has written after the last line end is not yet a line,
 and it is kept. It is written as a line by the next `lineOut`, which appends
 to it its own string, by [`flush`](r:class.commandoutput.flush), by
 [`close`](r:class.commandoutput.close) and when the method `command` of the
-handler returns, so that nothing is lost at the end of a command. The text
+handler returns, so that nothing is lost at the end of a command; a condition
+that ends the method leaves it unwritten ([the conditions
+rule](r:class.commandhandler.conditions.redirected)). The text
 that was kept is written once, and it ends a line each time: after `flush` or
 `close` a later `charOut` begins a new line.
 

@@ -699,6 +699,36 @@ fn sigint_keeps_what_a_forwarded_redirected_command_wrote() {
     );
 }
 
+/// As above, with a handler that does not trap the halt's `4.1`: the
+/// condition ends the handler's `command`, and the target keeps the lines the
+/// command wrote before the halt; then the `4.1` is raised at the clause that
+/// sent the command. The pause puts the signal inside the wait. These bytes
+/// are this crate's, as above.
+// spec: class.commandhandler.conditions.redirected, instr.address.with.ended
+#[test]
+fn sigint_keeps_what_a_redirected_command_wrote_when_the_handler_raises() {
+    halts_after(
+        "forwardedraises",
+        "x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
+         signal on syntax name stopped\n\
+         s.0 = 5; s.1 = 'old'\nsay 'a'\n\
+         address system 'echo first; sleep 5; echo late' with output stem s.\n\
+         say 'b' rc\nexit\n\
+         stopped:\nsay 'stopped' condition('o')~code s.0 s.1\nexit\n\
+         ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
+         ::method command\n  expose below\n  use arg command, caller\n\
+         return below~command(command, caller)\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(500)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped 4.1 1 first\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A halt ends the wait of a forwarded command that writes more often than
 /// the wait looks for a halt between pieces: each piece taken is a look. The
 /// child writes until the pipe is closed, so a halt the wait missed leaves
