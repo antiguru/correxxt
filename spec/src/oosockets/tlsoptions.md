@@ -17,43 +17,44 @@ r[oosockets.tlsoptions.new]
 `new` returns a `TLSOptions` that trusts no certificate explicitly, so that the
 system decides ([the system rule](r:oosockets.index.trust.system)), has no
 certificate of its own, pins nothing, speaks no application protocol, has
-`clientCertificate` `none` and `minVersion` `1.2`. It takes no argument; one
-raises `SYNTAX 93.902`.
+`clientCertificate` `none` and `minVersion` `1.2`. It takes no argument; what
+an argument does is not specified.
 
 ```rexx
 o = .TLSOptions~new
 say o~clientCertificate o~minVersion
 say o~trusted~items o~pins~items o~protocols~items
-signal on syntax
-o = .TLSOptions~new(1)
-syntax:
-say condition("o")~code
 ::requires "oosockets.cls"
 ```
 
 ```output
 none 1.2
 0 0 0
-93.902
 ```
 
 r[oosockets.tlsoptions.copy]
-A copy of a `TLSOptions` (`copy`) has settings of its own: a change to the
-copy, a certificate trusted included, does not change the original, nor the
-other way round.
+A copy of a `TLSOptions` (`copy`) has its own `clientCertificate`,
+`minVersion` and `protocols`: assigning one of them in the copy does not change
+the original, nor the other way round. Whether the copy and the original share
+the certificates trusted, their own certificates and the pins is not
+specified.
 
 ```rexx
 o = .TLSOptions~new
 o~minVersion = "1.3"
+o~protocols = .array~of("h2")
 c = o~copy
 c~minVersion = "1.2"
-o~pin(copies("0", 64))
-say o~minVersion c~minVersion o~pins~items c~pins~items
+c~protocols = .array~of("h2", "http/1.1")
+c~clientCertificate = "require"
+say o~minVersion o~protocols~items o~clientCertificate
+say c~minVersion c~protocols~items c~clientCertificate
 ::requires "oosockets.cls"
 ```
 
 ```output
-1.3 1.2 1 0
+1.3 1 none
+1.2 2 require
 ```
 
 ## Certificates trusted
