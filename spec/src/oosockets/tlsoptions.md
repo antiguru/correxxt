@@ -35,28 +35,34 @@ none 1.2
 ```
 
 r[oosockets.tlsoptions.copy]
-A copy of a `TLSOptions` (`copy`) has its own `clientCertificate`,
-`minVersion` and `protocols`: assigning one of them in the copy does not change
-the original, nor the other way round. Whether the copy and the original share
-the certificates trusted, their own certificates and the pins is not
-specified.
+A copy of a `TLSOptions` (`copy`) shares with the original the certificates
+trusted, the certificates of its own and the pins: what `trust`,
+`certificate` or `pin` adds to either, before the copy was made or after, is
+held by both. The copy has its own `clientCertificate`, `minVersion` and
+`protocols`: assigning one of them in the copy does not change the original,
+nor the other way round.
 
 ```rexx
 o = .TLSOptions~new
 o~minVersion = "1.3"
 o~protocols = .array~of("h2")
+o~pin(copies("A", 64))
 c = o~copy
 c~minVersion = "1.2"
 c~protocols = .array~of("h2", "http/1.1")
 c~clientCertificate = "require"
-say o~minVersion o~protocols~items o~clientCertificate
-say c~minVersion c~protocols~items c~clientCertificate
+c~pin(copies("B", 64))
+o~pin(copies("C", 64))
+say o~minVersion o~protocols~items o~clientCertificate o~pins~items
+say c~minVersion c~protocols~items c~clientCertificate c~pins~items
+say c~pins[2]
 ::requires "oosockets.cls"
 ```
 
 ```output
-1.3 1 none
-1.2 2 require
+1.3 1 none 3
+1.2 2 require 3
+BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 ```
 
 ## Certificates trusted

@@ -1,3 +1,5 @@
+use correxxt_core::ExtensionFields as _;
+
 /// The cases [`tls_programs`] reads.
 const TLS_CASES: &str = "tests/oosockets_tls_cases/programs";
 
@@ -44,4 +46,38 @@ fn tls_programs() {
         });
     });
     assert!(cases > 0, "{TLS_CASES} ran no case");
+}
+
+/// **A copy shares the lists and has the rest of its own**, as `copy`
+/// clones the native state (spec: oosockets.tlsoptions.copy). The own
+/// certificates are here, as no program can see them until a server is
+/// made with them.
+#[test]
+fn copy_shares_the_lists() {
+    let identity = super::files::identity(
+        std::path::Path::new("tests/oosockets_tls/server.pem"),
+        b"",
+    )
+    .expect("the fixture is a certificate with its key");
+    let original = super::Held::default();
+    let cloned = original.clone_fields();
+    let copy = (&*cloned as &dyn std::any::Any)
+        .downcast_ref::<super::Held>()
+        .expect("a copy's state is a Held");
+    original
+        .lists
+        .borrow_mut()
+        .own
+        .push(super::Own::new(identity.chain, identity.key, Vec::new()));
+    original.lists.borrow_mut().pins.push([0; 32]);
+    assert_eq!(copy.settings().own.len(), 1);
+    assert_eq!(copy.settings().pins.len(), 1);
+    let mut copy = copy.clone();
+    copy.protocols.push(b"h2".to_vec());
+    copy.min_version = super::MinVersion::V1_3;
+    copy.client_auth = super::ClientAuth::Require;
+    let settings = original.settings();
+    assert!(settings.protocols.is_empty());
+    assert_eq!(settings.min_version, super::MinVersion::V1_2);
+    assert_eq!(settings.client_auth, super::ClientAuth::None);
 }

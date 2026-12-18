@@ -3,10 +3,13 @@
 //! nothing of them, a key or a password least of all, is a variable a
 //! program can reach.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
+use rustls_pki_types::CertificateDer;
 
 use super::error;
 use super::network::check_count;
@@ -18,10 +21,40 @@ use crate::{Failure, Interp};
 
 type Answered = Result<Option<ObjRef>, Failure>;
 
-/// The native state of a `TLSOptions` object. A copy of the object has
-/// settings of its own.
+/// The lists of a `TLSOptions` object's settings that its copies share
+/// with it (`r[oosockets.tlsoptions.copy]`).
+#[derive(Debug, Default)]
+struct Lists {
+    trusted: Vec<CertificateDer<'static>>,
+    own: Vec<Own>,
+    pins: Vec<[u8; 32]>,
+}
+
+/// The native state of a `TLSOptions` object. A copy of the object shares
+/// `lists` with it and has the other settings of its own
+/// (`r[oosockets.tlsoptions.copy]`).
 #[derive(Clone, Debug, Default)]
-struct Held(Settings);
+struct Held {
+    lists: Rc<RefCell<Lists>>,
+    client_auth: ClientAuth,
+    protocols: Vec<Vec<u8>>,
+    min_version: MinVersion,
+}
+
+impl Held {
+    /// The settings as they are now.
+    fn settings(&self) -> Settings {
+        let lists = self.lists.borrow();
+        Settings {
+            trusted: lists.trusted.clone(),
+            own: lists.own.clone(),
+            client_auth: self.client_auth,
+            pins: lists.pins.clone(),
+            protocols: self.protocols.clone(),
+            min_version: self.min_version,
+        }
+    }
+}
 
 impl ExtensionFields for Held {
     fn clone_fields(&self) -> Box<dyn ExtensionFields> {
@@ -37,20 +70,18 @@ pub(crate) fn settings(interp: &Interp, object: ObjRef) -> Option<Settings> {
             native: Some(native),
             ..
         }) => match &**native {
-            NativeState::Extension(state) => {
-                state.downcast_ref::<Held>().map(|held| held.0.clone())
-            }
+            NativeState::Extension(state) => state.downcast_ref::<Held>().map(Held::settings),
             _ => None,
         },
         _ => None,
     }
 }
 
-/// Runs `change` on the settings of `receiver`.
+/// Runs `change` on the native state of `receiver`.
 fn change<R>(
     interp: &mut Interp,
     receiver: ObjRef,
-    change: impl FnOnce(&mut Settings) -> R,
+    change: impl FnOnce(&mut Held) -> R,
 ) -> Result<R, Failure> {
     let held = match interp.heap.get_mut(receiver).map(|object| &mut object.body) {
         Some(Body::Instance {
@@ -63,14 +94,14 @@ fn change<R>(
         _ => None,
     };
     match held {
-        Some(Held(settings)) => Ok(change(settings)),
+        Some(held) => Ok(change(held)),
         None => Err(Raised::receiver_kind(&interp.receiver_kind_name("TLSOptions")).into()),
     }
 }
 
 /// The settings of `receiver`, which must be a `TLSOptions` object.
 fn read(interp: &mut Interp, receiver: ObjRef) -> Result<Settings, Failure> {
-    change(interp, receiver, |settings| settings.clone())
+    change(interp, receiver, |held| held.settings())
 }
 
 /// A new `Array` of strings.
@@ -198,8 +229,8 @@ pub(crate) fn trust(
     let password = text_or(interp, args, 1, b"")?;
     let certificates =
         files::trusted(&path(interp, &file), &password).map_err(|why| unusable(&file, &why))?;
-    change(interp, receiver, |settings| {
-        settings.trusted.extend(certificates);
+    change(interp, receiver, |held| {
+        held.lists.borrow_mut().trusted.extend(certificates);
     })?;
     Ok(Some(receiver))
 }
@@ -314,7 +345,7 @@ pub(crate) fn certificate(
             .unwrap_or_default()
     });
     let own = Own::new(identity.chain, identity.key, names);
-    change(interp, receiver, |settings| settings.own.push(own))?;
+    change(interp, receiver, |held| held.lists.borrow_mut().own.push(own))?;
     Ok(Some(receiver))
 }
 
@@ -356,7 +387,7 @@ pub(crate) fn set_client_certificate(
         )
         .into());
     };
-    change(interp, receiver, |settings| settings.client_auth = mode)?;
+    change(interp, receiver, |held| held.client_auth = mode)?;
     Ok(None)
 }
 
@@ -391,7 +422,7 @@ pub(crate) fn set_min_version(
         )
         .into());
     };
-    change(interp, receiver, |settings| settings.min_version = version)?;
+    change(interp, receiver, |held| held.min_version = version)?;
     Ok(None)
 }
 
@@ -429,7 +460,7 @@ pub(crate) fn set_protocols(
         found.push(b'"');
         return Err(Raised::syntax(88, 917, vec![b"protocols".to_vec(), found]).into());
     }
-    change(interp, receiver, |settings| settings.protocols = names)?;
+    change(interp, receiver, |held| held.protocols = names)?;
     Ok(None)
 }
 
@@ -474,7 +505,7 @@ pub(crate) fn pin(
         found.extend_from_slice(&text);
         return Err(Raised::syntax(88, 917, vec![b"fingerprint".to_vec(), found]).into());
     };
-    change(interp, receiver, |settings| settings.pins.push(pinned))?;
+    change(interp, receiver, |held| held.lists.borrow_mut().pins.push(pinned))?;
     Ok(Some(receiver))
 }
 
