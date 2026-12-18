@@ -600,11 +600,13 @@ const OUTSIDE_WAITS: [(&str, &str, &str, &str, &str); 2] = [
     ),
 ];
 
-/// [`OUTSIDE_WAITS`]' program `index`, with the outside process `delay`
-/// seconds later where there is a delay, `wait` as the program's body, in
-/// which `$WAIT` is the wait, and a file of its own as `$FLAG`.
+/// A run of [`OUTSIDE_WAITS`]' program `index`, with the outside process
+/// `delay` seconds later where there is a delay, `wait` as the program's
+/// body, in which `$WAIT` is the wait, and a file of its own as `$FLAG`,
+/// removed after the run, as an activity may write it once the wait is over.
+/// Answers the program and the run's outcome.
 #[cfg(unix)]
-fn outside_wait(index: usize, delay: Option<u32>, wait: &str) -> String {
+fn run_outside_wait(index: usize, delay: Option<u32>, wait: &str) -> (String, Outcome) {
     let (setup, outside, feed, plain, _) = OUTSIDE_WAITS[index];
     let flag = std::env::temp_dir().join(format!(
         "correxxt-outside-wait-{}-{index}-{}",
@@ -615,13 +617,19 @@ fn outside_wait(index: usize, delay: Option<u32>, wait: &str) -> String {
     let outside = delay.map_or(String::new(), |delay| {
         outside.replace("$DELAY", &delay.to_string())
     });
-    format!(
+    let source = format!(
         "{setup}{outside}\n{wait}\n::requires 'rxsock' LIBRARY\n\
          ::class feeder\n::method go\n  interpret \"call SysSleep 1; $FEED\"\n  return 'fed'\n"
     )
     .replace("$WAIT", plain)
     .replace("$FEED", feed)
-    .replace("$FLAG", &flag.to_string_lossy())
+    .replace("$FLAG", &flag.to_string_lossy());
+    let outcome = run_with(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+    );
+    let _ = std::fs::remove_file(&flag);
+    (source, outcome)
 }
 
 /// A pinned wait on something outside the process, a socket or a command's
@@ -637,15 +645,11 @@ fn outside_wait(index: usize, delay: Option<u32>, wait: &str) -> String {
 #[test]
 fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
     for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
-        let source = outside_wait(
+        let (source, outcome) = run_outside_wait(
             index,
             Some(7),
             "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
              interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        );
-        let outcome = run_with(
-            &source,
-            Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
         );
         assert_eq!(
             (stdout(&outcome), outcome.exit_code),
@@ -681,17 +685,14 @@ fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_o
 #[cfg(unix)]
 #[test]
 fn an_outside_wait_another_process_ends_is_not_refused() {
-    for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
+    for index in 0..OUTSIDE_WAITS.len() {
         for wait in ["$WAIT", "interpret \"$WAIT\""] {
-            let source = outside_wait(index, Some(1), &format!("{wait}\nsay 'got' x"));
-            let outcome = run_with(
-                &source,
-                Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
-            );
+            let (source, outcome) =
+                run_outside_wait(index, Some(1), &format!("{wait}\nsay 'got' x"));
             assert_eq!(
                 (stdout(&outcome), stderr(&outcome), outcome.exit_code),
                 ("got 1\n".to_owned(), String::new(), 0),
-                "{waits_for} {wait}"
+                "{source}"
             );
         }
     }
@@ -703,16 +704,12 @@ fn an_outside_wait_another_process_ends_is_not_refused() {
 #[cfg(unix)]
 #[test]
 fn a_pinned_timed_socket_wait_is_not_reported_as_stalled() {
-    let source = outside_wait(
+    let (source, outcome) = run_outside_wait(
         0,
         None,
         "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
          interpret \"r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
          say 'main got' x\nsay t~result",
-    );
-    let outcome = run_with(
-        &source,
-        Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
     );
     assert_eq!(
         (stdout(&outcome), stderr(&outcome), outcome.exit_code),
