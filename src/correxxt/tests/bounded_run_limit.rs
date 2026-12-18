@@ -1,5 +1,9 @@
-//! `bounded-run -v`: the address-space limit the tests put on a program they start.
+//! `bounded-run -v`: the address-space limit the tests put on a program they start; and the
+//! check the tests make on a run `bounded-run` stopped at its bound.
 #![cfg(target_os = "linux")]
+
+#[path = "support/bounded.rs"]
+mod bounded;
 
 use std::process::Command;
 
@@ -51,4 +55,48 @@ fn a_limit_that_is_not_a_number_is_a_usage_error() {
         .status()
         .expect("bounded-run starts");
     assert_eq!(status.code(), Some(125));
+}
+
+/// What `ended_on_its_own` panics with on a run of `sh -c script` under `bounded-run` with
+/// `options` and a bound of half a second, or `None` where it hands the run back.
+fn cut_off_message(options: &[&str], script: &str) -> Option<String> {
+    let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(options)
+        .args(["0.5", "sh", "-c", script])
+        .output()
+        .expect("bounded-run starts");
+    std::panic::catch_unwind(|| bounded::ended_on_its_own(output, "the probe"))
+        .err()
+        .map(|panic| {
+            panic
+                .downcast_ref::<String>()
+                .cloned()
+                .expect("a formatted message")
+        })
+}
+
+/// A run that printed its answer and then hung fails the check, which shows what it printed,
+/// whether the first signal ended it or a SIGKILL did.
+#[test]
+fn a_run_stopped_at_its_bound_fails_with_what_it_printed() {
+    for options in [&[][..], &["-s", "KILL"], &["-s", "USR1", "-k", "0.5"]] {
+        let message = cut_off_message(
+            options,
+            "echo the answer; echo a complaint >&2; trap '' USR1; sleep 30",
+        )
+        .unwrap_or_else(|| panic!("{options:?}: a run stopped at its bound passed"));
+        assert!(
+            message.starts_with("the probe did not end on its own")
+                && message.contains("the answer")
+                && message.contains("a complaint"),
+            "{options:?}: {message}"
+        );
+    }
+}
+
+/// A run that ends by itself passes the check, whatever its status.
+#[test]
+fn a_run_that_ends_by_itself_passes_the_check() {
+    assert_eq!(cut_off_message(&[], "echo the answer"), None);
+    assert_eq!(cut_off_message(&[], "exit 3"), None);
 }

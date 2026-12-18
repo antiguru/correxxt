@@ -122,7 +122,10 @@ impl CppOutcome {
     pub fn expect_exit_code(&self) -> i32 {
         match self.termination {
             Termination::Exited(code) => code,
-            other => panic!("oracle run did not exit normally, so it has no exit code: {other:?}"),
+            other => panic!(
+                "oracle run did not exit normally, so it has no exit code: {other:?}\n{}",
+                process::output_tails(&self.stdout, &self.stderr)
+            ),
         }
     }
 }

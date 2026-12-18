@@ -9,6 +9,9 @@
 
 #![expect(clippy::disallowed_methods, reason = "this harness times real runs")]
 
+#[path = "support/bounded.rs"]
+mod bounded;
+
 use std::io::{BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -416,6 +419,7 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
             .stdin(Stdio::null())
             .output()
             .expect("rexx runs");
+        let output = bounded::ended_on_its_own(output, kind);
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert_eq!(
             stdout,

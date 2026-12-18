@@ -139,6 +139,7 @@ spin: call spin
         &dir,
     );
     fs::remove_dir_all(&dir).expect("the probe directory is removed");
+    let output = support::bounded::ended_on_its_own(output, "rexx");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert_eq!(
         output.status.code(),

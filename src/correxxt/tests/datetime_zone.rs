@@ -252,6 +252,7 @@ fn an_overlap_probe_restores_absent_empty_and_present_timezone_settings() {
             .current_dir(empty_dir(&format!("restore-crate-{name}")))
             .output()
             .unwrap();
+        let out = support::bounded::ended_on_its_own(out, name);
         assert_eq!(
             cpp.termination,
             Termination::Exited(0),
