@@ -2155,6 +2155,19 @@ the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.
 
+## 236. A macro package that two activities load at once is installed once
+
+When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
+activity loads a macro from the macrospace as its package while a load of the
+same name in another activity waits for the macrospace and has not installed
+it, the later load is answered the package that the earlier installs: one
+package is installed, its prologue runs once, and both loads answer it
+([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
+each such load, for a macro of either order, so that the two loads answer
+different packages, and runs the prologue of one of them or of both. Loads of
+the name that do not overlap answer one package on both. Ruled by the
+owner on 2026-12-17 (#1757).
+
 ## 237. A HALT during a forwarded command is taken in the method that forwards it
 
 The classes of the interpreter that correxxt writes in Rexx behave as methods

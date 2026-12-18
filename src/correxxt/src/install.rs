@@ -728,6 +728,13 @@ impl Interp {
                 }
             }
         };
+        // **A load that waited for the macrospace answers what another
+        // activity loaded meanwhile** (`r[env.search.required]`): the wait
+        // lets other activities run (`r[native.threads.blocking]`).
+        let keys = [original, looked_up, &resolved[..]];
+        if let Some(loaded) = self.loaded_meanwhile(&keys, found.as_deref())? {
+            return Ok(loaded);
+        }
         let parsed = Rc::new(self.parse_file(text, &resolved)?);
         let required = self.load_program(Rc::clone(&parsed));
         self.required_paths
@@ -800,6 +807,23 @@ impl Interp {
                 false => None,
             }
         })
+    }
+
+    /// The package already loaded under one of `names`, or from the file
+    /// `found`: [`Interp::find_requires`]' last look at the cache before it
+    /// installs a package of its own.
+    fn loaded_meanwhile(
+        &self,
+        names: &[&[u8]],
+        found: Option<&[u8]>,
+    ) -> Result<Option<ProgramId>, Failure> {
+        for key in names.iter().copied().chain(found) {
+            if let Some(&loaded) = self.required_packages.get(key) {
+                self.check_not_installing(loaded)?;
+                return Ok(Some(loaded));
+            }
+        }
+        Ok(None)
     }
 
     /// The security manager's `REQUIRES` checkpoint.
