@@ -4,7 +4,7 @@ kind: instruction
 syntax: "DO [LABEL name] [COUNTER name] [repetitor] [conditional]; instructions; END [name]"
 ansi: "6.3.2.12, 8.3.6"
 rexxref: "Keyword Instructions > DO"
-deviations: [1, 25, 26, 38, 47, 118]
+deviations: [1, 25, 26, 38, 47, 118, 243]
 ---
 
 # DO
@@ -585,7 +585,10 @@ not answer `SUPPLIER` raises `SYNTAX 97.1`, and an answer that is not a
 Supplier raises `SYNTAX 98.994`. What the supplier's `available` answers is read
 as [a truth value](r:expr.logical.truth): an answer that is neither `0` nor `1`
 raises `SYNTAX 34.906`, and an `available` that answers nothing raises
-`SYNTAX 91.999`.
+`SYNTAX 91.999`. An `index` or an `item` that answers nothing raises `SYNTAX
+91.999` too, as the same message [used as a term](r:expr.messages.cascade)
+does, and the variable it was for keeps the value it had ([Deviation
+243](r:instr.do.deviation.243)).
 
 ```rexx
 a = .array~of('x', 'y', 'z')
@@ -1396,3 +1399,50 @@ makearray sent
 answered
 ```
 
+r[instr.do.deviation.243]
+A supplier's `index` or `item` that answers nothing raises `SYNTAX 91.999`,
+which names the message, and the variable it was for keeps the value it had.
+ooRexx raises nothing: it drops that variable for the pass and goes on, so
+that a value set before the loop is gone. In the example it runs every pass
+and prints `i 0 I / v b` for the first loop, `i 2 / v 0 V` for the second and
+`x.1 0 X.1 / x.2 b` for the third, with no error line.
+
+```rexx
+i = 'pre'; v = 'pre'
+s = .noindex~new
+call try 'do with index i item v over s; end'
+say 'i' var('i') i '/ v' v
+s = .noitem~new
+call try 'do with item v index i over s; end'
+say 'i' i '/ v' var('v') v
+x. = 'stem'
+s = .noindex~new
+call try 'do with index x.1 item x.2 over s; end'
+say 'x.1' var('x.1') x.1 '/ x.2' x.2
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class noindex subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method index
+  nop
+::class noitem subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method item
+  nop
+```
+
+```output
+91.999 No result returned from message "INDEX".
+i 1 pre / v pre
+91.999 No result returned from message "ITEM".
+i 1 / v 1 pre
+91.999 No result returned from message "INDEX".
+x.1 1 stem / x.2 stem
+```
