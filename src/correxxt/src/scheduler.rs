@@ -513,6 +513,13 @@ pub(crate) struct Activities {
     /// may end, or the innermost inverted wait that goes on, is reported on
     /// stderr, unless it has ended by then ([`Interp::report_stall`]).
     stall: Option<Stall>,
+    /// The levels of the loops that pinned waits run, innermost last
+    /// ([`Interp::pinned_wait`]).
+    pinned_waits: Vec<usize>,
+    /// Set by the loop of the innermost pinned wait where the waiting
+    /// activity's halt request ends that wait ([`Interp::halt_ends_pinned_wait`]),
+    /// and taken by the wait.
+    halt_ended_wait: bool,
 }
 
 /// A lend of the baton to a callback: the activity it stopped, the one it
@@ -641,6 +648,8 @@ impl Activities {
             retrying: Vec::new(),
             own_recalls: Vec::new(),
             stall: None,
+            pinned_waits: Vec::new(),
+            halt_ended_wait: false,
         }
     }
 
@@ -1955,7 +1964,24 @@ impl Interp {
         } else {
             let waiting = self.set_callback_waiting(true);
             let replaced = self.watch_stall(reason);
-            let waited = self.run_others(true);
+            self.activities
+                .pinned_waits
+                .push(self.activities.owners.len());
+            let waited = loop {
+                let waited = self.run_others(true);
+                if !std::mem::take(&mut self.activities.halt_ended_wait) {
+                    break waited;
+                }
+                // The halt is taken here, in the clause that waits. A
+                // `CALL ON HALT` trap queues its call for the end of that
+                // clause, which comes only once the wait ends, so the wait
+                // goes on.
+                match self.take_requested_halt() {
+                    Ok(_) => {}
+                    Err(failure) => break Err(failure),
+                }
+            };
+            self.activities.pinned_waits.pop();
             // A watch this wait left in place is the loop's own, and where its
             // line was written during the wait it stays consumed.
             if let Some(previous) = replaced {
@@ -3516,17 +3542,35 @@ impl Interp {
     /// The refusal and exit code are the same either way, only the text and
     /// the inverted-wait count differ.
     fn blocked(&self, level: usize) -> Waited {
+        Waited::Blocked {
+            inverted: self.inverted_at(self.activities.running, level),
+        }
+    }
+
+    /// Whether the wait of `waiter`, made in the loop at `level` with nothing
+    /// left there to run, is inverted, as [`Interp::blocked`] says.
+    fn inverted_at(&self, waiter: ActivityId, level: usize) -> bool {
         let table = &self.activities;
         let interrupted = table.owners[..level]
             .iter()
             .any(|&(_, below)| below == Below::Interrupted);
         // An activity set aside or interrupted cannot end a wait on a message
-        // the running activity runs itself either, so that wait is not
+        // the waiting activity runs itself either, so that wait is not
         // inverted.
-        Waited::Blocked {
-            inverted: (!table.set_aside.is_empty() || interrupted)
-                && !self.waits_on_a_message_it_runs(table.running),
-        }
+        (!table.set_aside.is_empty() || interrupted) && !self.waits_on_a_message_it_runs(waiter)
+    }
+
+    /// Whether the halt request of `waiter`, whose pinned wait runs the loop
+    /// at `level`, ends that wait: the request has not ended a wait yet, as
+    /// the wait is one a halt does not end by itself (a lock's, a result's
+    /// or a prologue's end), and with nothing left to run the wait is
+    /// inverted. The activity beneath, which would take its own halt and so
+    /// end what the wait waits for, runs only once the wait has ended
+    /// (Deviation 14).
+    fn halt_ends_pinned_wait(&self, waiter: ActivityId, level: usize) -> bool {
+        self.activities.pinned_waits.last() == Some(&level)
+            && self.record(waiter).is_some_and(halt_owes_a_wait)
+            && self.inverted_at(waiter, level)
     }
 
     /// Whether `activity`, not running, is main whose root driver ended in a
@@ -3626,6 +3670,10 @@ impl Interp {
                 self.activities.ready.pop_front()
             };
             let Some(ready) = next else {
+                if self.halt_ends_pinned_wait(me, level) {
+                    self.activities.halt_ended_wait = true;
+                    return Ok(Some(me));
+                }
                 let sleeper = (self.activities.sleepers.peek()).map(|Reverse((due, _, _))| *due);
                 // While an attached thread's callback runs, a later callback
                 // may end a wait, so a loop with nothing else to run or wait
@@ -4670,13 +4718,7 @@ impl Interp {
     /// wait, which the next wait a halt ends that the call begins does
     /// ([`Interp::wake_for_pending_halt`]).
     pub(crate) fn halt_owes_a_wait(&self) -> bool {
-        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
-            return false;
-        };
-        self.activity
-            .pending_traps
-            .iter()
-            .any(|pending| pending.request && pending.wakes && pending.activation == here)
+        halt_owes_a_wait(&self.activity)
     }
 
     /// Records that the running activity's halt requests have ended their
@@ -4805,6 +4847,18 @@ impl Interp {
         self.raise_requested_halt(pending.description, pending.object == Some(ObjRef::NIL))?;
         Ok(true)
     }
+}
+
+/// Whether a halt request queued for `activity`'s running call has yet to end
+/// a wait ([`Interp::halt_owes_a_wait`]).
+fn halt_owes_a_wait(activity: &Activity) -> bool {
+    let Some(here) = activity.running.as_ref().map(|running| running.id) else {
+        return false;
+    };
+    activity
+        .pending_traps
+        .iter()
+        .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
 /// Queues a halt request for `target`'s running activation: `None` where it

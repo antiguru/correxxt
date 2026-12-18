@@ -62,6 +62,9 @@ enum Launch {
     /// do not write the process's own descriptors, so a command's output is
     /// piped back to the interpreter.
     Sinks,
+    /// With the worktree's `build/lib` on the library path, so that the
+    /// program can load an external native library.
+    Library,
 }
 
 /// What the harness does once the program is ready, in order.
@@ -72,6 +75,8 @@ enum Step {
     Pause(Duration),
     /// Writes to the program's standard input.
     Write(&'static str),
+    /// Kills the process, which then ends with no exit code.
+    Kill,
 }
 
 #[derive(Debug, PartialEq)]
@@ -125,6 +130,13 @@ fn run_steps(
         }
         Launch::Group => {
             command.process_group(0);
+        }
+        Launch::Library => {
+            let lib = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../build/lib")
+                .canonicalize()
+                .expect("checkout-local build/lib missing: run python3 scripts/test_preflight.py");
+            command.env("LD_LIBRARY_PATH", lib);
         }
         Launch::Plain | Launch::Reading | Launch::Sinks => {}
     }
@@ -181,6 +193,9 @@ fn run_steps(
                 let input = child.stdin.as_mut().expect("piped stdin");
                 input.write_all(text.as_bytes()).expect("the write");
                 input.flush().expect("the flush");
+            }
+            Step::Kill => {
+                let _ = child.kill();
             }
         }
     }
@@ -524,6 +539,152 @@ fn sigint_ends_a_program_waiting_on_a_guard_when_and_a_sleep() {
             )
             .to_string(),
         },
+    );
+}
+
+/// The halt a signal asks for ends a pinned wait that only an activity
+/// suspended beneath it can end and that goes on, as an external native
+/// library has loaded (Deviation 14): a wait for a package's prologue, for a
+/// guard lock and for a message's result. The halt does not end such a wait
+/// by itself, but elsewhere the activity beneath takes its own halt and so
+/// ends what the wait waits for; beneath the wait it cannot run until the wait
+/// has ended. Each wait is in an INTERPRET while the activity beneath sleeps
+/// in one, and main takes the halt in the clause that waits. The oracle runs
+/// each activity on a thread of its own, so its waits end without a signal:
+/// these bytes are this crate's.
+const PINNED_WAITS: [(&str, &str); 3] = [
+    (
+        "call lineout 'fp.rex', 'signal on halt; call SysSleep 1; halt: return'\n\
+         call lineout 'fp.rex'\nt = .loader~new~start('go')\ncall SysSleep 0.3\n\
+         say 'main waits'\ninterpret \"p = .Package~new('fp.rex')\"\nsay 'main got' p\n\
+         ::requires 'orxmethod' LIBRARY\n\
+         ::class loader\n::method go\n  return .Package~new('fp.rex')\n",
+        "       *-* ⟨101.20¦NEW¦Package⟩\n\
+         \x20    6 *-* p = .Package~new('fp.rex')\n\
+         \x20    6 *-* interpret \"p = .Package~new('fp.rex')\"\n\
+         Error 4 running PROGRAM line 6:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n",
+    ),
+    (
+        "o = .holder~new\nt = o~start('hold')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"x = o~get\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
+         ::class holder\n::method hold\n  interpret 'call SysSleep 1'\n\
+         ::method get\n  return 'got'\n",
+        "    10 *-* call SysSleep 1\n\
+         \x20   10 *-* interpret 'call SysSleep 1'\n\
+         Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n\
+         \x20    5 *-* x = o~get\n\
+         \x20    5 *-* interpret \"x = o~get\"\n\
+         Error 4 running PROGRAM line 5:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n",
+    ),
+    (
+        "t = .sleeper~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"x = t~result\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
+         ::class sleeper\n::method go\n  interpret 'call SysSleep 1'\n  return 'slept'\n",
+        "     9 *-* call SysSleep 1\n\
+         \x20    9 *-* interpret 'call SysSleep 1'\n\
+         Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n\
+         \x20      *-* ⟨101.20¦RESULT¦Message⟩\n\
+         \x20    4 *-* x = t~result\n\
+         \x20    4 *-* interpret \"x = t~result\"\n\
+         Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n",
+    ),
+];
+
+/// How long after its readiness line main is left to begin its wait before
+/// the signal: the halt is to find it in the wait, not in the clause before.
+const SETTLE: Duration = Duration::from_millis(300);
+
+/// Each of [`PINNED_WAITS`] halted by `signal` once main waits.
+fn halts_pinned_waits(signal: &'static str) {
+    for (index, (source, stderr)) in PINNED_WAITS.iter().enumerate() {
+        halts_after(
+            &format!("pinned{index}"),
+            source,
+            "main waits\n",
+            &[Step::Pause(SETTLE), Step::Signal(signal)],
+            Launch::Library,
+            &Ended {
+                code: Some(252),
+                stdout: "main waits\n".to_string(),
+                stderr: expand(stderr).to_string(),
+            },
+        );
+    }
+}
+
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_ends_pinned_waits_only_a_buried_activity_can_end() {
+    halts_pinned_waits("INT");
+}
+
+// spec: conc.locks.deviation.14
+#[test]
+fn sigterm_ends_pinned_waits_only_a_buried_activity_can_end() {
+    halts_pinned_waits("TERM");
+}
+
+/// The prologue's wait of [`PINNED_WAITS`] signalled after its stall line,
+/// which the halt leaves as it is.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_ends_a_pinned_prologue_wait_after_its_stall_line() {
+    let (source, stderr) = PINNED_WAITS[0];
+    halts_after(
+        "pinnedline",
+        source,
+        "main waits\n",
+        &[Step::Pause(Duration::from_secs(6)), Step::Signal("INT")],
+        Launch::Library,
+        &Ended {
+            code: Some(252),
+            stdout: "main waits\n".to_string(),
+            stderr: format!(
+                "correxxt: a pinned wait has waited 5 s for a package's prologue while \
+                 activity 1, which it keeps from running, makes no progress\n{}",
+                expand(stderr)
+            ),
+        },
+    );
+}
+
+/// A pinned wait that is not inverted, as the activity it waits on is not
+/// beneath it, is not ended by the halt: main waits in an INTERPRET for the
+/// result of a started activity that waits, not pinned, for the result of a
+/// message never sent. Neither wait is one a halt ends (Deviation 10), and as
+/// an external native library has loaded neither is refused (Deviation 20),
+/// so the program is still waiting, with nothing on stderr, when it is
+/// killed two seconds after the signal.
+// spec: conc.locks.deviation.14
+#[test]
+fn sigint_leaves_a_pinned_wait_that_is_not_inverted() {
+    let steps = [
+        Step::Pause(SETTLE),
+        Step::Signal("INT"),
+        Step::Pause(Duration::from_secs(2)),
+        Step::Kill,
+    ];
+    let (ended, _) = run_steps(
+        "pinnedon",
+        "t = .waiter~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"x = t~result\"\nsay 'main got' x\n::requires 'orxmethod' LIBRARY\n\
+         ::class waiter\n::method go\n  return .message~new('abc', 'length')~result\n",
+        "main waits\n",
+        &steps,
+        Launch::Library,
+    );
+    assert_eq!(
+        ended,
+        Ended {
+            code: None,
+            stdout: "main waits\n".to_string(),
+            stderr: String::new(),
+        }
     );
 }
 
