@@ -491,6 +491,22 @@ pub(crate) fn set_refuse_socket_reactor() {
     REFUSE_SOCKET_REACTOR.with(|refuse| refuse.set(true));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::lapse_socket_helper`] for the interpreters this thread makes.
+    static LAPSE_SOCKET_HELPER: std::cell::Cell<Option<std::time::Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has each interpreter this thread makes end its first socket wait's
+/// reactor or pool-thread wait `lapse` after it starts, as if the sockets
+/// had stirred, and start none after it, so that a socket wait that goes on
+/// switches to polling its sockets on a short sleep.
+#[cfg(test)]
+pub(crate) fn set_lapse_socket_helper(lapse: std::time::Duration) {
+    LAPSE_SOCKET_HELPER.with(|cell| cell.set(Some(lapse)));
+}
+
 /// The arena size below which no ordinary run ever collects, and the floor
 /// every later growth allowance is raised to (see `Interp::collect_at`).
 const COLLECT_FLOOR: usize = 65_536;
@@ -1919,6 +1935,15 @@ struct Interp {
     /// platform has none.
     #[cfg(test)]
     pub(crate) refuse_socket_reactor: bool,
+    /// How long the first socket wait's reactor or pool-thread wait lasts
+    /// before its end is posted, where it is cut short; once it is taken, no
+    /// later one starts ([`Interp::refuse_socket_helper`]).
+    #[cfg(test)]
+    pub(crate) lapse_socket_helper: Option<std::time::Duration>,
+    /// Whether socket waits wait neither with the reactor nor on a pool
+    /// thread, as where neither can be had.
+    #[cfg(test)]
+    pub(crate) refuse_socket_helper: bool,
     /// Which library procedure each `::METHOD`/`::ATTRIBUTE ... EXTERNAL
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
@@ -2839,6 +2864,10 @@ impl Interp {
             fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
             #[cfg(test)]
             refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
+            #[cfg(test)]
+            lapse_socket_helper: LAPSE_SOCKET_HELPER.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_helper: false,
             library_externals: FxHashMap::default(),
             external_packages: FxHashMap::default(),
             library_codes: Vec::new(),
@@ -4030,6 +4059,10 @@ impl Interp {
                 fail_native_wait: _,
             #[cfg(test)]
                 refuse_socket_reactor: _,
+            #[cfg(test)]
+                lapse_socket_helper: _,
+            #[cfg(test)]
+                refuse_socket_helper: _,
             library_externals: _,
             // Program identities, not objects.
             external_packages: _,

@@ -834,6 +834,12 @@ pub(crate) fn block_again(interp: &mut Interp) -> Option<ParkReason> {
     if wait_over(interp) {
         return None;
     }
+    // The helper whose end woke the wait is over: where none starts in its
+    // place, the wait polls, and is watched as one that does
+    // ([`polls`]).
+    if let Some(wait) = interp.activity.socket_wait.as_mut() {
+        wait.helper.take_if(|helper| helper.ended);
+    }
     if start_helper(interp) {
         return Some(ParkReason::Socket);
     }
@@ -904,6 +910,19 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     let (polls, deadline) = (wait.polls.clone(), wait.deadline);
+    #[cfg(test)]
+    if interp.refuse_socket_helper {
+        return false;
+    }
+    #[cfg(test)]
+    let deadline = match interp.lapse_socket_helper.take() {
+        Some(lapse) => {
+            interp.refuse_socket_helper = true;
+            let lapsed = interp.now() + lapse;
+            Some(deadline.map_or(lapsed, |deadline| deadline.min(lapsed)))
+        }
+        None => deadline,
+    };
     #[cfg(test)]
     let reactor = rxsock_wait::reactor_available() && !interp.refuse_socket_reactor;
     #[cfg(not(test))]
