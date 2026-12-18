@@ -135,13 +135,41 @@ pub fn assert_finished(outcome: &CppOutcome, what: &str) {
 /// What one oracle run produced. Deliberately not [`correxxt::Outcome`]:
 /// that type carries a `stack: StackSpan` field this process never measures,
 /// and reusing it would invite comparing a field that was never filled in.
+///
+/// How the run ended is private: a check learns that a run did not exit
+/// through [`unfinished`] or [`assert_finished`], whose message carries what
+/// the run printed, so no check outside this module can fail an oracle hang
+/// naming its termination alone.
 pub struct CppOutcome {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
-    pub termination: Termination,
+    termination: Termination,
 }
 
 impl CppOutcome {
+    /// A run that printed `stdout` and `stderr` and ended as `termination`.
+    pub fn new(stdout: Vec<u8>, stderr: Vec<u8>, termination: Termination) -> CppOutcome {
+        CppOutcome {
+            stdout,
+            stderr,
+            termination,
+        }
+    }
+
+    /// Whether this run and `other` ended the same way, for a comparison of
+    /// two runs as wholes.
+    pub fn ended_as(&self, other: &CppOutcome) -> bool {
+        self.termination == other.termination
+    }
+
+    /// Whether the harness stopped this run at its deadline, as opposed to a
+    /// signal nobody here sent: for the checks of that classification
+    /// itself. A check that fails a run for not finishing uses
+    /// [`unfinished`].
+    pub fn timed_out(&self) -> bool {
+        self.termination == Termination::TimedOut
+    }
+
     /// The process's own exit status, `None` for a run that did not exit.
     pub fn exit_code(&self) -> Option<i32> {
         match self.termination {

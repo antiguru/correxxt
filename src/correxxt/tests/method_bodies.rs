@@ -633,9 +633,7 @@ fn channels_that_moved_anywhere(row: &Pending, shifted: &[(&str, CppOutcome)]) -
 
 /// Whether two oracle runs of one probe produced the same three descriptors.
 fn same_oracle(left: &CppOutcome, right: &CppOutcome) -> bool {
-    left.termination == right.termination
-        && left.stdout == right.stdout
-        && left.stderr == right.stderr
+    left.ended_as(right) && left.stdout == right.stdout && left.stderr == right.stderr
 }
 
 /// One finished row.
@@ -1152,7 +1150,7 @@ fn run_table(shard: Option<usize>) {
         let oracle_is_zone_invariant = shifted.iter().all(|(_, out)| {
             out.stdout == row.oracle.stdout
                 && out.stderr == row.oracle.stderr
-                && out.termination == row.oracle.termination
+                && out.ended_as(&row.oracle)
         });
         let agrees_everywhere = if oracle_is_zone_invariant {
             agrees_in_process(&row.oracle) && shifted.iter().all(|(_, out)| agrees_in_process(out))

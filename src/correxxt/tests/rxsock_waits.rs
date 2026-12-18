@@ -13,7 +13,7 @@
 mod bounded;
 mod watchdog;
 
-use std::io::{BufRead as _, BufReader, Read, Write as _};
+use std::io::{Read, Write as _};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
@@ -65,6 +65,9 @@ impl Out {
     }
 
     fn new(stream: impl Read + Send + 'static) -> Out {
+        // The only line reader of a child's output in this file: the scan in
+        // `this_file_reads_and_runs_only_through_the_bounded_helpers` holds the rest to it.
+        use std::io::{BufRead as _, BufReader};
         let (sent, lines) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stream);
@@ -578,8 +581,8 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
 /// other closes it a second later, and the waiting accept answers -1 with `EBADF`
 /// (`r[rxsock.sockets.deviation.204]`). The accept also says whether it waited half a
 /// second or more: one that started only after the close would answer the same at once, so
-/// this keeps a late waiter from passing. The wait and the closer's run are bounded, so either
-/// going on fails the test rather than hanging it.
+/// this keeps a late waiter from passing. Both runs are bounded, so either going on fails the
+/// test, with what it printed, rather than hanging it.
 #[test]
 fn a_close_in_another_instance_ends_the_wait() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -600,36 +603,67 @@ fn a_close_in_another_instance_ends_the_wait() {
          s = linein('{file}')\ncall SysSleep 1\nsay SockClose(s)\n\
          ::requires 'rxsock' LIBRARY\n"
     );
-    let (sent, answered) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let outcome = correxxt::run_program(
-            "waiter.rex",
-            waiter.into_bytes(),
-            correxxt::Invocation::none(),
-        );
-        let _ = sent.send(outcome.stdout);
-    });
+    let waiting = start_in_process_within(
+        "waiter.rex",
+        waiter,
+        watchdog::ROW_DEADLINE + Duration::from_secs(10),
+    );
     let closed = run_in_process_within("closer.rex", closer, watchdog::ROW_DEADLINE);
     assert_eq!(String::from_utf8_lossy(&closed.stdout), "0\n");
-    let waited = answered
-        .recv_timeout(Duration::from_secs(10))
-        .expect("the close ends the other instance's wait");
-    let waited = String::from_utf8_lossy(&waited);
+    let waited = waiting.end();
+    let waited = String::from_utf8_lossy(&waited.stdout);
     let port = waited.lines().next().unwrap_or_default();
     assert_eq!(waited, format!("{port}\n-1 9 1\n"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `source` run in this process, failing the test, with what it printed, where it has not ended
-/// within `deadline`; the wait for it is given half as long again.
-fn run_in_process_within(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
-    let outcome = watchdog::run_bounded_with(
+/// `source` run in this process under a deadline of `deadline`, the wait for it given half as
+/// long again. A run stopped at either bound comes back as an outcome [`watchdog::unfinished`]
+/// reads.
+fn bounded_in_process(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
+    watchdog::run_bounded_with(
         path,
         source.into_bytes(),
         correxxt::Invocation::none().with_deadline(deadline),
         deadline.mul_f64(1.5),
-    );
-    watchdog::finished(outcome, path)
+    )
+}
+
+/// `source` run in this process, failing the test, with what it printed, where it has not ended
+/// within `deadline`; the wait for it is given half as long again.
+fn run_in_process_within(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
+    watchdog::finished(bounded_in_process(path, source, deadline), path)
+}
+
+/// An in-process run going on beside the test, as [`start_in_process_within`] started it.
+struct InProcess {
+    path: &'static str,
+    outcome: Receiver<correxxt::Outcome>,
+}
+
+/// `source` started in this process on a thread of its own, under the bounds
+/// [`run_in_process_within`] gives it; [`InProcess::end`] waits for it.
+fn start_in_process_within(path: &'static str, source: String, deadline: Duration) -> InProcess {
+    let (sent, outcome) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sent.send(bounded_in_process(path, source, deadline));
+    });
+    InProcess { path, outcome }
+}
+
+impl InProcess {
+    /// The run's outcome, failing the test, with what it printed, where it has not ended within
+    /// its deadline. The wait is bounded by the run's own: [`bounded_in_process`] answers once
+    /// the wait it gives the run is over, or its thread fails.
+    fn end(self) -> correxxt::Outcome {
+        match self.outcome.recv() {
+            Ok(outcome) => watchdog::finished(outcome, self.path),
+            Err(_) => panic!(
+                "the thread running {} failed; its own message is above this one",
+                self.path
+            ),
+        }
+    }
 }
 
 /// An in-process run that does not end within its deadline fails the test, with what it printed,
@@ -659,6 +693,114 @@ fn an_in_process_run_past_its_deadline_fails_with_its_output() {
         failure.starts_with("sleeper.rex did not end on its own")
             && failure.contains("--- stdout\nbefore the deadline\n"),
         "{failure}"
+    );
+}
+
+/// A run started beside the test that does not end within its deadline fails the wait for it,
+/// with what it printed, rather than hanging it. The program prints a line and then sleeps for
+/// half a minute; the check must answer well within that.
+#[test]
+fn a_run_started_beside_the_test_fails_past_its_deadline_with_its_output() {
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let running = start_in_process_within(
+            "sleeper.rex",
+            "say 'before the deadline'\ncall SysSleep 30\n".to_string(),
+            Duration::from_secs(1),
+        );
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| running.end()));
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the run ends at its deadline")
+        .expect("the wait for the run fails");
+    assert!(
+        failure.starts_with("sleeper.rex did not end on its own")
+            && failure.contains("--- stdout\nbefore the deadline\n"),
+        "{failure}"
+    );
+}
+
+/// Every read of a child's output and every in-process run in this file goes through one of the
+/// bounded helpers, so a call site that went back to an unbounded read or run fails here: each
+/// rule names a call and the only functions that may make it. A line reader comes from
+/// `BufRead`, which is in scope only in [`Out::new`], so a raw `lines()` read of a child's output
+/// elsewhere needs `BufRead` named there. Comments are not read. A function an allowance names
+/// must still make that call, so that an allowance does not outlive its reason.
+#[test]
+fn this_file_reads_and_runs_only_through_the_bounded_helpers() {
+    let rules: [(&str, &[&str]); 6] = [
+        // In-process runs go through `bounded_in_process`, by way of the watchdog.
+        (concat!("run_", "program"), &[]),
+        // The one whole-file read is of `/proc`, not of a child.
+        (concat!("read_to_", "string"), &["switches"]),
+        (concat!("read_to_", "end"), &[]),
+        (concat!("wait_with_", "output"), &[]),
+        (concat!("Buf", "Read"), &["new"]),
+        // That child runs under `bounded-run`, which kills it at its bound.
+        (
+            concat!(".out", "put()"),
+            &["a_closed_wait_does_not_act_on_a_reused_number"],
+        ),
+    ];
+    let violations = unbounded_calls(include_str!("rxsock_waits.rs"), &rules);
+    assert!(
+        violations.is_empty(),
+        "calls outside the bounded helpers:\n{}",
+        violations.join("\n")
+    );
+}
+
+/// The lines of `source` that make a call a rule forbids in the function they are in, and the
+/// allowances no line of their function uses.
+fn unbounded_calls(source: &str, rules: &[(&str, &[&str])]) -> Vec<String> {
+    let mut function = "";
+    let mut violations = Vec::new();
+    let mut used = std::collections::HashSet::new();
+    for (number, line) in source.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or_default();
+        let item = code.trim_start();
+        if let Some(rest) = item.strip_prefix("fn ") {
+            function = rest.split(['(', '<']).next().unwrap_or_default();
+        }
+        for &(call, allowed) in rules {
+            if code.contains(call) {
+                if allowed.contains(&function) {
+                    used.insert((call, function));
+                } else {
+                    violations.push(format!("{}: `{call}` in {function}: {line}", number + 1));
+                }
+            }
+        }
+    }
+    for &(call, allowed) in rules {
+        for function in allowed {
+            if !used.contains(&(call, *function)) {
+                violations.push(format!(
+                    "`{call}` is allowed in {function}, which does not make it"
+                ));
+            }
+        }
+    }
+    violations
+}
+
+/// The scan finds a call a rule forbids, names an allowance that nothing uses, and does not read
+/// comments.
+#[test]
+fn the_scan_finds_a_forbidden_call() {
+    let source = "fn reader() {\n    let x = child.slurp(&mut v);\n}\n\
+                  fn other() {\n    // slurp in a comment\n}\n";
+    assert_eq!(
+        unbounded_calls(source, &[("slurp", &["absent"])]),
+        [
+            "2: `slurp` in reader:     let x = child.slurp(&mut v);",
+            "`slurp` is allowed in absent, which does not make it",
+        ]
     );
 }
 
