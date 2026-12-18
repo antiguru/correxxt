@@ -208,27 +208,28 @@ done:
    starts with (r[class.stream.args.objects]). */
 ::method correxxt_value private
   use arg value
-  /* An instance of a String subclass is read by its own characters
-     (Deviation 109). */
+  /* An instance of a String subclass, given or answered, is read by its
+     own characters (Deviation 109). */
   if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   value~request('STRING')
   if var('RESULT') then
-    if result~isInstanceOf:.Object(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result~makeString:.string
   value~string
   if var('RESULT') then
-    if result~isInstanceOf:.Object(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result~makeString:.string
   return .nil~string
 
 /* The string value of the option of arrayIn and arrayOut, which sits at
    argument position `n`: read through makeString as the option of open is,
    so an object with no such method, and .nil, raise 88.909
-   (r[class.stream.deviation.183]). */
+   (r[class.stream.deviation.183]). An answer that is an instance of a String
+   subclass is read by its own characters (r[class.stream.deviation.109]). */
 ::method correxxt_option private
   use arg value, n
   if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   text = value~request('STRING')
   if \text~isInstanceOf:.Object(.string) then raise syntax 88.909 array (n)
-  return text
+  return text~makeString:.string
 
 /* r[class.stream.say] and r[class.stream.say.sends] */
 ::method say unguarded

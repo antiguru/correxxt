@@ -24,12 +24,15 @@
 -- r[class.commandhandler.register], r[class.commandhandler.name],
 -- r[class.commandhandler.register.sends]: the name is read first, then the
 -- handler is asked isA, once; `.nil` is told apart without a send to it.
+-- A name that `request` answers is read by its own characters, so it is the
+-- argument of the comparison, not its receiver
+-- (r[class.commandhandler.deviation.109]).
 ::method register class
   use strict arg name, handler
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
   if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
-  if name == '' then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
   -- the answer is read as the value of an IF (r[expr.logical.truth]), with
   -- `\`'s 34.901 (r[class.commandhandler.register])
@@ -44,7 +47,7 @@
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
   if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
-  if name == '' then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
 
@@ -86,13 +89,15 @@
 ::method variables external 'LIBRARY REXX cmdcontext_variables'
 
 -- r[class.commandcontext.name]: the name is read as the string that
--- `request` answers; what is no string is no name.
+-- `request` answers; what is no string is no name. An answer that is an
+-- instance of a String subclass is read by its own characters
+-- (r[class.commandcontext.deviation.109]).
 ::method '!varname' private
   use arg name
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
   if \name~isInstanceOf:.Object(.string) then raise syntax 93.985 array(arg(1))
-  return name
+  return name~makeString:.string
 
 -- The text of a variable that has no value: its name in upper case, with
 -- the tail of a compound name resolved.
@@ -203,6 +208,7 @@
       if rc~isInstanceOf:.Object(.string) then text = rc~makeString:.string
       else text = rc~request('String')
       if \text~isInstanceOf:.Object(.string) then raise syntax 93.986 array(2, rc)
+      text = text~makeString:.string
       parse value text with major '.' minor
       if text~countStr('.') \= 1 then raise syntax 93.986 array(2, text)
       if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.986 array(2, text)
