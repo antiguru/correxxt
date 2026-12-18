@@ -791,7 +791,9 @@ A `lineIn` of a queue that the API service holds, a named queue or the session
 queue once a command has started, waits for other processes too, any of which
 may add the line: it is never refused as a wait that nothing can end, and
 inside a nested construct it goes on, as [Deviation
-14](r:conc.locks.deviation.14) says.
+14](r:conc.locks.deviation.14) says. So does a wait for a command's end, which
+another process may bring about, and a socket routine's wait without a timeout,
+whose sockets another process may make ready.
 
 ```rexx
 g = .gate~new

@@ -571,6 +571,156 @@ fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library
     );
 }
 
+/// A program waiting on something outside the process that another process
+/// ends: an untimed `SockAccept` of a listening socket, which a connection
+/// another process makes ends, and a command that runs until a file exists,
+/// which another process creates. `$OUTSIDE` starts that process `$DELAY`
+/// seconds later; `$FEED` is what an activity of the program would do to end
+/// the wait instead; `$WAIT` is the wait. Each is `(setup, outside, feed,
+/// wait, what the stall line names)`.
+#[cfg(unix)]
+const OUTSIDE_WAITS: [(&str, &str, &str, &str, &str); 2] = [
+    (
+        "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+         a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
+         call SockBind s, 'a.'\ncall SockListen s, 1\ncall SockGetSockName s, 'n.'\n\
+         .local~target = n.port\n",
+        "'(sleep $DELAY; bash -c \"exec 3<>/dev/tcp/127.0.0.1/'n.port'\") >/dev/null 2>&1 &'",
+        "c = SockSocket('AF_INET', 'SOCK_STREAM', 0); b.family = 'AF_INET'; \
+         b.port = .target; b.addr = '127.0.0.1'; call SockConnect c, 'b.'",
+        "x = SockAccept(s) >= 0",
+        "a socket",
+    ),
+    (
+        ".local~target = '$FLAG'\n",
+        "'(sleep $DELAY; touch $FLAG) >/dev/null 2>&1 &'",
+        "call lineout .target, 'x'; call lineout .target",
+        "'while [ ! -e $FLAG ]; do sleep 0.1; done; rm -f $FLAG'; x = rc = 0",
+        "a command's end",
+    ),
+];
+
+/// [`OUTSIDE_WAITS`]' program `index`, with the outside process `delay`
+/// seconds later where there is a delay, `wait` as the program's body, in
+/// which `$WAIT` is the wait, and a file of its own as `$FLAG`.
+#[cfg(unix)]
+fn outside_wait(index: usize, delay: Option<u32>, wait: &str) -> String {
+    let (setup, outside, feed, plain, _) = OUTSIDE_WAITS[index];
+    let flag = std::env::temp_dir().join(format!(
+        "correxxt-outside-wait-{}-{index}-{}",
+        std::process::id(),
+        delay.unwrap_or(0)
+    ));
+    let _ = std::fs::remove_file(&flag);
+    let outside = delay.map_or(String::new(), |delay| {
+        outside.replace("$DELAY", &delay.to_string())
+    });
+    format!(
+        "{setup}{outside}\n{wait}\n::requires 'rxsock' LIBRARY\n\
+         ::class feeder\n::method go\n  interpret \"call SysSleep 1; $FEED\"\n  return 'fed'\n"
+    )
+    .replace("$WAIT", plain)
+    .replace("$FEED", feed)
+    .replace("$FLAG", &flag.to_string_lossy())
+}
+
+/// A pinned wait on something outside the process, a socket or a command's
+/// end, that only an activity suspended beneath it would end in the process
+/// goes on, as another process may end it, even where waits are refused as
+/// unending (Deviation 14); once it has waited five seconds with nothing else
+/// left to run, stderr says so, naming the activity it keeps from running.
+/// What the other process does later ends it, and the activity beneath goes
+/// on. The oracle ends the command's wait at once, as its activities run on
+/// threads of their own.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
+    for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
+        let source = outside_wait(
+            index,
+            Some(7),
+            "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+             interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        );
+        let outcome = run_with(
+            &source,
+            Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+        );
+        assert_eq!(
+            (stdout(&outcome), outcome.exit_code),
+            ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+            "{source}\n{}",
+            stderr(&outcome)
+        );
+        // The seconds the line names are at least the five after which it is
+        // written, and fewer than the other process's delay, so a loaded
+        // machine that writes it late still passes.
+        let stderr = stderr(&outcome);
+        let waited = stderr
+            .strip_prefix("correxxt: a pinned wait has waited ")
+            .and_then(|rest| {
+                rest.strip_suffix(&format!(
+                    " s for {waits_for} while activity 1, which it keeps from running, makes no \
+                     progress\n"
+                ))
+            })
+            .and_then(|seconds| seconds.parse::<u64>().ok());
+        assert!(
+            waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+            "{waits_for}: {stderr}"
+        );
+    }
+}
+
+/// A wait on something outside the process, a socket or a command's end,
+/// with no other activity alive, is not refused as one nothing can end, as
+/// another process may end it (`r[conc.activities.waiting]`), and what the
+/// other process does ends it without a word.
+// spec: conc.activities.waiting
+#[cfg(unix)]
+#[test]
+fn an_outside_wait_another_process_ends_is_not_refused() {
+    for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
+        for wait in ["$WAIT", "interpret \"$WAIT\""] {
+            let source = outside_wait(index, Some(1), &format!("{wait}\nsay 'got' x"));
+            let outcome = run_with(
+                &source,
+                Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+            );
+            assert_eq!(
+                (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+                ("got 1\n".to_owned(), String::new(), 0),
+                "{waits_for} {wait}"
+            );
+        }
+    }
+}
+
+/// A pinned socket wait with a timeout ends by itself, so it is not watched
+/// as stalled however long it lasts, even with only an activity suspended
+/// beneath it left to run.
+#[cfg(unix)]
+#[test]
+fn a_pinned_timed_socket_wait_is_not_reported_as_stalled() {
+    let source = outside_wait(
+        0,
+        None,
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
+         say 'main got' x\nsay t~result",
+    );
+    let outcome = run_with(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+    );
+    assert_eq!(
+        (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+        ("main waits\nmain got 0\nfed\n".to_owned(), String::new(), 0),
+        "{source}"
+    );
+}
+
 /// The `::REQUIRES` of an external native library, and none.
 const LOADED_OR_NOT: [&str; 2] = ["::requires 'orxmethod' LIBRARY\n", ""];
 
@@ -2413,7 +2563,7 @@ mod spawn_failure;
 fn a_send_to_be_sent_again_counts_as_a_message_held() {
     let mut interp = Interp::new();
     assert!(
-        interp.only_stopped_activities_remain(),
+        interp.only_stopped_activities_remain(0),
         "an interpreter with nothing to run still has something held"
     );
     assert!(interp.activities.nothing_held_or_in_flight());
@@ -2423,7 +2573,7 @@ fn a_send_to_be_sent_again_counts_as_a_message_held() {
     };
     interp.activities.retrying.push((0, key));
     assert!(
-        !interp.only_stopped_activities_remain(),
+        !interp.only_stopped_activities_remain(0),
         "a send to be sent again was not counted as held"
     );
     assert!(

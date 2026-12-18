@@ -931,13 +931,15 @@ only where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
-wait for a line of a queue that the API service holds, a named queue or the
-session queue once a command has started, always goes on, as another process
-may add the line. Once it has waited five seconds and nothing else is left to
-run, a line on stderr says so and names the activity that the wait keeps from
-running. Apart from that line the program runs as it would without it, and a
-HALT the host asks for ends the wait where [the host's
-request](r:conc.halt.signal) ends such a wait.
+wait that another process may end always goes on: one for a line of a queue that
+the API service holds, a named queue or the session queue once a command has
+started, as another process may add the line; one for a command's end, as
+another process may do what the command waits for; and one for sockets without
+a timeout, as another process may make them ready. Once it has waited five
+seconds and nothing else is left to run, a line on stderr says so and names the
+activity that the wait keeps from running. Apart from that line the program
+runs as it would without it, and a HALT the host asks for ends the wait where
+[the host's request](r:conc.halt.signal) ends such a wait.
 In the first example the first message waits in an INTERPRET until a flag is
 set; the second sets the flag and then waits, in an INTERPRET, for the first
 one's result. In the second a method that `run` runs keeps the lock of the
