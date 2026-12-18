@@ -32,9 +32,39 @@ struct Server {
     threads: Vec<JoinHandle<()>>,
 }
 
+/// What a server writes on a TCP connection to a question: the bytes as
+/// they go, length prefix and all.
+type Bytes = dyn Fn(&[u8], &str) -> Vec<u8> + Send + Sync;
+
 impl Server {
+    /// A server whose answers go over TCP each after its length.
     fn new(answer: impl Fn(&[u8], &str) -> Vec<Vec<u8>> + Send + Sync + 'static) -> Server {
         let answer: Arc<Answer> = Arc::new(answer);
+        let framed = Arc::clone(&answer);
+        Server::start(
+            answer,
+            Arc::new(move |question, how| {
+                let mut bytes = Vec::new();
+                for message in framed(question, how) {
+                    let length = u16::try_from(message.len()).expect("a short message");
+                    bytes.extend_from_slice(&length.to_be_bytes());
+                    bytes.extend_from_slice(&message);
+                }
+                bytes
+            }),
+        )
+    }
+
+    /// A server whose answers over UDP are `udp`'s and whose connections
+    /// get exactly the bytes `tcp` says, then are closed.
+    fn raw_tcp(
+        udp: impl Fn(&[u8], &str) -> Vec<Vec<u8>> + Send + Sync + 'static,
+        tcp: impl Fn(&[u8], &str) -> Vec<u8> + Send + Sync + 'static,
+    ) -> Server {
+        Server::start(Arc::new(udp), Arc::new(tcp))
+    }
+
+    fn start(answer: Arc<Answer>, over_tcp: Arc<Bytes>) -> Server {
         let (udp, tcp) = loop {
             let udp = UdpSocket::bind("127.0.0.1:0").expect("a UDP port");
             let address = udp.local_addr().expect("its address");
@@ -85,11 +115,7 @@ impl Server {
                     }
                     let how = how("tcp", &question);
                     asked.lock().expect("asked").push(how.clone());
-                    for message in answer(&question, &how) {
-                        let length = u16::try_from(message.len()).expect("a short message");
-                        let _ = stream.write_all(&length.to_be_bytes());
-                        let _ = stream.write_all(&message);
-                    }
+                    let _ = stream.write_all(&over_tcp(&question, &how));
                 }
             })
         };
@@ -407,4 +433,86 @@ fn a_refusing_server_is_a_socket_error_about_it() {
         }
         Failed::Named(error) => panic!("not a socket failure: {error:?}"),
     }
+}
+
+/// A server whose UDP answers do not fit, so that it is asked over TCP,
+/// where it sends what `shape` makes of the framed answer to `a_record(1)`,
+/// then closes.
+fn truncating(shape: impl Fn(Vec<u8>) -> Vec<u8> + Send + Sync + 'static) -> Server {
+    Server::raw_tcp(
+        |question, _| vec![reply(question, 0, true, &[])],
+        move |question, _| {
+            let message = reply(question, 0, false, &[a_record(1)]);
+            let length = u16::try_from(message.len()).expect("a short message");
+            let mut framed = length.to_be_bytes().to_vec();
+            framed.extend_from_slice(&message);
+            shape(framed)
+        },
+    )
+}
+
+/// Asserts that `failed` is the socket's error of a connection the server
+/// ended, about the server at `at`.
+fn assert_connection_ended(failed: Failed, at: SocketAddr) {
+    match failed {
+        Failed::At(error, server) => {
+            assert_eq!(server, at);
+            assert_eq!(error.name, "ECONNRESET");
+            assert_eq!(error.place, crate::builtin::oosockets::error::Place::Socket);
+        }
+        Failed::Named(error) => panic!("not a socket failure: {error:?}"),
+    }
+}
+
+/// **A TCP connection that ends before the answer is whole is a socket
+/// failure about the server**, whether it ends before any byte, inside the
+/// length, or inside the answer (`r[oosockets.dns.lookup.errors]`).
+#[test]
+fn a_tcp_connection_ended_before_the_answer_is_a_socket_failure() {
+    let cuts: [(&str, fn(Vec<u8>) -> Vec<u8>); 3] = [
+        ("before any byte", |_| Vec::new()),
+        ("inside the length", |framed| framed[..1].to_vec()),
+        ("inside the answer", |framed| {
+            framed[..framed.len() - 3].to_vec()
+        }),
+    ];
+    for (when, shape) in cuts {
+        let server = truncating(shape);
+        let failed = outcome(asking(&[server.address], SECOND, 1, None)).expect_err(when);
+        assert_connection_ended(failed, server.address);
+        assert_eq!(server.asked(), ["udp+edns", "tcp+edns"], "{when}");
+    }
+}
+
+/// **The next server is asked after a connection that ended**, as after any
+/// failed one.
+#[test]
+fn a_tcp_connection_ended_leaves_for_the_next_server() {
+    let first = truncating(|_| Vec::new());
+    let second = Server::new(|question, _| vec![reply(question, 0, false, &[a_record(2)])]);
+    let records =
+        outcome(asking(&[first.address, second.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.2"]);
+}
+
+/// **A message of no bytes is an answer that cannot be read**, not a
+/// connection that ended: the server sent it whole
+/// (`r[oosockets.dns.lookup.errors]`).
+#[test]
+fn a_tcp_length_of_zero_is_an_answer_that_cannot_be_read() {
+    let server = truncating(|_| vec![0, 0]);
+    let failed = outcome(asking(&[server.address], SECOND, 1, None)).expect_err("a failure");
+    assert_eq!(named(&failed), "BADANSWER");
+}
+
+/// **Bytes past the answer's declared length are ignored**
+/// (`r[oosockets.dns.lookup.errors]`).
+#[test]
+fn bytes_past_the_declared_length_are_ignored() {
+    let server = truncating(|mut framed| {
+        framed.extend_from_slice(b"\x00\x05junk");
+        framed
+    });
+    let records = outcome(asking(&[server.address], SECOND, 1, None)).expect("records");
+    assert_eq!(addresses(&records), ["192.0.2.1"]);
 }

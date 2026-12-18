@@ -241,7 +241,12 @@ answer code (`NXDOMAIN`, `SERVFAIL`, `REFUSED`, `FORMERR`, `NOTIMP`, the names
 the DNS gives the others, or `RCODE` and the number for one it gives no name:
 [the deviation rule](r:oosockets.dns.deviation.230)), or `BADANSWER` for an
 answer that cannot be read; the third its number (0 for
-`BADANSWER`), the fourth the null string, and the fifth `DNS`.
+`BADANSWER`), the fourth the null string, and the fifth `DNS`. A connection over
+TCP that the server ends before its answer is whole, before any of it or inside
+it, is not an answer of the server but what its socket met: `ECONNRESET`, about
+the server's address and port, its fifth item `SOCKET`. A message of no bytes
+is an answer that cannot be read. Bytes after the length the answer says are
+ignored.
 
 ```rexx
 s = .Dns~new
