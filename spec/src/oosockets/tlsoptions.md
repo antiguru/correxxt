@@ -1,7 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
-deviations: [223, 241]
+deviations: [223, 241, 242]
 ---
 
 # TLSOptions
@@ -146,7 +146,8 @@ encryptions and the encryption of a PEM key named in `Proc-Type` and `DEK-Info`
 lines ([the deviation rule](r:oosockets.tlsoptions.deviation.241)), cannot be
 read. A keystore, or an encrypted key in PEM text, whose key derivations
 together take more than 10,000,000 iterations of their hash cannot be read
-either, as a file made to stall its reader. Every derivation the reading makes
+either, as a file made to stall its reader
+([the deviation rule](r:oosockets.tlsoptions.deviation.242)). Every derivation the reading makes
 counts, a second one of a keystore's MAC too, which a keystore read with the
 null string as its password may need, and a derivation that makes more than
 one hash's output counts its iterations once for each. A DER
@@ -412,14 +413,72 @@ call charout "legacy.pem"
 signal on syntax
 o = .TLSOptions~new~certificate("legacy.pem", "test")
 say "made"
-exit
+signal done
 syntax:
 c = condition("o")
 parse value c~additional[1] with ": " what ":"
 say c~code what
+done:
+junk = .file~new("legacy.pem")~delete
 ::requires "oosockets.cls"
 ```
 
 ```output
 48.4 cannot read the private key
+```
+
+r[oosockets.tlsoptions.deviation.242]
+A keystore or an encrypted key whose key derivations together take more than
+10,000,000 iterations of their hash cannot be read
+([the budget](r:oosockets.tlsoptions.files)): the read raises [the files'
+error](r:oosockets.tlsoptions.files.errors) with `cannot read the PKCS#12 file`
+for a keystore, `cannot read the private key` for a key. ooRexx reads such a
+file, however long the derivations take, so that the example below prints
+`made 1` there ([Deviation 242](../deviations.md)). The keystore of the example
+holds one certificate and its derivations take 10,000,001 iterations.
+
+```rexx
+hex = ,
+  "3082031b020103308202c706092a864886f70d010701a08202b8048202b43082" ||,
+  "02b0308202ac06092a864886f70d010706a082029d3082029902010030820292" ||,
+  "06092a864886f70d010701306106092a864886f70d01050d3054303306092a86" ||,
+  "4886f70d01050c3026041035924113840046399ee81dc7da74c1ee0204009896" ||,
+  "81300c06082a864886f70d02090500301d060960864801650304012a04100f6f" ||,
+  "391bbb662eafcecb4ca277f9899d80820220a0cfcf15e59e75d84122f9caff59" ||,
+  "4d93da5632e60d8dec3df433bed9e4ab553b5df7f22b8d1960db2edb5069edc6" ||,
+  "437bafcaea9f7587de82621f1f8c0125fc437bacb43e3d4997476adbed7c8bbc" ||,
+  "ad6cb84e8e0f41b4e7addc7c926cd23a28d06e04c71841b9482c6a4c8b4285e8" ||,
+  "fc2dda5eae282cd37bba4551eaab9b13e2691d160063497521929d1b183b66eb" ||,
+  "d226a8651ebb494766c4448ea93d45dadbfbad13535edb8ae38f9f717d605dfe" ||,
+  "4bd3ed0ed8690dae301e04d3e3ef222b8ac0a0e111dde4e6b08630507c51f9ed" ||,
+  "04715d918504404649b430b1023a42d8483c70872a7c8124a717579519491ed7" ||,
+  "166fbdd2cfc65620d8b524851d76b7eb3a8adbd7b7da5b2755f284966cdc08f4" ||,
+  "e165fb6df6a8a7ce0103a807066a376cea4ec4389597ada778a07eacf39f4dda" ||,
+  "1306efde381e7d131d51964feea6c7683bff31f567814181553832a33a418796" ||,
+  "0e30053e7e7998beafaefe59262d6916fd9d944ac40217f55f8396c0844e8288" ||,
+  "6447b2b035ba95aad51a667fd2b1a5575b1dcaa05c503625366d268c80f6ae0d" ||,
+  "6006130d6d575e2a46e5c861f7217f6223703ef56e99d6b10688418959db5499" ||,
+  "9e6c51786cef969cf6fe9805c0b98888db5915ae59141837227147d8f7960ca9" ||,
+  "57bdbf2f2fb63eaf1b123171380fecb3e5dd9c7332f63209ebee89cff3075274" ||,
+  "8585f6a815ae33cb090ced76abad0207311fc5cafe64cf6fa0f7e276a1db3dbd" ||,
+  "bca3c713f3428808bc1351d0b13aadd92e6b304b3031300d0609608648016503" ||,
+  "0402010500042004cd03aec681431af68a9f98797fba4fc93f2fa9f056b8796b" ||,
+  "f5019b8abfa7ce0410d91973a13edf363106ee67c5873a113b020400989681"
+call charout "costly.p12", x2c(hex)
+call charout "costly.p12"
+signal on syntax
+o = .TLSOptions~new~trust("costly.p12", "test")
+say "made" o~trusted~items
+signal done
+syntax:
+c = condition("o")
+parse value c~additional[1] with ": " what ":"
+say c~code what
+done:
+junk = .file~new("costly.p12")~delete
+::requires "oosockets.cls"
+```
+
+```output
+48.4 cannot read the PKCS#12 file
 ```

@@ -2221,3 +2221,12 @@ reads from PEM text encrypted in the older way, with `Proc-Type` and
 Windows refuses it. ooRexx on other systems decrypts it with the password and
 takes it ([rule](r:oosockets.tlsoptions.deviation.241)). Ruled by the owner on
 2026-12-18 (#1245).
+
+## 242. The key derivation budget
+
+A PKCS#12 keystore or an encrypted private key that `TLSOptions~trust` or
+`TLSOptions~certificate` of the `oosockets.cls` package reads, whose key
+derivations together take more than 10,000,000 iterations of their hash, raises
+`SYNTAX 48.4`, as a file made to stall its reader. ooRexx reads such a file
+([rule](r:oosockets.tlsoptions.deviation.242)). Ruled by the owner on
+2026-12-18 (#1245).
