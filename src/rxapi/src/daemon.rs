@@ -281,6 +281,13 @@ pub fn serve(options: &Options<'_>) -> io::Result<Exit> {
         if occupant.is_some() {
             fs::remove_file(&socket)?;
         }
+        // Taken over before the socket exists: a client that finds the socket may signal the
+        // daemon at once, and the signal must then wait for the daemon instead of being lost.
+        let held = if options.stop_on_signal {
+            Some(crate::signals::hold()?)
+        } else {
+            None
+        };
         let listener = UnixListener::bind(&socket)?;
         if options.close_inherited {
             crate::descriptors::close_inherited(&[lock_file.as_fd(), listener.as_fd()]);
@@ -290,11 +297,11 @@ pub fn serve(options: &Options<'_>) -> io::Result<Exit> {
         // The signal thread reaches the acceptor's sender only while the acceptor holds it, so a
         // core that has lost the acceptor and every client still sees every sender gone.
         let events = Arc::new(events);
-        if options.stop_on_signal {
+        if let Some(held) = held {
             // The stop goes to the core directly and not through the socket: whoever sent the
             // signal may already have removed the socket and the directory.
             let signalled = Arc::downgrade(&events);
-            crate::signals::stop_on_signal(move || {
+            held.stop_on_signal(move || {
                 if let Some(events) = signalled.upgrade() {
                     let _ = events.send(Event::Signalled);
                 }
