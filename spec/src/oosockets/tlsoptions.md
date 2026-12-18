@@ -1,7 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
-deviations: [223]
+deviations: [223, 241]
 ---
 
 # TLSOptions
@@ -143,7 +143,8 @@ keystore is read with the password: its certificates for `trust`, and for
 first one, and the certificates that issued it. A keystore's or a key's
 encryption other than PBES2 with PBKDF2 and AES, such as the older PKCS#12
 encryptions and the encryption of a PEM key named in `Proc-Type` and `DEK-Info`
-lines, cannot be read. A DER file holds no key, and a password is not used
+lines ([the deviation rule](r:oosockets.tlsoptions.deviation.241)), cannot be
+read. A DER file holds no key, and a password is not used
 for a file that is not encrypted.
 
 r[oosockets.tlsoptions.files.errors]
@@ -369,4 +370,50 @@ say condition("o")~code
 
 ```output
 93.902
+```
+
+r[oosockets.tlsoptions.deviation.241]
+A private key in PEM text encrypted in the older way, which `Proc-Type` and
+`DEK-Info` lines before its base64 name, cannot be read on any system: it
+raises [the files' error](r:oosockets.tlsoptions.files.errors) with `cannot
+read the private key`, whatever the password. ooRexx refuses such a key on
+Windows only and reads it elsewhere, so that the example below prints `made`
+there ([Deviation 241](../deviations.md)).
+
+```rexx
+nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBdTCCARygAwIBAgIBQTAKBggqhkjOPQQDAjAZMRcwFQYDVQQDDA5sZWdhY3ku"nl ||,
+  "ZXhhbXBsZTAgFw0yNjAxMDEwMDAwMDBaGA8yMTI2MDEwMTAwMDAwMFowGTEXMBUG"nl ||,
+  "A1UEAwwObGVnYWN5LmV4YW1wbGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAR7"nl ||,
+  "GdDg6o7vQQlTiknyyX99Zh9QRK8IMxgsDLikPdW4EQKO6wOAUg8DGVjxNhoX+Tfw"nl ||,
+  "p2lGygGnnQoSInCW7rKTo1MwUTAdBgNVHQ4EFgQU0sMwvg/81aUaT/YXQY0dO2Pi"nl ||,
+  "0OIwHwYDVR0jBBgwFoAU0sMwvg/81aUaT/YXQY0dO2Pi0OIwDwYDVR0TAQH/BAUw"nl ||,
+  "AwEB/zAKBggqhkjOPQQDAgNHADBEAiAEt5S91AtopzRKvecUjy7modAuW4cMMKBo"nl ||,
+  "8+RI4jL6RwIgbajgBt19ePuh64dag4UauMU/f0mojh0CHd3P5qw3ytQ="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN EC PRIVATE KEY-----"nl ||,
+  "Proc-Type: 4,ENCRYPTED"nl ||,
+  "DEK-Info: AES-128-CBC,54DF92A75043D5B5D50EEAFC1E32B2CE"nl ||,
+  ""nl ||,
+  "hsQaXzdL/6gfoIqTJaOE6ERTA0tSnA1mZlQLdaXHppNudF9leLu8EvZpIo9ojSb8"nl ||,
+  "nSBa7rhQKGM6V9fOrxfOkQXhAqJlq/81YXAqYQtNvudcHIv+PlOxcwaeAoi62fwa"nl ||,
+  "QdyJhz5xQ4I5fvRMROUAQk3IsosSqQNKsT6U/gpJHOo="nl ||,
+  "-----END EC PRIVATE KEY-----"nl
+call charout "legacy.pem", pem
+call charout "legacy.pem"
+signal on syntax
+o = .TLSOptions~new~certificate("legacy.pem", "test")
+say "made"
+exit
+syntax:
+c = condition("o")
+parse value c~additional[1] with ": " what ":"
+say c~code what
+::requires "oosockets.cls"
+```
+
+```output
+48.4 cannot read the private key
 ```

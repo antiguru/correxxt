@@ -2212,3 +2212,12 @@ as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
 the label's text and asks for the name
 ([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
 (#1245).
+
+## 241. A PEM key encrypted the older way is refused everywhere
+
+A private key that `TLSOptions~certificate` of the `oosockets.cls` package
+reads from PEM text encrypted in the older way, with `Proc-Type` and
+`DEK-Info` lines, raises `SYNTAX 48.4` on every system, as ooRexx's book says
+Windows refuses it. ooRexx on other systems decrypts it with the password and
+takes it ([rule](r:oosockets.tlsoptions.deviation.241)). Ruled by the owner on
+2026-12-18 (#1245).
