@@ -235,7 +235,9 @@
   expose qualifiedPath
   use strict arg date
   if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
-  return self~setLastModifiedImpl(qualifiedPath, date~fullDate)
+  -- The answer of fullDate is read by its string value, and a String
+  -- subclass by its own characters (r[class.file.lastmodified-set])
+  return self~setLastModifiedImpl(qualifiedPath, '' || date~fullDate)
 
 -- r[class.file.lastaccessed], r[class.file.lastaccessed-set]
 ::attribute lastAccessed get
@@ -249,7 +251,9 @@
   expose qualifiedPath
   use strict arg date
   if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
-  return self~setLastAccessedImpl(qualifiedPath, date~fullDate)
+  -- The answer of fullDate is read by its string value, and a String
+  -- subclass by its own characters (r[class.file.lastmodified-set])
+  return self~setLastAccessedImpl(qualifiedPath, '' || date~fullDate)
 
 -- r[class.file.list]
 ::method list
@@ -278,6 +282,8 @@
   end
   caseSensitive = self~isCaseSensitive
   mine = self~absolutePath
+  if \mine~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  mine = mine~makeString:.string
   theirs = other~absolutePath
   if \theirs~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
   theirs = theirs~makeString:.string
