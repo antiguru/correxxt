@@ -1168,6 +1168,27 @@ fn a_guard_condition_that_raises_leaves_no_test_open() {
     assert_eq!(outcome.stdout, b"ok\n");
 }
 
+/// A `GUARD ... WHEN` whose condition is false but changed a variable the
+/// `GUARD` watches while it ran tests again at once, where nothing else would
+/// wake its wait: the method a condition calls bumps `v` each time, so the
+/// fourth test holds.
+#[test]
+fn a_guard_condition_that_changes_its_watched_variable_tests_again() {
+    let program = "o = .k~new\nsay o~m\n::class k\n::method init\n  expose v\n  v = 0\n\
+                   ::method m\n  expose v\n  guard on when self~bump(v)\n  return 'v' v\n\
+                   ::method bump unguarded\n  expose v\n  use arg seen\n  v += 1\n  \
+                   return seen > 2\n";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"v 4\n");
+}
+
 /// A value region's run leaves the construct frames and the temporaries as it
 /// found them, both where it answers and where it raises.
 #[test]
