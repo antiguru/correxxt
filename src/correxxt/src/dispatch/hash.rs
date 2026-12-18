@@ -22,8 +22,7 @@ use super::collection;
 use super::required_string_named_argument;
 use super::{
     Arity, ArrayArgument, BehaviourId, Body, Cleared, Decoded, Failure, Interp, Loud, NativeMethod,
-    ObjRef, Raised, array_argument, array_argument_object, array_slots, new_instance,
-    required_string_argument,
+    ObjRef, Raised, array_argument, array_argument_object, new_instance, required_string_argument,
 };
 
 // `Relation`'s and `Bag`'s own primitive methods, chained into
@@ -391,7 +390,7 @@ fn same_index(
     slot: usize,
     index: ObjRef,
 ) -> Result<bool, Failure> {
-    let Some(held) = slot_at(interp, store.indexes, slot)? else {
+    let Some(held) = index_at(interp, store, slot)? else {
         return Ok(false);
     };
     match keys {
@@ -485,7 +484,7 @@ fn method_table_entry(
     let Some(slot) = found.found() else {
         return Ok(None);
     };
-    slot_at(interp, store.items, slot)
+    stored_item(interp, &store, slot)
 }
 
 /// The contents, then the method table, then the unknown method.
@@ -572,10 +571,10 @@ fn method_entries(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, 
     };
     let mut held = Vec::new();
     for slot in entries(interp, &store)? {
-        let Some(index) = slot_at(interp, store.indexes, slot)? else {
+        let Some(index) = index_at(interp, &store, slot)? else {
             continue;
         };
-        let Some(stored) = slot_at(interp, store.items, slot)? else {
+        let Some(stored) = stored_item(interp, &store, slot)? else {
             continue;
         };
         interp.roots.activity_mut().push_temp(index);
@@ -636,17 +635,17 @@ fn entry_count(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> 
     // A receiver `store_of` would build an empty store for holds nothing, and
     // is left without one until something is put in it, with the size that
     // store would have had kept.
-    let count = match parts.contents.store() {
+    let count = match parts.contents.store(interp) {
         Some(store) => count_in(&store),
         None => {
             refuse_storeless(interp, receiver)?;
-            if parts.contents.slots.is_none() {
+            if !parts.contents.is_bound() {
                 keep_capacity(interp, receiver, MINIMUM_ENTRIES);
             }
             0
         }
     };
-    match parts.methods.store() {
+    match parts.methods.store(interp) {
         Some(methods) => Ok(count + count_in(&methods)),
         None => Ok(count),
     }
@@ -776,7 +775,7 @@ fn stored_pairs(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<(ObjRef, Ob
     let store = store_of(interp, receiver)?;
     let mut pairs = Vec::new();
     for slot in entries_of(interp, receiver)? {
-        let Some(index) = slot_at(interp, store.indexes, slot)? else {
+        let Some(index) = index_at(interp, &store, slot)? else {
             continue;
         };
         let item = item_at(interp, &store, slot)?.unwrap_or(ObjRef::NIL);
@@ -822,7 +821,7 @@ fn indexes(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<ObjRef>, Failure
     let methods = method_store(interp, receiver)?;
     for half in std::iter::once(store).chain(methods) {
         for slot in entries(interp, &half)? {
-            if let Some(index) = slot_at(interp, half.indexes, slot)? {
+            if let Some(index) = index_at(interp, &half, slot)? {
                 interp.roots.activity_mut().push_temp(index);
                 indexes.push(index);
             }
@@ -949,7 +948,7 @@ fn native_hash_index(
             return Ok(Some(ObjRef::NIL));
         };
         return Ok(Some(
-            slot_at(interp, store.items, slot)?.unwrap_or(ObjRef::NIL),
+            stored_item(interp, &store, slot)?.unwrap_or(ObjRef::NIL),
         ));
     }
     let found = search_item(interp, receiver, wanted)?;
@@ -1015,10 +1014,7 @@ pub(super) fn initialize_store(
 ) -> Result<(), Failure> {
     let scope = hash_scope(interp);
     let class = match interp.heap.get(receiver).map(|object| &object.body) {
-        Some(Body::Instance { class, pools, .. })
-            if pools.get(scope, HASH_INDEXES).is_none()
-                && pools.get(scope, HASH_BUCKETS).is_none() =>
-        {
+        Some(Body::Instance { class, pools, .. }) if pools.get(scope, HASH_STORE).is_none() => {
             *class
         }
         _ => return Ok(()),
@@ -1031,9 +1027,7 @@ pub(super) fn initialize_store(
         // store, so that one neither grants raises 5.0 at `new`
         // (r[class.mapcollection.new.resources]).
         if capacity > store::DEFAULT_CAPACITY {
-            interp.admit_bytes(
-                store_slot_count(capacity).saturating_mul(correxxt_core::SLOT_BYTES),
-            )?;
+            interp.admit_bytes(store::store_bytes(capacity))?;
             store::reserve_store(capacity)?;
         }
         keep_capacity(interp, receiver, capacity);
@@ -1062,7 +1056,8 @@ fn entry_name(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef, Fa
 /// empty list for a receiver that has no store.
 pub(crate) fn store_indexes(interp: &mut Interp, receiver: ObjRef) -> Vec<ObjRef> {
     let scope = hash_scope(interp);
-    if pool_variable(interp, receiver, scope, HASH_INDEXES).is_none() {
+    if !matches!(pool_variable(interp, receiver, scope, HASH_STORE), Some(held) if counted(held).is_none())
+    {
         return Vec::new();
     }
     let Ok(store) = store_of(interp, receiver) else {
@@ -1073,7 +1068,7 @@ pub(crate) fn store_indexes(interp: &mut Interp, receiver: ObjRef) -> Vec<ObjRef
     };
     order
         .into_iter()
-        .filter_map(|slot| slot_at(interp, store.indexes, slot).ok().flatten())
+        .filter_map(|slot| index_at(interp, &store, slot).ok().flatten())
         .collect()
 }
 
@@ -1092,7 +1087,7 @@ pub(crate) fn store_insert(
 pub(crate) fn store_item(interp: &mut Interp, receiver: ObjRef, index: ObjRef) -> Option<ObjRef> {
     let (store, found) = probe(interp, receiver, index).ok()?;
     let slot = found.found()?;
-    slot_at(interp, store.items, slot).ok().flatten()
+    stored_item(interp, &store, slot).ok().flatten()
 }
 
 /// A fresh `Directory` whose store is sized for `capacity` entries.
@@ -1187,11 +1182,11 @@ pub(crate) struct StoreView {
 
 fn read_view(interp: &mut Interp, directory: ObjRef) -> Result<StoreView, Failure> {
     let parts = read_parts(interp, directory);
-    let contents = match parts.contents.store() {
+    let contents = match parts.contents.store(interp) {
         Some(store) => store,
         None => store_of(interp, directory)?,
     };
-    let methods = parts.methods.store();
+    let methods = parts.methods.store(interp);
     Ok(StoreView {
         generation: interp.store_generation,
         contents,
@@ -1301,7 +1296,7 @@ fn view_read(
     let name = key.name;
     let store = view.contents;
     if let Some(slot) = text_slot(interp, &store, key)? {
-        let item = slot_at(interp, store.items, slot)?.unwrap_or(ObjRef::NIL);
+        let item = stored_item(interp, &store, slot)?.unwrap_or(ObjRef::NIL);
         return Ok(if interp.is_owed_entry(item) {
             (DirectoryEntry::Owed, false)
         } else {
@@ -1310,7 +1305,7 @@ fn view_read(
     }
     if let Some(methods) = view.methods
         && let Some(slot) = text_slot(interp, &methods, key)?
-        && let Some(stored) = slot_at(interp, methods.items, slot)?
+        && let Some(stored) = stored_item(interp, &methods, slot)?
     {
         return run_stored_method(interp, directory, name, stored, &[])
             .map(|found| (DirectoryEntry::Found(found), false));
@@ -1339,7 +1334,7 @@ pub(crate) fn holds_owed_entry(interp: &mut Interp, table: ObjRef) -> bool {
         return false;
     };
     order.into_iter().any(|slot| {
-        matches!(slot_at(interp, store.items, slot), Ok(Some(item)) if interp.is_owed_entry(item))
+        matches!(stored_item(interp, &store, slot), Ok(Some(item)) if interp.is_owed_entry(item))
     })
 }
 

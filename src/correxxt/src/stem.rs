@@ -19,6 +19,7 @@ fn body_variant_name(body: &Body) -> &'static str {
         Body::Native(_) => "Body::Native",
         Body::VarRef(_) => "Body::VarRef",
         Body::Cell(..) => "Body::Cell",
+        Body::Hash(_) => "Body::Hash",
     }
 }
 

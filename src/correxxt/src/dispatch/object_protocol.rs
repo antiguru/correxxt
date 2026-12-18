@@ -775,20 +775,15 @@ fn reset_copied_message(interp: &mut Interp, copy: ObjRef) {
 pub(super) const COLLECTION_STORES: &[(&str, &[u8])] = &[
     ("Array", b"ITEMS"),
     ("List", b"CHAIN"),
-    ("Table", b"HASHINDEXES"),
-    ("Table", b"HASHITEMS"),
-    ("Table", b"HASHNEXT"),
-    ("Table", b"HASHBUCKETS"),
+    ("Table", b"HASHSTORE"),
     // A `Directory`'s method table travels with the copy and is its own: the
     // copy duplicates it rather than sharing it. Measured: `g = f~copy` then
     // `g~unsetMethod('M')` leaves `f['M']` answering.
-    ("Table", b"METHODINDEXES"),
-    ("Table", b"METHODITEMS"),
-    ("Table", b"METHODNEXT"),
-    ("Table", b"METHODBUCKETS"),
+    ("Table", b"METHODSTORE"),
 ];
 
-/// Replaces each of [`COLLECTION_STORES`] on `copy` with an array of its own.
+/// Replaces each of [`COLLECTION_STORES`] on `copy` with an array or table of
+/// its own.
 fn duplicate_collection_stores(interp: &mut Interp, copy: ObjRef) {
     for (scope_name, entry) in COLLECTION_STORES {
         let Some(scope) = interp.native_class(scope_name) else {
@@ -799,10 +794,20 @@ fn duplicate_collection_stores(interp: &mut Interp, copy: ObjRef) {
             _ => return,
         };
         let Some(held) = held else { continue };
-        let Some(slots) = interp.array_slots_of(held) else {
-            continue;
+        let fresh = match interp.heap.get(held).map(|object| &object.body) {
+            // A hash store's table, which holds the entries' positions and
+            // links with them, so the copy keeps their order.
+            Some(Body::Hash(table)) => {
+                let table = table.clone();
+                interp.alloc_charged(BehaviourId::OBJECT, Body::Hash(table))
+            }
+            _ => {
+                let Some(slots) = interp.array_slots_of(held) else {
+                    continue;
+                };
+                interp.alloc_charged(BehaviourId::ARRAY, Body::array(slots))
+            }
         };
-        let fresh = interp.alloc_charged(BehaviourId::ARRAY, Body::array(slots));
         interp.roots.activity_mut().push_temp(fresh);
         interp.set_pool_variable(copy, scope, entry, fresh);
     }
