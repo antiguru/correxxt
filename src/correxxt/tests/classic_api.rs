@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[path = "support/api_socket.rs"]
 mod api_socket;
+#[path = "support/bounded.rs"]
+mod bounded;
 #[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
@@ -246,6 +248,17 @@ fn library_path(with_testbinaries: bool) -> OsString {
 
 /// `rexx` running `arguments` from `cwd` against the service in `api`, with `library_path`.
 fn rexx(arguments: &[&str], cwd: &Path, api: &Path, library_path: OsString) -> Command {
+    rexx_within("600", arguments, cwd, api, library_path)
+}
+
+/// [`rexx`], killed once it has run for `seconds`.
+fn rexx_within(
+    seconds: &str,
+    arguments: &[&str],
+    cwd: &Path,
+    api: &Path,
+    library_path: OsString,
+) -> Command {
     // The test drivers (`rexxinstance`) after `rexx`'s own directory.
     let path = std::env::join_paths([bin_dir(), testbinaries().to_path_buf()].into_iter().chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
@@ -253,7 +266,7 @@ fn rexx(arguments: &[&str], cwd: &Path, api: &Path, library_path: OsString) -> C
     .expect("a PATH");
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
     command
-        .args(["-k", "5", "600"])
+        .args(["-k", "5", seconds])
         .arg(REXX)
         .args(arguments)
         .current_dir(cwd)
@@ -291,7 +304,13 @@ fn count(stdout: &str, label: &str) -> usize {
 }
 
 /// The tests a group run leaves out, as the group, the test and the reason.
-const NOT_RUN: &[(&str, &str, &str)] = &[];
+const NOT_RUN: &[(&str, &str, &str)] = &[(
+    "streamSocketClass",
+    "TEST_SMTP_CONNECT",
+    "Deviation 219: an SMTP session's localhost is the host's name, not a HostInfo, so the \
+     test's NAME raises 97.1 before it connects; the server activity it started then waits in \
+     accept and the program never ends",
+)];
 
 /// Renames the method `test` in the copied group file `group_file`, so the framework does not
 /// count it a test; it must be defined there once.
@@ -401,7 +420,8 @@ fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &P
     stop_service(&api);
     api_socket::end_api_dir(&run);
     let _ = std::fs::remove_dir_all(&run);
-    let output = output.expect("rexx runs");
+    // A run that has printed its summary can still be waiting for an activity a test left behind.
+    let output = bounded::ended_on_its_own(output.expect("rexx runs"), group);
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(
         stdout.contains("Tests ran:"),
@@ -564,7 +584,8 @@ fn a_failing_classic_function_raises_40_1() {
          x = TestCallBack()\n",
     )
     .expect("the program is written");
-    let api = scratch().join("api-failing");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let output = rexx(&["program.rex"], &work, &api, library_path(true))
         .output()
         .expect("rexx runs");
@@ -620,8 +641,9 @@ fn a_lookup_overtaken_by_a_drop_is_not_kept() {
     let work = scratch().join("lookup-overtaken-by-drop");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).expect("a work directory");
-    // A short service directory: the daemon must take it for the program to stop it.
-    let api = std::env::temp_dir().join(format!("correxxt-overtaken-{}", std::process::id()));
+    // The daemon must take the service directory for the program to stop it.
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     std::fs::write(
         work.join("program.rex"),
         r#".local~phase = 0
@@ -661,7 +683,6 @@ caught:
         .output()
         .expect("rexx runs");
     stop_service(&api);
-    let _ = std::fs::remove_dir_all(&api);
     assert!(
         output.status.success(),
         "{}",
@@ -678,6 +699,33 @@ caught:
 /// Runs `program` as `program.rex` in a fresh directory `name` holding `files`, with the
 /// compiled test libraries, against a private service it stops after. Its stdout.
 fn run_program(name: &str, program: &str, files: &[(&str, &str)]) -> String {
+    run_program_then(name, program, files, |_| {})
+}
+
+/// [`run_program`], calling `after` with the service directory once the program has ended and
+/// before the service is stopped.
+fn run_program_then(
+    name: &str,
+    program: &str,
+    files: &[(&str, &str)],
+    after: impl FnOnce(&Path),
+) -> String {
+    run_program_then_within("600", name, program, files, after)
+}
+
+/// [`run_program`], the run killed once it has run for `seconds`.
+fn run_program_within(seconds: &str, name: &str, program: &str, files: &[(&str, &str)]) -> String {
+    run_program_then_within(seconds, name, program, files, |_| {})
+}
+
+/// [`run_program_then`], the run killed once it has run for `seconds`.
+fn run_program_then_within(
+    seconds: &str,
+    name: &str,
+    program: &str,
+    files: &[(&str, &str)],
+    after: impl FnOnce(&Path),
+) -> String {
     let work = scratch().join(name);
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).expect("a work directory");
@@ -685,10 +733,12 @@ fn run_program(name: &str, program: &str, files: &[(&str, &str)]) -> String {
     for (file, text) in files {
         std::fs::write(work.join(file), text).expect("a file is written");
     }
-    let api = scratch().join(format!("api-{name}"));
-    let output = rexx(&["program.rex"], &work, &api, library_path(true))
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
+    let output = rexx_within(seconds, &["program.rex"], &work, &api, library_path(true))
         .output()
         .expect("rexx runs");
+    after(&api);
     stop_service(&api);
     assert!(
         output.status.success(),
@@ -696,6 +746,25 @@ fn run_program(name: &str, program: &str, files: &[(&str, &str)]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// A program run reaches the service in its own private directory, whose length does not depend on
+/// the work directory's: under a work directory with a long name the daemon's socket is in the
+/// run's service directory, where a directory derived from the work directory would be too long
+/// for a socket and refused.
+#[test]
+fn a_program_run_reaches_the_service_in_its_own_directory() {
+    let name = "a-run-whose-name-alone-is-longer-than-a-unix-socket-path-may-be-".repeat(2);
+    let mut socket = None;
+    let stdout = run_program_then(
+        &name,
+        // The queue is left for the service to hold, so it is still running when `after` looks.
+        "say rxqueue('create', 'ISSUE1811')\n",
+        &[],
+        |api| socket = Some(api.join("rxapi.2.sock").exists()),
+    );
+    assert_eq!(stdout, "ISSUE1811\n");
+    assert_eq!(socket, Some(true));
 }
 
 /// The two programs of the group-signal tests and the tester class `main.rex` requires, written
@@ -765,15 +834,20 @@ fn interrupt_group(child: &mut std::process::Child) {
     }
 }
 
-/// Waits for `child` to end, killing it after `deadline`.
+/// Waits for `child` to end, killing it after `deadline`; whether it ended before the kill.
 #[expect(clippy::disallowed_methods, reason = "this waits on a real process")]
-fn finish(child: &mut std::process::Child, deadline: std::time::Duration) {
+fn finish(child: &mut std::process::Child, deadline: std::time::Duration) -> bool {
     let began = std::time::Instant::now();
-    while child.try_wait().ok().flatten().is_none() && began.elapsed() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
+    let mut ended = false;
+    while !ended && began.elapsed() < deadline {
+        ended = child.try_wait().ok().flatten().is_some();
+        if !ended {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
     let _ = child.kill();
     let _ = child.wait();
+    ended
 }
 
 /// Queue item 4: two interpreters in one process, `rexx` and one an extension starts with
@@ -799,7 +873,8 @@ fn a_group_signal_halts_both_interpreters_waiting_on_commands() {
     const AT_ONCE: usize = 30;
     let work = scratch().join("group-signal");
     write_group_signal_programs(&work, "", "touch outer.'id'; sleep 30");
-    let api = scratch().join("api-group-signal");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let cpus = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let busy: Vec<_> = (0..cpus + cpus / 2)
@@ -836,9 +911,11 @@ fn a_group_signal_halts_both_interpreters_waiting_on_commands() {
             })
             .collect();
         for (id, out, mut child) in signalled {
-            finish(&mut child, deadline);
+            let ended = finish(&mut child, deadline);
             let stdout = std::fs::read_to_string(&out).unwrap_or_default();
-            if stdout != "outer halted inner halted\n" {
+            if !ended {
+                wrong.push(format!("{id}: killed after {deadline:?}: {stdout:?}"));
+            } else if stdout != "outer halted inner halted\n" {
                 wrong.push(format!("{id}: {stdout:?}"));
             }
         }
@@ -871,7 +948,8 @@ fn a_group_signal_before_the_outer_command_halts_both_interpreters() {
          do forever; nop; end\n",
         "touch outer.'id'; sleep 30",
     );
-    let api = scratch().join("api-group-signal-before");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let deadline = std::time::Duration::from_secs(60);
     for id in ["a", "b", "c"] {
         let out = work.join(format!("out.{id}"));
@@ -882,12 +960,10 @@ fn a_group_signal_before_the_outer_command_halts_both_interpreters() {
             deadline,
         );
         interrupt_group(&mut child);
-        finish(&mut child, deadline);
-        assert_eq!(
-            std::fs::read_to_string(&out).unwrap_or_default(),
-            "outer halted inner halted\n",
-            "{id}"
-        );
+        let ended = finish(&mut child, deadline);
+        let stdout = std::fs::read_to_string(&out).unwrap_or_default();
+        assert!(ended, "{id}: killed after {deadline:?}: {stdout:?}");
+        assert_eq!(stdout, "outer halted inner halted\n", "{id}");
         assert!(!work.join(format!("outer.{id}")).exists(), "{id}");
     }
     stop_service(&api);
@@ -1038,7 +1114,8 @@ fn an_invocation_group_runs_programs_in_instances(
 /// hangs (the driver's watchdog exits 99) and nothing crashes.
 #[test]
 fn concurrent_instances_start_run_and_terminate() {
-    let api = scratch().join("api-provoke-locks");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
         .args(["-k", "5", "300"])
         .arg(testbinaries().join("provoke_locks"))
@@ -1050,6 +1127,7 @@ fn concurrent_instances_start_run_and_terminate() {
         .output()
         .expect("provoke_locks runs");
     stop_service(&api);
+    let output = bounded::ended_on_its_own(output, "provoke_locks");
     assert!(
         output.status.success(),
         "{:?}\n{}",
@@ -1125,7 +1203,8 @@ fn run_binary_with(
         std::fs::write(dir.join(file), text).expect("a program written");
     }
     prepare(&dir);
-    let api = scratch().join(format!("api-{name}"));
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
         .args(["-k", "5", "60"])
         .arg(binary)
@@ -1374,7 +1453,8 @@ fn c_stdio_and_rexx_output_keep_their_order_in_files() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the driver's directory");
     let (out, err) = (dir.join("out.txt"), dir.join("err.txt"));
-    let api = scratch().join("api-stdio");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let status = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
         .args(["-k", "5", "60"])
         .arg(binary)
@@ -1386,6 +1466,12 @@ fn c_stdio_and_rexx_output_keep_their_order_in_files() {
         .status()
         .expect("the driver runs");
     stop_service(&api);
+    bounded::assert_ended_on_its_own(
+        status,
+        "the driver",
+        &std::fs::read(&out).unwrap_or_default(),
+        &std::fs::read(&err).unwrap_or_default(),
+    );
     assert!(status.success(), "{status:?}");
     assert_eq!(
         std::fs::read_to_string(&out).expect("the output"),
@@ -2148,7 +2234,8 @@ fn callrexx1_runs_as_on_the_oracle() {
             std::fs::copy(&path, dir.join(path.file_name().expect("a name"))).expect("a copy");
         }
     }
-    let api = scratch().join("api-callrexx1");
+    let service = api_socket::private_service();
+    let api = service.dir().to_path_buf();
     let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
         .args(["-k", "5", "120"])
         .arg(testbinaries().join("callrexx1"))
@@ -2365,12 +2452,9 @@ fn the_rxsock_group_matches_the_oracles_counts() {
 }
 
 /// The `streamSocketClass` group on this crate's own `streamsocket.cls` and `smtp.cls`: the
-/// oracle's counts, recorded from the full checkout, but for `TEST_SMTP_CONNECT`. Its sockets are
-/// loopback pairs on ports the system gives; a long write meets a receive in another activity.
-/// `TEST_SMTP_CONNECT` sends `NAME` to an SMTP session's `localhost`, which is the host's name
-/// here and no `HostInfo` (Deviation 219), so it raises 97.1 there and makes 6 assertions fewer
-/// than the oracle's 63.
-// spec: rxsock.smtp.deviation.219
+/// oracle's counts, recorded from the full checkout, but for `TEST_SMTP_CONNECT`, which
+/// [`NOT_RUN`] leaves out. Its sockets are loopback pairs on ports the system gives; a long write
+/// meets a receive in another activity.
 #[test]
 fn the_streamsocket_group_matches_the_oracles_counts() {
     let outcome = run_group(
@@ -2378,10 +2462,9 @@ fn the_streamsocket_group_matches_the_oracles_counts() {
         "streamSocketClass",
         library_path(false),
     );
-    let failed: Vec<&str> = outcome.failed.iter().map(String::as_str).collect();
     assert_eq!(
-        (outcome.ran, outcome.assertions, failed),
-        (8, 57, vec!["TEST_SMTP_CONNECT"]),
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (7, 55, 0),
         "{}",
         outcome.stdout
     );
@@ -2726,6 +2809,29 @@ fn load_package_from_data_is_found_by_requires() {
          bug2108-package-from-data.cls 1\n\
          other prologue\n\
          other.cls\n"
+    );
+}
+
+/// `LoadPackage` and `LoadPackageFromData` of a package whose prologue another activity runs
+/// answer the package at once, before the prologue has ended (Deviation 238): the prologue
+/// waits for a flag the loading activity sets only after its load has answered, and the
+/// package answered is the one the other activity's load answers. ooRexx waits for the
+/// prologue, which here ends when its wait for the flag gives up.
+// spec: env.search.required, env.search.required.deviation.238
+#[test]
+fn load_package_answers_before_another_activitys_prologue_ends() {
+    let stdout = run_program_within(
+        "60",
+        "load-package-prologue",
+        include_str!("classic_api/load_package_prologue.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "TestLoadPackage started\n\
+         TestLoadPackage 1 ended\n\
+         TestLoadPackageFromData started\n\
+         TestLoadPackageFromData 1 ended\n"
     );
 }
 

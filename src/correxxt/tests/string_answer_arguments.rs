@@ -67,7 +67,7 @@ fn string_answers_at_builtin_argument_positions() {
                     transcript(call_program(input, answer))
                 }
                 "checked" => {
-                    let outcome = watchdog::run_bounded(
+                    let outcome = watchdog::run_to_its_end(
                         PATH,
                         checked_program(input).into_bytes(),
                         Invocation::none(),

@@ -89,10 +89,13 @@ and compile it with the interpreter you will use to run it.
   other process allocations are outside this limit.
   [Invocation](../spec/src/environment/invocation.md#the-forms-and-the-option-words)
 - The `rxapi` service starts on demand for shared queues, registrations and
-  the macrospace. Set `REXX_API_DIR` to use a separate service. On Unix, use a
-  directory you own that grants no access to other users, such as one with
-  mode `0700`. Programs sharing a service must use the same directory. Run
-  `rxapi --stop` with that same environment to stop it.
+  the macrospace. Set `REXX_API_DIR` to use a separate service; an empty
+  value counts as unset. On Unix, use a directory you own that grants no
+  access to other users, such as one with mode `0700`, and whose path is short
+  enough to hold a socket. A directory
+  that is not is refused, and programs get no service. Programs sharing a
+  service must use the same directory. Run `rxapi --stop` with that same
+  environment to stop it.
   [Deviation 86](../spec/src/deviations.md#86-the-api-daemon)
 
 ## Differences to check when moving from ooRexx

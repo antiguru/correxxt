@@ -5,6 +5,7 @@
 #[path = "support/ruled_corpus.rs"]
 mod ruled_corpus;
 mod support;
+mod watchdog;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -307,18 +308,24 @@ fn check_l0_programs(what: &str, subset: &[String]) {
         let overrides = resolved_environment(&sidecar, &dir);
         let stdin = sidecar.stdin.as_deref();
         let cwd = prepare_run_directory(&dir, &sidecar);
-        let plain = run_program(
-            path_str,
-            text.clone(),
-            support::sidecar::invocation(&cwd, &overrides, stdin)
-                .with_deadline(support::oracle::RUN_DEADLINE),
+        let plain = watchdog::finished(
+            run_program(
+                path_str,
+                text.clone(),
+                support::sidecar::invocation(&cwd, &overrides, stdin)
+                    .with_deadline(support::oracle::RUN_DEADLINE),
+            ),
+            rel_path,
         );
         let cwd = prepare_run_directory(&dir, &sidecar);
-        let stress = run_program_collect_every_alloc(
-            path_str,
-            text,
-            support::sidecar::invocation(&cwd, &overrides, stdin)
-                .with_deadline(support::oracle::RUN_DEADLINE * 10),
+        let stress = watchdog::finished(
+            run_program_collect_every_alloc(
+                path_str,
+                text,
+                support::sidecar::invocation(&cwd, &overrides, stdin)
+                    .with_deadline(support::oracle::RUN_DEADLINE * 10),
+            ),
+            rel_path,
         );
 
         if stress.collections == 0 {
@@ -504,10 +511,13 @@ fn a_clause_value_survives_the_handler_its_boundary_runs() {
     let mut total_collections: u64 = 0;
     for (name, text, expected) in rows {
         let path = format!("<clause-value-rooting: {name}>");
-        let stress = run_program_collect_every_alloc(
+        let stress = watchdog::finished(
+            run_program_collect_every_alloc(
+                &path,
+                text.as_bytes().to_vec(),
+                correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+            ),
             &path,
-            text.as_bytes().to_vec(),
-            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
         );
         assert_eq!(
             String::from_utf8_lossy(&stress.stdout),
@@ -532,10 +542,13 @@ fn a_clause_value_survives_the_handler_its_boundary_runs() {
 fn a_message_driven_loops_to_and_by_survive_collect_on_every_allocation() {
     let path = "lang/do_object_bounds_rooted.rex";
     let text = std::fs::read(corpus_dir().join(path)).expect("the witness is in the corpus");
-    let stress = run_program_collect_every_alloc(
+    let stress = watchdog::finished(
+        run_program_collect_every_alloc(
+            path,
+            text,
+            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+        ),
         path,
-        text,
-        correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
     );
     assert_eq!(
         String::from_utf8_lossy(&stress.stdout),
@@ -605,10 +618,13 @@ fn values_compound_write_roots_the_old_value_before_the_stems_first_allocation()
     let mut total_collections: u64 = 0;
     for (name, text, expected) in rows {
         let path = format!("<value-compound-write-rooting: {name}>");
-        let stress = run_program_collect_every_alloc(
+        let stress = watchdog::finished(
+            run_program_collect_every_alloc(
+                &path,
+                text.as_bytes().to_vec(),
+                correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+            ),
             &path,
-            text.as_bytes().to_vec(),
-            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
         );
         assert_eq!(
             String::from_utf8_lossy(&stress.stdout),
@@ -660,10 +676,13 @@ fn values_environment_write_roots_the_old_value_before_the_stores_allocation() {
     ];
     for (name, text, expected) in rows {
         let path = format!("<value-environment-write-rooting: {name}>");
-        let stress = run_program_collect_every_alloc(
+        let stress = watchdog::finished(
+            run_program_collect_every_alloc(
+                &path,
+                text.as_bytes().to_vec(),
+                correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+            ),
             &path,
-            text.as_bytes().to_vec(),
-            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
         );
         assert_eq!(
             String::from_utf8_lossy(&stress.stdout),
@@ -731,10 +750,13 @@ fn a_loops_per_pass_roots_outlive_the_pass_and_not_the_loop() {
     ];
     for row in rows {
         let path = format!("<loop-pass-rooting: {}>", row.name);
-        let stress = run_program_collect_every_alloc(
+        let stress = watchdog::finished(
+            run_program_collect_every_alloc(
+                &path,
+                row.program.as_bytes().to_vec(),
+                correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
+            ),
             &path,
-            row.program.as_bytes().to_vec(),
-            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE * 10),
         );
         assert_eq!(
             String::from_utf8_lossy(&stress.stdout),

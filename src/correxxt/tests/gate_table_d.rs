@@ -2,6 +2,7 @@
 
 mod gate_tables;
 mod support;
+mod watchdog;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -9,10 +10,10 @@ use std::path::{Path, PathBuf};
 
 use gate_tables::{
     Descriptors, Report, Structural, Verdict, assert_no_structural_failures, compare_raw, excerpt,
-    is_loud, refused_construct, run_gate_probe, stdout_lines, verdict, verdict_is_gated,
-    verdict_label,
+    is_loud, refused_construct, run_gate_probe, stdout_lines, unfinished_probe, verdict,
+    verdict_is_gated, verdict_label,
 };
-use support::oracle::{did_not_finish, wrapped_exit_code};
+use support::oracle::{unfinished, wrapped_exit_code};
 
 /// The committed row set, derived from the two authorities by
 /// `rexx-extract-docs` and re-derived in both directions by
@@ -291,16 +292,15 @@ fn directive_option_gate_table() {
         };
 
         let crate_side = run_gate_probe(&abs);
+        if let Some(failure) = unfinished_probe(&crate_side, &probe) {
+            structural.push(failure);
+            continue;
+        }
         let cpp = oracle.run(&abs);
-        if did_not_finish(&cpp) {
+        if let Some(detail) = unfinished(&cpp, "the oracle") {
             structural.push(Structural {
                 subject: probe.clone(),
-                detail: format!(
-                    "the oracle did not finish: {:?}. Whatever it left on its \
-                     descriptors is where it was interrupted, not an answer to \
-                     compare",
-                    cpp.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -349,7 +349,7 @@ fn directive_option_gate_table() {
             verdict: (answered == expected && !refusal_missing).then(|| verdict(differs)),
             loud: is_loud(&crate_side),
             refused: refused_construct(&crate_side.stderr),
-            oracle_exit: cpp.expect_exit_code(),
+            oracle_exit: cpp.exit_code(),
             oracle_stdout: cpp.stdout,
             oracle_stderr: cpp.stderr,
             crate_exit: wrapped_exit_code(crate_side.exit_code),

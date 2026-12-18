@@ -6,28 +6,28 @@
 //! privately is a method or class a program can see. The shared layer the
 //! socket classes build on:
 //!
-//! - [`address`]: hosts, addresses, ports and service names, and how
+//! - [`address`](oosockets::address): hosts, addresses, ports and service names, and how
 //!   addresses are shown.
-//! - [`error`]: the `SYNTAX` 48.3 and 48.4 conditions and their `ADDITIONAL`.
-//! - [`wait`]: waits that park only the calling activity, over the `rxsock`
+//! - [`error`](oosockets::error): the `SYNTAX` 48.3 and 48.4 conditions and their `ADDITIONAL`.
+//! - [`wait`](oosockets::wait): waits that park only the calling activity, over the `rxsock`
 //!   reactor, and the timeout arguments that limit them.
-//! - [`lookup`]: the lookup engine every name goes through.
-//! - [`network`]: the `Network` class's methods for names and interfaces.
+//! - [`lookup`](oosockets::lookup): the lookup engine every name goes through.
+//! - [`network`](oosockets::network): the `Network` class's methods for names and interfaces.
 //!
 //! The stream sockets:
 //!
-//! - [`transport`]: the way a connection's bytes go, which TLS replaces in
+//! - [`transport`](oosockets::transport): the way a connection's bytes go, which TLS replaces in
 //!   place.
 //! - [`stream`]: `TCPSocket` and `UnixSocket` as streams.
-//! - [`connect`]: making a connection.
-//! - [`server`]: `TCPServerSocket` and `UnixServerSocket`.
-//! - [`options`]: the socket options of every class.
-//! - [`select`]: waiting on several sockets at once.
+//! - [`connect`](oosockets::connect): making a connection.
+//! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
+//! - [`options`](oosockets::options): the socket options of every class.
+//! - [`select`](oosockets::select): waiting on several sockets at once.
 //!
 //! The datagram sockets:
 //!
-//! - [`udp`]: `UDPSocket`, and the `Datagram` objects a receive answers.
-//! - [`multicast`]: `MulticastSocket`'s groups and settings.
+//! - [`udp`](oosockets::udp): `UDPSocket`, and the `Datagram` objects a receive answers.
+//! - [`multicast`](oosockets::multicast): `MulticastSocket`'s groups and settings.
 
 pub(crate) mod address;
 pub(crate) mod connect;

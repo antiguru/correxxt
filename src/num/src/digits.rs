@@ -1,4 +1,4 @@
-//! A [`Number`]'s decimal digits, held inline while they are few.
+//! A [`Number`](crate::Number)'s decimal digits, held inline while they are few.
 
 /// How many decimal digits fit without a heap allocation.
 pub(crate) const INLINE_DIGITS: usize = 30;
@@ -10,7 +10,7 @@ fn inline_len(len: usize) -> u8 {
 }
 
 /// Most significant digit first, each value 0..=9 -- the same contract
-/// [`Number::digits`] always had, with the storage decided by length.
+/// [`Number::digits`](crate::Number::digits) always had, with the storage decided by length.
 #[derive(Clone)]
 pub(crate) enum Digits {
     Inline { len: u8, buf: [u8; INLINE_DIGITS] },

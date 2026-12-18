@@ -2,7 +2,7 @@
 element: "Set"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Set Class; Builtin Classes > Collection Classes > Set Class > new (Class Method); Builtin Classes > Collection Classes > Set Class > of (Class Method); Builtin Classes > Collection Classes > Set Class > []; Builtin Classes > Collection Classes > Set Class > []=; Builtin Classes > Collection Classes > Set Class > allIndexes; Builtin Classes > Collection Classes > Set Class > allItems; Builtin Classes > Collection Classes > Set Class > at; Builtin Classes > Collection Classes > Set Class > empty; Builtin Classes > Collection Classes > Set Class > hasIndex; Builtin Classes > Collection Classes > Set Class > hasItem; Builtin Classes > Collection Classes > Set Class > index; Builtin Classes > Collection Classes > Set Class > intersection; Builtin Classes > Collection Classes > Set Class > isEmpty; Builtin Classes > Collection Classes > Set Class > items; Builtin Classes > Collection Classes > Set Class > makeArray; Builtin Classes > Collection Classes > Set Class > put; Builtin Classes > Collection Classes > Set Class > putAll; Builtin Classes > Collection Classes > Set Class > remove; Builtin Classes > Collection Classes > Set Class > removeItem; Builtin Classes > Collection Classes > Set Class > subset; Builtin Classes > Collection Classes > Set Class > supplier; Builtin Classes > Collection Classes > Set Class > union; Builtin Classes > Collection Classes > Set Class > xor"
-deviations: [33, 84, 109, 125]
+deviations: [33, 84, 109, 125, 239]
 ---
 
 # Set
@@ -806,17 +806,19 @@ s~putAll(.nil) => 93.948
 
 r[class.set.operand]
 `putAll`, `union`, `intersection` and `xor` read their argument by sending it
-`isA` with the class `Collection`: an answer of 1 means the argument is sent
-`allItems`, an answer of 0 means it is sent `makeArray`, and any other answer,
+`isA` with the class `Collection`, whose answer is read as [a truth
+value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): 1
+means the argument is sent `allItems`, 0 means it is sent `makeArray`, an answer
+that is not a string counts as the string it converts to, and any other value,
 `.nil` among them, raises `SYNTAX 34.1`. An argument that does not understand
 the message it is sent, `.nil` among them, raises `SYNTAX 93.948`. `subset`
-sends no `isA`: it sends `allItems` to its argument whatever it is.
-`difference` is not declared by `Set`; [the operand rule of
+sends no `isA`: it sends `allItems` to its argument whatever it is. `difference`
+is not declared by `Set`; [the operand rule of
 `Collection`](r:class.collection.operand) reads its argument. The operations
 check the number of arguments first: none raises `SYNTAX 93.901` and a second
 raises `SYNTAX 93.902`. What the argument answers is read as [the list
-rule](r:class.set.operand.list) says. The example records the messages that
-each kind of argument is sent.
+rule](r:class.set.operand.list) says. The example records the messages that each
+kind of argument is sent.
 
 ```rexx
 .local~log = .array~new
@@ -871,6 +873,43 @@ xor: isA+allItems isA+makeArray 34.1 93.948
 subset: allItems allItems allItems 93.948
 ```
 
+```rexx
+do v over .array~of(.one~new, .zero~new, .two~new, ' 1')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .set~of('x')~union(.asker~new)~items
+  return
+bad: say condition('o')~code
+  return
+::class one
+::method makestring
+  return '1'
+::class zero
+::method makestring
+  return '0'
+::class two
+::method makestring
+  return '2'
+::class asker
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('a', 'b')
+::method makearray
+  return .array~of('a')
+```
+
+```output
+3
+2
+34.1
+34.1
+```
+
 r[class.set.operand.list]
 The answer of `allItems` or `makeArray` is read by sending it `items`, with no
 argument, and then `[]` with each position from 1 up to the number that `items`
@@ -883,9 +922,11 @@ positions as it has items, not as its size. An answer that is a `List`, or an
 instance of a subclass of `List`, is the one kind read otherwise: its members
 are all its items, in the order of the list, not the entries at the positions 1
 up to its number of items ([Deviation 125](r:class.set.deviation.125)). The
-answer of `items` is read as a number: one that is not a number raises `SYNTAX
-41.1`, and a negative one reads no position. An error that `[]` raises is the
-error of the operation, after the members before it have been handled.
+answer of `items` is read as a number: a string that is not a number raises
+`SYNTAX 41.1`, a negative one reads no position, and an answer that is not an
+instance of `String`, `.nil` and an `Array` among them, raises `SYNTAX 93.948`
+before any position is read. An error that `[]` raises is the error of the
+operation, after the members before it have been handled.
 
 ```rexx
 a = .array~new(5)
@@ -900,6 +941,8 @@ s = .set~new
 s~putAll(.pk~new(.logarr~of('p', 'q')))
 say s~allItems~sort~makeString('L', ',')
 call try 's~putAll(.pk~new(.walk~new("x", "e")))'
+call try 's~union(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 's~putAll(.pk~new(.walk~new(.nil, "e")))'
 s = .set~new
 call try 's~putAll(.pk~new(.walk~new(2, "boom")))'
 say s~items s~hasItem('boom1')
@@ -951,6 +994,8 @@ items
 [] 2
 p,q
 s~putAll(.pk~new(.walk~new("x", "e"))) => 41.1
+s~union(.pk~new(.walk~new(.array~of(1), "e"))) => 93.948
+s~putAll(.pk~new(.walk~new(.nil, "e"))) => 93.948
 s~putAll(.pk~new(.walk~new(2, "boom"))) => 93.900
 1 1
 s~putAll(.pk~new(.object~new)) => 93.948
@@ -962,8 +1007,12 @@ r[class.set.union]
 each member of the argument has been added to it: for each member, in the
 order of [the list rule](r:class.set.operand.list), `hasIndex` is sent to the
 copy with the member and, when that answers false, `put` with the member as
-the only argument. The receiver and the argument are not changed, and the copy
-is an instance of the class of the receiver.
+the only argument. The answer of `hasIndex` is read as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to, and one that is then neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.901` ([Deviation 239](r:class.set.deviation.239)). The
+receiver and the argument are not changed, and the copy is an instance of the
+class of the receiver.
 
 ```rexx
 a = .set~of('a', 'b')
@@ -1434,4 +1483,35 @@ say .set~of('q', 'r')~subset(.pk~new(.list~of('q', 'r')))
 ```output
 3 1 1 1 0
 1
+```
+
+r[class.set.deviation.239]
+The answer of the `hasIndex` that `union` sends its copy of the receiver is read
+as a truth value, as [the union rule](r:class.set.union) says, so an object that
+converts to `1` counts as 1 and `.nil` raises `SYNTAX 34.901`. ooRexx raises
+`SYNTAX 93.948` for both.
+
+```rexx
+do v over .array~of(.yes~new, .nil)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .ss~of('a')~union(.array~of('b'))~items
+  return
+bad: say condition('o')~code
+  return
+::class ss subclass set
+::method hasIndex
+  return .local~answer
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+1
+34.901
 ```

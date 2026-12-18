@@ -2,6 +2,7 @@
 //! attributes and constants, libraries, and the executable records.
 
 use crate::activation::{Activation, CallType, MethodIdentity};
+use crate::builtin::rexxutil::macros;
 use crate::clause::SavedClauseState;
 use crate::directives::{
     AnnotatedSite, FileClasses, annotation_target, attribute_dictionary_keys, class_install_order,
@@ -603,7 +604,32 @@ impl Interp {
         if let Some(package) = self.program_package(loaded) {
             self.roots.activity_mut().push_temp(package);
         }
+        // **A `::REQUIRES` being installed waits pinned** for a prologue
+        // another activity runs (`r[env.search.required]`): the install is
+        // half done, so it cannot park and be entered again. The prologue
+        // runs pinned below this activity, so the wait is inverted
+        // (Deviation 14).
+        if directive {
+            self.await_prologue_pinned(loaded)?;
+        }
         Ok(loaded)
+    }
+
+    /// Waits on this Rust stack until no other activity runs `package`'s
+    /// prologue; 98.905 where the wait would close a ring of waits
+    /// (`r[conc.locks.deadlock]`).
+    fn await_prologue_pinned(&mut self, package: ProgramId) -> Result<(), Failure> {
+        while let Some(runner) = self.prologue_runner_elsewhere(package) {
+            if self.deadlocks(runner) {
+                return Err(Raised::deadlock().into());
+            }
+            park_point!(self, crate::pinning::ParkKind::Prologue);
+            if let Some(failure) = self.pinned_wait(crate::scheduler::ParkReason::Prologue(package))
+            {
+                return Err(failure);
+            }
+        }
+        Ok(())
     }
 
     /// [`Interp::load_requires`]'s lookup and load.
@@ -657,47 +683,83 @@ impl Interp {
             (true, None) => self.resolve_search(None, name, true),
         };
         let looked_up = if replaced { name } else { original };
-        // **A package this crate ships is found after every route**, so a
-        // program's own file of the same name wins, as one beside a program
-        // does over the copy in the interpreter's `bin` directory.
-        let shipped = match &found {
-            Some(_) => None,
-            None => crate::packages::lookup(looked_up),
-        };
-        let located = found
-            .clone()
-            .or_else(|| shipped.map(|package| package.path()));
-        let resolved = match located.clone() {
-            Some(resolved) if replaced => Some(resolved),
-            Some(resolved) => {
-                let Some(checked) =
-                    self.check_requires_access(manager, &resolved, &mut inherited)?
-                else {
-                    return Err(Raised::requires_file_not_found(original).into());
+        // **A macro is looked for before the file and after it**
+        // (`r[env.search.required]`): one added with the order `B` before the
+        // routes, one added with `A` once they found nothing. Either is
+        // installed under the name it was looked for by, which is its
+        // package's name and has no directory.
+        let held = [manager, inherited];
+        let macro_before = self.required_macro(looked_up, macros::BEFORE, &held);
+        let (resolved, text, found) = match macro_before {
+            Some(image) => (looked_up.to_vec(), image, None),
+            None => {
+                // **A package this crate ships is found after every route**, so a
+                // program's own file of the same name wins, as one beside a program
+                // does over the copy in the interpreter's `bin` directory.
+                let shipped = match &found {
+                    Some(_) => None,
+                    None => crate::packages::lookup(looked_up),
                 };
-                Some(checked.to_vec())
+                let located = found
+                    .clone()
+                    .or_else(|| shipped.map(|package| package.path()));
+                let resolved = match located.clone() {
+                    Some(resolved) if replaced => Some(resolved),
+                    Some(resolved) => {
+                        let Some(checked) =
+                            self.check_requires_access(manager, &resolved, &mut inherited)?
+                        else {
+                            return Err(Raised::requires_file_not_found(original).into());
+                        };
+                        Some(checked.to_vec())
+                    }
+                    None => None,
+                };
+                if let Some(resolved) = &resolved
+                    && let Some(&loaded) = self.required_packages.get(&resolved[..])
+                {
+                    self.check_not_installing(loaded)?;
+                    self.required_packages.insert(original.into(), loaded);
+                    return Ok(loaded);
+                }
+                match resolved {
+                    // `getRequiresFile` translates the name it was given, the manager's
+                    // replacement included, and an unreadable one is 3.1 naming it.
+                    Some(resolved) => {
+                        let text = match shipped {
+                            Some(package) if located.as_deref() == Some(&resolved[..]) => {
+                                package.source.to_vec()
+                            }
+                            _ => match std::fs::read(crate::paths::os_path(&resolved)) {
+                                Ok(text) => text,
+                                Err(_) => {
+                                    return Err(
+                                        Raised::executable_file_unreadable(&resolved).into()
+                                    );
+                                }
+                            },
+                        };
+                        (resolved, text, found)
+                    }
+                    None => {
+                        let held = [manager, inherited];
+                        match self.required_macro(looked_up, macros::AFTER, &held) {
+                            Some(image) => (looked_up.to_vec(), image, None),
+                            None => {
+                                return Err(Raised::requires_file_not_found(original).into());
+                            }
+                        }
+                    }
+                }
             }
-            None => None,
         };
-        if let Some(resolved) = &resolved
-            && let Some(&loaded) = self.required_packages.get(&resolved[..])
-        {
-            self.check_not_installing(loaded)?;
-            self.required_packages.insert(original.into(), loaded);
+        // **A load that waited for the macrospace answers what another
+        // activity loaded meanwhile** (`r[env.search.required]`): the wait
+        // lets other activities run (`r[native.threads.blocking]`).
+        let keys = [original, looked_up, &resolved[..]];
+        if let Some(loaded) = self.loaded_meanwhile(&keys, found.as_deref())? {
             return Ok(loaded);
         }
-        let Some(resolved) = resolved else {
-            return Err(Raised::requires_file_not_found(original).into());
-        };
-        // `getRequiresFile` translates the name it was given, the manager's
-        // replacement included, and an unreadable one is 3.1 naming it.
-        let text = match shipped {
-            Some(package) if located.as_deref() == Some(&resolved[..]) => package.source.to_vec(),
-            _ => match std::fs::read(crate::paths::os_path(&resolved)) {
-                Ok(text) => text,
-                Err(_) => return Err(Raised::executable_file_unreadable(&resolved).into()),
-            },
-        };
         let parsed = Rc::new(self.parse_file(text, &resolved)?);
         let required = self.load_program(Rc::clone(&parsed));
         self.required_paths
@@ -733,8 +795,10 @@ impl Interp {
                 .running_activation()
                 .map(|activation| activation.settings.clone()),
         };
-        if let Err(failure) = self.run_loaded(parsed, required, CallType::Requires, None, requirer)
-        {
+        let ran = self.run_prologue_of(required, |interp| {
+            interp.run_loaded(parsed, required, CallType::Requires, None, requirer)
+        });
+        if let Err(failure) = ran {
             // `getRequiresFile` caches a package only once it has translated,
             // so a later ask for one whose translation raised translates it
             // again; a package that failed to install or in its prologue
@@ -749,6 +813,44 @@ impl Interp {
             return Err(failure);
         }
         Ok(required)
+    }
+
+    /// The image of the macro `name` where the macrospace holds one added with
+    /// the order `position`, asked of the API service with `held` rooted
+    /// ([`Interp::api_request`]). With no service there is no macro, and
+    /// nothing is asked.
+    fn required_macro(
+        &mut self,
+        name: &[u8],
+        position: u64,
+        held: &[Option<ObjRef>],
+    ) -> Option<Vec<u8>> {
+        if !crate::rxapi_client::service_present() {
+            return None;
+        }
+        self.api_request(held, || {
+            match macros::macro_position(name) == Some(position) {
+                true => macros::macro_image(name),
+                false => None,
+            }
+        })
+    }
+
+    /// The package already loaded under one of `names`, or from the file
+    /// `found`: [`Interp::find_requires`]' last look at the cache before it
+    /// installs a package of its own.
+    fn loaded_meanwhile(
+        &self,
+        names: &[&[u8]],
+        found: Option<&[u8]>,
+    ) -> Result<Option<ProgramId>, Failure> {
+        for key in names.iter().copied().chain(found) {
+            if let Some(&loaded) = self.required_packages.get(key) {
+                self.check_not_installing(loaded)?;
+                return Ok(Some(loaded));
+            }
+        }
+        Ok(None)
     }
 
     /// The security manager's `REQUIRES` checkpoint.
@@ -1065,8 +1167,51 @@ impl Interp {
         let running = self
             .running_activation()
             .map(|activation| activation.settings.clone());
-        self.run_loaded(parsed, id, CallType::Requires, None, running)?;
+        match requires {
+            true => self.run_prologue_of(id, |interp| {
+                interp.run_loaded(parsed, id, CallType::Requires, None, running)
+            })?,
+            false => self.run_loaded(parsed, id, CallType::Requires, None, running)?,
+        };
         Ok(id)
+    }
+
+    /// `run`, the install and prologue of `package`, which a load of it from
+    /// another activity meanwhile waits for (`r[env.search.required]`).
+    fn run_prologue_of<T>(
+        &mut self,
+        package: ProgramId,
+        run: impl FnOnce(&mut Interp) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        self.prologue_started(package);
+        let ran = run(self);
+        self.prologue_ended(package);
+        ran
+    }
+
+    /// Waits, where another activity runs the prologue of `package`, until
+    /// that prologue ends, whether it returns or raises; a load from inside
+    /// the prologue on its own activity answers at once. 98.905 where the
+    /// wait would close a ring of waits (`r[conc.locks.deadlock]`).
+    /// `receiver` is the primitive method's, and `resume` what it answers once
+    /// woken where no Rust frame pins the activity ([`Interp::park_native`]).
+    /// Where one does, the wait is pinned, and the prologue runs pinned below
+    /// it: an inverted wait (Deviation 14).
+    pub(crate) fn await_prologue(
+        &mut self,
+        package: ProgramId,
+        resume: crate::dispatch::NativeResume,
+        receiver: ObjRef,
+    ) -> Result<Option<crate::dispatch::NativeStarted>, Failure> {
+        let Some(runner) = self.prologue_runner_elsewhere(package) else {
+            return Ok(None);
+        };
+        if self.deadlocks(runner) {
+            return Err(Raised::deadlock().into());
+        }
+        park_point!(self, crate::pinning::ParkKind::Prologue);
+        let reason = crate::scheduler::ParkReason::Prologue(package);
+        self.park_native(reason, resume, receiver).map(Some)
     }
 
     /// Moves what the first walk recorded for one `::CLASS` and for the

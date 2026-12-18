@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, Outcome, run_program};
-use support::oracle::{Oracle, did_not_finish, locate};
+use support::oracle::{Oracle, assert_finished, locate};
 
 /// The same directory `ir_recorded.rs` walks. Two tests reading one directory is
 /// the point: one says this crate matches the recording, the other says the
@@ -80,15 +80,10 @@ fn render_oracle(oracle: &Oracle, run_dir: &Path, label: &str, program: &str) ->
     fs::write(&path, program.as_bytes())
         .unwrap_or_else(|e| panic!("cannot write {}: {e}", path.display()));
     let outcome = oracle.run(&path);
-    // An unconditional `assert!` naming the stanza, before `expect_exit_code`
+    // An unconditional `assert!` naming the stanza, before `exit_code`
     // below can reach its own path-less panic.
-    assert!(
-        !did_not_finish(&outcome),
-        "{label}: the oracle did not finish: {:?} -- a structural failure, not \
-         a byte comparison",
-        outcome.termination
-    );
-    let exit_code = outcome.expect_exit_code();
+    assert_finished(&outcome, &format!("{label}: the oracle"));
+    let exit_code = outcome.exit_code();
     let shown = path.to_string_lossy().into_owned();
     let rewrite = |bytes: Vec<u8>| {
         String::from_utf8_lossy(&bytes)

@@ -7,11 +7,21 @@ use correxxt_parse::parse_program;
 const RUN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn run(source: &str) -> Outcome {
-    run_program(
-        "/tmp/scheduler.rex",
-        source.as_bytes().to_vec(),
-        Invocation::none().with_deadline(RUN_DEADLINE),
-    )
+    run_with(source, Invocation::none().with_deadline(RUN_DEADLINE))
+}
+
+/// Fails, showing what the run printed, where `outcome` is a run stopped at
+/// its deadline: what it printed before it stopped is where it stopped, never
+/// an answer, however much of the expected one it is.
+fn finished(outcome: Outcome) -> Outcome {
+    assert!(
+        !(outcome.exit_code == crate::DEADLINE_EXIT
+            && outcome.stderr.ends_with(crate::DEADLINE_REPORT)),
+        "the run did not end on its own\n--- stdout\n{}\n--- stderr\n{}",
+        stdout(&outcome),
+        stderr(&outcome)
+    );
+    outcome
 }
 
 fn stdout(outcome: &Outcome) -> String {
@@ -20,6 +30,38 @@ fn stdout(outcome: &Outcome) -> String {
 
 fn stderr(outcome: &Outcome) -> String {
     String::from_utf8_lossy(&outcome.stderr).into_owned()
+}
+
+/// `finished` fails a run stopped at its deadline, showing what it printed,
+/// and hands back a run that ended by itself.
+#[test]
+fn a_run_stopped_at_its_deadline_fails_with_what_it_printed() {
+    let message = |outcome: Outcome| {
+        std::panic::catch_unwind(|| finished(outcome))
+            .err()
+            .map(|panic| {
+                panic
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .expect("a formatted message")
+            })
+    };
+    let stopped = Outcome::new(
+        crate::DEADLINE_EXIT,
+        b"the answer\n".to_vec(),
+        [&b"a complaint\n"[..], crate::DEADLINE_REPORT].concat(),
+    );
+    let text = message(stopped).expect("a run stopped at its deadline passed");
+    assert!(
+        text.contains("did not end on its own")
+            && text.contains("the answer")
+            && text.contains("a complaint"),
+        "{text}"
+    );
+    assert_eq!(
+        message(Outcome::new(3, b"the answer\n".to_vec(), Vec::new())),
+        None
+    );
 }
 
 /// rexxref, CALL ON: a trap is delayed from the raise on, and an ERROR raised
@@ -284,6 +326,99 @@ fn a_started_wait_nothing_can_end_is_refused_at_the_programs_end() {
     );
 }
 
+/// Main waits inside INTERPRET, with `$WAIT`, for a line of the session queue
+/// that a started activity queues once its own pinned sleep ends. Main's wait
+/// runs on top of that sleep, so the activity is suspended beneath the wait.
+/// The oracle prints `main got fed` and `fed`.
+const BURIED_FEEDER: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+    interpret \"$WAIT\"\nsay 'main got' x\nsay t~result\n\
+    ::class feeder\n::method go\n  interpret 'call SysSleep 1; queue \"fed\"'\n  return 'fed'\n";
+
+/// The reads of the session queue that wait for a line, `lineIn` and the
+/// `LINEIN` of `QUEUE:`, which sends it.
+const QUEUE_WAITS: [&str; 2] = ["x = .rexxqueue~new~lineIn", "x = linein('QUEUE:')"];
+
+/// A pinned wait for a line of the session queue that only an activity
+/// suspended beneath it can queue is refused as inverted, exit code 120, as
+/// the other inverted waits are (Deviation 14), on the plain schedule and the
+/// simulation's.
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused() {
+    let sim = SwitchMode::Sim(crate::SimConfig::parse("sim:1").expect("a sim spec"));
+    for wait in QUEUE_WAITS {
+        for mode in [None, Some(sim.clone())] {
+            let mut invocation =
+                Invocation::none().with_deadline(std::time::Duration::from_secs(30));
+            if let Some(mode) = mode {
+                invocation = invocation.with_switch_mode(mode);
+            }
+            let outcome = run_with(&BURIED_FEEDER.replace("$WAIT", wait), invocation);
+            assert_eq!(
+                (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+                (
+                    120,
+                    "main waits\n".to_owned(),
+                    "correxxt: a pinned wait for a queue's line that only an activity pinned \
+                     below it can end is not implemented\n"
+                        .to_owned()
+                ),
+                "{wait}"
+            );
+        }
+    }
+}
+
+/// A pinned wait for a line of the session queue ends with the line another
+/// activity queues meanwhile, by the `QUEUE` instruction or by the queue's
+/// `queue` method, as on the oracle.
+#[test]
+fn a_pinned_queue_wait_gets_the_line_another_activity_queues() {
+    for wait in QUEUE_WAITS {
+        for queue in ["queue 'fed'", ".rexxqueue~new~queue('fed')"] {
+            let outcome = run(&format!(
+                "t = .feeder~new~start('go')\ninterpret \"{wait}\"\nsay 'main got' x\n\
+                 say t~result\n::class feeder\n::method go\n  call SysSleep 0.5\n  {queue}\n\
+                 \x20 return 'fed'\n"
+            ));
+            assert_eq!(
+                (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+                (0, "main got fed\nfed\n".to_owned(), String::new()),
+                "{wait} {queue}"
+            );
+        }
+    }
+}
+
+/// A wait for a line of the session queue while every other activity waits
+/// for something nothing can end is refused as a wait nothing can end, exit
+/// code 120, pinned or not, where the oracle blocks for ever (Deviation 20).
+// spec: conc.activities.deviation.20
+#[test]
+fn a_queue_wait_the_other_activities_cannot_end_is_refused() {
+    for wait in [
+        "x = .rexxqueue~new~lineIn",
+        "interpret 'x = .rexxqueue~new~lineIn'",
+    ] {
+        let outcome = run_with(
+            &format!(
+                "m = .reader~new~start('go')\nsay 'result' m~result\n\
+                 ::class reader\n::method go\n  {wait}\n  return x\n"
+            ),
+            Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+        );
+        assert_eq!(
+            (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+            (
+                120,
+                String::new(),
+                "correxxt: a wait that nothing left to run can end is not implemented\n".to_owned()
+            ),
+            "{wait}"
+        );
+    }
+}
+
 /// The worktree's `build/lib`, which holds the extensions built from the
 /// oracle's test sources.
 fn build_libraries() -> std::path::PathBuf {
@@ -317,7 +452,7 @@ fn a_wait_after_an_external_library_loaded_is_not_refused() {
          ::class w\n::method waiton\n  use arg m\n  say 'waits'\n  return m~result\n",
     ] {
         let began = std::time::Instant::now();
-        let outcome = run_with(
+        let outcome = run_until_its_deadline(
             source,
             Invocation::none()
                 .with_environment(environment.clone())
@@ -375,7 +510,13 @@ fn the_switch_stays_off_after_a_classic_load_and_drop() {
 /// A run of `source` with `build/lib` on the library path, bounded by a
 /// deadline, with `library` (a `::REQUIRES` directive or nothing) after it.
 fn run_loading(source: &str, library: &str) -> Outcome {
-    run_with(
+    finished(run_loading_until_its_deadline(source, library))
+}
+
+/// [`run_loading`] for a test that waits for the deadline on purpose: a run
+/// stopped at it is handed back, not failed.
+fn run_loading_until_its_deadline(source: &str, library: &str) -> Outcome {
+    run_until_its_deadline(
         &format!("{source}{library}"),
         Invocation::none()
             .with_environment(vec![(
@@ -384,6 +525,440 @@ fn run_loading(source: &str, library: &str) -> Outcome {
             )])
             .with_deadline(std::time::Duration::from_secs(10)),
     )
+}
+
+/// [`a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused`] with an
+/// external native library loaded: the wait goes on (Deviation 14), and once
+/// it has waited five seconds with nothing else left to run, stderr says so,
+/// naming the activity it keeps from running. The run then lasts until its
+/// deadline.
+// spec: conc.locks.deviation.14
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the run must last until its deadline"
+)]
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library_loaded() {
+    let began = std::time::Instant::now();
+    let outcome = run_loading_until_its_deadline(
+        &BURIED_FEEDER.replace("$WAIT", QUEUE_WAITS[0]),
+        LOADED_OR_NOT[0],
+    );
+    assert!(
+        began.elapsed() >= std::time::Duration::from_secs(10),
+        "the wait ended before the deadline: {} {}",
+        outcome.exit_code,
+        stderr(&outcome)
+    );
+    assert_eq!(stdout(&outcome), "main waits\n");
+    // The seconds the line names are at least the five after which it is
+    // written, and fewer than the deadline's, so a loaded machine that writes
+    // it late still passes.
+    let stderr = stderr(&outcome);
+    let waited = stderr
+        .strip_prefix("correxxt: a pinned wait has waited ")
+        .and_then(|rest| {
+            rest.split_once(
+                " s for a queue's line while activity 1, which it keeps from running, makes no \
+                 progress\ncorrexxt: the run exceeded its deadline\n",
+            )
+        })
+        .filter(|(_, rest)| rest.is_empty())
+        .and_then(|(seconds, _)| seconds.parse::<u64>().ok());
+    assert!(
+        waited.is_some_and(|seconds| (5..10).contains(&seconds)),
+        "{stderr}"
+    );
+}
+
+/// A program waiting on something outside the process that another process
+/// ends: an untimed `SockAccept` of a listening socket, which a connection
+/// another process makes ends, and a command that runs until a file exists,
+/// which another process creates. `$OUTSIDE` starts that process `$DELAY`
+/// seconds later; `$FEED` is what an activity of the program would do to end
+/// the wait instead; `$WAIT` is the wait. Each is `(setup, outside, feed,
+/// wait, what the stall line names)`.
+#[cfg(unix)]
+const OUTSIDE_WAITS: [(&str, &str, &str, &str, &str); 2] = [
+    (
+        "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+         a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
+         call SockBind s, 'a.'\ncall SockListen s, 1\ncall SockGetSockName s, 'n.'\n\
+         .local~target = n.port\n",
+        "'(sleep $DELAY; bash -c \"exec 3<>/dev/tcp/127.0.0.1/'n.port'\") >/dev/null 2>&1 &'",
+        "c = SockSocket('AF_INET', 'SOCK_STREAM', 0); b.family = 'AF_INET'; \
+         b.port = .target; b.addr = '127.0.0.1'; call SockConnect c, 'b.'",
+        "x = SockAccept(s) >= 0",
+        "a socket",
+    ),
+    (
+        ".local~target = '$FLAG'\n",
+        "'(sleep $DELAY; touch $FLAG) >/dev/null 2>&1 &'",
+        "call lineout .target, 'x'; call lineout .target",
+        "'while [ ! -e $FLAG ]; do sleep 0.1; done; rm -f $FLAG'; x = rc = 0",
+        "a command's end",
+    ),
+];
+
+/// A run of [`OUTSIDE_WAITS`]' program `index`, with the outside process
+/// `delay` seconds later where there is a delay, `wait` as the program's
+/// body, in which `$WAIT` is the wait, and a file of its own as `$FLAG`,
+/// removed after the run, as an activity may write it once the wait is over.
+/// Answers the program and the run's outcome.
+#[cfg(unix)]
+fn run_outside_wait(index: usize, delay: Option<u32>, wait: &str) -> (String, Outcome) {
+    run_outside_wait_by(index, delay, wait, run_with)
+}
+
+/// [`run_outside_wait`], run by `run`.
+#[cfg(unix)]
+fn run_outside_wait_by(
+    index: usize,
+    delay: Option<u32>,
+    wait: &str,
+    run: fn(&str, Invocation) -> Outcome,
+) -> (String, Outcome) {
+    let (setup, outside, feed, plain, _) = OUTSIDE_WAITS[index];
+    let flag = std::env::temp_dir().join(format!(
+        "correxxt-outside-wait-{}-{index}-{}",
+        std::process::id(),
+        delay.unwrap_or(0)
+    ));
+    let _ = std::fs::remove_file(&flag);
+    let outside = delay.map_or(String::new(), |delay| {
+        outside.replace("$DELAY", &delay.to_string())
+    });
+    let source = format!(
+        "{setup}{outside}\n{wait}\n::requires 'rxsock' LIBRARY\n\
+         ::class feeder\n::method go\n  interpret \"call SysSleep 1; $FEED\"\n  return 'fed'\n"
+    )
+    .replace("$WAIT", plain)
+    .replace("$FEED", feed)
+    .replace("$FLAG", &flag.to_string_lossy());
+    let outcome = run(
+        &source,
+        Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+    );
+    let _ = std::fs::remove_file(&flag);
+    (source, outcome)
+}
+
+/// [`run_with`] on an interpreter with neither the process's socket reactor
+/// nor a pool thread to wait for sockets, so that a socket wait polls its
+/// sockets on a short sleep, as where the platform has no reactor and the
+/// system refuses a thread.
+#[cfg(unix)]
+fn run_polling_sockets(source: &str, invocation: Invocation) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_pool_bound(0);
+            crate::set_refuse_socket_reactor();
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
+}
+
+/// A pinned wait on something outside the process, a socket or a command's
+/// end, that only an activity suspended beneath it would end in the process
+/// goes on, as another process may end it, even where waits are refused as
+/// unending (Deviation 14); once it has waited five seconds with nothing else
+/// left to run, stderr says so, naming the activity it keeps from running.
+/// What the other process does later ends it, and the activity beneath goes
+/// on. The oracle ends the command's wait at once, as its activities run on
+/// threads of their own.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
+    for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
+        let (source, outcome) = run_outside_wait(
+            index,
+            Some(7),
+            "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+             interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        );
+        assert_eq!(
+            (stdout(&outcome), outcome.exit_code),
+            ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+            "{source}\n{}",
+            stderr(&outcome)
+        );
+        assert_pinned_stall(&stderr(&outcome), waits_for);
+    }
+}
+
+/// Asserts that `stderr` is the one line that reports a pinned wait for
+/// `waits_for` while activity 1, set aside below it, makes no progress. The
+/// seconds the line names are at least the five after which it is written,
+/// and fewer than the seven after which the other process ends the wait, so
+/// a loaded machine that writes it late still passes.
+#[cfg(unix)]
+fn assert_pinned_stall(stderr: &str, waits_for: &str) {
+    let waited = stderr
+        .strip_prefix("correxxt: a pinned wait has waited ")
+        .and_then(|rest| {
+            rest.strip_suffix(&format!(
+                " s for {waits_for} while activity 1, which it keeps from running, makes no \
+                 progress\n"
+            ))
+        })
+        .and_then(|seconds| seconds.parse::<u64>().ok());
+    assert!(
+        waited.is_some_and(|seconds| (5..7).contains(&seconds)),
+        "{waits_for}: {stderr}"
+    );
+}
+
+/// [`a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on`]'s socket
+/// wait where neither the process's reactor nor a pool thread waits for the sockets, so the wait
+/// polls them on a short sleep: it is watched as the others are, and stderr says that it waits.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_polls_is_reported_and_goes_on() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        run_polling_sockets,
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`run_with`] on an interpreter whose first socket wait waits with the
+/// process's reactor or a pool thread for three seconds only, after which it
+/// can have neither, so that the wait switches to polling its sockets on a
+/// short sleep three seconds in.
+#[cfg(unix)]
+fn run_switching_to_polling(source: &str, invocation: Invocation) -> Outcome {
+    run_switching_to_polling_after(3, source, invocation)
+}
+
+/// [`run_switching_to_polling`] with the switch `seconds` in.
+#[cfg(unix)]
+fn run_switching_to_polling_after(seconds: u64, source: &str, invocation: Invocation) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_lapse_socket_helper(std::time::Duration::from_secs(seconds));
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
+}
+
+/// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] where the
+/// wait switches to polling three seconds in: the watch counts from the
+/// wait's start, not from the switch, so the line comes five seconds after
+/// the wait began, before the other process ends it seven seconds in, and
+/// names the seconds the wait has lasted.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        run_switching_to_polling,
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start`]
+/// with the switch seven seconds in, after the wait's line was written, and
+/// the other process ending the wait ten seconds in: the wait is reported
+/// once, not again once it polls.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_reported_before_it_switches_to_polling_is_reported_once() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(10),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_switching_to_polling_after(7, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`run_with`] on an interpreter whose first socket wait's reactor or
+/// pool-thread wait ends `seconds` after it starts, before the wait is over,
+/// and is replaced by another, so that the wait goes on off the baton.
+#[cfg(unix)]
+fn run_replacing_socket_helper_after(
+    seconds: u64,
+    source: &str,
+    invocation: Invocation,
+) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_lapse_socket_helper_replaced(std::time::Duration::from_secs(seconds));
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
+}
+
+/// [`a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start`]
+/// where the wait's reactor or pool-thread wait ends three seconds in and
+/// another takes its place: the watch counts from the wait's start, not
+/// from the second's, so the line comes five seconds after the wait began,
+/// before the other process ends it seven seconds in.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_replacing_socket_helper_after(3, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start`]
+/// with the replacement six seconds in, after the wait's line was written,
+/// and the other process ending the wait thirteen seconds in: the wait is
+/// reported once, not again five seconds after the replacement.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_reported_before_its_helper_is_replaced_is_reported_once() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(13),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_replacing_socket_helper_after(6, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] with the
+/// other process ending the wait after a second, before it is reported, and
+/// a pinned sleep after it longer than the stall bound: the ended wait leaves
+/// no watch behind, so stderr does not report the sleep as a wait for a
+/// socket.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_that_polls_leaves_no_watch_once_it_ends() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(1),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\ninterpret \"call SysSleep 7\"\nsay t~result",
+        run_polling_sockets,
+    );
+    assert_eq!(
+        (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), String::new(), 0),
+        "{source}"
+    );
+}
+
+/// A wait on something outside the process, a socket or a command's end,
+/// with no other activity alive, is not refused as one nothing can end, as
+/// another process may end it (`r[conc.activities.waiting]`), and what the
+/// other process does ends it without a word.
+// spec: conc.activities.waiting
+#[cfg(unix)]
+#[test]
+fn an_outside_wait_another_process_ends_is_not_refused() {
+    for index in 0..OUTSIDE_WAITS.len() {
+        for wait in ["$WAIT", "interpret \"$WAIT\""] {
+            let (source, outcome) =
+                run_outside_wait(index, Some(1), &format!("{wait}\nsay 'got' x"));
+            assert_eq!(
+                (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+                ("got 1\n".to_owned(), String::new(), 0),
+                "{source}"
+            );
+        }
+    }
+}
+
+/// A pinned socket wait with a timeout ends by itself, so it is not watched
+/// as stalled however long it lasts, even with only an activity suspended
+/// beneath it left to run.
+#[cfg(unix)]
+#[test]
+fn a_pinned_timed_socket_wait_is_not_reported_as_stalled() {
+    let (source, outcome) = run_outside_wait(
+        0,
+        None,
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
+         say 'main got' x\nsay t~result",
+    );
+    assert_eq!(
+        (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+        ("main waits\nmain got 0\nfed\n".to_owned(), String::new(), 0),
+        "{source}"
+    );
 }
 
 /// The `::REQUIRES` of an external native library, and none.
@@ -918,7 +1493,14 @@ fn a_request_through_the_instance_of_a_dropped_interpreter_posts_nothing() {
     assert_eq!(inbox.drain().len(), 0, "a dropped interpreter's inbox grew");
 }
 
+/// `source` run under `invocation`, failing where it is stopped at its
+/// deadline.
 fn run_with(source: &str, invocation: Invocation) -> Outcome {
+    finished(run_until_its_deadline(source, invocation))
+}
+
+/// `source` run under `invocation`, for a test of where a deadline stops it.
+fn run_until_its_deadline(source: &str, invocation: Invocation) -> Outcome {
     run_program("/tmp/scheduler.rex", source.as_bytes().to_vec(), invocation)
 }
 
@@ -1380,7 +1962,7 @@ fn a_sleeper_wakes_while_main_is_busy() {
 #[test]
 fn a_deadline_ends_a_wait_on_a_later_sleeper() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "call SysSleep 30\nsay 'woke'\n",
         Invocation::none().with_deadline(std::time::Duration::from_millis(300)),
     );
@@ -1394,7 +1976,7 @@ fn a_deadline_ends_a_wait_on_a_later_sleeper() {
 #[test]
 fn a_deadline_ends_the_programs_wait_on_a_started_sleeper() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "t = .t~new~start('nap')\nsay 'main'\n::class t\n::method nap\n  call SysSleep 30\n",
         Invocation::none().with_deadline(std::time::Duration::from_millis(300)),
     );
@@ -2040,7 +2622,7 @@ fn a_blocked_guard_when_is_refused_at_the_programs_end() {
 #[test]
 fn an_uncancelled_ticker_keeps_the_programs_end_waiting() {
     let began = std::time::Instant::now();
-    let outcome = run_with(
+    let outcome = run_until_its_deadline(
         "t = .t~new\nk = .ticker~new(0.05, t)\nsay 'main done'\n\
          ::class t inherit AlarmNotification\n::method init\n  expose n\n  n = 0\n\
          ::method triggered\n  expose n\n  n = n + 1\n  if n = 3 then say 'ticked'\n",
@@ -2221,7 +2803,7 @@ mod spawn_failure;
 fn a_send_to_be_sent_again_counts_as_a_message_held() {
     let mut interp = Interp::new();
     assert!(
-        interp.only_stopped_activities_remain(),
+        interp.only_stopped_activities_remain(0),
         "an interpreter with nothing to run still has something held"
     );
     assert!(interp.activities.nothing_held_or_in_flight());
@@ -2231,7 +2813,7 @@ fn a_send_to_be_sent_again_counts_as_a_message_held() {
     };
     interp.activities.retrying.push((0, key));
     assert!(
-        !interp.only_stopped_activities_remain(),
+        !interp.only_stopped_activities_remain(0),
         "a send to be sent again was not counted as held"
     );
     assert!(
@@ -2294,6 +2876,55 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
         Some(waiter),
         "the lock was not passed on after the recall was refused"
     );
+}
+
+/// A thread that claims a vacancy no pool thread can serve runs its own callback there only where
+/// that callback is the next to serve (`Interp::serve_own_recall`). One held for a guard lock that
+/// another activity owns, as a send sent again for a lock a stopped activity held is, is not: the
+/// thread frees the vacancy and waits to be lent the baton, and the lock's owner runs only on a
+/// thread that serves the vacancy or once the vacating call has returned (a limit of
+/// `r[native.threads.blocking]`, #1752). Once the lock is granted, the recall is the next to serve.
+// spec: native.threads.blocking
+#[test]
+fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
+    use crate::guards::GuardKey;
+    use crate::scheduler::{ActivityId, Recall, Recaller};
+
+    let mut interp = Interp::new();
+    let (held, owner) = (ActivityId::test(1), ActivityId::test(2));
+    let key = GuardKey {
+        object: correxxt_core::ObjRef::heap(1, 0),
+        scope: correxxt_core::ObjRef::NIL,
+    };
+    assert!(matches!(
+        interp.activities.guards.try_reserve(key, owner, None),
+        crate::guards::Reserve::Held
+    ));
+    interp.activities.guards.queue_retry(key, held, None);
+    let recall = Recall {
+        by: Recaller::Context(1),
+        thread: std::thread::current().id(),
+        base: None,
+        room: None,
+    };
+    interp
+        .activities
+        .held
+        .push_back((recall, Some((key, held))));
+    assert!(
+        !interp.serve_own_recall(),
+        "a recall held for a lock another activity owns was served"
+    );
+    assert_eq!(interp.activities.held.len(), 1);
+    let next = interp.activities.guards.release(key);
+    assert_eq!(next, Some(held));
+    interp.grant_guard(key, held);
+    assert!(
+        interp.serve_own_recall(),
+        "the granted recall was not served"
+    );
+    assert!(interp.activities.held.is_empty());
+    let _baton = interp.leave_own_recall();
 }
 
 /// Runs `source` with frame blocks of `block` on an interpreter thread of its

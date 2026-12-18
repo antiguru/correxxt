@@ -199,8 +199,9 @@ listed group that passes, crashes, times out or runs no tests. Tests that assert
 how long a sleep took are listed in `ci/bsf-retried-tests.txt` (#1224): a loaded host stretches the
 measured window past the test's margin under the oracle and correxxt alike. A group listed there
 runs once more when its run ends normally and fails only the tests listed for it, and its second
-run decides its verdict. The script also runs locally, with the environment overrides listed in its
-header.
+run decides its verdict. Every group uses one API service, in a fresh private directory under the
+temporary directory, which the script stops and removes when it ends. The script also runs locally,
+with the environment overrides listed in its header.
 
 ## The ooSQLite examples
 
@@ -294,6 +295,10 @@ binary, or that it is alone.
   row bounds hold within one process, which nextest does not provide.
 * The method-body table runs against an API service directory of its own, set by a setup script:
   its `RexxQueue create` row is stable only against a service no other test holds open.
+* A harness that gives a run an API service of its own makes a fresh `0700` directory under the
+  temporary directory (`tests/support/api_socket.rs`), never under the target directory, and
+  fails when its socket path would not fit: a `REXX_API_DIR` whose socket path is too long is
+  refused, so the run would get no API service at all.
 * `scripts/build-testbinaries.sh` and `scripts/build-extensions.sh` take a lock and skip a build
   whose inputs are those of the build already present, so tests that need them may start at once.
   Both compile against `include/`. `build-testbinaries.sh --stage-only` only stages `librexx` and

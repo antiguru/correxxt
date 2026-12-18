@@ -42,7 +42,7 @@ struct Words<'a> {
     /// the same state; one index says the same thing, since the remaining
     /// length is always `text.len() - next`.
     next: usize,
-    /// The word [`step`] last found, as a byte range of `text`.
+    /// The word [`step`](Self::step) last found, as a byte range of `text`.
     word: Range<usize>,
 }
 

@@ -937,12 +937,8 @@ fn compare(case: &Case) -> Option<String> {
 }
 
 fn compare_outcome(case: &Case, outcome: &Outcome) -> Option<String> {
-    if watchdog::did_not_finish(outcome) {
-        return Some(
-            String::from_utf8_lossy(&outcome.stderr)
-                .trim_end()
-                .to_string(),
-        );
+    if let Some(report) = watchdog::unfinished(outcome, "the run") {
+        return Some(report);
     }
     // `chunks_refused` counts only an op naming a register outside its
     // chunk, which ends the run loudly: a compiler defect. A body or clause

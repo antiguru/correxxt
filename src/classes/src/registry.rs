@@ -1,5 +1,5 @@
 //! `ClassRegistry`: class objects, and the name-to-class registry, over
-//! [`ClassGraph`](crate::ClassGraph).
+//! [`ClassGraph`].
 
 use crate::class_graph::{ClassGraph, ClassKind, Epoch, InheritRefusal};
 use crate::method_dict::MethodSlot;

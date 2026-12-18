@@ -9,7 +9,7 @@
 //! about a kill at the bound does not depend on the machine:
 //!
 //! ```text
-//! bounded-run [--foreground] [-s SIGNAL] [-k DURATION] [-v KIB] DURATION COMMAND [ARG]...
+//! bounded-run [--foreground] [-s SIGNAL] [-k DURATION] [-v KIB] [-r FILE] DURATION COMMAND [ARG]...
 //! ```
 //!
 //! `-v` is not `timeout`'s: it limits the command's address space to `KIB`
@@ -20,6 +20,12 @@
 //! its resident set suggests. macOS refuses any limit below the address space
 //! a process has already reserved, which is far above what a test asks for, so
 //! there `-v` is not set and bounds nothing.
+//!
+//! `-r` is not `timeout`'s either: it writes to `FILE`, once the command has
+//! ended, `cut off` where `DURATION` passed first and `ended` where the
+//! command ended by itself. The answer alone cannot say which: a command a
+//! SIGKILL from elsewhere ended answers 137 as one stopped at the bound does,
+//! and a command may exit 124 itself.
 //!
 //! The command runs with this process's standard streams and environment.
 //! Arguments are taken as bytes, so any of them may be non-UTF-8. When the
@@ -52,6 +58,23 @@ use rustix::process::{
 const USAGE_STATUS: u8 = 125;
 const TIMED_OUT_STATUS: u8 = 124;
 const KILLED_STATUS: u8 = 137;
+
+/// What `-r` writes for a command `DURATION` stopped, and for one that ended by itself.
+const CUT_OFF_REPORT: &str = "cut off\n";
+const ENDED_REPORT: &str = "ended\n";
+
+/// Writes `text` to the `-r` file, if there is one; a file that cannot be written is said on
+/// stderr, and the check that reads it then fails for want of it.
+fn report(file: Option<&OsStr>, text: &str) {
+    if let Some(file) = file
+        && let Err(error) = std::fs::write(file, text)
+    {
+        eprintln!(
+            "bounded-run: cannot write {}: {error}",
+            file.to_string_lossy()
+        );
+    }
+}
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("bounded-run: {why}");
@@ -150,6 +173,7 @@ fn main() -> ExitCode {
     let mut signal = Signal::TERM;
     let mut kill_after = None;
     let mut address_space = None;
+    let mut report_file = None;
     let duration = loop {
         let Some(arg) = args.pop() else {
             return usage("missing operand");
@@ -182,6 +206,12 @@ fn main() -> ExitCode {
                     return usage("invalid address-space limit");
                 };
                 address_space = Some(kib.saturating_mul(1024));
+            }
+            b"-r" => {
+                let Some(value) = args.pop() else {
+                    return usage("option requires an argument -- 'r'");
+                };
+                report_file = Some(value);
             }
             _ => match parse_duration(&arg) {
                 Some(duration) => break duration,
@@ -222,7 +252,9 @@ fn main() -> ExitCode {
     };
     let group = !foreground;
     let start = Instant::now();
+    let report_file = report_file.as_deref();
     if let Some(status) = wait_until(&mut child, start + duration) {
+        report(report_file, ENDED_REPORT);
         return ExitCode::from(status_code(status));
     }
     send(&child, group, signal);
@@ -239,6 +271,7 @@ fn main() -> ExitCode {
         None => child.wait().ok(),
     };
     let ended_by_kill = status.is_some_and(|status| status.signal() == Some(9));
+    report(report_file, CUT_OFF_REPORT);
     ExitCode::from(if killed && ended_by_kill {
         KILLED_STATUS
     } else {

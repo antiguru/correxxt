@@ -505,14 +505,15 @@ false the walk ends. What `index` and `item` answer becomes the elements of
 the two arrays, whatever an override answers, and those arrays are the ones
 that every later call answers. An error raised by one of these messages ends
 the method with that error: an `available` that never answers 0 makes `next`
-raise `93.937`, one that answers anything other than the string `0` or `1`,
-even `' 1'` or `'1.0'`, raises `34.3`, and an `available`, `index` or `item`
-that answers no value raises `91.999`. The two methods send nothing to the
-arrays and nothing to the answers. A call that finds the arrays collected
-already sends the private message only, and the same messages are sent
-whichever of the two methods is the first call. In the example the first class
-counts the messages it receives, the second changes what `item` and `index`
-answer, and the third ends the walk early; the last example shows the errors.
+raise `93.937`, one whose answer is not `0` or `1` as [the truth
+rule](r:expr.logical.truth) reads it, even `' 1'` or `'1.0'`, raises `34.3`, and
+an `available`, `index` or `item` that answers no value raises `91.999`. The two
+methods send nothing to the arrays and nothing to the answers. A call that finds
+the arrays collected already sends the private message only, and the same
+messages are sent whichever of the two methods is the first call. In the example
+the first class counts the messages it receives, the second changes what `item`
+and `index` answer, and the third ends the walk early; the last example shows
+the errors.
 
 ```rexx
 .local~log = .array~new

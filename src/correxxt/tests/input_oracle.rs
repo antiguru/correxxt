@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use support::oracle::{CppOutcome, classify_termination, did_not_finish, write_and_wait};
+use support::oracle::{CppOutcome, assert_finished, classify_termination, write_and_wait};
 
 /// Env var that flips this file from a skip into the check.
 const GATE_ENV: &str = "REXX_CORPUS_GATE";
@@ -397,11 +397,11 @@ fn run_rust(path: &Path, args: &[&str], stdin: Option<&[u8]>) -> CppOutcome {
     // code here can only be a signal death, never the harness's own kill.
     // See `support::oracle::write_and_wait`'s doc for why this stays the
     // simpler, un-deadlined form rather than gaining one.
-    CppOutcome {
-        stdout: output.stdout,
-        stderr: output.stderr,
-        termination: classify_termination(output.status.code(), false),
-    }
+    CppOutcome::new(
+        output.stdout,
+        output.stderr,
+        classify_termination(output.status.code(), false),
+    )
 }
 
 /// Which of the three channels disagree. A local copy of
@@ -420,7 +420,7 @@ fn diffs(rust: &CppOutcome, cpp: &CppOutcome) -> Vec<&'static str> {
     {
         out.push("stderr");
     }
-    if rust.termination != cpp.termination {
+    if !rust.ended_as(cpp) {
         out.push("exit code");
     }
     out
@@ -464,15 +464,8 @@ fn command_line_arguments_and_the_console_agree_with_the_oracle() {
         // `Signaled` runs compare equal the same way two `Exited(0)` runs
         // do, and reading that as a pass is the one direction a structural
         // failure must never go.
-        assert!(
-            !did_not_finish(&rust) && !did_not_finish(&cpp),
-            "{} [{}]: a run that does not finish is a structural failure, \
-             not a divergence to diff -- rust {:?}, oracle {:?}",
-            case.name,
-            case.why,
-            rust.termination,
-            cpp.termination
-        );
+        assert_finished(&rust, &format!("{} [{}]: this crate", case.name, case.why));
+        assert_finished(&cpp, &format!("{} [{}]: the oracle", case.name, case.why));
 
         let channels = diffs(&rust, &cpp);
         if !channels.is_empty() {
@@ -487,10 +480,10 @@ fn command_line_arguments_and_the_console_agree_with_the_oracle() {
                 case.stdin.map(String::from_utf8_lossy),
                 String::from_utf8_lossy(&rust.stdout),
                 String::from_utf8_lossy(&rust.stderr),
-                rust.expect_exit_code(),
+                rust.exit_code(),
                 String::from_utf8_lossy(&cpp.stdout),
                 String::from_utf8_lossy(&cpp.stderr),
-                cpp.expect_exit_code(),
+                cpp.exit_code(),
             ));
         }
     }
@@ -569,12 +562,7 @@ fn an_unreadable_console_is_end_of_input() {
     // Structural, and checked before the byte comparison below, same as this
     // file's other `oracle.run_with`/`run_with_stdin` call site (`:449`):
     // an unread console must not turn a non-finish into a divergence.
-    assert!(
-        !did_not_finish(&cpp),
-        "an unreadable console: the oracle did not finish: {:?} -- a \
-         structural failure, not a byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, "an unreadable console: the oracle");
 
     assert_eq!(
         (
@@ -585,7 +573,7 @@ fn an_unreadable_console_is_end_of_input() {
         (
             String::from_utf8_lossy(&cpp.stdout).into_owned(),
             String::from_utf8_lossy(&cpp.stderr).into_owned(),
-            Some(cpp.expect_exit_code())
+            Some(cpp.exit_code())
         ),
         "an unreadable console must answer the null string on both sides"
     );
@@ -710,14 +698,10 @@ fn file_console_outputs(name: &str, program: &str, input: &[u8]) -> (String, Str
         .output()
         .expect("rexx starts");
     let cpp = oracle.run_with_stdin(&abs, &[], as_stdin());
-    assert!(
-        !did_not_finish(&cpp),
-        "{name}: the oracle did not finish: {:?}",
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("{name}: the oracle"));
     assert_eq!(
         rust.status.code(),
-        Some(cpp.expect_exit_code()),
+        Some(cpp.exit_code()),
         "{name}: exit codes, with stderr {:?} here and {:?} on the oracle",
         String::from_utf8_lossy(&rust.stderr),
         String::from_utf8_lossy(&cpp.stderr)
@@ -892,7 +876,7 @@ fn the_unfiled_ruled_programs_answer_as_this_crate_rules() {
             let stdin = fs::read(source.with_extension("stdin")).ok();
             let rust = run_rust(&file, &[], stdin.as_deref());
             let shown = dir.display().to_string();
-            let mut rendered = format!("rc> {}\n", rust.expect_exit_code());
+            let mut rendered = format!("rc> {}\n", rust.exit_code());
             for line in String::from_utf8_lossy(&rust.stdout).lines() {
                 rendered.push_str(&format!("out> {}\n", line.replace(&shown, "<dir>")));
             }

@@ -1680,6 +1680,7 @@ impl ObjectModel {
                 RESUMABLE_METHODS
                     .iter()
                     .chain(executable::RESUMABLE_METHODS)
+                    .chain(package::RESUMABLE_METHODS)
                     .map(|(class_id, method_name, arity, begin)| {
                         (class_id, method_name, arity, NativeBody::Begin(*begin))
                     }),
@@ -3938,15 +3939,9 @@ impl Interp {
         if self.activity.pin_depth > 0 {
             let frame = self.roots.activity_mut().push_frame();
             self.roots.activity_mut().push_temp(receiver);
-            let mut reason = reason;
-            let sent = loop {
-                if let Some(failure) = self.pinned_wait(reason) {
-                    break Err(failure);
-                }
-                match self.retest_wait(reason) {
-                    Some(again) => reason = again,
-                    None => break resume(self, receiver),
-                }
+            let sent = match self.pinned_wait_retested(reason) {
+                Some(failure) => Err(failure),
+                None => resume(self, receiver),
             };
             self.roots.activity_mut().pop_frame(frame);
             return sent.map(NativeStarted::Ran);
@@ -5303,6 +5298,8 @@ struct NativeActivationLevel {
     /// Whether the level reported the error itself once its call had
     /// returned ([`Activity::native_reported_on_return`]), so that its package,
     /// not a caller's line, is what the report's major line names.
+    ///
+    /// [`Activity::native_reported_on_return`]: crate::activity::Activity::native_reported_on_return
     reported_on_return: bool,
 }
 

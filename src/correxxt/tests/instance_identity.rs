@@ -153,7 +153,7 @@ fn one_instance_for_every_activity() {
             (
                 String::from_utf8_lossy(&theirs.stdout).into_owned(),
                 String::from_utf8_lossy(&theirs.stderr).into_owned(),
-                theirs.expect_exit_code(),
+                theirs.exit_code(),
             ),
             ("same\n".to_owned(), String::new(), 0),
             "the oracle"
@@ -240,7 +240,7 @@ fn run_halt_trace(name: &str, program: &str, view: fn(Answer) -> Answer) -> Answ
         let theirs = view((
             String::from_utf8_lossy(&theirs.stdout).into_owned(),
             String::from_utf8_lossy(&theirs.stderr).into_owned(),
-            theirs.expect_exit_code(),
+            theirs.exit_code(),
         ));
         assert_eq!(
             (theirs.0, cut(theirs.1.as_bytes()), theirs.2),

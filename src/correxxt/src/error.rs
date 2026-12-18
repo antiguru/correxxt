@@ -778,7 +778,7 @@ impl Raised {
     }
 
     /// 40.23: a builtin's pad argument is not exactly one character.
-    /// Substitutions as [`argument_not_whole`]'s, and `found` is the
+    /// Substitutions as [`argument_not_whole`](Self::argument_not_whole)'s, and `found` is the
     /// rendered value for the same measured reason.
     pub(crate) fn argument_not_a_pad(routine: &[u8], position: usize, found: &[u8]) -> Raised {
         Raised::syntax(
@@ -801,6 +801,8 @@ impl Raised {
     /// value('*')      Error 40.26, naming VALUE, argument 1 and the value `*`.
     /// value('5','x')  Error 40.26, naming VALUE, argument 1 and the value `5`.
     /// ```
+    ///
+    /// [`argument_not_whole`]: Self::argument_not_whole
     pub(crate) fn argument_not_a_symbol(routine: &[u8], position: usize, found: &[u8]) -> Raised {
         Raised::syntax(
             40,
@@ -838,7 +840,7 @@ impl Raised {
 
     /// 40.14: a builtin's argument converted to a whole number but is not
     /// strictly positive. Substituted as the same three slots -- routine,
-    /// position, found -- as [`argument_not_whole`]'s.
+    /// position, found -- as [`argument_not_whole`](Self::argument_not_whole)'s.
     pub(crate) fn argument_not_positive(routine: &[u8], position: usize, found: &[u8]) -> Raised {
         Raised::syntax(
             40,
@@ -1071,7 +1073,7 @@ impl Raised {
     }
 
     /// 93.924: a position argument converted to a whole number but is zero
-    /// or negative. Same shape and same rc 163 as [`invalid_length`], and
+    /// or negative. Same shape and same rc 163 as [`invalid_length`](Self::invalid_length), and
     /// `found` is likewise the converted value -- measured,
     /// `substr('abc','0.0')` reports `found "0"`.
     pub(crate) fn invalid_position(found: &[u8]) -> Raised {
@@ -1084,6 +1086,9 @@ impl Raised {
     /// `.MutableBuffer~new('abcabc')~substr(1, 2, 'xx')` reports 93.922
     /// with the value `xx`, and `''` and `12` report the values `""` and
     /// `12`.
+    ///
+    /// [`invalid_length`]: Self::invalid_length
+    /// [`invalid_position`]: Self::invalid_position
     pub(crate) fn incorrect_pad(found: &[u8]) -> Raised {
         Raised::syntax(93, 922, vec![found.to_vec()])
     }
@@ -1116,6 +1121,8 @@ impl Raised {
 
     /// 40.28: an argument that has to be either a character class name or a
     /// single character is neither. Substitutions as [`argument_not_whole`]'s.
+    ///
+    /// [`argument_not_whole`]: Self::argument_not_whole
     pub(crate) fn argument_not_a_pad_or_class_name(
         routine: &[u8],
         position: usize,
@@ -1143,6 +1150,8 @@ impl Raised {
     /// value**, which is the pair with [`argument_not_whole`]'s measurement:
     /// `numeric digits 3 ; zz = 2 / 3 ; numeric digits 9 ; say d2x(zz)`
     /// reports `found "0.667"`.
+    ///
+    /// [`argument_not_whole`]: Self::argument_not_whole
     pub(crate) fn d2x_value_not_whole(found: &[u8]) -> Raised {
         Raised::syntax(93, 928, vec![found.to_vec()])
     }
@@ -1150,6 +1159,8 @@ impl Raised {
     /// 93.929: [`d2x_value_not_whole`]'s twin for `D2C`, measured to be the
     /// same rule with a different number -- `d2c('abc')` and `d2x('abc')`
     /// differ only in the sub-code and the routine the text names.
+    ///
+    /// [`d2x_value_not_whole`]: Self::d2x_value_not_whole
     pub(crate) fn d2c_value_not_whole(found: &[u8]) -> Raised {
         Raised::syntax(93, 929, vec![found.to_vec()])
     }
@@ -1160,7 +1171,7 @@ impl Raised {
         Raised::syntax(93, 935, vec![digits.to_string().into_bytes()])
     }
 
-    /// 93.936: [`x2d_result_too_large`]'s twin for `C2D`.
+    /// 93.936: [`x2d_result_too_large`](Self::x2d_result_too_large)'s twin for `C2D`.
     pub(crate) fn c2d_result_too_large(digits: u64) -> Raised {
         Raised::syntax(93, 936, vec![digits.to_string().into_bytes()])
     }
@@ -1227,6 +1238,8 @@ impl Raised {
     /// [`random_range_too_wide`]'s, including the null string for an omitted
     /// argument -- measured, `random(-1)` reports `argument 1 ("-1")` and
     /// `argument 2 ("")`.
+    ///
+    /// [`random_range_too_wide`]: Self::random_range_too_wide
     pub(crate) fn random_bounds_reversed(minimum: &[u8], maximum: &[u8]) -> Raised {
         Raised::syntax(40, 33, vec![minimum.to_vec(), maximum.to_vec()])
     }
@@ -2183,6 +2196,8 @@ impl Raised {
 
     /// 88.930: the mirror of [`not_a_stem_variable_reference`] -- the target
     /// is a **simple** variable and the caller passed a **stem** reference.
+    ///
+    /// [`not_a_stem_variable_reference`]: Self::not_a_stem_variable_reference
     pub(crate) fn not_a_simple_variable_reference(position: usize, reference: &[u8]) -> Raised {
         Raised::syntax(
             88,

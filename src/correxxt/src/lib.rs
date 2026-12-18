@@ -478,6 +478,52 @@ pub(crate) fn set_fail_native_wait() {
     FAIL_NATIVE_WAIT.with(|fail| fail.set(true));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::refuse_socket_reactor`] for the interpreters this thread makes.
+    static REFUSE_SOCKET_REACTOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Has each interpreter this thread makes wait for its sockets as where the
+/// platform has no reactor.
+#[cfg(test)]
+pub(crate) fn set_refuse_socket_reactor() {
+    REFUSE_SOCKET_REACTOR.with(|refuse| refuse.set(true));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::lapse_socket_helper`] for the interpreters this thread makes.
+    static LAPSE_SOCKET_HELPER: std::cell::Cell<Option<std::time::Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has each interpreter this thread makes end its first socket wait's
+/// reactor or pool-thread wait `lapse` after it starts, as if the sockets
+/// had stirred, and start none after it, so that a socket wait that goes on
+/// switches to polling its sockets on a short sleep.
+#[cfg(test)]
+pub(crate) fn set_lapse_socket_helper(lapse: std::time::Duration) {
+    LAPSE_SOCKET_HELPER.with(|cell| cell.set(Some(lapse)));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::replace_lapsed_socket_helper`] for the interpreters this
+    /// thread makes.
+    static REPLACE_LAPSED_SOCKET_HELPER: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// [`set_lapse_socket_helper`], where the socket wait that goes on starts a
+/// reactor or pool-thread wait again in place of the one cut short, so that
+/// it is a wait off the baton throughout.
+#[cfg(test)]
+pub(crate) fn set_lapse_socket_helper_replaced(lapse: std::time::Duration) {
+    set_lapse_socket_helper(lapse);
+    REPLACE_LAPSED_SOCKET_HELPER.with(|cell| cell.set(true));
+}
+
 /// The arena size below which no ordinary run ever collects, and the floor
 /// every later growth allowance is raised to (see `Interp::collect_at`).
 const COLLECT_FLOOR: usize = 65_536;
@@ -1768,7 +1814,7 @@ struct Interp {
     /// has `MessageClass`'s `flagAllNotified`.
     unnotified_messages: rustc_hash::FxHashSet<ObjRef>,
     /// The methods a directive implements itself -- see [`GeneratedMethod`]
-    /// for why these are not rows of [`method_bodies`], which is a
+    /// for why these are not rows of [`method_bodies`](Self::method_bodies), which is a
     /// measurement rather than a taxonomy.
     generated_methods: FxHashMap<MethodId, GeneratedMethod>,
     /// Which `LIBRARY REXX` entry point each `::METHOD ... EXTERNAL` bound
@@ -1778,9 +1824,9 @@ struct Interp {
     /// The `EXTERNAL` methods whose directive leaves them guarded.
     guarded_externals: rustc_hash::FxHashSet<MethodId>,
     /// Every object an extension made a global reference, which a handle to
-    /// it resolves to from any native call for as long as the interpreter
-    /// runs.
-    global_references: correxxt_api::handles::Table,
+    /// it resolves to from any native call until each request for it has
+    /// been released.
+    global_references: correxxt_api::handles::Counted,
     /// The space every handle table of this interpreter is made in, so that a
     /// handle names one object in all of them. On a 64-bit target it holds the
     /// interpreter's handle key ([`correxxt_api::handles::instance_key`]),
@@ -1902,6 +1948,25 @@ struct Interp {
     /// 11.1 in place of the call's completion.
     #[cfg(test)]
     fail_native_wait: bool,
+    /// Whether socket waits leave out the process's reactor, as where the
+    /// platform has none.
+    #[cfg(test)]
+    pub(crate) refuse_socket_reactor: bool,
+    /// How long the first socket wait's reactor or pool-thread wait lasts
+    /// before its end is posted, where it is cut short; once it is taken, no
+    /// later one starts ([`Interp::refuse_socket_helper`]) unless
+    /// [`Interp::replace_lapsed_socket_helper`].
+    #[cfg(test)]
+    pub(crate) lapse_socket_helper: Option<std::time::Duration>,
+    /// Whether socket waits wait neither with the reactor nor on a pool
+    /// thread, as where neither can be had.
+    #[cfg(test)]
+    pub(crate) refuse_socket_helper: bool,
+    /// Whether the reactor or pool-thread wait cut short by
+    /// [`Interp::lapse_socket_helper`] is followed by others as usual, rather
+    /// than refused ([`Interp::refuse_socket_helper`]).
+    #[cfg(test)]
+    pub(crate) replace_lapsed_socket_helper: bool,
     /// Which library procedure each `::METHOD`/`::ATTRIBUTE ... EXTERNAL
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
@@ -2160,7 +2225,9 @@ impl PackageStart {
     }
 }
 
-/// One entry of [`Interp::merged_public_routines`].
+/// One entry of [`PackageData::merged_public_routines`].
+///
+/// [`PackageData::merged_public_routines`]: crate::package_state::PackageData::merged_public_routines
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum MergedRoutine {
     /// A `::ROUTINE` a required package declared or imported, and the
@@ -2818,6 +2885,14 @@ impl Interp {
             panic_at_call_end: PANIC_AT_CALL_END.with(|path| path.borrow().clone()),
             #[cfg(test)]
             fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
+            #[cfg(test)]
+            lapse_socket_helper: LAPSE_SOCKET_HELPER.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_helper: false,
+            #[cfg(test)]
+            replace_lapsed_socket_helper: REPLACE_LAPSED_SOCKET_HELPER.with(std::cell::Cell::get),
             library_externals: FxHashMap::default(),
             external_packages: FxHashMap::default(),
             library_codes: Vec::new(),
@@ -2834,7 +2909,7 @@ impl Interp {
             api_changes_seen: capi::changes(),
             classic_functions: FxHashMap::default(),
             classic_subcoms: FxHashMap::default(),
-            global_references: correxxt_api::handles::Table::new(&handle_space),
+            global_references: correxxt_api::handles::Counted::new(&handle_space),
             handle_space,
             sim_key: None,
             borrowed_native_handles: FxHashMap::default(),
@@ -2924,7 +2999,7 @@ impl Interp {
         self.run_as_started(program, StartType::Command, None)
     }
 
-    /// [`Interp::run`] as an embedding starts it: called as `start` says,
+    /// `Interp::run` as an embedding starts it: called as `start` says,
     /// with `address` the initial environment.
     fn run_as_started(
         &mut self,
@@ -4007,6 +4082,14 @@ impl Interp {
                 panic_at_call_end: _,
             #[cfg(test)]
                 fail_native_wait: _,
+            #[cfg(test)]
+                refuse_socket_reactor: _,
+            #[cfg(test)]
+                lapse_socket_helper: _,
+            #[cfg(test)]
+                refuse_socket_helper: _,
+            #[cfg(test)]
+                replace_lapsed_socket_helper: _,
             library_externals: _,
             // Program identities, not objects.
             external_packages: _,
@@ -4529,7 +4612,7 @@ impl Interp {
         class
     }
 
-    /// [`alloc_with`], for an object the collector must never take.
+    /// [`alloc_with`](Self::alloc_with), for an object the collector must never take.
     fn alloc_immortal_with(
         &mut self,
         behaviour: correxxt_core::BehaviourId,
@@ -5110,7 +5193,7 @@ fn unrestorable_outcome(raised: Raised) -> Outcome {
     }
 }
 
-/// What [`execute_as`] does with the program it parses.
+/// What `execute_as` does with the program it parses.
 #[derive(Copy, Clone)]
 enum Entry<'a> {
     /// Runs it.
@@ -5157,7 +5240,7 @@ fn execute_as(
     outcome
 }
 
-/// [`execute_as`], answering the interpreter with the outcome where a call is
+/// `execute_as`, answering the interpreter with the outcome where a call is
 /// still in flight: a pool thread still running a call ends it under the
 /// baton, through this interpreter's state, which therefore outlives the
 /// run until [`Interp::wind_down`] has served that end.

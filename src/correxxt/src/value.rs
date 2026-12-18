@@ -160,7 +160,7 @@ impl Interp {
         self.text(bytes)
     }
 
-    /// [`literal`], for a caller that will keep the handle and read it for the
+    /// [`literal`](Self::literal), for a caller that will keep the handle and read it for the
     /// rest of the run.
     pub(crate) fn interned_literal(&mut self, bytes: &[u8]) -> ObjRef {
         if let Some(value) = canonical_small_int(bytes)
@@ -207,7 +207,7 @@ impl Interp {
         }
     }
 
-    /// [`text`], for a caller that already owns the bytes.
+    /// [`text`](Self::text), for a caller that already owns the bytes.
     pub(crate) fn take_result_buffer(&self) -> Vec<u8> {
         let mut buffer = self.result_buffer.take();
         buffer.clear();
@@ -341,7 +341,7 @@ impl Interp {
         out.extend_from_slice(&self.to_text(value));
     }
 
-    /// How many bytes [`to_text`] would answer, for a caller that wants the
+    /// How many bytes [`to_text`](Self::to_text) would answer, for a caller that wants the
     /// count and not the bytes.
     pub(crate) fn text_len(&mut self, value: ObjRef) -> usize {
         let answer = self.text_len_inner(value);
@@ -358,7 +358,7 @@ impl Interp {
         answer
     }
 
-    /// [`text_len`] itself, with the assertion lifted off it so that the
+    /// [`text_len`](Self::text_len) itself, with the assertion lifted off it so that the
     /// recursive `Body::Stem` arm below does not re-run it at every hop.
     fn text_len_inner(&mut self, value: ObjRef) -> usize {
         match value.decode() {
@@ -453,6 +453,8 @@ impl Interp {
     /// forwards to with no arguments and which is therefore also what a string
     /// context asks an array for, at the platform line ending. A condition an
     /// item's rendering raises ends the join.
+    ///
+    /// [`string_value_text`]: Self::string_value_text
     pub(crate) fn array_string(
         &mut self,
         items: &[Option<ObjRef>],
@@ -1064,7 +1066,7 @@ impl Interp {
         }
     }
 
-    /// Makes `value`'s bytes reachable by [`try_text`], and carries the ones
+    /// Makes `value`'s bytes reachable by [`try_text`](Self::try_text), and carries the ones
     /// that can never be.
     pub(crate) fn render(&mut self, value: ObjRef) -> Rendered {
         // Both of these are checked before `try_text`, because their bytes are
@@ -1181,7 +1183,7 @@ impl Interp {
         }
     }
 
-    /// [`to_number`]'s arm for a value whose bytes are in its own handle,
+    /// [`to_number`](Self::to_number)'s arm for a value whose bytes are in its own handle,
     /// answered from [`TextNumbers`] when that table has been asked before.
     #[inline(never)]
     fn inline_text_to_number(
@@ -1300,7 +1302,7 @@ impl Interp {
         }
     }
 
-    /// [`to_number`]'s arm for a value that lives in the arena.
+    /// [`to_number`](Self::to_number)'s arm for a value that lives in the arena.
     #[inline(never)]
     fn heap_to_number(&mut self, value: ObjRef, receiver: bool) -> Result<Number, NotNumeric> {
         // **One lookup, and the stem redirect leaves through it rather than

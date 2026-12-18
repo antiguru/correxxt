@@ -83,11 +83,18 @@ state as for any name that is no file. (STREAM refuses a null name with
 `SYNTAX 40.27`, as [its rule](r:bif.stream.args) says; to the other functions
 the null string names the default stream, as [the rule of the standard
 names](r:bif.index.stream.std) says. A `Stream` with the null name denotes no
-standard stream.) A name that is not a string is read as the string value its
-`makeString` method answers, which is sent once, when the stream is made, and
-never again, so a later change in what the object answers does not change the
-name. An argument that has no `makeString` method, `.nil` among them, raises
-`SYNTAX 93.938`; a `string` method alone does not do. A `MutableBuffer` and an
+standard stream.) A name that is not a string is read as [the method argument
+rule](r:class.index.string) reads a string argument: it is sent `request` with
+the argument `STRING` once, when the stream is made, and never again, so a
+later change in what the object answers does not change the name. The answer
+is the name when it is a string, an instance of a subclass of `String`
+included. The `request` of `Object` sends `makeString` when the object has
+one, so an object with a `makeString` method is read as its answer. An
+argument whose `request` answers `.nil` or another object that is not a
+string, as that of `Object` does for an object with no `makeString` method,
+`.nil` itself among them, raises `SYNTAX 93.938` where that rule raises
+`SYNTAX 88.909`, and no message is sent to the answer ([Deviation
+183](r:class.stream.deviation.183)); a `string` method alone does not do. A `MutableBuffer` and an
 `Array` have a `makeString` method, and the name of the stream is its answer. A
 `File`, or an instance of a subclass of `File`, is not read through
 `makeString`: the name of the stream is the answer of its `absolutePath`, so it
@@ -201,9 +208,13 @@ r[class.stream.new.sends]
 `new` sends `init` to the new instance, with the arguments of `new` and no
 others, so a subclass that declares `init` receives them all and decides what
 the superclass `init` is given. The `init` of `Stream` checks the count of its
-arguments, and then, when the name is not a string, sends it `isA` with the class
-`File`, and then `absolutePath` if the answer is true and `makeString` if it is
-not, once, and it sends no other message. A subclass whose `init` does not send
+arguments, and then sends the name `isA` with the class `File`, once. When the
+answer is true, it sends the name `absolutePath`; when it is false and the name
+is not a string, it sends the name `request` with the argument `STRING`, as
+[the new rule](r:class.stream.new) says; an answer of `isA` that is neither
+raises `SYNTAX 34.1`. Each is sent once, and no other message is sent to the
+name, nor any to what `absolutePath` or `request` answers: an answer that is
+not a string raises `SYNTAX 93.938`. A subclass whose `init` does not send
 `init` to its superclass has an instance that was never initialized: see
 [Deviation 135](r:class.stream.deviation.135).
 
@@ -236,6 +247,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::method makestring
   self~log = self~log 'makestring'
   return 'counted-name'
+::method isInstanceOf
+  self~log = self~log 'isInstanceOf'
+  forward class (super)
 ```
 
 ```output
@@ -291,6 +305,84 @@ say o~log
 counted-name  isA File makestring
 abs.tmp  isA File absolutePath
  isA File makestring isA File makestring
+```
+
+> A class that declares `request` decides the name, and its `makeString` is not
+> sent. An instance of a subclass of `String` that it answers is the name, and
+> is sent no message, as [the method argument rule](r:class.index.string) says.
+
+```rexx
+.local~log = ''
+say .stream~new(.asks~new('asked-name'))~string '|' .log
+.local~log = ''
+call try '.stream~new(.asks~new(.nil))'
+call try '.stream~new(.asks~new(.named~new("named-name")))'
+call try '.stream~new(.asks~new(.named~new("handle:0")))'
+call try '.stream~new(.fuzzy~new)'
+call try '.stream~new(.faked~new(.nil))'
+.local~log = ''
+say .stream~new(.faked~new('faked-name'))~string '|' .log
+exit
+try:
+  .local~log = ''
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=> ['r~string']' '|' .log
+  return
+bad: say arg(1) '=>' condition('o')~code '|' .log
+  return
+::class asks
+::method init
+  expose answer
+  use arg answer
+::method request
+  expose answer
+  .local~log = .log 'request' arg(1)
+  return answer
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::class named subclass string
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::class fuzzy
+::method isA
+  .local~log = .log 'isA' arg(1)~id
+  return 'maybe'
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  .local~log = .log 'isA' arg(1)~id
+  return 1
+::method absolutePath
+  expose answer
+  .local~log = .log 'absolutePath'
+  return answer
+```
+
+```output
+asked-name |  request STRING
+.stream~new(.asks~new(.nil)) => 93.938 |  request STRING
+.stream~new(.asks~new(.named~new("named-name"))) => [named-name] |  request STRING
+.stream~new(.asks~new(.named~new("handle:0"))) => [handle:0] |  request STRING
+.stream~new(.fuzzy~new) => 34.1 |  isA File
+.stream~new(.faked~new(.nil)) => 93.938 |  isA File absolutePath
+faked-name |  isA File absolutePath
 ```
 
 r[class.stream.init]
@@ -788,6 +880,9 @@ answer, the argument's `string` answer is used. `.nil` is read as `The NIL objec
 command starts with, and so is an object whose `string` method answers an
 object with no string value, which is read as its default string value: `query`
 raises `SYNTAX 93.0` and `command` `SYNTAX 93.914` for it.
+Whether the argument of `query` and `command`, or what its `request` or its
+`string` answers, is a string is a property of its class, and no message is
+sent to it for that; the last example has objects that claim to be strings.
 The option that `arrayIn`, `makeArray` and `arrayOut` take is read as a
 string argument as that of `open` is, through `makeString` alone, so an object
 with no such method, `.nil` among them, raises `SYNTAX 88.909` at its position,
@@ -948,6 +1043,40 @@ s~lineout(o, 1) => 88.909
 s~open(o) => 88.909
 ```
 
+```rexx
+.local~log = ''
+f = 'spec-stream-claims-zq.tmp'
+call charout f, 'abc'
+call charout f
+s = .stream~new(f)
+say s~query(.claims~new(.claims~new(.nil, 'x'), 'size'))
+say s~command(.claims~new(.claims~new(.nil, 'x'), 'query size'))
+signal on syntax name bad
+say s~query(.claims~new(.nil, .claims~new(.nil, 'size')))
+bad: say condition('o')~code 'isInstanceOf sent' .local~log~words 'times'
+s~close
+call sysfiledelete f
+::class claims
+::method init
+  expose answer text
+  use arg answer, text
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::method request
+  expose answer
+  return answer
+::method string
+  expose text
+  return text
+```
+
+```output
+3
+3
+93.0 isInstanceOf sent 0 times
+```
+
 r[class.stream.deviation.183]
 The option of `arrayIn`, `makeArray` and `arrayOut` is read as a string
 argument, as the option of `open` is: its `makeString` method is sent to it,
@@ -959,7 +1088,21 @@ string whose first character is neither is the wrong option, `SYNTAX 93.915` for
 `arrayIn` and `makeArray` and `SYNTAX 93.0` for `arrayOut`. ooRexx sends the
 option the message `caselessStartsWith` instead, so for every object that is no
 string, one whose `makeString` answers `L` among them, and for `.nil`, it
-raises `SYNTAX 97.1`.
+raises `SYNTAX 97.1`. Whether the option is a string is a property of its
+class: an object that answers 1 to `isInstanceOf` is not asked, as the
+`claims` line shows. The name that [`new`](r:class.stream.new) reads is a string
+argument too: when what the name's `request` with `STRING` answers is no string,
+or what `absolutePath` answers when the name claims to be a `File`, `new` raises
+`SYNTAX 93.938`, `.nil` included, and sends that answer nothing. ooRexx sends
+such an answer `==`, then converts it once more, sending it `request` with
+`STRING` and then `makeString`: it takes the answer when that gives a string,
+keeps the answer itself as the name that `string` answers, and converts it again
+later; when that gives no string it raises `SYNTAX 88.909`. In the second
+example the name's `request` answers a plain object and then an object whose
+`makeString` gives a name, and a name that claims to be a `File` answers the
+second from `absolutePath`. ooRexx raises `SYNTAX 88.909` for the first and
+makes a stream named `made-name` for the others, after sending the answer
+`request` and `makeString`.
 
 ```rexx
 f = 'spec-stream-optobj-zq.tmp'
@@ -973,6 +1116,7 @@ call try 's~arrayin(.ms~new("L"))~items'
 call try 's~makearray(.ms~new("c"))~items'
 call try 's~arrayin(.ms~new("Q"))'
 call try 's~arrayin(.os~new("L"))'
+call try 's~arrayin(.claims~new("L"))~items'
 call try 's~makearray(.nil)'
 call try 'w~arrayout(a, .ms~new("L"))'
 call try 'w~arrayout(a, .ms~new("Q"))'
@@ -1005,6 +1149,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::method string
   expose v
   return v
+::class claims subclass ms
+::method isInstanceOf
+  return 1
 ```
 
 ```output
@@ -1012,11 +1159,62 @@ s~arrayin(.ms~new("L"))~items => [1]
 s~makearray(.ms~new("c"))~items => [2]
 s~arrayin(.ms~new("Q")) => 93.915
 s~arrayin(.os~new("L")) => 88.909
+s~arrayin(.claims~new("L"))~items => [1]
 s~makearray(.nil) => 88.909
 w~arrayout(a, .ms~new("L")) => [0]
 w~arrayout(a, .ms~new("Q")) => 93.0
 w~arrayout(a, .os~new("L")) => 88.909
 w~arrayout(a, .nil) => 88.909
+```
+
+```rexx
+call try '.stream~new(.asks~new(.object~new))'
+call try '.stream~new(.asks~new(.made~new))'
+call try '.stream~new(.faked~new(.made~new))'
+exit
+try:
+  .local~log = ''
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=> ['r~string']' '|'.log
+  return
+bad: say arg(1) '=>' condition('o')~code '|'.log
+  return
+::class asks
+::method init
+  expose answer
+  use arg answer
+::method request
+  expose answer
+  return answer
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method absolutePath
+  expose answer
+  return answer
+::class made
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+```
+
+```output
+.stream~new(.asks~new(.object~new)) => 93.938 |
+.stream~new(.asks~new(.made~new)) => 93.938 |
+.stream~new(.faked~new(.made~new)) => 93.938 |
 ```
 
 r[class.stream.args.strings]
@@ -2132,6 +2330,9 @@ the end. A missing first argument raises `SYNTAX 93.901` when there is no other
 argument, and `SYNTAX 93.903` when the option follows it; that check comes
 before the option is read. More than two arguments raise `SYNTAX 93.902`. An
 empty array writes nothing and does not open the stream.
+Whether the answer of `request`, or what the option's `makeString` answers, is
+an array or a string is a property of its class, and no message is sent to it
+for that.
 
 ```rexx
 f = 'spec-stream-arrayout-zq.tmp'
@@ -2198,6 +2399,38 @@ s~arrayout(.array~of("p", .nil, "q")) => 88.909
 s~arrayout(.array~of("a", .object~new), "C") => 88.909
 one~two~three~45six~eight~x~y~zset~q1~q2~p~a
 3 ERROR 0
+```
+
+```rexx
+.local~log = ''
+s = .stream~new('spec_never_written.txt')
+say try(s, .giver~new) try(s, .array~of('a'), .giver~new)
+say 'sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg s, items, option
+  signal on syntax name bad
+  if arg(3, 'E') then s~arrayOut(items, option)
+  else s~arrayOut(items)
+  return 'written'
+bad: return 'refused'
+::class giver
+::method makeArray
+  return .claims~new
+::method makeString
+  return .claims~new
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+```
+
+```output
+refused refused
+sent 0 times
 ```
 
 r[class.stream.arrayout.sends]
@@ -2793,6 +3026,11 @@ change what is read. The example prints what the own characters of the
 instances give, and the number of messages that were sent to them, which is 0.
 Each line is trapped, so that every line runs also where an override changes
 what is read.
+Such an instance that an option, a `query` request or a `command` answers to
+`request` with `STRING`, or to `string` when it has no `makeString`, is read by
+its own characters too, and no message is sent to it ([the conversion
+rule](r:conv.string.object)). In the last example each of those answers is an
+instance that logs every message it is sent, and none is logged.
 
 ```rexx
 f = 'spec-stream-dev109-zq.tmp'
@@ -2856,6 +3094,88 @@ s~query(.digits~new("size")) => [15]
 s~command(.digits~new("query size")) => [15]
 s~close => [READY:]
 sent 0
+```
+
+```rexx
+f = 'spec-stream-dev109-answer-zq.tmp'
+s = .stream~new(f)
+s~open('write replace')
+call try "s~arrayOut(.array~of('a', 'b'), .wrapper~new('lines'))"
+s~close
+s~open('read')
+call try "s~arrayIn(.wrapper~new('lines'))~items"
+call try "s~makeArray(.wrapper~new('lines'))~items"
+call try "s~query(.wrapper~new('size'))"
+call try "s~query(.stringonly~new('exists'))~length > 0"
+call try "s~command(.wrapper~new('query size'))"
+s~close
+call sysfiledelete f
+exit
+try:
+  .local~log = ''
+  interpret 'r =' arg(1)
+  say arg(1) '=> [' || r || '] |'.log
+  return
+::class wrapper
+::method init
+  expose text
+  use arg text
+::method request
+  expose text
+  return .logged~new(text)
+::class stringonly
+::method init
+  expose text
+  use arg text
+::method string
+  expose text
+  return .logged~new(text)
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+```
+
+```output
+s~arrayOut(.array~of('a', 'b'), .wrapper~new('lines')) => [0] |
+s~arrayIn(.wrapper~new('lines'))~items => [2] |
+s~makeArray(.wrapper~new('lines'))~items => [0] |
+s~query(.wrapper~new('size')) => [4] |
+s~query(.stringonly~new('exists'))~length > 0 => [1] |
+s~command(.wrapper~new('query size')) => [4] |
 ```
 
 r[class.stream.deviation.135]

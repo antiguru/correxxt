@@ -2100,3 +2100,93 @@ This crate runs the supplier's own library methods (`r[native.threads.members]`)
 the test `a_library_method_a_supplier_member_runs_sends_its_messages_by_ordinary_lookup`
 in `tests/attached_threads.rs` pins what they answer. Cause not investigated; no
 upstream ticket.
+
+## 78. DO WITH ... OVER a supplier whose `available` answers nothing
+
+    n = 0
+    do with index i item v over .sup~new
+      n = n + 1
+    end
+    say n
+    ::class sup subclass supplier
+    ::method init
+      self~init:super(.array~of('v'), .array~of('i'))
+    ::method available
+      return
+
+Effect: SIGSEGV, rc 139, with nothing on stdout or stderr. Recorded on an
+r13934 build (the pinned submodule), 1 of 1 from a fresh directory under the
+standard wrapper's `ulimit -v`, `memcap 8G` and `timeout -s KILL 20`, with
+fresh `XDG_RUNTIME_DIR` and `REXX_API_DIR` directories; the probe that found it
+crashed 3 of 3 before that.
+
+This crate raises `SYNTAX 91.999` naming `AVAILABLE` (`r[instr.do.with]`,
+`r[expr.logical.truth]`); the `no-oracle` example under `r[instr.do.with]`
+pins it. Cause not investigated; no upstream ticket.
+
+## 79. A collection lookup whose argument's `==` answers nothing
+
+    o = .noans~new
+    say .array~of(1)~hasItem(o)
+    ::class noans
+    ::method '=='
+      return
+    ::method hashCode
+      return '1'~hashCode
+
+Effect: SIGSEGV, rc 139, with nothing on stdout or stderr, 1 of 1 each, under
+the same build and wrapper as entry 78, for each of these second lines in
+place of the one above:
+
+    say .array~of(1)~index(o)
+    a = .array~of(1); say a~removeItem(o)
+    say .list~of(1)~hasItem(o)
+    t = .table~new; t[1] = "x"; say t~hasIndex(o)
+    t = .table~new; t[1] = "x"; say t[o]
+    t = .table~new; t["k"] = 1; say t~hasItem(o)
+    d = .directory~new; d["k"] = 1; say d~hasItem(o)
+    say .set~of(1)~hasIndex(o)
+    r = .relation~new; r["k"] = 1; say r~hasItem(o)
+
+The `hashCode` method is what makes the lookups of `Table` by index and of
+`Set` send `==` at all: without it `hasIndex` answers `0` and `[]` answers
+`.nil`, with rc 0, as the hash of `o` finds no entry. The other lookups crash
+without it too, 1 of 1 each. Where
+the item is the object and the argument is a string, as in
+`.array~of(o)~hasItem(1)`, `==` is not sent to the object and the answer is `0`.
+
+This crate raises `SYNTAX 91.999` at each of these (`r[expr.logical.truth]`).
+Cause not investigated; no upstream ticket.
+
+## 80. CommandContext's `raise` of a SYNTAX condition, given a description object whose `isA` answers true
+
+    x = .commandhandler~register('H', .h~new)
+    address H 'go'
+    say 'survived'
+    ::class h inherit CommandHandler
+    ::method command
+      use arg command, caller
+      caller~raise('SYNTAX', '40.1', .d~new)
+      return 0
+    ::class d
+    ::method isA
+      return .true
+
+Effect: SIGSEGV, rc 139, 3 of 3 at r13934 from a fresh directory under
+`memcap 8G` and `timeout 30`, with writable private `XDG_RUNTIME_DIR` and
+`REXX_API_DIR` directories and `LD_LIBRARY_PATH` naming the oracle's library
+directory; `survived` is never written. `isA` returning the string `'1'`
+crashed it too, 1 of 1. Returning `.false`, `'0'`, a plain string or an
+array, or the description missing, ended in `Error 40.1` rc 216 (the
+description's text, or `&1` where it is missing), 1 of 1 each. `.nil`, an
+object, `' 1'`, `'1.0'` and `'01'` raised 97.1, 34.901 or 91.999, from the
+answer being read as a truth value, 1 of 1 each. The crash does not depend on
+which SYNTAX code is given: `40.1`, `40.3`, `40.900`, `4.1` and `48.1` crashed,
+1 of 1 each, and a code the condition does not know (`5.1`, `99.999`, `21.1`)
+raised `98.941` before the description was read. It does depend on the
+condition name being SYNTAX: ERROR, FAILURE, NOTREADY and NOVALUE with the same
+description ended with rc 0, 1 of 1 each, and HALT raised its own condition.
+
+This crate ends the same program with `Error 40.1`, `&1` as for an array
+description, rc 216 (`r[class.commandcontext.raise]`). Cause not
+investigated; no upstream ticket.

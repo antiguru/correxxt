@@ -155,7 +155,7 @@ fn oracle_scopes(rows: &[(String, String, String)]) -> HashMap<(String, String, 
         fs::write(&path, scope_probe(receiver, &mine)).expect("probe is writable");
         let outcome = support::oracle::locate().run(&path);
         assert_eq!(
-            outcome.expect_exit_code(),
+            outcome.exit_code(),
             0,
             "the scope probe for {} ({}) did not run cleanly on the oracle. stderr:\n{}",
             key.0,

@@ -95,6 +95,11 @@ impl PrivateService {
         }
     }
 
+    /// The directory itself.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// The variable and value that name the service to its side.
     pub fn variable(&self) -> (&'static str, &Path) {
         (self.side.variable(), &self.dir)

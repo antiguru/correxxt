@@ -44,7 +44,7 @@ use std::path::PathBuf;
 use group_runner::{
     GATE_ENV, SwitchMode, VERBOSITY, directive_bodies, excerpt, first_difference, fresh_copy,
     gate_mode, group_file, masked, outcome, passes, run_crate, run_oracle, skip, stderr_agrees,
-    test_names, uses_rxapi,
+    test_names, unfinished, uses_rxapi,
 };
 use support::oracle;
 
@@ -216,6 +216,7 @@ fn every_test_of_the_api_groups_passes_and_matches_the_oracle_but_the_recorded()
     let mut differing = BTreeSet::new();
     let mut detail_differing = BTreeSet::new();
     let mut report = String::new();
+    let mut hung = Vec::new();
     for group in GROUPS {
         let group_file = group_file(&run, DIR, group);
         for name in test_names(&oracle, &run, DIR, group, &not_run) {
@@ -241,6 +242,13 @@ fn every_test_of_the_api_groups_passes_and_matches_the_oracle_but_the_recorded()
                 theirs.status.is_some(),
                 "the oracle did not finish {group}.{name}"
             );
+            // Before any comparison: a run stopped at its deadline differs
+            // from the oracle's, and a test `RECORDED` names would take the
+            // hang for its recorded difference.
+            if let Some(message) = unfinished(&ours, &member) {
+                hung.push(message);
+                continue;
+            }
             if passes(&ours) {
                 passing.insert(member.clone());
             }
@@ -282,6 +290,10 @@ fn every_test_of_the_api_groups_passes_and_matches_the_oracle_but_the_recorded()
         skip(group_file, group, &left_out());
         let ours = run_crate(&run, &args, SwitchMode::None);
         assert!(theirs.status.is_some(), "the oracle did not finish {group}");
+        if let Some(message) = unfinished(&ours, group) {
+            whole.push_str(&format!("{message}\n"));
+            continue;
+        }
         let (their_out, our_out) = (masked(&theirs.stdout), masked(&ours.stdout));
         if their_out != our_out
             || !stderr_agrees(&theirs.stderr, &ours.stderr)
@@ -307,7 +319,7 @@ fn every_test_of_the_api_groups_passes_and_matches_the_oracle_but_the_recorded()
         .collect();
     let newly_differing: Vec<&String> = differing.difference(&recorded).collect();
     let newly_passing: Vec<&String> = recorded.intersection(&passing).collect();
-    let mut problems = Vec::new();
+    let mut problems = hung;
     if !newly_differing.is_empty() || !newly_passing.is_empty() {
         problems.push(format!(
             "newly differing: {newly_differing:?}\nrecorded but passing: {newly_passing:?}\n{report}"

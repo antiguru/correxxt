@@ -6,8 +6,8 @@ use std::io::Read;
 use std::os::fd::AsFd;
 
 /// A child's pieces' destination: the sink and where standard output and
-/// standard error go, `None` for standard error kept whole.
-type Routes<'a> = (&'a (dyn Fn(Piece, Vec<u8>) + Sync), Piece, Option<Piece>);
+/// standard error go.
+type Routes<'a> = (&'a (dyn Fn(Piece, Vec<u8>) + Sync), Piece, Piece);
 
 /// Reads `reader` to its end, into `kept`, or piece by piece into `written`
 /// as `piece` where there is one.
@@ -150,7 +150,7 @@ pub(super) fn collect(
     let stdout = running.stdout.take();
     let stderr = running.stderr.take();
     let out_route = routes.map(|(written, out, _)| (written, out));
-    let err_route = routes.and_then(|(written, _, err)| Some((written, err?)));
+    let err_route = routes.map(|(written, _, err)| (written, err));
     // The readers poll it for the child's end, which reaps nothing; the reap
     // comes after them. Without one, every pipe is read to its end.
     #[cfg(unix)]

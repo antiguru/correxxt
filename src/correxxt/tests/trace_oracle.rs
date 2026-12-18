@@ -10,6 +10,7 @@
 //! ```
 
 mod support;
+mod watchdog;
 
 use correxxt::run_program;
 use std::path::Path;
@@ -467,10 +468,13 @@ fn every_live_witness_emits_its_prefix_and_is_run_by_the_corpus() {
         let path = corpus_dir.join(rel_path);
         let source =
             std::fs::read(&path).unwrap_or_else(|e| panic!("{}: unreadable ({e})", path.display()));
-        let outcome = run_program(
-            &path.to_string_lossy(),
-            source,
-            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
+        let outcome = watchdog::finished(
+            run_program(
+                &path.to_string_lossy(),
+                source,
+                correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
+            ),
+            rel_path,
         );
         assert!(
             contains_bytes(&outcome.stderr, prefix.as_bytes()),

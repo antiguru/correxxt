@@ -203,7 +203,11 @@ by up to half a second's allocation before it is killed. Running the `standalone
 with `--test-threads 4` stays within 8 GiB. correxxt's own bound, `REXX_HEAP_LIMIT`, bounds
 what a program's objects hold, not the process, so it does not replace the cap. macOS also
 limits a socket path to 104 bytes, and tests bind sockets under the target directory, so from a
-deep worktree set `CARGO_TARGET_DIR` to a shorter path.
+deep worktree set `CARGO_TARGET_DIR` to a shorter path. The `REXX_API_DIR` that
+`.cargo/config.toml` sets lies under the checkout's own `target`, whatever `CARGO_TARGET_DIR`
+says: a checkout deep enough to put its socket path past the limit gets no API service, and
+`tests_reach_only_private_services` in `tests/rxapi.rs` fails naming the path; move the
+checkout to a shorter path.
 
 The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
 `127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on

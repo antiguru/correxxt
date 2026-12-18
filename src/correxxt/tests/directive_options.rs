@@ -123,7 +123,7 @@ fn every_directive_options_program_answers_the_oracle() {
         );
         assert_eq!(
             outcome.exit_code,
-            cpp.expect_exit_code(),
+            cpp.exit_code(),
             "{name}: exit status differs from the oracle"
         );
     }
@@ -397,7 +397,7 @@ fn lostdigits_raises_98_972_where_the_oracle_does_and_nowhere_else() {
                 );
                 assert_eq!(
                     outcome.exit_code,
-                    cpp.expect_exit_code(),
+                    cpp.exit_code(),
                     "{name}: exit status differs from the oracle"
                 );
             }
@@ -414,7 +414,7 @@ fn lostdigits_raises_98_972_where_the_oracle_does_and_nowhere_else() {
                 );
                 assert_eq!(
                     outcome.exit_code,
-                    cpp.expect_exit_code(),
+                    cpp.exit_code(),
                     "{name}: exit status differs from the oracle"
                 );
             }

@@ -495,13 +495,31 @@ impl Interp {
             let level = level.expect("the level this search pushed");
             level.sender = None;
             let held = level.held.take().expect("the state held while `==` ran");
-            match sent {
-                Ok(answer) => {
-                    level.answers[at].1 = Some(answer == Some(crate::eval::LOGICAL_TRUE));
+            // The answer is read as an IF reads its value
+            // (`r[expr.logical.truth]`), and no answer raises 91.999 as an
+            // IF's does.
+            let read = match sent {
+                Ok(Some(answer)) => {
+                    level.held = Some(held);
+                    let read = self.truth(answer, crate::run::raised_if_not_logical);
+                    let level = self.activity.catch_compares.levels.last_mut();
+                    let level = level.expect("the level this search pushed");
+                    let held = level.held.take().expect("the state held while it was read");
+                    read.map(|holds| (holds, held))
+                }
+                Ok(None) => Err(Raised::no_result(b"==").into()),
+                Err(failure) => Err(failure),
+            };
+            match read {
+                Ok((holds, held)) => {
+                    let level = self.activity.catch_compares.levels.last_mut();
+                    let level = level.expect("the level this search pushed");
+                    level.answers[at].1 = Some(holds);
                     self.activity.restore_failure_state(held);
                 }
-                // The condition that left `==` replaces the one being
-                // matched, and its own state replaces the held one.
+                // The condition that left `==`, or the error its answer
+                // raises, replaces the one being matched, and its own state
+                // replaces the held one.
                 Err(failure) => break Err(failure),
             }
         };

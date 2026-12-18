@@ -5,7 +5,7 @@
 //! ([`rxsock_sys::with_socket`]) and makes its OS calls through `rustix` or
 //! `nix` on the borrow; the options neither names go through [`rxsock_sys`]'s
 //! raw `getsockopt` and `setsockopt`. Most routines set `errno` and `h_errno` in
-//! the caller's variables ([`report`]); the `errno` is also kept on the activity
+//! the caller's variables (`report`); the `errno` is also kept on the activity
 //! for `SockSock_Errno`.
 //!
 //! `SockAccept`, `SockConnect`, `SockRecv`, `SockRecvFrom` and `SockSelect`
@@ -16,10 +16,10 @@
 //! the sockets are ready or the deadline has passed. A halt or the
 //! interpreter's end cancels the registration, so the wait ends at once.
 //! Where the platform has no reactor, a pool thread `poll`s the sockets
-//! together with a cancel descriptor instead ([`wait_off_baton`]); where no
+//! together with a cancel descriptor instead (`wait_off_baton`); where no
 //! thread can be had either (the pool configured inline, or the simulation
 //! mode), the activity parks on a short sleep whose re-test polls the
-//! sockets ([`wait_again`]).
+//! sockets (`wait_again`).
 
 mod hosts;
 
@@ -834,6 +834,12 @@ pub(crate) fn block_again(interp: &mut Interp) -> Option<ParkReason> {
     if wait_over(interp) {
         return None;
     }
+    // The helper whose end woke the wait is over: where none starts in its
+    // place, the wait polls, and is watched as one that does
+    // ([`polls`]).
+    if let Some(wait) = interp.activity.socket_wait.as_mut() {
+        wait.helper.take_if(|helper| helper.ended);
+    }
     if start_helper(interp) {
         return Some(ParkReason::Socket);
     }
@@ -858,6 +864,18 @@ pub(crate) fn helper_ended(activity: &mut crate::activity::Activity, token: u64)
     {
         helper.ended = true;
     }
+}
+
+/// Whether `activity`'s socket wait has no deadline, so that only its sockets, which another
+/// process may make ready, end it.
+pub(crate) fn waits_untimed(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.deadline.is_none())
+}
+
+/// Whether `activity` has a socket wait that nothing waits for off the
+/// baton, so that it polls its sockets on a short sleep.
+pub(crate) fn polls(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.helper.is_none())
 }
 
 /// Whether `activity` is parked in an external wait ([`park_external`]).
@@ -892,7 +910,24 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     let (polls, deadline) = (wait.polls.clone(), wait.deadline);
-    let registered = if rxsock_wait::reactor_available() {
+    #[cfg(test)]
+    if interp.refuse_socket_helper {
+        return false;
+    }
+    #[cfg(test)]
+    let deadline = match interp.lapse_socket_helper.take() {
+        Some(lapse) => {
+            interp.refuse_socket_helper = !interp.replace_lapsed_socket_helper;
+            let lapsed = interp.now() + lapse;
+            Some(deadline.map_or(lapsed, |deadline| deadline.min(lapsed)))
+        }
+        None => deadline,
+    };
+    #[cfg(test)]
+    let reactor = rxsock_wait::reactor_available() && !interp.refuse_socket_reactor;
+    #[cfg(not(test))]
+    let reactor = rxsock_wait::reactor_available();
+    let registered = if reactor {
         interp.register_socket_wait(&polls, deadline)
     } else {
         None
@@ -2136,7 +2171,7 @@ fn finish_recv(
 
 /// The option names and the numbers that identify them here, which are
 /// Linux's; an option passed to the kernel by number takes the host's
-/// ([`raw_option`]).
+/// (`raw_option`).
 const OPTIONS: &[(&str, i32)] = &[
     ("SO_DEBUG", 1),
     ("SO_REUSEADDR", 2),

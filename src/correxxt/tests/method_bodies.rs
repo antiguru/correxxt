@@ -21,7 +21,7 @@ use gate_tables::{
     Descriptors, Report, Structural, assert_no_structural_failures, compare_raw, excerpt, is_loud,
     refused_construct, verdict,
 };
-use support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
+use support::oracle::{CppOutcome, assert_finished, unfinished, wrapped_exit_code};
 
 fn corpus_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus")
@@ -492,7 +492,9 @@ struct CrateSide {
 /// the program's environment, so an in-process run would answer in the
 /// developer's zone whatever the invocation says. A third, in-process and
 /// bounded, run goes first: it is what notices a body the compiler refused,
-/// and it bounds a probe that never ends before a subprocess is left to.
+/// and it bounds a probe that never ends before a subprocess is left to. A
+/// run it stopped comes back as it ended, for the caller to fail as a
+/// structural failure: it is no verdict of the row's.
 fn run_probe_twice(abs: &Path, text: &[u8]) -> CrateSide {
     let path = abs
         .to_str()
@@ -540,9 +542,20 @@ fn unseeded_environment() -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 /// This crate's answer to `abs` with `TZ` set, as a subprocess, under a hash
-/// seed of its own ([`unseeded_environment`]).
+/// seed of its own ([`unseeded_environment`]). The run is bounded as the
+/// in-process run is, and one stopped at the bound fails the test, with what
+/// it printed: a probe that ends in-process but hangs as a subprocess would
+/// otherwise hold the shard.
 fn run_crate_in_zone(abs: &Path, zone: &str) -> Outcome {
-    let out = Command::new(env!("CARGO_BIN_EXE_rexx"))
+    run_crate_in_zone_within(abs, zone, watchdog::ROW_ABANDON)
+}
+
+/// [`run_crate_in_zone`] under `bound`.
+fn run_crate_in_zone_within(abs: &Path, zone: &str, bound: std::time::Duration) -> Outcome {
+    let out = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5"])
+        .arg(format!("{}", bound.as_secs_f64()))
+        .arg(env!("CARGO_BIN_EXE_rexx"))
         .arg(abs)
         .env("TZ", zone)
         .env_remove(correxxt::HASH_SEED_ENV)
@@ -554,7 +567,39 @@ fn run_crate_in_zone(abs: &Path, zone: &str) -> Outcome {
                 abs.display()
             )
         });
+    let out = support::bounded::ended_on_its_own(
+        out,
+        &format!("this crate's run of {} under TZ={zone}", abs.display()),
+    );
     Outcome::new(out.status.code().unwrap_or(-1), out.stdout, out.stderr)
+}
+
+/// A subprocess run of a probe that does not end within its bound fails, with
+/// what it printed.
+#[test]
+fn a_subprocess_run_past_its_bound_fails_with_what_it_printed() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("method-bodies-bound-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("the probe directory");
+    let probe = dir.join("probe.rex");
+    fs::write(&probe, "say 'begun'\ncall SysSleep 30\n").expect("the probe");
+    let failed = std::panic::catch_unwind(|| {
+        run_crate_in_zone_within(
+            &probe,
+            support::PINNED_ZONE,
+            std::time::Duration::from_secs(1),
+        )
+    });
+    let _ = fs::remove_dir_all(&dir);
+    let message = failed
+        .expect_err("a run past its bound passed")
+        .downcast_ref::<String>()
+        .cloned()
+        .expect("a formatted message");
+    assert!(
+        message.contains("did not end on its own") && message.contains("begun"),
+        "{message}"
+    );
 }
 
 /// A row this crate answered, held between the oracle's first run and the
@@ -588,9 +633,7 @@ fn channels_that_moved_anywhere(row: &Pending, shifted: &[(&str, CppOutcome)]) -
 
 /// Whether two oracle runs of one probe produced the same three descriptors.
 fn same_oracle(left: &CppOutcome, right: &CppOutcome) -> bool {
-    left.termination == right.termination
-        && left.stdout == right.stdout
-        && left.stderr == right.stderr
+    left.ended_as(right) && left.stdout == right.stdout && left.stderr == right.stderr
 }
 
 /// One finished row.
@@ -1025,6 +1068,10 @@ fn run_table(shard: Option<usize>) {
 
         let subject = format!("{} {} ({})", row.class, row.method, row.arm);
         let crate_side = run_probe_twice(&abs, text.as_bytes());
+        if let Some(failure) = gate_tables::unfinished_probe(&crate_side.outcome, &subject) {
+            structural.push(failure);
+            continue;
+        }
         if !crate_side.stable {
             measured.insert(
                 row.key(),
@@ -1054,14 +1101,10 @@ fn run_table(shard: Option<usize>) {
             continue;
         }
         let cpp: CppOutcome = oracle.run(&abs);
-        if did_not_finish(&cpp) {
+        if let Some(detail) = unfinished(&cpp, "the oracle") {
             structural.push(Structural {
                 subject: subject.clone(),
-                detail: format!(
-                    "the oracle did not finish: {:?}. Whatever it left on its descriptors is \
-                     where it was interrupted, not an answer to compare",
-                    cpp.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1089,14 +1132,15 @@ fn run_table(shard: Option<usize>) {
                 oracle.run_in_zone(&row.abs, SHIFTED_ZONES.1),
             ),
         ];
-        if let Some((zone, unfinished)) = shifted.iter().find(|(_, out)| did_not_finish(out)) {
+        // A zone run that did not finish leaves no answer to whether this row's verdict turns
+        // on the environment.
+        if let Some(detail) = shifted
+            .iter()
+            .find_map(|(zone, out)| unfinished(out, &format!("the oracle under TZ={zone}")))
+        {
             structural.push(Structural {
                 subject: row.subject.clone(),
-                detail: format!(
-                    "the oracle did not finish under TZ={zone}: {:?}, so whether this row's \
-                     verdict turns on the environment has no answer",
-                    unfinished.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1106,7 +1150,7 @@ fn run_table(shard: Option<usize>) {
         let oracle_is_zone_invariant = shifted.iter().all(|(_, out)| {
             out.stdout == row.oracle.stdout
                 && out.stderr == row.oracle.stderr
-                && out.termination == row.oracle.termination
+                && out.ended_as(&row.oracle)
         });
         let agrees_everywhere = if oracle_is_zone_invariant {
             agrees_in_process(&row.oracle) && shifted.iter().all(|(_, out)| agrees_in_process(out))
@@ -1149,14 +1193,12 @@ fn run_table(shard: Option<usize>) {
         // call a divergence, and only here, where a divergence is what it
         // would otherwise call.
         let again: CppOutcome = oracle.run(&row.abs);
-        if did_not_finish(&again) {
+        // A repeat run that did not finish leaves unknown whether the oracle reproduces this
+        // row, and no divergence can rest on it.
+        if let Some(detail) = unfinished(&again, "the oracle's repeat run") {
             structural.push(Structural {
                 subject: row.subject.clone(),
-                detail: format!(
-                    "the oracle did not finish its repeat run: {:?}, so whether it reproduces \
-                     this row is unknown and no divergence can rest on it",
-                    again.termination
-                ),
+                detail,
             });
             continue;
         }
@@ -1171,7 +1213,7 @@ fn run_table(shard: Option<usize>) {
                     detail: Some(format!(
                         "oracle rc={} out={} err={}\n            crate  rc={} out={} err={}\n\
                          \x20           under TZ={} the oracle answers {} and under TZ={} {}",
-                        row.oracle.expect_exit_code(),
+                        row.oracle.exit_code(),
                         excerpt(&row.oracle.stdout),
                         excerpt(&row.oracle.stderr),
                         wrapped_exit_code(row.crate_side.exit_code),
@@ -1403,12 +1445,7 @@ fn a_stem_of_several_tails_answers_as_the_oracle_does_up_to_order() {
             .unwrap_or_else(|e| panic!("cannot canonicalize {}: {e}", file.display()));
         let mut ours = run_crate_in_zone(&abs, support::PINNED_ZONE);
         let mut cpp: CppOutcome = oracle.run(&abs);
-        assert!(
-            !did_not_finish(&cpp),
-            "the oracle did not finish Stem {}: {:?}",
-            row.method,
-            cpp.termination
-        );
+        assert_finished(&cpp, &format!("the oracle's run of Stem {}", row.method));
         ours.stdout = sorted_lines(&ours.stdout);
         cpp.stdout = sorted_lines(&cpp.stdout);
         compared += 1;
@@ -1416,7 +1453,7 @@ fn a_stem_of_several_tails_answers_as_the_oracle_does_up_to_order() {
             differ.push(format!(
                 "Stem {}: oracle rc={} out={} err={}, crate rc={} out={} err={}",
                 row.method,
-                cpp.expect_exit_code(),
+                cpp.exit_code(),
                 excerpt(&cpp.stdout),
                 excerpt(&cpp.stderr),
                 wrapped_exit_code(ours.exit_code),
