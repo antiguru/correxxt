@@ -134,14 +134,14 @@ only where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
-wait for a line of a queue the API service holds always goes on, as another
-process may add the line. Once it has waited five seconds with nothing else
-left to run, a line on stderr says so, and the program otherwise runs as it
-would without the line. A HALT the host asks for ends such a wait where it ends
-the same wait elsewhere. A trace line's delivery that holds a guard and spins
-inside a nested construct until another activity acts ([the locks page's
-rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
-only while no such code is present.
+wait another process may end always goes on: for a line of a queue the API
+service holds, for a command's end, or for sockets without a timeout. Once it
+has waited five seconds with nothing else left to run, a line on stderr says
+so, and the program otherwise runs as it would without the line. A HALT the
+host asks for ends such a wait where it ends the same wait elsewhere. A trace
+line's delivery that holds a guard and spins inside a nested construct until
+another activity acts ([the locks page's rule](r:conc.locks.trace.deviation.14))
+follows the same switch: it is refused only while no such code is present.
 
 ## 15. Withdrawn
 

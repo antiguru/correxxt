@@ -860,6 +860,12 @@ pub(crate) fn helper_ended(activity: &mut crate::activity::Activity, token: u64)
     }
 }
 
+/// Whether `activity`'s socket wait has no deadline, so that only its sockets, which another
+/// process may make ready, end it.
+pub(crate) fn waits_untimed(activity: &crate::activity::Activity) -> bool {
+    (activity.socket_wait.as_ref()).is_some_and(|wait| wait.deadline.is_none())
+}
+
 /// Whether `activity` is parked in an external wait ([`park_external`]).
 pub(crate) fn waits_externally(activity: &crate::activity::Activity) -> bool {
     activity

@@ -160,6 +160,27 @@ impl ParkReason {
             ParkReason::Socket => "a socket",
         }
     }
+
+    /// Whether a wait for this reason waits on something outside the
+    /// process, which may end it whatever the interpreter does: a line of a
+    /// queue the service holds, a command's end or a socket. Such a wait is
+    /// never refused as one nothing can end, and goes on inside a nested
+    /// construct (`r[conc.locks.deviation.14]`).
+    fn ended_from_outside(self) -> bool {
+        matches!(self, ParkReason::QueueLine { service: true }) || self.runs_off_the_baton()
+    }
+
+    /// Whether a wait for this reason is itself an operation in flight
+    /// ([`Activities::in_flight`]), whose end is posted: a command or a
+    /// socket wait.
+    fn runs_off_the_baton(self) -> bool {
+        match self {
+            ParkReason::Block => true,
+            #[cfg(any(unix, windows))]
+            ParkReason::Socket => true,
+            _ => false,
+        }
+    }
 }
 
 /// What other threads post to an interpreter's inbox.
@@ -741,7 +762,15 @@ impl Activities {
     /// Whether no message is held or to be sent again, and no call is in flight but those a
     /// lend's callback runs above (`r[native.threads.attach.deviation.178]`).
     fn nothing_held_or_in_flight(&self) -> bool {
-        self.in_flight == self.runs_below.len() && self.held.is_empty() && self.retrying.is_empty()
+        self.nothing_held_or_in_flight_but(0)
+    }
+
+    /// [`Activities::nothing_held_or_in_flight`], with `besides` more calls
+    /// or blocking operations in flight.
+    fn nothing_held_or_in_flight_but(&self, besides: usize) -> bool {
+        self.in_flight == self.runs_below.len() + besides
+            && self.held.is_empty()
+            && self.retrying.is_empty()
     }
 
     #[cfg(test)]
@@ -2311,15 +2340,14 @@ impl Interp {
             | ParkReason::MessageResult(_)
             | ParkReason::MessageWait(_)
             | ParkReason::Prologue(_)
-            | ParkReason::QueueLine { .. } => true,
+            | ParkReason::QueueLine { .. }
+            | ParkReason::Block => true,
             ParkReason::Semaphore(wait) => wait.deadline.is_none(),
+            #[cfg(any(unix, windows))]
+            ParkReason::Socket => crate::builtin::rxsock::waits_untimed(&self.activity),
             _ => false,
         };
-        // Another process may add the line a queue in the service is waited
-        // for, so such a wait goes on even where waits are refused as
-        // unending, and is only reported.
-        let goes_on = !self.refuses_unending_waits()
-            || matches!(reason, ParkReason::QueueLine { service: true });
+        let goes_on = !self.refuses_unending_waits() || reason.ended_from_outside();
         let running = self.activities.running;
         let lend = (self.activities.lends.iter().rev()).find(|lend| lend.lendee == running);
         // An instance's root call waits until `Terminate` whatever the lend
@@ -2359,11 +2387,14 @@ impl Interp {
 
     /// The watched wait of the loop at `level`, where it counts: a
     /// callback's wait, or a pinned wait that is inverted there, with nothing
-    /// but a stopped activity left that could end it.
+    /// but a stopped activity left that could end it. A command or socket
+    /// wait that is watched is itself in flight, and does not count as
+    /// something else that could end it.
     fn counted_stall(&self, level: usize) -> Option<Stall> {
         (self.activities.stall).filter(|stall| {
+            let own = usize::from(stall.reason.runs_off_the_baton());
             (stall.lender.is_some() || self.stopped_below(level).is_some())
-                && self.only_stopped_activities_remain()
+                && self.only_stopped_activities_remain(own)
         })
     }
 
@@ -2434,10 +2465,10 @@ impl Interp {
     /// Whether nothing the loop could run or wait for remains: no activity
     /// ready, none asleep but one a lend stopped, no callback held or to be
     /// sent again, and no call in flight but those a lend's callback runs
-    /// above. Only an
-    /// activity a lend stopped, or a callback that is yet to arrive, can then
-    /// end a wait.
-    fn only_stopped_activities_remain(&self) -> bool {
+    /// above and the `watched` operations of the watched wait. Only an
+    /// activity a lend stopped, a callback that is yet to arrive or, for a
+    /// watched operation, something outside the process can then end a wait.
+    fn only_stopped_activities_remain(&self, watched: usize) -> bool {
         let table = &self.activities;
         // A stopped activity's sleep ends with nothing it can do: the
         // activity goes on only once the callback that stopped it has
@@ -2447,7 +2478,7 @@ impl Interp {
         };
         table.ready.is_empty()
             && (table.sleepers.iter()).all(|Reverse((_, _, sleeper))| stopped(*sleeper))
-            && table.nothing_held_or_in_flight()
+            && table.nothing_held_or_in_flight_but(watched)
     }
 
     /// Serves the held callbacks, the earliest first, each once nothing
