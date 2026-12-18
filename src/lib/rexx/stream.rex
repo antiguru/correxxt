@@ -81,23 +81,24 @@ done:
 ::class "Stream" public mixinclass InputOutputStream
 
 /* r[class.stream.new], r[class.stream.new.sends] and r[class.stream.init]:
-   the count of the argument is checked, then makeString is sent to a name
-   that is not a string, once. The Rust half records the name and what it
-   resolves to; the names of the standard streams and HANDLE: names mark the
-   stream afterwards. */
+   the count of the argument is checked, then a name that is not a string is
+   sent request('STRING') once, and an answer that is not a string raises
+   93.938 with no message sent to it (r[class.index.string]). The Rust half
+   records the name and what it resolves to; the names of the standard
+   streams and HANDLE: names mark the stream afterwards. */
 ::method init
   expose stream_name
   use strict arg name
   if name~isA(.File) then text = name~absolutePath
   else if name~isInstanceOf:.Object(.string) then text = name~makeString:.string
   else text = name~request('STRING')
-  if .nil == text then raise syntax 93.938 array (1)
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array (1)
   stream_name = text
   self~!c_stream_init(text)
-  upper = text~translate
+  upper = translate(text)
   if upper == 'STDIN' | upper == 'STDIN:' | upper == 'STDOUT' | upper == 'STDOUT:' | upper == 'STDERR' | upper == 'STDERR:' then
     self~!std_set
-  else if upper~left(7) == 'HANDLE:' then self~!handle_set(text~substr(8))
+  else if left(upper, 7) == 'HANDLE:' then self~!handle_set(substr(text, 8))
 
 /* r[class.stream.string] */
 ::method string

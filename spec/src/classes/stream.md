@@ -83,11 +83,18 @@ state as for any name that is no file. (STREAM refuses a null name with
 `SYNTAX 40.27`, as [its rule](r:bif.stream.args) says; to the other functions
 the null string names the default stream, as [the rule of the standard
 names](r:bif.index.stream.std) says. A `Stream` with the null name denotes no
-standard stream.) A name that is not a string is read as the string value its
-`makeString` method answers, which is sent once, when the stream is made, and
-never again, so a later change in what the object answers does not change the
-name. An argument that has no `makeString` method, `.nil` among them, raises
-`SYNTAX 93.938`; a `string` method alone does not do. A `MutableBuffer` and an
+standard stream.) A name that is not a string is read as [the method argument
+rule](r:class.index.string) reads a string argument: it is sent `request` with
+the argument `STRING` once, when the stream is made, and never again, so a
+later change in what the object answers does not change the name. The answer
+is the name when it is a string, an instance of a subclass of `String`
+included. The `request` of `Object` sends `makeString` when the object has
+one, so an object with a `makeString` method is read as its answer. An
+argument whose `request` answers `.nil` or another object that is not a
+string, as that of `Object` does for an object with no `makeString` method,
+`.nil` itself among them, raises `SYNTAX 93.938` where that rule raises
+`SYNTAX 88.909`, and no message is sent to the answer; a `string` method alone
+does not do. A `MutableBuffer` and an
 `Array` have a `makeString` method, and the name of the stream is its answer. A
 `File`, or an instance of a subclass of `File`, is not read through
 `makeString`: the name of the stream is the answer of its `absolutePath`, so it
@@ -201,9 +208,13 @@ r[class.stream.new.sends]
 `new` sends `init` to the new instance, with the arguments of `new` and no
 others, so a subclass that declares `init` receives them all and decides what
 the superclass `init` is given. The `init` of `Stream` checks the count of its
-arguments, and then, when the name is not a string, sends it `isA` with the class
-`File`, and then `absolutePath` if the answer is true and `makeString` if it is
-not, once, and it sends no other message. A subclass whose `init` does not send
+arguments, and then sends the name `isA` with the class `File`, once. When the
+answer is true, it sends the name `absolutePath`; when it is false and the name
+is not a string, it sends the name `request` with the argument `STRING`, as
+[the new rule](r:class.stream.new) says; an answer of `isA` that is neither
+raises `SYNTAX 34.1`. Each is sent once, and no other message is sent to the
+name, nor any to what `absolutePath` or `request` answers: an answer that is
+not a string raises `SYNTAX 93.938`. A subclass whose `init` does not send
 `init` to its superclass has an instance that was never initialized: see
 [Deviation 135](r:class.stream.deviation.135).
 
@@ -294,6 +305,84 @@ say o~log
 counted-name  isA File makestring
 abs.tmp  isA File absolutePath
  isA File makestring isA File makestring
+```
+
+> A class that declares `request` decides the name, and its `makeString` is not
+> sent. An instance of a subclass of `String` that it answers is the name, and
+> is sent no message, as [the method argument rule](r:class.index.string) says.
+
+```rexx
+.local~log = ''
+say .stream~new(.asks~new('asked-name'))~string '|' .log
+.local~log = ''
+call try '.stream~new(.asks~new(.nil))'
+call try '.stream~new(.asks~new(.named~new("named-name")))'
+call try '.stream~new(.asks~new(.named~new("handle:0")))'
+call try '.stream~new(.fuzzy~new)'
+call try '.stream~new(.faked~new(.nil))'
+.local~log = ''
+say .stream~new(.faked~new('faked-name'))~string '|' .log
+exit
+try:
+  .local~log = ''
+  signal on syntax name bad
+  interpret 'r =' arg(1)
+  say arg(1) '=> ['r~string']' '|' .log
+  return
+bad: say arg(1) '=>' condition('o')~code '|' .log
+  return
+::class asks
+::method init
+  expose answer
+  use arg answer
+::method request
+  expose answer
+  .local~log = .log 'request' arg(1)
+  return answer
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::class named subclass string
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::class fuzzy
+::method isA
+  .local~log = .log 'isA' arg(1)~id
+  return 'maybe'
+::method makeString
+  .local~log = .log 'makeString'
+  return 'made-name'
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  .local~log = .log 'isA' arg(1)~id
+  return 1
+::method absolutePath
+  expose answer
+  .local~log = .log 'absolutePath'
+  return answer
+```
+
+```output
+asked-name |  request STRING
+.stream~new(.asks~new(.nil)) => 93.938 |  request STRING
+.stream~new(.asks~new(.named~new("named-name"))) => [named-name] |  request STRING
+.stream~new(.asks~new(.named~new("handle:0"))) => [handle:0] |  request STRING
+.stream~new(.fuzzy~new) => 34.1 |  isA File
+.stream~new(.faked~new(.nil)) => 93.938 |  isA File absolutePath
+faked-name |  isA File absolutePath
 ```
 
 r[class.stream.init]
