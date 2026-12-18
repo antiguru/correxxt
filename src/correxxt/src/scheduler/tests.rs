@@ -510,7 +510,13 @@ fn the_switch_stays_off_after_a_classic_load_and_drop() {
 /// A run of `source` with `build/lib` on the library path, bounded by a
 /// deadline, with `library` (a `::REQUIRES` directive or nothing) after it.
 fn run_loading(source: &str, library: &str) -> Outcome {
-    run_with(
+    finished(run_loading_until_its_deadline(source, library))
+}
+
+/// [`run_loading`] for a test that waits for the deadline on purpose: a run
+/// stopped at it is handed back, not failed.
+fn run_loading_until_its_deadline(source: &str, library: &str) -> Outcome {
+    run_until_its_deadline(
         &format!("{source}{library}"),
         Invocation::none()
             .with_environment(vec![(
@@ -534,7 +540,7 @@ fn run_loading(source: &str, library: &str) -> Outcome {
 )]
 fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library_loaded() {
     let began = std::time::Instant::now();
-    let outcome = run_loading(
+    let outcome = run_loading_until_its_deadline(
         &BURIED_FEEDER.replace("$WAIT", QUEUE_WAITS[0]),
         LOADED_OR_NOT[0],
     );
