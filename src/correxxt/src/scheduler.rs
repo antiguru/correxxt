@@ -2017,13 +2017,8 @@ impl Interp {
                 if !std::mem::take(&mut self.activities.halt_ended_wait) {
                     break waited;
                 }
-                // The halt is taken here, in the clause that waits. A
-                // `CALL ON HALT` trap queues its call for the end of that
-                // clause, which comes only once the wait ends, so the wait
-                // goes on.
-                match self.take_requested_halt() {
-                    Ok(_) => {}
-                    Err(failure) => break Err(failure),
+                if let Err(failure) = self.take_halt_ending_pinned_wait() {
+                    break Err(failure);
                 }
             };
             self.activities.pinned_waits.pop();
@@ -4900,6 +4895,24 @@ impl Interp {
             .expect("position answered an index inside the queue");
         self.raise_requested_halt(pending.description, pending.object == Some(ObjRef::NIL))?;
         Ok(true)
+    }
+
+    /// Takes the running activation's halt request where it ends a pinned
+    /// wait, in the clause that waits (`r[conc.locks.deviation.14]`). A
+    /// `CALL ON HALT` trap would queue its call for the end of that clause,
+    /// which comes only once the wait has ended, so the trap is passed over
+    /// and the HALT is raised as an untrapped one is, which ends the program
+    /// unless a SYNTAX trap or CATCH clause takes it. The request stays
+    /// queued for the end of a later clause, as it does where the wait ends
+    /// in the error the activity beneath ends in.
+    fn take_halt_ending_pinned_wait(&mut self) -> Result<(), Failure> {
+        let call = self
+            .trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| trap.call);
+        if call {
+            return Err(Raised::halt().into());
+        }
+        self.take_requested_halt().map(drop)
     }
 }
 

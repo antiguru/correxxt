@@ -944,6 +944,13 @@ a result or the end of a package's prologue, which that request does not end by
 itself ([the signal rule](r:conc.halt.deviation.10)), it ends too once nothing
 else is left to run, as elsewhere the activity beneath would take its own HALT
 and so end what the wait is for: the HALT is taken in the clause that waits.
+A `CALL ON HALT` trap would run its call only at the end of that clause, which
+comes only once the wait has ended, so under such a trap the HALT is raised as
+an untrapped one is, with its request left queued, and the program ends with
+exit code 252 unless a trap or CATCH clause for SYNTAX takes the error. In
+ooRexx the program ends that way where the activity beneath ends in the error
+its own HALT raises; where that activity goes on instead, the wait ends and the
+trap's call runs.
 In the first example the first message waits in an INTERPRET until a flag is
 set; the second sets the flag and then waits, in an INTERPRET, for the first
 one's result. In the second a method that `run` runs keeps the lock of the
