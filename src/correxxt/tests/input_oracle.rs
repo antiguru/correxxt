@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use support::oracle::{CppOutcome, classify_termination, did_not_finish, write_and_wait};
+use support::oracle::{CppOutcome, assert_finished, classify_termination, write_and_wait};
 
 /// Env var that flips this file from a skip into the check.
 const GATE_ENV: &str = "REXX_CORPUS_GATE";
@@ -464,15 +464,8 @@ fn command_line_arguments_and_the_console_agree_with_the_oracle() {
         // `Signaled` runs compare equal the same way two `Exited(0)` runs
         // do, and reading that as a pass is the one direction a structural
         // failure must never go.
-        assert!(
-            !did_not_finish(&rust) && !did_not_finish(&cpp),
-            "{} [{}]: a run that does not finish is a structural failure, \
-             not a divergence to diff -- rust {:?}, oracle {:?}",
-            case.name,
-            case.why,
-            rust.termination,
-            cpp.termination
-        );
+        assert_finished(&rust, &format!("{} [{}]: this crate", case.name, case.why));
+        assert_finished(&cpp, &format!("{} [{}]: the oracle", case.name, case.why));
 
         let channels = diffs(&rust, &cpp);
         if !channels.is_empty() {
@@ -569,12 +562,7 @@ fn an_unreadable_console_is_end_of_input() {
     // Structural, and checked before the byte comparison below, same as this
     // file's other `oracle.run_with`/`run_with_stdin` call site (`:449`):
     // an unread console must not turn a non-finish into a divergence.
-    assert!(
-        !did_not_finish(&cpp),
-        "an unreadable console: the oracle did not finish: {:?} -- a \
-         structural failure, not a byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, "an unreadable console: the oracle");
 
     assert_eq!(
         (
@@ -710,11 +698,7 @@ fn file_console_outputs(name: &str, program: &str, input: &[u8]) -> (String, Str
         .output()
         .expect("rexx starts");
     let cpp = oracle.run_with_stdin(&abs, &[], as_stdin());
-    assert!(
-        !did_not_finish(&cpp),
-        "{name}: the oracle did not finish: {:?}",
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("{name}: the oracle"));
     assert_eq!(
         rust.status.code(),
         Some(cpp.expect_exit_code()),

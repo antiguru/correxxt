@@ -18,14 +18,16 @@
 //!
 //! Recording: `OMITTED_ARGUMENTS_RECORD=1 REWRITE=1` runs the cases on the
 //! oracle (`REXX_ORACLE_ROOT`), each with an `XDG_RUNTIME_DIR` of its own.
+//! Either side's run is under a time limit, and one stopped there fails the
+//! case with what it printed.
 
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-use support::rexx_service;
+use support::{bounded::Report, rexx_service};
 
 const CASES: &str = "tests/omitted_arguments";
 
@@ -187,18 +189,39 @@ fn program(construction: &str, directives: &str, lines: &[&str]) -> String {
 /// Runs `program` from a fresh directory, on the oracle where `oracle`, and
 /// answers its stdout.
 fn run(name: usize, program: &str, oracle: bool) -> String {
-    let root = rexx_service::scratch("omitted_arguments");
+    let rexx = if oracle {
+        rexx_service::oracle_rexx()
+    } else {
+        rexx_service::own_rexx().to_path_buf()
+    };
+    run_on(
+        &rexx_service::scratch("omitted_arguments"),
+        name,
+        program,
+        oracle,
+        &rexx,
+        rexx_service::CASE_BOUND,
+    )
+}
+
+/// [`run`] under `root`, on `rexx`, which stands for the oracle where
+/// `oracle`, under `bound` seconds.
+fn run_on(
+    root: &Path,
+    name: usize,
+    program: &str,
+    oracle: bool,
+    rexx: &Path,
+    bound: &str,
+) -> String {
     let dir = root.join(format!("case{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a case directory");
     std::fs::write(dir.join("probe.rex"), program).expect("the program");
     let api = rexx_service::service(oracle);
+    let report = Report::new();
     let mut command = rexx_service::with_service(
-        Command::new(if oracle {
-            rexx_service::oracle_rexx()
-        } else {
-            rexx_service::own_rexx().to_path_buf()
-        }),
+        rexx_service::bounded_within(rexx, &report, bound),
         oracle,
         api.dir(),
     );
@@ -209,6 +232,7 @@ fn run(name: usize, program: &str, oracle: bool) -> String {
         .output()
         .expect("rexx runs");
     drop(api);
+    let output = report.ended_on_its_own(output, "probe.rex");
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         output.status.code(),
@@ -243,6 +267,20 @@ fn an_omitted_argument_raises_what_the_oracle_raises() {
     });
     assert!(cases > 0, "no case ran");
     rexx_service::remove_scratch("omitted_arguments");
+}
+
+/// A recording run that does not end within its bound fails the case, with
+/// what it printed before it was stopped. A stub stands for the oracle: it
+/// prints a line and then sleeps past the bound, where it would end by itself.
+#[test]
+#[should_panic(expected = "--- stdout\nbefore the bound\n")]
+fn a_recording_run_past_its_bound_fails_with_its_output() {
+    let root = rexx_service::scratch("omitted_arguments_stub");
+    let stub = root.join("rexx");
+    std::fs::write(&stub, "#!/bin/sh\necho 'before the bound'\nexec sleep 5\n").expect("the stub");
+    std::fs::set_permissions(&stub, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+        .expect("the stub is executable");
+    run_on(&root, 0, "say 1\n", true, &stub, "1");
 }
 
 /// The case files are exactly the probed classes, and each sends every

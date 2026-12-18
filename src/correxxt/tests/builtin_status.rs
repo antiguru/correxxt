@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::NOT_IMPLEMENTED_EXIT;
-use support::oracle::{Oracle, descriptor_diffs, did_not_finish};
+use support::oracle::{Oracle, assert_finished, descriptor_diffs};
 
 /// One row's classification. The spelling of each is the token that appears
 /// in `builtin-status.txt`, so the file and this enum cannot disagree about
@@ -175,12 +175,7 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
     // other -- this loop's caller (`classify`) sweeps every in-scope name,
     // so a panic without one leaves an operator knowing only that some
     // builtin's probe stopped finishing.
-    assert!(
-        !did_not_finish(&cpp),
-        "{name}: the oracle did not finish: {:?} -- a structural failure, not a \
-         byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("{name}: the oracle"));
 
     let diffs = descriptor_diffs(&rust, &cpp);
     // Order matters: a loud failure is a loud failure whatever the oracle

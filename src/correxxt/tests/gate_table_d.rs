@@ -13,7 +13,7 @@ use gate_tables::{
     is_loud, refused_construct, run_gate_probe, stdout_lines, unfinished_probe, verdict,
     verdict_is_gated, verdict_label,
 };
-use support::oracle::{did_not_finish, wrapped_exit_code};
+use support::oracle::{unfinished, wrapped_exit_code};
 
 /// The committed row set, derived from the two authorities by
 /// `rexx-extract-docs` and re-derived in both directions by
@@ -297,15 +297,10 @@ fn directive_option_gate_table() {
             continue;
         }
         let cpp = oracle.run(&abs);
-        if did_not_finish(&cpp) {
+        if let Some(detail) = unfinished(&cpp, "the oracle") {
             structural.push(Structural {
                 subject: probe.clone(),
-                detail: format!(
-                    "the oracle did not finish: {:?}. Whatever it left on its \
-                     descriptors is where it was interrupted, not an answer to \
-                     compare",
-                    cpp.termination
-                ),
+                detail,
             });
             continue;
         }

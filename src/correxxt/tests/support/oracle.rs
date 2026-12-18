@@ -103,9 +103,33 @@ pub fn classify_termination(code: Option<i32>, deadline_exceeded: bool) -> Termi
 /// not a completed answer to compare against. Tested on
 /// [`CppOutcome::termination`] directly, never on a synthesised exit
 /// code, since [`classify_termination`]'s two failing arms both carry `code:
-/// None` and nothing about the exit code distinguishes them.
-pub fn did_not_finish(outcome: &CppOutcome) -> bool {
+/// None` and nothing about the exit code distinguishes them. Private: a caller
+/// asks [`unfinished`], whose answer carries what the run printed.
+fn did_not_finish(outcome: &CppOutcome) -> bool {
     !matches!(outcome.termination, Termination::Exited(_))
+}
+
+/// What a run that did not exit printed, as the message of a check that fails
+/// it, naming `what`, the run: `None` for a run that exited. A run stopped
+/// at its deadline may have printed some or all of the expected answer
+/// before it stopped, so its output shows where it stopped and is never an
+/// answer. This is how a caller learns that a run did not exit, so that every
+/// check failing one shows its output, not its termination alone.
+pub fn unfinished(outcome: &CppOutcome, what: &str) -> Option<String> {
+    did_not_finish(outcome).then(|| {
+        format!(
+            "{what} did not finish: {:?}\n{}",
+            outcome.termination,
+            process::output_tails(&outcome.stdout, &outcome.stderr)
+        )
+    })
+}
+
+/// Fails, with [`unfinished`]'s message, where `outcome` did not exit.
+pub fn assert_finished(outcome: &CppOutcome, what: &str) {
+    if let Some(message) = unfinished(outcome, what) {
+        panic!("{message}");
+    }
 }
 
 /// What one oracle run produced. Deliberately not [`correxxt::Outcome`]:
@@ -118,6 +142,14 @@ pub struct CppOutcome {
 }
 
 impl CppOutcome {
+    /// The process's own exit status, `None` for a run that did not exit.
+    pub fn exit_code(&self) -> Option<i32> {
+        match self.termination {
+            Termination::Exited(code) => Some(code),
+            _ => None,
+        }
+    }
+
     /// The process's own exit status.
     pub fn expect_exit_code(&self) -> i32 {
         match self.termination {
@@ -531,7 +563,7 @@ mod tests {
     use super::{
         CppOutcome, DescriptorDiff, StderrComparison, StdoutComparison, Termination,
         classify_termination, descriptor_diffs_modes, descriptor_diffs_with, did_not_finish,
-        stdout_multiset,
+        stdout_multiset, unfinished,
     };
     use correxxt::Outcome;
     use correxxt_inventory::errors::expand;
@@ -892,5 +924,30 @@ mod tests {
             ..cpp_outcome(b"")
         };
         assert!(did_not_finish(&signaled));
+    }
+
+    /// [`unfinished`] answers nothing for a run that exited, and for one that
+    /// did not, a message naming the check and the termination with what the
+    /// run printed on each channel.
+    #[test]
+    fn unfinished_shows_what_a_run_that_did_not_finish_printed() {
+        assert_eq!(unfinished(&cpp_outcome(b"said"), "the run"), None);
+        for termination in [Termination::TimedOut, Termination::Signaled] {
+            let run = CppOutcome {
+                stdout: b"half an answer".to_vec(),
+                stderr: b"a complaint".to_vec(),
+                termination,
+            };
+            assert_eq!(
+                unfinished(&run, "the run").as_deref(),
+                Some(
+                    format!(
+                        "the run did not finish: {termination:?}\n--- stdout\n\
+                         half an answer\n--- stderr\na complaint"
+                    )
+                    .as_str()
+                )
+            );
+        }
     }
 }

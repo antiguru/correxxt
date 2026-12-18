@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use support::oracle::{descriptor_diffs, did_not_finish};
+use support::oracle::{assert_finished, descriptor_diffs};
 
 /// Env var that flips this file from a skip into the check. `corpus.rs`'s own
 /// switch, deliberately reused rather than given a fourth spelling.
@@ -154,12 +154,7 @@ fn parse_version_still_answers_what_the_oracle_answers() {
     // would otherwise reach `expect_exit_code`'s path-less panic, and an
     // unconditional `assert!` naming the program is the shape this crate's
     // other oracle-invoking harnesses use for the same event.
-    assert!(
-        !did_not_finish(&cpp),
-        "PARSE VERSION's oracle run did not finish: {:?} -- a structural \
-         failure, not a byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, "PARSE VERSION's oracle run");
 
     // The build date is each binary's own; the rest of the string must agree.
     let (mut rust, mut cpp) = (rust, cpp);

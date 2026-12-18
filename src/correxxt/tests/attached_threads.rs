@@ -307,10 +307,7 @@ fn run_in(
                 .into_owned()
         };
         if oracle == Oracle::UpToRefusal {
-            assert!(
-                support::oracle::did_not_finish(&theirs),
-                "the oracle ended its wait"
-            );
+            assert_eq!(theirs.exit_code(), None, "the oracle ended its wait");
             let before = ours
                 .1
                 .strip_suffix(UNENDING_WAIT)

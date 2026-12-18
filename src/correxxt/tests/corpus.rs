@@ -20,8 +20,8 @@ use std::process::{Command, Stdio};
 
 use correxxt::Outcome;
 use support::oracle::{
-    CppOutcome, Oracle, StderrComparison, StdoutComparison, Termination, descriptor_diffs_modes,
-    did_not_finish, wrapped_exit_code,
+    CppOutcome, Oracle, StderrComparison, StdoutComparison, Termination, assert_finished,
+    descriptor_diffs_modes, unfinished, wrapped_exit_code,
 };
 use support::sidecar::{
     self, Half, Sidecar, empty_run_directory, prepare_run_directory, resolved_environment,
@@ -398,13 +398,7 @@ fn the_multiset_stdout_licence_covers_order_and_nothing_else() {
         let rust = run_rust(&abs, &dir, &[], None);
         // A side stopped at its deadline answers whatever it printed before, which the
         // multiset comparison would take for its answer.
-        assert!(
-            !support::oracle::did_not_finish(&cpp),
-            "{listed}: the oracle did not finish: {:?}\n--- stdout\n{}\n--- stderr\n{}",
-            cpp.termination,
-            String::from_utf8_lossy(&cpp.stdout),
-            String::from_utf8_lossy(&cpp.stderr)
-        );
+        assert_finished(&cpp, &format!("{listed}: the oracle"));
         assert!(
             !watchdog::did_not_finish(&rust),
             "{listed}: this crate did not finish\n--- stdout\n{}\n--- stderr\n{}",
@@ -455,15 +449,11 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
     // here, it never reaches a reader at all. Naming the path is this
     // caller's job because it is the one thing `expect_exit_code` cannot
     // know.
-    if did_not_finish(&cpp) {
+    if let Some(reason) = unfinished(&cpp, "the oracle") {
         return Some(Mismatch {
             rel_path: rel_path.to_string(),
             owner: None,
-            reason: format!(
-                "the oracle did not finish: {:?} -- a structural failure, not a byte \
-                 comparison",
-                cpp.termination
-            ),
+            reason,
             structural: true,
         });
     }
@@ -959,13 +949,9 @@ fn oracle_blind_to(
     without: &CppOutcome,
 ) -> bool {
     for (which, run) in [("with", with), ("without", without)] {
-        assert!(
-            !did_not_finish(run),
-            "{rel_path}: the oracle's run {which} its {half:?} did not finish: {:?}\n\
-             --- stdout\n{}\n--- stderr\n{}",
-            run.termination,
-            String::from_utf8_lossy(&run.stdout),
-            String::from_utf8_lossy(&run.stderr)
+        assert_finished(
+            run,
+            &format!("{rel_path}: the oracle's run {which} its {half:?}"),
         );
     }
     with.stdout == without.stdout

@@ -41,7 +41,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::{Invocation, run_program};
-use support::oracle::{did_not_finish, locate};
+use support::oracle::{assert_finished, locate};
 
 const CASES: &str = "tests/stream_model/cases";
 
@@ -541,11 +541,7 @@ fn run_oracle(label: &str, scenarios: &[Scenario]) -> BTreeMap<String, Answers> 
     fs::write(&file, program(&dir, scenarios))
         .unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
     let cpp = oracle.run_in(&file, &dir, &[]);
-    assert!(
-        !did_not_finish(&cpp),
-        "[{label}] the oracle did not finish: {:?}",
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("[{label}] the oracle"));
     let answers = answers("the oracle", scenarios, &cpp.stdout, &cpp.stderr);
     dump("oracle", scenarios, &answers);
     answers

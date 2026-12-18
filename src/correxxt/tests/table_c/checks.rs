@@ -12,7 +12,7 @@ use crate::gate_tables::{
     stdout_lines, unfinished_probe,
 };
 use crate::support;
-use crate::support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
+use crate::support::oracle::{CppOutcome, unfinished, wrapped_exit_code};
 
 use super::probes::{
     DOCUMENTED_EDGE_MARKER, ENTRY_MARKER, class_probe_class_questions, class_probe_entry_questions,
@@ -255,14 +255,10 @@ pub(crate) fn run_probe(
         return None;
     }
     let cpp: CppOutcome = oracle.run(&abs);
-    if did_not_finish(&cpp) {
+    if let Some(detail) = unfinished(&cpp, "the oracle") {
         structural.push(Structural {
             subject: probe.to_string(),
-            detail: format!(
-                "the oracle did not finish: {:?}. Whatever it left on its descriptors is \
-                 where it was interrupted, not an answer to compare",
-                cpp.termination
-            ),
+            detail,
         });
         return None;
     }
