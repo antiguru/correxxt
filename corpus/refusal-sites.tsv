@@ -188,6 +188,7 @@ Loud	library_procedure_gone	send	src/correxxt/src/lib.rs	agrees	no	no route: Lib
 Loud	library_source	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	library_version	body+send	src/correxxt/src/error.rs	agrees	yes	98.982	.context~package~loadLibrary('forgever') over a forged extension whose package entry asks for 6.0.0 -- no oracle-built extension asks for a newer interpreter, so the program cannot be a corpus witness
 Raised	logical_list_element	body+ir	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Loud	loop_condition_uncompiled	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	loop_op_off_its_node	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	lostdigits	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	message_array_shape	send	src/correxxt/src/error.rs	agrees	yes	93.946	say o~sendWith(.array~new(2,2)) -- the message-NAME array; the argument array's own multidimensional case is a separate silent divergence
