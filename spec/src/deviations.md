@@ -112,8 +112,8 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-`98.923`, while correxxt keeps the output so far and raises `4.1`
-([rule](r:conc.halt.deviation.12)).
+`98.923`, while correxxt keeps what the command wrote to its output and
+error targets so far and raises `4.1` ([rule](r:conc.halt.deviation.12)).
 
 ## 13. Reading the default input stream
 
@@ -124,19 +124,25 @@ activity that has not yet started to run
 
 ## 14. A nested wait only a buried activity can end
 
-An activity waiting inside a nested construct, such as INTERPRET or a method
-that `run` runs, for something, such as a lock, a result or the change of a
-variable, that only an activity suspended beneath it can provide is refused,
-exit code 120. ooRexx runs each activity on its own thread and completes. The
-refusal comes once nothing else can run, and only where the wait provably
-never ends: while no native code from outside the interpreter can run, as
-[the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.
-Once such code is present, a thread it started may still end the wait, so the
-wait goes on. Once it has waited five seconds with nothing else left to run, a
-line on stderr says so, and the program otherwise runs as it would without the
-line. A HALT the host asks for ends such a wait where it ends the same wait
-elsewhere. A trace line's delivery that holds a guard and spins inside a
-nested construct until another activity acts ([the locks page's
+An activity waiting inside a nested construct, such as INTERPRET, a method that
+`run` runs, a package's prologue or the installation of a `::REQUIRES`, for
+something, such as a lock, a result, the change of a variable, a line of a
+queue or the end of a package's prologue, that only an activity suspended
+beneath it can provide is refused, exit code 120. ooRexx runs each activity on
+its own thread and completes. The refusal comes once nothing else can run, and
+only where the wait provably never ends: while no native code from outside the
+interpreter can run, as [the rule of Deviation
+20](r:conc.activities.deviation.20) defines such code. Once such code is
+present, a thread it started may still end the wait, so the wait goes on. A
+wait another process may end always goes on: for a line of a queue the API
+service holds, for a command's end, or for sockets without a timeout. Once it
+has waited five seconds with nothing else left to run, a line on stderr says
+so, and the program otherwise runs as it would without the line. A HALT the
+host asks for ends such a wait where it ends the same wait elsewhere. Under a
+`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
+for a result ends first in the error the activity beneath ends in, and the
+program ends with exit code 252. A trace line's delivery that holds a guard and
+spins inside a nested construct until another activity acts ([the locks page's
 rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
 only while no such code is present.
 
@@ -683,6 +689,8 @@ to anyone else. A directory the group or others can use is refused, and the
 first attempt to reach the service, for a queue, a registration or the
 macrospace, writes a line to standard error that says so
 ([the rule](r:util.macrospace.deviation.86)). ooRexx accepts such a directory.
+A directory too long to hold the service's socket is refused the same way,
+never exchanged for another, ruled by the owner on 2026-12-18 (#1829).
 
 ## 87. rxregexp refuses a pattern too large to compile
 
@@ -916,8 +924,8 @@ second message chooses the file as well. When the replacement names no file
 that can be found, the error names the name as it was written, not the
 replacement, so the mapping the manager made is not revealed. ooRexx uses a replacement made at the
 first message only to look for a package that is already loaded under that
-name; otherwise it sends the second message with the full name of the file
-the program asked for, and loads that file.
+name and for a macro of that name; otherwise it sends the second message
+with the full name of the file the program asked for, and loads that file.
 
 ## 112. Array items of a loadPackage source are read through request
 
@@ -1658,7 +1666,29 @@ before uppercasing it. ooRexx sends `UPPER` to the name object, which raises
 `REQUEST('String')` and uses the returned string as the code. ooRexx sends
 `DATATYPE('N')` and `POS('.')` directly to the code object. An object that
 can supply valid code as text can still raise `SYNTAX 97.1` in the handler
-if it lacks a method ooRexx sends.
+if it lacks a method ooRexx sends, and an object that supplies no text,
+which correxxt refuses with `SYNTAX 93.986`, raises `SYNTAX 97.1` there too.
+A variable name that `getVar`, `[]`, `setVar`, `[]=`, `hasVar` or `dropVar`
+takes, and the condition name of `raise`, are refused with `SYNTAX 93.985`
+and `SYNTAX 93.938` when what their `REQUEST('String')` answers is no string.
+ooRexx sends that answer `LEFT` for a variable name and `SPACE` for a
+condition name, so an answer without that method raises `SYNTAX 97.1` in the
+handler, even when it can supply valid text
+([example](r:class.commandcontext.deviation.183)).
+
+`Stream~new` refuses a name whose `REQUEST('STRING')` answers no string, and
+a name that claims to be a `File` whose `absolutePath` answers no string, with
+`SYNTAX 93.938`, `.nil` included, and sends that answer no message. ooRexx
+sends the answer `==` and converts it once more, with `REQUEST('STRING')` and
+then `makeString`: it takes the name when that gives a string, keeping the
+answer object as the name that `string` answers, and raises `SYNTAX 88.909`
+when it does not ([example](r:class.stream.deviation.183)).
+
+`CommandHandler~register` and `deregister` refuse a name whose
+`REQUEST('String')` answers no string with `SYNTAX 93.911`. ooRexx converts
+that answer once more, with `REQUEST('STRING')` and then `makeString`: it takes
+the name when that gives a string and raises `SYNTAX 88.909` when it does not
+([example](r:class.commandhandler.deviation.183)).
 
 `File~searchPath` can read a directory list through a string request when
 an object outside the array class hierarchy supplies no array. ooRexx raises
@@ -2038,13 +2068,11 @@ it the null string after `connect` and an empty `Array` after `send`
 ([rule](r:rxsock.smtp.deviation.220)). Ruled by the owner on 2026-12-13
 (#1550).
 
-## 221. A required package is not looked for in the macrospace
+## 221. Withdrawn
 
 A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
-`Package` given only a name, look for a file and nothing else. ooRexx also
-looks in the macrospace, and installs a macro of that name that it finds there
-as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
-2026-12-15 (#864); #1673 revisits the choice.
+`Package` given only a name, find a macro in the macrospace as ooRexx does
+([the required rule](r:env.search.required)). Withdrawn (#1673).
 
 ## 222. Network resolves no null string
 
@@ -2180,6 +2208,19 @@ the call returns. A call that returns within the slice runs no other activity
 and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
 redesigns the hand-back.
 
+## 236. A macro package that two activities load at once is installed once
+
+When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
+activity loads a macro from the macrospace as its package while a load of the
+same name in another activity waits for the macrospace and has not installed
+it, the later load is answered the package that the earlier installs: one
+package is installed, its prologue runs once, and both loads answer it
+([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
+each such load, for a macro of either order, so that the two loads answer
+different packages, and runs the prologue of one of them or of both. Loads of
+the name that do not overlap answer one package on both. Ruled by the
+owner on 2026-12-17 (#1757).
+
 ## 237. A HALT during a forwarded command is taken in the method that forwards it
 
 The classes of the interpreter that correxxt writes in Rexx behave as methods
@@ -2204,6 +2245,66 @@ asks for a HALT of the code that issued it in both: the forwarded command runs
 to its end, and that code takes the HALT afterwards. Ruled by the owner on
 2026-12-17 (#1799).
 
+## 238. A package native code loads is answered before another activity's prologue ends
+
+A load of a package by native code through the interface's `LoadPackage` or
+`LoadPackageFromData`, while another activity runs that package's prologue,
+answers the package at once, before the prologue has ended
+([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
+has ended. A call into the interface is a callback from native code, so such
+a wait would be made with native code from outside the interpreter present and
+could keep the activity that runs the prologue from running; [Deviation
+14](#14-a-nested-wait-only-a-buried-activity-can-end) does not refuse a wait
+while such code is present, so the load could wait for ever. Ruled by the owner
+on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+revisit it.
+
+## 239. An answer used as a truth value is read as an IF reads it
+
+Wherever an instruction or a built-in method uses the answer to a message as a
+truth value, correxxt reads it as the value of an IF is read
+([rule](r:expr.logical.truth)): an object counts as the string it converts to,
+an instance of a subclass of `String` counts as its own characters, and an
+answer that is then neither `0` nor `1` raises `SYNTAX 34`. ooRexx reads the
+answer otherwise in these places:
+
+* The `==` that a CATCH code that is not a string is sent
+  ([rule](r:instr.catch.deviation.239)): ooRexx matches only when it answers
+  the `.true` object, and takes every other answer, the string `1` included,
+  and no answer as no match without an error, where correxxt raises
+  `SYNTAX 34.1`, or `SYNTAX 91.999` for no answer.
+* The `isA` with the class `Collection` that the operations of
+  `OrderedCollection` send their argument
+  ([rule](r:class.orderedcollection.deviation.239)), and those of
+  `CircularQueue` ([rule](r:class.circularqueue.deviation.239)), the `hasIndex`
+  that `union` of `Collection` sends its copy of the receiver, the `isA` with
+  the class `Set` that `subset` of `Collection` sends its argument, and the
+  `hasItem` that it sends what the argument supplies
+  ([rule](r:class.collection.deviation.239)), and the `hasIndex` that `union` of
+  `Set` sends its copy of the receiver ([rule](r:class.set.deviation.239)):
+  ooRexx raises `SYNTAX 93.948` for an answer that is not a string, whatever
+  string it converts to, and sends an instance of a subclass of `String` the
+  operator it tests it with.
+* The `isA` that `register` of `CommandHandler` sends the handler
+  ([rule](r:class.commandhandler.deviation.239)), the `isA` and the `dimension`
+  that `of` of `MapCollection` sends an argument
+  ([rule](r:class.mapcollection.deviation.239)), the `isRedirected` that
+  `input`, `output` and `error` of `CommandContext` send the receiver and the
+  `isA` that its `raise` sends `additional`
+  ([rule](r:class.commandcontext.deviation.239)), the `isA` that `classType` and
+  `requestClassType` of `Validate` send
+  ([rule](r:class.validate.deviation.239)), the `isA` that `renameTo`,
+  `lastModified=`, `lastAccessed=`, `compareTo` and `writeLines` of `File` send
+  ([rule](r:class.file.deviation.239)), the `isA` that `compareTo` of `DateTime`
+  sends ([rule](r:class.datetime.deviation.239)), the `isA` that `-` and
+  `compareTo` of `TimeSpan` send ([rule](r:class.timespan.deviation.239)), and
+  the `isA` that `init` of `Alarm` and of `Ticker` sends the target
+  ([rule](r:class.alarm.deviation.239), [rule](r:class.ticker.deviation.239)):
+  ooRexx sends the answer the operator `\`, so an answer that does not define
+  it, `.nil` included, raises `SYNTAX 97.1`.
+
+Ruled by the owner on 2026-12-17 (#1806).
+
 ## 240. A short escape in a DNS name is refused
 
 A name given to `Network~lookup` of the `oosockets.cls` package in which a
@@ -2212,3 +2313,50 @@ as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
 the label's text and asks for the name
 ([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
 (#1245).
+
+## 241. The session queue with no API service
+
+The `SESSION` queue works when the API service cannot be reached, whether no
+service runs and none can be started or its directory is refused (Deviation
+86): the queue is then kept in the program's process
+([rule](r:bif.rxqueue.session.deviation.241)). QUEUE and PUSH, and the
+`queue`, `push`, `lineOut` and `say` methods of a `.RexxQueue` on it, keep
+their lines, QUEUED and the `queued` method count them, and PULL, PARSE PULL
+and the `pull` method take them out. A command, which would share the queue,
+runs while the queue is empty and raises `SYNTAX 48.1` while it holds lines.
+A program that inherits the handle of a session queue in the environment
+variable `RXQUEUESESSION`, as one that a command of another program starts
+does when that program has a service, uses that queue, in the service, and
+with no service its QUEUE and PUSH raise `SYNTAX 48.1`, as in ooRexx.
+ooRexx keeps the `SESSION` queue in its service alone: with no service, QUEUE,
+PUSH and those methods raise `SYNTAX 48.1` with `RXAPI_NORXAPI`, and QUEUED
+answers `0`. The `lineIn` method on the empty `SESSION` queue is refused as a
+wait that nothing can end, exit code 120, as Deviation 20 says; ooRexx answers
+`.nil`. Ruled by the owner on 2026-12-18 (#1839).
+
+## 242. writeLines takes an Array subclass from request
+
+`File~writeLines` accepts an instance of a subclass of `Array` as the answer to
+the `request` with `ARRAY` that it sends the collection, since such an
+instance is an array, and writes its items; it sends the answer `hasIndex` for
+each position and reads that answer as an IF reads its value
+([rule](r:class.file.deviation.242)). ooRexx raises `SYNTAX 98.913` for such an
+answer and sends it no `hasIndex`. Ruled by the owner on 2026-12-18 (#1854).
+
+## 243. DO WITH: an index or item that answers nothing
+
+A supplier's `index` or `item` that answers nothing in a DO WITH loop raises
+`SYNTAX 91.999`, as the same message used as a term does, and the variable it
+was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
+nothing: it drops that variable for the pass and goes on with the loop. Ruled
+by the owner on 2026-12-18 (#1863).
+
+## 244. A writeLines that raises leaves no file
+
+`File~writeLines` reads the collection and the strings of its items before it
+opens the file, so a call that raises neither creates the file nor changes one
+that exists ([rule](r:class.file.deviation.244)). ooRexx opens the file after
+it checks the mode and before it reads the collection: when it then raises,
+such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
+file that did not exist is left behind empty, and with `Replace` an existing
+file is left emptied. Ruled by the owner on 2026-12-18 (#1855).

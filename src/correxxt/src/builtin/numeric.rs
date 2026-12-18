@@ -239,7 +239,7 @@ pub(crate) fn format(
     )
 }
 
-/// [`format`]'s answer once its target and its four widths are in hand, shared
+/// [`format()`]'s answer once its target and its four widths are in hand, shared
 /// with `String~format`. A width too narrow reports `given`, the string the
 /// target was converted from, not the number as rounded or reframed.
 pub(crate) fn format_over(

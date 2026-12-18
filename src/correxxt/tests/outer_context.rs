@@ -124,7 +124,7 @@ fn a_kept_outer_context_reaches_its_callers_variables() {
         probes().join("o9d.rex"),
     ] {
         let theirs = oracle.run_in(&program, &run, &[("LD_LIBRARY_PATH", &library_path)]);
-        let status = theirs.expect_exit_code();
+        let status = theirs.exit_code();
         for stress in [false, true] {
             let ours = run_ours(&program, &run, &library_path, stress);
             assert_eq!(

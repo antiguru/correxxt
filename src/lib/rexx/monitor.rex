@@ -35,7 +35,7 @@
   -- r[class.monitor.unknown.arguments], r[class.monitor.deviation.124]
   -- An array is used as it is, so its holes stay: a request for its
   -- makeArray would close them up.
-  if args~isA(.Array) then list = args
+  if args~isA:.Object(.Array) then list = args
   else list = args~request('ARRAY')
-  if \list~isA(.Array) then raise syntax 98.946 array(args)
+  if \list~isA:.Object(.Array) then raise syntax 98.946 array(args)
   forward to (destination~peek) message (name) arguments (list)

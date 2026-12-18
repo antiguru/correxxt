@@ -24,15 +24,19 @@
 -- r[class.commandhandler.register], r[class.commandhandler.name],
 -- r[class.commandhandler.register.sends]: the name is read first, then the
 -- handler is asked isA, once; `.nil` is told apart without a send to it.
+-- A name that `request` answers is read by its own characters, so it is the
+-- argument of the comparison, not its receiver
+-- (r[class.commandhandler.deviation.109]).
 ::method register class
   use strict arg name, handler
-  if name~isInstanceOf(.string) then name = name~makeString:.string
+  if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
-  if name == '' then raise syntax 93.911 array(1)
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
-  accepted = handler~isA(.CommandHandler)
-  if accepted \== 1 then raise syntax 93.948 array(2, 'CommandHandler')
+  -- the answer is read as the value of an IF (r[expr.logical.truth]), with
+  -- `\`'s 34.901 (r[class.commandhandler.register])
+  if \ ('' || handler~isA(.CommandHandler)) then raise syntax 93.948 array(2, 'CommandHandler')
   return self~!register(name, handler)
 
 -- r[class.commandhandler.deregister],
@@ -40,10 +44,10 @@
 -- from `.nil` without a send to it, so `.nil` leads the comparison.
 ::method deregister class
   use strict arg name
-  if name~isInstanceOf(.string) then name = name~makeString:.string
+  if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
-  if name == '' then raise syntax 93.911 array(1)
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
 
@@ -85,13 +89,15 @@
 ::method variables external 'LIBRARY REXX cmdcontext_variables'
 
 -- r[class.commandcontext.name]: the name is read as the string that
--- `request` answers; what is no string is no name.
+-- `request` answers; what is no string is no name. An answer that is an
+-- instance of a String subclass is read by its own characters
+-- (r[class.commandcontext.deviation.109]).
 ::method '!varname' private
   use arg name
-  if name~isInstanceOf(.string) then name = name~makeString:.string
+  if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.985 array(arg(1))
-  return name
+  if \name~isInstanceOf:.Object(.string) then raise syntax 93.985 array(arg(1))
+  return name~makeString:.string
 
 -- The text of a variable that has no value: its name in upper case, with
 -- the tail of a compound name resolved.
@@ -153,7 +159,7 @@
 ::method input
   expose cself inStream
   if inStream \== .nil then return inStream
-  if \self~isRedirected('Input') then raise syntax 98.955 array('INPUT', 'Input')
+  if \ ('' || self~isRedirected('Input')) then raise syntax 98.955 array('INPUT', 'Input')
   inStream = .CommandInput~new(cself)
   return inStream
 
@@ -161,7 +167,7 @@
 ::method output
   expose cself outStream
   if outStream \== .nil then return outStream
-  if \self~isRedirected('Output') then raise syntax 98.955 array('OUTPUT', 'Output')
+  if \ ('' || self~isRedirected('Output')) then raise syntax 98.955 array('OUTPUT', 'Output')
   outStream = .CommandOutput~new(cself, 'O')
   return outStream
 
@@ -169,7 +175,7 @@
 ::method error
   expose cself errStream
   if errStream \== .nil then return errStream
-  if \self~isRedirected('Error') then raise syntax 98.955 array('ERROR', 'Error')
+  if \ ('' || self~isRedirected('Error')) then raise syntax 98.955 array('ERROR', 'Error')
   errStream = .CommandOutput~new(cself, 'E')
   return errStream
 
@@ -187,9 +193,9 @@
   use strict arg condition, rc, description = .nil, additional = .nil
   self~!check
   if pending \== .nil then raise syntax 98.957
-  if condition~isInstanceOf(.string) then given = condition~makeString:.string
+  if condition~isInstanceOf:.Object(.string) then given = condition~makeString:.string
   else given = condition~request('String')
-  if given == .nil | \given~isA(.string) then raise syntax 93.938 array(1)
+  if \given~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
   kind = space(translate(given, ' ', '09'x), 1)~upper
   wordcount = kind~words
   select
@@ -199,9 +205,10 @@
       if arg(4, 'E') then raise syntax 93.902 array(3)
       -- The second form: `description` holds `additional`.
       -- The number is major * 1000 + minor, as the interpreter reads it.
-      if rc~isInstanceOf(.string) then text = rc~makeString:.string
+      if rc~isInstanceOf:.Object(.string) then text = rc~makeString:.string
       else text = rc~request('String')
-      if text == .nil | \text~isA(.string) then raise syntax 93.986 array(2, rc)
+      if \text~isInstanceOf:.Object(.string) then raise syntax 93.986 array(2, rc)
+      text = text~makeString:.string
       parse value text with major '.' minor
       if text~countStr('.') \= 1 then raise syntax 93.986 array(2, text)
       if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.986 array(2, text)
@@ -212,7 +219,8 @@
       if minor == '' | minor~length > 3 then raise syntax 93.986 array(2, text)
       number = major * 1000 + minor
       if description == .nil then description = .array~new
-      else if \description~isA(.array) then description = .array~of(description)
+      -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+      else if \ ('' || description~isA(.array)) then description = .array~of(description)
       pending = .array~of('SYNTAX', number, .nil, description)
       return rc
     end
@@ -348,7 +356,7 @@
   use arg string
   if arg() > 1 then raise syntax 93.902 array('LINEOUT', 1)
   if arg(1, 'E') then do
-    if string~isInstanceOf(.string) then text = kept || string~makeString:.string
+    if string~isInstanceOf:.Object(.string) then text = kept || string~makeString:.string
     else text = kept || string~string
   end
   else do
@@ -366,7 +374,7 @@
   if arg() > 2 then raise syntax 93.902 array('CHAROUT', 2)
   if arg(2, 'E') then raise syntax 93.963 array('CHAROUT', 2)
   if \arg(1, 'E') then return 0
-  if string~isInstanceOf(.string) then text = kept || string~makeString:.string
+  if string~isInstanceOf:.Object(.string) then text = kept || string~makeString:.string
   else text = kept || string~string
   p = text~lastPos('0a'x)
   if p = 0 then do

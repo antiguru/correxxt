@@ -373,7 +373,7 @@ impl Interp {
         self.echo_literal_line(value);
     }
 
-    /// The rendering and the line, out of line behind [`echo_literal`]'s gate.
+    /// The rendering and the line, out of line behind [`echo_literal`](Self::echo_literal)'s gate.
     #[inline(never)]
     fn echo_literal_line(&mut self, value: ObjRef) {
         let indent = self.activity.clause_state.current_value_indent;

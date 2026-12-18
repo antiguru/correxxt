@@ -672,7 +672,10 @@ mod tests {
         baton.acquire();
         let outer = baton.vacate(island(&baton));
         // A callback takes the outer vacancy back and vacates again, twice.
-        assert!(baton.take_vacancy(outer));
+        assert!(matches!(
+            baton.take_vacancy(outer),
+            crate::baton::Took::Back
+        ));
         let first = baton.vacate(island(&baton));
         file_watch(&mut watches, at, watch(outer));
         file_watch(&mut watches, at, watch(first));
@@ -694,7 +697,10 @@ mod tests {
         let given = baton.vacate(island(&baton));
         file_watch(&mut watches, at, watch(given));
         assert_eq!(filed(&watches), [given]);
-        assert!(baton.take_vacancy(given));
+        assert!(matches!(
+            baton.take_vacancy(given),
+            crate::baton::Took::Back
+        ));
         baton.give_back();
         assert!(!baton.has_vacancy(given));
         let last = baton.vacate(island(&baton));

@@ -1,57 +1,54 @@
-//! The API service directory of one run, kept short. The service's socket lives in it, and a Unix
-//! socket path is bounded (`sun_path`), so a directory named for the checkout and the target
-//! directory would overrun it under a long checkout path. The directory is under the system's
-//! temporary directory and named for the process and a process-wide count, so that runs do not
-//! share a service.
+//! The API service directory of one run: a fresh directory of its own under the system's
+//! temporary directory, private to the user, its daemon stopped and the directory removed when it
+//! is dropped ([`PrivateService`]). It is never derived from the checkout or the target
+//! directory: the service's socket lives in it and a Unix socket path is bounded (`sun_path`), and
+//! a `REXX_API_DIR` whose socket path does not fit is refused, so a long target path would leave a
+//! run with no API service. A directory whose socket path would not fit is refused when it is
+//! made, failing the test at its cause.
 
 #![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-/// The bytes a socket path may have, short of its terminator.
-const SUN_PATH_BYTES: usize = 107;
+pub use correxxt_oracle::private_service::{PrivateService, Side};
 
-/// The socket's file name under the service directory.
-const SOCKET: &str = "rxapi.2.sock";
-
-static MADE: AtomicUsize = AtomicUsize::new(0);
-
-static ASSIGNED: Mutex<Option<HashMap<PathBuf, PathBuf>>> = Mutex::new(None);
-
-/// The service directory of the run in `dir`: the same one for every call with the same `dir`, and
-/// a different one for each `dir`. Asserts that the socket path in it fits `sun_path`.
-pub fn api_dir(dir: &Path) -> PathBuf {
-    let mut assigned = ASSIGNED.lock().unwrap_or_else(PoisonError::into_inner);
-    let api = assigned
-        .get_or_insert_with(HashMap::new)
-        .entry(dir.to_path_buf())
-        .or_insert_with(|| {
-            let made = MADE.fetch_add(1, Ordering::Relaxed);
-            std::env::temp_dir().join(format!("rxa-{:x}-{made:x}", std::process::id()))
-        })
-        .clone();
-    let socket = api.join(SOCKET);
-    let bytes = socket.as_os_str().len();
-    assert!(
-        bytes <= SUN_PATH_BYTES,
-        "the API socket path {} is {bytes} bytes, over the {SUN_PATH_BYTES} a Unix socket path may have: \
-         set TMPDIR to a shorter directory",
-        socket.display()
-    );
-    api
+/// A new private service for `side`, stopped through this crate's `rxapi` beside `rexx` and,
+/// on Linux, by finding the daemons whose environment names it.
+pub fn private_service_for(side: Side) -> PrivateService {
+    let rxapi = Path::new(env!("CARGO_BIN_EXE_rexx")).with_file_name("rxapi");
+    PrivateService::new(side, Some(rxapi)).unwrap_or_else(|error| {
+        panic!("no private API service directory: {error}; set TMPDIR to a shorter directory")
+    })
 }
 
-/// Removes the service directory of the run in `dir`, once its service is stopped.
+/// A new private service for this crate's `rexx`, named to it through `REXX_API_DIR`.
+pub fn private_service() -> PrivateService {
+    private_service_for(Side::Crate)
+}
+
+static ASSIGNED: Mutex<Option<HashMap<PathBuf, PrivateService>>> = Mutex::new(None);
+
+/// The service directory of the run in `dir`: the same one for every call with the same `dir`
+/// until [`end_api_dir`], and a different one for each `dir`.
+pub fn api_dir(dir: &Path) -> PathBuf {
+    ASSIGNED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_with(HashMap::new)
+        .entry(dir.to_path_buf())
+        .or_insert_with(private_service)
+        .dir()
+        .to_path_buf()
+}
+
+/// Stops the service of the run in `dir` and removes its directory.
 pub fn end_api_dir(dir: &Path) {
-    let api = ASSIGNED
+    let service = ASSIGNED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .as_mut()
         .and_then(|assigned| assigned.remove(dir));
-    if let Some(api) = api {
-        let _ = std::fs::remove_dir_all(api);
-    }
+    drop(service);
 }

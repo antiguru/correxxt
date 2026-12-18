@@ -2215,6 +2215,7 @@ impl Interp {
                 QueueKeyword::Push => self.queue.push(line),
                 QueueKeyword::Queue => self.queue.queue(line),
             }
+            self.queue_line_added();
             return Ok(());
         };
         let message: &[u8] = match keyword {

@@ -81,7 +81,7 @@ fn a_boolean_handle_is_true_or_false_as_on_the_oracle() {
         .with_deadline(support::oracle::RUN_DEADLINE);
     if let Some(oracle) = oracle {
         let theirs = oracle.run_in(&program, &run, &[("LD_LIBRARY_PATH", &library_path)]);
-        let status = theirs.expect_exit_code();
+        let status = theirs.exit_code();
         assert_eq!(
             (String::from_utf8_lossy(&theirs.stdout).as_ref(), status),
             (EXPECTED, 0),

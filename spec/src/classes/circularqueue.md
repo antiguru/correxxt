@@ -2,7 +2,7 @@
 element: "CircularQueue"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > CircularQueue Class; Builtin Classes > Collection Classes > CircularQueue Class > of (Class Method); Builtin Classes > Collection Classes > CircularQueue Class > init; Builtin Classes > Collection Classes > CircularQueue Class > append; Builtin Classes > Collection Classes > CircularQueue Class > insert; Builtin Classes > Collection Classes > CircularQueue Class > intersection; Builtin Classes > Collection Classes > CircularQueue Class > makeArray; Builtin Classes > Collection Classes > CircularQueue Class > makeString; Builtin Classes > Collection Classes > CircularQueue Class > push; Builtin Classes > Collection Classes > CircularQueue Class > queue; Builtin Classes > Collection Classes > CircularQueue Class > resize; Builtin Classes > Collection Classes > CircularQueue Class > section; Builtin Classes > Collection Classes > CircularQueue Class > size; Builtin Classes > Collection Classes > CircularQueue Class > string; Builtin Classes > Collection Classes > CircularQueue Class > supplier; Builtin Classes > Collection Classes > CircularQueue Class > union; Builtin Classes > Collection Classes > CircularQueue Class > xor"
-deviations: [109, 121, 183, 206]
+deviations: [109, 121, 183, 206, 239]
 ---
 
 # CircularQueue
@@ -1097,8 +1097,10 @@ receiver, or, when it holds more items, their number. `difference`, `subset`,
 answers a circular queue of the receiver's class and size, and `appendAll`
 answers the receiver and adds through `append`, so that the items that do not
 fit push the first ones out. The argument is read as [the operand
-rule](r:class.orderedcollection.operand) says, and each takes exactly one:
-none raises `SYNTAX 93.901` and a second raises `SYNTAX 93.902`.
+rule](r:class.orderedcollection.operand) says, the answer of its `isA` as a
+truth value ([Deviation 239](r:class.circularqueue.deviation.239)), and each
+takes exactly one: none raises `SYNTAX 93.901` and a second raises `SYNTAX
+93.902`.
 
 ```rexx
 a = .circularqueue~new(6)
@@ -1814,4 +1816,45 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 enhanced Object
+```
+
+r[class.circularqueue.deviation.239]
+The answer of the `isA` that `union`, `intersection` and `xor` send their
+argument is read as a truth value, as [the set rule](r:class.circularqueue.set)
+says, so an object that converts to `1` makes the argument a list and `.nil`
+and a plain object raise `SYNTAX 34.901`. ooRexx raises `SYNTAX 93.948` for each
+of the three.
+
+```rexx
+do op over 'union intersection xor'~makeArray(' ')
+  line = op
+  do v over .array~of(.yes~new, .nil, .object~new)
+    .local~answer = v
+    line = line try(op)
+  end
+  say line
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .circularqueue~of('a')~send(op, .vague~new)
+  return '['r~makeArray~makeString('L', '+')']'
+bad: return condition('o')~code
+::class vague
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('x')
+::method items
+  return 1
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+union [a+x] 34.901 34.901
+intersection [] 34.901 34.901
+xor [a+x] 34.901 34.901
 ```

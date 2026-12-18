@@ -28,7 +28,7 @@ use crate::core::{ClientId, Core, Outcome};
 use crate::message::wire::{self, Command};
 use crate::message::{Item, Reply, Request, Timestamp};
 #[cfg(unix)]
-use crate::transport::unix::{Unix, lock_path, peer_uid, socket_path};
+use crate::transport::unix::{lock_path, peer_uid, socket_path};
 
 /// A connection's socket, shared by its reader, its writer and the owner, so that a connection
 /// holds one descriptor in the daemon however many threads use it.
@@ -149,6 +149,9 @@ enum Event {
         source: Source,
         item: Item,
     },
+    /// A stopping signal arrived.
+    #[cfg(unix)]
+    Signalled,
 }
 
 /// The queue a pull addressed.
@@ -278,19 +281,33 @@ pub fn serve(options: &Options<'_>) -> io::Result<Exit> {
         if occupant.is_some() {
             fs::remove_file(&socket)?;
         }
+        // Taken over before the socket exists: a client that finds the socket may signal the
+        // daemon at once, and the signal must then wait for the daemon instead of being lost.
+        let held = if options.stop_on_signal {
+            Some(crate::signals::hold()?)
+        } else {
+            None
+        };
         let listener = UnixListener::bind(&socket)?;
         if options.close_inherited {
             crate::descriptors::close_inherited(&[lock_file.as_fd(), listener.as_fd()]);
         }
         report("rxapi: service successfully started; listening");
-        if options.stop_on_signal {
-            let (dir, version) = (options.dir.to_path_buf(), options.version);
-            crate::signals::stop_on_signal(move || {
-                let _ = Unix::stop_version(&dir, version);
+        let (events, incoming) = mpsc::channel();
+        // The signal thread reaches the acceptor's sender only while the acceptor holds it, so a
+        // core that has lost the acceptor and every client still sees every sender gone.
+        let events = Arc::new(events);
+        if let Some(held) = held {
+            // The stop goes to the core directly and not through the socket: whoever sent the
+            // signal may already have removed the socket and the directory.
+            let signalled = Arc::downgrade(&events);
+            held.stop_on_signal(move || {
+                if let Some(events) = signalled.upgrade() {
+                    let _ = events.send(Event::Signalled);
+                }
             })?;
         }
 
-        let (events, incoming) = mpsc::channel();
         let version = options.version;
         let (uid, backlog) = (options.uid, options.backlog);
         std::thread::Builder::new()
@@ -309,7 +326,13 @@ pub fn serve(options: &Options<'_>) -> io::Result<Exit> {
 }
 
 #[cfg(unix)]
-fn accept(listener: UnixListener, version: u32, uid: u32, limit: usize, events: Sender<Event>) {
+fn accept(
+    listener: UnixListener,
+    version: u32,
+    uid: u32,
+    limit: usize,
+    events: Arc<Sender<Event>>,
+) {
     let mut next_connection = 0;
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
@@ -318,7 +341,7 @@ fn accept(listener: UnixListener, version: u32, uid: u32, limit: usize, events: 
         }
         let connection = next_connection;
         next_connection += 1;
-        let events = events.clone();
+        let events = Sender::clone(&events);
         let stream = ServiceStream(Arc::new(stream));
         spawn(move || read_client(stream, connection, version, limit, events));
     }
@@ -542,6 +565,8 @@ fn own_core(events: Receiver<Event>, idle_grace: Duration) -> (Vec<ServiceStream
                 command: Command::Stop,
                 ..
             } => break,
+            #[cfg(unix)]
+            Event::Signalled => break,
             Event::Frame {
                 connection,
                 call,

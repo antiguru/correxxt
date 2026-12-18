@@ -76,12 +76,16 @@ pub mod process_tree;
 /// same way by every harness that runs corpus programs.
 pub mod sidecar;
 
-/// What the differential tests that run one `rexx` process per case share: scratch and
-/// service directories, the command for either side, the service's stop.
+/// What the differential tests that run one `rexx` process per case share: the scratch
+/// directory, the private service, the command for either side.
 pub mod rexx_service;
 
-/// The short API service directory of one run, whose socket path the platform bounds.
+/// The private API service of one run, under the temporary directory, never the target
+/// directory, because the platform bounds its socket path.
 pub mod api_socket;
+
+/// The check on a run started through `bounded-run`: one stopped at its bound fails.
+pub mod bounded;
 
 /// The oracle's trace prefix table, all nineteen -- not only the subset this
 /// crate has an emitter for. See the module doc for why the markers nothing

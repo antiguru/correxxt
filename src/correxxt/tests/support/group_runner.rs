@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use correxxt::Invocation;
 
 use crate::cdylibs;
-use crate::support::oracle::{self, did_not_finish};
+use crate::support::oracle;
 use crate::watchdog;
 
 pub const GATE_ENV: &str = "REXX_CORPUS_GATE";
@@ -94,7 +94,21 @@ pub enum SwitchMode {
 pub struct Run {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// `None` for a run stopped at its deadline.
     pub status: Option<i32>,
+}
+
+/// What a run stopped at its deadline printed, as the message of a check that
+/// fails it, naming `what`: `None` for a run that ended on its own. Its output
+/// shows where it stopped and is never an answer, nor a recorded difference.
+pub fn unfinished(run: &Run, what: &str) -> Option<String> {
+    run.status.is_none().then(|| {
+        format!(
+            "{what} did not end on its own\n--- stdout\n{}\n--- stderr\n{}",
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        )
+    })
 }
 
 /// What comparing the two sides on one test found.
@@ -494,10 +508,10 @@ pub fn run_oracle_within(
         deadline,
         &[("PATH", path)],
     );
-    let status = (!did_not_finish(&outcome)).then(|| outcome.expect_exit_code());
+    let (stdout, stderr, status) = outcome.into_parts();
     Run {
-        stdout: outcome.stdout,
-        stderr: outcome.stderr,
+        stdout,
+        stderr,
         status,
     }
 }
@@ -1673,7 +1687,17 @@ pub fn rows_in_parallel<R: Sync, T: Send>(
         .collect()
 }
 
+/// What the two sides of one test found. A run of ours stopped at its
+/// deadline differs, with what it printed kept, before any reading of its
+/// stderr: the deadline's own report starts `correxxt: ` as a refusal does,
+/// and a refusal keeps no output of ours.
 fn compare(theirs: Run, ours: Run) -> Outcome {
+    if ours.status.is_none() {
+        return Outcome::Differ {
+            oracle: theirs,
+            ours,
+        };
+    }
     let stderr = String::from_utf8_lossy(&ours.stderr).into_owned();
     if let Some(line) = stderr.lines().find(|line| line.starts_with("correxxt: ")) {
         return Outcome::Refused {

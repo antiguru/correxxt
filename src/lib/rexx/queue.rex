@@ -296,8 +296,8 @@
    (r[class.orderedcollection.operand]). */
 ::method correxxt_operand private
   other = arg(1)
-  answer = other~isA(.collection)
-  if \answer~isInstanceOf(.string) then raise syntax 93.948 array (1)
+  -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+  answer = '' || other~isA(.collection)
   if answer == 1 then return other
   if answer \== 0 then raise syntax 34.901 array (answer)
   signal on syntax name notlist

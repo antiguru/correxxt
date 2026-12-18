@@ -62,7 +62,7 @@ pub(crate) struct PackageData {
     /// The `Routine` object standing for the program's main section.
     pub(crate) main_routine: Option<ObjRef>,
     /// The `.METHODS`, `.ROUTINES` and `.RESOURCES` tables, by
-    /// [`PackageTable::index`], each built on first ask.
+    /// [`PackageTable::index`](crate::environment::PackageTable::index), each built on first ask.
     pub(crate) tables: [Option<ObjRef>; 3],
     /// The value each `::CONSTANT` accessor answers, by declaring directive.
     pub(crate) constants: FxHashMap<usize, ObjRef>,

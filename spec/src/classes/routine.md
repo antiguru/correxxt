@@ -914,8 +914,9 @@ directory. The interpreter sends the manager the message of the checkpoint's
 name with one argument, a `Directory` that holds the entries; the manager
 answers `1` to say it handled the action, and the entries that the checkpoint
 reads from the directory are used, or `0` to let the action go on as it would.
-An answer that is neither `0` nor `1` raises `SYNTAX 34.903`, and an answer of
-no value raises `SYNTAX 91.999`. A manager that has no method of the
+The answer is read as [a truth value](r:expr.logical.truth): one that is neither
+`0` nor `1` raises `SYNTAX 34.903`, and an answer of no value raises
+`SYNTAX 91.999`. A manager that has no method of the
 checkpoint's name is sent `UNKNOWN` as any object is, with the name and an
 array that holds the directory; when it has none either, the message raises
 `SYNTAX 97.1` at the clause that caused the action. A manager may raise a
@@ -1281,8 +1282,9 @@ package from a file, with `loadPackage` or with the `new` of `Package` and a
 file name. The directory holds `NAME`, the name of the file. The checkpoint is
 offered twice for a file that is found, first with the name as it was given
 and then with its absolute name, and once, with the name as it was given, for
-a file that is not found, before the load raises `SYNTAX 43.901`. A package
-that was loaded before is not loaded again and is not offered, and neither is
+a name that finds a macro ([the required rule](r:env.search.required)) or
+nothing, before the macro is loaded or the load raises `SYNTAX 43.901`. A
+package that was loaded before is not loaded again and is not offered, and neither is
 a `loadPackage` that has a source, and a `::REQUIRES` of a package that the
 code makes from a source is not offered either. A manager that answers `0`
 lets the load go on, and so does one that answers `1` and leaves `NAME` as it
@@ -1292,7 +1294,9 @@ answers `1` chooses the file: the file of the new name is the one that is
 loaded, and no second message is sent, so the manager is never asked to
 approve its own replacement ([Deviation 111](r:class.routine.deviation.111)).
 A `NAME` replaced in the second message chooses the file as well, as the
-second example shows.
+second example shows. A macro is looked for under the new name too, and the
+third example shows that a macro of each order is offered once, the macro of
+`B` although a file of its name is there.
 
 ```rexx
 f = 'class_routine_requires_zq.tmp'
@@ -1402,6 +1406,43 @@ requires 1 absolute name: 0
 requires 2 absolute name: 1
 b body
 Package
+```
+
+```rexx
+call sysfiledelete 'class_routine_req3_m_zq.tmp'
+call lineout 'class_routine_req3_m_zq.tmp', 'say "macro body"'
+call lineout 'class_routine_req3_m_zq.tmp'
+call sysfiledelete 'class_routine_req3_b_zq.cls'
+call lineout 'class_routine_req3_b_zq.cls', 'say "file body"'
+call lineout 'class_routine_req3_b_zq.cls'
+call SysAddRexxMacro 'CLASS_ROUTINE_REQ3_B_ZQ', 'class_routine_req3_m_zq.tmp', 'B'
+call SysAddRexxMacro 'CLASS_ROUTINE_REQ3_A_ZQ', 'class_routine_req3_m_zq.tmp', 'A'
+src = 'say .package~new("class_routine_req3_b_zq")~name;' -
+  'say .package~new("class_routine_req3_a_zq")~name'
+r = .routine~new('agent', src)
+r~setSecurityManager(.mgr~new)
+r~call
+call SysDropRexxMacro 'CLASS_ROUTINE_REQ3_B_ZQ'
+call SysDropRexxMacro 'CLASS_ROUTINE_REQ3_A_ZQ'
+call sysfiledelete 'class_routine_req3_m_zq.tmp'
+call sysfiledelete 'class_routine_req3_b_zq.cls'
+exit
+::class mgr
+::method call
+  return 0
+::method requires
+  use arg info
+  say 'requires' info~name
+  return 0
+```
+
+```output
+requires class_routine_req3_b_zq
+macro body
+class_routine_req3_b_zq
+requires class_routine_req3_a_zq
+macro body
+class_routine_req3_a_zq
 ```
 
 r[class.routine.setsecuritymanager.method]
@@ -1607,9 +1648,9 @@ r[class.routine.deviation.111]
 A name that the manager replaces in the information of the first `requires`
 message chooses the file that is loaded, and the manager is sent no second
 message for it ([Deviation 111](../deviations.md)). ooRexx uses the new name
-only to look for a package that is already loaded under it. Otherwise it
-sends the second message with the full name of the file that the load asked
-for, and loads that file: the example, whose manager replaces the name at the
+only to look for a package that is already loaded under it and for a macro of
+that name. Otherwise it sends the second message with the full name of the
+file that the load asked for, and loads that file: the example, whose manager replaces the name at the
 first message, is sent two messages on ooRexx and loads `a`. No replacement,
 and a replacement at the second message, give the same result on both
 ([the checkpoint rule](r:class.routine.setsecuritymanager.requires)).

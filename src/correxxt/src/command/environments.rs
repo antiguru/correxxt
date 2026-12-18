@@ -496,8 +496,9 @@ impl Interp {
     /// `.CommandContext` as `caller`. Its answer is `RC`; a condition it asked
     /// for with `caller~raise` is raised at the command's clause, a `SYNTAX`
     /// one without the handler's frames and a `HALT` one as a halt of the
-    /// issuing activation. An error inside the handler reaches the caller as
-    /// it is, the redirection left unwritten.
+    /// issuing activation. A condition raised inside the handler reaches the
+    /// caller as it is, once the whole lines the command wrote are written; a
+    /// part line left by `charOut` is not.
     pub(super) fn run_rexx_command(
         &mut self,
         handler: ObjRef,
@@ -556,11 +557,26 @@ impl Interp {
             .environments
             .state_of(cself)
             .map(|at| self.environments.states.remove(at));
-        let answer = answered?;
-        if let Some(CommandState {
-            io: Some(written), ..
-        }) = state
-        {
+        let written = state.and_then(|state| state.io);
+        let answer = match answered {
+            Ok(answer) => answer,
+            // The lines the command wrote before the condition reach their
+            // targets, and then the condition is raised, unless a target
+            // raises one of its own (`r[class.commandhandler.conditions.redirected]`).
+            Err(failure @ Failure::Raised(_)) => {
+                let mut held = Some(failure);
+                if let Some(written) = written {
+                    self.write_holding_last(&mut held, |interp| {
+                        written
+                            .context
+                            .finish_lines(interp, &written.out, &written.err)
+                    })?;
+                }
+                return Err(held.expect("a held condition is only ever replaced"));
+            }
+            Err(failure) => return Err(failure),
+        };
+        if let Some(written) = written {
             written
                 .context
                 .finish_lines(self, &written.out, &written.err)?;

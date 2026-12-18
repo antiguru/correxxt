@@ -84,6 +84,11 @@ jobs:
         run: |
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the simulation trace shrinker
+        # The archive build leaves `bounded-run` beside `rexx`, where the shrinker looks for it.
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/shrink_sim_trace_tests.sh
       - name: Check the test preflight
         # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
         # controls run here with the other script tests.
@@ -385,11 +390,13 @@ jobs:
       - run: cargo test --locked --workspace --doc
       - name: Rustdoc builds without warnings
         # Every library's documentation, the published ones and the tool crates', with
-        # rustdoc's warnings (broken links, links to private items) as errors. The deploy
-        # (`deploy-spec.yml`) builds the published ones and fails on the same warnings.
+        # rustdoc's warnings (broken links, links to private items) as errors. Private items
+        # are documented too, so a broken link in a doc comment on one fails here as well.
+        # The deploy (`deploy-spec.yml`) builds the published ones, without private items,
+        # and fails on the same warnings.
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps --lib
+        run: cargo doc --locked --workspace --no-deps --lib --document-private-items
       - name: The C API reference builds without warnings
         # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
         # in include/ with no documentation, fails the build.

@@ -301,3 +301,30 @@ say o~log
  lineOut(x)#1 lineOut(y)#1
  lineOut(p)#1 lineOut(q)#1 lineOut(r)#1
 ```
+
+```rexx
+.local~log = ''
+signal on syntax name bad
+.out~new~arrayOut(.giver~new)
+say 'written'
+done:
+say 'isA sent' .local~log~words 'times'
+exit
+bad: say 'refused' condition('o')~code
+signal done
+::class out inherit OutputStream
+::method lineOut
+  return 0
+::class giver
+::method makeArray
+  return .claims~new
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+refused 98.913
+isA sent 0 times
+```

@@ -2,6 +2,9 @@
 //! example can arrange: the binary reports the stream type of the descriptor
 //! it was given.
 
+#[path = "support/bounded.rs"]
+mod bounded;
+
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
@@ -41,6 +44,7 @@ fn a_socket_on_standard_input_is_a_transient_stream() {
         .output()
         .expect("rexx runs");
     let _ = std::fs::remove_dir_all(&dir);
+    let output = bounded::ended_on_its_own(output, "rexx");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "TRANSIENT\n1 one\n1 two\n2 three\n",

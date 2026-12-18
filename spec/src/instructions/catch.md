@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [196, 197]
+deviations: [196, 197, 239]
 ---
 
 # CATCH
@@ -199,21 +199,24 @@ The return code of an ERROR or FAILURE can be an object that is not a string,
 from a command handler or a `RAISE`, and a code variable can hold one. An
 instance of a subclass of `String` is not a string here. A code and a return
 code of which one is a string and the other is not do not match, and no method
-of either runs. Where neither is a string, the message `==` is sent to the
-code with the return code as its argument, and the clause matches when the
-answer is `.true`. Any other answer, or none, is no match and raises nothing;
-whether a string `1` that is not `.true` itself matches is unspecified. The
-clauses are tried as [the order rule](r:instr.catch.order) says and the search
-stops at the first that matches, so `==` is not sent to a code after it; how
-many times it is sent to one code while one condition is raised is
-unspecified. `==` runs with no caller. A condition that leaves it, a SYNTAX
-error or a condition `THROW` throws, is raised in place of the condition the
-clause was matching, where that one was raised, and the CATCH clauses that
-could take that one are offered it. A condition that a `RAISE` in it raises in
-its caller is raised nowhere, and `==` answers the value of the `RAISE`'s
-`RETURN` or `EXIT`, if any. A condition raised in `==` and taken there leaves
-the condition being matched as it was: the clause that takes that one sees its
-own `RC`, `ADDITIONAL` and traceback.
+of either runs. Where neither is a string, the message `==` is sent to the code
+with the return code as its argument, and its answer is read as [a truth
+value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): the
+clause matches when the answer is `1`, `.true` or an object that converts to
+`1`, does not match when it is `0`, any other answer raises `SYNTAX 34.1`, and
+an `==` that answers nothing raises `SYNTAX 91.999`, as it does where an IF
+reads it; each error is raised as a condition that leaves `==` is ([Deviation
+239](r:instr.catch.deviation.239)). The clauses are tried as [the order
+rule](r:instr.catch.order) says and the search stops at the first that matches,
+so `==` is not sent to a code after it; how many times it is sent to one code
+while one condition is raised is unspecified. `==` runs with no caller. A
+condition that leaves it, a SYNTAX error or a condition `THROW` throws, is
+raised in place of the condition the clause was matching, where that one was
+raised, and the CATCH clauses that could take that one are offered it. A
+condition that a `RAISE` in it raises in its caller is raised nowhere, and `==`
+answers the value of the `RAISE`'s `RETURN` or `EXIT`, if any. A condition
+raised in `==` and taken there leaves the condition being matched as it was: the
+clause that takes that one sees its own `RC`, `ADDITIONAL` and traceback.
 
 ```rexx
 obj = .object~new
@@ -346,7 +349,10 @@ internal routine that the block calls itself raises its condition at that CALL,
 in the block, which catches it. The block does not catch a condition that a
 RAISE in its own instructions raises, nor one that a RAISE with EXIT, the form
 with neither option, raises in an internal routine it calls: RAISE raises that
-condition for the caller of the code that holds it, past the block. The
+condition for the caller of the code that holds it, past the block. In the
+main program, which has no caller, such a RAISE ends the program, and no
+CATCH or trap takes the condition, save the SYNTAX that a HALT or NOMETHOD
+becomes ([the rule for the main program](r:instr.raise.main)). The
 exception is RAISE SYNTAX, which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
 A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
@@ -542,6 +548,39 @@ own code 4
 ext 97 14
 finally in ext
 ext 4
+```
+
+```rexx
+call on error name t
+do
+  call f
+catch error
+  say 'the caller' condition('d')
+end
+do
+  'exit 5'
+catch error 5
+  say 'a command' rc
+end
+do
+  raise error 5 exit 6
+catch error
+  say 'not caught'
+end
+say 'not reached'
+exit
+t: say 'not the trap'; return
+::routine f
+do
+  raise error 5 description 'from f' return
+catch error
+  say 'not in f'
+end
+```
+
+```output rc=6
+the caller from f
+a command 5
 ```
 
 r[instr.catch.ends]
@@ -1707,4 +1746,49 @@ Q
        >>>       "h"
 h
     13 *-*     return
+```
+
+r[instr.catch.deviation.239]
+The answer of the `==` that a CATCH code that is not a string is sent is read
+as a truth value ([Deviation 239](../deviations.md)): `1`, `.true` and an
+object that converts to `1` match, `0` does not, any other answer raises
+`SYNTAX 34.1`, and an `==` that answers nothing raises `SYNTAX 91.999`; the
+clauses of the block are offered either error. ooRexx matches only when the
+answer is the `.true` object itself, and takes every other answer, the string
+`1` and an object that converts to `1` included, and no answer as no match
+without an error, so it prints `not matched` six times.
+
+```rexx
+m = .liar~new
+do v over .array~of('1', '0', ' 1', .one~new, .nil, 'none')
+  .local~answer = v
+  do
+    call fail .array~of(1)
+  catch error m
+    say 'matched'
+  catch error
+    say 'not matched'
+  catch syntax
+    say 'syntax' condition('o')~code
+  end
+end
+::routine fail
+  use arg rc
+  raise error (rc)
+::class liar
+::method '=='
+  if .local~answer == 'none' then return
+  return .local~answer
+::class one
+::method makestring
+  return 1
+```
+
+```output
+matched
+not matched
+syntax 34.1
+matched
+syntax 34.1
+syntax 91.999
 ```

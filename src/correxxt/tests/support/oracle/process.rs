@@ -74,7 +74,7 @@ pub(super) fn wait_with_deadline(
                     // already-dead process -- and `wait()` still reports its
                     // real status, so binding it here turns what would
                     // otherwise be a flaky `TimedOut` (and the panic
-                    // `expect_exit_code` gives one) into the `Exited` this
+                    // `exit_code` gives one) into the `Exited` this
                     // run actually earned.
                     report_timeout(path, "child wait", deadline, start.elapsed());
                     let _ = child.kill();
@@ -138,11 +138,31 @@ pub(super) fn wait_with_deadline(
         }
     };
 
-    (
-        stdout,
-        stderr,
-        classify_termination(code, deadline_exceeded),
-    )
+    let termination = classify_termination(code, deadline_exceeded);
+    if termination == Termination::TimedOut {
+        // A test that fails on this run shows, besides its own message, what the run had
+        // printed when it was stopped: a run that printed its answer and then hung otherwise
+        // reads as one that answered.
+        eprintln!(
+            "oracle output at the deadline: probe={}\n{}",
+            path.display(),
+            output_tails(&stdout, &stderr)
+        );
+    }
+    (stdout, stderr, termination)
+}
+
+/// The most bytes of each channel [`output_tails`] shows.
+const TAIL_BYTES: usize = 4096;
+
+/// The last [`TAIL_BYTES`] of `stdout` and of `stderr`, each under its own heading.
+pub(super) fn output_tails(stdout: &[u8], stderr: &[u8]) -> String {
+    let tail = |bytes: &[u8]| {
+        let cut = bytes.len().saturating_sub(TAIL_BYTES);
+        let elided = if cut > 0 { "[...] " } else { "" };
+        format!("{elided}{}", String::from_utf8_lossy(&bytes[cut..]))
+    };
+    format!("--- stdout\n{}\n--- stderr\n{}", tail(stdout), tail(stderr))
 }
 
 fn timeout_context(

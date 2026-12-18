@@ -116,6 +116,14 @@ pub(crate) enum ParkReason {
     MessageResult(MessageId),
     /// `~wait`, until the message's send completes.
     MessageWait(MessageId),
+    /// A load of a package whose prologue another activity runs, until that
+    /// prologue ends (`r[env.search.required]`).
+    Prologue(crate::plan::ProgramId),
+    /// A `lineIn` of a queue: of the session queue held in process, until a
+    /// line is added to it or the queue moves to the service; of a queue the
+    /// service holds (`service`), until the service's reply has been posted
+    /// ([`Posted::QueueLined`]).
+    QueueLine { service: bool },
     /// `SysSleep`, until `deadline`.
     Sleep { deadline: Instant },
     /// A timer's wait, until `deadline` or a post to `cancel`.
@@ -141,6 +149,8 @@ impl ParkReason {
             ParkReason::Guard(_) => "a guard",
             ParkReason::GuardWhen => "a guard's WHEN",
             ParkReason::MessageResult(_) | ParkReason::MessageWait(_) => "a message's completion",
+            ParkReason::Prologue(_) => "a package's prologue",
+            ParkReason::QueueLine { .. } => "a queue's line",
             ParkReason::Sleep { .. } => "a sleep's end",
             ParkReason::Timer { .. } => "a timer's end",
             ParkReason::Semaphore(_) => "a semaphore",
@@ -148,6 +158,27 @@ impl ParkReason {
             ParkReason::Block => "a command's end",
             #[cfg(any(unix, windows))]
             ParkReason::Socket => "a socket",
+        }
+    }
+
+    /// Whether a wait for this reason waits on something outside the
+    /// process, which may end it whatever the interpreter does: a line of a
+    /// queue the service holds, a command's end or a socket. Such a wait is
+    /// never refused as one nothing can end, and goes on inside a nested
+    /// construct (`r[conc.locks.deviation.14]`).
+    fn ended_from_outside(self) -> bool {
+        matches!(self, ParkReason::QueueLine { service: true }) || self.runs_off_the_baton()
+    }
+
+    /// Whether a wait for this reason is itself an operation in flight
+    /// ([`Activities::in_flight`]), whose end is posted: a command or a
+    /// socket wait.
+    fn runs_off_the_baton(self) -> bool {
+        match self {
+            ParkReason::Block => true,
+            #[cfg(any(unix, windows))]
+            ParkReason::Socket => true,
+            _ => false,
         }
     }
 }
@@ -163,11 +194,19 @@ pub(crate) enum Posted {
         ended: crate::command::Waited,
     },
     /// What `activity`'s redirected command, posted under `token`, wrote to
-    /// its output target, which the parked clause writes.
+    /// its output target, which the parked clause writes, or with `error` to
+    /// its error target, which the clause keeps until the wait ends.
     Captured {
         activity: ActivityId,
         token: u64,
+        error: bool,
         bytes: Vec<u8>,
+    },
+    /// The service has replied to `activity`'s waiting pull of a queue, made
+    /// under `token`: a line, a failure, or the end of a cancelled pull.
+    QueueLined {
+        activity: ActivityId,
+        token: u64,
     },
     /// `activity`'s socket wait, started under `token`, has ended: its
     /// sockets are ready, its deadline has passed, or it was cancelled.
@@ -369,6 +408,21 @@ pub(crate) struct Activities {
     /// The parked activities waiting on each message, in the order they
     /// parked.
     waiters: FxHashMap<MessageId, Vec<ActivityId>>,
+    /// The activity running the prologue of each package a load installed,
+    /// for as long as that prologue runs.
+    prologues: FxHashMap<crate::plan::ProgramId, ActivityId>,
+    /// The parked activities waiting for each package's prologue to end, in
+    /// the order they parked.
+    prologue_waiters: FxHashMap<crate::plan::ProgramId, Vec<ActivityId>>,
+    /// The parked activities waiting for a line of the session queue held in
+    /// process, in the order they parked.
+    queue_waiters: Vec<ActivityId>,
+    /// The parked activities waiting for a line of a queue the service holds,
+    /// each with the token its reply is posted under. Not counted in flight:
+    /// only another process may end such a wait, so a loop with nothing else
+    /// to run idles for the post rather than refusing a wait, and a pinned
+    /// wait it keeps going is still reported as stalled.
+    service_waiters: Vec<(ActivityId, u64)>,
     /// Each activity delivering a trace line, by the activity that wrote the
     /// line, whose guards and mutexes it holds as its own
     /// (`r[instr.trace.delivery.owner]`).
@@ -459,6 +513,13 @@ pub(crate) struct Activities {
     /// may end, or the innermost inverted wait that goes on, is reported on
     /// stderr, unless it has ended by then ([`Interp::report_stall`]).
     stall: Option<Stall>,
+    /// The levels of the loops that pinned waits run, innermost last
+    /// ([`Interp::pinned_wait`]).
+    pinned_waits: Vec<usize>,
+    /// Set by the loop of the innermost pinned wait where the waiting
+    /// activity's halt request ends that wait ([`Interp::halt_ends_pinned_wait`]),
+    /// and taken by the wait.
+    halt_ended_wait: bool,
 }
 
 /// A lend of the baton to a callback: the activity it stopped, the one it
@@ -482,6 +543,9 @@ struct Stall {
     /// that is reported only where it is inverted (Deviation 14), naming the
     /// activity below it that it keeps from running.
     lender: Option<ActivityId>,
+    /// Whether it is a socket wait that polls its sockets on a short sleep
+    /// ([`Interp::pinned_wait_retested`]), with no operation in flight.
+    polled: bool,
 }
 
 /// How long a callback waits, for something only an activity a lend stopped
@@ -554,6 +618,10 @@ impl Activities {
             next_message: 0,
             senders: FxHashMap::default(),
             waiters: FxHashMap::default(),
+            prologues: FxHashMap::default(),
+            prologue_waiters: FxHashMap::default(),
+            queue_waiters: Vec::new(),
+            service_waiters: Vec::new(),
             delivery_owners: FxHashMap::default(),
             handoff: None,
             retired: Vec::new(),
@@ -583,6 +651,8 @@ impl Activities {
             retrying: Vec::new(),
             own_recalls: Vec::new(),
             stall: None,
+            pinned_waits: Vec::new(),
+            halt_ended_wait: false,
         }
     }
 
@@ -704,7 +774,15 @@ impl Activities {
     /// Whether no message is held or to be sent again, and no call is in flight but those a
     /// lend's callback runs above (`r[native.threads.attach.deviation.178]`).
     fn nothing_held_or_in_flight(&self) -> bool {
-        self.in_flight == self.runs_below.len() && self.held.is_empty() && self.retrying.is_empty()
+        self.nothing_held_or_in_flight_but(0)
+    }
+
+    /// [`Activities::nothing_held_or_in_flight`], with `besides` more calls
+    /// or blocking operations in flight.
+    fn nothing_held_or_in_flight_but(&self, besides: usize) -> bool {
+        self.in_flight == self.runs_below.len() + besides
+            && self.held.is_empty()
+            && self.retrying.is_empty()
     }
 
     #[cfg(test)]
@@ -858,6 +936,26 @@ impl Scheduler for Interp {
                 table
                     .guards
                     .set_waiting(running, crate::guards::Waiting::Message(id));
+            }
+            ParkReason::Prologue(id) => {
+                table.prologue_waiters.entry(id).or_default().push(running);
+                table
+                    .guards
+                    .set_waiting(running, crate::guards::Waiting::Prologue(id));
+            }
+            ParkReason::QueueLine { service: false } => {
+                self.activity.asleep = None;
+                table.queue_waiters.push(running);
+            }
+            ParkReason::QueueLine { service: true } => {
+                self.activity.asleep = None;
+                match self.service_wait_state() {
+                    // Its reply landed before the park: woken at once.
+                    Some((_, true)) | None => self.unpark(running),
+                    Some((token, false)) => {
+                        self.activities.service_waiters.push((running, token));
+                    }
+                }
             }
             ParkReason::Sleep { deadline } => {
                 table.next_sleeper += 1;
@@ -1029,6 +1127,13 @@ impl Scheduler for Interp {
                             crate::command::Piece::Captured => Posted::Captured {
                                 activity,
                                 token,
+                                error: false,
+                                bytes,
+                            },
+                            crate::command::Piece::CapturedError => Posted::Captured {
+                                activity,
+                                token,
+                                error: true,
                                 bytes,
                             },
                         });
@@ -1404,6 +1509,7 @@ impl Interp {
                 .iter()
                 .find(|(_, waited)| **waited == id)
                 .and_then(|(message, _)| self.message_runner(*message)),
+            crate::guards::Waiting::Prologue(id) => self.activities.prologues.get(&id).copied(),
         }
     }
 
@@ -1420,6 +1526,7 @@ impl Interp {
             ParkReason::MessageResult(id) | ParkReason::MessageWait(id) => {
                 self.waits_on(crate::guards::Waiting::Message(id))
             }
+            ParkReason::Prologue(id) => self.waits_on(crate::guards::Waiting::Prologue(id)),
             _ => None,
         };
         for _ in 0..self.activities.idle.len() {
@@ -1584,6 +1691,64 @@ impl Interp {
         }
     }
 
+    /// Records the running activity as the one running `package`'s prologue.
+    pub(crate) fn prologue_started(&mut self, package: crate::plan::ProgramId) {
+        let running = self.activities.running;
+        self.activities.prologues.insert(package, running);
+    }
+
+    /// Wakes every activity waiting for `package`'s prologue, which has ended,
+    /// whether it returned or raised.
+    pub(crate) fn prologue_ended(&mut self, package: crate::plan::ProgramId) {
+        self.activities.prologues.remove(&package);
+        let mark = self.activities.ready.len();
+        for waiter in (self.activities.prologue_waiters.remove(&package)).unwrap_or_default() {
+            self.unpark(waiter);
+        }
+        if self.sim.is_some() {
+            self.sim_order_event(mark);
+        }
+    }
+
+    /// The token a waiting pull of a queue in the service for the running
+    /// activity posts its reply under, and the post itself, which its helper
+    /// thread makes ([`Posted::QueueLined`]).
+    pub(crate) fn queue_line_notice(&mut self) -> (u64, Box<dyn FnOnce() + Send>) {
+        self.activities.next_block += 1;
+        let token = self.activities.next_block;
+        let inbox = self.timer.inbox();
+        let activity = self.activities.running;
+        let post = move || {
+            inbox.post_unless_closed(Posted::QueueLined { activity, token });
+        };
+        (token, Box::new(post))
+    }
+
+    /// Wakes every activity waiting for a line of the session queue held in
+    /// process: a line was added to it, or it moved to the service.
+    pub(crate) fn queue_line_added(&mut self) {
+        if self.activities.queue_waiters.is_empty() {
+            return;
+        }
+        let mark = self.activities.ready.len();
+        for waiter in std::mem::take(&mut self.activities.queue_waiters) {
+            self.unpark(waiter);
+        }
+        if self.sim.is_some() {
+            self.sim_order_event(mark);
+        }
+    }
+
+    /// The activity other than the running one that runs `package`'s
+    /// prologue now, which a load of `package` waits for.
+    pub(crate) fn prologue_runner_elsewhere(
+        &self,
+        package: crate::plan::ProgramId,
+    ) -> Option<ActivityId> {
+        let runner = self.activities.prologues.get(&package).copied()?;
+        (runner != self.activities.running).then_some(runner)
+    }
+
     /// Puts the running activity's state into `next`'s record and runs
     /// `next`; the outgoing activity stays filed under its handle, or is
     /// retired where it has `ended`.
@@ -1669,7 +1834,10 @@ impl Interp {
             .sleepers
             .iter()
             .map(|Reverse((_, _, sleeper))| *sleeper);
-        let waiters = table.waiters.values().flatten().copied();
+        let waiters = (table.waiters.values().flatten().copied())
+            .chain(table.prologue_waiters.values().flatten().copied())
+            .chain(table.queue_waiters.iter().copied())
+            .chain(table.service_waiters.iter().map(|&(waiter, _)| waiter));
         for activity in sleepers.chain(waiters).chain(table.guards.waiters()) {
             if let Some(mark) = parked.get_mut(activity.index()) {
                 *mark = true;
@@ -1772,6 +1940,60 @@ impl Interp {
         Some(failure)
     }
 
+    /// [`Interp::pinned_wait`] for `reason`, waited again for as long as its
+    /// re-test ([`Interp::retest_wait`]) says. A socket wait with no deadline
+    /// that polls its sockets on a short sleep, where neither the process's
+    /// reactor nor a pool thread waits for them, is watched here as a socket
+    /// wait, once for the whole wait rather than once for each sleep: it is
+    /// reported as the others are (Deviation 14). Where it switches to
+    /// polling partway, its re-test having found neither to wait for it, the
+    /// watch counts from the wait's start, not from the switch, and a wait
+    /// whose line was written before the switch is not watched again.
+    pub(crate) fn pinned_wait_retested(&mut self, mut reason: ParkReason) -> Option<Failure> {
+        let began = self.now();
+        let mut polled = None;
+        let mut reported = false;
+        let failure = loop {
+            if polled.is_none() && !reported {
+                polled = self.watch_polled_socket_wait(reason, began);
+            }
+            let (failure, written) = self.pinned_wait_reported(reason, began, !reported);
+            reported |= written;
+            if let Some(failure) = failure {
+                break Some(failure);
+            }
+            match self.retest_wait(reason) {
+                Some(again) => reason = again,
+                None => break None,
+            }
+        };
+        // Where its line was written during the wait, the watch stays consumed.
+        if let Some(previous) = polled {
+            self.activities.stall = previous;
+        }
+        failure
+    }
+
+    /// Starts watching the running activity's socket wait as
+    /// [`Interp::watch_stall_since`] watches one for [`ParkReason::Socket`], where
+    /// `reason` is the sleep on which it polls its sockets, answering the
+    /// watch it replaced as that does. The wait began at `began`. A wait with
+    /// a deadline is not watched.
+    fn watch_polled_socket_wait(
+        &mut self,
+        reason: ParkReason,
+        began: Instant,
+    ) -> Option<Option<Stall>> {
+        #[cfg(any(unix, windows))]
+        if matches!(reason, ParkReason::Sleep { .. })
+            && crate::builtin::rxsock::polls(&self.activity)
+        {
+            return self.watch_stall_since(ParkReason::Socket, true, began);
+        }
+        let _ = (reason, began);
+        None
+    }
+
     /// A wait for `reason` with Rust frames between the scheduler and the
     /// running driver: the other activities run
     /// on this stack until the running one is woken. Where nothing can run,
@@ -1783,6 +2005,25 @@ impl Interp {
     /// activity later ([`Interp::stop_callbacks_behind`]), which leaves
     /// [`Activity::lock_to_lender`] set for the caller.
     pub(crate) fn pinned_wait(&mut self, reason: ParkReason) -> Option<Failure> {
+        let now = self.now();
+        self.pinned_wait_reported(reason, now, true).0
+    }
+
+    /// [`Interp::pinned_wait`] for part of a wait that began at `began`,
+    /// watched ([`Interp::watch_stall_since`]) only where `watched`, answering as
+    /// well whether the line of the watch it started was written during it.
+    /// A wait re-tested after its reactor or pool thread ended and another
+    /// took its place is one wait: its watch counts from the wait's start,
+    /// and once its line was written it is not watched again. Its line
+    /// consumed its watch, so a part not watched holds the slot empty, as the
+    /// written watch left it: the watch the wait's first part replaced counts
+    /// again only once the wait is over.
+    fn pinned_wait_reported(
+        &mut self,
+        reason: ParkReason,
+        began: Instant,
+        watched: bool,
+    ) -> (Option<Failure>, bool) {
         pinned_park!(self, reason);
         self.activity.lock_to_lender = false;
         self.activity.kept_place = None;
@@ -1790,19 +2031,39 @@ impl Interp {
         if self.sim_fails_wait() {
             pinned_unpark!(self);
             self.cancel_wait();
-            return Some(Raised::insufficient_stack().into());
+            return (Some(Raised::insufficient_stack().into()), false);
         }
+        let mut reported = false;
         // Whatever else could still run, nothing it does lets that activity
         // run before this wait ends.
         let waited = if self.waits_on_a_lender(reason) {
             Ok(Waited::Blocked { inverted: true })
         } else {
             let waiting = self.set_callback_waiting(true);
-            let replaced = self.watch_stall(reason);
-            let waited = self.run_others(true);
+            let replaced = if watched {
+                self.watch_stall_since(reason, false, began)
+            } else {
+                Some(self.activities.stall.take())
+            };
+            self.activities
+                .pinned_waits
+                .push(self.activities.owners.len());
+            let waited = loop {
+                let waited = self.run_others(true);
+                if !std::mem::take(&mut self.activities.halt_ended_wait) {
+                    break waited;
+                }
+                if let Err(failure) = self.take_halt_ending_pinned_wait() {
+                    break Err(failure);
+                }
+            };
+            self.activities.pinned_waits.pop();
             // A watch this wait left in place is the loop's own, and where its
-            // line was written during the wait it stays consumed.
+            // line was written during the wait it stays consumed. Only that
+            // line empties the slot: a wait nested in this one puts back the
+            // watch it replaced.
             if let Some(previous) = replaced {
+                reported = self.activities.stall.is_none();
                 self.activities.stall = previous;
             }
             if let Some(waiting) = waiting {
@@ -1817,7 +2078,7 @@ impl Interp {
         };
         pinned_unpark!(self);
         let failure = match waited {
-            Ok(Waited::Woken) => return None,
+            Ok(Waited::Woken) => return (None, reported),
             Ok(Waited::Blocked { inverted: false }) => Loud::unsatisfiable_wait().into(),
             Ok(Waited::Blocked { inverted: true }) => {
                 inverted_wait!(self, reason);
@@ -1826,7 +2087,7 @@ impl Interp {
             Err(failure) => failure,
         };
         self.cancel_wait();
-        Some(failure)
+        (Some(failure), reported)
     }
 
     /// Withdraws the running activity from every message's waiters, from the
@@ -1852,6 +2113,11 @@ impl Interp {
         for waiters in self.activities.waiters.values_mut() {
             waiters.retain(|waiter| *waiter != running);
         }
+        for waiters in self.activities.prologue_waiters.values_mut() {
+            waiters.retain(|waiter| *waiter != running);
+        }
+        (self.activities.queue_waiters).retain(|waiter| *waiter != running);
+        (self.activities.service_waiters).retain(|&(waiter, _)| waiter != running);
         self.activities.semaphores.withdraw(running);
         self.activities.timers.retain(|_, timer| {
             let before = timer.waiters.len();
@@ -2170,17 +2436,30 @@ impl Interp {
     /// inverted wait. Answers `Some` with the watch it replaced, and `None`
     /// where it left the watch in place. Waits that end by themselves, a
     /// sleep's or a timed one's, are not watched, and a wait that is not a
-    /// callback's leaves a callback's watch in place.
-    fn watch_stall(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
+    /// callback's leaves a callback's watch in place. The wait began at
+    /// `began`; it is a socket wait that polls its sockets on a short sleep
+    /// where `polled`.
+    fn watch_stall_since(
+        &mut self,
+        reason: ParkReason,
+        polled: bool,
+        began: Instant,
+    ) -> Option<Option<Stall>> {
         let previous = self.activities.stall;
         let endless = match reason {
             ParkReason::Guard(_)
             | ParkReason::GuardWhen
             | ParkReason::MessageResult(_)
-            | ParkReason::MessageWait(_) => true,
+            | ParkReason::MessageWait(_)
+            | ParkReason::Prologue(_)
+            | ParkReason::QueueLine { .. }
+            | ParkReason::Block => true,
             ParkReason::Semaphore(wait) => wait.deadline.is_none(),
+            #[cfg(any(unix, windows))]
+            ParkReason::Socket => crate::builtin::rxsock::waits_untimed(&self.activity),
             _ => false,
         };
+        let goes_on = !self.refuses_unending_waits() || reason.ended_from_outside();
         let running = self.activities.running;
         let lend = (self.activities.lends.iter().rev()).find(|lend| lend.lendee == running);
         // An instance's root call waits until `Terminate` whatever the lend
@@ -2196,24 +2475,23 @@ impl Interp {
         {
             let lender = lend.lender;
             self.activities.stall = Some(Stall {
-                due: self.now() + STALL_REPORT,
+                due: began + STALL_REPORT,
                 reason,
                 lender: Some(lender),
+                polled,
             });
             Some(previous)
-        } else if endless
-            && !self.refuses_unending_waits()
-            && previous.is_none_or(|stall| stall.lender.is_none())
-        {
+        } else if endless && goes_on && previous.is_none_or(|stall| stall.lender.is_none()) {
             // An inverted wait goes on where native code from outside may
             // end it (Deviation 14). Whether it is inverted shows only once
             // the loop has nothing to run, so the watch counts only then.
             // A callback's watch stays: the wait made in its loop does not
             // end it, and the callback's line must still come.
             self.activities.stall = Some(Stall {
-                due: self.now() + STALL_REPORT,
+                due: began + STALL_REPORT,
                 reason,
                 lender: None,
+                polled,
             });
             Some(previous)
         } else {
@@ -2223,11 +2501,15 @@ impl Interp {
 
     /// The watched wait of the loop at `level`, where it counts: a
     /// callback's wait, or a pinned wait that is inverted there, with nothing
-    /// but a stopped activity left that could end it.
+    /// but a stopped activity left that could end it. A command or socket
+    /// wait that is watched is itself in flight, and does not count as
+    /// something else that could end it; a socket wait that polls has
+    /// nothing in flight.
     fn counted_stall(&self, level: usize) -> Option<Stall> {
         (self.activities.stall).filter(|stall| {
+            let own = usize::from(!stall.polled && stall.reason.runs_off_the_baton());
             (stall.lender.is_some() || self.stopped_below(level).is_some())
-                && self.only_stopped_activities_remain()
+                && self.only_stopped_activities_remain(own)
         })
     }
 
@@ -2238,7 +2520,7 @@ impl Interp {
     fn stopped_below(&self, level: usize) -> Option<ActivityId> {
         let table = &self.activities;
         // The root's call waits until `Terminate` whatever the loop does, as
-        // in [`Interp::watch_stall`], so a line naming it would point at
+        // in [`Interp::watch_stall_since`], so a line naming it would point at
         // nothing frozen.
         let root = self.root_call_in_flight().map(|(activity, _)| activity);
         (table.owners[..level].iter().rev())
@@ -2298,10 +2580,10 @@ impl Interp {
     /// Whether nothing the loop could run or wait for remains: no activity
     /// ready, none asleep but one a lend stopped, no callback held or to be
     /// sent again, and no call in flight but those a lend's callback runs
-    /// above. Only an
-    /// activity a lend stopped, or a callback that is yet to arrive, can then
-    /// end a wait.
-    fn only_stopped_activities_remain(&self) -> bool {
+    /// above and the `watched` operations of the watched wait. Only an
+    /// activity a lend stopped, a callback that is yet to arrive or, for a
+    /// watched operation, something outside the process can then end a wait.
+    fn only_stopped_activities_remain(&self, watched: usize) -> bool {
         let table = &self.activities;
         // A stopped activity's sleep ends with nothing it can do: the
         // activity goes on only once the callback that stopped it has
@@ -2311,7 +2593,7 @@ impl Interp {
         };
         table.ready.is_empty()
             && (table.sleepers.iter()).all(|Reverse((_, _, sleeper))| stopped(*sleeper))
-            && table.nothing_held_or_in_flight()
+            && table.nothing_held_or_in_flight_but(watched)
     }
 
     /// Serves the held callbacks, the earliest first, each once nothing
@@ -2383,6 +2665,17 @@ impl Interp {
             self.pass_unreserved_grant(waited);
         }
         false
+    }
+
+    /// On a vacated call's own thread, which holds by its claim a vacancy
+    /// made above a lend from a claim of the call's vacancy
+    /// ([`crate::island::serve_above`]): enters `recall`, its callback's, as
+    /// [`Interp::serve_own_recall`] enters its own, without serving the held
+    /// callbacks first, as a callback that takes its call's free vacancy back
+    /// does not. [`Interp::leave_own_recall`] ends it.
+    pub(crate) fn enter_own_recall(&mut self, recall: Recall) {
+        let served = self.enter_recall(recall, DrainAt::Stopped);
+        self.activities.own_recalls.push((served, None));
     }
 
     /// Ends the innermost recall its own thread serves
@@ -2499,13 +2792,17 @@ impl Interp {
                 Posted::Captured {
                     activity,
                     token,
+                    error,
                     bytes,
                 } => {
                     // Recorded for the wait wherever it is; the activity is
                     // woken only where it is parked on that wait, since any
-                    // other park it is in keeps its own wake.
+                    // other park it is in keeps its own wake, and only for
+                    // output, which it writes as it arrives.
                     let woken = self.record_of(activity).is_some_and(|record| {
-                        record.blocked.capture(token, bytes) && record.parked_block == Some(token)
+                        record.blocked.capture(token, error, bytes)
+                            && !error
+                            && record.parked_block == Some(token)
                     });
                     if woken {
                         self.unpark(activity);
@@ -2523,6 +2820,13 @@ impl Interp {
                         parked
                     });
                     if woken {
+                        self.unpark(activity);
+                    }
+                }
+                Posted::QueueLined { activity, token } => {
+                    let waiters = &mut self.activities.service_waiters;
+                    if let Some(at) = waiters.iter().position(|&held| held == (activity, token)) {
+                        waiters.swap_remove(at);
                         self.unpark(activity);
                     }
                 }
@@ -3327,17 +3631,35 @@ impl Interp {
     /// The refusal and exit code are the same either way, only the text and
     /// the inverted-wait count differ.
     fn blocked(&self, level: usize) -> Waited {
+        Waited::Blocked {
+            inverted: self.inverted_at(self.activities.running, level),
+        }
+    }
+
+    /// Whether the wait of `waiter`, made in the loop at `level` with nothing
+    /// left there to run, is inverted, as [`Interp::blocked`] says.
+    fn inverted_at(&self, waiter: ActivityId, level: usize) -> bool {
         let table = &self.activities;
         let interrupted = table.owners[..level]
             .iter()
             .any(|&(_, below)| below == Below::Interrupted);
         // An activity set aside or interrupted cannot end a wait on a message
-        // the running activity runs itself either, so that wait is not
+        // the waiting activity runs itself either, so that wait is not
         // inverted.
-        Waited::Blocked {
-            inverted: (!table.set_aside.is_empty() || interrupted)
-                && !self.waits_on_a_message_it_runs(table.running),
-        }
+        (!table.set_aside.is_empty() || interrupted) && !self.waits_on_a_message_it_runs(waiter)
+    }
+
+    /// Whether the halt request of `waiter`, whose pinned wait runs the loop
+    /// at `level`, ends that wait: the request has not ended a wait yet, as
+    /// the wait is one a halt does not end by itself (a lock's, a result's
+    /// or a prologue's end), and with nothing left to run the wait is
+    /// inverted. The activity beneath, which would take its own halt and so
+    /// end what the wait waits for, runs only once the wait has ended
+    /// (Deviation 14).
+    fn halt_ends_pinned_wait(&self, waiter: ActivityId, level: usize) -> bool {
+        self.activities.pinned_waits.last() == Some(&level)
+            && self.record(waiter).is_some_and(halt_owes_a_wait)
+            && self.inverted_at(waiter, level)
     }
 
     /// Whether `activity`, not running, is main whose root driver ended in a
@@ -3437,6 +3759,10 @@ impl Interp {
                 self.activities.ready.pop_front()
             };
             let Some(ready) = next else {
+                if self.halt_ends_pinned_wait(me, level) {
+                    self.activities.halt_ended_wait = true;
+                    return Ok(Some(me));
+                }
                 let sleeper = (self.activities.sleepers.peek()).map(|Reverse((due, _, _))| *due);
                 // While an attached thread's callback runs, a later callback
                 // may end a wait, so a loop with nothing else to run or wait
@@ -3448,10 +3774,13 @@ impl Interp {
                 // whose send is to be sent again counts as held before its
                 // recall arrives, as its place in a guard lock's queue may
                 // be the turn the other waits wait for.
+                // Nor is a wait refused while an activity waits for a line
+                // of a queue in the service, which another process may add.
                 if sleeper.is_none()
                     && self.activities.nothing_held_or_in_flight()
                     && (self.waits_on_a_message_it_runs(me)
                         || (self.activities.callbacks_lent == 0
+                            && self.activities.service_waiters.is_empty()
                             && !self.waits_for_attaching_threads(level)))
                 {
                     return Ok(None);
@@ -3718,13 +4047,12 @@ impl Interp {
     pub(crate) fn retest_wait(&mut self, reason: ParkReason) -> Option<ParkReason> {
         match reason {
             ParkReason::Semaphore(wait) => self.retest_semaphore(wait).map(ParkReason::Semaphore),
-            ParkReason::Sleep { .. }
+            ParkReason::Sleep { .. } | ParkReason::QueueLine { .. }
                 if !self.activity.woken_by_halt
                     && self.queue_wait_pending()
                     && !self.queue_wait_is_unending() =>
             {
-                let deadline = self.now() + crate::dispatch::queue_methods::WAIT_POLL;
-                Some(ParkReason::Sleep { deadline })
+                Some(self.queue_wait_reason())
             }
             #[cfg(windows)]
             ParkReason::Sleep { .. }
@@ -4479,13 +4807,7 @@ impl Interp {
     /// wait, which the next wait a halt ends that the call begins does
     /// ([`Interp::wake_for_pending_halt`]).
     pub(crate) fn halt_owes_a_wait(&self) -> bool {
-        let Some(here) = self.activity.running.as_ref().map(|running| running.id) else {
-            return false;
-        };
-        self.activity
-            .pending_traps
-            .iter()
-            .any(|pending| pending.request && pending.wakes && pending.activation == here)
+        halt_owes_a_wait(&self.activity)
     }
 
     /// Records that the running activity's halt requests have ended their
@@ -4508,6 +4830,14 @@ impl Interp {
                 _ => return false,
             }
         };
+        let queued = table.queue_waiters.len() + table.service_waiters.len();
+        table.queue_waiters.retain(|waiter| *waiter != activity);
+        (table.service_waiters).retain(|&(waiter, _)| waiter != activity);
+        if table.queue_waiters.len() + table.service_waiters.len() < queued {
+            record.woken_by_halt = true;
+            self.unpark(activity);
+            return true;
+        }
         if let Some(order) = record.asleep.take() {
             let before = table.sleepers.len();
             table
@@ -4606,6 +4936,36 @@ impl Interp {
         self.raise_requested_halt(pending.description, pending.object == Some(ObjRef::NIL))?;
         Ok(true)
     }
+
+    /// Takes the running activation's halt request where it ends a pinned
+    /// wait, in the clause that waits (`r[conc.locks.deviation.14]`). A
+    /// `CALL ON HALT` trap would queue its call for the end of that clause,
+    /// which comes only once the wait has ended, so the trap is passed over
+    /// and the HALT is raised as an untrapped one is, which ends the program
+    /// unless a SYNTAX trap or CATCH clause takes it. The request stays
+    /// queued for the end of a later clause, as it does where the wait ends
+    /// in the error the activity beneath ends in.
+    fn take_halt_ending_pinned_wait(&mut self) -> Result<(), Failure> {
+        let call = self
+            .trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| trap.call);
+        if call {
+            return Err(Raised::halt().into());
+        }
+        self.take_requested_halt().map(drop)
+    }
+}
+
+/// Whether a halt request queued for `activity`'s running call has yet to end
+/// a wait ([`Interp::halt_owes_a_wait`]).
+fn halt_owes_a_wait(activity: &Activity) -> bool {
+    let Some(here) = activity.running.as_ref().map(|running| running.id) else {
+        return false;
+    };
+    activity
+        .pending_traps
+        .iter()
+        .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
 /// Queues a halt request for `target`'s running activation: `None` where it

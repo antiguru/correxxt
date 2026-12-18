@@ -2,6 +2,8 @@
 
 use std::io::{ErrorKind, Read, Write};
 #[cfg(target_os = "linux")]
+use std::io::{PipeReader, PipeWriter};
+#[cfg(target_os = "linux")]
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -19,7 +21,9 @@ use correxxt_rxapi::message::{FIFO, NO_WAIT, Registry, Reply, Request, Timestamp
 use correxxt_rxapi::transport::unix::{Unix, lock_path, prepare_dir, socket_path};
 use correxxt_rxapi::transport::{CancelToken, Transport, TransportError};
 #[cfg(target_os = "linux")]
-use rustix::io::{FdFlags, fcntl_setfd};
+use rustix::fs::{OFlags, fcntl_setfl};
+#[cfg(target_os = "linux")]
+use rustix::io::{FdFlags, fcntl_setfd, ioctl_fionread};
 #[cfg(target_os = "linux")]
 use rustix::process::{Pid, Resource, Rlimit, getrlimit, prlimit};
 
@@ -357,10 +361,55 @@ impl Drop for OwnDaemon {
     }
 }
 
+/// Whether a `SIGTERM` sent to `pid` now waits for the daemon's handling: the signal is blocked in
+/// the main thread, where Linux keeps it pending whatever its disposition. The daemon blocks it
+/// there before it starts a thread, so every thread it starts holds it blocked too.
+#[cfg(target_os = "linux")]
+fn holds_sigterm(pid: u32) -> bool {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).expect("its status");
+    let mask = |field: &str| {
+        let line = status
+            .lines()
+            .find_map(|line| line.strip_prefix(field)?.strip_prefix(":\t"))
+            .expect("the field");
+        u64::from_str_radix(line, 16).expect("a hexadecimal mask")
+    };
+    let sigterm = 1_u64 << (libc::SIGTERM - 1);
+    mask("SigBlk") & sigterm != 0
+}
+
+/// Fills the pipe that `input` writes to, all but `room` bytes at the end of its last page, and
+/// answers its capacity. Linux gives a pipe its room a page at a time, and adds a short write to
+/// the last page only where the whole write fits there, so a write longer than `room` then waits
+/// for a reader.
+#[cfg(target_os = "linux")]
+fn fill_leaving(output: &mut PipeReader, input: &mut PipeWriter, room: usize) -> usize {
+    const PAGE: usize = 4096;
+    let page = [b'.'; PAGE];
+    fcntl_setfl(&*input, OFlags::NONBLOCK).expect("a non-blocking pipe");
+    let mut capacity = 0;
+    loop {
+        match input.write(&page) {
+            Ok(written) => capacity += written,
+            Err(error) if error.kind() == ErrorKind::WouldBlock => break,
+            Err(error) => panic!("the pipe refuses a write: {error}"),
+        }
+    }
+    output
+        .read_exact(&mut [0; PAGE])
+        .expect("the first page is read");
+    input
+        .write_all(&page[..PAGE - room])
+        .expect("a page of its own");
+    fcntl_setfl(&*input, OFlags::empty()).expect("a blocking pipe");
+    capacity
+}
+
 /// A daemon a client started can hold `SIGTERM` blocked or ignored, because both survive an
 /// `exec`: the signal then stopped nothing. It stops the daemon cleanly, with its socket removed,
 /// whichever of the two it was started with. GNU `env` sets the signal's disposition, and the
-/// daemon's environment is read from `/proc`.
+/// daemon's environment and signal masks are read from `/proc`. The signal is sent once the
+/// daemon holds it, so the test does not depend on when the daemon takes it over.
 #[cfg(target_os = "linux")]
 #[test]
 fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
@@ -387,6 +436,9 @@ fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
                 .any(|entry| entry == own_dir.as_bytes()),
             "pid {pid} is not the daemon this test started"
         );
+        eventually(&format!("the daemon holds the signal ({how})"), || {
+            holds_sigterm(pid)
+        });
 
         let status = Command::new("kill")
             .arg("-TERM")
@@ -406,6 +458,111 @@ fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
         );
         assert!(!socket.exists(), "{how}: the socket is removed");
     }
+}
+
+/// Whoever signals a daemon may remove its directory at once, as a cleanup that stops a daemon
+/// and then deletes the directory does. The signal still stops it, without the directory or its
+/// socket, and the directory stays gone. The daemon starts with the signal blocked, so that one
+/// arriving between the socket's bind and the daemon taking the signal over waits for it instead
+/// of ending the process outright.
+#[cfg(target_os = "linux")]
+#[test]
+fn sigterm_stops_a_daemon_whose_directory_is_gone() {
+    let service = ServiceDir::new();
+    let child = Command::new("env")
+        .args(["--block-signal=TERM", DAEMON])
+        .env("REXX_API_DIR", &service.dir)
+        .env("REXX_API_IDLE_MS", "600000")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the daemon starts");
+    let pid = child.id();
+    let mut daemon = OwnDaemon(child);
+    let socket = socket_path(&service.dir, PROTOCOL_VERSION);
+    eventually("the daemon listens", || socket.exists());
+    std::fs::remove_dir_all(&service.dir).expect("the directory is removed");
+
+    let status = Command::new("kill")
+        .arg("-TERM")
+        .arg(pid.to_string())
+        .status()
+        .expect("kill runs");
+    assert!(status.success());
+
+    let mut ended = None;
+    eventually("the daemon stops", || {
+        ended = daemon.0.try_wait().expect("the daemon can be waited for");
+        ended.is_some()
+    });
+    assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
+    assert!(!service.dir.exists(), "the directory is made again");
+}
+
+/// A client finds a daemon by its socket, and may signal it as soon as the socket exists. The
+/// daemon takes the stopping signals over before it makes the socket, so that signal stops it,
+/// though the daemon started with it ignored. The test holds the daemon just after its bind: the
+/// daemon reports that it listens once it has bound, and its output is a pipe the test has left
+/// room in for the earlier reports only.
+#[cfg(target_os = "linux")]
+#[test]
+fn sigterm_sent_as_the_socket_appears_stops_the_daemon() {
+    let service = ServiceDir::new();
+    let dir = prepare_dir(&service.dir).expect("the directory");
+    let before_bind = format!(
+        "rxapi: lockfile path is {}\nrxapi: lockfile lock acquired\nrxapi: service path is {}\n",
+        lock_path(&dir, PROTOCOL_VERSION).display(),
+        socket_path(&dir, PROTOCOL_VERSION).display(),
+    );
+    let (mut output, mut input) = std::io::pipe().expect("a pipe");
+    let capacity = fill_leaving(&mut output, &mut input, before_bind.len());
+    let child = Command::new("env")
+        .args(["--ignore-signal=TERM", DAEMON])
+        .env("REXX_API_DIR", &service.dir)
+        .env("REXX_API_IDLE_MS", "600000")
+        .stdin(Stdio::null())
+        .stdout(input)
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("env starts the daemon");
+    let pid = child.id();
+    let mut daemon = OwnDaemon(child);
+    let socket = socket_path(&service.dir, PROTOCOL_VERSION);
+    eventually("the daemon listens", || socket.exists());
+    assert_eq!(
+        ioctl_fionread(&output).expect("the bytes in the pipe"),
+        u64::cast_from(capacity),
+        "the daemon has reported only what comes before its bind"
+    );
+
+    let status = Command::new("kill")
+        .arg("-TERM")
+        .arg(pid.to_string())
+        .status()
+        .expect("kill runs");
+    assert!(status.success());
+    let reports = std::thread::spawn(move || {
+        let mut all = Vec::new();
+        output.read_to_end(&mut all).expect("the reports");
+        all
+    });
+
+    let mut ended = None;
+    eventually("the daemon stops", || {
+        ended = daemon.0.try_wait().expect("the daemon can be waited for");
+        ended.is_some()
+    });
+    assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
+    assert!(!socket.exists(), "the socket is removed");
+    let reports = String::from_utf8(reports.join().expect("the reader")).expect("text");
+    assert!(
+        reports.ends_with(&format!(
+            "{before_bind}rxapi: service successfully started; listening\n\
+             rxapi: service stopped and lockfile released; exiting\n"
+        )),
+        "{reports}"
+    );
 }
 
 /// Review Focus 4.
@@ -514,6 +671,27 @@ fn a_shared_directory_is_refused_before_any_connect() {
     );
 
     std::fs::set_permissions(&service.dir, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+}
+
+/// A directory too long for its socket is refused by the daemon itself, started or stopped by
+/// hand, as it is by a client: it fails, says why, and makes nothing.
+#[test]
+fn the_daemon_refuses_a_directory_too_long_for_its_socket() {
+    let mut service = ServiceDir::new();
+    service.dir = service.root.join("d".repeat(120));
+    for args in [&[][..], &["--stop"][..]] {
+        let output = service.rxapi(args);
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.starts_with(&format!(
+                "rxapi: the service directory {} is too long: its socket path ",
+                service.dir.display()
+            )),
+            "{args:?}: {stderr}"
+        );
+        assert!(!service.dir.exists(), "{args:?} makes nothing");
+    }
 }
 
 /// The daemon's half of the peer check, with this test standing in for the other user.

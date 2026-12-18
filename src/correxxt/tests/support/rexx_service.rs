@@ -1,19 +1,19 @@
 //! What a differential test that runs one `rexx` process per case shares:
-//! the scratch directory, the private API service directory, the command for
-//! either side (this crate's `rexx` or the oracle's), and the service's
-//! stop. Each case gets an API service of its own, so a registration made in
-//! one case, or a failed run, is not seen by the next.
+//! the scratch directory, the private API service, and the command for
+//! either side (this crate's `rexx` or the oracle's). Each case gets an API
+//! service of its own, so a registration made in one case, or a failed run,
+//! is not seen by the next.
 
 #![allow(dead_code)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The scratch directory one run of a test binary works under: short,
-/// because the API service's socket lives in it, and named for the process,
-/// so that two runs sharing a target directory do not empty each other's
-/// cases.
+use super::bounded::Report;
+
+/// The scratch directory one run of a test binary works under, named for the
+/// process, so that two runs sharing a target directory do not empty each
+/// other's cases. The API service is not in it ([`service`]).
 pub fn scratch(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a scratch directory");
@@ -28,15 +28,15 @@ pub fn remove_scratch(name: &str) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A fresh service directory `api<case>` under `root`, private to the owner:
-/// the service refuses a directory that others can use, and says so.
-pub fn service_dir(root: &Path, case: usize) -> PathBuf {
-    let api = root.join(format!("api{case}"));
-    let _ = std::fs::remove_dir_all(&api);
-    std::fs::create_dir_all(&api).expect("a service directory");
-    std::fs::set_permissions(&api, PermissionsExt::from_mode(0o700))
-        .expect("a private service directory");
-    api
+/// A fresh private service for one case of either side ([`super::api_socket`]): the oracle's
+/// daemon, which never exits on its own, and this crate's are stopped and the directory removed
+/// when it is dropped.
+pub fn service(oracle: bool) -> super::api_socket::PrivateService {
+    super::api_socket::private_service_for(if oracle {
+        super::api_socket::Side::Oracle
+    } else {
+        super::api_socket::Side::Crate
+    })
 }
 
 /// The oracle's installation root.
@@ -44,11 +44,26 @@ pub fn oracle_root() -> &'static Path {
     Path::new(env!("REXX_ORACLE_ROOT"))
 }
 
+/// The time limit on one case's `rexx`, in seconds, as `bounded-run` reads it.
+pub const CASE_BOUND: &str = "60";
+
 /// `rexx` under a time limit, so that a call that waits for ever fails the
 /// case rather than the run.
 pub fn bounded(rexx: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
-    command.args(["-k", "5", "60"]).arg(rexx);
+    command.args(["-k", "5", CASE_BOUND]).arg(rexx);
+    command
+}
+
+/// `rexx` under `bound` seconds, with `bounded-run` saying in `report` whether it stopped the
+/// run there, for a case whose recorded status may be one a cut-off answers.
+pub fn bounded_within(rexx: &Path, report: &Report, bound: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command
+        .args(["-k", "5"])
+        .args(report.options())
+        .arg(bound)
+        .arg(rexx);
     command
 }
 
@@ -76,14 +91,4 @@ pub fn oracle_rexx() -> PathBuf {
 /// This crate's `rexx`.
 pub fn own_rexx() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_rexx"))
-}
-
-/// Stops the service this crate's `rexx` started in `api` and removes the
-/// directory. The oracle's daemons are the recorder's to stop.
-pub fn stop_own_service(api: &Path) {
-    let _ = Command::new(own_rexx().with_file_name("rxapi"))
-        .arg("--stop")
-        .env("REXX_API_DIR", api)
-        .output();
-    let _ = std::fs::remove_dir_all(api);
 }

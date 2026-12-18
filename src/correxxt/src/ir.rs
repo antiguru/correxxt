@@ -579,7 +579,7 @@ impl PlanSlot {
     }
 }
 
-/// Why [`compile`] answered no chunk. Neither is a language construct the
+/// Why [`compile()`] answered no chunk. Neither is a language construct the
 /// compiler refuses: every instruction compiles.
 #[derive(Debug)]
 pub(crate) enum Refused {
@@ -690,7 +690,7 @@ const UNCACHED_CALL: u16 = u16::MAX;
 /// One call site's kept resolution, or none yet, with the
 /// `Interp::routine_generation` it was made under. A `Routine` copy the kept
 /// resolution names is pinned, and the program of a `::ROUTINE` it names in
-/// another program is held ([`Interp::repin`]), while the site keeps it.
+/// another program is held ([`Interp::repin`](crate::Interp::repin)), while the site keeps it.
 struct CallSite {
     resolved: Cell<Option<Resolved>>,
     generation: Cell<u32>,

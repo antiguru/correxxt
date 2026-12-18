@@ -64,5 +64,8 @@ jobs:
           # The action's default, `-D warnings`, with the cfg; it sets `RUSTFLAGS` itself, so
           # a job-level `RUSTFLAGS` would be overwritten.
           rustflags: -D warnings --cfg loom
+      # The model build has its own `cfg`, so the workspace clippy job never lints it.
+      - name: Clippy on the loom build
+        run: cargo clippy --locked -p correxxt --test loom -- -D warnings
       - name: Loom models
         run: cargo test --locked --release -p correxxt --test loom

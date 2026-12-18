@@ -7,6 +7,7 @@
 )]
 
 mod support;
+mod watchdog;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use correxxt::NOT_IMPLEMENTED_EXIT;
-use support::oracle::{Oracle, descriptor_diffs, did_not_finish};
+use support::oracle::{Oracle, assert_finished, descriptor_diffs};
 
 /// One row's classification. The spelling of each is the token that appears
 /// in `builtin-status.txt`, so the file and this enum cannot disagree about
@@ -162,20 +163,19 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
             .with_directory(directory)
             .with_deadline(support::oracle::RUN_DEADLINE),
     );
+    // **Before any classification.** A run stopped at its deadline differs
+    // from the oracle on every channel, and on a row committed as `divergent`
+    // it would read as that row's recorded difference.
+    let rust = watchdog::finished(rust, &format!("{name}: this crate's run of the probe"));
     let cpp = oracle.run(&abs);
 
     // Checked here rather than left to `descriptor_diffs`'s own
-    // `expect_exit_code()` call: that panic has no `name` in it and fires
+    // `exit_code()` call: that panic has no `name` in it and fires
     // from inside `support/oracle.rs`, naming neither this builtin nor any
     // other -- this loop's caller (`classify`) sweeps every in-scope name,
     // so a panic without one leaves an operator knowing only that some
     // builtin's probe stopped finishing.
-    assert!(
-        !did_not_finish(&cpp),
-        "{name}: the oracle did not finish: {:?} -- a structural failure, not a \
-         byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("{name}: the oracle"));
 
     let diffs = descriptor_diffs(&rust, &cpp);
     // Order matters: a loud failure is a loud failure whatever the oracle
@@ -198,7 +198,7 @@ fn measure(oracle: &Oracle, run_root: &Path, name: &str, program: &str) -> Measu
         rust.exit_code,
         excerpt(&cpp.stdout),
         excerpt(&cpp.stderr),
-        cpp.expect_exit_code()
+        cpp.exit_code()
     );
 
     Measured {

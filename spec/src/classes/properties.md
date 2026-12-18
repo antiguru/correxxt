@@ -769,6 +769,8 @@ message does the writing. The writing sends `supplier` to the receiver, and
 answer is nothing, and an object that does not understand `lineout` raises
 `SYNTAX 97.1`. It takes exactly one argument: none raises `SYNTAX 93.901`, a
 second raises `SYNTAX 93.902`.
+Whether a value, or what its `request` answers, is a string is a property of its
+class, and no message is sent to it for that.
 
 ```rexx
 f = 'spec-properties-save.tmp'
@@ -871,6 +873,35 @@ say t~lines~makeString('L', '|')
 
 ```output
 O=val
+```
+
+```rexx
+.local~log = ''
+.local~lines = ''
+.pp~new~save(.sink~new)
+say .local~lines~strip
+say 'isInstanceOf sent' .local~log~words 'times'
+::class pp subclass properties
+::method supplier
+  return .supplier~new(.array~of(.claims~new, .plain~new), .array~of('k', 'j'))
+::class sink
+::method lineout
+  .local~lines = .local~lines arg(1)
+  return 0
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::method string
+  return 'its string'
+::class plain
+::method string
+  return 'plain'
+```
+
+```output
+k=its string j=plain
+isInstanceOf sent 0 times
 ```
 
 ## What a properties object inherits

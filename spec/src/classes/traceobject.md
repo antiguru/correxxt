@@ -544,6 +544,8 @@ string, through `STRING`. `.nil` reads as `The NIL object` and sets the
 option to `T`. A string that does not begin with one of the five letters,
 the null string included, raises `SYNTAX 93.914`. `option=` takes no more
 than its first argument into account.
+Whether the argument, or what its `request` answers, is a string is a property
+of its class, and no message is sent to it for that.
 
 ```rexx
 t = .traceobject
@@ -633,6 +635,35 @@ fallback STRING
 P
 T
 93.914 T
+```
+
+```rexx
+.local~log = ''
+.traceobject~option = .giver~new
+say .traceobject~option
+signal on syntax name bad
+.traceobject~option = .lost~new
+bad: say condition('o')~code .traceobject~option
+say 'isInstanceOf sent' .local~log~words 'times'
+.traceobject~option = 'N'
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+::class giver subclass claims
+::method request
+  return .claims~new
+::method string
+  return 'Thread'
+::class lost
+::method string
+  return .claims~new
+```
+
+```output
+T
+93.914 T
+isInstanceOf sent 0 times
 ```
 
 r[class.traceobject.sends]
@@ -1070,9 +1101,10 @@ message `TRACELINE` and then `[]` with `THREAD`. For `S` it reads `THREAD`,
 `ISGUARDED`, `HASSCOPELOCK` and `SCOPELOCKCOUNT`, and last `TRACELINE`. For `F`
 it reads `INTERPRETER` first and then what `S` reads. For `P` it reads `OPTION`
 and then what the format that the value chooses reads. An argument that is a
-string raises `SYNTAX 93.924`; any other object that does not answer these
-messages raises their error, such as `93.907` for an `Array` and `97.1` for
-`.nil`.
+string raises `SYNTAX 93.924`; whether it is one is a property of its class,
+and no message is sent to it for that. Any other object that does not answer
+these messages raises their error, such as `93.907` for an `Array` and `97.1`
+for `.nil`.
 
 ```rexx
 t = .traceobject
@@ -1104,6 +1136,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::class spy subclass stringtable
 ::method '[]'
   say '  []' arg(1)
+  forward class (super)
+::method isInstanceOf
+  say '  isInstanceOf'
   forward class (super)
 ::method traceline
   say '  traceline'
@@ -1210,7 +1245,20 @@ accepts. The method receives the `TraceObject` and answers the text. From then o
 `makeString`, whatever the `option` is, until `unsetMakeString` takes it away.
 When the interpreter calls the method to render a trace line, it runs
 without producing trace lines of its own. A second `setMakeString` replaces the
-first. It answers no value. A source that
+first. It answers no value. Whether the argument is a `Method` object is asked
+of the argument: it is sent `isA` with the class `Method`, once, before any
+other message, and the answer is read as [a truth
+value](r:expr.logical.truth), so an answer that is neither 0 nor 1, `.nil`
+among them, raises `SYNTAX 34.1`. An argument that answers 1 is kept as it is
+and is read as a source only when the method is used; one that answers 0 is
+read as a source at once, even when it is a `Method` object. Each time the
+method is used, a kept argument is used as [`run`](r:class.object.run) uses its
+first argument: an instance of `Method` itself runs as it is, and an instance
+of a subclass of `Method` is read as a source with the messages of [`run`'s
+sends rule](r:class.object.run.sends). So such an instance that declares
+neither `MAKEARRAY` nor `MAKESTRING` is accepted and raises `SYNTAX 93.974`
+each time the method is used, and one that declares either runs the code that
+it answers in place of its own. A source that
 does not translate raises the error that `Method~new` raises for it. An argument
 that cannot supply a source, such as `.nil`, raises `SYNTAX 93.961`. No argument
 raises `93.901` and a second one raises `93.902`. `unsetMakeString` takes no argument and answers no value.
@@ -1299,6 +1347,97 @@ say n~makeString
 ```output
 from source
 from lines
+```
+
+```rexx
+t = .traceobject
+.local~answer = 1
+.local~log = ''
+t~setMakeString(.source~new)
+say 'set:' .local~log~strip
+.local~log = ''
+say t~new~makeString
+say 'used:' .local~log~strip
+.local~answer = 0
+.local~log = ''
+call try 't~setMakeString(.formula~new("m", "return 1"))'
+say 'sent:' .local~log~strip
+.local~answer = .nil
+call try 't~setMakeString(.source~new)'
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class answers mixinclass object
+::method isA
+  .local~log = .local~log 'isA'
+  return .local~answer
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return .local~answer
+::class source inherit answers
+::method makeString
+  .local~log = .local~log 'makeString'
+  return 'return "from source"'
+::class formula subclass method inherit answers
+```
+
+```output
+set: isA
+from source
+used: makeString
+t~setMakeString(.formula~new("m", "return 1")) => 93.961
+sent: isA
+t~setMakeString(.source~new) => 34.1
+```
+
+```rexx
+t = .traceobject
+n = t~new
+t~setMakeString(.plain~new('m', 'return "own code"'))
+say 'accepted'
+call try 'say n~makeString'
+call try 'say t~makeStringImpl(n)'
+call try 'say n'
+t~setMakeString(.withSource~new('m', 'return "own code"'))
+say n~makeString
+say t~makeStringImpl(n)
+t~setMakeString(.withLines~new('m', 'return "own code"'))
+say n~makeString
+t~unsetMakeString
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class plain subclass method
+::class withSource subclass method
+::method makeString
+  say 'makeString sent'
+  return 'return "from makeString"'
+::class withLines subclass method
+::method makeArray
+  return .array~of('use arg o', 'return "from makeArray" o~number')
+```
+
+```output
+accepted
+say n~makeString => 93.974
+say t~makeStringImpl(n) => 93.974
+say n => 93.974
+makeString sent
+from makeString
+makeString sent
+from makeString
+from makeArray 1
 ```
 
 ## Instance methods

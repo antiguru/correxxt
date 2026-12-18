@@ -18,6 +18,8 @@
 
 #[path = "support/banner.rs"]
 mod banner;
+#[path = "support/bounded.rs"]
+mod bounded;
 #[path = "support/error_text.rs"]
 mod error_text;
 #[path = "support/oracle_runtime.rs"]
@@ -475,6 +477,7 @@ fn a_dash_e_program_gets_its_argument_as_a_file_does() {
             .stdin(Stdio::null())
             .output()
             .expect("the binary starts");
+        let output = bounded::ended_on_its_own(output, &format!("{args:?}"));
         String::from_utf8(output.stdout).expect("text")
     };
     for words in [
