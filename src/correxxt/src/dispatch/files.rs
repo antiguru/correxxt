@@ -8,7 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
-use correxxt_core::{BehaviourId, Body, ObjRef};
+use correxxt_core::{BehaviourId, Body, Decoded, ObjRef};
+use correxxt_num::{DIGITS64, Number};
 
 use super::{Cleared, Primitive};
 use crate::builtin::datetime::{UNIX_BASE_TIME, local_offset_micros};
@@ -284,8 +285,17 @@ fn base_time_argument(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<i6
     let Some(value) = args.get(1).copied().flatten() else {
         return Err(Raised::missing_method_argument(2).into());
     };
-    let text = interp.to_text(value).into_owned();
-    Ok(String::from_utf8_lossy(&text).trim().parse().unwrap_or(0))
+    // The Rexx half hands over the string value of what `fullDate` answered;
+    // what is not a whole number in the range of an `i64` raises 88.907
+    // naming argument 2 (r[class.file.lastmodified-set]).
+    let number = match value.decode() {
+        Decoded::SmallInt(number) => Some(number),
+        _ => Number::parse_bytes(&interp.to_text(value)).and_then(|n| n.int64_value(DIGITS64)),
+    };
+    number.ok_or_else(|| {
+        let found = interp.to_text(value).into_owned();
+        Raised::native_argument_outside_range(2, i64::MIN.into(), i64::MAX.into(), &found).into()
+    })
 }
 
 /// Which of a file's two stamps a write is setting.

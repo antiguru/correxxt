@@ -1698,6 +1698,21 @@ an object outside the array class hierarchy supplies no array. ooRexx raises
 argument. ooRexx sends `STRIP` to the mode itself, so a mode object without
 that method raises `SYNTAX 97.1` even if it can supply valid mode text.
 
+`File` reads what `absolutePath` answers for an argument that claims to be a
+`File` as `Stream~new` reads it: the `dir` of `new`, the argument of `renameTo`
+and of `compareTo`, and so of the comparison operators, an item of an array
+`path` of `searchPath`, and the name of `readChars`, `readLines`, `writeChars`
+and `writeLines`, and the receiver's own answer in `compareTo`. An answer that
+is no string, `.nil` included, raises `SYNTAX 93.938`, an instance of a
+subclass of `String` is read by its own characters, and no message is sent to
+the answer. ooRexx sends an argument's answer that is no string
+`REQUEST('STRING')`, and raises `SYNTAX 88.909` from `new`, `compareTo`, the
+comparison operators and `searchPath`; it sends the receiver's answer
+`compareTo`, which raises `SYNTAX 97.1` for an answer without that method; its
+`renameTo` sends the argument `qualifiedPath` instead of `absolutePath`, and
+raises `SYNTAX 97.1` for an object that is not a `File`
+([example](r:class.file.deviation.183)).
+
 `Properties` reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and `getWhole` can return the original default object. When loading or
@@ -2304,3 +2319,11 @@ it checks the mode and before it reads the collection: when it then raises,
 such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
 file that did not exist is left behind empty, and with `Replace` an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+
+## 247. renameTo reads the argument's absolutePath
+
+`File~renameTo` moves the file to the path that the argument's `absolutePath`
+answers, so a subclass of `File` that overrides `absolutePath` decides where the
+file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
+`absolutePath` and moves the file to the path the instance was made with.
+Ruled by the owner on 2026-12-18 (#1917).
