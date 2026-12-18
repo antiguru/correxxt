@@ -255,8 +255,8 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 <p>A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-<code>98.923</code>, while correxxt keeps the output so far and raises <code>4.1</code>
-(<a href="concurrency/halt.html#r-conc.halt.deviation.12">rule</a>).</p>
+<code>98.923</code>, while correxxt keeps what the command wrote to its output and
+error targets so far and raises <code>4.1</code> (<a href="concurrency/halt.html#r-conc.halt.deviation.12">rule</a>).</p>
 <h2 id="13-reading-the-default-input-stream"><a class="header" href="#13-reading-the-default-input-stream">13. Reading the default input stream</a></h2>
 <p>While one activity reads the default input stream, every other activity
 waits; in ooRexx they keep running. A halt during the read therefore misses an

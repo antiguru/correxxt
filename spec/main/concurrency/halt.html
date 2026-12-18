@@ -1388,8 +1388,8 @@ result of the first message.</p>
 <div class="rule" id="r-conc.halt.deviation.12"><a href="#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a></div>
 <p>A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any
-command (<a href="#r-conc.halt.deviation.10">the rule above</a>): <code>RC</code> is <code>-4</code>, the
-target keeps the lines the command wrote before, and
+command (<a href="#r-conc.halt.deviation.10">the rule above</a>): <code>RC</code> is <code>-4</code>, each
+target, output or error, keeps the lines the command wrote to it before, and
 the clause takes the HALT, as <code>4.1</code> where nothing traps it. A condition that
 the target raised while taking a line is dropped, and the HALT is the one
 taken. A redirected command that a method of the target runs is ended alone,
