@@ -1718,7 +1718,16 @@ An object whose `REQUEST('String')` answers an error number as text supplies
 that code to `CommandContext~raise('SYNTAX', code)`. The handler receives
 the original code object back, and the command's caller gets the condition
 when the handler returns. ooRexx raises `SYNTAX 97.1` in the handler for
-the object in this example.
+the object in the first example. A variable name and a condition name are
+read through `request` with `String` too ([the name
+rule](r:class.commandcontext.name), [the raise
+rule](r:class.commandcontext.raise)), and an answer that is no string is
+refused. In the second example the `request` of the variable name and of the
+condition name answers an object whose `makeString` gives valid text, and the
+code is a plain object. ooRexx
+sends the answer `LEFT` for the variable name and `SPACE` for the condition
+name, and sends the code `DATATYPE`, so it raises `SYNTAX 97.1` in the handler
+for each of the three.
 
 ```rexx
 x = .commandhandler~register('spec_cc_code_object', .handler~new)
@@ -1751,6 +1760,40 @@ refused:
 ```output
 returned code object 1
 caller 40.1
+```
+
+```rexx
+x = .commandhandler~register('spec_cc_dev183_obj', .handler~new)
+do test over 'getVar', 'raise', 'code'
+  address spec_cc_dev183_obj test
+end
+x = .commandhandler~deregister('spec_cc_dev183_obj')
+::class handler inherit CommandHandler
+::method command
+  use arg command, context
+  signal on syntax name refused
+  select
+    when command == 'getVar' then context~getVar(.wrapper~new)
+    when command == 'raise' then context~raise(.wrapper~new, 1)
+    otherwise context~raise('SYNTAX', .object~new)
+  end
+  say command 'went through'
+  return 0
+refused:
+  say command 'raised' condition('o')~code
+  return 0
+::class wrapper
+::method request
+  return .text~new
+::class text
+::method makeString
+  return 'NAME'
+```
+
+```output
+getVar raised 93.985
+raise raised 93.938
+code raised 93.986
 ```
 
 r[class.commandcontext.deviation.109]

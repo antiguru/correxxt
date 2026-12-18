@@ -1,7 +1,7 @@
 ---
 element: "CommandHandler"
 kind: class
-deviations: [109, 208, 239]
+deviations: [109, 183, 208, 239]
 rexxref: "Builtin Classes > Utility Classes > CommandHandler Class; Builtin Classes > Utility Classes > CommandHandler Class > deregister (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > environments (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handler (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handlers (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > register (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > command"
 ---
 
@@ -687,7 +687,8 @@ the answer, when it is a string, is the name; the `request` of `Object` answers
 what `makeString` does, so an object that has `makeString`, an `Array` or a
 `MutableBuffer` is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: `register` and `deregister`
-raise `SYNTAX 93.911` for it, and `handler` and `handlers` raise
+raise `SYNTAX 93.911` for it ([Deviation
+183](r:class.commandhandler.deviation.183)), and `handler` and `handlers` raise
 `SYNTAX 88.909`. Whether the name, or the answer, is a string is a property of
 its class: it is sent no message for it, so an `isA` or an `isInstanceOf` of its
 own plays no part.
@@ -879,6 +880,52 @@ say .commandhandler~handler('spec_ch_dev109_reg')~isNil
 ECHO 1
 ECHO 0
 1
+```
+
+r[class.commandhandler.deviation.183]
+When what a name's `request` with `String` answers is no string, `register`
+and `deregister` raise `SYNTAX 93.911`, as [the name
+rule](r:class.commandhandler.name) says, and send that answer nothing. ooRexx
+converts the answer once more, sending it `request` with `STRING` and then
+`makeString`: it takes the name when that gives a string and raises
+`SYNTAX 88.909` when it does not. In the example the name's `request` answers
+first an object whose `makeString` gives the name and then a plain object.
+ooRexx registers and deregisters the handler for the first and raises
+`SYNTAX 88.909` for the second.
+
+```rexx
+do name over .array~of(.text~new, .object~new)
+  .local~name = name
+  call try 'register'
+  call try 'deregister'
+end
+exit
+try:
+  signal on syntax name refused
+  if arg(1) == 'register' then
+    x = .commandhandler~register(.wrapper~new, .handler~new)
+  else x = .commandhandler~deregister(.wrapper~new)
+  say arg(1) 'went through'
+  return
+refused:
+  say arg(1) 'raised' condition('o')~code
+  return
+::class handler inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .local~name
+::class text
+::method makeString
+  return 'spec_ch_dev183'
+```
+
+```output
+register raised 93.911
+deregister raised 93.911
+register raised 93.911
+deregister raised 93.911
 ```
 
 r[class.commandhandler.deviation.208]
