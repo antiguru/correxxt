@@ -1,0 +1,349 @@
+# spec: oosockets.tlsoptions.files oosockets.tlsoptions.files.errors
+# spec: oosockets.tlsoptions.trust oosockets.tlsoptions.certificate
+# spec: oosockets.tlsoptions.certificate.sni oosockets.tlsoptions.certificate.client
+# spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
+# spec: oosockets.tlsoptions.protocols oosockets.tlsoptions.pin
+# spec: oosockets.tlsoptions.server oosockets.index.trust oosockets.index.trust.exact
+# The files of tests/oosockets_tls/ as TLSOptions~certificate and ~trust read
+# them, and handshakes in memory between ends with settings.
+#
+# identity, trusted: a line per file and password; what the file holds or
+# the words of its error. handshake: a client line and a server line of
+# settings (see tls/config/tests.rs); what came of the handshake, or the end
+# that found an error and its words.
+
+# a certificate with its key: PEM with each kind of key, and a keystore
+identity
+server.pem
+self.pem
+ec.pem
+pkcs1.pem
+encrypted.pem test
+server.p12 test
+empty.p12
+nomac.p12 test
+----
+server.pem: key PKCS#8, chain CN=localhost
+self.pem: key PKCS#8, chain CN=someone
+ec.pem: key SEC1, chain CN=ec
+pkcs1.pem: key PKCS#1, chain CN=someone
+encrypted.pem test: key PKCS#8, chain CN=someone
+server.p12 test: key PKCS#8, chain CN=localhost | CN=correxxt test CA
+empty.p12: key PKCS#8, chain CN=localhost
+nomac.p12 test: key PKCS#8, chain CN=localhost
+
+# a certificate with its key: errors
+identity
+ca.pem
+ca.der
+mismatch.pem
+encrypted.pem
+encrypted.pem wrong
+legacyencrypted.pem test
+server.p12
+server.p12 wrong
+nokey.p12 test
+legacy.p12 test
+nosuch.pem
+make.sh
+----
+ca.pem: error: no private key in the file
+ca.der: error: no private key in the file
+mismatch.pem: error: the private key is not the certificate's
+encrypted.pem: error: cannot read the private key: wrong password
+encrypted.pem wrong: error: cannot read the private key: wrong password
+legacyencrypted.pem test: error: cannot read the private key: an encryption with headers, which is not read; convert the key to PKCS#8
+server.p12: error: wrong password for the PKCS#12 file
+server.p12 wrong: error: wrong password for the PKCS#12 file
+nokey.p12 test: error: no private key in the file
+legacy.p12 test: error: cannot read the PKCS#12 file: unsupported encryption
+nosuch.pem: error: no such file or directory
+make.sh: error: not a certificate file (PEM, DER or PKCS#12)
+
+# certificates to trust: every certificate of the file, in its order
+trusted
+ca.pem
+server.pem
+ca.der
+server.p12 test
+nokey.p12 test
+empty.p12
+----
+ca.pem: trusted CN=correxxt test CA
+server.pem: trusted CN=localhost
+ca.der: trusted CN=correxxt test CA
+server.p12 test: trusted CN=localhost | CN=correxxt test CA
+nokey.p12 test: trusted CN=localhost
+empty.p12: trusted CN=localhost
+
+trusted
+server.p12
+legacy.p12 test
+nosuch.pem
+make.sh
+----
+server.p12: error: wrong password for the PKCS#12 file
+legacy.p12 test: error: cannot read the PKCS#12 file: unsupported encryption
+nosuch.pem: error: no such file or directory
+make.sh: error: not a certificate file (PEM, DER or PKCS#12)
+
+# a server's certificate issued by a CA trusted
+handshake
+client trust=ca.pem
+server certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+# for an address
+handshake
+client trust=ca.pem host=127.0.0.1
+server certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+handshake
+client trust=ca.pem host=other.example
+server certificate=server.pem
+----
+client: certificate does not match the host name
+
+# trusted by the system: the test CA is not
+handshake
+client
+server certificate=server.pem
+----
+client: certificate is not trusted
+
+handshake
+client trust=ca.pem
+server certificate=expired.pem
+----
+client: certificate has expired
+
+# a certificate trusted itself, though it is a CA's, for its host only
+handshake
+client trust=self.pem
+server certificate=self.pem
+----
+version: TLSv1_3
+server's certificate: CN=someone
+client's certificate: none
+
+handshake
+client trust=self.pem host=elsewhere.example
+server certificate=self.pem
+----
+client: certificate does not match the host name
+
+# pins: after the verification
+handshake
+client trust=ca.pem pin=server.pem
+server certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+handshake
+client trust=ca.pem pin=ca.pem
+server certificate=server.pem
+----
+client: certificate is not one of those pinned
+
+handshake
+client trust=ca.pem pin=ca.pem pin=server.pem
+server certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+handshake
+client pin=server.pem
+server certificate=server.pem
+----
+client: certificate is not trusted
+
+# a server that requires a client's certificate names the CAs it trusts
+handshake
+client trust=ca.pem certificate=client.pem
+server certificate=server.pem auth=require trust=clientca.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: CN=correxxt test client,OU=Tests,O=correxxt,C=AT
+named: CN=correxxt test client CA
+
+handshake
+client trust=ca.pem
+server certificate=server.pem auth=require trust=clientca.pem
+----
+server: the client sent no certificate
+
+handshake
+client trust=ca.pem
+server certificate=server.pem auth=request trust=clientca.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+named: CN=correxxt test client CA
+
+handshake
+client trust=ca.pem certificate=serverasclient.pem
+server certificate=server.pem auth=require trust=clientca.pem
+----
+server: certificate is not for a TLS client
+
+handshake
+client trust=ca.pem certificate=server.pem
+server certificate=server.pem auth=require trust=clientca.pem
+----
+server: certificate is not for a TLS client
+
+# a client's certificate trusted itself
+handshake
+client trust=ca.pem certificate=self.pem
+server certificate=server.pem auth=require trust=self.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: CN=someone
+named: CN=someone
+
+# a client presents the certificate whose chain has an authority named
+handshake
+client trust=ca.pem certificate=self.pem certificate=client.pem
+server certificate=server.pem auth=require trust=clientca.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: CN=correxxt test client,OU=Tests,O=correxxt,C=AT
+named: CN=correxxt test client CA
+
+handshake
+client trust=ca.pem certificate=ec.pem certificate=self.pem
+server certificate=server.pem auth=require trust=clientca.pem trust=self.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: CN=someone
+named: CN=correxxt test client CA
+named: CN=someone
+
+# a server presents the certificate for the host asked for
+handshake
+client trust=ca.pem
+server certificate=other.pem certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+handshake
+client trust=ca.pem host=a.wild.example
+server certificate=server.pem certificate=other.pem
+----
+version: TLSv1_3
+server's certificate: CN=other.example
+client's certificate: none
+
+handshake
+client trust=ca.pem host=other.example
+server certificate=server.pem certificate=other.pem
+----
+version: TLSv1_3
+server's certificate: CN=other.example
+client's certificate: none
+
+handshake
+client trust=ca.pem host=b.a.wild.example
+server certificate=server.pem certificate=other.pem
+----
+client: certificate does not match the host name
+
+handshake
+client trust=ca.pem host=elsewhere.example
+server certificate=server.pem certificate=other.pem names=elsewhere.example
+----
+client: certificate does not match the host name
+
+# application protocols
+handshake
+client trust=ca.pem alpn=h2,http/1.1
+server certificate=server.pem alpn=http/1.1,h2
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+protocol: http/1.1
+
+handshake
+client trust=ca.pem alpn=h2
+server certificate=server.pem alpn=http/1.1
+----
+server: peer doesn't support any known protocol
+
+handshake
+client trust=ca.pem alpn=h2
+server certificate=server.pem
+----
+version: TLSv1_3
+server's certificate: CN=localhost
+client's certificate: none
+
+# versions
+handshake
+client trust=ca.pem only1.2
+server certificate=server.pem
+----
+version: TLSv1_2
+server's certificate: CN=localhost
+client's certificate: none
+
+handshake
+client trust=ca.pem only1.2
+server certificate=server.pem min=1.3
+----
+server: peer is incompatible: Tls12NotOfferedOrEnabled
+
+handshake
+client trust=ca.pem min=1.3
+server certificate=server.pem only1.2
+----
+server: peer is incompatible: Tls12NotOfferedOrEnabled
+
+# what a server's settings must have, in this order
+handshake
+client
+server
+----
+refused: NoCertificate
+
+handshake
+client
+server pin=server.pem auth=require
+----
+refused: NoCertificate
+
+handshake
+client
+server certificate=server.pem pin=server.pem auth=require
+----
+refused: Pinned
+
+handshake
+client
+server certificate=server.pem auth=request
+----
+refused: TrustsNothing(Request)
+
+handshake
+client
+server certificate=server.pem auth=require
+----
+refused: TrustsNothing(Require)

@@ -270,3 +270,52 @@
 ::method string
   expose name
   return name
+
+
+::class TLSOptions public
+
+::method init unguarded external "LIBRARY oosockets TLSOptions_init"
+::method trust unguarded external "LIBRARY oosockets TLSOptions_trust"
+::method trusted unguarded external "LIBRARY oosockets TLSOptions_trusted"
+::method certificate unguarded external "LIBRARY oosockets TLSOptions_certificate"
+::method clientCertificate unguarded external "LIBRARY oosockets TLSOptions_clientCertificate"
+::method "clientCertificate=" unguarded external "LIBRARY oosockets TLSOptions_setClientCertificate"
+::method minVersion unguarded external "LIBRARY oosockets TLSOptions_minVersion"
+::method "minVersion=" unguarded external "LIBRARY oosockets TLSOptions_setMinVersion"
+::method protocols unguarded external "LIBRARY oosockets TLSOptions_protocols"
+::method "protocols=" unguarded external "LIBRARY oosockets TLSOptions_setProtocols"
+::method pin unguarded external "LIBRARY oosockets TLSOptions_pin"
+::method pins unguarded external "LIBRARY oosockets TLSOptions_pins"
+
+::method openSSLVersion class unguarded
+  use strict arg
+  return .nil
+
+
+::class Certificate public
+
+::method init unguarded external "LIBRARY oosockets Certificate_init"
+::method fingerprintOf class unguarded external "LIBRARY oosockets Certificate_fingerprintOf"
+
+::attribute der get unguarded
+::attribute fingerprint get unguarded
+::attribute subject get unguarded
+::attribute issuer get unguarded
+::attribute notBefore get unguarded
+::attribute notAfter get unguarded
+::attribute serial get unguarded
+
+::method names unguarded
+  expose names
+  use strict arg
+  return names~copy
+
+::method pem unguarded
+  expose pem
+  use strict arg
+  return pem
+
+::method string unguarded
+  expose subject
+  use strict arg
+  return subject

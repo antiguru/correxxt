@@ -30,8 +30,16 @@
 //!
 //! - [`udp`]: `UDPSocket`, and the `Datagram` objects a receive answers.
 //! - [`multicast`]: `MulticastSocket`'s groups and settings.
+//!
+//! TLS:
+//!
+//! - [`tls`]: certificates, keys and the settings the TLS and DTLS classes
+//!   share, and their `rustls` configurations.
+//! - [`tlsoptions`]: the `TLSOptions` class.
+//! - [`certificate`]: the `Certificate` class.
 
 pub(crate) mod address;
+pub(crate) mod certificate;
 pub(crate) mod connect;
 pub(crate) mod dns;
 pub(crate) mod error;
@@ -42,6 +50,8 @@ pub(crate) mod options;
 pub(crate) mod select;
 pub(crate) mod server;
 pub(crate) mod stream;
+pub(crate) mod tls;
+pub(crate) mod tlsoptions;
 pub(crate) mod transport;
 pub(crate) mod udp;
 pub(crate) mod wait;

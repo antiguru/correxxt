@@ -168,6 +168,25 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
     .into()
 }
 
+/// The `SYNTAX` 48.4 of a failure of the package's own that is about no
+/// host, such as a file `TLSOptions` cannot use: its first item `what`, no
+/// error name, number or text, and the place `TLS`
+/// (`r[oosockets.tlsoptions.files.errors]`).
+pub(crate) fn raise_tls(what: Vec<u8>) -> Failure {
+    Raised::syntax(
+        48,
+        4,
+        vec![
+            what,
+            Vec::new(),
+            b"0".to_vec(),
+            Vec::new(),
+            Place::Tls.word().as_bytes().to_vec(),
+        ],
+    )
+    .into()
+}
+
 /// Fixed `words` for a failure that has none of its own, with the system's
 /// `reason` after a colon where it gives one (`r[oosockets.index.errors.what]`).
 fn with_reason(words: &str, reason: &str) -> String {

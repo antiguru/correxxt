@@ -1,0 +1,437 @@
+# spec: oosockets.tlsoptions.new oosockets.tlsoptions.trust oosockets.tlsoptions.trusted
+# spec: oosockets.tlsoptions.certificate oosockets.tlsoptions.certificate.names
+# spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
+# spec: oosockets.tlsoptions.protocols oosockets.tlsoptions.pin oosockets.tlsoptions.pins
+# spec: oosockets.tlsoptions.files.errors oosockets.tlsoptions.copy
+# spec: oosockets.tlsoptions.opensslversion oosockets.certificate.new
+# spec: oosockets.certificate.fields oosockets.certificate.fingerprintof
+# spec: oosockets.certificate.string
+# TLSOptions and Certificate as a program sees them, with the files of
+# tests/oosockets_tls/ (made by its make.sh).
+
+# the settings of a new TLSOptions
+program
+o = .TLSOptions~new
+say o~clientCertificate o~minVersion o~protocols~items o~pins~items o~trusted~items
+say .TLSOptions~openSSLVersion == .nil
+call try '.TLSOptions~new(1)'
+call try '.TLSOptions~openSSLVersion(1)'
+::requires "oosockets.cls"
+::routine try
+  signal on syntax
+  interpret arg(1)
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> none 1.2 0 0 0
+out> 1
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+
+# clientCertificate: one of three words in any case, shown in lower case
+program
+o = .TLSOptions~new
+o~clientCertificate = "REQUIRE"; say o~clientCertificate
+o~clientCertificate = "Request"; say o~clientCertificate
+call try 'o~clientCertificate = " none"'
+call try 'o~clientCertificate = "optional"'
+say o~clientCertificate
+call try 'o~clientCertificate'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> require
+out> request
+out> 88.916 Argument clientCertificate must be one of "none", "request", "require"; found " none".
+out> 88.916 Argument clientCertificate must be one of "none", "request", "require"; found "optional".
+out> request
+out> no condition
+
+# minVersion: "1.2" or "1.3" as written
+program
+o = .TLSOptions~new
+o~minVersion = 1.3; say o~minVersion
+o~minVersion = "1.2"; say o~minVersion
+call try 'o~minVersion = "1.30"'
+call try 'o~minVersion = "1.1"'
+call try 'o~minVersion = " 1.3"'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 1.3
+out> 1.2
+out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found "1.30".
+out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found "1.1".
+out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found " 1.3".
+
+# protocols: an Array of names of 1 to 255 bytes; a copy each time
+program
+o = .TLSOptions~new
+a = .array~of("h2", "http/1.1")
+o~protocols = a
+a[1] = "changed"
+p = o~protocols
+p[1] = "changed too"
+say o~protocols~toString(, ",")
+s = .array~new; s[3] = "x"
+o~protocols = s; say o~protocols~items o~protocols[1]
+call try 'o~protocols = "h2"'
+call try 'o~protocols = .list~of("h2")'
+call try 'o~protocols = .array~of("")'
+call try 'o~protocols = .array~of(copies("x", 256))'
+o~protocols = .array~of(copies("x", 255)); say length(o~protocols[1])
+o~protocols = .array~new; say o~protocols~items
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> h2,http/1.1
+out> 1 x
+out> 88.914 Argument protocols must be an instance of the Array class.
+out> 88.914 Argument protocols must be an instance of the Array class.
+out> 88.917 Argument protocols must be names of 1 to 255 bytes; found "".
+out> 88.917 Argument protocols must be names of 1 to 255 bytes; found "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".
+out> 255
+out> 0
+
+# pin: 64 hexadecimal digits with blanks and colons anywhere; pins in upper case
+program
+o = .TLSOptions~new
+say o~pin(copies("ab", 32)) == o
+o~pin(" AB:cd"copies("0", 60)" ")
+o~pin("09"'09'x"ff:"copies("1", 60))
+do p over o~pins; say p; end
+call try 'o~pin(copies("a", 63))'
+call try 'o~pin(copies("a", 65))'
+call try 'o~pin(copies("g", 64))'
+call try 'o~pin(copies("a", 62)"-a")'
+call try 'o~pin'
+call try 'o~pin(1, 2)'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 1
+out> ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB
+out> ABCD000000000000000000000000000000000000000000000000000000000000
+out> 09FF111111111111111111111111111111111111111111111111111111111111
+out> 88.917 Argument fingerprint must be a SHA-256 fingerprint, 64 hexadecimal digits; found aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+out> 88.917 Argument fingerprint must be a SHA-256 fingerprint, 64 hexadecimal digits; found aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+out> 88.917 Argument fingerprint must be a SHA-256 fingerprint, 64 hexadecimal digits; found gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+out> 88.917 Argument fingerprint must be a SHA-256 fingerprint, 64 hexadecimal digits; found aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-a.
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> 93.902 Too many arguments for method; the maximum is 1.
+
+# trust: every certificate of a file, added; trusted shows each one's DER
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new
+say o~trust(d"ca.pem") == o
+o~trust(d"server.p12", "test")
+o~trust(d"ca.der")
+t = o~trusted
+say t~items
+do der over t; say .Certificate~new(der)~subject; end
+t~delete(1)
+say o~trusted~items
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1
+out> 4
+out> CN=correxxt test CA
+out> CN=localhost
+out> CN=correxxt test CA
+out> CN=correxxt test CA
+out> 4
+
+# trust: the files' errors
+program
+d = "tests/oosockets_tls/"
+call try 'o~trust("'d'nosuch.pem")'
+call try 'o~trust("")'
+call try 'o~trust("'d'make.sh")'
+call try 'o~trust("'d'server.p12")'
+call try 'o~trust("'d'server.p12", "wrong")'
+call try 'o~trust("'d'legacy.p12", "test")'
+call try 'o~trust'
+call try 'o~trust("'d'ca.pem", "", 3)'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+  do item over c~additional; say "  ["item"]"; end
+----
+rc> 0
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
+out>   [cannot use tests/oosockets_tls/nosuch.pem: no such file or directory]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 48.4 TLS failure: cannot use : no such file or directory.
+out>   [cannot use : no such file or directory]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/make.sh: not a certificate file (PEM, DER or PKCS#12).
+out>   [cannot use tests/oosockets_tls/make.sh: not a certificate file (PEM, DER or PKCS#12)]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/server.p12: wrong password for the PKCS#12 file.
+out>   [cannot use tests/oosockets_tls/server.p12: wrong password for the PKCS#12 file]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/server.p12: wrong password for the PKCS#12 file.
+out>   [cannot use tests/oosockets_tls/server.p12: wrong password for the PKCS#12 file]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/legacy.p12: cannot read the PKCS#12 file: unsupported encryption.
+out>   [cannot use tests/oosockets_tls/legacy.p12: cannot read the PKCS#12 file: unsupported encryption]
+out>   []
+out>   [0]
+out>   []
+out>   [TLS]
+out> 93.901 Too few arguments for method; the minimum is 1.
+out>   [1]
+out> 93.902 Too many arguments for method; the maximum is 2.
+out>   [2]
+
+# certificate: a certificate with its key, from PEM or PKCS#12
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new
+say o~certificate(d"server.pem") == o
+o~certificate(d"server.p12", "test", .array~of("a.example", "*.b.example."))
+o~certificate(d"ec.pem", "ignored", "c.example")
+o~certificate(d"encrypted.pem", "test", .nil)
+say "ok"
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1
+out> ok
+
+# certificate: the files' errors
+program
+d = "tests/oosockets_tls/"
+call try 'o~certificate("'d'ca.pem")'
+call try 'o~certificate("'d'mismatch.pem")'
+call try 'o~certificate("'d'encrypted.pem")'
+call try 'o~certificate("'d'legacyencrypted.pem", "test")'
+call try 'o~certificate("'d'nokey.p12", "test")'
+call try 'o~certificate("'d'nosuch.pem")'
+call try 'o~certificate'
+call try 'o~certificate("'d'server.pem", "", "a", 4)'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/ca.pem: no private key in the file.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/mismatch.pem: the private key is not the certificate's.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/encrypted.pem: cannot read the private key: wrong password.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/legacyencrypted.pem: cannot read the private key: an encryption with headers, which is not read; convert the key to PKCS#8.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/nokey.p12: no private key in the file.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> 93.902 Too many arguments for method; the maximum is 3.
+
+# certificate: the names, checked after the file is read
+program
+f = "tests/oosockets_tls/server.pem"
+do name over "localhost", "a-.b", "-", "1.2.3.4", "*.a", copies("a.", 126)"a", copies("a.", 126)"a."
+  call try 'o~certificate(f, "", "'name'")'
+end
+do name over "", "*", "*.", "*.*.a", "*a.b", "a*.b", "a.*", "a_b", "a..b", ".a", copies("a.", 126)"ab", "a b"
+  call try 'o~certificate(f, "", "'name'")'
+end
+call try 'o~certificate(f, "", .array~new)'
+call try 'o~certificate(f, "", .array~of("ok", "not ok"))'
+call try 'o~certificate(f, "", .list~of("a"))'
+call try 'o~certificate("tests/oosockets_tls/nosuch.pem", "", "a b")'
+call try 'o~certificate("tests/oosockets_tls/ca.pem", "", "a b")'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  o = .TLSOptions~new
+  f = "tests/oosockets_tls/server.pem"
+  signal on syntax
+  interpret code
+  say "ok"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> ok
+out> ok
+out> ok
+out> ok
+out> ok
+out> ok
+out> ok
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "*".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "*.".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "*.*.a".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "*a.b".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a*.b".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a.*".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a_b".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a..b".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found ".a".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.ab".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a b".
+out> 88.917 Argument names must have at least one name.
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "not ok".
+out> 88.917 Argument names must be DNS names (a leading "*." for any one label); found "a List".
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
+out> 48.4 TLS failure: cannot use tests/oosockets_tls/ca.pem: no private key in the file.
+
+# a copy has settings of its own
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new~trust(d"ca.pem")
+o~minVersion = "1.3"
+c = o~copy
+c~trust(d"ca.pem")
+c~minVersion = "1.2"
+o~pin(copies("A", 64))
+say o~trusted~items c~trusted~items o~minVersion c~minVersion o~pins~items c~pins~items
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 2 1.3 1.2 1 0
+
+# a Certificate's fields
+program
+d = "tests/oosockets_tls/"
+c = .Certificate~new(charin(d"server.pem", 1, chars(d"server.pem")))
+say c~subject
+say c~issuer
+say c~serial
+say c~notBefore~class~id c~notBefore~isoDate c~notAfter~isoDate
+do n over c~names; say n; end
+say c~fingerprint == .Certificate~fingerprintOf(c~der)
+say length(c~fingerprint) c~fingerprint~verify("0123456789ABCDEF")
+say .Certificate~new(c~der)~pem == c~pem
+say c~pem~left(28) == "-----BEGIN CERTIFICATE-----"||"0a"x
+say (c~string == c~subject) (("x" c) == ("x" c~subject))
+n = c~names; n[1] = "changed"; say c~names[1]
+::requires "oosockets.cls"
+----
+rc> 0
+out> CN=localhost
+out> CN=correxxt test CA
+out> 8F00000000000001
+out> DateTime 2026-01-01T00:00:00.000000 2126-01-01T00:00:00.000000
+out> localhost
+out> 127.0.0.1
+out> ::1
+out> 1
+out> 64 0
+out> 1
+out> 1
+out> 1 1
+out> localhost
+
+# Certificate: what is not a certificate; what cannot be set
+program
+call try '.Certificate~new("not a certificate")'
+call try '.Certificate~new'
+call try '.Certificate~new("a", "b")'
+call try '.Certificate~fingerprintOf'
+call try 'say .Certificate~fingerprintOf("")'
+call try 'say .Certificate~fingerprintOf("abc")'
+c = .Certificate~new(.TLSOptions~new~trust("tests/oosockets_tls/ca.pem")~trusted[1])
+call try 'c~subject = "x"'
+call try 'c~makeString'
+::requires "oosockets.cls"
+::routine try
+  use arg code
+  c = .Certificate~new(.TLSOptions~new~trust("tests/oosockets_tls/ca.pem")~trusted[1])
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 88.917 Argument data must be a certificate (DER or PEM).
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> 93.902 Too many arguments for method; the maximum is 1.
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+out> no condition
+out> BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD
+out> no condition
+out> 97.1 Method "SUBJECT=" not found in object "a CERTIFICATE".
+out> 97.1 Method "MAKESTRING" not found in object "a CERTIFICATE".

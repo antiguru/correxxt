@@ -611,6 +611,59 @@ static LIBRARIES: &[RustLibrary] = &[
                 "MulticastSocket_classOptions",
                 crate::builtin::oosockets::options::multicast_class_options,
             ),
+            (
+                "TLSOptions_init",
+                crate::builtin::oosockets::tlsoptions::init,
+            ),
+            (
+                "TLSOptions_trust",
+                crate::builtin::oosockets::tlsoptions::trust,
+            ),
+            (
+                "TLSOptions_trusted",
+                crate::builtin::oosockets::tlsoptions::trusted,
+            ),
+            (
+                "TLSOptions_certificate",
+                crate::builtin::oosockets::tlsoptions::certificate,
+            ),
+            (
+                "TLSOptions_clientCertificate",
+                crate::builtin::oosockets::tlsoptions::client_certificate,
+            ),
+            (
+                "TLSOptions_setClientCertificate",
+                crate::builtin::oosockets::tlsoptions::set_client_certificate,
+            ),
+            (
+                "TLSOptions_minVersion",
+                crate::builtin::oosockets::tlsoptions::min_version,
+            ),
+            (
+                "TLSOptions_setMinVersion",
+                crate::builtin::oosockets::tlsoptions::set_min_version,
+            ),
+            (
+                "TLSOptions_protocols",
+                crate::builtin::oosockets::tlsoptions::protocols,
+            ),
+            (
+                "TLSOptions_setProtocols",
+                crate::builtin::oosockets::tlsoptions::set_protocols,
+            ),
+            ("TLSOptions_pin", crate::builtin::oosockets::tlsoptions::pin),
+            (
+                "TLSOptions_pins",
+                crate::builtin::oosockets::tlsoptions::pins,
+            ),
+            (
+                "Certificate_init",
+                crate::builtin::oosockets::certificate::init,
+            ),
+            (
+                "Certificate_fingerprintOf",
+                crate::builtin::oosockets::certificate::fingerprint_of,
+            ),
             // A native only this crate's tests bind, for a wait that keeps
             // an object (`crate::builtin::oosockets::wait::tests`).
             #[cfg(test)]
