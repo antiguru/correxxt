@@ -67,7 +67,7 @@ r[util.macrospace.deviation.86]
 The service prints its own messages ([Deviation 86](../deviations.md)), and the
 refusal of its directory is one of them. The service runs detached, in a
 session of its own, and is no child of the program that started it. The service keeps its files in a
-directory, which the environment variable `REXX_API_DIR` names where it is set. The directory has to belong to the user
+directory, which the environment variable `REXX_API_DIR` names where it is set and not empty. The directory has to belong to the user
 who runs the program and to give no access to anyone else: a directory that
 the group or others can use is refused, and no service is started or reached in
 it, so that every function that works on the macrospace answers its code for no
