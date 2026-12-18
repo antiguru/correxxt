@@ -507,6 +507,23 @@ pub(crate) fn set_lapse_socket_helper(lapse: std::time::Duration) {
     LAPSE_SOCKET_HELPER.with(|cell| cell.set(Some(lapse)));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// [`Interp::replace_lapsed_socket_helper`] for the interpreters this
+    /// thread makes.
+    static REPLACE_LAPSED_SOCKET_HELPER: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// [`set_lapse_socket_helper`], where the socket wait that goes on starts a
+/// reactor or pool-thread wait again in place of the one cut short, so that
+/// it is a wait off the baton throughout.
+#[cfg(test)]
+pub(crate) fn set_lapse_socket_helper_replaced(lapse: std::time::Duration) {
+    set_lapse_socket_helper(lapse);
+    REPLACE_LAPSED_SOCKET_HELPER.with(|cell| cell.set(true));
+}
+
 /// The arena size below which no ordinary run ever collects, and the floor
 /// every later growth allowance is raised to (see `Interp::collect_at`).
 const COLLECT_FLOOR: usize = 65_536;
@@ -1937,13 +1954,19 @@ struct Interp {
     pub(crate) refuse_socket_reactor: bool,
     /// How long the first socket wait's reactor or pool-thread wait lasts
     /// before its end is posted, where it is cut short; once it is taken, no
-    /// later one starts ([`Interp::refuse_socket_helper`]).
+    /// later one starts ([`Interp::refuse_socket_helper`]) unless
+    /// [`Interp::replace_lapsed_socket_helper`].
     #[cfg(test)]
     pub(crate) lapse_socket_helper: Option<std::time::Duration>,
     /// Whether socket waits wait neither with the reactor nor on a pool
     /// thread, as where neither can be had.
     #[cfg(test)]
     pub(crate) refuse_socket_helper: bool,
+    /// Whether the reactor or pool-thread wait cut short by
+    /// [`Interp::lapse_socket_helper`] is followed by others as usual, rather
+    /// than refused ([`Interp::refuse_socket_helper`]).
+    #[cfg(test)]
+    pub(crate) replace_lapsed_socket_helper: bool,
     /// Which library procedure each `::METHOD`/`::ATTRIBUTE ... EXTERNAL
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
@@ -2868,6 +2891,8 @@ impl Interp {
             lapse_socket_helper: LAPSE_SOCKET_HELPER.with(std::cell::Cell::get),
             #[cfg(test)]
             refuse_socket_helper: false,
+            #[cfg(test)]
+            replace_lapsed_socket_helper: REPLACE_LAPSED_SOCKET_HELPER.with(std::cell::Cell::get),
             library_externals: FxHashMap::default(),
             external_packages: FxHashMap::default(),
             library_codes: Vec::new(),
@@ -4063,6 +4088,8 @@ impl Interp {
                 lapse_socket_helper: _,
             #[cfg(test)]
                 refuse_socket_helper: _,
+            #[cfg(test)]
+                replace_lapsed_socket_helper: _,
             library_externals: _,
             // Program identities, not objects.
             external_packages: _,

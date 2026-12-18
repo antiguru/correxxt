@@ -917,7 +917,7 @@ fn start_helper(interp: &mut Interp) -> bool {
     #[cfg(test)]
     let deadline = match interp.lapse_socket_helper.take() {
         Some(lapse) => {
-            interp.refuse_socket_helper = true;
+            interp.refuse_socket_helper = !interp.replace_lapsed_socket_helper;
             let lapsed = interp.now() + lapse;
             Some(deadline.map_or(lapsed, |deadline| deadline.min(lapsed)))
         }
