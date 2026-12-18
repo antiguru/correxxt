@@ -15,8 +15,10 @@ mod bounded;
 use std::io::{BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
+
+use bounded::Owned;
 
 /// A program listening on a loopback port it prints, once, on its own line.
 const LISTEN: &str = "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
@@ -26,7 +28,7 @@ const LISTEN: &str = "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
 
 /// `source` started under `rexx` in a directory of its own, with its
 /// standard output piped.
-fn start(name: &str, source: &str) -> (Child, PathBuf) {
+fn start(name: &str, source: &str) -> (Owned, PathBuf) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("rxsock-waits-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the probe directory");
@@ -40,7 +42,7 @@ fn start(name: &str, source: &str) -> (Child, PathBuf) {
         .stderr(Stdio::inherit())
         .spawn()
         .expect("rexx starts");
-    (child, dir)
+    (Owned::new(child), dir)
 }
 
 /// The next line `child` writes, without its newline.
@@ -51,10 +53,35 @@ fn line(reader: &mut impl std::io::BufRead) -> String {
 }
 
 /// Ends `child` and removes `dir`.
-fn finish(mut child: Child, dir: &PathBuf) {
-    let _ = child.kill();
-    let _ = child.wait();
+fn finish(child: Owned, dir: &PathBuf) {
+    drop(child);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Waits until `within` after `sent` for `child` to end, and kills it if it has not, so that
+/// reading the rest of `out`, its stdout, ends. Answers its status and how long after `sent` it
+/// ended, or `None` where it was killed, and the rest of `out`.
+fn ended_within(
+    child: &mut Owned,
+    out: &mut impl std::io::Read,
+    sent: Instant,
+    within: Duration,
+) -> (Option<(ExitStatus, Duration)>, String) {
+    let mut ended = None;
+    while sent.elapsed() < within {
+        if let Some(status) = child.child().try_wait().expect("the child's state") {
+            ended = Some((status, sent.elapsed()));
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if ended.is_none() {
+        let _ = child.child().kill();
+        let _ = child.child().wait();
+    }
+    let mut rest = String::new();
+    let _ = out.read_to_string(&mut rest);
+    (ended, rest)
 }
 
 /// Context switches, voluntary and not, of every thread of process `pid`. Another process's
@@ -89,7 +116,7 @@ fn a_blocked_receive_answers_as_the_data_arrives() {
              do forever\n  if SockRecv(c, 'd', 100) <= 0 then leave\n  call SockSend c, d\nend\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let port: u16 = line(&mut out).parse().expect("a port");
     let mut peer = TcpStream::connect(("127.0.0.1", port)).expect("a connection");
     peer.set_nodelay(true).expect("no delay");
@@ -125,7 +152,7 @@ fn a_select_with_a_timeout_ends_at_the_timeout() {
              say n r.0 (.datetime~new - t)~microseconds\nend\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let _port = line(&mut out);
     for _ in 0..5 {
         let answer = line(&mut out);
@@ -156,13 +183,13 @@ fn a_blocked_receive_does_not_wake_while_idle() {
              call SockConnect c, 'n.'\nsay 'ready'\nr = SockRecv(c, 'd', 10)\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let _port = line(&mut out);
     assert_eq!(line(&mut out), "ready");
     std::thread::sleep(Duration::from_millis(200));
-    let before = switches(child.id());
+    let before = switches(child.child().id());
     std::thread::sleep(Duration::from_millis(500));
-    let woken = switches(child.id()) - before;
+    let woken = switches(child.child().id()) - before;
     finish(child, &dir);
     assert!(woken < 20, "the idle wait was switched in {woken} times");
 }
@@ -180,12 +207,12 @@ fn a_hung_up_exception_entry_does_not_spin_a_select() {
         "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nsay 'ready'\n\
          e.0 = 1; e.1 = s\nn = SockSelect('', '', 'e.', 1)\nsay 'select' n e.0\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     assert_eq!(line(&mut out), "ready");
     std::thread::sleep(Duration::from_millis(200));
-    let before = switches(child.id());
+    let before = switches(child.child().id());
     std::thread::sleep(Duration::from_millis(500));
-    let woken = switches(child.id()) - before;
+    let woken = switches(child.child().id()) - before;
     assert_eq!(line(&mut out), "select 0 1");
     finish(child, &dir);
     assert!(woken < 100, "the select was switched in {woken} times");
@@ -204,7 +231,7 @@ fn threads(pid: u32) -> usize {
 /// once all are in their receive; run under a descriptor limit that has room
 /// for them.
 #[cfg(target_os = "linux")]
-fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
+fn start_receivers(name: &str, count: usize) -> (Owned, PathBuf) {
     let source = "parse arg n\nsay 'base'\ncall SysSleep 0.3\n\
          do i = 1 to n\n  s = SockSocket('AF_INET', 'SOCK_DGRAM', 0)\n\
          a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
@@ -232,7 +259,7 @@ fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
         .stderr(Stdio::inherit())
         .spawn()
         .expect("rexx starts");
-    (child, dir)
+    (Owned::new(child), dir)
 }
 
 /// A thousand activities blocked in `SockRecv` at once are served by the
@@ -244,11 +271,11 @@ fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
 #[test]
 fn a_thousand_blocked_receives_share_one_thread() {
     let (mut child, dir) = start_receivers("thousand", 1000);
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     assert_eq!(line(&mut out), "base");
-    let base = threads(child.id());
+    let base = threads(child.child().id());
     assert_eq!(line(&mut out), "ready");
-    let waiting = threads(child.id());
+    let waiting = threads(child.child().id());
     finish(child, &dir);
     assert!(
         waiting <= base + 1,
@@ -275,7 +302,7 @@ fn two_waits_on_one_socket_both_end() {
                say 'peek' SockRecv(c, 'd', 100, 'MSG_PEEK') d\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let port: u16 = line(&mut out).parse().expect("a port");
     let mut peer = TcpStream::connect(("127.0.0.1", port)).expect("a connection");
     assert_eq!(line(&mut out), "waiting");
@@ -310,7 +337,7 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
            if SockSelect('q.', '', '', 3) = 0 then say 'recv timed out'\n\
            else say 'recv' SockRecv(s, 'd', 100) d\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let reused = line(&mut out);
     let words: Vec<&str> = reused.split_whitespace().collect();
     assert_eq!(
@@ -498,25 +525,16 @@ fn a_halt_ends_many_socket_waits_promptly() {
          n = SockSelect('r.', '', '')\nsay 'after' n\n\
          ::class halted\n::method receive\n  use arg s\n  r = SockRecv(s, 'd', 10)\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     assert_eq!(line(&mut out), "ready");
     std::thread::sleep(Duration::from_millis(200));
     let sent = Instant::now();
     let signalled = Command::new("kill")
-        .args(["-INT", &child.id().to_string()])
+        .args(["-INT", &child.child().id().to_string()])
         .status()
         .expect("kill runs");
     assert!(signalled.success());
-    let mut ended = None;
-    while sent.elapsed() < Duration::from_secs(5) {
-        if let Some(status) = child.try_wait().expect("the child's state") {
-            ended = Some((status, sent.elapsed()));
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let mut rest = String::new();
-    let _ = out.read_to_string(&mut rest);
+    let (ended, rest) = ended_within(&mut child, &mut out, sent, Duration::from_secs(5));
     finish(child, &dir);
     let (status, took) = ended.expect("the program ended after the halt");
     assert!(!status.success(), "a halted program fails: {status:?}");
@@ -544,7 +562,7 @@ fn a_refused_connect_answers_as_the_refusal_arrives() {
              say SockConnect(c, 'a.') errno\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
     let _port = line(&mut out);
     let answer = line(&mut out);
     let timely = line(&mut out);
@@ -561,4 +579,35 @@ fn a_refused_connect_answers_as_the_refusal_arrives() {
         "-1 ECONNREFUSED"
     };
     assert_eq!(again, host_answer);
+}
+
+/// A child that a halt does not end is killed at the bound, so reading the rest of its output
+/// ends rather than waiting for a child nothing ends. The child ignores SIGINT and holds its
+/// stdout open for a minute; the check must answer well within that.
+#[test]
+fn a_child_the_halt_does_not_end_is_killed_at_the_bound() {
+    let child = Command::new("sh")
+        .args(["-c", "trap '' INT; echo ready; exec sleep 60"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut child = Owned::new(child);
+    let mut out = BufReader::new(child.child().stdout.take().expect("piped stdout"));
+    assert_eq!(line(&mut out), "ready");
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let signalled = Command::new("kill")
+            .args(["-INT", &child.child().id().to_string()])
+            .status()
+            .expect("kill runs");
+        assert!(signalled.success());
+        let answer = ended_within(&mut child, &mut out, Instant::now(), Duration::from_secs(1));
+        let _ = sent.send(answer);
+    });
+    let (ended, rest) = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the check answers once the bound has passed");
+    assert!(ended.is_none(), "the child ended: {ended:?}");
+    assert_eq!(rest, "");
 }

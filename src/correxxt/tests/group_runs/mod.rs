@@ -424,6 +424,55 @@ fn inverted(run: &Run) -> bool {
     String::from_utf8_lossy(&run.stderr).contains(INVERTED_WAIT)
 }
 
+/// Of the runs of the row `row` in each named mode, those that hung or
+/// ended in an inverted wait, each named with its mode and shown with what
+/// it printed.
+fn stuck_modes(row: &str, runs: [(&str, &Run); 2]) -> Vec<String> {
+    runs.iter()
+        .filter(|(_, ours)| inverted(ours) || ours.status.is_none())
+        .map(|(name, ours)| {
+            let how = if ours.status.is_none() {
+                "did not end on its own"
+            } else {
+                "ended in an inverted wait"
+            };
+            format!(
+                "{row}: {name} {how}\n--- stdout\n{}\n--- stderr\n{}",
+                String::from_utf8_lossy(&ours.stdout),
+                String::from_utf8_lossy(&ours.stderr)
+            )
+        })
+        .collect()
+}
+
+/// A mode whose run hung, or ended in an inverted wait, is named with what
+/// the run printed; one that ended otherwise is not named.
+#[test]
+fn a_stuck_mode_is_shown_with_what_it_printed() {
+    let run = |status, stderr: &str| Run {
+        stdout: b"partial answer\n".to_vec(),
+        stderr: stderr.as_bytes().to_vec(),
+        status,
+    };
+    let hung = run(None, "started T\n");
+    let inverted_wait = run(Some(1), &format!("correxxt: a wait {INVERTED_WAIT}\n"));
+    let ended = run(Some(0), "");
+    let stuck = stuck_modes("g T", [("normal", &hung), ("every", &inverted_wait)]);
+    assert_eq!(
+        stuck,
+        [
+            "g T: normal did not end on its own\n--- stdout\npartial answer\n\n\
+             --- stderr\nstarted T\n"
+                .to_string(),
+            format!(
+                "g T: every ended in an inverted wait\n--- stdout\npartial answer\n\n\
+                 --- stderr\ncorrexxt: a wait {INVERTED_WAIT}\n"
+            ),
+        ]
+    );
+    assert!(stuck_modes("g T", [("normal", &ended), ("every", &ended)]).is_empty());
+}
+
 /// The rows whose trace output, on stderr, comes from a `REPLY`
 /// continuation and its sender, so the lines interleave differently by
 /// mode. Allowed while both runs end in the same `correxxt: ` refusal, or
@@ -787,7 +836,11 @@ fn rows_in_both_modes(
     if let Some(path) = std::env::var_os(table_env) {
         fs::write(path, &table).expect("cannot write the table");
     }
-    assert!(stuck.is_empty(), "an inverted wait or a hang: {stuck:?}");
+    assert!(
+        stuck.is_empty(),
+        "an inverted wait or a hang:\n{}",
+        stuck.join("\n")
+    );
     assert!(
         differing.is_empty(),
         "tests differing between the modes: {differing:?}"
@@ -905,12 +958,7 @@ fn row_in_both_modes(
             return ((why, false), Vec::new());
         }
         let every = run_crate(run, &args, SwitchMode::EveryOpportunity);
-        let mut hung = Vec::new();
-        for (name, ours) in [("normal", &shipped), ("every", &every)] {
-            if inverted(ours) || ours.status.is_none() {
-                hung.push(format!("{row}: {name}"));
-            }
-        }
+        let hung = stuck_modes(&row, [("normal", &shipped), ("every", &every)]);
         let mut modes = compare_modes(&row, &shipped, &every);
         if sleep_duration_row && oracle_passed && modes.1 && !passes(&shipped) {
             modes = (
