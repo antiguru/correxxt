@@ -248,16 +248,16 @@
 <a href=#248 id=248 data-nosnippet>248</a>    <span class="prelude-val">Ok</span>(socket)
 <a href=#249 id=249 data-nosnippet>249</a>}
 <a href=#250 id=250 data-nosnippet>250</a>
-<a href=#251 id=251 data-nosnippet>251</a><span class="doccomment">/// The port `socket` listens on.
-<a href=#252 id=252 data-nosnippet>252</a></span><span class="kw">fn </span>port_of(socket: <span class="kw-2">&amp;</span>OwnedFd) -&gt; u16 {
+<a href=#251 id=251 data-nosnippet>251</a><span class="doccomment">/// The port `socket` is on.
+<a href=#252 id=252 data-nosnippet>252</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>port_of(socket: <span class="kw-2">&amp;</span>OwnedFd) -&gt; u16 {
 <a href=#253 id=253 data-nosnippet>253</a>    rustix::net::getsockname(socket)
 <a href=#254 id=254 data-nosnippet>254</a>        .ok()
 <a href=#255 id=255 data-nosnippet>255</a>        .and_then(|address| SocketAddr::try_from(address).ok())
 <a href=#256 id=256 data-nosnippet>256</a>        .map_or(<span class="number">0</span>, |address| address.port())
 <a href=#257 id=257 data-nosnippet>257</a>}
 <a href=#258 id=258 data-nosnippet>258</a>
-<a href=#259 id=259 data-nosnippet>259</a><span class="doccomment">/// A failure to listen that leaves an address of a name out: one not on
-<a href=#260 id=260 data-nosnippet>260</a>/// this machine, or of a family it does not have.
+<a href=#259 id=259 data-nosnippet>259</a><span class="doccomment">/// A failure to listen (or bind) that leaves an address of a name out: one
+<a href=#260 id=260 data-nosnippet>260</a>/// not on this machine, or of a family it does not have.
 <a href=#261 id=261 data-nosnippet>261</a></span><span class="kw">fn </span>left_out(errno: i32) -&gt; bool {
 <a href=#262 id=262 data-nosnippet>262</a>    errno == rustix::io::Errno::ADDRNOTAVAIL.raw_os_error()
 <a href=#263 id=263 data-nosnippet>263</a>        || errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error()
@@ -267,17 +267,17 @@
 <a href=#267 id=267 data-nosnippet>267</a>    <span class="macro">format!</span>(<span class="string">"a TCPServerSocket on port {port}"</span>).into_bytes()
 <a href=#268 id=268 data-nosnippet>268</a>}
 <a href=#269 id=269 data-nosnippet>269</a>
-<a href=#270 id=270 data-nosnippet>270</a><span class="doccomment">/// How often a server on a name with port 0 tries again for a port free on
+<a href=#270 id=270 data-nosnippet>270</a><span class="doccomment">/// How often a socket on a name with port 0 tries again for a port free on
 <a href=#271 id=271 data-nosnippet>271</a>/// every address of the name.
 <a href=#272 id=272 data-nosnippet>272</a></span><span class="kw">const </span>PORT_TRIES: usize = <span class="number">8</span>;
 <a href=#273 id=273 data-nosnippet>273</a>
-<a href=#274 id=274 data-nosnippet>274</a><span class="doccomment">/// Listens on every one of `addresses`, on `port` (0: one the system
-<a href=#275 id=275 data-nosnippet>275</a>/// chooses, the same for all): the sockets, the addresses listened on, and
-<a href=#276 id=276 data-nosnippet>276</a>/// the port, or the first failure that is not an address left out.
-<a href=#277 id=277 data-nosnippet>277</a></span><span class="kw">fn </span>listen_all(
+<a href=#274 id=274 data-nosnippet>274</a><span class="doccomment">/// Makes a socket with `make` on every one of `addresses`, on `port` (0: one
+<a href=#275 id=275 data-nosnippet>275</a>/// the system chooses, the same for all): the sockets, the addresses they are
+<a href=#276 id=276 data-nosnippet>276</a>/// on, and the port, or the first failure that is not an address left out.
+<a href=#277 id=277 data-nosnippet>277</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>on_every(
 <a href=#278 id=278 data-nosnippet>278</a>    addresses: <span class="kw-2">&amp;</span>[Address],
 <a href=#279 id=279 data-nosnippet>279</a>    port: u16,
-<a href=#280 id=280 data-nosnippet>280</a>    backlog: i32,
+<a href=#280 id=280 data-nosnippet>280</a>    make: <span class="kw">impl </span>Fn(SocketAddr) -&gt; <span class="prelude-ty">Result</span>&lt;OwnedFd, i32&gt;,
 <a href=#281 id=281 data-nosnippet>281</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(Vec&lt;OwnedFd&gt;, Vec&lt;Address&gt;, u16), i32&gt; {
 <a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">let </span><span class="kw-2">mut </span>last = rustix::io::Errno::ADDRNOTAVAIL.raw_os_error();
 <a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">for _ in </span><span class="number">0</span>..PORT_TRIES {
@@ -286,7 +286,7 @@
 <a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">let </span><span class="kw-2">mut </span>chosen = port;
 <a href=#287 id=287 data-nosnippet>287</a>        <span class="kw">let </span><span class="kw-2">mut </span>retry = <span class="bool-val">false</span>;
 <a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">for </span>address <span class="kw">in </span>addresses {
-<a href=#289 id=289 data-nosnippet>289</a>            <span class="kw">match </span>listen_on(address.with_port(chosen), backlog) {
+<a href=#289 id=289 data-nosnippet>289</a>            <span class="kw">match </span>make(address.with_port(chosen)) {
 <a href=#290 id=290 data-nosnippet>290</a>                <span class="prelude-val">Ok</span>(socket) =&gt; {
 <a href=#291 id=291 data-nosnippet>291</a>                    <span class="kw">if </span>chosen == <span class="number">0 </span>{
 <a href=#292 id=292 data-nosnippet>292</a>                        chosen = port_of(<span class="kw-2">&amp;</span>socket);
@@ -431,7 +431,7 @@
 <a href=#431 id=431 data-nosnippet>431</a>    port: u16,
 <a href=#432 id=432 data-nosnippet>432</a>    backlog: i32,
 <a href=#433 id=433 data-nosnippet>433</a>) -&gt; Answered {
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">match </span>listen_all(addresses, port, backlog) {
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">match </span>on_every(addresses, port, |address| listen_on(address, backlog)) {
 <a href=#435 id=435 data-nosnippet>435</a>        <span class="prelude-val">Ok</span>((sockets, used, chosen)) =&gt; made_tcp(interp, receiver, sockets, used, chosen),
 <a href=#436 id=436 data-nosnippet>436</a>        <span class="prelude-val">Err</span>(errno) =&gt; {
 <a href=#437 id=437 data-nosnippet>437</a>            <span class="kw">let </span>port_text = port.to_string().into_bytes();
