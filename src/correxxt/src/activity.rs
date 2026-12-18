@@ -398,6 +398,9 @@ pub(crate) struct Activity {
     /// A command clause whose child waits off the baton, until the clause
     /// settles it.
     pub(crate) blocked: crate::command::Blocks,
+    /// The commands `ADDRESS env command WITH ...` clauses have opened and
+    /// not yet issued, innermost last ([`crate::redirect::Issue`]).
+    pub(crate) issues: Vec<crate::redirect::Issue>,
     /// Whether a park's continuation is running, outside every driver, so a
     /// native call it makes does not leave one and a Rust routine it runs
     /// waits pinned. A primitive method it runs may still park
@@ -756,6 +759,7 @@ impl Activity {
                 windows_util_wait: _,
             native_call: _,
             blocked: _,
+            issues: _,
             resuming: _,
             first: _,
             root_then: _,
@@ -932,6 +936,7 @@ impl Activity {
             windows_util_wait: None,
             native_call: None,
             blocked: crate::command::Blocks::default(),
+            issues: Vec::new(),
             resuming: false,
             first: None,
             root_then: None,
@@ -1148,6 +1153,7 @@ impl Activity {
             native_park,
             native_call,
             blocked,
+            issues,
             resuming: _,
             first,
             root_then,
@@ -1203,6 +1209,9 @@ impl Activity {
         // condition object that will hold it.
         out.extend(*pending_additional);
         blocked.object_roots(out);
+        for issue in issues {
+            issue.object_roots(out);
+        }
         out.extend(native_frames_owed.iter().copied());
         out.extend(*pending_result);
         out.extend(*pending_description);

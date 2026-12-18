@@ -442,6 +442,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::CallingClause { .. } => "CallingClause",
         Op::TraceClause { .. } => "TraceClause",
         Op::PushArg { .. } => "PushArg",
+        Op::CommandOpen { .. } => "CommandOpen",
+        Op::Redirect { .. } => "Redirect",
         Op::TargetArgument { .. } => "TargetArgument",
         Op::AssignTarget { .. } => "AssignTarget",
         Op::TraceArgument { .. } => "TraceArgument",
@@ -1295,6 +1297,40 @@ impl Interp {
                                     let value =
                                         (*src != Op::ARG_OMITTED).then(|| registers.get(*src));
                                     if let Err(failure) = self.trace_target_argument(value) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // An `ADDRESS env command WITH ...`: the
+                                // command's string request and `>>>` line,
+                                // then one stream at a time, each after the
+                                // ops of its own expression.
+                                Op::CommandOpen { index: at, src } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "CommandOpen");
+                                    let value = registers.get(*src);
+                                    if let Err(failure) = pinned!(
+                                        self,
+                                        crate::pinning::PinKind::OpExec,
+                                        self.command_open(clause, index, value)
+                                    ) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::Redirect {
+                                    index: at,
+                                    stream,
+                                    src,
+                                } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "Redirect");
+                                    let value =
+                                        (*src != Op::ARG_OMITTED).then(|| registers.get(*src));
+                                    let issuing = crate::redirect::Issuing {
+                                        clause,
+                                        index,
+                                        source,
+                                    };
+                                    if let Err(failure) =
+                                        self.redirect_op(code, issuing, *stream, value)
+                                    {
                                         break 'cold Err(failure);
                                     }
                                 }
@@ -3249,23 +3285,6 @@ impl Interp {
                 && self.roots.activity_mut().temps_len() == temps_before,
         );
         ran
-    }
-
-    /// [`Interp::run_value`] for the clause `regions` names.
-    pub(crate) fn run_region(
-        &mut self,
-        code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
-        root: ExprId,
-    ) -> Result<ObjRef, Failure> {
-        self.run_value(
-            code,
-            regions.chunk,
-            regions.registers,
-            regions.index,
-            root,
-            regions.source,
-        )
     }
 
     /// [`Interp::run_value`]'s region loop over the ops of `[from, end)`.
@@ -5946,19 +5965,6 @@ impl Interp {
 pub(crate) mod jit_host;
 
 mod catch;
-/// What a step function needs to run the value regions of its clause
-/// ([`Interp::run_value`]): the chunk they are in, the clause's register
-/// frame and index, and the program source its callees' clauses are traced
-/// from. Its registers lie below every region's, which the compiler allocates
-/// above the ones the clause holds.
-#[derive(Clone, Copy)]
-pub(crate) struct ClauseRegions<'a> {
-    pub(crate) chunk: &'a Chunk,
-    pub(crate) registers: RegFrame<'a>,
-    pub(crate) index: usize,
-    pub(crate) source: Option<&'a ProgramSource>,
-}
-
 pub(crate) use catch::{CatchCompares, Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;

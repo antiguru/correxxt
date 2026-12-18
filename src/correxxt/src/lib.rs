@@ -1095,6 +1095,17 @@ impl Loud {
         }
     }
 
+    /// An `ADDRESS ... WITH` op found no command its clause opened, or no
+    /// value for an expression of the instruction's own `WITH` -- the
+    /// compiler emits `CommandOpen`, then one `Redirect` per stream after the
+    /// ops that evaluate its expression, then `ExecWith`, so this is a gap in
+    /// the compiler, never a program error.
+    fn command_not_opened() -> Loud {
+        Loud {
+            message: "an ADDRESS ... WITH op found no command its clause opened".to_string(),
+        }
+    }
+
     /// The template engine reached a `PARSE` pattern operand it does not
     /// read in place, or a message-term target, both of which the compiled
     /// walk takes -- a gap in the compiler, never a program error.

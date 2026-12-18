@@ -23,7 +23,7 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled, compile_value};
-pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};
+pub(crate) use drive::{DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 
@@ -115,6 +115,23 @@ pub(crate) enum Op {
     /// raises from the registers its [`Op::RaisePart`]s filled, the first of
     /// which is `src`.
     ExecWith { index: u32, src: u16 },
+    /// Opens the command the `ADDRESS env command WITH ...` at `index` issues,
+    /// from the value its expression left in register `src`: the string
+    /// request, the `>>>` line, and the configuration the environment has
+    /// stored. Its three [`Op::Redirect`]s follow, then the
+    /// [`Op::ExecWith`] that issues it (`r[instr.address.with.using]`).
+    CommandOpen { index: u32, src: u16 },
+    /// Resolves the `stream` redirection of the command the `ADDRESS` at
+    /// `index` opened ([`Op::CommandOpen`]): from the value in register
+    /// `src`, which the ops before it evaluated, where the instruction's own
+    /// `WITH` names an expression for that stream, and otherwise from what
+    /// the instruction or the stored configuration names, `src` being
+    /// [`Op::ARG_OMITTED`].
+    Redirect {
+        index: u32,
+        stream: crate::redirect::Stream,
+        src: u16,
+    },
     /// The check the `REPLY` at `index` makes before it evaluates its
     /// expression, ahead of that expression's ops: its refusal outside a
     /// method, so that the expression does not run where the instruction may

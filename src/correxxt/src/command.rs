@@ -7,7 +7,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
 use std::rc::Rc;
 
-use correxxt_parse::{AddressIo, Instruction, ProgramSource};
+use correxxt_parse::{Instruction, ProgramSource};
 
 use correxxt_core::ObjRef;
 
@@ -1422,29 +1422,26 @@ impl Interp {
     /// `ADDRESS()` is unchanged afterwards and a later bare `ADDRESS`
     /// toggles to the alternate the one-off never wrote.
     ///
-    /// `io` is the `WITH` configuration the issuing `ADDRESS` instruction
-    /// carried, which merges with whatever the environment name has stored;
-    /// `issuing` is where the expressions of both run from
-    /// ([`Interp::io_context`]).
+    /// The redirections are the ones the environment has stored
+    /// ([`Interp::io_context`]); an `ADDRESS env command WITH ...` issues its
+    /// command through its own ops instead ([`Interp::exec_opened_command`]).
     ///
     /// Where the child's wait leaves the baton, the clause parks its activity
     /// and [`Interp::end_blocked_command`] settles it once the child is done.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the clause's own index, node and regions beside the command's value and parts"
+        reason = "the clause's own index, node and source beside the command's value and parts"
     )]
     pub(crate) fn exec_command_value(
         &mut self,
         code: &Code<'_>,
-        issuing: crate::redirect::Issuing<'_>,
+        instruction: &Instruction,
         index: usize,
         source: Option<&ProgramSource>,
         value: ObjRef,
         indent: usize,
         environment: Option<&[u8]>,
-        io: Option<&AddressIo>,
     ) -> Result<ExecOutcome, Failure> {
-        let instruction = issuing.clause;
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
         let command = self.to_text(value).into_owned();
@@ -1468,16 +1465,70 @@ impl Interp {
         // own echo and `>K>` line. The frame holds every object they resolve
         // to for as long as the command runs and the lines are written back.
         let frame = self.roots.activity_mut().push_frame();
+        let issuing = crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        };
         let context = pinned!(
             self,
             crate::pinning::PinKind::RedirectWrapper,
-            self.io_context(code, issuing, &name, io)
+            self.io_context(code, issuing, &name)
         );
+        self.issue_command(issuing, &name, command, indent, frame, context)
+    }
+
+    /// [`crate::ir::Op::ExecWith`] for an `ADDRESS env command WITH ...`:
+    /// issues the command its [`crate::ir::Op::CommandOpen`] opened, with the
+    /// redirections its [`crate::ir::Op::Redirect`]s resolved, then settles
+    /// it as [`Interp::exec_command_value`] does.
+    pub(crate) fn exec_opened_command(
+        &mut self,
+        instruction: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ExecOutcome, Failure> {
+        // The frame holds what the redirections resolved to, which the
+        // opened command held until now, for as long as the command runs and
+        // the lines are written back.
+        let frame = self.roots.activity_mut().push_frame();
+        let (command, indent, name, context) = match self.command_opened(index) {
+            Ok(opened) => opened,
+            Err(failure) => {
+                self.roots.activity_mut().pop_frame(frame);
+                return Err(failure);
+            }
+        };
+        let issuing = crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        };
+        self.issue_command(issuing, &name, command, indent, frame, Ok(Some(context)))
+    }
+
+    /// Issues `command` to the environment `name` under `context`, then
+    /// settles it; pops `frame`, which holds the objects `context` names,
+    /// once the command has run.
+    fn issue_command(
+        &mut self,
+        issuing: crate::redirect::Issuing<'_>,
+        name: &[u8],
+        command: Vec<u8>,
+        indent: usize,
+        frame: correxxt_core::FrameId,
+        context: Result<Option<IoContext>, Failure>,
+    ) -> Result<ExecOutcome, Failure> {
+        let crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        } = issuing;
         let (outcome, context) = match context {
             Ok(context) => {
                 let context = context.map(Rc::new);
                 (
-                    self.checked_command(&name, &command, context.as_ref()),
+                    self.checked_command(name, &command, context.as_ref()),
                     context,
                 )
             }

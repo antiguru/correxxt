@@ -64,6 +64,8 @@ impl Root {
             | Op::SelectCase { .. }
             | Op::ExecValue { .. }
             | Op::ExecWith { .. }
+            | Op::CommandOpen { .. }
+            | Op::Redirect { .. }
             | Op::ReplyCheck { .. }
             | Op::RaisePart { .. }
             | Op::ForwardPart { .. }

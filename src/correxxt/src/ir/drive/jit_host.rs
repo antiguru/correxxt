@@ -839,6 +839,8 @@ fn pass_of(
                 | Op::CaseTest { .. }
                 | Op::ExecValue { .. }
                 | Op::ExecWith { .. }
+                | Op::CommandOpen { .. }
+                | Op::Redirect { .. }
                 | Op::ReplyCheck { .. }
                 | Op::RaisePart { .. }
                 | Op::ForwardPart { .. }

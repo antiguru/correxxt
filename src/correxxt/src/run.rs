@@ -2676,7 +2676,7 @@ impl Interp {
                 source,
                 self.activity.region_procedure_permitted,
             ),
-            Some(src) => self.exec_with(code, chunk, registers, index, instruction, source, src),
+            Some(src) => self.exec_with(code, registers, index, instruction, source, src),
         }
     }
 
@@ -2700,14 +2700,9 @@ impl Interp {
     /// hands `exec_instruction`. A `RAISE` or a `THROW` runs from the
     /// registers its parts filled from `src` on.
     #[inline(never)]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what Op::Exec hands exec_instruction, plus the chunk and frame the value regions are in"
-    )]
     pub(crate) fn exec_with(
         &mut self,
         code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         index: usize,
         instruction: &Instruction,
@@ -2748,35 +2743,29 @@ impl Interp {
             {
                 self.end_blocked_command(index, instruction, source)
             }
+            // An `ADDRESS env command WITH ...` opened its command and
+            // resolved its redirections in ops of its own.
+            InstructionKind::Address(address) if address.io.is_some() => {
+                self.exec_opened_command(instruction, index, source)
+            }
             InstructionKind::Command { .. } | InstructionKind::Address(_) => {
-                let (environment, io) = match &instruction.kind {
+                let environment = match &instruction.kind {
                     // A computed environment is never written with a command
                     // (`r[instr.address.command]`), and the image decoder
                     // refuses one.
                     InstructionKind::Address(address) if address.dynamic.is_some() => {
                         return Err(Loud::instruction(&instruction.kind).into());
                     }
-                    InstructionKind::Address(address) => (
-                        Some(address.environment.as_deref().unwrap_or_default()),
-                        address.io.as_deref(),
-                    ),
-                    _ => (None, None),
+                    InstructionKind::Address(address) => {
+                        Some(address.environment.as_deref().unwrap_or_default())
+                    }
+                    _ => None,
                 };
                 // Before the expression's ops, the clause read this indent,
                 // and they put it back: a call in the expression that returns
                 // has restored it, and one that does not (a `SIGNAL` out of
                 // the callee, a raise) leaves the clause before this op runs.
                 let indent = self.activity.clause_state.current_value_indent;
-                let regions = crate::ir::ClauseRegions {
-                    chunk,
-                    registers,
-                    index,
-                    source,
-                };
-                let issuing = crate::redirect::Issuing {
-                    regions: &regions,
-                    clause: instruction,
-                };
                 // **The configuration is this command's alone.** An `ADDRESS`
                 // that carries a command never sets the address, so it stores
                 // nothing under the name -- measured, a later command in the
@@ -2784,13 +2773,12 @@ impl Interp {
                 // its one line.
                 self.exec_command_value(
                     code,
-                    issuing,
+                    instruction,
                     index,
                     source,
                     value,
                     indent,
                     environment,
-                    io,
                 )
             }
             // `Op::ReplyCheck` made the check that comes before the
