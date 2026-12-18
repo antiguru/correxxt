@@ -5,9 +5,10 @@
 //! explicitly, where there are any, and else by the system
 //! (`rustls-platform-verifier`). A client's certificate is verified with the
 //! certificates trusted explicitly only. A certificate trusted explicitly is also taken as it
-//! is, without an authority above it: it must then be valid now, for the
-//! host name and for the purpose, as a verified chain must be. A pin is
-//! checked after the verification, which it does not replace.
+//! is, without an authority above it: it is then checked only for being
+//! valid now, for the host name and for the purpose
+//! (`r[oosockets.index.trust.exact]`). A pin is checked after the
+//! verification, which it does not replace.
 
 #![expect(
     dead_code,

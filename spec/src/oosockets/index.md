@@ -239,9 +239,12 @@ every system: the system's trusted certificates do not.
 r[oosockets.index.trust.exact]
 A certificate trusted explicitly is also taken as the other end's certificate
 itself, even where it could not be verified as issued by one trusted, such as
-a certificate that signs itself or that of an authority: it must then be valid
-at the time of the handshake, for the host name and for the purpose, as a
-verified one must be.
+a certificate that signs itself or that of an authority. It is then checked
+for three things only: it must be valid at the time of the handshake; a
+server's must be for the host name or the address the client was given, by its
+alternative names; and it must be for a TLS server, or for a TLS client, where
+its extended key usage names purposes. Nothing else of it is looked at, such as
+its key usage, its basic constraints or an extension it marks critical.
 
 r[oosockets.index.trust.words]
 A certificate that does not verify fails the handshake, and what failed is one
