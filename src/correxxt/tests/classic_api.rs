@@ -291,7 +291,16 @@ fn count(stdout: &str, label: &str) -> usize {
 }
 
 /// The tests a group run leaves out, as the group, the test and the reason.
-const NOT_RUN: &[(&str, &str, &str)] = &[];
+const NOT_RUN: &[(&str, &str, &str)] = &[(
+    "streamSocketClass",
+    "TEST_SMTP_CONNECT",
+    "Deviation 219: an SMTP session's localhost is the host's name, not a HostInfo, so the \
+     test's NAME raises 97.1 before it connects; the server activity it started then waits in \
+     accept and the program never ends",
+)];
+
+/// The statuses `bounded-run` answers when it stopped the command at its bound.
+const CUT_OFF: [i32; 2] = [124, 137];
 
 /// Renames the method `test` in the copied group file `group_file`, so the framework does not
 /// count it a test; it must be defined there once.
@@ -403,6 +412,16 @@ fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &P
     let _ = std::fs::remove_dir_all(&run);
     let output = output.expect("rexx runs");
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    // A run that has printed its summary can still be waiting for an activity a test left behind.
+    assert!(
+        !output
+            .status
+            .code()
+            .is_some_and(|code| CUT_OFF.contains(&code)),
+        "{group} did not end on its own: {}\n{stdout}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(
         stdout.contains("Tests ran:"),
         "no summary:\n{stdout}\n{}",
@@ -2404,12 +2423,9 @@ fn the_rxsock_group_matches_the_oracles_counts() {
 }
 
 /// The `streamSocketClass` group on this crate's own `streamsocket.cls` and `smtp.cls`: the
-/// oracle's counts, recorded from the full checkout, but for `TEST_SMTP_CONNECT`. Its sockets are
-/// loopback pairs on ports the system gives; a long write meets a receive in another activity.
-/// `TEST_SMTP_CONNECT` sends `NAME` to an SMTP session's `localhost`, which is the host's name
-/// here and no `HostInfo` (Deviation 219), so it raises 97.1 there and makes 6 assertions fewer
-/// than the oracle's 63.
-// spec: rxsock.smtp.deviation.219
+/// oracle's counts, recorded from the full checkout, but for `TEST_SMTP_CONNECT`, which
+/// [`NOT_RUN`] leaves out. Its sockets are loopback pairs on ports the system gives; a long write
+/// meets a receive in another activity.
 #[test]
 fn the_streamsocket_group_matches_the_oracles_counts() {
     let outcome = run_group(
@@ -2417,10 +2433,9 @@ fn the_streamsocket_group_matches_the_oracles_counts() {
         "streamSocketClass",
         library_path(false),
     );
-    let failed: Vec<&str> = outcome.failed.iter().map(String::as_str).collect();
     assert_eq!(
-        (outcome.ran, outcome.assertions, failed),
-        (8, 57, vec!["TEST_SMTP_CONNECT"]),
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (7, 55, 0),
         "{}",
         outcome.stdout
     );
