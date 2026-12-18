@@ -866,6 +866,12 @@ fn pass_of(
                 // op where no loop's ops reach: `Interp::run_value` runs them,
                 // inside the step function of the clause that owns them.
                 Op::Answer { .. } | Op::ListTest { .. } => return None,
+                // A `GUARD ... WHEN`'s test goes back to the `GUARD`'s own op
+                // where the condition is false, and a comma list's item skips
+                // to the test where it decides the list: moves inside the
+                // clause the host does not take, so the loop stays with the
+                // driver.
+                Op::GuardTest { .. } | Op::ListDecide { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the

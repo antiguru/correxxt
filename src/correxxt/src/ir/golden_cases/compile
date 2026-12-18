@@ -2250,45 +2250,62 @@ x = y = '1'
 registers: 2
 consts: 'ok' '1'
 
-# a GUARD WHEN that calls runs its condition from a value region
-# The clause stays one `Op::Exec`; the condition's ops follow the body's last
-# op as a value region keyed by the condition's root, ending in `Op::Answer`,
-# which `exec_guard` runs on every test.
+# a GUARD WHEN that calls runs its condition in its own clause
+# The condition's ops follow the clause's `Op::Exec`, and `Op::GuardTest` ends
+# the region, going back to the `Op::Exec` where the condition is false. The
+# call makes the clause a calling one.
 compile
 expose v
 guard on when f(v)
 ----
 0: Clause index=0 end=2
 1: Expose index=0
-2: Clause index=1 end=4
+2: CallingClause index=1 end=8
 3: Exec index=1
-value node=1:
 4: Load read=Simple at=0 dst=0
 5: PushArg src=0
 6: CallArgs node=1 site=0 argc=1 dst=0
-7: Answer src=0
+7: GuardTest index=1 src=0 list=false exec=3
 registers: 1
 consts:
 
-# a GUARD WHEN comma list runs each item from its value region
-# Each item is followed by its `Op::ListTest`, which ends the region at a
-# false item and at the last one.
+# a GUARD WHEN comma list runs each item in its own clause
+# Each item is followed by its `Op::ListDecide`, which skips to the test at a
+# false item and leaves the list's value for it.
 compile
 expose v
 guard on when a, f(v)
 ----
 0: Clause index=0 end=2
 1: Expose index=0
-2: Clause index=1 end=4
+2: CallingClause index=1 end=11
 3: Exec index=1
-value node=3:
 4: Load read=Simple at=1 dst=0
-5: ListTest src=0 last=false
+5: ListDecide src=0 last=false skip=4
 6: Load read=Simple at=0 dst=0
 7: PushArg src=0
 8: CallArgs node=2 site=0 argc=1 dst=0
-9: ListTest src=0 last=true
+9: ListDecide src=0 last=true skip=0
+10: GuardTest index=1 src=0 list=true exec=3
 registers: 1
+consts:
+
+# a GUARD WHEN of reads and operators runs in its own clause too
+# Nothing goes to the side table of loop conditions, and with no call the
+# clause stays a plain one.
+compile
+expose v
+guard off when v > 1
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: Clause index=1 end=8
+3: Exec index=1
+4: Load read=Simple at=0 dst=0
+5: LoadConstant dst=1
+6: Binary op=> lhs=0 rhs=1 dst=0
+7: GuardTest index=1 src=0 list=false exec=3
+registers: 2
 consts:
 
 # a PARSE VAR of a compound is walked, with a run after its computed operand

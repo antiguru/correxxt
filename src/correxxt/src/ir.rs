@@ -215,6 +215,25 @@ pub(crate) enum Op {
     /// that is not last falls through to the next item's ops. Only a value
     /// region holds one.
     ListTest { src: u16, last: bool },
+    /// Judges one item of a comma list in register `src`, in a clause's own
+    /// ops: emits its `>>>` line and raises 34.6 for a value that is not `0`
+    /// or `1`, as [`Op::ListTest`] does. A false item leaves `0` in `src` and
+    /// skips the `skip` ops after it, to the op that reads the list's value; a
+    /// true `last` item leaves `1` there. A true item that is not last falls
+    /// through to the next item's ops.
+    ListDecide { src: u16, last: bool, skip: u32 },
+    /// The test of the `GUARD ... WHEN` at `index`, behind its condition's
+    /// ops: the value in register `src` decides it, a comma list's (`list`)
+    /// as its [`Op::ListDecide`]s left it. Where it holds the clause goes on
+    /// to its end. Where it does not, the clause goes back to the `GUARD`'s
+    /// [`Op::Exec`] at `exec`, which waits for a change or tests again, in the
+    /// same clause.
+    GuardTest {
+        index: u32,
+        src: u16,
+        list: bool,
+        exec: u32,
+    },
     /// Closes the branch control has just run off the end of: the clause
     /// boundary a promoted construct owes where wrapper
     /// around the whole arm runs one.
@@ -998,10 +1017,11 @@ pub(crate) struct Chunk {
     /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
     guards: GuardTable,
     /// **The value regions, sorted by root.** An expression a step function
-    /// evaluates in the middle of its work -- a `GUARD`'s `WHEN`, on every
-    /// test -- compiles to a region of its own after the body's last op,
-    /// where no op of the body jumps or falls through, and the step function
-    /// runs it by the slot's root ([`Chunk::value_region`]). Boxed twice, as
+    /// evaluates in the middle of its work -- a loop condition its test
+    /// region does not take, an `ADDRESS` command's `WITH` redirection --
+    /// compiles to a region of its own after the body's last op, where no op
+    /// of the body jumps or falls through, and the step function runs it by
+    /// the slot's root ([`Chunk::value_region`]). Boxed twice, as
     /// [`Chunk::guards`] is, so that the field is one word.
     value_regions: ValueRegions,
 }
