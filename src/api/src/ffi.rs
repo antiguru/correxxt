@@ -5720,7 +5720,7 @@ mod redirector {
     /// `WriteOutput`: one output line.
     ///
     /// # Safety
-    /// As [`write`].
+    /// As [`write()`].
     pub(super) unsafe extern "C" fn write_output(
         context: *mut RexxIORedirectorContext_,
         data: CSTRING,
@@ -5733,7 +5733,7 @@ mod redirector {
     /// `WriteError`: one error line.
     ///
     /// # Safety
-    /// As [`write`].
+    /// As [`write()`].
     pub(super) unsafe extern "C" fn write_error(
         context: *mut RexxIORedirectorContext_,
         data: CSTRING,
@@ -5746,7 +5746,7 @@ mod redirector {
     /// `WriteOutputBuffer`: output bytes, split into lines.
     ///
     /// # Safety
-    /// As [`write`].
+    /// As [`write()`].
     pub(super) unsafe extern "C" fn write_output_buffer(
         context: *mut RexxIORedirectorContext_,
         data: CSTRING,
@@ -5759,7 +5759,7 @@ mod redirector {
     /// `WriteErrorBuffer`: error bytes, split into lines.
     ///
     /// # Safety
-    /// As [`write`].
+    /// As [`write()`].
     pub(super) unsafe extern "C" fn write_error_buffer(
         context: *mut RexxIORedirectorContext_,
         data: CSTRING,

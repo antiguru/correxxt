@@ -258,7 +258,7 @@ impl Cursor {
         self.match_at(find(string, needle, self.pattern_end, false), needle.len());
     }
 
-    /// [`search`] under `PARSE CASELESS`.
+    /// [`search`](Self::search) under `PARSE CASELESS`.
     fn caseless_search(&mut self, string: &[u8], needle: &[u8]) {
         self.match_at(find(string, needle, self.pattern_end, true), needle.len());
     }

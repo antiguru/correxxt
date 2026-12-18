@@ -28,7 +28,7 @@ pub(super) fn probe(
     probe_in(interp, receiver, CONTENTS, store, index)
 }
 
-/// [`probe`] against a store the caller has already read, so that a
+/// [`probe()`] against a store the caller has already read, so that a
 /// `Directory`'s method table can be searched with the same chain walk.
 #[inline]
 pub(super) fn probe_in(
