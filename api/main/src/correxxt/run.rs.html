@@ -2100,7 +2100,7 @@
 <a href=#2100 id=2100 data-nosnippet>2100</a>            // where the same instruction over `v` itself is rc 0 -- so this arm
 <a href=#2101 id=2101 data-nosnippet>2101</a>            // may not chase the way the string conversion beside it does.
 <a href=#2102 id=2102 data-nosnippet>2102</a>            </span><span class="prelude-val">Some</span>(Body::VarRef(<span class="kw">_</span>)) =&gt; Conversion::Refused,
-<a href=#2103 id=2103 data-nosnippet>2103</a>            <span class="prelude-val">Some</span>(Body::Native(<span class="kw">_</span>) | Body::WeakRef(<span class="kw">_</span>) | Body::Cell(..)) | <span class="prelude-val">None </span>=&gt; {
+<a href=#2103 id=2103 data-nosnippet>2103</a>            <span class="prelude-val">Some</span>(Body::Native(<span class="kw">_</span>) | Body::WeakRef(<span class="kw">_</span>) | Body::Cell(..) | Body::Hash(<span class="kw">_</span>)) | <span class="prelude-val">None </span>=&gt; {
 <a href=#2104 id=2104 data-nosnippet>2104</a>                Conversion::Requested
 <a href=#2105 id=2105 data-nosnippet>2105</a>            }
 <a href=#2106 id=2106 data-nosnippet>2106</a>        }
