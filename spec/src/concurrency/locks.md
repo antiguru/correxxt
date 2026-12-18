@@ -939,7 +939,11 @@ a timeout, as another process may make them ready. Once it has waited five
 seconds and nothing else is left to run, a line on stderr says so and names the
 activity that the wait keeps from running. Apart from that line the program
 runs as it would without it, and a HALT the host asks for ends the wait where
-[the host's request](r:conc.halt.signal) ends such a wait.
+[the host's request](r:conc.halt.signal) ends such a wait. A wait for a lock,
+a result or the end of a package's prologue, which that request does not end by
+itself ([the signal rule](r:conc.halt.deviation.10)), it ends too once nothing
+else is left to run, as elsewhere the activity beneath would take its own HALT
+and so end what the wait is for: the HALT is taken in the clause that waits.
 In the first example the first message waits in an INTERPRET until a flag is
 set; the second sets the flag and then waits, in an INTERPRET, for the first
 one's result. In the second a method that `run` runs keeps the lock of the
