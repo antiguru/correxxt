@@ -1,7 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
-deviations: [223, 241, 242]
+deviations: [223, 248, 249]
 ---
 
 # TLSOptions
@@ -144,11 +144,11 @@ first one, and the certificates that issued it. A keystore that holds a
 certificate that cannot be read is damaged and cannot be read. A keystore's or a key's
 encryption other than PBES2 with PBKDF2 and AES, such as the older PKCS#12
 encryptions and the encryption of a PEM key named in `Proc-Type` and `DEK-Info`
-lines ([the deviation rule](r:oosockets.tlsoptions.deviation.241)), cannot be
+lines ([the deviation rule](r:oosockets.tlsoptions.deviation.248)), cannot be
 read. A keystore, or an encrypted key in PEM text, whose key derivations
 together take more than 10,000,000 iterations of their hash cannot be read
 either, as a file made to stall its reader
-([the deviation rule](r:oosockets.tlsoptions.deviation.242)). Every derivation the reading makes
+([the deviation rule](r:oosockets.tlsoptions.deviation.249)). Every derivation the reading makes
 counts, a second one of a keystore's MAC too, which a keystore read with the
 null string as its password may need, and a derivation that makes more than
 one hash's output counts its iterations once for each. A DER
@@ -380,13 +380,13 @@ say condition("o")~code
 93.902
 ```
 
-r[oosockets.tlsoptions.deviation.241]
+r[oosockets.tlsoptions.deviation.248]
 A private key in PEM text encrypted in the older way, which `Proc-Type` and
 `DEK-Info` lines before its base64 name, cannot be read on any system: it
 raises [the files' error](r:oosockets.tlsoptions.files.errors) with `cannot
 read the private key`, whatever the password. ooRexx refuses such a key on
 Windows only and reads it elsewhere, so that the example below prints `made`
-there ([Deviation 241](../deviations.md)).
+there ([Deviation 248](../deviations.md)).
 
 ```rexx
 nl = "0a"x
@@ -428,14 +428,14 @@ junk = .file~new("legacy.pem")~delete
 48.4 cannot read the private key
 ```
 
-r[oosockets.tlsoptions.deviation.242]
+r[oosockets.tlsoptions.deviation.249]
 A keystore or an encrypted key whose key derivations together take more than
 10,000,000 iterations of their hash cannot be read
 ([the budget](r:oosockets.tlsoptions.files)): the read raises [the files'
 error](r:oosockets.tlsoptions.files.errors) with `cannot read the PKCS#12 file`
 for a keystore, `cannot read the private key` for a key. ooRexx reads such a
 file, however long the derivations take, so that the example below prints
-`made 1` there ([Deviation 242](../deviations.md)). The keystore of the example
+`made 1` there ([Deviation 249](../deviations.md)). The keystore of the example
 holds one certificate and its derivations take 10,000,001 iterations.
 
 ```rexx
