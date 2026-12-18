@@ -4,7 +4,7 @@ kind: instruction
 syntax: "DO [LABEL name] [COUNTER name] [repetitor] [conditional]; instructions; END [name]"
 ansi: "6.3.2.12, 8.3.6"
 rexxref: "Keyword Instructions > DO"
-deviations: [1, 25, 26, 38, 47, 118]
+deviations: [1, 25, 26, 38, 47, 118, 243]
 ---
 
 # DO
@@ -582,7 +582,13 @@ number of entries as it does in an OVER loop. A phrase repeated raises
 `SYNTAX 27.902`. WITH starts this form only when INDEX, ITEM or OVER follows
 it, and such a clause with no OVER raises `SYNTAX 27.904`. An object that does
 not answer `SUPPLIER` raises `SYNTAX 97.1`, and an answer that is not a
-Supplier raises `SYNTAX 98.994`.
+Supplier raises `SYNTAX 98.994`. What the supplier's `available` answers is read
+as [a truth value](r:expr.logical.truth): an answer that is neither `0` nor `1`
+raises `SYNTAX 34.906`, and an `available` that answers nothing raises
+`SYNTAX 91.999`. An `index` or an `item` that answers nothing raises `SYNTAX
+91.999` too, as the same message [used as a term](r:expr.messages.cascade)
+does, and the variable it was for keeps the value it had ([Deviation
+243](r:instr.do.deviation.243)).
 
 ```rexx
 a = .array~of('x', 'y', 'z')
@@ -656,6 +662,33 @@ do with over 5; say "five"; end => ok
 do with over .onlysup~new; say "p"; end => 98.913
 ```
 
+```rexx
+.local~answer = .nil
+call try
+.local~answer = 'none'
+call try
+exit
+try:
+  signal on syntax name e
+  do with item it over .sup~new
+    say 'pass' it
+  end
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class sup subclass supplier
+::method init
+  self~init:super(.array~of('v'), .array~of(1))
+::method available
+  if .local~answer == 'none' then return
+  return .local~answer
+```
+
+```output no-oracle
+34.906 Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "The NIL object".
+91.999 No result returned from message "AVAILABLE".
+```
+
 ## Conditions
 
 r[instr.do.while]
@@ -664,12 +697,12 @@ every pass, after the step and the LIMIT and FOR tests of a controlled loop
 and after the item of an OVER or WITH loop was assigned, so the expression
 sees the control variable of the pass that it guards. A WHILE that is false
 the first time runs no pass. The expression must be a [logical
-value](r:expr.logical.value), and a value that is not `0` or `1` raises
-`SYNTAX 34.3`. The list form `WHILE a, b` follows [the list rule of
-IF](r:instr.if.list): the expressions are evaluated from left to right up to
-the first that is false, and an expression that is evaluated and is not `0` or
-`1` raises `SYNTAX 34.6`. WHILE and UNTIL cannot both appear in one clause,
-and the attempt raises `SYNTAX 27.1`.
+value](r:expr.logical.value), read as [a truth value](r:expr.logical.truth), and
+a value that is not `0` or `1` raises `SYNTAX 34.3`. The list form `WHILE a, b`
+follows [the list rule of IF](r:instr.if.list): the expressions are evaluated
+from left to right up to the first that is false, and an expression that is
+evaluated and is not `0` or `1` raises `SYNTAX 34.6`. WHILE and UNTIL cannot
+both appear in one clause, and the attempt raises `SYNTAX 27.1`.
 
 ```rexx
 n = 0
@@ -1121,7 +1154,8 @@ BETA GAMMA ALPHA
 
 r[instr.do.deviation.25]
 When the TO test or the direction test of a controlled loop sends a comparison
-message to an object, the loop reads the answer as it reads a WHILE. The
+message to an object, the loop reads the answer as it reads a WHILE, as [a
+truth value](r:expr.logical.truth). The
 answer `1` ends the loop, `0` lets it go on, and any other answer raises
 `SYNTAX 34.901`. ooRexx ends the loop only when the answer is the `.true`
 object itself, and goes on for every other answer, a computed `1` included, so
@@ -1365,3 +1399,50 @@ makearray sent
 answered
 ```
 
+r[instr.do.deviation.243]
+A supplier's `index` or `item` that answers nothing raises `SYNTAX 91.999`,
+which names the message, and the variable it was for keeps the value it had.
+ooRexx raises nothing: it drops that variable for the pass and goes on, so
+that a value set before the loop is gone. In the example it runs every pass
+and prints `i 0 I / v b` for the first loop, `i 2 / v 0 V` for the second and
+`x.1 0 X.1 / x.2 b` for the third, with no error line.
+
+```rexx
+i = 'pre'; v = 'pre'
+s = .noindex~new
+call try 'do with index i item v over s; end'
+say 'i' var('i') i '/ v' v
+s = .noitem~new
+call try 'do with item v index i over s; end'
+say 'i' i '/ v' var('v') v
+x. = 'stem'
+s = .noindex~new
+call try 'do with index x.1 item x.2 over s; end'
+say 'x.1' var('x.1') x.1 '/ x.2' x.2
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  return
+e: say condition('o')~code condition('o')~message
+  return
+::class noindex subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method index
+  nop
+::class noitem subclass supplier
+::method init
+  self~init:super(.array~of('a', 'b'), .array~of(1, 2))
+::method item
+  nop
+```
+
+```output
+91.999 No result returned from message "INDEX".
+i 1 pre / v pre
+91.999 No result returned from message "ITEM".
+i 1 / v 1 pre
+91.999 No result returned from message "INDEX".
+x.1 1 stem / x.2 stem
+```

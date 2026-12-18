@@ -5303,6 +5303,8 @@ struct NativeActivationLevel {
     /// Whether the level reported the error itself once its call had
     /// returned ([`Activity::native_reported_on_return`]), so that its package,
     /// not a caller's line, is what the report's major line names.
+    ///
+    /// [`Activity::native_reported_on_return`]: crate::activity::Activity::native_reported_on_return
     reported_on_return: bool,
 }
 

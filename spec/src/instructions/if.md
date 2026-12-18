@@ -96,7 +96,9 @@ rule](r:conv.string.object) gives. An object that
 converts to `1` takes the THEN branch, and one that converts to any other
 string, such as `.nil`, raises `34.1`. The test does not look at the number
 form: `1 + 0` and `5 - 5` are logical because they come out as `1` and `0`,
-and `01` is not logical because it is the text `01`.
+and `01` is not logical because it is the text `01`. An answer to a message
+that an instruction or a built-in method uses as a truth value is read in the
+same way, as [the truth rule](r:expr.logical.truth) says.
 
 ```rexx
 call try '1 + 0'

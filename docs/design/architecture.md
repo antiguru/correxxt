@@ -182,7 +182,12 @@ table, not guessed.
   from starts none, so a program with one activity pays nothing. A thread that calls back and finds
   the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton
   (`Interp::serve_own_recall`), and frees the vacancy once the callback returns, so a blocked call
-  that waits for that callback does not wait for itself. System exit handlers and the
+  that waits for that callback does not wait for itself. A callback of the blocked call that
+  arrives meanwhile waits for that callback as for a kernel lock, except that where the callback
+  has vacated the baton again for a call of its own, it runs in that vacancy instead
+  (`Baton::take_vacancy`, `island::serve_above`). A thread whose own callback is not the next to
+  serve, as one held for a guard lock another activity owns, frees the vacancy and waits until a
+  thread can be had to run that activity, or the call returns. System exit handlers and the
   libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or

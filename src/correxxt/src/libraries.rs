@@ -567,6 +567,8 @@ impl Libraries {
     /// it, and its first close takes the command handlers extensions
     /// registered out of use, as [`Interp::run_package_unloaders`] does for
     /// the instance that closes it.
+    ///
+    /// [`Interp::run_package_unloaders`]: crate::Interp::run_package_unloaders
     pub(crate) fn first_closed(&mut self) -> bool {
         if self.closed_seen || self.held.values().all(|library| library.is_open()) {
             return false;

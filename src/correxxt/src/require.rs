@@ -24,7 +24,7 @@ pub(crate) fn search_entries(
     search_entries_with(program_dir, None, rexx_path, sys_path)
 }
 
-/// [`search_entries`] with an embedding instance's `EXTERNAL_CALL_PATH`,
+/// `search_entries` with an embedding instance's `EXTERNAL_CALL_PATH`,
 /// searched after the current directory and before `REXX_PATH`.
 pub(crate) fn search_entries_with(
     program_dir: Option<&str>,
@@ -76,7 +76,7 @@ pub(crate) fn candidates(
     candidates_with(name, entries, parent_extension, requires, &[])
 }
 
-/// [`candidates`] with an embedding instance's `EXTERNAL_CALL_EXTENSIONS`,
+/// `candidates` with an embedding instance's `EXTERNAL_CALL_EXTENSIONS`,
 /// tried before the default extensions, which follow where they are not among
 /// them.
 pub(crate) fn candidates_with(

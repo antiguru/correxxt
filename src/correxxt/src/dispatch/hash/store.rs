@@ -1010,7 +1010,7 @@ fn rebuild(
 /// `put`. `code` is the index's [`code_of`]. A full store is rebuilt first.
 ///
 /// `known` is the receiver's store as it is now, as a probe answered it, and
-/// where that probe last found the chain of `code` ([`Probe::at`]).
+/// where that probe last found the chain of `code` ([`Probe::at`](super::probe::Probe::at)).
 pub(super) fn append(
     interp: &mut Interp,
     receiver: ObjRef,

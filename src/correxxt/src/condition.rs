@@ -14,6 +14,8 @@ use crate::plan::Package;
 /// ends.
 pub(crate) struct Unwound<'a> {
     /// Innermost first, as [`Activity::failure_sites`] holds them.
+    ///
+    /// [`Activity::failure_sites`]: crate::activity::Activity::failure_sites
     pub(crate) sites: &'a [FailureSite],
     /// The `StackFrame`s of those levels, innermost first; each is rooted by
     /// the caller.

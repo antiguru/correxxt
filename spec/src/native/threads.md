@@ -72,9 +72,15 @@ activities a turn ([the rule of Deviation
 14](r:conc.locks.trace.deviation.14)). It holds as well for a call made by a
 callback of a call that has blocked and has the others run on another thread,
 with a known limit: the activity that ran last before that callback began
-stays stopped until the callback returns (#1701). The tests of this rule need a
-call that blocks until another activity acts, or an API service that does not
-answer, so they run outside this page.
+stays stopped until the callback returns (#1701). Where the system refuses a
+thread to run the others on, a callback that another thread makes while the
+call blocks runs on that thread, and a callback of the blocked call itself,
+made while that callback waits in a native call of its own, runs then too. A
+further known limit holds there: a callback sent again for a guard lock that
+another activity holds runs only once a thread can be had to run that
+activity, or once the call has returned (#1752, #1791). The tests of this
+rule need a call that blocks until another activity acts, or an API service
+that does not answer, so they run outside this page.
 
 r[native.threads.blocking.deviation.235]
 A call or a wait for the service that has blocked for longer than a scheduling

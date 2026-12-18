@@ -1059,9 +1059,12 @@ b~putAll(.nil) => 93.948
 
 r[class.bag.operand]
 `putAll`, `union`, `difference`, `intersection`, `xor` and `subset` read their
-argument by sending it `isA` with the class `Collection`: an answer of 1 means
-the argument is sent `allItems`, an answer of 0 means it is sent `makeArray`,
-and any other answer, `.nil` among them, raises `SYNTAX 34.1`. An argument
+argument by sending it `isA` with the class `Collection`, whose answer is read
+as [a truth value](r:expr.logical.truth), with the code of [an
+IF](r:instr.if.value): 1 means the argument is sent
+`allItems`, 0 means it is sent `makeArray`, an answer that is not a string
+counts as the string it converts to, and any other value, `.nil` among them,
+raises `SYNTAX 34.1`. An argument
 that does not understand the message it is sent, `.nil` among them, raises
 `SYNTAX 93.948`. The operations check the number of arguments first: none
 raises `SYNTAX 93.901` and a second raises `SYNTAX 93.902`. What the argument
@@ -1124,6 +1127,43 @@ xor: isA+allItems isA+makeArray 34.1 93.948
 subset: isA+allItems isA+makeArray 34.1 93.948
 ```
 
+```rexx
+do v over .array~of(.one~new, .zero~new, .two~new, ' 1')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  say .bag~of('x')~union(.asker~new)~items
+  return
+bad: say condition('o')~code
+  return
+::class one
+::method makestring
+  return '1'
+::class zero
+::method makestring
+  return '0'
+::class two
+::method makestring
+  return '2'
+::class asker
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('a', 'b')
+::method makearray
+  return .array~of('a')
+```
+
+```output
+3
+2
+34.1
+34.1
+```
+
 r[class.bag.operand.list]
 The answer of `allItems` or `makeArray` is read by sending it `items`, with no
 argument, and then `[]` with each position from 1 up to the number that `items`
@@ -1136,9 +1176,11 @@ positions as it has items, not as its size. An answer that is a `List`, or an
 instance of a subclass of `List`, is the one kind read otherwise: its members
 are all its items, in the order of the list, not the entries at the positions 1
 up to its number of items ([Deviation 125](r:class.bag.deviation.125)). The
-answer of `items` is read as a number: one that is not a number raises `SYNTAX
-41.1`, and a negative one reads no position. An error that `[]` raises is the
-error of the operation, after the members before it have been handled.
+answer of `items` is read as a number: a string that is not a number raises
+`SYNTAX 41.1`, a negative one reads no position, and an answer that is not an
+instance of `String`, `.nil` and an `Array` among them, raises `SYNTAX 93.948`
+before any position is read. An error that `[]` raises is the error of the
+operation, after the members before it have been handled.
 
 ```rexx
 a = .array~new(5)
@@ -1153,6 +1195,9 @@ b = .bag~new
 b~putAll(.pk~new(.logarr~of('p', 'q')))
 say b~allItems~sort~makeString('L', ',')
 call try 'b~putAll(.pk~new(.walk~new("x", "e")))'
+call try 'b~union(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 'b~difference(.pk~new(.walk~new(.array~of(1), "e")))'
+call try 'b~subset(.pk~new(.walk~new(.nil, "e")))'
 b = .bag~new
 call try 'b~putAll(.pk~new(.walk~new(2, "boom")))'
 say b~items b~hasItem('boom1')
@@ -1204,6 +1249,9 @@ items
 [] 2
 p,q
 b~putAll(.pk~new(.walk~new("x", "e"))) => 41.1
+b~union(.pk~new(.walk~new(.array~of(1), "e"))) => 93.948
+b~difference(.pk~new(.walk~new(.array~of(1), "e"))) => 93.948
+b~subset(.pk~new(.walk~new(.nil, "e"))) => 93.948
 b~putAll(.pk~new(.walk~new(2, "boom"))) => 93.900
 1 1
 b~putAll(.pk~new(.object~new)) => 93.948

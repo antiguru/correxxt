@@ -2296,6 +2296,55 @@ fn a_refused_recall_of_a_send_again_passes_its_lock_on() {
     );
 }
 
+/// A thread that claims a vacancy no pool thread can serve runs its own callback there only where
+/// that callback is the next to serve (`Interp::serve_own_recall`). One held for a guard lock that
+/// another activity owns, as a send sent again for a lock a stopped activity held is, is not: the
+/// thread frees the vacancy and waits to be lent the baton, and the lock's owner runs only on a
+/// thread that serves the vacancy or once the vacating call has returned (a limit of
+/// `r[native.threads.blocking]`, #1752). Once the lock is granted, the recall is the next to serve.
+// spec: native.threads.blocking
+#[test]
+fn an_own_recall_held_for_a_guard_lock_is_not_served_in_a_claimed_vacancy() {
+    use crate::guards::GuardKey;
+    use crate::scheduler::{ActivityId, Recall, Recaller};
+
+    let mut interp = Interp::new();
+    let (held, owner) = (ActivityId::test(1), ActivityId::test(2));
+    let key = GuardKey {
+        object: correxxt_core::ObjRef::heap(1, 0),
+        scope: correxxt_core::ObjRef::NIL,
+    };
+    assert!(matches!(
+        interp.activities.guards.try_reserve(key, owner, None),
+        crate::guards::Reserve::Held
+    ));
+    interp.activities.guards.queue_retry(key, held, None);
+    let recall = Recall {
+        by: Recaller::Context(1),
+        thread: std::thread::current().id(),
+        base: None,
+        room: None,
+    };
+    interp
+        .activities
+        .held
+        .push_back((recall, Some((key, held))));
+    assert!(
+        !interp.serve_own_recall(),
+        "a recall held for a lock another activity owns was served"
+    );
+    assert_eq!(interp.activities.held.len(), 1);
+    let next = interp.activities.guards.release(key);
+    assert_eq!(next, Some(held));
+    interp.grant_guard(key, held);
+    assert!(
+        interp.serve_own_recall(),
+        "the granted recall was not served"
+    );
+    assert!(interp.activities.held.is_empty());
+    let _baton = interp.leave_own_recall();
+}
+
 /// Runs `source` with frame blocks of `block` on an interpreter thread of its
 /// own, answering its outcome and how many new activities adopted a pooled
 /// frame arena.

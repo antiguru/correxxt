@@ -263,9 +263,18 @@ pub(crate) fn advance(by: Duration) {
 }
 
 #[cfg(all(loom, test))]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the model clock's origin: the model runs on virtual time from here"
+)]
+fn clock_origin() -> Instant {
+    Instant::now()
+}
+
+#[cfg(all(loom, test))]
 loom::lazy_static! {
     static ref CLOCK: (Instant, std::sync::atomic::AtomicU64) =
-        (Instant::now(), std::sync::atomic::AtomicU64::new(0));
+        (clock_origin(), std::sync::atomic::AtomicU64::new(0));
 }
 
 #[cfg(all(test, not(loom)))]

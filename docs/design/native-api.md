@@ -110,6 +110,8 @@ statics of `unsafe extern "C" fn` slots.
   out alike make the same handles, and a handle kept from one can name a lent object of the
   other: instance isolation of kept handles is a 64-bit property, and its tests run there only.
 * `RequestGlobalReference` holds an object in a separate table until `ReleaseGlobalReference`.
+  Each request adds a hold and each release drops one, so an object requested twice stays held
+  until it has been released twice.
 * Memory lent to a native call (a `CSTRING` argument, `BufferData`, `MutableBufferData`) stays
   valid until that call completes. A buffer that grows during the call gets new storage, and the
   old stays alive until the call returns.

@@ -2,7 +2,7 @@
 element: "MapCollection"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > MapCollection Class; Builtin Classes > Collection Classes > MapCollection Class > of (Class Method); Builtin Classes > Collection Classes > MapCollection Class > makeArray; Builtin Classes > Collection Classes > MapCollection Class > putAll"
-deviations: [33]
+deviations: [33, 239]
 ---
 
 # MapCollection
@@ -201,16 +201,17 @@ put e2 e1
 
 r[class.mapcollection.of.error]
 Each argument is checked when it is reached, after the pairs before it have been
-stored. The answers to `isA` and to `dimension` are used as logical values, and
-the argument is accepted when both are 1. An argument for which `isA` answers 0,
-`.nil` and a string included, raises `SYNTAX 88.923`, and so does one whose
-`dimension` answers 0; an answer that is neither 0 nor 1 raises `SYNTAX 34.901`,
-which is what a multi-dimensional array answers to `dimension`, and `.nil`
-raises `SYNTAX 97.1`. An argument that is accepted has to answer a number equal
-to 2 at `NUMERIC DIGITS` 9, whatever the caller's setting, to both `items` and
-`last`, or it raises `SYNTAX 88.924`: an array with a hole, such as one with
-items at positions 1 and 3, has two items but its `last` is 3. An argument that
-is omitted and is followed by another raises `SYNTAX 93.903`.
+stored. The answers to `isA` and to `dimension` are read as [truth
+values](r:expr.logical.truth), and the argument is accepted when both are 1. An
+argument for which `isA` answers 0, `.nil` and a string included, raises
+`SYNTAX 88.923`, and so does one whose `dimension` answers 0; an answer that is
+neither 0 nor 1 raises `SYNTAX 34.901`, which is what a multi-dimensional array
+answers to `dimension`, and so does `.nil` ([Deviation
+239](r:class.mapcollection.deviation.239)). An argument that is accepted has to
+answer a number equal to 2 at `NUMERIC DIGITS` 9, whatever the caller's setting,
+to both `items` and `last`, or it raises `SYNTAX 88.924`: an array with a hole,
+such as one with items at positions 1 and 3, has two items but its `last` is 3.
+An argument that is omitted and is followed by another raises `SYNTAX 93.903`.
 
 ```rexx
 sparse = .array~new(3)
@@ -229,7 +230,6 @@ call try ".store~of(grid)"
 call try ".store~of(.pair~new(0, 1))"
 call try ".store~of(.pair~new(1, 0))"
 call try ".store~of(.pair~new(1, 7))"
-call try ".store~of(.pair~new(1, .nil))"
 call try ".store~of(.pair~new(1, 1, 3))"
 call try ".store~of(.pair~new(1, 1, '2.0'))"
 call try ".store~of(.array~of('a', 1), , .array~of('b', 2))"
@@ -291,8 +291,6 @@ bad: say arg(1) '=>' condition('o')~code
 .store~of(.pair~new(1, 0)) => 88.923
   dimension
 .store~of(.pair~new(1, 7)) => 34.901
-  dimension
-.store~of(.pair~new(1, .nil)) => 97.1
   dimension
   items
   last
@@ -629,4 +627,47 @@ say s~allItems~makeString('L', ',')
 3
 c,a,b
 first,second,third
+```
+
+r[class.mapcollection.deviation.239]
+The answers of the `isA` and the `dimension` that `of` sends an argument are
+read as truth values, as [the error rule](r:class.mapcollection.of.error) says,
+so an object that converts to `1` counts as 1 and `.nil` and a plain object
+raise `SYNTAX 34.901`. ooRexx sends each answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+answers = .array~of(.one~new, .nil, .object~new)
+do which over .array~of('isA', 'dimension')
+  line = which
+  do a over answers
+    .local~answer = a
+    .local~which = which
+    line = line try()
+  end
+  say line
+end
+exit
+try: procedure
+  signal on syntax name bad
+  p = .pair~new(2)
+  p[1] = 'k'
+  p[2] = 'v'
+  return .table~of(p)~items
+bad: return condition('o')~code
+::class pair subclass array
+::method isA
+  if .local~which == 'isA' then return .local~answer
+  forward class (super)
+::method dimension
+  if .local~which == 'dimension' then return .local~answer
+  forward class (super)
+::class one
+::method makestring
+  return 1
+```
+
+```output
+isA 1 34.901 34.901
+dimension 1 34.901 34.901
 ```

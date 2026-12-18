@@ -117,7 +117,7 @@ struct Blocks {
     /// **Initialised to `true`**, so an instruction [`Blocks::scan`] does not
     /// reach keeps the answer that refuses the body.
     branchy: Box<[bool]>,
-    /// The extra successor edges, by node, built by [`Blocks::edges`].
+    /// The extra successor edges, by node, built by [`Blocks::scan`].
     extra: Vec<Vec<usize>>,
 }
 

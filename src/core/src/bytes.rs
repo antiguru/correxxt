@@ -1,4 +1,4 @@
-//! A [`Body::Text`]'s bytes, held inline while they are few.
+//! A [`Body::Text`](crate::Body::Text)'s bytes, held inline while they are few.
 
 use std::fmt;
 use std::mem::MaybeUninit;

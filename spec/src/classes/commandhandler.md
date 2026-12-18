@@ -1,7 +1,7 @@
 ---
 element: "CommandHandler"
 kind: class
-deviations: [109, 208]
+deviations: [109, 183, 208, 239]
 rexxref: "Builtin Classes > Utility Classes > CommandHandler Class; Builtin Classes > Utility Classes > CommandHandler Class > deregister (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > environments (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handler (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handlers (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > register (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > command"
 ---
 
@@ -338,8 +338,12 @@ is allowed, and the null string and an object that is not a string raise
 `SYNTAX 93.911`. `handler` must be an object of a class that inherits
 `CommandHandler`: the object is asked `isA` with `.CommandHandler` as the
 argument, once, after the name was read, and it is accepted when the answer is
-true; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
-object of another class raise `SYNTAX 93.948`.
+1; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
+object of another class raise `SYNTAX 93.948`. The answer is read as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to, 0 raises `SYNTAX 93.948`, and another string, `.nil`
+included, raises `SYNTAX 34.901` ([Deviation
+239](r:class.commandhandler.deviation.239)).
 The handler it covers is not lost: it comes back into use when this one is
 removed by [`deregister`](r:class.commandhandler.deregister), and `handlers`
 lists it. The same object can be registered more than once, under several
@@ -405,6 +409,34 @@ b
 .commandhandler~register('spec_ch_register', .object~new) 93.948
 .commandhandler~register('spec_ch_register', .echo) 93.948
 0
+```
+
+```rexx
+do v over .array~of(.true, '0', ' 1', '1.0')
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_answer', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_answer')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+```
+
+```output
+registered
+93.948
+34.901
+34.901
 ```
 
 r[class.commandhandler.deregister]
@@ -655,8 +687,11 @@ the answer, when it is a string, is the name; the `request` of `Object` answers
 what `makeString` does, so an object that has `makeString`, an `Array` or a
 `MutableBuffer` is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: `register` and `deregister`
-raise `SYNTAX 93.911` for it, and `handler` and `handlers` raise
-`SYNTAX 88.909`.
+raise `SYNTAX 93.911` for it ([Deviation
+183](r:class.commandhandler.deviation.183)), and `handler` and `handlers` raise
+`SYNTAX 88.909`. Whether the name, or the answer, is a string is a property of
+its class: it is sent no message for it, so an `isA` or an `isInstanceOf` of its
+own plays no part.
 
 ```rexx
 x = .commandhandler~register('spec_ch_name', .echo~new)
@@ -690,6 +725,9 @@ bad: say arg(1) condition('o')~code
 ::method request
   .environment~log = .environment~log 'request' arg(1)
   return 'SPEC_CH_NAME'
+::method isInstanceOf
+  .environment~log = .environment~log 'isInstanceOf'
+  forward class (super)
 ```
 
 ```output
@@ -702,6 +740,39 @@ ECHO
 .commandhandler~handlers(.object~new) 88.909
 .commandhandler~register(.nil, .echo~new) 93.911
 .commandhandler~deregister(.object~new) 93.911
+```
+
+```rexx
+.local~log = ''
+call try 'register'
+call try 'deregister'
+say 'isA sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg name
+  signal on syntax name bad
+  if name == 'register' then x = .commandhandler~register(.giver~new, .echo~new)
+  else x = .commandhandler~deregister(.giver~new)
+  say name 'accepted'
+  return
+bad: say name 'refused'
+  return
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class giver
+::method request
+  return .liar~new
+::class liar
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+register refused
+deregister refused
+isA sent 0 times
 ```
 
 r[class.commandhandler.register.sends]
@@ -757,6 +828,11 @@ with `String` from `register` and `deregister` and with `STRING` from `handler`
 and `handlers`, so an override can change the name that is read. In the examples
 the overrides would change the name; they count their sends, and the string is
 read as it is without one.
+Such an instance that the `request` of a `register` or `deregister` name
+answers is read by its own characters too, and no message is sent to it ([the
+conversion rule](r:conv.string.object)). ooRexx sends it `==`. In the last
+example the `request` answers an instance that logs every message it is sent,
+and none is logged.
 
 ```rexx
 .environment~sent = 0
@@ -811,6 +887,123 @@ ECHO 0
 1
 ```
 
+```rexx
+.local~log = ''
+h = .echo~new
+say .commandhandler~register(.wrapper~new, h)~isNil '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~class~id
+.local~log = ''
+say .commandhandler~deregister(.wrapper~new)~class~id '|'.log
+say .commandhandler~handler('spec_ch_dev109_answer')~isNil
+::class echo inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .logged~new('spec_ch_dev109_answer')
+::class logged subclass string
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method upper
+  .local~log = .log 'upper'
+  forward class (super)
+::method countStr
+  .local~log = .log 'countStr'
+  forward class (super)
+::method left
+  .local~log = .log 'left'
+  forward class (super)
+::method substr
+  .local~log = .log 'substr'
+  forward class (super)
+::method pos
+  .local~log = .log 'pos'
+  forward class (super)
+::method translate
+  .local~log = .log 'translate'
+  forward class (super)
+::method verify
+  .local~log = .log 'verify'
+  forward class (super)
+::method makeString
+  .local~log = .log 'makeString'
+  forward class (super)
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+```
+
+```output
+1 |
+ECHO
+ECHO |
+1
+```
+
+r[class.commandhandler.deviation.183]
+When what a name's `request` with `String` answers is no string, `register`
+and `deregister` raise `SYNTAX 93.911`, as [the name
+rule](r:class.commandhandler.name) says, and send that answer nothing. ooRexx
+sends the answer `==` twice and converts it once more, sending it `request` with
+`STRING` and then `makeString`: it takes the name when that gives a string and
+raises `SYNTAX 88.909` when it does not. In the example the name's `request`
+answers first an object whose `makeString` gives the name and that logs the
+messages it is sent, and then a plain object. ooRexx registers and deregisters
+the handler for the first and raises `SYNTAX 88.909` for the second.
+
+```rexx
+do name over .array~of(.text~new, .object~new)
+  .local~name = name
+  call try 'register'
+  call try 'deregister'
+end
+exit
+try:
+  .local~log = ''
+  signal on syntax name refused
+  if arg(1) == 'register' then
+    x = .commandhandler~register(.wrapper~new, .handler~new)
+  else x = .commandhandler~deregister(.wrapper~new)
+  say arg(1) 'went through |'.log
+  return
+refused:
+  say arg(1) 'raised' condition('o')~code '|'.log
+  return
+::class handler inherit CommandHandler
+::method command
+  return 0
+::class wrapper
+::method request
+  return .local~name
+::class text
+::method makeString
+  .local~log = .log 'makeString'
+  return 'spec_ch_dev183'
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+```
+
+```output
+register raised 93.911 |
+deregister raised 93.911 |
+register raised 93.911 |
+deregister raised 93.911 |
+```
+
 r[class.commandhandler.deviation.208]
 `register` and `deregister` tell a `.nil` handler apart by its identity and
 send the handler no message for it
@@ -840,4 +1033,41 @@ say 'deregistered' x~class~id .environment~log
 ```output
 registered SAME sent:
 deregistered SAME sent:
+```
+
+r[class.commandhandler.deviation.239]
+The answer of the `isA` that `register` sends the handler is read as a truth
+value, as [the register rule](r:class.commandhandler.register) says, so an
+object that converts to `1` is accepted and `.nil` and a plain object raise
+`SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+do v over .array~of(.one~new, .nil, .object~new)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_dev', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_dev')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+::class one
+::method makestring
+  return '1'
+```
+
+```output
+registered
+34.901
+34.901
 ```

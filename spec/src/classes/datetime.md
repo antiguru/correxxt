@@ -2,7 +2,7 @@
 element: "DateTime"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > DateTime Class; Builtin Classes > Utility Classes > DateTime Class > init; Builtin Classes > Utility Classes > DateTime Class > fromBaseDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromCivilTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromEuropeanDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromLongTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromNormalTime (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrderedDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromOrdinalDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromStandardDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromTicks (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUsaDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromUtcIsoDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > fromWeekNumberDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > maxDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > minDate (Class Method); Builtin Classes > Utility Classes > DateTime Class > today (Class Method); Builtin Classes > Utility Classes > DateTime Class > Arithmetic Methods; Builtin Classes > Utility Classes > DateTime Class > addDays; Builtin Classes > Utility Classes > DateTime Class > addHours; Builtin Classes > Utility Classes > DateTime Class > addMicroseconds; Builtin Classes > Utility Classes > DateTime Class > addMinutes; Builtin Classes > Utility Classes > DateTime Class > addSeconds; Builtin Classes > Utility Classes > DateTime Class > addWeeks; Builtin Classes > Utility Classes > DateTime Class > addYears; Builtin Classes > Utility Classes > DateTime Class > baseDate; Builtin Classes > Utility Classes > DateTime Class > civilTime; Builtin Classes > Utility Classes > DateTime Class > compareTo; Builtin Classes > Utility Classes > DateTime Class > date; Builtin Classes > Utility Classes > DateTime Class > day; Builtin Classes > Utility Classes > DateTime Class > dayMicroseconds; Builtin Classes > Utility Classes > DateTime Class > dayMinutes; Builtin Classes > Utility Classes > DateTime Class > dayName; Builtin Classes > Utility Classes > DateTime Class > daySeconds; Builtin Classes > Utility Classes > DateTime Class > daysInMonth; Builtin Classes > Utility Classes > DateTime Class > daysInYear; Builtin Classes > Utility Classes > DateTime Class > elapsed; Builtin Classes > Utility Classes > DateTime Class > europeanDate; Builtin Classes > Utility Classes > DateTime Class > fullDate; Builtin Classes > Utility Classes > DateTime Class > hashCode; Builtin Classes > Utility Classes > DateTime Class > hours; Builtin Classes > Utility Classes > DateTime Class > isLeapYear; Builtin Classes > Utility Classes > DateTime Class > isoDate; Builtin Classes > Utility Classes > DateTime Class > languageDate; Builtin Classes > Utility Classes > DateTime Class > longTime; Builtin Classes > Utility Classes > DateTime Class > makeString; Builtin Classes > Utility Classes > DateTime Class > microseconds; Builtin Classes > Utility Classes > DateTime Class > minutes; Builtin Classes > Utility Classes > DateTime Class > month; Builtin Classes > Utility Classes > DateTime Class > monthName; Builtin Classes > Utility Classes > DateTime Class > normalDate; Builtin Classes > Utility Classes > DateTime Class > normalTime; Builtin Classes > Utility Classes > DateTime Class > offset; Builtin Classes > Utility Classes > DateTime Class > orderedDate; Builtin Classes > Utility Classes > DateTime Class > ordinalDate; Builtin Classes > Utility Classes > DateTime Class > seconds; Builtin Classes > Utility Classes > DateTime Class > standardDate; Builtin Classes > Utility Classes > DateTime Class > string; Builtin Classes > Utility Classes > DateTime Class > ticks; Builtin Classes > Utility Classes > DateTime Class > timeOfDay; Builtin Classes > Utility Classes > DateTime Class > toLocalTime; Builtin Classes > Utility Classes > DateTime Class > toTimezone; Builtin Classes > Utility Classes > DateTime Class > toUtcTime; Builtin Classes > Utility Classes > DateTime Class > usaDate; Builtin Classes > Utility Classes > DateTime Class > utcDate; Builtin Classes > Utility Classes > DateTime Class > utcIsoDate; Builtin Classes > Utility Classes > DateTime Class > weekDay; Builtin Classes > Utility Classes > DateTime Class > weekNumber; Builtin Classes > Utility Classes > DateTime Class > weekNumberDate; Builtin Classes > Utility Classes > DateTime Class > weekNumberYear; Builtin Classes > Utility Classes > DateTime Class > weeksInYear; Builtin Classes > Utility Classes > DateTime Class > year; Builtin Classes > Utility Classes > DateTime Class > yearDay"
-deviations: [109, 126, 127, 128, 129, 130, 131, 132, 163, 183, 206, 210, 211, 212]
+deviations: [109, 126, 127, 128, 129, 130, 131, 132, 163, 183, 206, 210, 211, 212, 239]
 ---
 
 # DateTime
@@ -2186,6 +2186,9 @@ receiver nothing. The argument of `+` is sent `isA` with `TimeSpan`, and a
 `TimeSpan` then `totalMicroseconds`. The argument of `-` is sent `isA` with
 `TimeSpan` and, when that is false, `isA` with `DateTime`; a `TimeSpan` is then
 sent `totalMicroseconds` and a `DateTime` `utcDate`.
+The answers of these `isA` are read as the value of an IF is ([the truth
+rule](r:expr.logical.truth)): an object that converts to `1` counts as 1, and an
+answer that is then neither 0 nor 1, `.nil` included, raises `SYNTAX 34.1`.
 
 ```rexx
 names = '+ - OFFSET ADDDAYS ADDHOURS ADDMICROSECONDS ADDMINUTES ADDSECONDS',
@@ -2233,6 +2236,39 @@ addWeeks:  ADDWEEKS OFFSET NEW2 INIT2 => SPY
 +:  + OFFSET NEW2 INIT2 => SPY
 prefix +:  + OFFSET NEW2 INIT2 => SPY
 - date:  - UTCDATE => TimeSpan
+```
+
+```rexx
+do v over .array~of(.yes~new, ' 1', .nil)
+  .local~answer = v
+  say try('+') try('-')
+end
+exit
+try: procedure
+  use arg op
+  .local~op = op
+  signal on syntax name bad
+  return .datetime~new~send(op, .span~new)~class~id
+bad: return condition('o')~code
+::class span
+::method isA
+  use arg class
+  if class == .TimeSpan then
+    if .local~op == '-' then return 0
+  return .local~answer
+::method totalMicroseconds
+  return 2
+::method utcDate
+  return 0
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+DateTime TimeSpan
+34.1 34.1
+34.1 34.1
 ```
 
 r[class.datetime.sends.zone]
@@ -2340,6 +2376,9 @@ is sent nothing but `isA` ([Deviation 126](r:class.datetime.deviation.126)). A
 comparison operator sends the messages that [the sends rule of
 `Orderable`](r:class.orderable.compare.sends) states: `compareTo` to the
 receiver with the argument it got, after another operator for some of them.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.datetime.deviation.239)).
 
 ```rexx
 names = 'COMPARETO UTCDATE = == < > <= >= <> >< << >> <<= >>= \= \== \< \>',
@@ -3075,4 +3114,37 @@ refused:
 88.902
 41.1
 88.907
+```
+
+r[class.datetime.deviation.239]
+The answer of the `isA` that `compareTo` sends its argument is read as a truth
+value, as [the sends rule](r:class.datetime.sends.compare) says, so an object
+that converts to `1` makes the argument a `DateTime` and `.nil` and a plain
+object raise `SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it
+raises `SYNTAX 97.1` for each of the three.
+
+```rexx
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try()
+end
+exit
+try: procedure
+  signal on syntax name bad
+  return .datetime~new~compareTo(.moment~new)
+bad: return condition('o')~code
+::class moment
+::method isA
+  return .local~answer
+::method utcDate
+  return 0
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+1
+34.901
+34.901
 ```

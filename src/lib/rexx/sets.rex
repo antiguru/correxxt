@@ -31,18 +31,20 @@ missing:
     return
   end
   n = self~correxxt_ask(answer, 'items')
+  -- r[class.set.operand.list]: an answer that is not a String, .nil among
+  -- them, is not a count
+  if \n~isA:.Object(.String) then raise syntax 93.948 array (1, 'Collection')
   do i = 1 to n
     self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
-   class Collection answers (r:class.set.operand). */
+   class Collection answers, read as the value of an IF is
+   (r:class.set.operand). */
 ::method correxxt_read private
   use arg other
-  kind = other~isA(.collection)
-  if kind == 1 then return self~correxxt_ask(other, 'allItems')
-  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
-  raise syntax 34.1 array (kind)
+  if other~isA(.collection) then return self~correxxt_ask(other, 'allItems')
+  return self~correxxt_ask(other, 'makeArray')
 
 /* r[class.set.putall] */
 ::method putAll
@@ -65,7 +67,8 @@ missing:
 
 ::method correxxt_union private
   use arg member, copy
-  if \copy~hasIndex(member) then copy~put(member)
+  -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+  if \ ('' || copy~hasIndex(member)) then copy~put(member)
 
 /* r[class.set.intersection] */
 ::method intersection
@@ -132,18 +135,20 @@ missing:
     return
   end
   n = self~correxxt_ask(answer, 'items')
+  -- r[class.bag.operand.list]: an answer that is not a String, .nil among
+  -- them, is not a count
+  if \n~isA:.Object(.String) then raise syntax 93.948 array (1, 'Collection')
   do i = 1 to n
     self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
-   class Collection answers (r:class.bag.operand). */
+   class Collection answers, read as the value of an IF is
+   (r:class.bag.operand). */
 ::method correxxt_read private
   use arg other
-  kind = other~isA(.collection)
-  if kind == 1 then return self~correxxt_ask(other, 'allItems')
-  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
-  raise syntax 34.1 array (kind)
+  if other~isA(.collection) then return self~correxxt_ask(other, 'allItems')
+  return self~correxxt_ask(other, 'makeArray')
 
 /* r[class.bag.putall] */
 ::method putAll

@@ -762,6 +762,8 @@ fn real_clock_base_time(interp: &Interp) -> i64 {
 /// activation* is stepping -- cached on that activation, and read fresh
 /// only once [`Activation::clock_stale`] says so. See its own doc for why
 /// the cache lives on the activation rather than on `Interp`.
+///
+/// [`Activation::clock_stale`]: crate::activation::Activation::clock_stale
 fn now_base_time(interp: &mut Interp) -> i64 {
     let activation = interp.activation_mut();
     if !activation.clock_stale {

@@ -5,7 +5,7 @@
 //! ([`rxsock_sys::with_socket`]) and makes its OS calls through `rustix` or
 //! `nix` on the borrow; the options neither names go through [`rxsock_sys`]'s
 //! raw `getsockopt` and `setsockopt`. Most routines set `errno` and `h_errno` in
-//! the caller's variables ([`report`]); the `errno` is also kept on the activity
+//! the caller's variables (`report`); the `errno` is also kept on the activity
 //! for `SockSock_Errno`.
 //!
 //! `SockAccept`, `SockConnect`, `SockRecv`, `SockRecvFrom` and `SockSelect`
@@ -16,10 +16,10 @@
 //! the sockets are ready or the deadline has passed. A halt or the
 //! interpreter's end cancels the registration, so the wait ends at once.
 //! Where the platform has no reactor, a pool thread `poll`s the sockets
-//! together with a cancel descriptor instead ([`wait_off_baton`]); where no
+//! together with a cancel descriptor instead (`wait_off_baton`); where no
 //! thread can be had either (the pool configured inline, or the simulation
 //! mode), the activity parks on a short sleep whose re-test polls the
-//! sockets ([`wait_again`]).
+//! sockets (`wait_again`).
 
 mod hosts;
 
@@ -2136,7 +2136,7 @@ fn finish_recv(
 
 /// The option names and the numbers that identify them here, which are
 /// Linux's; an option passed to the kernel by number takes the host's
-/// ([`raw_option`]).
+/// (`raw_option`).
 const OPTIONS: &[(&str, i32)] = &[
     ("SO_DEBUG", 1),
     ("SO_REUSEADDR", 2),
