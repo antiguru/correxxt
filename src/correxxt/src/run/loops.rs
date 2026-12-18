@@ -3097,13 +3097,7 @@ impl Interp {
         with.first = false;
         // An `available` that answers nothing is no truth value: 91.999, as
         // an IF's (`r[expr.logical.truth]`).
-        let caller = self.caller();
-        let available = pinned!(
-            self,
-            crate::pinning::PinKind::LoopHeader,
-            self.send_message(supplier, b"AVAILABLE", None, &[], caller)
-        )?
-        .ok_or_else(|| Failure::from(Raised::no_result(b"AVAILABLE")))?;
+        let available = self.supplier_answer(supplier, b"AVAILABLE")?;
         self.roots.activity_mut().push_temp(available);
         if !self.truth(available, raised_available_not_logical)? {
             self.roots.activity_mut().pop_frame(pass);
@@ -3111,7 +3105,9 @@ impl Interp {
         }
         for (name, message) in [(with.index, &b"INDEX"[..]), (with.item, &b"ITEM"[..])] {
             if let Some(name) = name {
-                let value = self.supplier_send(supplier, message)?;
+                // An `index` or `item` that answers nothing raises 91.999,
+                // as the same send used as a term would (`r[instr.do.with]`).
+                let value = self.supplier_answer(supplier, message)?;
                 self.roots.activity_mut().push_temp(value);
                 self.bind_control(
                     code,
@@ -3133,15 +3129,25 @@ impl Interp {
         Ok(true)
     }
 
-    /// `message` sent to a `DO WITH`'s supplier, `.nil` for no result.
-    fn supplier_send(&mut self, supplier: ObjRef, message: &[u8]) -> Result<ObjRef, Failure> {
+    /// `message` sent to a `DO WITH`'s supplier, and its answer if it gave one.
+    fn supplier_send(
+        &mut self,
+        supplier: ObjRef,
+        message: &[u8],
+    ) -> Result<Option<ObjRef>, Failure> {
         let caller = self.caller();
-        let answered = pinned!(
+        pinned!(
             self,
             crate::pinning::PinKind::LoopHeader,
             self.send_message(supplier, message, None, &[], caller)
-        )?;
-        Ok(answered.unwrap_or(ObjRef::NIL))
+        )
+    }
+
+    /// `message` sent to a `DO WITH`'s supplier for a value: one that answers
+    /// nothing raises 91.999 naming it.
+    fn supplier_answer(&mut self, supplier: ObjRef, message: &[u8]) -> Result<ObjRef, Failure> {
+        self.supplier_send(supplier, message)?
+            .ok_or_else(|| Failure::from(Raised::no_result(message)))
     }
 
     /// Writes `value` into `control`'s own variable, through whichever of

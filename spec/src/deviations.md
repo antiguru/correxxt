@@ -2211,3 +2211,11 @@ instance is an array, and writes its items; it sends the answer `hasIndex` for
 each position and reads that answer as an IF reads its value
 ([rule](r:class.file.deviation.242)). ooRexx raises `SYNTAX 98.913` for such an
 answer and sends it no `hasIndex`. Ruled by the owner on 2026-12-18 (#1854).
+
+## 243. DO WITH: an index or item that answers nothing
+
+A supplier's `index` or `item` that answers nothing in a DO WITH loop raises
+`SYNTAX 91.999`, as the same message used as a term does, and the variable it
+was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
+nothing: it drops that variable for the pass and goes on with the loop. Ruled
+by the owner on 2026-12-18 (#1863).
