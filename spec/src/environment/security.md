@@ -2359,15 +2359,16 @@ unknown ran NOSUCH
 ## Answers and errors
 
 r[env.security.answer]
-Every checkpoint takes the same answers. The answer is `0` or `1` and nothing
-else: the strings `0` and `1` and the objects `.false` and `.true` are
-accepted, and any other value, such as `2`, `01`, ` 1`, the empty string or an
-object, raises `SYNTAX 34.903`. A method that ends without an answer raises
-`SYNTAX 91.999`, whether it falls off its end or ends with a `return` or an
-`exit` that has no value. The error is raised by the clause that reached the
-checkpoint, in the code that the manager governs, so a handler of that code
-receives it as it does any error of the clause. In the example, one manager
-per checkpoint answers each of five ways, and the table shows what the
+Every checkpoint takes the same answers. The answer is read as [a truth
+value](r:expr.logical.truth), so it is `0` or `1` and nothing else: the strings
+`0` and `1`, the objects `.false` and `.true` and an object that converts to one
+of them are accepted, and any other value, such as `2`, `01`, ` 1`, the empty
+string or a plain object, raises `SYNTAX 34.903`. A method that ends without an
+answer raises `SYNTAX 91.999`, whether it falls off its end or ends with a
+`return` or an `exit` that has no value. The error is raised by the clause that
+reached the checkpoint, in the code that the manager governs, so a handler of
+that code receives it as it does any error of the clause. In the example, one
+manager per checkpoint answers each of five ways, and the table shows what the
 governed code gets. The answers `0` and `1` are shown by the examples of the
 class rules.
 

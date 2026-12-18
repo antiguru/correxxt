@@ -2,7 +2,7 @@
 element: "Collection"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > Collection Class; Builtin Classes > Collection Classes > Collection Class > [] (Abstract Method); Builtin Classes > Collection Classes > Collection Class > []= (Abstract Method); Builtin Classes > Collection Classes > Collection Class > allIndexes (Abstract Method); Builtin Classes > Collection Classes > Collection Class > allItems (Abstract Method); Builtin Classes > Collection Classes > Collection Class > at (Abstract Method); Builtin Classes > Collection Classes > Collection Class > difference; Builtin Classes > Collection Classes > Collection Class > disjoint; Builtin Classes > Collection Classes > Collection Class > equivalent; Builtin Classes > Collection Classes > Collection Class > hasIndex; Builtin Classes > Collection Classes > Collection Class > hasItem; Builtin Classes > Collection Classes > Collection Class > index (Abstract Method); Builtin Classes > Collection Classes > Collection Class > intersection; Builtin Classes > Collection Classes > Collection Class > items; Builtin Classes > Collection Classes > Collection Class > makeArray; Builtin Classes > Collection Classes > Collection Class > put (Abstract Method); Builtin Classes > Collection Classes > Collection Class > subset; Builtin Classes > Collection Classes > Collection Class > supplier; Builtin Classes > Collection Classes > Collection Class > union; Builtin Classes > Collection Classes > Collection Class > xor"
-deviations: [109, 118]
+deviations: [109, 118, 239]
 ---
 
 # Collection
@@ -274,8 +274,10 @@ collections and of `Array`, `List`, `Queue` and `CircularQueue`; a Relation's
 `uniqueIndexes` for an index object stored in more than one entry; and the check
 of a Set's or Bag's `put` and `[]=` that the index equals the item, when both are
 the same object. An object is found at its own entry whatever its `==` answers.
-A bare Stem or VariableReference that would receive the comparison matches
-only itself. Other comparisons use `==` as the page of the class says.
+Where `==` is sent, its answer is read as [a truth value](r:expr.logical.truth),
+and one that is neither `0` nor `1` raises `SYNTAX 34.901`. A bare Stem or
+VariableReference that would receive the comparison matches only itself. Other
+comparisons use `==` as the page of the class says.
 
 ```rexx
 x = .liar~new
@@ -645,14 +647,15 @@ r[class.collection.operand.isa]
 Each of the seven operations asks the argument what it is by sending
 [`isA`](r:class.object.isa) with the class `OrderedCollection` and, when the
 answer is not 1, `isA` with the class `MapCollection`. An answer of 1 to the
-first question ends the questions. The answers are used as logical values, so
-what an object answers to `isA` is what decides, not the classes it inherits:
-an object that inherits no mixin and answers 1 is read as an ordered argument,
-and an instance of a class that inherits `OrderedCollection` and answers 0 to
-both is read as a plain one. An answer that is neither 0 nor 1 raises
-`SYNTAX 34.1`, and so does `.nil`. `equivalent` asks after its two `items`
-messages, as part of the `subset` it sends, and `subset` asks once more, with
-the class `Set`, as [its rule](r:class.collection.subset) says.
+first question ends the questions. The answers are read as [truth
+values](r:expr.logical.truth), so what an object answers to `isA` is what
+decides, not the classes it inherits: an object that inherits no mixin and
+answers 1 is read as an ordered argument, and an instance of a class that
+inherits `OrderedCollection` and answers 0 to both is read as a plain one. An
+answer that is neither 0 nor 1 raises `SYNTAX 34.1`, and so does `.nil`.
+`equivalent` asks after its two `items` messages, as part of the `subset` it
+sends, and `subset` asks once more, with the class `Set`, as [its
+rule](r:class.collection.subset) says.
 
 ```rexx
 a = .box~new('a')
@@ -1030,18 +1033,19 @@ difference items 3 -> BOX
 ```
 
 r[class.collection.operand.logical]
-`union`, `intersection` and `xor` use what `hasIndex` answers as a logical
-value. `union` refuses an answer that is not a string, `.nil` included, with
-`SYNTAX 93.948` whatever its string value, and a string that is neither 0 nor 1
-with `SYNTAX 34.901`. `intersection` and `xor` read an answer that is not a
-string by its string value, and an answer whose value is neither 0 nor 1, `.nil`
-included, raises `SYNTAX 34.1` there, and so from `disjoint`, which reads its
-argument through `intersection`. The answer of `isA` is used in the same way, as
+`union`, `intersection` and `xor` read what `hasIndex` answers as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to. An answer that is then neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.901` from `union` ([Deviation
+239](r:class.collection.deviation.239)) and `SYNTAX 34.1` from `intersection`
+and `xor`, and so from `disjoint`, which reads its argument through
+`intersection`. The answer of `isA` is used in the same way, as
 [the isA rule](r:class.collection.operand.isa) says.
 
 ```rexx
+call try 'union', 'maybe'
 do v over .array~of('maybe', .nil, .yes~new)
-  do op over 'union intersection xor disjoint'~makearray(' ')
+  do op over 'intersection xor disjoint'~makearray(' ')
     call try op, v
   end
 end
@@ -1078,11 +1082,9 @@ union maybe => 34.901
 intersection maybe => 34.1
 xor maybe => 34.1
 disjoint maybe => 34.1
-union The NIL object => 93.948
 intersection The NIL object => 34.1
 xor The NIL object => 34.1
 disjoint The NIL object => 34.1
-union a YES => 93.948
 intersection a YES => ok
 xor a YES => ok
 disjoint a YES => ok
@@ -1780,10 +1782,11 @@ answer of 1 makes the result 0, so a receiver whose entries do not override `\=`
 compares them as `=` does, where `1` and `1.0` are equal and `a` and `A` are
 not. When `isA` says that the argument is a `Set`, its entries are not compared,
 because an index and its item are the same there. The answer of that `isA` is
-used as a logical value: a string that is neither 0 nor 1 raises
-`SYNTAX 34.901`, and an answer that is not a string, `.nil` included, raises
-`SYNTAX 93.948` whatever its string value. The answer of `\=` is used as a
-logical value: what is neither 0 nor 1 raises `SYNTAX 34.6`.
+read as [a truth value](r:expr.logical.truth): an answer that is not a string
+counts as the string it converts to, and one that is then neither 0 nor 1,
+`.nil` included, raises `SYNTAX 34.901` ([Deviation
+239](r:class.collection.deviation.239)). The answer of `\=` is read as a truth
+value too: what is neither 0 nor 1 raises `SYNTAX 34.6`.
 
 ```rexx
 a = .box~new('a b')
@@ -1802,16 +1805,7 @@ say x~subset(t)
 signal on syntax name bad
 say x~subset(.setliar~new(2))
 bad: say condition('o')~code
-signal on syntax name bad2
-say x~subset(.setliar~new(.nil))
-bad2: say condition('o')~code
-signal on syntax name bad3
-say x~subset(.setliar~new(.yes~new))
-bad3: say condition('o')~code
 exit
-::class yes
-::method makestring
-  return 1
 ::class setliar inherit mapcollection
 ::method init
   expose answer
@@ -1884,8 +1878,6 @@ exit
 1
 0
 34.901
-93.948
-93.948
 ```
 
 r[class.collection.subset.sends]
@@ -2224,12 +2216,12 @@ say a~equivalent(.box~new('a b')) a~equivalent(.array~of('a', 'b', 'c'))
 r[class.collection.equivalent.sends]
 `equivalent` sends `items` to the receiver and then `items` to the argument,
 each with no argument. It then sends `=` to the answer of the receiver's
-`items`, with the answer of the argument's as the argument, and uses what that
-answers as a logical value. When it is 0 `equivalent` answers 0 and sends
-nothing more. Otherwise it sends `subset` to the receiver with the argument,
-which sends what [its rule](r:class.collection.subset.sends) says, and answers
-what that answers, which is a logical value as well. An answer of `=` or of
-`subset` that is neither 0 nor 1 raises `SYNTAX 34.6`.
+`items`, with the answer of the argument's as the argument, and reads what that
+answers as [a truth value](r:expr.logical.truth). When it is 0 `equivalent`
+answers 0 and sends nothing more. Otherwise it sends `subset` to the receiver
+with the argument, which sends what [its rule](r:class.collection.subset.sends)
+says, and answers what that answers, which is a logical value as well. An answer
+of `=` or of `subset` that is neither 0 nor 1 raises `SYNTAX 34.6`.
 
 ```rexx
 a = .lbox2~new('a b')
@@ -2433,4 +2425,51 @@ makearray sent
 makearray sent
 hasIndex answered
 put answered answered
+```
+
+r[class.collection.deviation.239]
+The answer of the `hasIndex` that `union` sends its copy of the receiver, and
+of the `isA` with the class `Set` that `subset` sends its argument, is read as
+a truth value, as [the logical rule](r:class.collection.operand.logical) and
+[the subset rule](r:class.collection.subset) say, so an object that converts to
+`1` counts as 1 and `.nil` raises `SYNTAX 34.901`, whether the argument of
+`union` is read as a map or as a list. ooRexx raises `SYNTAX 93.948` for both
+answers in both methods.
+
+```rexx
+do v over .array~of(.yes~new, .nil)
+  .local~answer = v
+  say 'union' try('union') 'union-map' try('map') 'subset' try('subset')
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  t = .tt~new
+  t['a'] = 1
+  if op == 'union' then return t~union(.array~of(7, 8))~items
+  if op == 'map' then return t~union(.table~new~~put(7, 'b'))~items
+  t = .table~new
+  t['a'] = 1
+  return t~subset(.ss~new)
+bad: return condition('o')~code
+::class tt subclass table
+::method hasIndex
+  return .local~answer
+::class ss subclass table
+::method init
+  self~init:super
+  self['a'] = 2
+::method isA
+  use arg class
+  if class == .Set then return .local~answer
+  forward class (super)
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+union 1 union-map 1 subset 1
+union 34.901 union-map 34.901 subset 34.901
 ```

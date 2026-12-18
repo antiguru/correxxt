@@ -58,10 +58,8 @@
     do while supplier~available
       checked = require(supplier, 'INDEX', checked)
       index = supplier~index
-      has = copy~hasIndex(index)
-      -- a logical value: a non-string is refused, and a string that is not 0 or 1 by `\`
-      kind = has~class
-      if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+      -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+      has = '' || copy~hasIndex(index)
       if \ has then do
         checked = require(supplier, 'ITEM', checked)
         item = supplier~item
@@ -82,9 +80,7 @@
   do i = 1 to items~size
     item = items~at(i)
     index = indexes~at(i)
-    has = copy~hasIndex(index)
-    kind = has~class
-    if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+    has = '' || copy~hasIndex(index)
     if \ has then copy~put(item, index)
   end
   return copy
@@ -269,9 +265,8 @@ asarray: procedure
   else if other~isA(.MapCollection) then do
     map = 1
     answer = other~allIndexes
-    isSet = other~isA(.Set)
-    kind = isSet~class
-    if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+    -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+    isSet = '' || other~isA(.Set)
     if \ \ isSet then setlike = 1
   end
   else do
@@ -338,8 +333,10 @@ require: procedure
   do i = 1 to last
     if \ arg(i, 'E') then raise syntax 93.903 array(i)
     pair = arg(i)
-    if \ pair~isA(.Array) then raise syntax 88.923 array(i)
-    if \ pair~dimension then raise syntax 88.923 array(i)
+    -- each answer is read as the value of an IF (r[expr.logical.truth]), with
+    -- `\`'s 34.901
+    if \ ('' || pair~isA(.Array)) then raise syntax 88.923 array(i)
+    if \ ('' || pair~dimension) then raise syntax 88.923 array(i)
     count = pair~items
     top = pair~last
     if count = 2 & top = 2 then nop

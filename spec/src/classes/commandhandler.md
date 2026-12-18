@@ -1,7 +1,7 @@
 ---
 element: "CommandHandler"
 kind: class
-deviations: [109, 208]
+deviations: [109, 208, 239]
 rexxref: "Builtin Classes > Utility Classes > CommandHandler Class; Builtin Classes > Utility Classes > CommandHandler Class > deregister (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > environments (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handler (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handlers (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > register (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > command"
 ---
 
@@ -339,11 +339,11 @@ is allowed, and the null string and an object that is not a string raise
 `CommandHandler`: the object is asked `isA` with `.CommandHandler` as the
 argument, once, after the name was read, and it is accepted when the answer is
 1; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
-object of another class raise `SYNTAX 93.948`. The answer is read as the
-operand of a prefix `\` is ([the value rule](r:expr.logical.value), [the object
-rule](r:expr.logical.object)): 0 raises `SYNTAX 93.948`, another string
-raises `SYNTAX 34.901`, and an answer that is not a string is sent `\`, so
-one that does not define it, `.nil` among them, raises `SYNTAX 97.1`.
+object of another class raise `SYNTAX 93.948`. The answer is read as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to, 0 raises `SYNTAX 93.948`, and another string, `.nil`
+included, raises `SYNTAX 34.901` ([Deviation
+239](r:class.commandhandler.deviation.239)).
 The handler it covers is not lost: it comes back into use when this one is
 removed by [`deregister`](r:class.commandhandler.deregister), and `handlers`
 lists it. The same object can be registered more than once, under several
@@ -412,7 +412,7 @@ b
 ```
 
 ```rexx
-do v over .array~of(.true, '0', ' 1', '1.0', .nil, .one~new)
+do v over .array~of(.true, '0', ' 1', '1.0')
   .local~answer = v
   call try
 end
@@ -430,9 +430,6 @@ bad: say condition('o')~code
   return .local~answer
 ::method command
   return 0
-::class one
-::method makestring
-  return '1'
 ```
 
 ```output
@@ -440,8 +437,6 @@ registered
 93.948
 34.901
 34.901
-97.1
-97.1
 ```
 
 r[class.commandhandler.deregister]
@@ -877,4 +872,41 @@ say 'deregistered' x~class~id .environment~log
 ```output
 registered SAME sent:
 deregistered SAME sent:
+```
+
+r[class.commandhandler.deviation.239]
+The answer of the `isA` that `register` sends the handler is read as a truth
+value, as [the register rule](r:class.commandhandler.register) says, so an
+object that converts to `1` is accepted and `.nil` and a plain object raise
+`SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+do v over .array~of(.one~new, .nil, .object~new)
+  .local~answer = v
+  call try
+end
+exit
+try:
+  signal on syntax name bad
+  x = .commandhandler~register('spec_ch_isa_dev', .asker~new)
+  x = .commandhandler~deregister('spec_ch_isa_dev')
+  say 'registered'
+  return
+bad: say condition('o')~code
+  return
+::class asker inherit CommandHandler
+::method isa
+  return .local~answer
+::method command
+  return 0
+::class one
+::method makestring
+  return '1'
+```
+
+```output
+registered
+34.901
+34.901
 ```

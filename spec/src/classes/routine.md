@@ -914,8 +914,9 @@ directory. The interpreter sends the manager the message of the checkpoint's
 name with one argument, a `Directory` that holds the entries; the manager
 answers `1` to say it handled the action, and the entries that the checkpoint
 reads from the directory are used, or `0` to let the action go on as it would.
-An answer that is neither `0` nor `1` raises `SYNTAX 34.903`, and an answer of
-no value raises `SYNTAX 91.999`. A manager that has no method of the
+The answer is read as [a truth value](r:expr.logical.truth): one that is neither
+`0` nor `1` raises `SYNTAX 34.903`, and an answer of no value raises
+`SYNTAX 91.999`. A manager that has no method of the
 checkpoint's name is sent `UNKNOWN` as any object is, with the name and an
 array that holds the directory; when it has none either, the message raises
 `SYNTAX 97.1` at the clause that caused the action. A manager may raise a

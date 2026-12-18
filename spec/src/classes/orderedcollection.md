@@ -2,7 +2,7 @@
 element: "OrderedCollection"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > OrderedCollection Class; Builtin Classes > Collection Classes > OrderedCollection Class > append (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > appendAll; Builtin Classes > Collection Classes > OrderedCollection Class > delete (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > difference; Builtin Classes > Collection Classes > OrderedCollection Class > first (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > firstItem (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > insert (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > intersection; Builtin Classes > Collection Classes > OrderedCollection Class > last (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > lastItem (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > next (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > previous (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > section (Abstract Method); Builtin Classes > Collection Classes > OrderedCollection Class > sort; Builtin Classes > Collection Classes > OrderedCollection Class > sortWith; Builtin Classes > Collection Classes > OrderedCollection Class > stableSort; Builtin Classes > Collection Classes > OrderedCollection Class > stableSortWith; Builtin Classes > Collection Classes > OrderedCollection Class > subset; Builtin Classes > Collection Classes > OrderedCollection Class > union; Builtin Classes > Collection Classes > OrderedCollection Class > xor"
-deviations: [109, 118]
+deviations: [109, 118, 239]
 ---
 
 # OrderedCollection
@@ -488,10 +488,11 @@ answer of 1 makes the argument a list that is sent `allItems`, and an answer of
 0 makes it an object that is sent `makeArray`. The answer decides, not the
 classes the object inherits: an object that inherits no mixin and answers 1 is
 read through `allItems`, and an instance of a class that inherits `Collection`
-and answers 0 is read through `makeArray`. The answer is used as a logical
-value: a string that is neither 0 nor 1 raises `SYNTAX 34.901`, and an answer
-that is not a string, `.nil` included, raises `SYNTAX 93.948` whatever its
-string value. `appendAll` does not send `isA`.
+and answers 0 is read through `makeArray`. The answer is read as [a truth
+value](r:expr.logical.truth): an answer that is not a string counts as the
+string it converts to, and one that is neither 0 nor 1, `.nil` included, raises
+`SYNTAX 34.901` ([Deviation 239](r:class.orderedcollection.deviation.239)).
+`appendAll` does not send `isA`.
 
 ```rexx
 a = .seq~new('a')
@@ -500,9 +501,6 @@ say a~union(.shy~new)
 signal on syntax name bad
 say a~union(.odd~new)
 bad: say condition('o')~code
-signal on syntax name bad2
-say a~union(.vague~new)
-bad2: say condition('o')~code
 ::class liar
 ::method isa
   say '  isA' arg(1)~id
@@ -526,12 +524,6 @@ bad2: say condition('o')~code
 ::class odd
 ::method isa
   return 2
-::class vague
-::method isa
-  return .yes~new
-::class yes
-::method makestring
-  return 1
 ::class seq inherit orderedcollection
 ::method init
   expose a
@@ -568,7 +560,6 @@ a from allItems
   allItems
 a from allItems
 34.901
-93.948
 ```
 
 r[class.orderedcollection.operand.answer]
@@ -649,10 +640,10 @@ argument gives them. An item that the receiver already has is appended again,
 so the result has as many copies of an item as the receiver and the argument
 have together. The receiver is not changed. After the items have been
 appended, at once when the argument has none, the copy is sent
-`isA` with the class `Array`; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, `.nil` included, raises
-`SYNTAX 34.1`. On 1 the answer is what the copy answers to `makeArray`, sent
-with no argument, and on 0 it is the copy.
+`isA` with the class `Array`; its answer is read as [a truth
+value](r:expr.logical.truth), and one that is neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.1`. On 1 the answer is what the copy answers to `makeArray`,
+sent with no argument, and on 0 it is the copy.
 
 ```rexx
 a = .seq~new('a b b')
@@ -846,10 +837,10 @@ argument that the copy no longer has removes nothing. The receiver is not
 changed. `removeItem` is not declared by the mixin: a receiver without it
 raises `SYNTAX 93.948` at the first removal. After the items have been
 removed, at once when the argument has none, the copy is sent
-`isA` with the class `Array`; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, `.nil` included, raises
-`SYNTAX 34.1`. On 1 the answer is what the copy answers to `makeArray`, sent
-with no argument, and on 0 it is the copy.
+`isA` with the class `Array`; its answer is read as [a truth
+value](r:expr.logical.truth), and one that is neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.1`. On 1 the answer is what the copy answers to `makeArray`,
+sent with no argument, and on 0 it is the copy.
 
 ```rexx
 a = .seq~new('a b b c')
@@ -1185,10 +1176,10 @@ otherwise. Occurrences therefore cancel one against one: an item that the
 argument has more often than the receiver has it is appended once for each
 occurrence left over. The receiver is not changed. After the items have been
 appended or removed, at once when the argument has none, the result is sent
-`isA` with the class `Array`; its answer is read by its string value as a
-logical value, and one that is neither 0 nor 1, `.nil` included, raises
-`SYNTAX 34.1`. On 1 the answer is what the result answers to `makeArray`, sent
-with no argument, and on 0 it is the result.
+`isA` with the class `Array`; its answer is read as [a truth
+value](r:expr.logical.truth), and one that is neither 0 nor 1, `.nil` included,
+raises `SYNTAX 34.1`. On 1 the answer is what the result answers to `makeArray`,
+sent with no argument, and on 0 it is the result.
 
 ```rexx
 a = .seq~new('a b b c')
@@ -1618,4 +1609,46 @@ makearray sent
 1 answered
 makearray sent
 1
+```
+
+r[class.orderedcollection.deviation.239]
+The answer of the `isA` that the five operations send their argument is read as
+a truth value, as [the isA rule](r:class.orderedcollection.operand.isa) says, so
+an object that converts to `1` makes the argument a list and `.nil` and a plain
+object raise `SYNTAX 34.901`. ooRexx raises `SYNTAX 93.948` for each of the
+three, as for an argument that does not understand a message it is sent.
+
+```rexx
+do op over 'union difference intersection xor subset'~makeArray(' ')
+  line = op
+  do v over .array~of(.yes~new, .nil, .object~new)
+    .local~answer = v
+    line = line try(op)
+  end
+  say line
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .array~of('a')~send(op, .vague~new)
+  if r~isA(.Array) then return '['r~makeString('L', '+')']'
+  return r
+bad: return condition('o')~code
+::class vague
+::method isa
+  return .local~answer
+::method allitems
+  return .array~of('x')
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+union [a+x] 34.901 34.901
+difference [a] 34.901 34.901
+intersection [] 34.901 34.901
+xor [a+x] 34.901 34.901
+subset 0 34.901 34.901
 ```

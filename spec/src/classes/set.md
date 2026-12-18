@@ -806,19 +806,19 @@ s~putAll(.nil) => 93.948
 
 r[class.set.operand]
 `putAll`, `union`, `intersection` and `xor` read their argument by sending it
-`isA` with the class `Collection`, whose answer is read as [the value of an
-IF](r:instr.if.value) is: 1 means the argument is sent `allItems`, 0 means it
-is sent `makeArray`, an answer that is not a string counts as the string it
-converts to, and any other value, `.nil` among them, raises `SYNTAX 34.1`. An
-argument that does not understand
+`isA` with the class `Collection`, whose answer is read as [a truth
+value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): 1
+means the argument is sent `allItems`, 0 means it is sent `makeArray`, an answer
+that is not a string counts as the string it converts to, and any other value,
+`.nil` among them, raises `SYNTAX 34.1`. An argument that does not understand
 the message it is sent, `.nil` among them, raises `SYNTAX 93.948`. `subset`
-sends no `isA`: it sends `allItems` to its argument whatever it is.
-`difference` is not declared by `Set`; [the operand rule of
+sends no `isA`: it sends `allItems` to its argument whatever it is. `difference`
+is not declared by `Set`; [the operand rule of
 `Collection`](r:class.collection.operand) reads its argument. The operations
 check the number of arguments first: none raises `SYNTAX 93.901` and a second
 raises `SYNTAX 93.902`. What the argument answers is read as [the list
-rule](r:class.set.operand.list) says. The example records the messages that
-each kind of argument is sent.
+rule](r:class.set.operand.list) says. The example records the messages that each
+kind of argument is sent.
 
 ```rexx
 .local~log = .array~new

@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [196, 197]
+deviations: [196, 197, 239]
 ---
 
 # CATCH
@@ -200,20 +200,24 @@ from a command handler or a `RAISE`, and a code variable can hold one. An
 instance of a subclass of `String` is not a string here. A code and a return
 code of which one is a string and the other is not do not match, and no method
 of either runs. Where neither is a string, the message `==` is sent to the
-code with the return code as its argument, and the clause matches when the
-answer is `.true`. Any other answer, or none, is no match and raises nothing;
-whether a string `1` that is not `.true` itself matches is unspecified. The
-clauses are tried as [the order rule](r:instr.catch.order) says and the search
-stops at the first that matches, so `==` is not sent to a code after it; how
-many times it is sent to one code while one condition is raised is
-unspecified. `==` runs with no caller. A condition that leaves it, a SYNTAX
-error or a condition `THROW` throws, is raised in place of the condition the
-clause was matching, where that one was raised, and the CATCH clauses that
-could take that one are offered it. A condition that a `RAISE` in it raises in
-its caller is raised nowhere, and `==` answers the value of the `RAISE`'s
-`RETURN` or `EXIT`, if any. A condition raised in `==` and taken there leaves
-the condition being matched as it was: the clause that takes that one sees its
-own `RC`, `ADDITIONAL` and traceback.
+code with the return code as its argument, and its answer is read as [a truth
+value](r:expr.logical.truth), with the code of [an IF](r:instr.if.value): the
+clause matches when the answer is `1`, `.true` or an object that converts to
+`1`, does not match when it is `0`, and any other answer raises
+`SYNTAX 34.1`, as a condition that leaves `==` does
+([Deviation 239](r:instr.catch.deviation.239)). An `==` that answers nothing is
+no match and raises nothing, where an IF raises `SYNTAX 91.999`, as [the truth
+rule](r:expr.logical.truth) says. The clauses are tried as [the order
+rule](r:instr.catch.order) says and the search stops at the first that matches,
+so `==` is not sent to a code after it; how many times it is sent to one code
+while one condition is raised is unspecified. `==` runs with no caller. A
+condition that leaves it, a SYNTAX error or a condition `THROW` throws, is
+raised in place of the condition the clause was matching, where that one was
+raised, and the CATCH clauses that could take that one are offered it. A
+condition that a `RAISE` in it raises in its caller is raised nowhere, and `==`
+answers the value of the `RAISE`'s `RETURN` or `EXIT`, if any. A condition
+raised in `==` and taken there leaves the condition being matched as it was: the
+clause that takes that one sees its own `RC`, `ADDITIONAL` and traceback.
 
 ```rexx
 obj = .object~new
@@ -1707,4 +1711,46 @@ Q
        >>>       "h"
 h
     13 *-*     return
+```
+
+r[instr.catch.deviation.239]
+The answer of the `==` that a CATCH code that is not a string is sent is read
+as a truth value ([Deviation 239](../deviations.md)): `1`, `.true` and an
+object that converts to `1` match, `0` does not, and any other answer raises
+`SYNTAX 34.1`, which the clauses of the block are offered. ooRexx matches only
+when the answer is the `.true` object itself, and takes every other answer, the
+string `1` and an object that converts to `1` included, as no match without an
+error, so it prints `not matched` five times.
+
+```rexx
+m = .liar~new
+do v over .array~of('1', '0', ' 1', .one~new, .nil)
+  .local~answer = v
+  do
+    call fail .array~of(1)
+  catch error m
+    say 'matched'
+  catch error
+    say 'not matched'
+  catch syntax
+    say 'syntax' condition('o')~code
+  end
+end
+::routine fail
+  use arg rc
+  raise error (rc)
+::class liar
+::method '=='
+  return .local~answer
+::class one
+::method makestring
+  return 1
+```
+
+```output
+matched
+not matched
+syntax 34.1
+matched
+syntax 34.1
 ```
