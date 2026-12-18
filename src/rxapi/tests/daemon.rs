@@ -408,6 +408,46 @@ fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
     }
 }
 
+/// Whoever signals a daemon may remove its directory at once, as a cleanup that stops a daemon
+/// and then deletes the directory does. The signal still stops it, without the directory or its
+/// socket, and the directory stays gone. The daemon starts with the signal blocked, so that one
+/// arriving between the socket's bind and the daemon taking the signal over waits for it instead
+/// of ending the process outright.
+#[cfg(target_os = "linux")]
+#[test]
+fn sigterm_stops_a_daemon_whose_directory_is_gone() {
+    let service = ServiceDir::new();
+    let child = Command::new("env")
+        .args(["--block-signal=TERM", DAEMON])
+        .env("REXX_API_DIR", &service.dir)
+        .env("REXX_API_IDLE_MS", "600000")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the daemon starts");
+    let pid = child.id();
+    let mut daemon = OwnDaemon(child);
+    let socket = socket_path(&service.dir, PROTOCOL_VERSION);
+    eventually("the daemon listens", || socket.exists());
+    std::fs::remove_dir_all(&service.dir).expect("the directory is removed");
+
+    let status = Command::new("kill")
+        .arg("-TERM")
+        .arg(pid.to_string())
+        .status()
+        .expect("kill runs");
+    assert!(status.success());
+
+    let mut ended = None;
+    eventually("the daemon stops", || {
+        ended = daemon.0.try_wait().expect("the daemon can be waited for");
+        ended.is_some()
+    });
+    assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
+    assert!(!service.dir.exists(), "the directory is made again");
+}
+
 /// Review Focus 4.
 #[test]
 fn a_stale_socket_does_not_block_the_next_start() {
