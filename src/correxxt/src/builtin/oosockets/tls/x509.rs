@@ -393,18 +393,15 @@ fn string_value(value: Tlv<'_>) -> Option<Vec<u8>> {
         }
         tag::BMP_STRING => {
             let mut text = Vec::with_capacity(content.len());
-            for pair in content.chunks_exact(2) {
-                push_code_point(&mut text, u32::from(u16::from_be_bytes([pair[0], pair[1]])));
+            for pair in content.as_chunks::<2>().0 {
+                push_code_point(&mut text, u32::from(u16::from_be_bytes(*pair)));
             }
             text
         }
         tag::UNIVERSAL_STRING => {
             let mut text = Vec::with_capacity(content.len());
-            for quad in content.chunks_exact(4) {
-                push_code_point(
-                    &mut text,
-                    u32::from_be_bytes([quad[0], quad[1], quad[2], quad[3]]),
-                );
+            for quad in content.as_chunks::<4>().0 {
+                push_code_point(&mut text, u32::from_be_bytes(*quad));
             }
             text
         }

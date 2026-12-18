@@ -3,7 +3,10 @@
 # spec: oosockets.tlsoptions.certificate.sni oosockets.tlsoptions.certificate.client
 # spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
 # spec: oosockets.tlsoptions.protocols oosockets.tlsoptions.pin
-# spec: oosockets.tlsoptions.server oosockets.index.trust oosockets.index.trust.exact
+# spec: oosockets.tlsoptions.server oosockets.tlsoptions.client
+# spec: oosockets.tlsoptions.clientcertificate.issuers oosockets.index.trust
+# spec: oosockets.index.trust.exact oosockets.index.trust.explicit
+# spec: oosockets.index.trust.system oosockets.index.trust.words
 # The files of tests/oosockets_tls/ as TLSOptions~certificate and ~trust read
 # them, and handshakes in memory between ends with settings.
 #

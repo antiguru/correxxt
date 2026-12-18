@@ -8,11 +8,12 @@ kind: chapter
 The package `oosockets.cls` gives a program sockets as objects: TCP and UDP
 sockets, servers, and the names, addresses and interfaces of the machine. This
 page holds what all its classes share: how the package is made available, how
-hosts and addresses are written and shown, how a failure is raised, and how a
-wait for the network is limited and interrupted. [The Network page](network.md)
-holds the class that looks up names and lists the interfaces, and [the DNS
-page](dns.md) its method that asks the name servers for records. Every example
-on these pages works on the machine itself, without a network.
+hosts and addresses are written and shown, how a failure is raised, how
+certificates are verified, and how a wait for the network is limited and
+interrupted. [The Network page](network.md) holds the class that looks up
+names and lists the interfaces, and [the DNS page](dns.md) its method that asks
+the name servers for records. Every example on these pages works on the
+machine itself, without a network.
 
 ## Availability
 
@@ -209,6 +210,47 @@ end
 []
 [SOCKET]
 ```
+
+## Certificates and trust
+
+r[oosockets.index.trust]
+A TLS or DTLS client always verifies its server's certificate, and no setting
+turns that off. The certificate must be valid at the time of the handshake,
+for the host name or the address the client was given, as its subject's
+[alternative names](r:oosockets.certificate.names) say (its common name is not
+looked at), for a TLS server where its extended key usage names purposes, and
+trusted: issued, through the certificates the server sent with it, by a
+certificate trusted. A server that asks its clients for a certificate verifies
+a client's in the same way, without a host name, for a TLS client, and with
+[the certificates trusted explicitly](r:oosockets.tlsoptions.trust) only.
+
+r[oosockets.index.trust.system]
+Where the client's [`TLSOptions`](tlsoptions.md) trusts no certificate
+explicitly, the system decides whether its server's certificate is trusted,
+with the certificates it trusts and by its own rules: on Windows and macOS,
+the system's own verification; elsewhere, the certificates of the system's
+store. The package itself checks no revocation.
+
+r[oosockets.index.trust.explicit]
+Where certificates are trusted explicitly
+([`TLSOptions~trust`](r:oosockets.tlsoptions.trust)), only those count, on
+every system: the system's trusted certificates do not.
+
+r[oosockets.index.trust.exact]
+A certificate trusted explicitly is also taken as the other end's certificate
+itself, even where it could not be verified as issued by one trusted, such as
+a certificate that signs itself or that of an authority: it must then be valid
+at the time of the handshake, for the host name and for the purpose, as a
+verified one must be.
+
+r[oosockets.index.trust.words]
+A certificate that does not verify fails the handshake, and what failed is one
+of these words, the same on every system: `certificate has expired`,
+`certificate is not valid yet`, `certificate does not match the host name`,
+`certificate is not trusted`, `certificate is not for a TLS server`,
+`certificate is not for a TLS client`, `certificate is revoked`, `certificate
+is not one of those pinned`, and, for a server that requires a client's
+certificate, `the client sent no certificate`.
 
 ## Lookups
 

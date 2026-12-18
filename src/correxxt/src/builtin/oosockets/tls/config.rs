@@ -224,7 +224,7 @@ fn for_host(names: &[AltName], host: &ServerName<'_>) -> bool {
         }),
         ServerName::IpAddress(address) => {
             let address = std::net::IpAddr::from(*address);
-            names.iter().any(|name| *name == AltName::Ip(address))
+            names.contains(&AltName::Ip(address))
         }
         _ => false,
     }
@@ -500,7 +500,7 @@ pub(crate) fn check_identity(
 
 /// The authorities a server named to this client, each a `Name`'s DER,
 /// as its certificate request had them; empty until a server asks
-/// (`r[oosockets.tcpsocket.acceptedissuers]`).
+/// (`r[oosockets.tlsoptions.clientcertificate.issuers]`).
 pub(crate) type NamedIssuers = Arc<Mutex<Vec<Vec<u8>>>>;
 
 /// A client's own certificates, presented to a server that asks.

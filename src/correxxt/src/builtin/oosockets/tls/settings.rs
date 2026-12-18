@@ -1,5 +1,5 @@
 //! The settings of a TLS or DTLS connection, as a `TLSOptions` object holds
-//! them (`r[oosockets.tlsoptions]`): what is trusted, this end's own
+//! them (`spec/src/oosockets/tlsoptions.md`): what is trusted, this end's own
 //! certificates, whether a server asks its clients for one, the pins, the
 //! application protocols and the oldest version taken.
 //!
@@ -149,10 +149,7 @@ impl Settings {
     pub(crate) fn server_own(&self, host: Option<&[u8]>) -> Option<usize> {
         if let Some(host) = host {
             let host = normal_name(host);
-            let exact = self
-                .own
-                .iter()
-                .position(|own| own.names.iter().any(|name| *name == host));
+            let exact = self.own.iter().position(|own| own.names.contains(&host));
             let wildcard = || {
                 self.own.iter().position(|own| {
                     own.names

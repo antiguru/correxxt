@@ -236,6 +236,8 @@
   - [UDPSocket](oosockets/udpsocket.md)
   - [MulticastSocket](oosockets/multicastsocket.md)
   - [Datagram](oosockets/datagram.md)
+  - [TLSOptions](oosockets/tlsoptions.md)
+  - [Certificate](oosockets/certificate.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)

@@ -5,7 +5,7 @@
 # spec: oosockets.tlsoptions.files.errors oosockets.tlsoptions.copy
 # spec: oosockets.tlsoptions.opensslversion oosockets.certificate.new
 # spec: oosockets.certificate.fields oosockets.certificate.fingerprintof
-# spec: oosockets.certificate.string
+# spec: oosockets.certificate.string oosockets.certificate.fingerprint
 # TLSOptions and Certificate as a program sees them, with the files of
 # tests/oosockets_tls/ (made by its make.sh).
 

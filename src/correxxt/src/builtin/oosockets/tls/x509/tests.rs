@@ -31,7 +31,7 @@ fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
 }
 
 fn unhex(text: &str) -> Vec<u8> {
-    assert!(text.len() % 2 == 0, "odd hexadecimal {text:?}");
+    assert!(text.len().is_multiple_of(2), "odd hexadecimal {text:?}");
     (0..text.len())
         .step_by(2)
         .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
