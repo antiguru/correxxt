@@ -324,8 +324,10 @@ address; this machine (`127.0.0.1`) where it has none. Its `timeout:` option
 says the seconds, from 1 to 30, and its `attempts:` option the rounds, from 1 to
 5; without them, 5 seconds and 2 rounds. On Windows, they are the name
 servers of the network interfaces that are up, interface by interface in the
-order the system lists them, as the book's description of `lookup` has it;
-this machine (`127.0.0.1`) where none of them has any; and 5 seconds and 2
+order the system lists them, as the book's description of `lookup` has it,
+but for the site-local addresses (`fec0::/10`), which a system lists in the
+place of servers an interface does not have, and with a link-local address
+(`fe80::/10`) reached through the interface that lists it; this machine (`127.0.0.1`) where none of them has any; and 5 seconds and 2
 rounds. They are read anew for each lookup begun and each reading of the
 attributes.
 

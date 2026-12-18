@@ -1,4 +1,6 @@
-use super::{Settings, resolv_conf, server_item, server_text, test_value};
+use std::net::{IpAddr, SocketAddr};
+
+use super::{Settings, adapter_servers, resolv_conf, server_item, server_text, test_value};
 
 /// The cases [`settings_as_written`] reads.
 const SERVER_CASES: &str = "tests/oosockets_dns_cases/servers";
@@ -59,4 +61,42 @@ fn settings_as_written() {
         });
     });
     assert!(cases > 0, "{SERVER_CASES} ran no case");
+}
+
+/// **An adapter's name servers are its listed addresses at port 53, but for
+/// the site-local placeholders left out and the link-local ones that are
+/// reached through the adapter's interface**
+/// (`r[oosockets.dns.servers.system]`).
+#[test]
+fn an_adapters_servers_skip_site_local_and_scope_link_local() {
+    let listed: Vec<IpAddr> = [
+        "192.0.2.1",
+        "fec0:0:0:ffff::1",
+        "fec0:0:0:ffff::2",
+        "feff::1",
+        "fe7f::1",
+        "fe80::1",
+        "febf::2",
+        "2001:db8::1",
+    ]
+    .iter()
+    .map(|text| text.parse().expect("an address"))
+    .collect();
+    let kept: Vec<String> = adapter_servers(&listed, 7)
+        .iter()
+        .map(|server| match server {
+            SocketAddr::V4(v4) => v4.to_string(),
+            SocketAddr::V6(v6) => format!("{v6} scope {}", v6.scope_id()),
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            "192.0.2.1:53",
+            "[fe7f::1]:53 scope 0",
+            "[fe80::1%7]:53 scope 7",
+            "[febf::2%7]:53 scope 7",
+            "[2001:db8::1]:53 scope 0",
+        ]
+    );
 }
