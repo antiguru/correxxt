@@ -490,8 +490,10 @@ jobs:
       - name: include/ declares the names of the pinned headers, and no others
         # Every header of both trees, as C++ and as C: macros with their expansion from the
         # preprocessor, declarations from clang's syntax tree; the exceptions are listed in the
-        # script with their reasons.
-        run: python3 scripts/names-diff.py third_party/ooRexx/api include
+        # test with their reasons.
+        env:
+          REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
+        run: cargo nextest run --locked -p correxxt-api --test names_diff --profile ci
 
   # The tests the `standalone` profile holds out: they run the built ooRexx or read the
   # submodule. `not default()` is the complement of that profile's `default-filter`, so the
