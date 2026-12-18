@@ -90,9 +90,13 @@ say SockClose(999) errno SockClose(-1) errno SockClose(1000000) errno
 r[rxsock.sockets.address]
 An address is given as a stem, named as a string that ends with a point: its field
 `family` is `AF_INET` or its number `2`, its field `port` the port number, and its
-field `addr` an Internet address in dotted form, where `0.0.0.0` and an `addr` that
-is not set are the address of every interface of the host, and `127.0.0.1` is the
-loopback interface. A `port` of `0` asks the system for a free port when the
+field `addr` an Internet address in dotted form, where `0.0.0.0` is the address of
+every interface of the host and `127.0.0.1` the loopback interface. A stem where
+any of the three fields is not set is read as the address whose fields are all
+zero, its family `0` included, whatever the fields that are set hold: it is not
+the address `0.0.0.0` of the family `AF_INET`, and [the unset address
+rule](r:rxsock.sockets.unset) says what a call does with it. A `port` of `0`
+asks the system for a free port when the
 socket is bound. A function that answers an address sets the three fields of the
 stem it is given: `family` is the number `2`, `port` the port number and `addr`
 the address in dotted form. `SockGetSockName(socket, address)` answers the address of the socket
@@ -312,6 +316,81 @@ say SockClose(u1) SockClose(u2)
 1 x 5 again
 9 5 trunc
 0 0
+```
+
+## An address with a field unset
+
+r[rxsock.sockets.unset]
+An address that [is read as all zeros](r:rxsock.sockets.address), because a
+field of its stem is not set, has the family `0`, which is `AF_UNSPEC`. On
+Linux, `SockConnect` then connects nothing: it answers `0` and dissolves any
+association the socket has with a peer, so that a stream socket that was
+connected loses its connection, and `SockGetPeerName` answers `-1` with the
+error `ENOTCONN` afterwards. A stream socket that was not connected stays
+unconnected and can still connect. A listening socket at the port that the stem
+names, if it names one, receives no connection. `SockBind` binds the socket to
+every interface and a free port, whatever port the stem names, and `SockSendTo`
+on a datagram socket answers `-1` with the error `22` and sends nothing, whether
+or not the socket is connected. A connection to the address `0.0.0.0` of the
+family `AF_INET`, unlike one to the address read as all zeros, reaches this host
+at `127.0.0.1`. On other systems, what the three calls do with an address read as
+all zeros, and where a connection to `0.0.0.0` goes, are unspecified.
+
+```rexx
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '0.0.0.0'
+say SockBind(srv, 'a.') SockListen(srv, 5) SockGetSockName(srv, 'n.')
+b.family = 'AF_INET'; b.port = n.port
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno
+b.addr = '0.0.0.0'
+d = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(d, 'b.') SockGetPeerName(d, 'p.') p.addr (p.port = n.port)
+say SockClose(c) SockClose(d) SockClose(srv)
+::requires 'rxsock' library
+```
+
+```output
+0 0 0
+0 -1 ENOTCONN
+0 0 127.0.0.1 1
+0 0 0
+```
+
+```rexx
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind srv, 'a.'
+call SockListen srv, 5
+call SockGetSockName srv, 'n.'
+call SockIoctl srv, 'FIONBIO', 1
+b.family = 'AF_INET'; b.addr = '127.0.0.1'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno SockAccept(srv) errno
+say SockConnect(c, 'n.') SockGetPeerName(c, 'p.') (p.port = n.port)
+conn = SockAccept(srv)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno
+b.port = n.port; drop b.addr
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockBind(s, 'b.') SockGetSockName(s, 'm.') m.addr (m.port > 0) (m.port = n.port)
+u = SockSocket('AF_INET', 'SOCK_DGRAM', 0)
+call SockBind u, 'a.'
+call SockGetSockName u, 'un.'
+call SockIoctl u, 'FIONBIO', 1
+v = SockSocket('AF_INET', 'SOCK_DGRAM', 0)
+drop un.port
+say SockSendTo(v, 'x', 'un.') errno SockRecv(u, 'got', 10) errno
+say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClose(srv)
+::requires 'rxsock' library
+```
+
+```output
+0 -1 ENOTCONN -1 EWOULDBLOCK
+0 0 1
+0 -1 ENOTCONN
+0 0 0.0.0.0 1 0
+-1 22 -1 EWOULDBLOCK
+0 0 0 0 0 0
 ```
 
 ## Options and modes
