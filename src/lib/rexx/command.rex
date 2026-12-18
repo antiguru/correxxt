@@ -24,15 +24,15 @@
 -- r[class.commandhandler.register], r[class.commandhandler.name],
 -- r[class.commandhandler.register.sends]: the name is read first, then the
 -- handler is asked isA, once; `.nil` is told apart without a send to it.
--- A name that `request` answers is read by its own characters
+-- A name that `request` answers is read by its own characters, so it is the
+-- argument of the comparison, not its receiver
 -- (r[class.commandhandler.deviation.109]).
 ::method register class
   use strict arg name, handler
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
   if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
-  name = name~makeString:.string
-  if name == '' then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == handler then raise syntax 93.903 array(2)
   -- the answer is read as the value of an IF (r[expr.logical.truth]), with
   -- `\`'s 34.901 (r[class.commandhandler.register])
@@ -47,8 +47,7 @@
   if name~isInstanceOf:.Object(.string) then name = name~makeString:.string
   else name = name~request('String')
   if \name~isInstanceOf:.Object(.string) then raise syntax 93.911 array(1)
-  name = name~makeString:.string
-  if name == '' then raise syntax 93.911 array(1)
+  if '' == name then raise syntax 93.911 array(1)
   if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
 

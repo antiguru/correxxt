@@ -848,6 +848,7 @@ ECHO 0
 h = .echo~new
 say .commandhandler~register(.wrapper~new, h)~isNil '|'.log
 say .commandhandler~handler('spec_ch_dev109_answer')~class~id
+.local~log = ''
 say .commandhandler~deregister(.wrapper~new)~class~id '|'.log
 say .commandhandler~handler('spec_ch_dev109_answer')~isNil
 ::class echo inherit CommandHandler
