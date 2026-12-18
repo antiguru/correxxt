@@ -126,11 +126,15 @@ pub(crate) fn trusted(
     path: &Path,
     password: &[u8],
 ) -> Result<Vec<CertificateDer<'static>>, FileError> {
-    let data = contents(path)?;
-    let certificates = match form(&data)? {
+    trusted_of(&contents(path)?, password)
+}
+
+/// [`trusted`] of a file's bytes, `data`.
+fn trusted_of(data: &[u8], password: &[u8]) -> Result<Vec<CertificateDer<'static>>, FileError> {
+    let certificates = match form(data)? {
         Form::Pem(blocks) => pem_certificates(&blocks),
-        Form::Der => vec![CertificateDer::from(data)],
-        Form::Keystore => pkcs12::read(&data, password)
+        Form::Der => vec![CertificateDer::from(data.to_vec())],
+        Form::Keystore => pkcs12::read(data, password)
             .map_err(keystore_error)?
             .certificates
             .into_iter()
@@ -148,8 +152,12 @@ pub(crate) fn trusted(
 /// Of a keystore, its first key with the certificate that has the key's
 /// identifier, else the first.
 pub(crate) fn identity(path: &Path, password: &[u8]) -> Result<Identity, FileError> {
-    let data = contents(path)?;
-    match form(&data)? {
+    identity_of(&contents(path)?, password)
+}
+
+/// [`identity`] of a file's bytes, `data`.
+fn identity_of(data: &[u8], password: &[u8]) -> Result<Identity, FileError> {
+    match form(data)? {
         Form::Pem(blocks) => {
             let chain = pem_certificates(&blocks);
             if chain.is_empty() {
@@ -160,7 +168,7 @@ pub(crate) fn identity(path: &Path, password: &[u8]) -> Result<Identity, FileErr
         }
         Form::Der => Err(FileError::NoKey),
         Form::Keystore => {
-            let contents = pkcs12::read(&data, password).map_err(keystore_error)?;
+            let contents = pkcs12::read(data, password).map_err(keystore_error)?;
             keystore_identity(contents)
         }
     }
@@ -234,3 +242,6 @@ fn keystore_identity(contents: pkcs12::Contents) -> Result<Identity, FileError> 
         key: PrivatePkcs8KeyDer::from(key).into(),
     })
 }
+
+#[cfg(test)]
+mod tests;
