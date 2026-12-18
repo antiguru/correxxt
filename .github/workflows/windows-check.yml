@@ -347,3 +347,4 @@ jobs:
             }
             & ../../ci/windows-oodialog/smoke.ps1
           } finally { Pop-Location }
+# scratch a (concurrency check for #1869; will be closed)
