@@ -11,10 +11,10 @@
 <a href=#11 id=11 data-nosnippet>11</a>
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use super</span>::{Cleared, NativeStarted};
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::error::Raised;
-<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::scheduler::ParkReason;
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use crate</span>::{Failure, Interp};
-<a href=#16 id=16 data-nosnippet>16</a>
-<a href=#17 id=17 data-nosnippet>17</a><span class="doccomment">/// How often a waiting `lineIn` looks for its line.
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use crate</span>::{Failure, Interp};
+<a href=#15 id=15 data-nosnippet>15</a>
+<a href=#16 id=16 data-nosnippet>16</a><span class="doccomment">/// How often a waiting `lineIn` of a queue in the service, made with no connection to the
+<a href=#17 id=17 data-nosnippet>17</a>/// service, looks for one.
 <a href=#18 id=18 data-nosnippet>18</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>WAIT_POLL: Duration = Duration::from_millis(<span class="number">5</span>);
 <a href=#19 id=19 data-nosnippet>19</a>
 <a href=#20 id=20 data-nosnippet>20</a><span class="doccomment">/// `RXAPI_MEMFAIL`.
@@ -255,43 +255,44 @@
 <a href=#255 id=255 data-nosnippet>255</a>
 <a href=#256 id=256 data-nosnippet>256</a><span class="doccomment">/// `rexx_linein_queue()`: the head line, waiting for one, or `.nil` on any failure. The wait
 <a href=#257 id=257 data-nosnippet>257</a>/// gives up the guard lock, and a halt ends it. A wait on the in-process session queue that no
-<a href=#258 id=258 data-nosnippet>258</a>/// other activity can satisfy is refused, where blocking would never end (Deviation 20).
-<a href=#259 id=259 data-nosnippet>259</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>linein(
-<a href=#260 id=260 data-nosnippet>260</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#261 id=261 data-nosnippet>261</a>    _cleared: Cleared,
-<a href=#262 id=262 data-nosnippet>262</a>    receiver: ObjRef,
-<a href=#263 id=263 data-nosnippet>263</a>    scope: ObjRef,
-<a href=#264 id=264 data-nosnippet>264</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#265 id=265 data-nosnippet>265</a>) -&gt; <span class="prelude-ty">Result</span>&lt;NativeStarted, Failure&gt; {
-<a href=#266 id=266 data-nosnippet>266</a>    <span class="kw">let </span>name = queue_name(interp, receiver, scope)<span class="question-mark">?</span>;
-<a href=#267 id=267 data-nosnippet>267</a>    <span class="kw">match </span>interp.queue_pull(<span class="kw-2">&amp;</span>name) {
-<a href=#268 id=268 data-nosnippet>268</a>        <span class="prelude-val">Ok</span>(line) =&gt; <span class="kw">return </span>ran(interp.text(<span class="kw-2">&amp;</span>line)),
-<a href=#269 id=269 data-nosnippet>269</a>        <span class="prelude-val">Err</span>(QUEUE_EMPTY) =&gt; {}
-<a href=#270 id=270 data-nosnippet>270</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="kw">return </span>ran(ObjRef::NIL),
-<a href=#271 id=271 data-nosnippet>271</a>    }
-<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(key) = interp.activity.scoped_guard.take() {
-<a href=#273 id=273 data-nosnippet>273</a>        interp.release_guard(key);
-<a href=#274 id=274 data-nosnippet>274</a>    }
-<a href=#275 id=275 data-nosnippet>275</a>    interp.begin_queue_wait(name);
-<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">if </span>interp.queue_wait_is_unending() {
-<a href=#277 id=277 data-nosnippet>277</a>        interp.end_queue_wait(<span class="bool-val">true</span>);
-<a href=#278 id=278 data-nosnippet>278</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Loud::unsatisfiable_wait().into());
-<a href=#279 id=279 data-nosnippet>279</a>    }
-<a href=#280 id=280 data-nosnippet>280</a>    <span class="kw">let </span>deadline = interp.now() + WAIT_POLL;
-<a href=#281 id=281 data-nosnippet>281</a>    interp.park_native(ParkReason::Sleep { deadline }, linein_woken, receiver)
-<a href=#282 id=282 data-nosnippet>282</a>}
-<a href=#283 id=283 data-nosnippet>283</a>
-<a href=#284 id=284 data-nosnippet>284</a><span class="doccomment">/// A waiting `lineIn`'s answer once its activity wakes with its line, or from a halt.
-<a href=#285 id=285 data-nosnippet>285</a></span><span class="kw">fn </span>linein_woken(interp: <span class="kw-2">&amp;mut </span>Interp, _receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#286 id=286 data-nosnippet>286</a>    interp.activity.asleep = <span class="prelude-val">None</span>;
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="kw">let </span>halted = std::mem::take(<span class="kw-2">&amp;mut </span>interp.activity.woken_by_halt);
-<a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">if </span>!halted &amp;&amp; interp.queue_wait_is_unending() {
-<a href=#289 id=289 data-nosnippet>289</a>        interp.end_queue_wait(<span class="bool-val">true</span>);
-<a href=#290 id=290 data-nosnippet>290</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Loud::unsatisfiable_wait().into());
-<a href=#291 id=291 data-nosnippet>291</a>    }
-<a href=#292 id=292 data-nosnippet>292</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">match </span>interp.end_queue_wait(halted) {
-<a href=#293 id=293 data-nosnippet>293</a>        <span class="prelude-val">Some</span>(line) =&gt; interp.text(<span class="kw-2">&amp;</span>line),
-<a href=#294 id=294 data-nosnippet>294</a>        <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
-<a href=#295 id=295 data-nosnippet>295</a>    }))
-<a href=#296 id=296 data-nosnippet>296</a>}
+<a href=#258 id=258 data-nosnippet>258</a>/// other activity can satisfy is refused, where blocking would never end (Deviation 20), and so
+<a href=#259 id=259 data-nosnippet>259</a>/// is a pinned one that only an activity suspended beneath it could satisfy (Deviation 14).
+<a href=#260 id=260 data-nosnippet>260</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>linein(
+<a href=#261 id=261 data-nosnippet>261</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#262 id=262 data-nosnippet>262</a>    _cleared: Cleared,
+<a href=#263 id=263 data-nosnippet>263</a>    receiver: ObjRef,
+<a href=#264 id=264 data-nosnippet>264</a>    scope: ObjRef,
+<a href=#265 id=265 data-nosnippet>265</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#266 id=266 data-nosnippet>266</a>) -&gt; <span class="prelude-ty">Result</span>&lt;NativeStarted, Failure&gt; {
+<a href=#267 id=267 data-nosnippet>267</a>    <span class="kw">let </span>name = queue_name(interp, receiver, scope)<span class="question-mark">?</span>;
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="kw">match </span>interp.queue_pull(<span class="kw-2">&amp;</span>name) {
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="prelude-val">Ok</span>(line) =&gt; <span class="kw">return </span>ran(interp.text(<span class="kw-2">&amp;</span>line)),
+<a href=#270 id=270 data-nosnippet>270</a>        <span class="prelude-val">Err</span>(QUEUE_EMPTY) =&gt; {}
+<a href=#271 id=271 data-nosnippet>271</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="kw">return </span>ran(ObjRef::NIL),
+<a href=#272 id=272 data-nosnippet>272</a>    }
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(key) = interp.activity.scoped_guard.take() {
+<a href=#274 id=274 data-nosnippet>274</a>        interp.release_guard(key);
+<a href=#275 id=275 data-nosnippet>275</a>    }
+<a href=#276 id=276 data-nosnippet>276</a>    interp.begin_queue_wait(name);
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">if </span>interp.queue_wait_is_unending() {
+<a href=#278 id=278 data-nosnippet>278</a>        interp.end_queue_wait(<span class="bool-val">true</span>);
+<a href=#279 id=279 data-nosnippet>279</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Loud::unsatisfiable_wait().into());
+<a href=#280 id=280 data-nosnippet>280</a>    }
+<a href=#281 id=281 data-nosnippet>281</a>    <span class="kw">let </span>reason = interp.queue_wait_reason();
+<a href=#282 id=282 data-nosnippet>282</a>    interp.park_native(reason, linein_woken, receiver)
+<a href=#283 id=283 data-nosnippet>283</a>}
+<a href=#284 id=284 data-nosnippet>284</a>
+<a href=#285 id=285 data-nosnippet>285</a><span class="doccomment">/// A waiting `lineIn`'s answer once its activity wakes with its line, or from a halt.
+<a href=#286 id=286 data-nosnippet>286</a></span><span class="kw">fn </span>linein_woken(interp: <span class="kw-2">&amp;mut </span>Interp, _receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#287 id=287 data-nosnippet>287</a>    interp.activity.asleep = <span class="prelude-val">None</span>;
+<a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">let </span>halted = std::mem::take(<span class="kw-2">&amp;mut </span>interp.activity.woken_by_halt);
+<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">if </span>!halted &amp;&amp; interp.queue_wait_is_unending() {
+<a href=#290 id=290 data-nosnippet>290</a>        interp.end_queue_wait(<span class="bool-val">true</span>);
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Loud::unsatisfiable_wait().into());
+<a href=#292 id=292 data-nosnippet>292</a>    }
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(<span class="kw">match </span>interp.end_queue_wait(halted) {
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="prelude-val">Some</span>(line) =&gt; interp.text(<span class="kw-2">&amp;</span>line),
+<a href=#295 id=295 data-nosnippet>295</a>        <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
+<a href=#296 id=296 data-nosnippet>296</a>    }))
+<a href=#297 id=297 data-nosnippet>297</a>}
 </code></pre></div></section></main></body></html>

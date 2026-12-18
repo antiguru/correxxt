@@ -1532,175 +1532,176 @@
 <a href=#1532 id=1532 data-nosnippet>1532</a>                Posted::Recall(<span class="kw">_</span>) =&gt; <span class="string">"a recall of the baton"</span>,
 <a href=#1533 id=1533 data-nosnippet>1533</a>                Posted::Output { .. } | Posted::Captured { .. } =&gt; <span class="string">"a command's output"</span>,
 <a href=#1534 id=1534 data-nosnippet>1534</a>                Posted::Unblocked { .. } =&gt; <span class="string">"a command's end"</span>,
-<a href=#1535 id=1535 data-nosnippet>1535</a>                <span class="attr">#[cfg(any(unix, windows))]
-<a href=#1536 id=1536 data-nosnippet>1536</a>                </span>Posted::SocketWaited { .. } =&gt; <span class="string">"a socket wait's end"</span>,
-<a href=#1537 id=1537 data-nosnippet>1537</a>                Posted::Input(<span class="kw">_</span>) =&gt; <span class="string">"a standard input chunk"</span>,
-<a href=#1538 id=1538 data-nosnippet>1538</a>                Posted::Panicked(<span class="kw">_</span>) =&gt; <span class="string">"a pool thread's panic"</span>,
-<a href=#1539 id=1539 data-nosnippet>1539</a>                Posted::Returned { .. } =&gt; <span class="string">"a native call's return off the baton"</span>,
-<a href=#1540 id=1540 data-nosnippet>1540</a>            };
-<a href=#1541 id=1541 data-nosnippet>1541</a>            sim.breach.get_or_insert(what);
-<a href=#1542 id=1542 data-nosnippet>1542</a>        }
-<a href=#1543 id=1543 data-nosnippet>1543</a>    }
-<a href=#1544 id=1544 data-nosnippet>1544</a>
-<a href=#1545 id=1545 data-nosnippet>1545</a>    <span class="doccomment">/// The starting state of an activity's `RANDOM` generator in the
-<a href=#1546 id=1546 data-nosnippet>1546</a>    /// simulation mode.
-<a href=#1547 id=1547 data-nosnippet>1547</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_random_seed(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#1548 id=1548 data-nosnippet>1548</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref_mut()<span class="question-mark">?</span>;
-<a href=#1549 id=1549 data-nosnippet>1549</a>        <span class="prelude-val">Some</span>(sim.streams.random.next_u64())
-<a href=#1550 id=1550 data-nosnippet>1550</a>    }
-<a href=#1551 id=1551 data-nosnippet>1551</a>
-<a href=#1552 id=1552 data-nosnippet>1552</a>    <span class="doccomment">/// The `REXX_SWITCH_MODE` a child process gets in the simulation mode,
-<a href=#1553 id=1553 data-nosnippet>1553</a>    /// its seed drawn from the children stream.
-<a href=#1554 id=1554 data-nosnippet>1554</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>child_switch_mode(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
-<a href=#1555 id=1555 data-nosnippet>1555</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref_mut()<span class="question-mark">?</span>;
-<a href=#1556 id=1556 data-nosnippet>1556</a>        <span class="kw">let </span>seed = sim.streams.children.next_u64();
-<a href=#1557 id=1557 data-nosnippet>1557</a>        <span class="prelude-val">Some</span>(sim.config.child(seed).to_string())
-<a href=#1558 id=1558 data-nosnippet>1558</a>    }
-<a href=#1559 id=1559 data-nosnippet>1559</a>
-<a href=#1560 id=1560 data-nosnippet>1560</a>    <span class="doccomment">/// How long a command's wait on the baton may take, in the simulation
-<a href=#1561 id=1561 data-nosnippet>1561</a>    /// mode.
-<a href=#1562 id=1562 data-nosnippet>1562</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_block_bound(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Duration&gt; {
-<a href=#1563 id=1563 data-nosnippet>1563</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref()<span class="question-mark">?</span>;
-<a href=#1564 id=1564 data-nosnippet>1564</a>        <span class="prelude-val">Some</span>(Duration::from_secs_f64(sim.config.knobs.block))
-<a href=#1565 id=1565 data-nosnippet>1565</a>    }
-<a href=#1566 id=1566 data-nosnippet>1566</a>
-<a href=#1567 id=1567 data-nosnippet>1567</a>    <span class="doccomment">/// The report a run in the simulation mode ends with.
-<a href=#1568 id=1568 data-nosnippet>1568</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_report(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;SimReport&gt; {
-<a href=#1569 id=1569 data-nosnippet>1569</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref()<span class="question-mark">?</span>;
-<a href=#1570 id=1570 data-nosnippet>1570</a>        <span class="prelude-val">Some</span>(SimReport {
-<a href=#1571 id=1571 data-nosnippet>1571</a>            seed: sim.config.seed,
-<a href=#1572 id=1572 data-nosnippet>1572</a>            policy: sim.config.policy,
-<a href=#1573 id=1573 data-nosnippet>1573</a>            steps: <span class="self">self</span>.switch_clauses(),
-<a href=#1574 id=1574 data-nosnippet>1574</a>            contended: sim.schedule.contended,
-<a href=#1575 id=1575 data-nosnippet>1575</a>            switches: <span class="self">self</span>.activities.switches(),
-<a href=#1576 id=1576 data-nosnippet>1576</a>            trace_hash: <span class="prelude-val">Some</span>(sim.trace.hash),
-<a href=#1577 id=1577 data-nosnippet>1577</a>            hash_seed: sim.config.knobs.hash,
-<a href=#1578 id=1578 data-nosnippet>1578</a>        })
-<a href=#1579 id=1579 data-nosnippet>1579</a>    }
-<a href=#1580 id=1580 data-nosnippet>1580</a>
-<a href=#1581 id=1581 data-nosnippet>1581</a>    <span class="doccomment">/// The refusals a run in the simulation mode ends with: the one a
-<a href=#1582 id=1582 data-nosnippet>1582</a>    /// boundary has not raised yet, a replay's decisions left, and a trace
-<a href=#1583 id=1583 data-nosnippet>1583</a>    /// file not written. The decision trace goes to `trace=`'s file: its
-<a href=#1584 id=1584 data-nosnippet>1584</a>    /// header, `CONFIG hash=H`, then one decision a line.
-<a href=#1585 id=1585 data-nosnippet>1585</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_finish(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; Vec&lt;Loud&gt; {
-<a href=#1586 id=1586 data-nosnippet>1586</a>        <span class="kw">let </span><span class="kw-2">mut </span>refused = Vec::new();
-<a href=#1587 id=1587 data-nosnippet>1587</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref_mut() <span class="kw">else </span>{
-<a href=#1588 id=1588 data-nosnippet>1588</a>            <span class="kw">return </span>refused;
-<a href=#1589 id=1589 data-nosnippet>1589</a>        };
-<a href=#1590 id=1590 data-nosnippet>1590</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(replaying) = <span class="kw-2">&amp;mut </span>sim.replaying {
-<a href=#1591 id=1591 data-nosnippet>1591</a>            replaying.finish();
-<a href=#1592 id=1592 data-nosnippet>1592</a>        }
-<a href=#1593 id=1593 data-nosnippet>1593</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="self">self</span>.sim_breached() {
-<a href=#1594 id=1594 data-nosnippet>1594</a>            refused.push(<span class="kw-2">*</span>loud);
-<a href=#1595 id=1595 data-nosnippet>1595</a>        }
-<a href=#1596 id=1596 data-nosnippet>1596</a>        refused.extend(<span class="self">self</span>.sim_replay_refusal());
-<a href=#1597 id=1597 data-nosnippet>1597</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref() <span class="kw">else </span>{
-<a href=#1598 id=1598 data-nosnippet>1598</a>            <span class="kw">return </span>refused;
-<a href=#1599 id=1599 data-nosnippet>1599</a>        };
-<a href=#1600 id=1600 data-nosnippet>1600</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(path), <span class="prelude-val">Some</span>(kept)) = (<span class="kw-2">&amp;</span>sim.config.trace, <span class="kw-2">&amp;</span>sim.trace.kept) <span class="kw">else </span>{
-<a href=#1601 id=1601 data-nosnippet>1601</a>            <span class="kw">return </span>refused;
-<a href=#1602 id=1602 data-nosnippet>1602</a>        };
-<a href=#1603 id=1603 data-nosnippet>1603</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="macro">format!</span>(<span class="string">"{} hash={:016x}\n"</span>, sim.config.header(), sim.trace.hash);
-<a href=#1604 id=1604 data-nosnippet>1604</a>        <span class="kw">for </span>decision <span class="kw">in </span>kept {
-<a href=#1605 id=1605 data-nosnippet>1605</a>            text.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{decision}\n"</span>));
-<a href=#1606 id=1606 data-nosnippet>1606</a>        }
-<a href=#1607 id=1607 data-nosnippet>1607</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = std::fs::write(path, text) {
-<a href=#1608 id=1608 data-nosnippet>1608</a>            refused.push(Loud::sim_trace_unwritten(path, <span class="kw-2">&amp;</span>error));
-<a href=#1609 id=1609 data-nosnippet>1609</a>        }
-<a href=#1610 id=1610 data-nosnippet>1610</a>        refused
-<a href=#1611 id=1611 data-nosnippet>1611</a>    }
-<a href=#1612 id=1612 data-nosnippet>1612</a>
-<a href=#1613 id=1613 data-nosnippet>1613</a>    <span class="doccomment">/// Checks the scheduler's invariants at a switch; the first broken one is
-<a href=#1614 id=1614 data-nosnippet>1614</a>    /// refused at the next boundary, and ends the program's wait for its
-<a href=#1615 id=1615 data-nosnippet>1615</a>    /// activities. No switch after it is checked.
-<a href=#1616 id=1616 data-nosnippet>1616</a>    </span><span class="attr">#[cold]
-<a href=#1617 id=1617 data-nosnippet>1617</a>    #[inline(never)]
-<a href=#1618 id=1618 data-nosnippet>1618</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_check_switch(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#1619 id=1619 data-nosnippet>1619</a>        <span class="kw">if </span><span class="self">self</span>.sim.as_deref().is_some_and(|sim| sim.invariant_broken) {
-<a href=#1620 id=1620 data-nosnippet>1620</a>            <span class="kw">return</span>;
-<a href=#1621 id=1621 data-nosnippet>1621</a>        }
-<a href=#1622 id=1622 data-nosnippet>1622</a>        <span class="attr">#[cfg(test)]
-<a href=#1623 id=1623 data-nosnippet>1623</a>        </span><span class="self">self</span>.sim_corrupt();
-<a href=#1624 id=1624 data-nosnippet>1624</a>        <span class="kw">let </span>checked = <span class="self">self</span>.check_invariants();
-<a href=#1625 id=1625 data-nosnippet>1625</a>        <span class="attr">#[cfg(test)]
-<a href=#1626 id=1626 data-nosnippet>1626</a>        </span><span class="self">self</span>.sim_uncorrupt();
-<a href=#1627 id=1627 data-nosnippet>1627</a>        <span class="kw">let </span><span class="prelude-val">Err</span>(loud) = checked <span class="kw">else </span>{
-<a href=#1628 id=1628 data-nosnippet>1628</a>            <span class="kw">return</span>;
-<a href=#1629 id=1629 data-nosnippet>1629</a>        };
-<a href=#1630 id=1630 data-nosnippet>1630</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref_mut() {
-<a href=#1631 id=1631 data-nosnippet>1631</a>            sim.stuck = <span class="bool-val">true</span>;
-<a href=#1632 id=1632 data-nosnippet>1632</a>            sim.invariant_broken = <span class="bool-val">true</span>;
-<a href=#1633 id=1633 data-nosnippet>1633</a>            sim.inconsistent = <span class="prelude-val">Some</span>(loud);
-<a href=#1634 id=1634 data-nosnippet>1634</a>        }
-<a href=#1635 id=1635 data-nosnippet>1635</a>    }
-<a href=#1636 id=1636 data-nosnippet>1636</a>}
-<a href=#1637 id=1637 data-nosnippet>1637</a>
-<a href=#1638 id=1638 data-nosnippet>1638</a><span class="kw">impl </span>Loud {
-<a href=#1639 id=1639 data-nosnippet>1639</a>    <span class="doccomment">/// A post or a callback in the simulation mode from a thread other than
-<a href=#1640 id=1640 data-nosnippet>1640</a>    /// this one, other than a signal's halt, whose timing is real.
-<a href=#1641 id=1641 data-nosnippet>1641</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_foreign_post(what: <span class="kw-2">&amp;</span>str) -&gt; Loud {
-<a href=#1642 id=1642 data-nosnippet>1642</a>        Loud {
-<a href=#1643 id=1643 data-nosnippet>1643</a>            message: <span class="kw">crate</span>::owned_message(<span class="kw-2">&amp;</span><span class="macro">format!</span>(
-<a href=#1644 id=1644 data-nosnippet>1644</a>                <span class="string">"{what} from another thread in the simulation mode"
-<a href=#1645 id=1645 data-nosnippet>1645</a>            </span>)),
-<a href=#1646 id=1646 data-nosnippet>1646</a>        }
-<a href=#1647 id=1647 data-nosnippet>1647</a>    }
-<a href=#1648 id=1648 data-nosnippet>1648</a>
-<a href=#1649 id=1649 data-nosnippet>1649</a>    <span class="doccomment">/// An attach in the simulation mode from a thread running none of the
-<a href=#1650 id=1650 data-nosnippet>1650</a>    /// interpreter's native calls, whose timing is real.
-<a href=#1651 id=1651 data-nosnippet>1651</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_foreign_attach() -&gt; Loud {
-<a href=#1652 id=1652 data-nosnippet>1652</a>        Loud {
-<a href=#1653 id=1653 data-nosnippet>1653</a>            message: <span class="kw">crate</span>::owned_message(<span class="string">"attaching a thread in the simulation mode"</span>),
-<a href=#1654 id=1654 data-nosnippet>1654</a>        }
-<a href=#1655 id=1655 data-nosnippet>1655</a>    }
-<a href=#1656 id=1656 data-nosnippet>1656</a>
-<a href=#1657 id=1657 data-nosnippet>1657</a>    <span class="doccomment">/// A command whose wait on the baton outlasted `block=`'s real time,
-<a href=#1658 id=1658 data-nosnippet>1658</a>    /// whether only another activity could end it or it is only slow.
-<a href=#1659 id=1659 data-nosnippet>1659</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_blocked_command() -&gt; Loud {
-<a href=#1660 id=1660 data-nosnippet>1660</a>        Loud {
-<a href=#1661 id=1661 data-nosnippet>1661</a>            message: <span class="kw">crate</span>::owned_message(
-<a href=#1662 id=1662 data-nosnippet>1662</a>                <span class="string">"a command in the simulation mode that waits longer than its bound"</span>,
-<a href=#1663 id=1663 data-nosnippet>1663</a>            ),
-<a href=#1664 id=1664 data-nosnippet>1664</a>        }
-<a href=#1665 id=1665 data-nosnippet>1665</a>    }
-<a href=#1666 id=1666 data-nosnippet>1666</a>
-<a href=#1667 id=1667 data-nosnippet>1667</a>    <span class="doccomment">/// A native call in the simulation mode that outlasted
-<a href=#1668 id=1668 data-nosnippet>1668</a>    /// `block=`'s real time.
-<a href=#1669 id=1669 data-nosnippet>1669</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_blocked_native() -&gt; Loud {
-<a href=#1670 id=1670 data-nosnippet>1670</a>        Loud {
-<a href=#1671 id=1671 data-nosnippet>1671</a>            message: <span class="kw">crate</span>::owned_message(
-<a href=#1672 id=1672 data-nosnippet>1672</a>                <span class="string">"a native call in the simulation mode that runs longer than its bound"</span>,
-<a href=#1673 id=1673 data-nosnippet>1673</a>            ),
-<a href=#1674 id=1674 data-nosnippet>1674</a>        }
-<a href=#1675 id=1675 data-nosnippet>1675</a>    }
-<a href=#1676 id=1676 data-nosnippet>1676</a>
-<a href=#1677 id=1677 data-nosnippet>1677</a>    <span class="doccomment">/// A replay that took a decision its trace file does not hold; `what`
-<a href=#1678 id=1678 data-nosnippet>1678</a>    /// names the file, the decision and what the run did.
-<a href=#1679 id=1679 data-nosnippet>1679</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_replay_diverged(what: String) -&gt; Loud {
-<a href=#1680 id=1680 data-nosnippet>1680</a>        Loud { message: what }
-<a href=#1681 id=1681 data-nosnippet>1681</a>    }
-<a href=#1682 id=1682 data-nosnippet>1682</a>
-<a href=#1683 id=1683 data-nosnippet>1683</a>    <span class="doccomment">/// A decision trace that could not be written to `path`.
-<a href=#1684 id=1684 data-nosnippet>1684</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_trace_unwritten(path: <span class="kw-2">&amp;</span>Path, error: <span class="kw-2">&amp;</span>std::io::Error) -&gt; Loud {
-<a href=#1685 id=1685 data-nosnippet>1685</a>        Loud {
-<a href=#1686 id=1686 data-nosnippet>1686</a>            message: <span class="macro">format!</span>(
-<a href=#1687 id=1687 data-nosnippet>1687</a>                <span class="string">"the trace `{}` could not be written: {error}"</span>,
-<a href=#1688 id=1688 data-nosnippet>1688</a>                path.display()
-<a href=#1689 id=1689 data-nosnippet>1689</a>            ),
-<a href=#1690 id=1690 data-nosnippet>1690</a>        }
-<a href=#1691 id=1691 data-nosnippet>1691</a>    }
-<a href=#1692 id=1692 data-nosnippet>1692</a>
-<a href=#1693 id=1693 data-nosnippet>1693</a>    <span class="doccomment">/// A wait in the simulation mode that nothing but a real signal can end.
-<a href=#1694 id=1694 data-nosnippet>1694</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_endless_wait() -&gt; Loud {
-<a href=#1695 id=1695 data-nosnippet>1695</a>        Loud {
-<a href=#1696 id=1696 data-nosnippet>1696</a>            message: <span class="kw">crate</span>::owned_message(
-<a href=#1697 id=1697 data-nosnippet>1697</a>                <span class="string">"a wait in the simulation mode that only a signal can end"</span>,
-<a href=#1698 id=1698 data-nosnippet>1698</a>            ),
-<a href=#1699 id=1699 data-nosnippet>1699</a>        }
-<a href=#1700 id=1700 data-nosnippet>1700</a>    }
-<a href=#1701 id=1701 data-nosnippet>1701</a>}
-<a href=#1702 id=1702 data-nosnippet>1702</a>
-<a href=#1703 id=1703 data-nosnippet>1703</a><span class="attr">#[cfg(test)]
-<a href=#1704 id=1704 data-nosnippet>1704</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
-<a href=#1705 id=1705 data-nosnippet>1705</a></span><span class="kw">mod </span>tests;
+<a href=#1535 id=1535 data-nosnippet>1535</a>                Posted::QueueLined { .. } =&gt; <span class="string">"a queue line from the service"</span>,
+<a href=#1536 id=1536 data-nosnippet>1536</a>                <span class="attr">#[cfg(any(unix, windows))]
+<a href=#1537 id=1537 data-nosnippet>1537</a>                </span>Posted::SocketWaited { .. } =&gt; <span class="string">"a socket wait's end"</span>,
+<a href=#1538 id=1538 data-nosnippet>1538</a>                Posted::Input(<span class="kw">_</span>) =&gt; <span class="string">"a standard input chunk"</span>,
+<a href=#1539 id=1539 data-nosnippet>1539</a>                Posted::Panicked(<span class="kw">_</span>) =&gt; <span class="string">"a pool thread's panic"</span>,
+<a href=#1540 id=1540 data-nosnippet>1540</a>                Posted::Returned { .. } =&gt; <span class="string">"a native call's return off the baton"</span>,
+<a href=#1541 id=1541 data-nosnippet>1541</a>            };
+<a href=#1542 id=1542 data-nosnippet>1542</a>            sim.breach.get_or_insert(what);
+<a href=#1543 id=1543 data-nosnippet>1543</a>        }
+<a href=#1544 id=1544 data-nosnippet>1544</a>    }
+<a href=#1545 id=1545 data-nosnippet>1545</a>
+<a href=#1546 id=1546 data-nosnippet>1546</a>    <span class="doccomment">/// The starting state of an activity's `RANDOM` generator in the
+<a href=#1547 id=1547 data-nosnippet>1547</a>    /// simulation mode.
+<a href=#1548 id=1548 data-nosnippet>1548</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_random_seed(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#1549 id=1549 data-nosnippet>1549</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref_mut()<span class="question-mark">?</span>;
+<a href=#1550 id=1550 data-nosnippet>1550</a>        <span class="prelude-val">Some</span>(sim.streams.random.next_u64())
+<a href=#1551 id=1551 data-nosnippet>1551</a>    }
+<a href=#1552 id=1552 data-nosnippet>1552</a>
+<a href=#1553 id=1553 data-nosnippet>1553</a>    <span class="doccomment">/// The `REXX_SWITCH_MODE` a child process gets in the simulation mode,
+<a href=#1554 id=1554 data-nosnippet>1554</a>    /// its seed drawn from the children stream.
+<a href=#1555 id=1555 data-nosnippet>1555</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>child_switch_mode(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#1556 id=1556 data-nosnippet>1556</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref_mut()<span class="question-mark">?</span>;
+<a href=#1557 id=1557 data-nosnippet>1557</a>        <span class="kw">let </span>seed = sim.streams.children.next_u64();
+<a href=#1558 id=1558 data-nosnippet>1558</a>        <span class="prelude-val">Some</span>(sim.config.child(seed).to_string())
+<a href=#1559 id=1559 data-nosnippet>1559</a>    }
+<a href=#1560 id=1560 data-nosnippet>1560</a>
+<a href=#1561 id=1561 data-nosnippet>1561</a>    <span class="doccomment">/// How long a command's wait on the baton may take, in the simulation
+<a href=#1562 id=1562 data-nosnippet>1562</a>    /// mode.
+<a href=#1563 id=1563 data-nosnippet>1563</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_block_bound(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Duration&gt; {
+<a href=#1564 id=1564 data-nosnippet>1564</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref()<span class="question-mark">?</span>;
+<a href=#1565 id=1565 data-nosnippet>1565</a>        <span class="prelude-val">Some</span>(Duration::from_secs_f64(sim.config.knobs.block))
+<a href=#1566 id=1566 data-nosnippet>1566</a>    }
+<a href=#1567 id=1567 data-nosnippet>1567</a>
+<a href=#1568 id=1568 data-nosnippet>1568</a>    <span class="doccomment">/// The report a run in the simulation mode ends with.
+<a href=#1569 id=1569 data-nosnippet>1569</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_report(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;SimReport&gt; {
+<a href=#1570 id=1570 data-nosnippet>1570</a>        <span class="kw">let </span>sim = <span class="self">self</span>.sim.as_deref()<span class="question-mark">?</span>;
+<a href=#1571 id=1571 data-nosnippet>1571</a>        <span class="prelude-val">Some</span>(SimReport {
+<a href=#1572 id=1572 data-nosnippet>1572</a>            seed: sim.config.seed,
+<a href=#1573 id=1573 data-nosnippet>1573</a>            policy: sim.config.policy,
+<a href=#1574 id=1574 data-nosnippet>1574</a>            steps: <span class="self">self</span>.switch_clauses(),
+<a href=#1575 id=1575 data-nosnippet>1575</a>            contended: sim.schedule.contended,
+<a href=#1576 id=1576 data-nosnippet>1576</a>            switches: <span class="self">self</span>.activities.switches(),
+<a href=#1577 id=1577 data-nosnippet>1577</a>            trace_hash: <span class="prelude-val">Some</span>(sim.trace.hash),
+<a href=#1578 id=1578 data-nosnippet>1578</a>            hash_seed: sim.config.knobs.hash,
+<a href=#1579 id=1579 data-nosnippet>1579</a>        })
+<a href=#1580 id=1580 data-nosnippet>1580</a>    }
+<a href=#1581 id=1581 data-nosnippet>1581</a>
+<a href=#1582 id=1582 data-nosnippet>1582</a>    <span class="doccomment">/// The refusals a run in the simulation mode ends with: the one a
+<a href=#1583 id=1583 data-nosnippet>1583</a>    /// boundary has not raised yet, a replay's decisions left, and a trace
+<a href=#1584 id=1584 data-nosnippet>1584</a>    /// file not written. The decision trace goes to `trace=`'s file: its
+<a href=#1585 id=1585 data-nosnippet>1585</a>    /// header, `CONFIG hash=H`, then one decision a line.
+<a href=#1586 id=1586 data-nosnippet>1586</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_finish(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; Vec&lt;Loud&gt; {
+<a href=#1587 id=1587 data-nosnippet>1587</a>        <span class="kw">let </span><span class="kw-2">mut </span>refused = Vec::new();
+<a href=#1588 id=1588 data-nosnippet>1588</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref_mut() <span class="kw">else </span>{
+<a href=#1589 id=1589 data-nosnippet>1589</a>            <span class="kw">return </span>refused;
+<a href=#1590 id=1590 data-nosnippet>1590</a>        };
+<a href=#1591 id=1591 data-nosnippet>1591</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(replaying) = <span class="kw-2">&amp;mut </span>sim.replaying {
+<a href=#1592 id=1592 data-nosnippet>1592</a>            replaying.finish();
+<a href=#1593 id=1593 data-nosnippet>1593</a>        }
+<a href=#1594 id=1594 data-nosnippet>1594</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="self">self</span>.sim_breached() {
+<a href=#1595 id=1595 data-nosnippet>1595</a>            refused.push(<span class="kw-2">*</span>loud);
+<a href=#1596 id=1596 data-nosnippet>1596</a>        }
+<a href=#1597 id=1597 data-nosnippet>1597</a>        refused.extend(<span class="self">self</span>.sim_replay_refusal());
+<a href=#1598 id=1598 data-nosnippet>1598</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref() <span class="kw">else </span>{
+<a href=#1599 id=1599 data-nosnippet>1599</a>            <span class="kw">return </span>refused;
+<a href=#1600 id=1600 data-nosnippet>1600</a>        };
+<a href=#1601 id=1601 data-nosnippet>1601</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(path), <span class="prelude-val">Some</span>(kept)) = (<span class="kw-2">&amp;</span>sim.config.trace, <span class="kw-2">&amp;</span>sim.trace.kept) <span class="kw">else </span>{
+<a href=#1602 id=1602 data-nosnippet>1602</a>            <span class="kw">return </span>refused;
+<a href=#1603 id=1603 data-nosnippet>1603</a>        };
+<a href=#1604 id=1604 data-nosnippet>1604</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="macro">format!</span>(<span class="string">"{} hash={:016x}\n"</span>, sim.config.header(), sim.trace.hash);
+<a href=#1605 id=1605 data-nosnippet>1605</a>        <span class="kw">for </span>decision <span class="kw">in </span>kept {
+<a href=#1606 id=1606 data-nosnippet>1606</a>            text.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{decision}\n"</span>));
+<a href=#1607 id=1607 data-nosnippet>1607</a>        }
+<a href=#1608 id=1608 data-nosnippet>1608</a>        <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = std::fs::write(path, text) {
+<a href=#1609 id=1609 data-nosnippet>1609</a>            refused.push(Loud::sim_trace_unwritten(path, <span class="kw-2">&amp;</span>error));
+<a href=#1610 id=1610 data-nosnippet>1610</a>        }
+<a href=#1611 id=1611 data-nosnippet>1611</a>        refused
+<a href=#1612 id=1612 data-nosnippet>1612</a>    }
+<a href=#1613 id=1613 data-nosnippet>1613</a>
+<a href=#1614 id=1614 data-nosnippet>1614</a>    <span class="doccomment">/// Checks the scheduler's invariants at a switch; the first broken one is
+<a href=#1615 id=1615 data-nosnippet>1615</a>    /// refused at the next boundary, and ends the program's wait for its
+<a href=#1616 id=1616 data-nosnippet>1616</a>    /// activities. No switch after it is checked.
+<a href=#1617 id=1617 data-nosnippet>1617</a>    </span><span class="attr">#[cold]
+<a href=#1618 id=1618 data-nosnippet>1618</a>    #[inline(never)]
+<a href=#1619 id=1619 data-nosnippet>1619</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_check_switch(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#1620 id=1620 data-nosnippet>1620</a>        <span class="kw">if </span><span class="self">self</span>.sim.as_deref().is_some_and(|sim| sim.invariant_broken) {
+<a href=#1621 id=1621 data-nosnippet>1621</a>            <span class="kw">return</span>;
+<a href=#1622 id=1622 data-nosnippet>1622</a>        }
+<a href=#1623 id=1623 data-nosnippet>1623</a>        <span class="attr">#[cfg(test)]
+<a href=#1624 id=1624 data-nosnippet>1624</a>        </span><span class="self">self</span>.sim_corrupt();
+<a href=#1625 id=1625 data-nosnippet>1625</a>        <span class="kw">let </span>checked = <span class="self">self</span>.check_invariants();
+<a href=#1626 id=1626 data-nosnippet>1626</a>        <span class="attr">#[cfg(test)]
+<a href=#1627 id=1627 data-nosnippet>1627</a>        </span><span class="self">self</span>.sim_uncorrupt();
+<a href=#1628 id=1628 data-nosnippet>1628</a>        <span class="kw">let </span><span class="prelude-val">Err</span>(loud) = checked <span class="kw">else </span>{
+<a href=#1629 id=1629 data-nosnippet>1629</a>            <span class="kw">return</span>;
+<a href=#1630 id=1630 data-nosnippet>1630</a>        };
+<a href=#1631 id=1631 data-nosnippet>1631</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(sim) = <span class="self">self</span>.sim.as_deref_mut() {
+<a href=#1632 id=1632 data-nosnippet>1632</a>            sim.stuck = <span class="bool-val">true</span>;
+<a href=#1633 id=1633 data-nosnippet>1633</a>            sim.invariant_broken = <span class="bool-val">true</span>;
+<a href=#1634 id=1634 data-nosnippet>1634</a>            sim.inconsistent = <span class="prelude-val">Some</span>(loud);
+<a href=#1635 id=1635 data-nosnippet>1635</a>        }
+<a href=#1636 id=1636 data-nosnippet>1636</a>    }
+<a href=#1637 id=1637 data-nosnippet>1637</a>}
+<a href=#1638 id=1638 data-nosnippet>1638</a>
+<a href=#1639 id=1639 data-nosnippet>1639</a><span class="kw">impl </span>Loud {
+<a href=#1640 id=1640 data-nosnippet>1640</a>    <span class="doccomment">/// A post or a callback in the simulation mode from a thread other than
+<a href=#1641 id=1641 data-nosnippet>1641</a>    /// this one, other than a signal's halt, whose timing is real.
+<a href=#1642 id=1642 data-nosnippet>1642</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_foreign_post(what: <span class="kw-2">&amp;</span>str) -&gt; Loud {
+<a href=#1643 id=1643 data-nosnippet>1643</a>        Loud {
+<a href=#1644 id=1644 data-nosnippet>1644</a>            message: <span class="kw">crate</span>::owned_message(<span class="kw-2">&amp;</span><span class="macro">format!</span>(
+<a href=#1645 id=1645 data-nosnippet>1645</a>                <span class="string">"{what} from another thread in the simulation mode"
+<a href=#1646 id=1646 data-nosnippet>1646</a>            </span>)),
+<a href=#1647 id=1647 data-nosnippet>1647</a>        }
+<a href=#1648 id=1648 data-nosnippet>1648</a>    }
+<a href=#1649 id=1649 data-nosnippet>1649</a>
+<a href=#1650 id=1650 data-nosnippet>1650</a>    <span class="doccomment">/// An attach in the simulation mode from a thread running none of the
+<a href=#1651 id=1651 data-nosnippet>1651</a>    /// interpreter's native calls, whose timing is real.
+<a href=#1652 id=1652 data-nosnippet>1652</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_foreign_attach() -&gt; Loud {
+<a href=#1653 id=1653 data-nosnippet>1653</a>        Loud {
+<a href=#1654 id=1654 data-nosnippet>1654</a>            message: <span class="kw">crate</span>::owned_message(<span class="string">"attaching a thread in the simulation mode"</span>),
+<a href=#1655 id=1655 data-nosnippet>1655</a>        }
+<a href=#1656 id=1656 data-nosnippet>1656</a>    }
+<a href=#1657 id=1657 data-nosnippet>1657</a>
+<a href=#1658 id=1658 data-nosnippet>1658</a>    <span class="doccomment">/// A command whose wait on the baton outlasted `block=`'s real time,
+<a href=#1659 id=1659 data-nosnippet>1659</a>    /// whether only another activity could end it or it is only slow.
+<a href=#1660 id=1660 data-nosnippet>1660</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_blocked_command() -&gt; Loud {
+<a href=#1661 id=1661 data-nosnippet>1661</a>        Loud {
+<a href=#1662 id=1662 data-nosnippet>1662</a>            message: <span class="kw">crate</span>::owned_message(
+<a href=#1663 id=1663 data-nosnippet>1663</a>                <span class="string">"a command in the simulation mode that waits longer than its bound"</span>,
+<a href=#1664 id=1664 data-nosnippet>1664</a>            ),
+<a href=#1665 id=1665 data-nosnippet>1665</a>        }
+<a href=#1666 id=1666 data-nosnippet>1666</a>    }
+<a href=#1667 id=1667 data-nosnippet>1667</a>
+<a href=#1668 id=1668 data-nosnippet>1668</a>    <span class="doccomment">/// A native call in the simulation mode that outlasted
+<a href=#1669 id=1669 data-nosnippet>1669</a>    /// `block=`'s real time.
+<a href=#1670 id=1670 data-nosnippet>1670</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_blocked_native() -&gt; Loud {
+<a href=#1671 id=1671 data-nosnippet>1671</a>        Loud {
+<a href=#1672 id=1672 data-nosnippet>1672</a>            message: <span class="kw">crate</span>::owned_message(
+<a href=#1673 id=1673 data-nosnippet>1673</a>                <span class="string">"a native call in the simulation mode that runs longer than its bound"</span>,
+<a href=#1674 id=1674 data-nosnippet>1674</a>            ),
+<a href=#1675 id=1675 data-nosnippet>1675</a>        }
+<a href=#1676 id=1676 data-nosnippet>1676</a>    }
+<a href=#1677 id=1677 data-nosnippet>1677</a>
+<a href=#1678 id=1678 data-nosnippet>1678</a>    <span class="doccomment">/// A replay that took a decision its trace file does not hold; `what`
+<a href=#1679 id=1679 data-nosnippet>1679</a>    /// names the file, the decision and what the run did.
+<a href=#1680 id=1680 data-nosnippet>1680</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_replay_diverged(what: String) -&gt; Loud {
+<a href=#1681 id=1681 data-nosnippet>1681</a>        Loud { message: what }
+<a href=#1682 id=1682 data-nosnippet>1682</a>    }
+<a href=#1683 id=1683 data-nosnippet>1683</a>
+<a href=#1684 id=1684 data-nosnippet>1684</a>    <span class="doccomment">/// A decision trace that could not be written to `path`.
+<a href=#1685 id=1685 data-nosnippet>1685</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_trace_unwritten(path: <span class="kw-2">&amp;</span>Path, error: <span class="kw-2">&amp;</span>std::io::Error) -&gt; Loud {
+<a href=#1686 id=1686 data-nosnippet>1686</a>        Loud {
+<a href=#1687 id=1687 data-nosnippet>1687</a>            message: <span class="macro">format!</span>(
+<a href=#1688 id=1688 data-nosnippet>1688</a>                <span class="string">"the trace `{}` could not be written: {error}"</span>,
+<a href=#1689 id=1689 data-nosnippet>1689</a>                path.display()
+<a href=#1690 id=1690 data-nosnippet>1690</a>            ),
+<a href=#1691 id=1691 data-nosnippet>1691</a>        }
+<a href=#1692 id=1692 data-nosnippet>1692</a>    }
+<a href=#1693 id=1693 data-nosnippet>1693</a>
+<a href=#1694 id=1694 data-nosnippet>1694</a>    <span class="doccomment">/// A wait in the simulation mode that nothing but a real signal can end.
+<a href=#1695 id=1695 data-nosnippet>1695</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_endless_wait() -&gt; Loud {
+<a href=#1696 id=1696 data-nosnippet>1696</a>        Loud {
+<a href=#1697 id=1697 data-nosnippet>1697</a>            message: <span class="kw">crate</span>::owned_message(
+<a href=#1698 id=1698 data-nosnippet>1698</a>                <span class="string">"a wait in the simulation mode that only a signal can end"</span>,
+<a href=#1699 id=1699 data-nosnippet>1699</a>            ),
+<a href=#1700 id=1700 data-nosnippet>1700</a>        }
+<a href=#1701 id=1701 data-nosnippet>1701</a>    }
+<a href=#1702 id=1702 data-nosnippet>1702</a>}
+<a href=#1703 id=1703 data-nosnippet>1703</a>
+<a href=#1704 id=1704 data-nosnippet>1704</a><span class="attr">#[cfg(test)]
+<a href=#1705 id=1705 data-nosnippet>1705</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
+<a href=#1706 id=1706 data-nosnippet>1706</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

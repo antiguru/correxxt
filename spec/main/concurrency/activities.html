@@ -870,7 +870,9 @@ message acquires, and has two activities ask for the same result.</p>
 an object that another activity holds, an <code>EventSemaphore</code>'s <code>wait</code>, a
 <code>MutexSemaphore</code>'s <code>acquire</code> that has to wait, <code>lineIn</code> of a <code>RexxQueue</code> that
 holds no line, a command that runs without redirection, and the waits of the
-semaphore functions and <code>SysSleep</code> of the RexxUtil library; an activity in one
+semaphore functions and <code>SysSleep</code> of the RexxUtil library, and a load of a
+package whose prologue another activity runs (<a href="../environment/search.html#r-env.search.required">rule</a>);
+an activity in one
 of them goes on to its next clause only when what it waits for has happened (a
 <code>GUARD ... WHEN</code> evaluates its expression again meanwhile, as <a href="locks.html#r-conc.locks.when">the rule on
 WHEN</a> says), and every other activity that is not itself
@@ -882,7 +884,18 @@ line of a queue or a mutex, is not specified. Some blocking operations of the
 library hold every activity, and some busy-waiting code in nested constructs
 does not end; they are the cases of <a href="../deviations.html#16-blocking-operations-hold-every-activity">Deviation
 16</a> and
-<a href="#r-conc.activities.deviation.18">Deviation 18</a>.</p>
+<a href="#r-conc.activities.deviation.18">Deviation 18</a>. A wait inside a nested
+construct that only an activity suspended beneath it can end is refused, as
+<a href="locks.html#r-conc.locks.deviation.14">Deviation 14</a> says; the load of a package whose
+prologue another activity runs, made inside INTERPRET, inside the prologue of
+another package or by the installation of a <code>::REQUIRES</code>, is such a wait.
+A <code>lineIn</code> of a queue that the API service holds, a named queue or the session
+queue once a command has started, waits for other processes too, any of which
+may add the line: it is never refused as a wait that nothing can end, and
+inside a nested construct it goes on, as <a href="locks.html#r-conc.locks.deviation.14">Deviation
+14</a> says. So does a wait for a command's end, which
+another process may bring about, and a socket routine's wait without a timeout,
+whose sockets another process may make ready.</p>
 <pre><code class="language-rexx">g = .gate~new
 w = g~start('waiter')
 say 'the program goes on while the waiter waits'
