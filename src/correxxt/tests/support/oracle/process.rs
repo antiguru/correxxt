@@ -74,7 +74,7 @@ pub(super) fn wait_with_deadline(
                     // already-dead process -- and `wait()` still reports its
                     // real status, so binding it here turns what would
                     // otherwise be a flaky `TimedOut` (and the panic
-                    // `expect_exit_code` gives one) into the `Exited` this
+                    // `exit_code` gives one) into the `Exited` this
                     // run actually earned.
                     report_timeout(path, "child wait", deadline, start.elapsed());
                     let _ = child.kill();

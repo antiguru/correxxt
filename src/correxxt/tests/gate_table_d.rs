@@ -349,7 +349,7 @@ fn directive_option_gate_table() {
             verdict: (answered == expected && !refusal_missing).then(|| verdict(differs)),
             loud: is_loud(&crate_side),
             refused: refused_construct(&crate_side.stderr),
-            oracle_exit: cpp.expect_exit_code(),
+            oracle_exit: cpp.exit_code(),
             oracle_stdout: cpp.stdout,
             oracle_stderr: cpp.stderr,
             crate_exit: wrapped_exit_code(crate_side.exit_code),

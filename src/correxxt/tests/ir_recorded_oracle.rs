@@ -80,10 +80,10 @@ fn render_oracle(oracle: &Oracle, run_dir: &Path, label: &str, program: &str) ->
     fs::write(&path, program.as_bytes())
         .unwrap_or_else(|e| panic!("cannot write {}: {e}", path.display()));
     let outcome = oracle.run(&path);
-    // An unconditional `assert!` naming the stanza, before `expect_exit_code`
+    // An unconditional `assert!` naming the stanza, before `exit_code`
     // below can reach its own path-less panic.
     assert_finished(&outcome, &format!("{label}: the oracle"));
-    let exit_code = outcome.expect_exit_code();
+    let exit_code = outcome.exit_code();
     let shown = path.to_string_lossy().into_owned();
     let rewrite = |bytes: Vec<u8>| {
         String::from_utf8_lossy(&bytes)

@@ -480,10 +480,10 @@ fn command_line_arguments_and_the_console_agree_with_the_oracle() {
                 case.stdin.map(String::from_utf8_lossy),
                 String::from_utf8_lossy(&rust.stdout),
                 String::from_utf8_lossy(&rust.stderr),
-                rust.expect_exit_code(),
+                rust.exit_code(),
                 String::from_utf8_lossy(&cpp.stdout),
                 String::from_utf8_lossy(&cpp.stderr),
-                cpp.expect_exit_code(),
+                cpp.exit_code(),
             ));
         }
     }
@@ -573,7 +573,7 @@ fn an_unreadable_console_is_end_of_input() {
         (
             String::from_utf8_lossy(&cpp.stdout).into_owned(),
             String::from_utf8_lossy(&cpp.stderr).into_owned(),
-            Some(cpp.expect_exit_code())
+            Some(cpp.exit_code())
         ),
         "an unreadable console must answer the null string on both sides"
     );
@@ -701,7 +701,7 @@ fn file_console_outputs(name: &str, program: &str, input: &[u8]) -> (String, Str
     assert_finished(&cpp, &format!("{name}: the oracle"));
     assert_eq!(
         rust.status.code(),
-        Some(cpp.expect_exit_code()),
+        Some(cpp.exit_code()),
         "{name}: exit codes, with stderr {:?} here and {:?} on the oracle",
         String::from_utf8_lossy(&rust.stderr),
         String::from_utf8_lossy(&cpp.stderr)
@@ -876,7 +876,7 @@ fn the_unfiled_ruled_programs_answer_as_this_crate_rules() {
             let stdin = fs::read(source.with_extension("stdin")).ok();
             let rust = run_rust(&file, &[], stdin.as_deref());
             let shown = dir.display().to_string();
-            let mut rendered = format!("rc> {}\n", rust.expect_exit_code());
+            let mut rendered = format!("rc> {}\n", rust.exit_code());
             for line in String::from_utf8_lossy(&rust.stdout).lines() {
                 rendered.push_str(&format!("out> {}\n", line.replace(&shown, "<dir>")));
             }

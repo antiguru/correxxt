@@ -1507,10 +1507,10 @@ mod sim_gate {
                 .map(|(name, value)| (name.as_str(), value.as_str()))
                 .collect();
             let theirs = oracle.run_in_with(&path, &cwd, &borrowed, side.stdin.as_deref());
-            let status = theirs.exit_code();
+            let (stdout, stderr, status) = theirs.into_parts();
             return Run {
-                stdout: theirs.stdout,
-                stderr: theirs.stderr,
+                stdout,
+                stderr,
                 status,
             };
         }

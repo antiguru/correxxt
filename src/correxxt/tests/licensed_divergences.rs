@@ -448,7 +448,7 @@ fn assert_oracle_side(case: &LicensedDivergence, cpp: &CppOutcome) {
         case.name
     );
     assert_eq!(
-        cpp.expect_exit_code(),
+        cpp.exit_code(),
         case.exit_code,
         "[{}] the oracle's exit status moved",
         case.name
@@ -570,7 +570,7 @@ fn late_trace_pause_cases_run_independently() {
             "{label}"
         );
         assert_eq!(wrapped_exit_code(ours.exit_code), 0, "{label}");
-        assert_eq!(theirs.expect_exit_code(), 0, "{label}");
+        assert_eq!(theirs.exit_code(), 0, "{label}");
     }
 }
 
@@ -590,5 +590,5 @@ fn a_pending_handler_attributes_halt_to_the_completed_clause() {
     assert_eq!(theirs.stdout, b"syntax 5 42\nr\nhalt 12 HALT\n");
     assert!(ours.stderr.is_empty() && theirs.stderr.is_empty());
     assert_eq!(wrapped_exit_code(ours.exit_code), 0);
-    assert_eq!(theirs.expect_exit_code(), 0);
+    assert_eq!(theirs.exit_code(), 0);
 }

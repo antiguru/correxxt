@@ -1410,7 +1410,7 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                 ));
                 continue;
             }
-            let code = outcome.expect_exit_code();
+            let code = outcome.exit_code();
             let mut message = String::new();
             if library_lines_normalised(&outcome.stdout)
                 != library_lines_normalised(example.output.as_bytes())

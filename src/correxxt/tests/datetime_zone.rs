@@ -76,7 +76,7 @@ fn date_and_time_read_the_same_zone_the_oracle_does() {
             );
             assert_eq!(
                 cpp.exit_code(),
-                Some(0),
+                0,
                 "the oracle's exit status for `{source}` under TZ={zone}: {:?}",
                 String::from_utf8_lossy(&cpp.stderr)
             );
@@ -177,7 +177,7 @@ fn the_file_date_time_witness_reads_the_zone_the_oracle_does() {
         assert_finished(&cpp, &format!("the oracle's run under TZ={zone}"));
         assert_eq!(
             cpp.exit_code(),
-            Some(out.status.code().unwrap_or(-1)),
+            out.status.code().unwrap_or(-1),
             "exit status under TZ={zone}"
         );
         // The message text of an error report is not specified, so the error
@@ -260,7 +260,7 @@ fn an_overlap_probe_restores_absent_empty_and_present_timezone_settings() {
         assert_finished(&cpp, &format!("{name}: the oracle's run"));
         assert_eq!(
             cpp.exit_code(),
-            Some(0),
+            0,
             "{name}: {:?}",
             String::from_utf8_lossy(&cpp.stderr)
         );

@@ -508,10 +508,10 @@ pub fn run_oracle_within(
         deadline,
         &[("PATH", path)],
     );
-    let status = outcome.exit_code();
+    let (stdout, stderr, status) = outcome.into_parts();
     Run {
-        stdout: outcome.stdout,
-        stderr: outcome.stderr,
+        stdout,
+        stderr,
         status,
     }
 }

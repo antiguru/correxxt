@@ -101,7 +101,7 @@ fn a_class_marked_unreachable_still_has_no_route_to_an_instance() {
                 &crate_side.stdout,
                 &crate_side.stderr,
             ),
-            ("oracle", cpp.expect_exit_code(), &cpp.stdout, &cpp.stderr),
+            ("oracle", cpp.exit_code(), &cpp.stdout, &cpp.stderr),
         ] {
             report.line(&format!(
                 "      {side:<12} rc={exit:<4} out={} err={}",

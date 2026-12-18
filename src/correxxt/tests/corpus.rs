@@ -441,13 +441,13 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
     let cwd = prepare_run_directory(&dir, &sidecar);
     let rust = run_rust(&abs, &cwd, &overrides, stdin);
 
-    // Checked before `descriptor_diffs_modes` calls `cpp.expect_exit_code()`
+    // Checked before `descriptor_diffs_modes` calls `cpp.exit_code()`
     // itself: that panic has no `rel_path` in it and fires from inside
     // `support/oracle.rs`, while this file's own report is built from the
     // `Mismatch`es this function returns and printed only after the whole
     // sweep finishes -- so the panic form is not merely less informative
     // here, it never reaches a reader at all. Naming the path is this
-    // caller's job because it is the one thing `expect_exit_code` cannot
+    // caller's job because it is the one thing `exit_code` cannot
     // know.
     if let Some(reason) = unfinished(&cpp, "the oracle") {
         return Some(Mismatch {
@@ -485,7 +485,7 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
             "{} differ (loud failure: {construct} is not implemented; rust rc {rust_exit}, \
              oracle rc {})",
             diffs.join(", "),
-            cpp.expect_exit_code()
+            cpp.exit_code()
         ),
         // No loud-failure marker: a real divergence rather than a known gap,
         // so give enough of all three channels to diagnose it from the
@@ -498,7 +498,7 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
             excerpt(&rust.stderr),
             excerpt(&cpp.stdout),
             excerpt(&cpp.stderr),
-            cpp.expect_exit_code()
+            cpp.exit_code()
         ),
     };
 

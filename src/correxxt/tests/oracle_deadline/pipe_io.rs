@@ -15,7 +15,7 @@ fn output_before_input(dir: &std::path::Path) -> PathBuf {
 }
 
 fn assert_channels(outcome: &support::oracle::CppOutcome) {
-    assert_eq!(outcome.exit_code(), Some(23));
+    assert_eq!(outcome.exit_code(), 23);
     assert_eq!(outcome.stdout, vec![b'O'; OUTPUT_LEN]);
     assert_eq!(outcome.stderr, vec![b'E'; OUTPUT_LEN]);
 }
@@ -124,7 +124,7 @@ fn early_exit_with_oversized_stdin_preserves_exit_status() {
         oracle.run_with(&file, &[], Some(&input)),
         oracle.run_in_with(&file, &dir, &[], Some(&input)),
     ] {
-        assert_eq!(outcome.exit_code(), Some(17));
+        assert_eq!(outcome.exit_code(), 17);
         assert!(outcome.stdout.is_empty());
         assert!(outcome.stderr.is_empty());
     }

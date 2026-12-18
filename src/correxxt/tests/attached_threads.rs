@@ -307,7 +307,13 @@ fn run_in(
                 .into_owned()
         };
         if oracle == Oracle::UpToRefusal {
-            assert_eq!(theirs.exit_code(), None, "the oracle ended its wait");
+            assert!(
+                support::oracle::unfinished(&theirs, "the oracle").is_some(),
+                "the oracle ended its wait, rc {}:\n{}{}",
+                theirs.exit_code(),
+                String::from_utf8_lossy(&theirs.stdout),
+                String::from_utf8_lossy(&theirs.stderr)
+            );
             let before = ours
                 .1
                 .strip_suffix(UNENDING_WAIT)
@@ -325,7 +331,7 @@ fn run_in(
         let theirs = (
             String::from_utf8_lossy(&theirs.stdout).into_owned(),
             String::from_utf8_lossy(&theirs.stderr).into_owned(),
-            theirs.expect_exit_code(),
+            theirs.exit_code(),
         );
         match oracle {
             Oracle::Whole => assert_eq!(
