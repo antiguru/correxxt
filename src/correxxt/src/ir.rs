@@ -97,9 +97,10 @@ pub(crate) enum Op {
     /// the region.
     LoopTest { index: u32, end: u32 },
     /// The end of the header test [`Op::LoopTest`] opened: the condition
-    /// value in register `src` decides the pass, and the header clause's
-    /// boundary runs. Continues at the body or settles the loop's answer.
-    LoopTested { index: u32, src: u16 },
+    /// value in register `src` decides the pass, a comma list's (`list`) as
+    /// its [`Op::ListDecide`]s decided it, and the header clause's boundary
+    /// runs. Continues at the body or settles the loop's answer.
+    LoopTested { index: u32, src: u16, list: bool },
     /// Files the `SELECT CASE` value of the instruction at `index`, which the
     /// ops before it left in register `src`: rooted, echoed as `>K>` and the
     /// block opened.

@@ -1909,7 +1909,7 @@ impl Interp {
                                 // decided, from the condition's value, and the header
                                 // clause's boundary. A loop that is over leaves its frame
                                 // here, as `Op::LoopNext` leaves it when its step is.
-                                Op::LoopTested { index, src } => {
+                                Op::LoopTested { index, src, list } => {
                                     debug_assert_names_the_clause(
                                         code,
                                         *index,
@@ -1921,7 +1921,8 @@ impl Interp {
                                         "op reads register {src} outside the region the chunk \
                              reserved"
                                     );
-                                    match self.loop_tested_op(code, source, chunk, registers, *src)
+                                    match self
+                                        .loop_tested_op(code, source, chunk, registers, *src, *list)
                                     {
                                         Ok(op_body) => break 'region op_body,
                                         Err(ended) => break 'cold ended,
@@ -3017,9 +3018,10 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         src: u16,
+        list: bool,
     ) -> Result<u32, Result<RegionEnd, Failure>> {
         let value = registers.get(src);
-        match self.loop_tested(code, source, chunk, registers, value) {
+        match self.loop_tested(code, source, chunk, registers, value, list) {
             Ok(crate::run::FlatStep::Body(op_body)) => Ok(op_body),
             Ok(crate::run::FlatStep::Done(flow)) => {
                 self.activity.frames.pop();

@@ -121,8 +121,14 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::LoopTest { index: at, end } => {
                 out.push_str(&format!("{index}: LoopTest index={at} end={end}\n"));
             }
-            Op::LoopTested { index: at, src } => {
-                out.push_str(&format!("{index}: LoopTested index={at} src={src}\n"));
+            Op::LoopTested {
+                index: at,
+                src,
+                list,
+            } => {
+                out.push_str(&format!(
+                    "{index}: LoopTested index={at} src={src} list={list}\n"
+                ));
             }
             Op::Clause { index: at, end } => {
                 out.push_str(&format!("{index}: Clause index={at} end={end}\n"));

@@ -1492,7 +1492,7 @@ impl Interp {
         let mode = self.trace_mode();
         // `flat_loop_step` echoes the `END` and the header under this, and a
         // condition run from its ops echoes its result under `TRACE R` and
-        // runs from its value region under `TRACE I`.
+        // its intermediates under `TRACE I`.
         if mode.all || (test != QuickTest::None && (mode.results || mode.intermediates)) {
             return None;
         }
@@ -1830,13 +1830,12 @@ impl Interp {
     }
 
     /// Whether a pass boundary hands its header test to the loop's test
-    /// region rather than evaluating the condition itself. The region holds
-    /// no echo op, so not while `TRACE` shows intermediates, and not under
+    /// region rather than evaluating the condition itself. Not under
     /// interactive debug, whose pause after an `ITERATE`'s re-test follows
     /// the whole test (`flat_loop_step_escaped`).
     #[inline(never)]
     pub(crate) fn streams_loop_tests(&self) -> bool {
-        !self.tracing_intermediates() && !self.chunk_trace().debugging()
+        !self.chunk_trace().debugging()
     }
 
     /// The opening of the innermost flat loop's header test, from its test
@@ -1933,7 +1932,8 @@ impl Interp {
     }
 
     /// The end of the innermost flat loop's header test, whose condition
-    /// answered `value`: the halves of [`Interp::flat_loop_until`] and
+    /// answered `value`, a comma list's (`list`) as its items decided it: the
+    /// halves of [`Interp::flat_loop_until`] and
     /// [`Interp::flat_loop_header_general`] behind the condition, the header
     /// clause's boundary included, and for an `UNTIL` that did not hold the
     /// header clause after it.
@@ -1945,14 +1945,19 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         value: ObjRef,
+        list: bool,
     ) -> Result<FlatStep, Failure> {
         let Some(mut top) = self.activity.flat_top.take() else {
             return Err(Loud::op_not_driven("a loop test with no loop open").into());
         };
-        let stepped = self.loop_tested_in(code, source, chunk, registers, &mut top, value);
+        let stepped = self.loop_tested_in(code, source, chunk, registers, &mut top, value, list);
         self.return_flat_top(top, stepped)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "loop_tested's own, plus the loop it took off the stack"
+    )]
     fn loop_tested_in(
         &mut self,
         code: &Code<'_>,
@@ -1961,6 +1966,7 @@ impl Interp {
         registers: RegFrame<'_>,
         flat: &mut FlatLoop,
         value: ObjRef,
+        list: bool,
     ) -> Result<FlatStep, Failure> {
         let (do_index, end_index) = (flat.do_index, flat.end_index);
         let (do_indent, loop_indent, resume) = (flat.do_indent, flat.loop_indent, flat.resume);
@@ -1969,7 +1975,7 @@ impl Interp {
                 .condition_value(
                     value,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
-                    false,
+                    list,
                     raised_until_not_logical,
                 )
                 .inspect(|held| self.settle_block_indent(!held, do_indent));
@@ -1995,7 +2001,7 @@ impl Interp {
         let ran = match self.condition_value(
             value,
             ConditionTrace::Keyword(loop_indent, "WHILE"),
-            false,
+            list,
             raised_while_not_logical,
         ) {
             Ok(false) => {

@@ -1018,12 +1018,12 @@ fn loop_conditions_run_from_their_compiled_ops() {
     );
 }
 
-/// A loop's `WHILE` or `UNTIL` runs from its value region wherever neither
-/// the side table nor the loop's test region takes it: under `TRACE I`, as a
-/// comma list, where its clause can change the `TRACE` setting, and under
-/// interactive debug.
+/// A loop's `WHILE` or `UNTIL` that the side table does not take runs from
+/// the loop's test region: under `TRACE I`, as a comma list, and where its
+/// clause can change the `TRACE` setting. Under interactive debug it runs
+/// from its value region.
 #[test]
-fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_region() {
+fn loop_conditions_the_side_table_leaves_run_from_their_test_region() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = (condition_runs(), loop_tests(), value_region_runs());
         let outcome = execute(
@@ -1047,14 +1047,14 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "trace i\nk = 0\ndo while k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     assert_eq!(
         runs(
             "trace i\nk = 0\ndo while length(k) < 2 & k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // An `UNTIL` comma list, tested after each of two passes.
     assert_eq!(
@@ -1062,7 +1062,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo until k > 0, k > 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 2)
+        (0, 2, 0)
     );
     // A `WHILE` comma list holding a call.
     assert_eq!(
@@ -1070,7 +1070,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while k < 2, length(k) = 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // A `TRACE()` call in the condition.
     assert_eq!(
@@ -1078,7 +1078,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while trace('o') \\== 'x' & k < 2\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // Interactive debug, its pauses reading the queued lines.
     assert_eq!(
@@ -1190,31 +1190,20 @@ fn a_guard_condition_that_changes_its_watched_variable_tests_again() {
 }
 
 /// A value region's run leaves the construct frames and the temporaries as it
-/// found them, both where it answers and where it raises.
+/// found them, both where it answers and where it raises: a `::CONSTANT`
+/// expression's value chunk, whose region is the whole stream.
 #[test]
 fn a_value_region_leaves_the_frames_and_temporaries_as_it_found_them() {
     let before = value_region_ends();
-    for (method, stdout) in [
-        (
-            "  k = 0\n  do until k > 0, length(k) = 1\n    k = k + 1\n  end\n  return k",
-            "1\n",
-        ),
-        (
-            "  z = 0\n  do\n    do while n = 2, 1 / z > 0\n    end\n  catch c = syntax\n    \
-             return c~code\n  end",
-            "42.3\n",
-        ),
-    ] {
-        let program = format!(
-            "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n"
-        );
+    for (constant, code, stdout) in [("k (length('ab'))", 0, "2\n"), ("k (1 / 0)", 214, "")] {
+        let program = format!("say .g~k\n::class g\n::constant {constant}\n");
         let outcome = execute(
             TEST_PATH,
             program.into_bytes(),
             false,
             Invocation::none().with_deadline(RUN_DEADLINE),
         );
-        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(outcome.exit_code, code, "stderr: {:?}", outcome.stderr);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), stdout);
     }
     let after = value_region_ends();
@@ -1236,7 +1225,7 @@ fn a_value_region_lookup_that_misses_is_loud() {
     forget_value_regions(true);
     let outcome = execute(
         TEST_PATH,
-        b"k = 0\ndo until k > 0, length(k) = 1\n  k = k + 1\nend\nsay 'no'\n".to_vec(),
+        b"say .g~k\n::class g\n::constant k (length('ab'))\n".to_vec(),
         false,
         Invocation::none().with_deadline(RUN_DEADLINE),
     );
@@ -1463,7 +1452,7 @@ fn a_use_arg_target_leaves_the_default_rooted() {
 /// A loop's `WHILE` or `UNTIL` that calls or sends runs from the loop's test
 /// region on every test -- the `DO`'s, after a pass that fell through, and
 /// after an `ITERATE` -- and a Rexx method it sends to runs on the driver's
-/// own frame; `TRACE I` runs the condition's value region instead.
+/// own frame. `TRACE I` runs it from the test region too.
 #[test]
 fn loop_conditions_that_send_run_from_their_test_region() {
     let run = |program: &[u8], expected_stdout: &str| {
@@ -1497,11 +1486,11 @@ fn loop_conditions_that_send_run_from_their_test_region() {
     let (tests, entered) = run(program.as_bytes(), "5\n");
     assert_eq!(tests, 5);
     assert_eq!(entered, 7, "INIT, more five times and n");
-    // `TRACE I` runs the condition's value region.
+    // `TRACE I` runs it from the test region too, its echo ops in it.
     let program =
         format!("trace i\no = .c~new\ndo while o~more\nend\ntrace o\nsay o~n\nexit\n{COUNTER}");
     let (tests, _) = run(program.as_bytes(), "5\n");
-    assert_eq!(tests, 0);
+    assert_eq!(tests, 5);
 }
 
 #[test]

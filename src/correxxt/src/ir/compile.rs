@@ -695,13 +695,11 @@ fn compile_attempt(
                     // without entering a value region. Its registers are taken
                     // after the header's and held as theirs are, to past the
                     // `END`: the body's clauses allocate above them, so a pass
-                    // boundary finds them untouched. No echo op is emitted; the
-                    // header runs the condition's value region instead whenever
-                    // `TRACE` shows intermediates.
+                    // boundary finds them untouched. Only a condition the side
+                    // table can run is kept there; every other one is the test
+                    // region below.
                     if let Some(conditional) = &body_node.conditional
-                        && !value_only(&body.exprs, conditional.condition)
-                        && !is_comma_list(&body.exprs, conditional.condition)
-                        && plan.trace_events().get(index) == Some(&crate::trace::TraceEvent::Keeps)
+                        && (echoes_values || !value_only(&body.exprs, conditional.condition))
                     {
                         // **A condition that calls or sends is a region of its own
                         // in the stream**, between the header's region and the
@@ -709,22 +707,23 @@ fn compile_attempt(
                         // the side table has none. The pass boundary jumps to its
                         // `LoopTest`, which opens the header clause; `LoopTested`
                         // decides the pass. Its register is held to past the `END`
-                        // as the header's are. No echo op is emitted; the boundary
-                        // runs the condition's value region instead whenever
-                        // `TRACE` shows intermediates. A loop whose clause can
-                        // change the `TRACE` setting (a `TRACE()` call in the
-                        // condition) has no test region, since a region decides
-                        // once, on entry, and the rest of a test after the
-                        // change would go unechoed.
+                        // as the header's are. A condition that only reads values
+                        // lands here too when its clause echoes values (`TRACE`
+                        // shows intermediates, or the clause can change the
+                        // setting), so its echo ops run in the test; each echo op
+                        // checks the setting as it runs, so a `TRACE()` call part
+                        // way through the condition echoes the rest as the new
+                        // setting says. A comma list is one item at a time, each
+                        // decided by its `ListDecide`.
                         let dst = registers.alloc()?;
                         let test = op_index(&ops)?;
                         ops.push(Op::LoopTest {
                             index: instruction_index(index)?,
                             end: 0,
                         });
-                        compile_slot(
+                        let list = push_list_value(
                             &mut ops,
-                            false,
+                            echoes_values,
                             &mut consts,
                             &mut registers,
                             &mut hints,
@@ -738,6 +737,7 @@ fn compile_attempt(
                         ops.push(Op::LoopTested {
                             index: instruction_index(index)?,
                             src: dst,
+                            list,
                         });
                         let body = op_index(&ops)?;
                         if let Op::LoopTest { end, .. } = &mut ops[usize::cast_from(test)] {
@@ -3142,13 +3142,6 @@ fn push_template<'a>(
     }
     Ok(())
 }
-
-/// Whether the slot rooted at `root` is a comma list, which is a whole
-/// condition judged item by item rather than a value.
-fn is_comma_list(exprs: &Exprs, root: ExprId) -> bool {
-    matches!(exprs.node(root).kind(), NodeKind::Logical(_))
-}
-
 /// How many arguments a message node with `children` children passes: all
 /// but its receiver and, where `scoped`, its scope.
 fn message_argc(children: usize, scoped: bool) -> usize {

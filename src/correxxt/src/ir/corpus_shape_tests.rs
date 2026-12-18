@@ -304,6 +304,9 @@ struct Seen {
     /// stream, and how many to [`Chunk::conditions`].
     loop_tests: usize,
     side_conditions: usize,
+    /// How many plain value-only conditions their clause's echoes moved out
+    /// of the side table into a test region.
+    echoing_loop_tests: usize,
     /// How many `GUARD ... WHEN` conditions compiled to the clause's own
     /// ops, plain and comma lists.
     guard_tests: usize,
@@ -414,55 +417,80 @@ fn check_body(
                 group = op_at + 1;
                 slot += 1;
             }
-            // **The `WHILE`/`UNTIL` condition**: a comma list compiles to
-            // neither; one that calls or sends is a test region in the stream
-            // ending in its own `LoopTested`, and one that does neither is in
-            // the side table.
+            // **The `WHILE`/`UNTIL` condition**: one that only reads values is
+            // in the side table, unless its clause echoes values; every other
+            // one (a call, a send, a comma list, or an echoing clause's) is a
+            // test region in the stream ending in its own `LoopTested`. A
+            // comma list's items are each judged by an `Op::ListDecide`; an
+            // echoing clause's value-only test carries its echo ops.
             if let Some(conditional) = &loop_.conditional {
                 let condition = body.expr(conditional.condition);
                 let test = chunk.loop_test_at(index);
                 let side = chunk.condition_at(index);
-                if matches!(condition.kind(), ExprView::Logical(_)) {
+                let list = matches!(condition.kind(), ExprView::Logical(_));
+                if !list && !outside_side_table(&body.exprs, condition.id()) && side.is_some() {
                     assert!(
-                        test.is_none() && side.is_none(),
-                        "{where_}: instruction {index} ({construct}) compiled a comma list\n{}",
+                        test.is_none(),
+                        "{where_}: instruction {index} ({construct}) has its condition both in \
+                         the side table and in a test region\n{}",
                         render(&chunk)
                     );
-                } else if outside_side_table(&body.exprs, condition.id()) {
-                    let expected = root_of(condition);
+                    seen.side_conditions += 1;
+                } else {
                     let test = test.unwrap_or_else(|| {
                         panic!(
-                            "{where_}: instruction {index} ({construct}) has a condition that \
-                             calls or sends and no test region\n{}",
+                            "{where_}: instruction {index} ({construct}) has a condition in \
+                             neither the side table nor a test region\n{}",
                             render(&chunk)
                         )
                     });
+                    assert!(side.is_none());
                     let ops = &chunk.ops[usize::cast_from(test.test)..usize::cast_from(test.body)];
                     assert!(
                         matches!(ops.first(), Some(Op::LoopTest { index: at, .. }) if *at == at_u32(index))
-                            && matches!(ops.last(), Some(Op::LoopTested { index: at, .. }) if *at == at_u32(index)),
+                            && matches!(ops.last(), Some(Op::LoopTested { index: at, list: l, .. })
+                                if *at == at_u32(index) && *l == list),
                         "{where_}: instruction {index} ({construct}) has a test region that is \
                          not its own LoopTest .. LoopTested\n{}",
                         render(&chunk)
                     );
-                    let actual = ops.iter().filter_map(Root::of).next_back();
-                    assert_eq!(
-                        actual,
-                        Some(expected),
-                        "{where_}: instruction {index} ({construct}) has a condition calling \
-                         for {expected:?} and a test region ending in {actual:?}\n{}",
-                        render(&chunk)
-                    );
-                    assert!(side.is_none());
-                    seen.loop_tests += 1;
-                } else {
-                    assert!(
-                        side.is_some() && test.is_none(),
-                        "{where_}: instruction {index} ({construct}) has a value-only \
-                         condition outside the side table\n{}",
-                        render(&chunk)
-                    );
-                    seen.side_conditions += 1;
+                    let decides = ops
+                        .iter()
+                        .filter(|op| matches!(op, Op::ListDecide { .. }))
+                        .count();
+                    if let ExprView::Logical(items) = condition.kind() {
+                        let items = items.iter().flatten().count();
+                        assert_eq!(
+                            decides,
+                            items,
+                            "{where_}: instruction {index} ({construct}) has a condition list of \
+                             {items} items and {decides} decisions\n{}",
+                            render(&chunk)
+                        );
+                    } else {
+                        let expected = root_of(condition);
+                        let actual = ops.iter().filter_map(Root::of).next_back();
+                        assert!(
+                            decides == 0 && actual == Some(expected),
+                            "{where_}: instruction {index} ({construct}) has a condition calling \
+                             for {expected:?} and a test region ending in {actual:?}\n{}",
+                            render(&chunk)
+                        );
+                        if !outside_side_table(&body.exprs, condition.id()) {
+                            assert!(
+                                ops.iter().any(|op| matches!(
+                                    op,
+                                    Op::TraceLiteral { .. } | Op::TraceRead { .. }
+                                )),
+                                "{where_}: instruction {index} ({construct}) has a value-only \
+                                 condition outside the side table in a clause that echoes \
+                                 nothing\n{}",
+                                render(&chunk)
+                            );
+                            seen.echoing_loop_tests += 1;
+                        }
+                        seen.loop_tests += 1;
+                    }
                 }
             }
             continue;
@@ -987,6 +1015,13 @@ fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
          the condition rows above hold only over an empty set",
         seen.loop_tests,
         seen.side_conditions
+    );
+    // No corpus loop has a comma-list condition, so that row is left to the
+    // drive tests; an echoing clause's value-only one is in the corpus.
+    assert!(
+        seen.echoing_loop_tests > 0,
+        "no corpus loop condition compiled to an echoing clause's value-only test region, so \
+         that row above holds only over an empty set"
     );
     assert!(
         seen.guard_tests > 0,
