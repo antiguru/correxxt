@@ -2950,6 +2950,8 @@ impl Interp {
     ///
     /// # Panics
     /// As [`Interp::native_frame`].
+    ///
+    /// [`Activity::native_handles`]: crate::activity::Activity::native_handles
     fn native_token(&self) -> u64 {
         let row = self.activity.native_handles.len() - 1;
         u64::cast_from(row) << 32 | u64::from(self.activity.native_handles[row].id)

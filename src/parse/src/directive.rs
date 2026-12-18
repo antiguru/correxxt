@@ -47,7 +47,7 @@ const DIR_ROUTINE: usize = 8;
 // named, and `tests::every_sub_directive_is_reachable` pairs each with a
 // directive that accepts it.
 /// The option slots one directive has filled: the slot, the sub-directive
-/// that filled it and its spelling, for [`Parser::fill`].
+/// that filled it and its spelling, for [`Dir::fill`].
 #[derive(Default)]
 struct Slots(Vec<(u8, usize, Vec<u8>)>);
 

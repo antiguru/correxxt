@@ -71,7 +71,7 @@ type Run = fn(&mut Interp, &'static [u8], Args<'_>) -> Result<ObjRef, Failure>;
 struct Builtin {
     /// The name as the language spells it, which is upper case.
     /// Compared against the call site's own bytes without upcasing either
-    /// side -- see [`dispatch`] for the measurement that makes that the rule
+    /// side -- see [`dispatch`](crate::dispatch) for the measurement that makes that the rule
     /// rather than a shortcut.
     name: &'static [u8],
     /// The fewest arguments the builtin accepts, which is also the number of
@@ -79,7 +79,7 @@ struct Builtin {
     min: usize,
     /// The most the builtin accepts, or `None` for a variadic builtin.
     max: Option<usize>,
-    /// The code, taking this row's own [`name`] as its second argument.
+    /// The code, taking this row's own [`name`](Self::name) as its second argument.
     run: Run,
 }
 

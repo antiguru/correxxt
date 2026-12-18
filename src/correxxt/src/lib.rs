@@ -1768,7 +1768,7 @@ struct Interp {
     /// has `MessageClass`'s `flagAllNotified`.
     unnotified_messages: rustc_hash::FxHashSet<ObjRef>,
     /// The methods a directive implements itself -- see [`GeneratedMethod`]
-    /// for why these are not rows of [`method_bodies`], which is a
+    /// for why these are not rows of [`method_bodies`](Self::method_bodies), which is a
     /// measurement rather than a taxonomy.
     generated_methods: FxHashMap<MethodId, GeneratedMethod>,
     /// Which `LIBRARY REXX` entry point each `::METHOD ... EXTERNAL` bound
@@ -2160,7 +2160,9 @@ impl PackageStart {
     }
 }
 
-/// One entry of [`Interp::merged_public_routines`].
+/// One entry of [`PackageData::merged_public_routines`].
+///
+/// [`PackageData::merged_public_routines`]: crate::package_state::PackageData::merged_public_routines
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum MergedRoutine {
     /// A `::ROUTINE` a required package declared or imported, and the
@@ -2924,7 +2926,7 @@ impl Interp {
         self.run_as_started(program, StartType::Command, None)
     }
 
-    /// [`Interp::run`] as an embedding starts it: called as `start` says,
+    /// `Interp::run` as an embedding starts it: called as `start` says,
     /// with `address` the initial environment.
     fn run_as_started(
         &mut self,
@@ -4529,7 +4531,7 @@ impl Interp {
         class
     }
 
-    /// [`alloc_with`], for an object the collector must never take.
+    /// [`alloc_with`](Self::alloc_with), for an object the collector must never take.
     fn alloc_immortal_with(
         &mut self,
         behaviour: correxxt_core::BehaviourId,
@@ -5110,7 +5112,7 @@ fn unrestorable_outcome(raised: Raised) -> Outcome {
     }
 }
 
-/// What [`execute_as`] does with the program it parses.
+/// What `execute_as` does with the program it parses.
 #[derive(Copy, Clone)]
 enum Entry<'a> {
     /// Runs it.
@@ -5157,7 +5159,7 @@ fn execute_as(
     outcome
 }
 
-/// [`execute_as`], answering the interpreter with the outcome where a call is
+/// `execute_as`, answering the interpreter with the outcome where a call is
 /// still in flight: a pool thread still running a call ends it under the
 /// baton, through this interpreter's state, which therefore outlives the
 /// run until [`Interp::wind_down`] has served that end.
