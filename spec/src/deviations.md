@@ -2358,6 +2358,18 @@ clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
 first instruction, and the CALL handler after its second. Ruled by the owner
 on 2026-12-18 (#1883).
 
+## 246. A HALT pending at a CATCH after an INTERPRET ends the program in ooRexx
+
+A HALT that the host asks for while the last clause of the text of an
+INTERPRET runs, where that clause raises a condition that a CATCH clause
+takes, is taken at the start of the CATCH clause, as [Deviation
+245](#245-a-halt-pending-as-a-catch-or-finally-clause-starts) says, and a
+`CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
+included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
+instruction is a SAY, raises the HALT while the SAY writes its line, where no
+trap for HALT is on, and ends the program with Error 4.1. Ruled by the owner
+on 2026-12-18 (#1933).
+
 ## 247. renameTo reads the argument's absolutePath
 
 `File~renameTo` moves the file to the path that the argument's `absolutePath`
