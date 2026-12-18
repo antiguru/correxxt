@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::Concept;
 use crate::gate_tables::{
     Descriptors, Structural, compare_raw, excerpt, is_loud, refused_construct, run_gate_probe,
-    stdout_lines,
+    stdout_lines, unfinished_probe,
 };
 use crate::support;
 use crate::support::oracle::{CppOutcome, did_not_finish, wrapped_exit_code};
@@ -250,6 +250,10 @@ pub(crate) fn run_probe(
     }
 
     let crate_side = run_gate_probe(&abs);
+    if let Some(failure) = unfinished_probe(&crate_side, probe) {
+        structural.push(failure);
+        return None;
+    }
     let cpp: CppOutcome = oracle.run(&abs);
     if did_not_finish(&cpp) {
         structural.push(Structural {

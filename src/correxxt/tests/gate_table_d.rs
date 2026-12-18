@@ -2,6 +2,7 @@
 
 mod gate_tables;
 mod support;
+mod watchdog;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -9,8 +10,8 @@ use std::path::{Path, PathBuf};
 
 use gate_tables::{
     Descriptors, Report, Structural, Verdict, assert_no_structural_failures, compare_raw, excerpt,
-    is_loud, refused_construct, run_gate_probe, stdout_lines, verdict, verdict_is_gated,
-    verdict_label,
+    is_loud, refused_construct, run_gate_probe, stdout_lines, unfinished_probe, verdict,
+    verdict_is_gated, verdict_label,
 };
 use support::oracle::{did_not_finish, wrapped_exit_code};
 
@@ -291,6 +292,10 @@ fn directive_option_gate_table() {
         };
 
         let crate_side = run_gate_probe(&abs);
+        if let Some(failure) = unfinished_probe(&crate_side, &probe) {
+            structural.push(failure);
+            continue;
+        }
         let cpp = oracle.run(&abs);
         if did_not_finish(&cpp) {
             structural.push(Structural {
