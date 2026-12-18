@@ -95,7 +95,7 @@
   if n < 1 then raise syntax 93.901 array (1)
   if n > 1 then raise syntax 93.902 array (1)
   source = arg(1)
-  if source~isInstanceOf(.method) then custom = source
+  if source~isA(.method) then custom = source
   else custom = .method~new('MAKESTRINGIMPL', source)
 
 ::method unsetMakeString class
