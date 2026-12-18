@@ -2202,3 +2202,12 @@ answer otherwise in these places:
   it, `.nil` included, raises `SYNTAX 97.1`.
 
 Ruled by the owner on 2026-12-17 (#1806).
+
+## 242. writeLines takes an Array subclass from request
+
+`File~writeLines` accepts an instance of a subclass of `Array` as the answer to
+the `request` with `ARRAY` that it sends the collection, since such an
+instance is an array, and writes its items; it sends the answer `hasIndex` for
+each position and reads that answer as an IF reads its value
+([rule](r:class.file.deviation.242)). ooRexx raises `SYNTAX 98.913` for such an
+answer and sends it no `hasIndex`. Ruled by the owner on 2026-12-18 (#1854).

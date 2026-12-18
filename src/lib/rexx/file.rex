@@ -448,8 +448,9 @@
   if value \== '' then stream~charOut(value)
   stream~close
 
--- r[class.file.writelines], r[class.file.deviation.118]: the collection, the
--- mode and the name are checked in that order.
+-- r[class.file.writelines], r[class.file.deviation.118],
+-- r[class.file.deviation.242]: the collection, the mode and the name are
+-- checked in that order.
 ::method writeLines class
   use strict arg name, collection, mode = 'A'
   if \ ('' || collection~isA(.OrderedCollection)) then
@@ -467,7 +468,7 @@
   if \items~isA:.Object(.Array) then raise syntax 98.913 array(collection)
   content = .MutableBuffer~new
   do i = 1 to items~size
-    if \items~hasIndex(i) then iterate
+    if \ ('' || items~hasIndex(i)) then iterate
     item = items[i]
     value = self~correxxt_string(item)
     if .nil == value then value = self~correxxt_string(item~request('STRING'))
