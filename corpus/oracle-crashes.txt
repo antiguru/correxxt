@@ -2157,3 +2157,36 @@ the item is the object and the argument is a string, as in
 
 This crate raises `SYNTAX 91.999` at each of these (`r[expr.logical.truth]`).
 Cause not investigated; no upstream ticket.
+
+## 80. CommandContext's `raise` of a SYNTAX condition, given a description object whose `isA` answers true
+
+    x = .commandhandler~register('H', .h~new)
+    address H 'go'
+    say 'survived'
+    ::class h inherit CommandHandler
+    ::method command
+      use arg command, caller
+      caller~raise('SYNTAX', '40.1', .d~new)
+      return 0
+    ::class d
+    ::method isA
+      return .true
+
+Effect: SIGSEGV, rc 139, 3 of 3 at r13934 from a fresh directory under
+`memcap 8G` and `timeout 30`, with writable private `XDG_RUNTIME_DIR` and
+`REXX_API_DIR` directories and `LD_LIBRARY_PATH` naming the oracle's library
+directory; `survived` is never written. `isA` returning the string `'1'`
+crashed it too, 1 of 1. Returning `.false`, `'0'`, a plain string or an
+array, or the description missing, ended in `Error 40.1` rc 216 (the
+description's text, or `&1` where it is missing), 1 of 1 each. `.nil`, an
+object, `' 1'`, `'1.0'` and `'01'` raised 97.1, 34.901 or 91.999, from the
+answer being read as a truth value, 1 of 1 each. The crash does not depend on
+which SYNTAX code is given: `40.1`, `40.3`, `40.900`, `4.1` and `48.1` crashed,
+1 of 1 each, and a code the condition does not know (`5.1`, `99.999`, `21.1`)
+raised `98.941` before the description was read. It does depend on the
+condition name being SYNTAX: ERROR, FAILURE, NOTREADY and NOVALUE with the same
+description ended with rc 0, 1 of 1 each, and HALT raised its own condition.
+
+This crate ends the same program with `Error 40.1`, `&1` as for an array
+description, rc 216 (`r[class.commandcontext.raise]`). Cause not
+investigated; no upstream ticket.
