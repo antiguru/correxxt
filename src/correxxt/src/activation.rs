@@ -1783,6 +1783,9 @@ impl Interp {
             self.end_cold();
         }
         let ended = self.activity.running.take()?;
+        if !self.activity.issues.is_empty() {
+            crate::redirect::drop_ended_issues(&mut self.activity.issues, ended.id);
+        }
         self.activity.running = self.activity.suspended.pop();
         // The resumed caller's setting, or `OFF` where nothing is left to
         // resume -- which is the state `Interp::new` starts in.

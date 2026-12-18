@@ -1634,3 +1634,87 @@ exit
         "finally\nsyntax 42.3 after 2 calls\n"
     );
 }
+
+/// The expressions of an `ADDRESS env command WITH ...`'s own redirections
+/// run from the clause's ops, and none runs a value region; an issue opened
+/// in a callee its expression calls, or left behind by a raise out of one of
+/// them, leaves the command that opened around it its own.
+#[test]
+fn address_with_expressions_run_their_ops() {
+    let runs = |program: &str, expected_stdout: &str| {
+        let before = value_region_runs();
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
+        value_region_runs() - before
+    };
+    assert_eq!(
+        runs(
+            "i = .array~of('in')\na = .array~new\ne = .array~new\n\
+             address system 'cat; echo err >&2' with input using (i) output using (pick(a)) \
+             error using (e)\nsay a[1] e[1]\nexit\npick: return arg(1)\n",
+            "in err\n"
+        ),
+        0,
+        "every stream from an expression"
+    );
+    assert_eq!(
+        runs(
+            "a = .array~new\naddress system 'echo outer' with output using (inner(a))\n\
+             say a[1]\nexit\n\
+             inner: b = .array~new\n  address system 'echo inner' with output using (b)\n  \
+             say b[1]\n  return arg(1)\n",
+            "inner\nouter\n"
+        ),
+        0,
+        "a command issued inside the expression of another"
+    );
+    assert_eq!(
+        runs(
+            "do n = 1 to 2\n  a = .array~new\n  do\n    \
+             address system 'echo' n with output using (pick(n, a))\n    say a[1]\n  \
+             catch syntax\n    say 'caught' n\n  end\nend\nexit\n\
+             pick: if arg(1) = 1 then return 1 / 0\n  return arg(2)\n",
+            "caught 1\n2\n"
+        ),
+        0,
+        "a command opened again after a raise left the first one behind"
+    );
+}
+
+/// An issue that a raise out of an `ADDRESS ... WITH` left behind in a called
+/// routine goes when the routine returns: each later call opens its command
+/// with only its own issue held, rather than one more for every earlier call
+/// that caught the raise.
+#[test]
+fn a_routine_that_returns_drops_the_issue_a_raise_left() {
+    let program = "\
+do i = 1 to 3
+  call f
+end
+say 'done'
+exit
+f: procedure
+  a = .array~of('x')
+  do
+    address system 'cat' with input using (a) output using (.nil~zzz)
+  catch syntax
+  end
+  return
+";
+    crate::redirect::take_most_issues_held();
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "done\n");
+    assert_eq!(crate::redirect::take_most_issues_held(), 1);
+}

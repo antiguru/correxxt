@@ -86,6 +86,19 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::ExecWith { index: at, src } => {
                 out.push_str(&format!("{index}: ExecWith index={at} src={src}\n"));
             }
+            Op::CommandOpen { index: at, src } => {
+                out.push_str(&format!("{index}: CommandOpen index={at} src={src}\n"));
+            }
+            Op::Redirect {
+                index: at,
+                stream,
+                src,
+            } => {
+                out.push_str(&format!(
+                    "{index}: Redirect index={at} stream={stream:?} src={}\n",
+                    render_arg(*src)
+                ));
+            }
             Op::RaisePart {
                 index: at,
                 part,

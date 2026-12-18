@@ -399,10 +399,18 @@ with its echo ops among them. What an expression runs as depends on where it is 
   the slot's ops and `Op::Answer`, compiled with the body after its last op, where no fall-through
   reaches, found by the slot's root and run by `Interp::run_value` on the step function's Rust
   stack, pinned. These are a `GUARD ... WHEN` condition (from the side table of conditions instead
-  while `TRACE` shows no intermediates and `value_only` holds for it); a `WHILE` or `UNTIL`
-  condition that neither the side table nor the loop's test region takes; and an `ADDRESS`
-  command's own `WITH` redirections. A lookup that finds no region is a compiler defect,
-  which `Loud::value_region_missing` reports.
+  while `TRACE` shows no intermediates and `value_only` holds for it); and a `WHILE` or `UNTIL`
+  condition that neither the side table nor the loop's test region takes. A lookup that finds
+  no region is a compiler defect, which `Loud::value_region_missing` reports.
+* **An `ADDRESS env command WITH ...`** issues its command across ops of its clause, so the
+  expressions of its own redirections run in the clause's stream like any other: its
+  expression's ops, then `CommandOpen` (the string request, the `>>>` line and the
+  configuration the environment has stored), then for each stream, `INPUT`, `OUTPUT`, `ERROR`,
+  the ops of that stream's own expression and a `Redirect` that resolves it, and last
+  `ExecWith`, which issues the command. The command opened and the streams resolved so far
+  wait on the activity between those ops (`redirect::Issue`), where they are roots; an op that
+  finds no command its clause opened is a compiler defect, which `Loud::command_not_opened`
+  reports.
 * **An expression outside any body's chunk** runs as a value chunk (`ir::compile_value`), a chunk
   of one value region: a `::CONSTANT` value, compiled unsettled and against `Plan::default()`
   (`install/constant_expression.rs`); and a stored `ADDRESS ... WITH` redirection, compiled at each

@@ -26,9 +26,10 @@ impl ValidOps {
                 | Op::Store { src, .. }
                 | Op::Answer { src }
                 | Op::ListTest { src, .. } => inside(src),
-                Op::PushArg { src } | Op::TraceArgument { src } | Op::TargetArgument { src } => {
-                    arg(src)
-                }
+                Op::PushArg { src }
+                | Op::TraceArgument { src }
+                | Op::TargetArgument { src }
+                | Op::Redirect { src, .. } => arg(src),
                 Op::AssignTarget {
                     value,
                     parts,
@@ -63,6 +64,7 @@ impl ValidOps {
                 | Op::SelectCase { src, .. }
                 | Op::ExecValue { src, .. }
                 | Op::ExecWith { src, .. }
+                | Op::CommandOpen { src, .. }
                 | Op::CallTarget { src, .. }
                 | Op::CallDynamic { src, .. }
                 | Op::UseArg(UseArgOp::BindDefault { src, .. })
