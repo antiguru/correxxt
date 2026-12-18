@@ -821,6 +821,82 @@ fn a_pinned_socket_wait_reported_before_it_switches_to_polling_is_reported_once(
     assert_pinned_stall(&stderr(&outcome), "a socket");
 }
 
+/// [`run_with`] on an interpreter whose first socket wait's reactor or
+/// pool-thread wait ends `seconds` after it starts, before the wait is over,
+/// and is replaced by another, so that the wait goes on off the baton.
+#[cfg(unix)]
+fn run_replacing_socket_helper_after(
+    seconds: u64,
+    source: &str,
+    invocation: Invocation,
+) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            crate::set_lapse_socket_helper_replaced(std::time::Duration::from_secs(seconds));
+            crate::execute_on(
+                b"/tmp/scheduler.rex",
+                text,
+                false,
+                invocation,
+                Some(crate::INTERPRETER_STACK_BYTES),
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run answers")
+}
+
+/// [`a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start`]
+/// where the wait's reactor or pool-thread wait ends three seconds in and
+/// another takes its place: the watch counts from the wait's start, not
+/// from the second's, so the line comes five seconds after the wait began,
+/// before the other process ends it seven seconds in.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(7),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_replacing_socket_helper_after(3, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
+/// [`a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start`]
+/// with the replacement six seconds in, after the wait's line was written,
+/// and the other process ending the wait thirteen seconds in: the wait is
+/// reported once, not again five seconds after the replacement.
+// spec: conc.locks.deviation.14
+#[cfg(unix)]
+#[test]
+fn a_pinned_socket_wait_reported_before_its_helper_is_replaced_is_reported_once() {
+    let (source, outcome) = run_outside_wait_by(
+        0,
+        Some(13),
+        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
+        |source, invocation| run_replacing_socket_helper_after(6, source, invocation),
+    );
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
+}
+
 /// [`a_pinned_socket_wait_that_polls_is_reported_and_goes_on`] with the
 /// other process ending the wait after a second, before it is reported, and
 /// a pinned sleep after it longer than the stall bound: the ended wait leaves

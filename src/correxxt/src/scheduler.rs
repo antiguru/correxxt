@@ -1957,7 +1957,7 @@ impl Interp {
             if polled.is_none() && !reported {
                 polled = self.watch_polled_socket_wait(reason, began);
             }
-            let (failure, written) = self.pinned_wait_reported(reason);
+            let (failure, written) = self.pinned_wait_reported(reason, began, !reported);
             reported |= written;
             if let Some(failure) = failure {
                 break Some(failure);
@@ -1975,7 +1975,7 @@ impl Interp {
     }
 
     /// Starts watching the running activity's socket wait as
-    /// [`Interp::watch_stall`] watches one for [`ParkReason::Socket`], where
+    /// [`Interp::watch_stall_since`] watches one for [`ParkReason::Socket`], where
     /// `reason` is the sleep on which it polls its sockets, answering the
     /// watch it replaced as that does. The wait began at `began`. A wait with
     /// a deadline is not watched.
@@ -2005,12 +2005,22 @@ impl Interp {
     /// activity later ([`Interp::stop_callbacks_behind`]), which leaves
     /// [`Activity::lock_to_lender`] set for the caller.
     pub(crate) fn pinned_wait(&mut self, reason: ParkReason) -> Option<Failure> {
-        self.pinned_wait_reported(reason).0
+        let now = self.now();
+        self.pinned_wait_reported(reason, now, true).0
     }
 
-    /// [`Interp::pinned_wait`], answering as well whether the line of the
-    /// watch it started ([`Interp::watch_stall`]) was written during it.
-    fn pinned_wait_reported(&mut self, reason: ParkReason) -> (Option<Failure>, bool) {
+    /// [`Interp::pinned_wait`] for part of a wait that began at `began`,
+    /// watched ([`Interp::watch_stall_since`]) only where `watched`, answering as
+    /// well whether the line of the watch it started was written during it.
+    /// A wait re-tested after its reactor or pool thread ended and another
+    /// took its place is one wait: its watch counts from the wait's start,
+    /// and once its line was written it is not watched again.
+    fn pinned_wait_reported(
+        &mut self,
+        reason: ParkReason,
+        began: Instant,
+        watched: bool,
+    ) -> (Option<Failure>, bool) {
         pinned_park!(self, reason);
         self.activity.lock_to_lender = false;
         self.activity.kept_place = None;
@@ -2027,7 +2037,11 @@ impl Interp {
             Ok(Waited::Blocked { inverted: true })
         } else {
             let waiting = self.set_callback_waiting(true);
-            let replaced = self.watch_stall(reason);
+            let replaced = if watched {
+                self.watch_stall_since(reason, false, began)
+            } else {
+                None
+            };
             self.activities
                 .pinned_waits
                 .push(self.activities.owners.len());
@@ -2419,14 +2433,9 @@ impl Interp {
     /// inverted wait. Answers `Some` with the watch it replaced, and `None`
     /// where it left the watch in place. Waits that end by themselves, a
     /// sleep's or a timed one's, are not watched, and a wait that is not a
-    /// callback's leaves a callback's watch in place.
-    fn watch_stall(&mut self, reason: ParkReason) -> Option<Option<Stall>> {
-        let now = self.now();
-        self.watch_stall_since(reason, false, now)
-    }
-
-    /// [`Interp::watch_stall`] for a wait that began at `began`, for a socket
-    /// wait that polls its sockets on a short sleep where `polled`.
+    /// callback's leaves a callback's watch in place. The wait began at
+    /// `began`; it is a socket wait that polls its sockets on a short sleep
+    /// where `polled`.
     fn watch_stall_since(
         &mut self,
         reason: ParkReason,
@@ -2508,7 +2517,7 @@ impl Interp {
     fn stopped_below(&self, level: usize) -> Option<ActivityId> {
         let table = &self.activities;
         // The root's call waits until `Terminate` whatever the loop does, as
-        // in [`Interp::watch_stall`], so a line naming it would point at
+        // in [`Interp::watch_stall_since`], so a line naming it would point at
         // nothing frozen.
         let root = self.root_call_in_flight().map(|(activity, _)| activity);
         (table.owners[..level].iter().rev())
