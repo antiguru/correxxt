@@ -7,6 +7,7 @@
 )]
 
 mod support;
+mod watchdog;
 
 use std::fs;
 use std::path::PathBuf;
@@ -100,10 +101,13 @@ fn parse_version_answers_language_level_6_07() {
         .to_str()
         .unwrap_or_else(|| panic!("probe path {} is not valid UTF-8", file.display()));
     let text = fs::read(&file).unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
-    let rust = correxxt::run_program(
+    let rust = watchdog::finished(
+        correxxt::run_program(
+            path,
+            text,
+            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
+        ),
         path,
-        text,
-        correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
     );
     assert_eq!(
         String::from_utf8_lossy(&rust.stdout),

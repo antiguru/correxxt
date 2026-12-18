@@ -40,7 +40,9 @@ pub const ROW_DEADLINE: Duration = Duration::from_secs(60);
 /// Layer 2's bound on the wait for one sweep row.
 pub const ROW_ABANDON: Duration = Duration::from_secs(90);
 
-/// [`run_program`], bounded both ways.
+/// [`run_program`], bounded both ways. A run stopped at either bound comes back
+/// as an outcome [`did_not_finish`] reads, for a caller that records it; one
+/// that reads the run's output as its answer takes [`run_to_its_end`].
 pub fn run_bounded(path: &str, text: Vec<u8>, invocation: Invocation) -> Outcome {
     run_bounded_with(
         path,
@@ -95,4 +97,34 @@ pub fn abandoned(path: &str, after: Duration) -> Outcome {
 pub fn did_not_finish(outcome: &Outcome) -> bool {
     outcome.stderr.ends_with(correxxt::DEADLINE_REPORT)
         || outcome.stderr.starts_with(b"rexx-watchdog: ")
+}
+
+/// What a run that did not finish printed, as the message of a check that
+/// fails it, naming `what`: `None` for a run that finished. A run stopped at
+/// its bound may have printed some or all of the expected answer before it
+/// stopped, so its output is evidence of where it stopped, never an answer.
+pub fn unfinished(outcome: &Outcome, what: &str) -> Option<String> {
+    did_not_finish(outcome).then(|| {
+        format!(
+            "{what} did not end on its own: rc {}\n--- stdout\n{}\n--- stderr\n{}",
+            outcome.exit_code,
+            String::from_utf8_lossy(&outcome.stdout),
+            String::from_utf8_lossy(&outcome.stderr)
+        )
+    })
+}
+
+/// Fails, with [`unfinished`]'s message, where `outcome` is a run that did not
+/// finish; hands it back otherwise. Every in-process run whose output a test
+/// reads as an answer goes through here.
+pub fn finished(outcome: Outcome, what: &str) -> Outcome {
+    if let Some(message) = unfinished(&outcome, what) {
+        panic!("{message}");
+    }
+    outcome
+}
+
+/// [`run_bounded`], failing where the run did not finish.
+pub fn run_to_its_end(path: &str, text: Vec<u8>, invocation: Invocation) -> Outcome {
+    finished(run_bounded(path, text, invocation), path)
 }

@@ -62,15 +62,10 @@ fn fresh_run_dir() -> PathBuf {
 
 /// This interpreter's stdout for `program`, which must have ended normally.
 fn ours(name: &str, program: &str) -> String {
-    let outcome = watchdog::run_bounded(
+    let outcome = watchdog::run_to_its_end(
         name,
         program.as_bytes().to_vec(),
         Invocation::none().with_input(correxxt::ProgramInput::Bytes(Vec::new())),
-    );
-    assert!(
-        !watchdog::did_not_finish(&outcome),
-        "{name} did not finish: {}",
-        String::from_utf8_lossy(&outcome.stderr)
     );
     String::from_utf8_lossy(&outcome.stdout).into_owned()
 }

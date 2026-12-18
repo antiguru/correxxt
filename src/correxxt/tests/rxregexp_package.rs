@@ -29,7 +29,7 @@ fn a_programs_own_rxregexp_cls_wins() {
     .expect("the program's package");
     let program = dir.join("main.rex");
     let source = "say .RegularExpression~new~which\n::requires \"rxregexp.cls\"\n";
-    let outcome = watchdog::run_bounded(
+    let outcome = watchdog::run_to_its_end(
         program.to_str().expect("a UTF-8 path"),
         source.as_bytes().to_vec(),
         Invocation::none(),

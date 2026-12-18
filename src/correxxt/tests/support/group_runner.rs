@@ -1673,7 +1673,17 @@ pub fn rows_in_parallel<R: Sync, T: Send>(
         .collect()
 }
 
+/// What the two sides of one test found. A run of ours stopped at its
+/// deadline differs, with what it printed kept, before any reading of its
+/// stderr: the deadline's own report starts `correxxt: ` as a refusal does,
+/// and a refusal keeps no output of ours.
 fn compare(theirs: Run, ours: Run) -> Outcome {
+    if ours.status.is_none() {
+        return Outcome::Differ {
+            oracle: theirs,
+            ours,
+        };
+    }
     let stderr = String::from_utf8_lossy(&ours.stderr).into_owned();
     if let Some(line) = stderr.lines().find(|line| line.starts_with("correxxt: ")) {
         return Outcome::Refused {

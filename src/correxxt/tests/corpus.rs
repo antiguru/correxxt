@@ -473,14 +473,11 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
     // finish produced no answer to compare: leaving it to the byte comparison
     // would make it red only under the gate, where the oracle's own
     // non-finish above is red in every mode.
-    if watchdog::did_not_finish(&rust) {
+    if let Some(report) = watchdog::unfinished(&rust, "the crate's run") {
         return Some(Mismatch {
             rel_path: rel_path.to_string(),
             owner: None,
-            reason: format!(
-                "the crate did not finish: {:?} -- a structural failure, not a byte comparison",
-                String::from_utf8_lossy(&rust.stderr).trim_end()
-            ),
+            reason: format!("{report}\n-- a structural failure, not a byte comparison"),
             structural: true,
         });
     }
@@ -868,7 +865,10 @@ fn a_sidecar_changes_what_an_interpreter_answers(shard: usize) {
         let dir = &dirs[at].0;
         let overrides = resolved_environment(sidecar, dir);
         let cwd = prepare_run_directory(dir, sidecar);
-        run_rust(abs, &cwd, &overrides, sidecar.stdin.as_deref())
+        watchdog::finished(
+            run_rust(abs, &cwd, &overrides, sidecar.stdin.as_deref()),
+            &abs.display().to_string(),
+        )
     };
     // **Runs that are to miss a library come first.** These runs share one
     // process, and once a run has loaded a library, a later load by the same

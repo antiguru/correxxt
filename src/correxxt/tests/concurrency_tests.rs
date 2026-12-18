@@ -869,14 +869,16 @@ mod derived_runs {
         outcome
     }
 
-    /// The run's outcome: the refusal, a deadline, or the summary's class.
+    /// The run's outcome: a deadline, the refusal, or the summary's class.
+    /// The deadline comes first: its report starts `correxxt: ` as a refusal
+    /// does.
     pub(super) fn outcome_of(outcome: &Outcome) -> String {
+        if super::watchdog::did_not_finish(outcome) {
+            return "did not finish".to_string();
+        }
         let stderr = String::from_utf8_lossy(&outcome.stderr);
         if let Some(line) = stderr.lines().find(|line| line.starts_with("correxxt: ")) {
             return format!("refused at {}", &line["correxxt: ".len()..]);
-        }
-        if super::watchdog::did_not_finish(outcome) {
-            return "did not finish".to_string();
         }
         let stdout = String::from_utf8_lossy(&outcome.stdout);
         let value = |label: &str| {
@@ -894,6 +896,18 @@ mod derived_runs {
         };
         format!("{class}, rc {}", outcome.exit_code)
     }
+
+    /// A run stopped at its deadline reads as one that did not finish, not as
+    /// a refusal and not as the summary it printed before it stopped.
+    #[test]
+    fn a_run_stopped_at_its_deadline_did_not_finish() {
+        let outcome = Outcome::new(
+            correxxt::DEADLINE_EXIT,
+            b"Tests ran:           1\nErrors:              0\nFailures:            0\n".to_vec(),
+            correxxt::DEADLINE_REPORT.to_vec(),
+        );
+        assert_eq!(outcome_of(&outcome), "did not finish");
+    }
 }
 
 /// The sharing fraction.
@@ -910,10 +924,13 @@ mod sharing {
     use super::group_runner::{reaching_rxapi, worktree};
 
     fn sharing_of(source: &str) -> (String, SharingReport) {
-        let outcome = run_program(
+        let outcome = super::watchdog::finished(
+            run_program(
+                "probe.rex",
+                source.as_bytes().to_vec(),
+                Invocation::none().with_deadline(super::support::oracle::RUN_DEADLINE),
+            ),
             "probe.rex",
-            source.as_bytes().to_vec(),
-            Invocation::none().with_deadline(super::support::oracle::RUN_DEADLINE),
         );
         (
             String::from_utf8_lossy(&outcome.stdout).into_owned(),
@@ -1160,12 +1177,15 @@ mod measured {
             fs::write(&staged, EXTF).expect("the external routine");
             fs::rename(&staged, &extf).expect("the external routine in place");
         }
-        let outcome = run_program(
+        let outcome = super::watchdog::finished(
+            run_program(
+                "probe.rex",
+                source.as_bytes().to_vec(),
+                Invocation::none()
+                    .with_deadline(super::support::oracle::RUN_DEADLINE)
+                    .with_directory(dir),
+            ),
             "probe.rex",
-            source.as_bytes().to_vec(),
-            Invocation::none()
-                .with_deadline(super::support::oracle::RUN_DEADLINE)
-                .with_directory(dir),
         );
         assert_eq!(outcome.pinning.unbalanced, 0, "a pinned frame left pushed");
         outcome.pinning
@@ -1189,12 +1209,15 @@ mod measured {
                       arr~sortWith(.cmp~new)\nsay 'sorted'\n\
                       ::class t\n::method other\n  say 'other ran'\n\
                       ::class cmp\n::method compare\n  use arg l, r\n  return l - r\n";
-        let outcome = run_program(
+        let outcome = super::watchdog::finished(
+            run_program(
+                "probe.rex",
+                source.as_bytes().to_vec(),
+                Invocation::none()
+                    .with_deadline(super::support::oracle::RUN_DEADLINE)
+                    .with_switch_mode(SwitchMode::AtClause(4)),
+            ),
             "probe.rex",
-            source.as_bytes().to_vec(),
-            Invocation::none()
-                .with_deadline(super::support::oracle::RUN_DEADLINE)
-                .with_switch_mode(SwitchMode::AtClause(4)),
         );
         assert_eq!(
             String::from_utf8_lossy(&outcome.stdout),
@@ -1288,12 +1311,15 @@ mod measured {
             )
         };
         let run = |wait: &str| {
-            run_program(
+            super::watchdog::finished(
+                run_program(
+                    "probe.rex",
+                    source(wait).into_bytes(),
+                    Invocation::none()
+                        .with_deadline(super::support::oracle::RUN_DEADLINE)
+                        .with_switch_mode(SwitchMode::EveryOpportunity),
+                ),
                 "probe.rex",
-                source(wait).into_bytes(),
-                Invocation::none()
-                    .with_deadline(super::support::oracle::RUN_DEADLINE)
-                    .with_switch_mode(SwitchMode::EveryOpportunity),
             )
         };
         let pinned = run("interpret \"do while \\self~done; end\"");
