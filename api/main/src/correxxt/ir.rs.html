@@ -579,7 +579,7 @@
 <a href=#579 id=579 data-nosnippet>579</a>    }
 <a href=#580 id=580 data-nosnippet>580</a>}
 <a href=#581 id=581 data-nosnippet>581</a>
-<a href=#582 id=582 data-nosnippet>582</a><span class="doccomment">/// Why [`compile`] answered no chunk. Neither is a language construct the
+<a href=#582 id=582 data-nosnippet>582</a><span class="doccomment">/// Why [`compile()`] answered no chunk. Neither is a language construct the
 <a href=#583 id=583 data-nosnippet>583</a>/// compiler refuses: every instruction compiles.
 <a href=#584 id=584 data-nosnippet>584</a></span><span class="attr">#[derive(Debug)]
 <a href=#585 id=585 data-nosnippet>585</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Refused {
@@ -690,7 +690,7 @@
 <a href=#690 id=690 data-nosnippet>690</a><span class="doccomment">/// One call site's kept resolution, or none yet, with the
 <a href=#691 id=691 data-nosnippet>691</a>/// `Interp::routine_generation` it was made under. A `Routine` copy the kept
 <a href=#692 id=692 data-nosnippet>692</a>/// resolution names is pinned, and the program of a `::ROUTINE` it names in
-<a href=#693 id=693 data-nosnippet>693</a>/// another program is held ([`Interp::repin`]), while the site keeps it.
+<a href=#693 id=693 data-nosnippet>693</a>/// another program is held ([`Interp::repin`](crate::Interp::repin)), while the site keeps it.
 <a href=#694 id=694 data-nosnippet>694</a></span><span class="kw">struct </span>CallSite {
 <a href=#695 id=695 data-nosnippet>695</a>    resolved: Cell&lt;<span class="prelude-ty">Option</span>&lt;Resolved&gt;&gt;,
 <a href=#696 id=696 data-nosnippet>696</a>    generation: Cell&lt;u32&gt;,

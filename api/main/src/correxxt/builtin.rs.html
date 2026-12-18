@@ -71,7 +71,7 @@
 <a href=#71 id=71 data-nosnippet>71</a></span><span class="kw">struct </span>Builtin {
 <a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// The name as the language spells it, which is upper case.
 <a href=#73 id=73 data-nosnippet>73</a>    /// Compared against the call site's own bytes without upcasing either
-<a href=#74 id=74 data-nosnippet>74</a>    /// side -- see [`dispatch`] for the measurement that makes that the rule
+<a href=#74 id=74 data-nosnippet>74</a>    /// side -- see [`dispatch`](crate::dispatch) for the measurement that makes that the rule
 <a href=#75 id=75 data-nosnippet>75</a>    /// rather than a shortcut.
 <a href=#76 id=76 data-nosnippet>76</a>    </span>name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
 <a href=#77 id=77 data-nosnippet>77</a>    <span class="doccomment">/// The fewest arguments the builtin accepts, which is also the number of
@@ -79,7 +79,7 @@
 <a href=#79 id=79 data-nosnippet>79</a>    </span>min: usize,
 <a href=#80 id=80 data-nosnippet>80</a>    <span class="doccomment">/// The most the builtin accepts, or `None` for a variadic builtin.
 <a href=#81 id=81 data-nosnippet>81</a>    </span>max: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// The code, taking this row's own [`name`] as its second argument.
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// The code, taking this row's own [`name`](Self::name) as its second argument.
 <a href=#83 id=83 data-nosnippet>83</a>    </span>run: Run,
 <a href=#84 id=84 data-nosnippet>84</a>}
 <a href=#85 id=85 data-nosnippet>85</a>

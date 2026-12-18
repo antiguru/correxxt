@@ -247,9 +247,13 @@ say SockClose(999) errno SockClose(-1) errno SockClose(1000000) errno
 <div class="rule" id="r-rxsock.sockets.address"><a href="#r-rxsock.sockets.address">[rxsock.sockets.address]</a></div>
 <p>An address is given as a stem, named as a string that ends with a point: its field
 <code>family</code> is <code>AF_INET</code> or its number <code>2</code>, its field <code>port</code> the port number, and its
-field <code>addr</code> an Internet address in dotted form, where <code>0.0.0.0</code> and an <code>addr</code> that
-is not set are the address of every interface of the host, and <code>127.0.0.1</code> is the
-loopback interface. A <code>port</code> of <code>0</code> asks the system for a free port when the
+field <code>addr</code> an Internet address in dotted form, where <code>0.0.0.0</code> is the address of
+every interface of the host and <code>127.0.0.1</code> the loopback interface. A stem where
+any of the three fields is not set is read as the address whose fields are all
+zero, its family <code>0</code> included, whatever the fields that are set hold: it is not
+the address <code>0.0.0.0</code> of the family <code>AF_INET</code>, and <a href="#r-rxsock.sockets.unset">the unset address
+rule</a> says what a call does with it. A <code>port</code> of <code>0</code>
+asks the system for a free port when the
 socket is bound. A function that answers an address sets the three fields of the
 stem it is given: <code>family</code> is the number <code>2</code>, <code>port</code> the port number and <code>addr</code>
 the address in dotted form. <code>SockGetSockName(socket, address)</code> answers the address of the socket
@@ -446,6 +450,71 @@ say SockClose(u1) SockClose(u2)
 1 x 5 again
 9 5 trunc
 0 0
+</code></pre>
+<h2 id="an-address-with-a-field-unset"><a class="header" href="#an-address-with-a-field-unset">An address with a field unset</a></h2>
+<div class="rule" id="r-rxsock.sockets.unset"><a href="#r-rxsock.sockets.unset">[rxsock.sockets.unset]</a></div>
+<p>An address that <a href="#r-rxsock.sockets.address">is read as all zeros</a>, because a
+field of its stem is not set, has the family <code>0</code>, which is <code>AF_UNSPEC</code>. On
+Linux, <code>SockConnect</code> then connects nothing: it answers <code>0</code> and dissolves any
+association the socket has with a peer, so that a stream socket that was
+connected loses its connection, and <code>SockGetPeerName</code> answers <code>-1</code> with the
+error <code>ENOTCONN</code> afterwards. A stream socket that was not connected stays
+unconnected and can still connect. A listening socket at the port that the stem
+names, if it names one, receives no connection. <code>SockBind</code> binds the socket to
+every interface and a free port, whatever port the stem names, and <code>SockSendTo</code>
+on a datagram socket answers <code>-1</code> with the error <code>22</code> and sends nothing, whether
+or not the socket is connected. A connection to the address <code>0.0.0.0</code> of the
+family <code>AF_INET</code>, unlike one to the address read as all zeros, reaches this host
+at <code>127.0.0.1</code>. On other systems, what the three calls do with an address read as
+all zeros, and where a connection to <code>0.0.0.0</code> goes, are unspecified.</p>
+<pre><code class="language-rexx">srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '0.0.0.0'
+say SockBind(srv, 'a.') SockListen(srv, 5) SockGetSockName(srv, 'n.')
+b.family = 'AF_INET'; b.port = n.port
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno
+b.addr = '0.0.0.0'
+d = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(d, 'b.') SockGetPeerName(d, 'p.') p.addr (p.port = n.port)
+say SockClose(c) SockClose(d) SockClose(srv)
+::requires 'rxsock' library
+</code></pre>
+<pre><code class="language-output">0 0 0
+0 -1 ENOTCONN
+0 0 127.0.0.1 1
+0 0 0
+</code></pre>
+<pre><code class="language-rexx">srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind srv, 'a.'
+call SockListen srv, 5
+call SockGetSockName srv, 'n.'
+call SockIoctl srv, 'FIONBIO', 1
+b.family = 'AF_INET'; b.addr = '127.0.0.1'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno SockAccept(srv) errno
+say SockConnect(c, 'n.') SockGetPeerName(c, 'p.') (p.port = n.port)
+conn = SockAccept(srv)
+say SockConnect(c, 'b.') SockGetPeerName(c, 'p.') errno
+b.port = n.port; drop b.addr
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say SockBind(s, 'b.') SockGetSockName(s, 'm.') m.addr (m.port &gt; 0) (m.port = n.port)
+u = SockSocket('AF_INET', 'SOCK_DGRAM', 0)
+call SockBind u, 'a.'
+call SockGetSockName u, 'un.'
+call SockIoctl u, 'FIONBIO', 1
+v = SockSocket('AF_INET', 'SOCK_DGRAM', 0)
+drop un.port
+say SockSendTo(v, 'x', 'un.') errno SockRecv(u, 'got', 10) errno
+say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClose(srv)
+::requires 'rxsock' library
+</code></pre>
+<pre><code class="language-output">0 -1 ENOTCONN -1 EWOULDBLOCK
+0 0 1
+0 -1 ENOTCONN
+0 0 0.0.0.0 1 0
+-1 22 -1 EWOULDBLOCK
+0 0 0 0 0 0
 </code></pre>
 <h2 id="options-and-modes"><a class="header" href="#options-and-modes">Options and modes</a></h2>
 <div class="rule" id="r-rxsock.sockets.options"><a href="#r-rxsock.sockets.options">[rxsock.sockets.options]</a></div>

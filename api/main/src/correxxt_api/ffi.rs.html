@@ -5720,7 +5720,7 @@
 <a href=#5720 id=5720 data-nosnippet>5720</a>    <span class="doccomment">/// `WriteOutput`: one output line.
 <a href=#5721 id=5721 data-nosnippet>5721</a>    ///
 <a href=#5722 id=5722 data-nosnippet>5722</a>    /// # Safety
-<a href=#5723 id=5723 data-nosnippet>5723</a>    /// As [`write`].
+<a href=#5723 id=5723 data-nosnippet>5723</a>    /// As [`write()`].
 <a href=#5724 id=5724 data-nosnippet>5724</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>write_output(
 <a href=#5725 id=5725 data-nosnippet>5725</a>        context: <span class="kw-2">*mut </span>RexxIORedirectorContext_,
 <a href=#5726 id=5726 data-nosnippet>5726</a>        data: CSTRING,
@@ -5733,7 +5733,7 @@
 <a href=#5733 id=5733 data-nosnippet>5733</a>    <span class="doccomment">/// `WriteError`: one error line.
 <a href=#5734 id=5734 data-nosnippet>5734</a>    ///
 <a href=#5735 id=5735 data-nosnippet>5735</a>    /// # Safety
-<a href=#5736 id=5736 data-nosnippet>5736</a>    /// As [`write`].
+<a href=#5736 id=5736 data-nosnippet>5736</a>    /// As [`write()`].
 <a href=#5737 id=5737 data-nosnippet>5737</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>write_error(
 <a href=#5738 id=5738 data-nosnippet>5738</a>        context: <span class="kw-2">*mut </span>RexxIORedirectorContext_,
 <a href=#5739 id=5739 data-nosnippet>5739</a>        data: CSTRING,
@@ -5746,7 +5746,7 @@
 <a href=#5746 id=5746 data-nosnippet>5746</a>    <span class="doccomment">/// `WriteOutputBuffer`: output bytes, split into lines.
 <a href=#5747 id=5747 data-nosnippet>5747</a>    ///
 <a href=#5748 id=5748 data-nosnippet>5748</a>    /// # Safety
-<a href=#5749 id=5749 data-nosnippet>5749</a>    /// As [`write`].
+<a href=#5749 id=5749 data-nosnippet>5749</a>    /// As [`write()`].
 <a href=#5750 id=5750 data-nosnippet>5750</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>write_output_buffer(
 <a href=#5751 id=5751 data-nosnippet>5751</a>        context: <span class="kw-2">*mut </span>RexxIORedirectorContext_,
 <a href=#5752 id=5752 data-nosnippet>5752</a>        data: CSTRING,
@@ -5759,7 +5759,7 @@
 <a href=#5759 id=5759 data-nosnippet>5759</a>    <span class="doccomment">/// `WriteErrorBuffer`: error bytes, split into lines.
 <a href=#5760 id=5760 data-nosnippet>5760</a>    ///
 <a href=#5761 id=5761 data-nosnippet>5761</a>    /// # Safety
-<a href=#5762 id=5762 data-nosnippet>5762</a>    /// As [`write`].
+<a href=#5762 id=5762 data-nosnippet>5762</a>    /// As [`write()`].
 <a href=#5763 id=5763 data-nosnippet>5763</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>write_error_buffer(
 <a href=#5764 id=5764 data-nosnippet>5764</a>        context: <span class="kw-2">*mut </span>RexxIORedirectorContext_,
 <a href=#5765 id=5765 data-nosnippet>5765</a>        data: CSTRING,
