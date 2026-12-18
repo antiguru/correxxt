@@ -295,7 +295,6 @@ fn alt_names(value: &[u8]) -> Result<Vec<AltName>, Malformed> {
     Ok(names)
 }
 
-/// The purposes of an extended key usage extension's value.
 /// The `cA` flag of a basic constraints extension's value: a SEQUENCE of an
 /// optional BOOLEAN, false where omitted, and an optional path length.
 fn is_authority(value: &[u8]) -> Result<bool, Malformed> {
@@ -327,6 +326,7 @@ fn key_cert_sign(value: &[u8]) -> Result<bool, Malformed> {
     }
 }
 
+/// The purposes of an extended key usage extension's value.
 fn key_purposes(value: &[u8]) -> Result<Vec<Vec<u8>>, Malformed> {
     let mut outer = Reader::new(value);
     let mut list = outer.sequence()?;
