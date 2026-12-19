@@ -7,12 +7,13 @@
 )]
 
 mod support;
+mod watchdog;
 
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use support::oracle::{descriptor_diffs, did_not_finish};
+use support::oracle::{assert_finished, descriptor_diffs};
 
 /// Env var that flips this file from a skip into the check. `corpus.rs`'s own
 /// switch, deliberately reused rather than given a fourth spelling.
@@ -100,10 +101,13 @@ fn parse_version_answers_language_level_6_07() {
         .to_str()
         .unwrap_or_else(|| panic!("probe path {} is not valid UTF-8", file.display()));
     let text = fs::read(&file).unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
-    let rust = correxxt::run_program(
+    let rust = watchdog::finished(
+        correxxt::run_program(
+            path,
+            text,
+            correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
+        ),
         path,
-        text,
-        correxxt::Invocation::none().with_deadline(support::oracle::RUN_DEADLINE),
     );
     assert_eq!(
         String::from_utf8_lossy(&rust.stdout),
@@ -147,15 +151,10 @@ fn parse_version_still_answers_what_the_oracle_answers() {
     let cpp = oracle.run(&abs);
 
     // Named even though this file runs exactly one program: `descriptor_diffs`
-    // would otherwise reach `expect_exit_code`'s path-less panic, and an
+    // would otherwise reach `exit_code`'s path-less panic, and an
     // unconditional `assert!` naming the program is the shape this crate's
     // other oracle-invoking harnesses use for the same event.
-    assert!(
-        !did_not_finish(&cpp),
-        "PARSE VERSION's oracle run did not finish: {:?} -- a structural \
-         failure, not a byte comparison",
-        cpp.termination
-    );
+    assert_finished(&cpp, "PARSE VERSION's oracle run");
 
     // The build date is each binary's own; the rest of the string must agree.
     let (mut rust, mut cpp) = (rust, cpp);
@@ -174,7 +173,7 @@ fn parse_version_still_answers_what_the_oracle_answers() {
         String::from_utf8_lossy(&rust.stdout),
         String::from_utf8_lossy(&cpp.stdout),
         rust.exit_code,
-        cpp.expect_exit_code()
+        cpp.exit_code()
     );
     assert_eq!(
         oracle.invocations(),

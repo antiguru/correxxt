@@ -1,7 +1,7 @@
 ---
 element: "Search"
 kind: concept
-deviations: [221]
+deviations: [236, 238]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -450,14 +450,50 @@ receiver, has no `.cls` ending. A package that was made from source text has
 no file, so no directory. A name with a period has no ending, so that
 `name.REX` finds neither `name.REX.cls` nor `name.REX.rex`. The package that
 is found is installed as [the file rule](r:class.package.new.file) says, and
-is not read again when a file of that name was loaded before. In the example,
-the file `a3zqrd/a3zqrreq.rex` requires the file `a3zqrsib` that stands beside
-it and not in the current directory, where the file is `a3zqrsib.cls` and not
-the file `a3zqrsib.rex`. A package that is made from the file finds the file
-by `loadPackage` and by `findProgram` but not by `new`, and `findProgram` does
-not take the `.cls` file. A source package finds no file beside it. A file
-`a3zqpd.x.cls` stands in the current directory without the file `a3zqpd.x`,
-and `new` does not find it for the name `a3zqpd.x`.
+is not read again when a file of that name was loaded before. A macro of the
+name in [the macrospace](r:env.search.macro) is found as well, though not by
+`findProgram`, its name matched without regard to case: one added with the
+order `B` before the file, and one added with `A` when no file is found. A
+package that was loaded before under the name, or from the file that the name
+finds, is answered first, and no macro is looked for. Looking for a macro lets
+other activities run ([rule](r:native.threads.blocking)), and a load that
+another activity makes of the name or of the file meanwhile is answered in the
+same way, so that two activities that load one name at once install one package
+and run its prologue once ([the rule of Deviation
+236](r:env.search.required.deviation.236)). While an activity installs a package
+and runs its prologue, a load of that package by `new` or `loadPackage` in
+another activity, from a clause that is not inside a nested construct such as
+INTERPRET or the prologue of a package, waits until the prologue has ended,
+whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
+answers the package, which is not run again; a subclass of `Package` makes the
+package its instance and sends it `INIT` after the wait. Such a load inside a
+nested construct, and the installation of a `::REQUIRES` that names the
+package, wait for a prologue that runs beneath them, and the wait is refused as
+[Deviation 14](r:conc.locks.deviation.14) says. A load of the package from
+inside its own prologue, in the activity that runs it, is answered at once.
+A load of the package that native code makes through the interface's
+`LoadPackage` or `LoadPackageFromData` does not wait either: it answers the
+package at once, while the prologue may still run ([the rule of Deviation
+238](r:env.search.required.deviation.238)).
+A wait of this kind that would close a ring of waits is refused as [the deadlock
+rule](r:conc.locks.deadlock) says. The macro is installed as the package, and
+the name as it was given, with no ending added, is the name of the package and
+the name that its own `::REQUIRES` directives search from.
+In the first example, the file `a3zqrd/a3zqrreq.rex` requires the file
+`a3zqrsib` that stands beside it and not in the current directory, where the
+file is `a3zqrsib.cls` and not the file `a3zqrsib.rex`. A package that is made
+from the file finds the file by `loadPackage` and by `findProgram` but not by
+`new`, and `findProgram` does not take the `.cls` file. A source package finds
+no file beside it. A file `a3zqpd.x.cls` stands in the current directory without
+the file `a3zqpd.x`, and `new` does not find it for the name `a3zqpd.x`. In the
+second example a macro of each order is added from a file that is then deleted.
+The macro of `B` is run although a file of its name stands in the current
+directory, the file is run for the name of the macro of `A`, and the macro of
+`A` that has no file is run for a `::REQUIRES` that writes its name in mixed
+case, which names its package; `findProgram` does not find the macro. In the
+third example a started message loads a file whose prologue sleeps, and the
+program loads the same file while that prologue runs: its load answers only
+once the prologue has ended, with the same package.
 
 ```rexx
 call sysmkdir 'a3zqrd'
@@ -499,6 +535,68 @@ a3zqrsib.cls
 .package~new("a3zqpd.x") => 43.901
 .package~new("a3zqsrc", .array~of("::requires ""a3zqrsib.rex""")) => 43.901
 .package~new("a3zqsrc", "nop")~loadPackage("a3zqrsib.rex") => 43.901
+```
+
+```rexx
+call put 'a3zqmrq.txt', 'say "macro" .context~package~name'
+call put 'a3zqmrb.cls', 'say "file b"'
+call put 'a3zqmra.cls', 'say "file a"'
+say SysAddRexxMacro('A3ZQMRB', 'a3zqmrq.txt', 'B')
+say SysAddRexxMacro('A3ZQMRA', 'a3zqmrq.txt', 'A')
+say SysAddRexxMacro('A3ZQMRN', 'a3zqmrq.txt', 'A')
+call sysfiledelete 'a3zqmrq.txt'
+say base(.package~new('a3zqmrb')~name)
+say base(.context~package~loadPackage('a3zqmra')~name)
+p = .package~new('a3zqmrs', .array~of('::requires "A3zqmrN"'))
+say p~importedPackages[1]~name
+say .context~package~findProgram('a3zqmrn')
+call SysDropRexxMacro 'A3ZQMRB'
+call SysDropRexxMacro 'A3ZQMRA'
+call SysDropRexxMacro 'A3ZQMRN'
+call sysfiledelete 'a3zqmrb.cls'
+call sysfiledelete 'a3zqmra.cls'
+exit
+base: return substr(arg(1), lastpos('/', arg(1)) + 1)
+put: call sysfiledelete arg(1)
+  call lineout arg(1), arg(2)
+  call lineout arg(1)
+  return
+```
+
+```output
+0
+0
+0
+macro a3zqmrb
+a3zqmrb
+file a
+a3zqmra.cls
+macro A3zqmrN
+A3zqmrN
+The NIL object
+```
+
+```rexx
+.local~a3zqwlog = .array~new
+call sysfiledelete 'a3zqw.rex'
+call lineout 'a3zqw.rex', 'call SysSleep 1'
+call lineout 'a3zqw.rex', ".local~a3zqwlog~append('the prologue ends')"
+call lineout 'a3zqw.rex'
+m = .a3zqwloader~new~start('load')
+call SysSleep 0.3
+p = .package~new('a3zqw.rex')
+.local~a3zqwlog~append('the second load answers')
+say m~result == p
+say .local~a3zqwlog~makeString('L', '; ')
+call sysfiledelete 'a3zqw.rex'
+::class a3zqwloader
+::method load
+  return .package~new('a3zqw.rex')
+```
+
+```output
+1
+the prologue ends; the second load answers
 ```
 
 ## The program of the command
@@ -862,39 +960,22 @@ zq4 0
 
 ## Deviations
 
-r[env.search.deviation.221]
-A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
-`Package` given only a name, look for a file as [the required
-rule](r:env.search.required) says and nothing else: a macro in [the
-macrospace](r:util.macrospace.names) is not found by them, and a name that
-finds no file raises `SYNTAX 43.901` although a macro of that name is there
-([Deviation 221](../deviations.md)). ooRexx also looks in the
-macrospace, and installs the macro it finds there as the package. In the
-example a macro is added from a file that is then deleted, and the three
-search for its name.
+r[env.search.required.deviation.236]
+When the loads of one macro by [the required rule](r:env.search.required) in
+two activities overlap, so that each has looked for the package and waits for
+the macrospace before either has installed it, one package is installed, its
+prologue runs once, and both loads answer that package ([Deviation
+236](../deviations.md#236-a-macro-package-that-two-activities-load-at-once-is-installed-once)).
+ooRexx installs a package for each load, so that the loads answer different
+packages, and runs the prologue of one of them or of both. The tests of this
+rule need an API service that does not answer, so they run outside this page.
 
-```rexx
-call lineout 'a3zqmrq.txt', 'say "the macro ran"'
-call lineout 'a3zqmrq.txt'
-say SysAddRexxMacro('A3ZQMRQ', 'a3zqmrq.txt')
-call sysfiledelete 'a3zqmrq.txt'
-call try '.package~new("A3ZQMRQ")'
-call try '.context~package~loadPackage("A3ZQMRQ")'
-call try '.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ"""))'
-say SysDropRexxMacro('A3ZQMRQ')
-exit
-try: signal on syntax name e
-  interpret 'r =' arg(1)
-  say arg(1) '=> ok'
-  return
-e: say arg(1) '=>' condition('o')~code
-  return
-```
-
-```output
-0
-.package~new("A3ZQMRQ") => 43.901
-.context~package~loadPackage("A3ZQMRQ") => 43.901
-.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ""")) => 43.901
-0
-```
+r[env.search.required.deviation.238]
+A load of a package that native code makes through the interface's
+`LoadPackage` or `LoadPackageFromData` while another activity runs the
+package's prologue answers the package at once, before the prologue has ended
+([Deviation
+238](../deviations.md#238-a-package-native-code-loads-is-answered-before-another-activitys-prologue-ends)).
+ooRexx waits until the prologue has ended, as [the required
+rule](r:env.search.required) says of `new` and `loadPackage`. The tests of this
+rule need a native library that loads a package, so they run outside this page.

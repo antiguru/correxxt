@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use support::oracle::{Oracle, descriptor_diffs, did_not_finish};
+use support::oracle::{Oracle, assert_finished, descriptor_diffs};
 
 /// One swept program: a name for the failure message, and the whole
 /// single-clause-or-two source.
@@ -551,15 +551,9 @@ fn sweep_one(oracle: &Oracle, run_root: &Path, case: &Case) -> Option<String> {
     // and a case already in that set would have a non-finish silently
     // absorbed as the declared gap it names, in every mode, rather than
     // reddening as the structural failure it actually is. Checked before
-    // `descriptor_diffs`, whose own `expect_exit_code()` panic has no
+    // `descriptor_diffs`, whose own `exit_code()` panic has no
     // `case.name` in it.
-    assert!(
-        !did_not_finish(&cpp),
-        "{}: the oracle did not finish: {:?} -- a structural failure, not a byte \
-         comparison, and never a declared gap",
-        case.name,
-        cpp.termination
-    );
+    assert_finished(&cpp, &format!("{}: the oracle", case.name));
 
     let diffs = descriptor_diffs(&rust, &cpp);
     if diffs.is_empty() {
@@ -576,7 +570,7 @@ fn sweep_one(oracle: &Oracle, run_root: &Path, case: &Case) -> Option<String> {
         rust.exit_code,
         String::from_utf8_lossy(&cpp.stdout),
         String::from_utf8_lossy(&cpp.stderr),
-        cpp.expect_exit_code()
+        cpp.exit_code()
     ))
 }
 

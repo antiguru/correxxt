@@ -1608,7 +1608,7 @@ exit
 5000 1 5000 10000 10002
 compiled: line 2
 
-# a WHILE comma list: the host runs its value region at every boundary
+# a WHILE comma list: compiled code runs the loop's test region, the host deciding each item
 run
 n = 0; m = 0; i = 0
 do while i < 10000, m > -99999999

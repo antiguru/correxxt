@@ -15,6 +15,7 @@ use std::net::SocketAddr;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::ObjRef;
+use correxxt_num::Number;
 
 use super::address;
 use super::error::{self, Layer, Subject};
@@ -442,12 +443,15 @@ pub(crate) fn set_name_server_timeout(
     let limit = wait::seconds(interp, value, "nameServerTimeout")?;
     let text = interp.to_text(value).into_owned();
     let wait = match limit {
-        Some(wait) if wait.is_zero() => {
+        Some(wait)
+            if wait.is_zero() && Number::parse_bytes(&text).is_some_and(|n| n.signum() == 0) =>
+        {
             let mut found = b"must be .nil or a number of seconds above 0; found ".to_vec();
             found.extend_from_slice(&text);
             return Err(Raised::syntax(88, 917, vec![b"nameServerTimeout".to_vec(), found]).into());
         }
-        Some(wait) => wait,
+        // A positive number below the clock's smallest step is that step.
+        Some(wait) => wait.max(std::time::Duration::from_nanos(1)),
         None => std::time::Duration::MAX,
     };
     interp.name_server_timeout = Some((text, wait));

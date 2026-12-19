@@ -177,7 +177,8 @@ first true comparison. The comparison is the strict one, so `1` does not equal
 `1.0`, a blank counts, and the case of letters counts. The expressions need
 not be `0` or `1`, and no value of a WHEN raises `SYNTAX 34.2`, so a case that
 matches no WHEN raises `SYNTAX 7.3` as above. When the case value is an
-object, the `==` message goes to it, and its answer must be `0` or `1`: any
+object, the `==` message goes to it, and its answer is read as [a truth
+value](r:expr.logical.truth): any
 other answer, such as the text `banana` or the number `2`, raises
 `SYNTAX 34.905`.
 

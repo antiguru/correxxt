@@ -96,6 +96,21 @@ pub(crate) struct FlatLoop {
     test: PassTest,
     counter: Option<LoopCounter>,
     state: LoopState,
+    /// The interactive-debug pause an `ITERATE` owes once its re-test has
+    /// run, where that test is the loop's test region: taken by the region's
+    /// [`crate::ir::Op::LoopTested`] ([`Interp::loop_tested`]).
+    pub(crate) escape_pause: Option<Box<EscapePause>>,
+}
+
+/// What an `ITERATE`'s pause needs once the loop has taken the `ITERATE`
+/// ([`Interp::escape_pause`]): the clause it pauses on, the state that clause
+/// left, and the loop's indents for an `=` to echo it again at.
+pub(crate) struct EscapePause {
+    pub(crate) index: usize,
+    pub(crate) is_leave: bool,
+    pub(crate) boundary_done: bool,
+    pub(crate) paused_clause: crate::clause::SavedClauseState,
+    pub(crate) indents: Option<(usize, usize)>,
 }
 
 /// A flat loop's per-pass tests: `UNTIL` after the body, whether the header
@@ -194,7 +209,14 @@ impl FlatLoop {
             test: PassTest::Plain,
             counter: None,
             state: LoopState::Forever,
+            escape_pause: None,
         }
+    }
+
+    /// Whether the pass boundary's `step` went on to this loop's test
+    /// region, whose `LoopTested` then owes an `ITERATE`'s pause.
+    pub(crate) fn tests_in_region(&self, step: &FlatStep) -> bool {
+        matches!(step, FlatStep::Body(at) if *at == self.op_test && self.op_test != NO_TEST)
     }
 
     /// Which clause a header or `UNTIL` test on this pass belongs to.
@@ -1359,7 +1381,7 @@ impl Interp {
         } else {
             PassTest::of(body).with_stream()
         };
-        let streamed = test.streamed() && !test.until() && self.streams_loop_tests();
+        let streamed = test.streamed() && !test.until();
         let do_indent = self.activity.clause_state.current_value_indent;
         let end_line = self
             .clause_line_at(code, end_index, &code.body.instructions[end_index], source)
@@ -1398,6 +1420,7 @@ impl Interp {
             test,
             counter: LoopCounter::of(code, body),
             state,
+            escape_pause: None,
         };
         if streamed {
             // The test region counts the header clause as it opens it.
@@ -1492,7 +1515,7 @@ impl Interp {
         let mode = self.trace_mode();
         // `flat_loop_step` echoes the `END` and the header under this, and a
         // condition run from its ops echoes its result under `TRACE R` and
-        // runs from its value region under `TRACE I`.
+        // its intermediates under `TRACE I`.
         if mode.all || (test != QuickTest::None && (mode.results || mode.intermediates)) {
             return None;
         }
@@ -1725,7 +1748,7 @@ impl Interp {
             // The clock is stale after the pass boundary. Only an `UNTIL` or a `WHILE` re-evaluates an
             // expression here, so a plain loop's pass skips the store.
             self.activation_mut().clock_stale = true;
-            if flat.test.streamed() && self.streams_loop_tests() {
+            if flat.test.streamed() {
                 return self.hand_test_to_region(flat, counted);
             }
             let counted = counted(self)?;
@@ -1769,9 +1792,9 @@ impl Interp {
         flat: &FlatLoop,
         counted: DeadlineCounted,
     ) -> Result<Option<Flow>, Failure> {
-        let Some(cond) = loop_conditional_of(code, flat.do_index) else {
+        if loop_conditional_of(code, flat.do_index).is_none() {
             return Err(Loud::instruction(&code.body.instructions[flat.do_index].kind).into());
-        };
+        }
         let until_line = flat.header_line();
         if matches!(flat.header_clause, HeaderClause::End) {
             self.enter_clause_index(flat.end_index);
@@ -1795,8 +1818,6 @@ impl Interp {
                     chunk,
                     registers,
                     flat.do_index,
-                    cond.condition,
-                    source,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
                     raised_until_not_logical,
                 )
@@ -1827,16 +1848,6 @@ impl Interp {
                 Err(failure)
             }
         }
-    }
-
-    /// Whether a pass boundary hands its header test to the loop's test
-    /// region rather than evaluating the condition itself. The region holds
-    /// no echo op, so not while `TRACE` shows intermediates, and not under
-    /// interactive debug, whose pause after an `ITERATE`'s re-test follows
-    /// the whole test (`flat_loop_step_escaped`).
-    #[inline(never)]
-    pub(crate) fn streams_loop_tests(&self) -> bool {
-        !self.tracing_intermediates() && !self.chunk_trace().debugging()
     }
 
     /// The opening of the innermost flat loop's header test, from its test
@@ -1933,7 +1944,8 @@ impl Interp {
     }
 
     /// The end of the innermost flat loop's header test, whose condition
-    /// answered `value`: the halves of [`Interp::flat_loop_until`] and
+    /// answered `value`, a comma list's (`list`) as its items decided it: the
+    /// halves of [`Interp::flat_loop_until`] and
     /// [`Interp::flat_loop_header_general`] behind the condition, the header
     /// clause's boundary included, and for an `UNTIL` that did not hold the
     /// header clause after it.
@@ -1945,14 +1957,25 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         value: ObjRef,
+        list: bool,
     ) -> Result<FlatStep, Failure> {
         let Some(mut top) = self.activity.flat_top.take() else {
             return Err(Loud::op_not_driven("a loop test with no loop open").into());
         };
-        let stepped = self.loop_tested_in(code, source, chunk, registers, &mut top, value);
-        self.return_flat_top(top, stepped)
+        let owed = top.escape_pause.take();
+        self.activity.tested_by_do = matches!(top.header_clause, HeaderClause::Do);
+        let stepped = self.loop_tested_in(code, source, chunk, registers, &mut top, value, list);
+        let step = self.return_flat_top(top, stepped)?;
+        match owed {
+            None => Ok(step),
+            Some(pause) => self.escape_pause(chunk, *pause, step),
+        }
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "loop_tested's own, plus the loop it took off the stack"
+    )]
     fn loop_tested_in(
         &mut self,
         code: &Code<'_>,
@@ -1961,6 +1984,7 @@ impl Interp {
         registers: RegFrame<'_>,
         flat: &mut FlatLoop,
         value: ObjRef,
+        list: bool,
     ) -> Result<FlatStep, Failure> {
         let (do_index, end_index) = (flat.do_index, flat.end_index);
         let (do_indent, loop_indent, resume) = (flat.do_indent, flat.loop_indent, flat.resume);
@@ -1969,7 +1993,7 @@ impl Interp {
                 .condition_value(
                     value,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
-                    false,
+                    list,
                     raised_until_not_logical,
                 )
                 .inspect(|held| self.settle_block_indent(!held, do_indent));
@@ -1995,7 +2019,7 @@ impl Interp {
         let ran = match self.condition_value(
             value,
             ConditionTrace::Keyword(loop_indent, "WHILE"),
-            false,
+            list,
             raised_while_not_logical,
         ) {
             Ok(false) => {
@@ -2019,7 +2043,14 @@ impl Interp {
                 Err(failure)
             }
         };
-        let header = match self.clause_boundary(ran) {
+        // Under interactive debug the `DO`'s own first test leaves the
+        // boundary to follow the clause's pause, at the region's end.
+        let header = if self.header_defers_boundary(blame) {
+            Ok(ClauseOutcome::Ran(ran))
+        } else {
+            self.clause_boundary(ran)
+        };
+        let header = match header {
             Ok(header) => header,
             Err(failure) => {
                 self.blame_header_failure(code, source, blame, site, end_index, loop_indent);
@@ -2203,7 +2234,7 @@ impl Interp {
         flat: &mut FlatLoop,
         counted: DeadlineCounted,
     ) -> Result<Option<Flow>, Failure> {
-        let cond = loop_conditional_of(code, flat.do_index).filter(|cond| !cond.until);
+        let tests_while = loop_conditional_of(code, flat.do_index).is_some_and(|cond| !cond.until);
         let header_line = flat.header_line();
         let do_indent = flat.do_indent;
         let loop_indent = flat.loop_indent;
@@ -2220,15 +2251,10 @@ impl Interp {
         let counter = &mut flat.counter;
         // **A `WHILE` in a test region is left to the region**, which counts
         // the header clause as it opens it, and the boundary continues there.
-        // Asked afresh each pass, because a `TRACE` in the body can turn the
-        // region off.
         if flat.test.streamed() && !flat.test.until() {
-            if self.streams_loop_tests() {
-                self.uncount_clause(counted);
-                flat.op_next = flat.op_test;
-                return Ok(None);
-            }
-            flat.op_next = flat.op_body;
+            self.uncount_clause(counted);
+            flat.op_next = flat.op_test;
+            return Ok(None);
         }
         // A pass boundary's `WHILE` reads a fresh clock (`flat_loop_step`'s
         // `UNTIL` store). The first test belongs to the `DO` clause and
@@ -2253,7 +2279,7 @@ impl Interp {
                 it.settle_block_indent(false, do_indent);
                 return Ok(false);
             }
-            if let Some(cond) = cond {
+            if tests_while {
                 // Overrides what stepping the `DO`/`LOOP` instruction set:
                 // `WHILE`'s condition is evaluated here, inside that same step,
                 // never through a `Op::Clause`'s region of its own.
@@ -2266,8 +2292,6 @@ impl Interp {
                         chunk,
                         registers,
                         do_index,
-                        cond.condition,
-                        source,
                         ConditionTrace::Keyword(loop_indent, "WHILE"),
                         raised_while_not_logical,
                     )
@@ -3095,7 +3119,9 @@ impl Interp {
             self.supplier_send(supplier, b"NEXT")?;
         }
         with.first = false;
-        let available = self.supplier_send(supplier, b"AVAILABLE")?;
+        // An `available` that answers nothing is no truth value: 91.999, as
+        // an IF's (`r[expr.logical.truth]`).
+        let available = self.supplier_answer(supplier, b"AVAILABLE")?;
         self.roots.activity_mut().push_temp(available);
         if !self.truth(available, raised_available_not_logical)? {
             self.roots.activity_mut().pop_frame(pass);
@@ -3103,7 +3129,9 @@ impl Interp {
         }
         for (name, message) in [(with.index, &b"INDEX"[..]), (with.item, &b"ITEM"[..])] {
             if let Some(name) = name {
-                let value = self.supplier_send(supplier, message)?;
+                // An `index` or `item` that answers nothing raises 91.999,
+                // as the same send used as a term would (`r[instr.do.with]`).
+                let value = self.supplier_answer(supplier, message)?;
                 self.roots.activity_mut().push_temp(value);
                 self.bind_control(
                     code,
@@ -3125,15 +3153,25 @@ impl Interp {
         Ok(true)
     }
 
-    /// `message` sent to a `DO WITH`'s supplier, `.nil` for no result.
-    fn supplier_send(&mut self, supplier: ObjRef, message: &[u8]) -> Result<ObjRef, Failure> {
+    /// `message` sent to a `DO WITH`'s supplier, and its answer if it gave one.
+    fn supplier_send(
+        &mut self,
+        supplier: ObjRef,
+        message: &[u8],
+    ) -> Result<Option<ObjRef>, Failure> {
         let caller = self.caller();
-        let answered = pinned!(
+        pinned!(
             self,
             crate::pinning::PinKind::LoopHeader,
             self.send_message(supplier, message, None, &[], caller)
-        )?;
-        Ok(answered.unwrap_or(ObjRef::NIL))
+        )
+    }
+
+    /// `message` sent to a `DO WITH`'s supplier for a value: one that answers
+    /// nothing raises 91.999 naming it.
+    fn supplier_answer(&mut self, supplier: ObjRef, message: &[u8]) -> Result<ObjRef, Failure> {
+        self.supplier_send(supplier, message)?
+            .ok_or_else(|| Failure::from(Raised::no_result(message)))
     }
 
     /// Writes `value` into `control`'s own variable, through whichever of

@@ -412,13 +412,17 @@ pub(super) fn unsigned_index(interp: &mut Interp, value: ObjRef) -> Result<Optio
 
 /// A comparison result as a number is read -- the conversion both sort
 /// comparators make on what the Rexx method answered, at the default precision
-/// rather than at the subscript precision.
-fn whole_comparison(interp: &mut Interp, value: ObjRef) -> Option<i64> {
+/// rather than at the subscript precision. An answer that is not a string is
+/// read as the string [the conversion rule](r:conv.string.object) makes of it
+/// (`r[class.array.sort]`).
+fn whole_comparison(interp: &mut Interp, value: ObjRef) -> Result<Option<i64>, Failure> {
     let digits = crate::DEFAULT_DIGITS;
     if let Decoded::SmallInt(small) = value.decode() {
-        return correxxt_num::whole_i64(small, digits);
+        return Ok(correxxt_num::whole_i64(small, digits));
     }
-    interp.to_number(value).ok()?.whole_value(digits)
+    Ok(interp
+        .requested_argument_number(value)?
+        .and_then(|number| number.whole_value(digits)))
 }
 
 /// One subscript as a required positive whole number, `position` naming its

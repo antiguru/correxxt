@@ -442,11 +442,29 @@ fn open_attempt(
         );
         rustix::net::bind(&socket, &from).map_err(|e| e.raw_os_error())?;
     }
-    match rustix::net::connect(&socket, &address.with_port(port)) {
+    let to = address.with_port(port);
+    match rustix::net::connect(&socket, &to) {
         Ok(()) => Ok(socket),
         Err(error) if under_way(error.raw_os_error()) => Ok(socket),
+        // macOS refuses at once, with `EINVAL`, a socket bound to the port
+        // it connects to, where Linux connects it to itself: either way the
+        // attempt is refused (`r[oosockets.tcpsocket.new.self]`).
+        Err(rustix::io::Errno::INVAL) if bound_to(&socket, &to) => {
+            Err(rustix::io::Errno::CONNREFUSED.raw_os_error())
+        }
         Err(error) => Err(error.raw_os_error()),
     }
+}
+
+/// Whether `socket` is bound to the port of `to`, on its address or on
+/// every address.
+fn bound_to(socket: &OwnedFd, to: &SocketAddr) -> bool {
+    rustix::net::getsockname(socket)
+        .ok()
+        .and_then(|local| SocketAddr::try_from(local).ok())
+        .is_some_and(|local| {
+            local.port() == to.port() && (local.ip() == to.ip() || local.ip().is_unspecified())
+        })
 }
 
 /// How an attempt under way stands: connected, failed, or not yet.

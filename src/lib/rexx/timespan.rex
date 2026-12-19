@@ -425,7 +425,7 @@
     return r
   end
   x = arg(1)
-  if \x~isA(.TimeSpan) then raise syntax 93.948 array (1, 'TimeSpan')
+  if \ ('' || x~isA(.TimeSpan)) then raise syntax 93.948 array (1, 'TimeSpan')
   c = us - x~totalMicroseconds
   r = self~class~new(c)
   r~'!setCount'(c)
@@ -486,7 +486,7 @@
   if \arg(1, 'E') then raise syntax 93.901 array (1)
   if datatype(us, 'W') = 0 then us = 0
   x = arg(1)
-  if \x~isA(.TimeSpan) then do
+  if \ ('' || x~isA(.TimeSpan)) then do
     if askedForEquality(self) then return 1
     raise syntax 88.914 array (1, 'TimeSpan')
   end

@@ -113,6 +113,7 @@ Raised	circular_requires	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	class_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	classic_style_routine	send	src/correxxt/src/lib.rs	agrees	no	no route: no routine table this crate loads on Linux has a ROUTINE_CLASSIC_STYLE row; git grep --no-index over ootest, testbinaries, extensions and samples finds one only in the Windows rxwinsys	say RxCalcSqrt(4) over ::requires 'rxmath' library, a typed row: 2, rc 0 on both
 Raised	command_context_unusable	body+send	src/correxxt/src/error.rs	agrees	yes	98.954	.CommandContext~new(.object~new, 'z')~getVar('a') -- a context its own CSELF names no running command of (the class.commandcontext.init example)
+Loud	command_not_opened	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	compare_result_not_whole	send	src/correxxt/src/error.rs	agrees	yes	26.903	.Array~of('b','a')~sortWith(c) over a Comparator whose compare returns 'abc' -- a comparator answering '1.0' also sorts, so the refusal needs a result that is not a number at all
 Raised	compare_to_result_not_whole	send	src/correxxt/src/error.rs	agrees	yes	26.902	.Array~of(.K~new,.K~new)~sort over ::method compareTo returning 'zzz' -- sortWith on the same objects reaches 26.903 instead, so the default order is the only route
 Raised	condition	body+send	src/correxxt/src/error.rs	agrees	yes	from_utf8_lossy(&name)	t~rc('USER BAZ', , .array~of('a'), 'r3') under signal on user baz, over ::method rc external "LIBRARY orxmethod TestRaiseCondition" -- the name is the one the extension passed RaiseCondition; RaiseCondition upper-cases the name first
@@ -153,6 +154,7 @@ Raised	forward_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	
 Loud	frame_without_executable	send	src/correxxt/src/lib.rs	agrees	no	no route: every frame is built with its executable but a package hook's and one from a failure site that names none, and no probe reached either	corpus/lang/stackframe_library_routine_executable.rex and stackframe_merged_library_executable.rex: each library routine frame answers its Routine object, identical on both
 Raised	from	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	guard_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Loud	guard_test_unopened	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	halt	body+send	src/correxxt/src/error.rs	agrees	yes	4.1	t~rc('HALT', 'stop') untrapped, over ::method rc external "LIBRARY orxmethod TestRaiseCondition": rc 252, the native level a routine's and the major line naming the package with no line (corpus/lang/library_condition_reported_on_return.rex)
 Loud	hash_collection_without_store	send	src/correxxt/src/lib.rs	not-run	no	oracle-crashes.txt entry 50: never run	-
 Loud	immovable_reply	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
@@ -186,6 +188,7 @@ Loud	library_procedure_gone	send	src/correxxt/src/lib.rs	agrees	no	no route: Lib
 Loud	library_source	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	library_version	body+send	src/correxxt/src/error.rs	agrees	yes	98.982	.context~package~loadLibrary('forgever') over a forged extension whose package entry asks for 6.0.0 -- no oracle-built extension asks for a newer interpreter, so the program cannot be a corpus witness
 Raised	logical_list_element	body+ir	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Loud	loop_condition_uncompiled	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	loop_op_off_its_node	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	lostdigits	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	message_array_shape	send	src/correxxt/src/error.rs	agrees	yes	93.946	say o~sendWith(.array~new(2,2)) -- the message-NAME array; the argument array's own multidimensional case is a separate silent divergence

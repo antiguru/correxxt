@@ -8,7 +8,11 @@
    look at the receiver. The private correxxt_string, on both sides, answers
    its argument as a plain string when it is one and .nil otherwise, sending
    it nothing; a string argument is read through it and, for any other
-   object, through the answer of request('STRING') (r[class.index.string]). */
+   object, through the answer of request('STRING') (r[class.index.string]).
+   What a File's absolutePath answers is read as Stream~new reads it: an
+   answer that is no string raises 93.938, an instance of a String subclass
+   is read by its own characters, and no message is sent to the answer
+   (r[class.file.absolutepath-answer]). */
 
 ::class "File" public inherit Comparable Orderable
 
@@ -25,7 +29,11 @@
   -- A File as dir is read by its absolute path, before the first
   -- separator is sent; any other dir is read as a string argument.
   if .nil \== dir then do
-    if dir~isA(.File) then dirText = dir~absolutePath
+    if dir~isA(.File) then do
+      dirText = dir~absolutePath
+      if \dirText~isInstanceOf:.Object(.string) then raise syntax 93.938 array(2)
+      dirText = dirText~makeString:.string
+    end
     else do
       dirText = self~correxxt_string(dir)
       if .nil == dirText then dirText = self~correxxt_string(dir~request('STRING'))
@@ -195,8 +203,10 @@
 ::method renameTo
   expose qualifiedPath
   use strict arg destination
-  if \destination~isA(.File) then raise syntax 88.914 array('destination', 'File')
-  return self~renameToImpl(qualifiedPath, destination~absolutePath)
+  if \ ('' || destination~isA(.File)) then raise syntax 88.914 array('destination', 'File')
+  text = destination~absolutePath
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  return self~renameToImpl(qualifiedPath, text)
 
 -- r[class.file.permissions]: neither answers anything.
 ::method setReadOnly
@@ -224,8 +234,10 @@
 ::attribute lastModified set
   expose qualifiedPath
   use strict arg date
-  if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
-  return self~setLastModifiedImpl(qualifiedPath, date~fullDate)
+  if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
+  -- The answer of fullDate is read by its string value, and a String
+  -- subclass by its own characters (r[class.file.lastmodified-set])
+  return self~setLastModifiedImpl(qualifiedPath, '' || date~fullDate)
 
 -- r[class.file.lastaccessed], r[class.file.lastaccessed-set]
 ::attribute lastAccessed get
@@ -238,8 +250,10 @@
 ::attribute lastAccessed set
   expose qualifiedPath
   use strict arg date
-  if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
-  return self~setLastAccessedImpl(qualifiedPath, date~fullDate)
+  if \ ('' || date~isA(.DateTime)) then raise syntax 88.914 array('date', 'DateTime')
+  -- The answer of fullDate is read by its string value, and a String
+  -- subclass by its own characters (r[class.file.lastmodified-set])
+  return self~setLastAccessedImpl(qualifiedPath, '' || date~fullDate)
 
 -- r[class.file.list]
 ::method list
@@ -262,13 +276,17 @@
 -- no File raises before anything else is sent.
 ::method compareTo
   use strict arg other
-  if \other~isA(.File) then do
+  if \ ('' || other~isA(.File)) then do
     if askedForEquality(self) then return 1
     raise syntax 88.914 array('other', 'File')
   end
   caseSensitive = self~isCaseSensitive
   mine = self~absolutePath
+  if \mine~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  mine = mine~makeString:.string
   theirs = other~absolutePath
+  if \theirs~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  theirs = theirs~makeString:.string
   if \caseSensitive then do
     mine = mine~upper
     theirs = theirs~upper
@@ -332,10 +350,10 @@
       items = .nil
       if var('RESULT') then items = result
       if .nil \== items then do
-        if \items~isA(.Array) then items = .nil
+        if \items~isA:.Object(.Array) then items = .nil
       end
       if .nil == items then do
-        if path~isInstanceOf(.Array) then raise syntax 98.913 array(path)
+        if path~isInstanceOf:.Object(.Array) then raise syntax 98.913 array(path)
         path~request('STRING')
         if var('RESULT') then list = self~correxxt_string(result)
         if .nil == list then raise syntax 98.913 array(path)
@@ -347,7 +365,10 @@
     else do
       directories = .array~new
       do item over items
-        if item~isA(.File) then text = item~absolutePath
+        if item~isA(.File) then do
+          text = item~absolutePath
+          if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(2)
+        end
         else do
           text = self~correxxt_string(item)
           if .nil == text then text = self~correxxt_string(item~request('STRING'))
@@ -380,8 +401,9 @@
   else do
     text = self~correxxt_string(name)
     if .nil == text then text = self~correxxt_string(name~request('STRING'))
-    if .nil == text then raise syntax 93.938 array(1)
   end
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  text = text~makeString:.string
   content = ''
   stream = .Stream~new(text)
   if stream~open('READ')~left(6) == 'READY:' then do
@@ -399,8 +421,9 @@
   else do
     text = self~correxxt_string(name)
     if .nil == text then text = self~correxxt_string(name~request('STRING'))
-    if .nil == text then raise syntax 93.938 array(1)
   end
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  text = text~makeString:.string
   -- The content is read here rather than by sending readChars, which would
   -- be a message to the receiver (r[class.file.sends]).
   content = ''
@@ -436,8 +459,9 @@
   else do
     text = self~correxxt_string(name)
     if .nil == text then text = self~correxxt_string(name~request('STRING'))
-    if .nil == text then raise syntax 93.938 array(1)
   end
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  text = text~makeString:.string
   value = self~correxxt_string(string)
   if .nil == value then value = self~correxxt_string(string~request('STRING'))
   if .nil == value then value = string~string
@@ -445,14 +469,17 @@
   if letter == 'R' then opened = stream~open('WRITE REPLACE')
   else opened = stream~open('WRITE APPEND')
   if opened~left(6) \== 'READY:' then return
-  if value \== '' then stream~charOut(value)
+  -- An instance of a String subclass that `string` answers is the argument
+  -- of the test, not its receiver (r[class.file.deviation.109]).
+  if '' \== value then stream~charOut(value)
   stream~close
 
--- r[class.file.writelines], r[class.file.deviation.118]: the collection, the
--- mode and the name are checked in that order.
+-- r[class.file.writelines], r[class.file.deviation.118],
+-- r[class.file.deviation.242]: the collection, the mode and the name are
+-- checked in that order.
 ::method writeLines class
   use strict arg name, collection, mode = 'A'
-  if \collection~isA(.OrderedCollection) then
+  if \ ('' || collection~isA(.OrderedCollection)) then
     raise syntax 88.914 array('collection', 'OrderedCollection')
   if arg(3, 'E') then letter = self~correxxt_write_mode(mode)
   else letter = 'A'
@@ -460,14 +487,15 @@
   else do
     text = self~correxxt_string(name)
     if .nil == text then text = self~correxxt_string(name~request('STRING'))
-    if .nil == text then raise syntax 93.938 array(1)
   end
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array(1)
+  text = text~makeString:.string
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array(collection)
-  if \items~isA(.Array) then raise syntax 98.913 array(collection)
+  if \items~isA:.Object(.Array) then raise syntax 98.913 array(collection)
   content = .MutableBuffer~new
   do i = 1 to items~size
-    if \items~hasIndex(i) then iterate
+    if \ ('' || items~hasIndex(i)) then iterate
     item = items[i]
     value = self~correxxt_string(item)
     if .nil == value then value = self~correxxt_string(item~request('STRING'))

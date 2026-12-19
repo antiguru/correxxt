@@ -69,7 +69,6 @@ pub(super) static NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
         imported_routines,
     ),
     ("Package", "LOADLIBRARY", Arity::Fixed(1), load_library),
-    ("Package", "LOADPACKAGE", Arity::Fixed(2), load_package),
     ("Package", "NAMESPACES", Arity::Fixed(0), namespaces),
     ("Package", "OPTIONS", Arity::Fixed(2), options),
     ("Package", "PROLOG", Arity::Fixed(0), prolog),
@@ -102,6 +101,10 @@ pub(super) static NATIVE_CLASS_METHODS: &[(&str, &str, Arity, NativeMethod)] = &
     Arity::Fixed(2),
     default_options,
 )];
+
+/// `Package`'s methods entered by their begin halves.
+pub(super) static RESUMABLE_METHODS: &[(&str, &str, Arity, super::NativeBegin)] =
+    &[("Package", "LOADPACKAGE", Arity::Fixed(2), load_package)];
 
 /// `Package`'s class methods entered by their begin halves.
 pub(super) static RESUMABLE_CLASS_METHODS: &[(&str, &str, Arity, super::NativeBegin)] = &[
@@ -975,7 +978,7 @@ fn load_package(
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
+) -> Result<super::NativeStarted, Failure> {
     // `stringArgument(name, 1)`, which numbers the argument where every other
     // reader here names it: measured at rc 163, `p~loadPackage` is 93.903
     // (argument 1) and `p~loadPackage(.nil)` is 88.909 (argument 1).
@@ -1005,11 +1008,44 @@ fn load_package(
         }
         (None, _) => interp.load_package(program, &name)?,
     };
-    let loaded = interp.package_object(Package::Program(loaded))?;
+    let required = loaded;
+    let loaded = interp.package_object(Package::Program(required))?;
+    if interp.prologue_runner_elsewhere(required).is_some() {
+        let held = held_parts(interp, &[Some(receiver), Some(loaded)]);
+        if let Some(started) = interp.await_prologue(required, load_package_woken, held)? {
+            return Ok(started);
+        }
+    }
+    Ok(super::NativeStarted::Ran(import_loaded(
+        interp, receiver, loaded,
+    )))
+}
+
+/// `loadPackage`'s import of `loaded` into `receiver`, and its answer.
+fn import_loaded(interp: &mut Interp, receiver: ObjRef, loaded: ObjRef) -> Option<ObjRef> {
     if interp.add_imported_package(receiver, loaded) {
         interp.merge_package(receiver, loaded);
     }
-    Ok(Some(loaded))
+    Some(loaded)
+}
+
+/// `loadPackage` once the prologue it waited for has ended: `held` is
+/// [`held_parts`]' array of its receiver and the package it loaded.
+fn load_package_woken(interp: &mut Interp, held: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let parts = interp.array_slots_of(held).unwrap_or_default();
+    let (Some(Some(receiver)), Some(Some(loaded))) = (parts.first(), parts.get(1)) else {
+        return Err(Loud::scheduler_inconsistency("a package load woken without its parts").into());
+    };
+    Ok(import_loaded(interp, *receiver, *loaded))
+}
+
+/// The objects a load that waits for a prologue goes on with once woken, as
+/// an `Array` that its park keeps alive.
+fn held_parts(interp: &mut Interp, parts: &[Option<ObjRef>]) -> ObjRef {
+    interp.alloc_with(
+        correxxt_core::BehaviourId::ARRAY,
+        correxxt_core::Body::array(parts.to_vec()),
+    )
 }
 
 /// A package built from a file, or from an `Array` of source lines.
@@ -1060,18 +1096,59 @@ fn package_new(
         }
     })?;
     let object = interp.package_object(Package::Program(program))?;
-    let package_class = interp.package_class();
-    if class != package_class {
-        super::construct::native_as_instance(interp, object, class, package_class)?;
+    let extra: Vec<Option<ObjRef>> = args.iter().skip(consumed).copied().collect();
+    // **A load waits for a prologue another activity runs before the package
+    // becomes an instance of the receiver or is sent `INIT`**
+    // (`r[env.search.required]`): the package is that activity's too.
+    if interp.prologue_runner_elsewhere(program).is_some() {
+        let parts: Vec<Option<ObjRef>> = [Some(object), Some(class)]
+            .into_iter()
+            .chain(extra.iter().copied())
+            .collect();
+        let held = held_parts(interp, &parts);
+        if let Some(started) = interp.await_prologue(program, package_new_woken, held)? {
+            return Ok(started);
+        }
     }
+    as_instance_of(interp, object, class)?;
     // **`INIT` is sent after the package is built, and an argument too many
     // is what it refuses.** Measured, `.Package~new('c3', a, ctx, 'X')` prints
     // the prologue's own line before reporting `93.902 ... 0 expected.` at
     // rc 163, under a built-in method frame for INIT with scope Object:
     // `Object~init` raises it, so neither the count nor the frame is this
     // function's to produce.
-    let extra: Vec<Option<ObjRef>> = args.iter().skip(consumed).copied().collect();
     super::begin_init(interp, object, &extra)
+}
+
+/// `object`, a package `Package~new` built, made an instance of `class`
+/// where that is a subclass of `Package`.
+fn as_instance_of(interp: &mut Interp, object: ObjRef, class: ObjRef) -> Result<(), Failure> {
+    let package_class = interp.package_class();
+    if class != package_class {
+        super::construct::native_as_instance(interp, object, class, package_class)?;
+    }
+    Ok(())
+}
+
+/// `Package~new` once the prologue it waited for has ended: [`held_parts`]'
+/// array holds the package, the receiver class and the arguments for
+/// `INIT`.
+fn package_new_woken(interp: &mut Interp, held: ObjRef) -> Result<Option<ObjRef>, Failure> {
+    let parts = interp.array_slots_of(held).unwrap_or_default();
+    let (Some(Some(object)), Some(Some(class))) = (parts.first().copied(), parts.get(1).copied())
+    else {
+        return Err(Loud::scheduler_inconsistency("a package load woken without its parts").into());
+    };
+    as_instance_of(interp, object, class)?;
+    // Sent on this Rust stack, as a primitive method sends one: a park
+    // resumes outside any driver level the `INIT` could enter.
+    let caller = interp.caller();
+    pinned!(
+        interp,
+        crate::pinning::PinKind::native(b"NEW"),
+        interp.send_message(object, b"INIT", None, &parts[2..], caller)
+    )?;
+    Ok(Some(object))
 }
 
 /// The context argument of `Package~new`, resolved to the package the compiled

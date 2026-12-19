@@ -7,7 +7,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
 use std::rc::Rc;
 
-use correxxt_parse::{AddressIo, Instruction, ProgramSource};
+use correxxt_parse::{Instruction, ProgramSource};
 
 use correxxt_core::ObjRef;
 
@@ -604,20 +604,23 @@ pub(crate) enum Piece {
     Err,
     /// The output target, written by the parked clause as it arrives.
     Captured,
+    /// The error target of its own, kept until the command has ended or a
+    /// halt has ended its wait, and then written whole after the output.
+    CapturedError,
 }
 
 impl Block {
     /// Waits for the child, handing each piece it writes to `written` as it
-    /// arrives, except standard error going to a target, which the answer holds
-    /// whole (the error reader writes its target once the output has ended).
+    /// arrives; standard error going to a target arrives as
+    /// [`Piece::CapturedError`], which the clause keeps until the end.
     pub(crate) fn stream(self, written: &(dyn Fn(Piece, Vec<u8>) + Sync)) -> Waited {
         let out = match self.captures_output {
             true => Piece::Captured,
             false => Piece::Out,
         };
         let err = match self.captures_error {
-            true => None,
-            false => Some(Piece::Err),
+            true => Piece::CapturedError,
+            false => Piece::Err,
         };
         let input = self.input;
         let ends = [!self.captures_output, !self.captures_error];
@@ -644,6 +647,9 @@ pub(crate) struct Blocked {
     /// Output pieces that arrived for the output target and are not yet
     /// written.
     captured: Vec<u8>,
+    /// Error pieces that arrived for the error target, which it takes once
+    /// the wait has ended.
+    captured_error: Vec<u8>,
     /// The last SYNTAX condition a target raised, which the clause raises
     /// once the child has ended.
     raised: Option<Failure>,
@@ -681,10 +687,14 @@ impl Blocks {
         Some(self.0.remove(at))
     }
 
-    /// Records an output piece for the wait `token` names; answers whether
-    /// there is one.
-    pub(crate) fn capture(&mut self, token: u64, bytes: Vec<u8>) -> bool {
+    /// Records a piece for the output target, or with `error` for the error
+    /// target, of the wait `token` names; answers whether there is one.
+    pub(crate) fn capture(&mut self, token: u64, error: bool, bytes: Vec<u8>) -> bool {
         match self.find(token) {
+            Some(blocked) if error => {
+                blocked.captured_error.extend_from_slice(&bytes);
+                true
+            }
             Some(blocked) => {
                 blocked.captured.extend_from_slice(&bytes);
                 true
@@ -693,11 +703,12 @@ impl Blocks {
         }
     }
 
-    /// Records the end of the wait `token` names; answers whether there is
-    /// one.
-    pub(crate) fn end(&mut self, token: u64, ended: Waited) -> bool {
+    /// Records the end of the wait `token` names, with the error pieces that
+    /// arrived for its target; answers whether there is one.
+    pub(crate) fn end(&mut self, token: u64, mut ended: Waited) -> bool {
         match self.find(token) {
             Some(blocked) => {
+                ended.err = std::mem::take(&mut blocked.captured_error);
                 blocked.ended = Some(ended);
                 true
             }
@@ -707,14 +718,15 @@ impl Blocks {
 
     /// Ends the wait `token` names for a child still running, as a halt does;
     /// answers whether it did. A `waitpid` that is interrupted leaves the
-    /// status unset, and this answers [`INTERRUPTED`].
+    /// status unset, and this answers [`INTERRUPTED`]; the error target keeps
+    /// what arrived for it before (`r[conc.halt.deviation.12]`).
     pub(crate) fn abandon(&mut self, token: u64) -> bool {
         match self.find(token) {
             Some(blocked) if blocked.ended.is_none() => {
                 blocked.ended = Some(Waited {
                     rc: INTERRUPTED,
                     out: Vec::new(),
-                    err: Vec::new(),
+                    err: std::mem::take(&mut blocked.captured_error),
                 });
                 blocked.halted = true;
                 true
@@ -743,6 +755,14 @@ impl Blocked {
 /// The return code of a command whose wait a halt abandoned: `EINTR`, negated
 /// as a signal's code is. DEVIATIONS entry 10.
 const INTERRUPTED: i32 = -4;
+
+/// The pieces a command's child wrote for its targets, kept on the baton
+/// until the wait ends ([`Interp::collect_on_baton`]).
+#[derive(Default)]
+struct Captured {
+    out: Vec<u8>,
+    err: Vec<u8>,
+}
 
 /// What a collector on the baton sends ([`Interp::collect_on_baton`]).
 enum Arrived {
@@ -1174,22 +1194,25 @@ impl Interp {
                         Piece::Err => {
                             posts.post(crate::scheduler::Posted::Output { error: true, bytes });
                         }
-                        // The target is finished with what arrived before.
-                        Piece::Captured => {}
+                        // The targets are finished with what arrived before.
+                        Piece::Captured | Piece::CapturedError => {}
                     }
                 };
                 let out = match ends[0] {
                     true => Piece::Out,
                     false => Piece::Captured,
                 };
-                let err = ends[1].then_some(Piece::Err);
+                let err = match ends[1] {
+                    true => Piece::Err,
+                    false => Piece::CapturedError,
+                };
                 let waited = crate::signal::unblocked(|| {
                     collect(running, input, merged, ends, Some((&written, out, err)))
                 });
                 let _ = sender.send(Arrived::Ended(waited));
             })
         };
-        let mut captured = Vec::new();
+        let mut captured = Captured::default();
         loop {
             if self.halt_owes_a_wait() {
                 self.halt_ended_a_wait();
@@ -1201,8 +1224,8 @@ impl Interp {
                 }
                 return Ok(Waited {
                     rc: INTERRUPTED,
-                    out: captured,
-                    err: Vec::new(),
+                    out: captured.out,
+                    err: captured.err,
                 });
             }
             match receiver.recv_timeout(HALT_POLL) {
@@ -1213,7 +1236,8 @@ impl Interp {
                 Ok(Arrived::Ended(waited)) => {
                     // A routed stream left nothing in the answer.
                     return Ok(Waited {
-                        out: captured,
+                        out: captured.out,
+                        err: captured.err,
                         ..waited
                     });
                 }
@@ -1230,12 +1254,13 @@ impl Interp {
     }
 
     /// A piece a command's child wrote, taken on the baton: written to this
-    /// interpreter's output or error, or kept in `captured` for the target.
-    fn take_written_piece(&mut self, piece: Piece, bytes: &[u8], captured: &mut Vec<u8>) {
+    /// interpreter's output or error, or kept in `captured` for its target.
+    fn take_written_piece(&mut self, piece: Piece, bytes: &[u8], captured: &mut Captured) {
         match piece {
             Piece::Out => self.write_out(bytes),
             Piece::Err => self.write_err(bytes),
-            Piece::Captured => captured.extend_from_slice(bytes),
+            Piece::Captured => captured.out.extend_from_slice(bytes),
+            Piece::CapturedError => captured.err.extend_from_slice(bytes),
         }
     }
 
@@ -1422,29 +1447,26 @@ impl Interp {
     /// `ADDRESS()` is unchanged afterwards and a later bare `ADDRESS`
     /// toggles to the alternate the one-off never wrote.
     ///
-    /// `io` is the `WITH` configuration the issuing `ADDRESS` instruction
-    /// carried, which merges with whatever the environment name has stored;
-    /// `issuing` is where the expressions of both run from
-    /// ([`Interp::io_context`]).
+    /// The redirections are the ones the environment has stored
+    /// ([`Interp::io_context`]); an `ADDRESS env command WITH ...` issues its
+    /// command through its own ops instead ([`Interp::exec_opened_command`]).
     ///
     /// Where the child's wait leaves the baton, the clause parks its activity
     /// and [`Interp::end_blocked_command`] settles it once the child is done.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the clause's own index, node and regions beside the command's value and parts"
+        reason = "the clause's own index, node and source beside the command's value and parts"
     )]
     pub(crate) fn exec_command_value(
         &mut self,
         code: &Code<'_>,
-        issuing: crate::redirect::Issuing<'_>,
+        instruction: &Instruction,
         index: usize,
         source: Option<&ProgramSource>,
         value: ObjRef,
         indent: usize,
         environment: Option<&[u8]>,
-        io: Option<&AddressIo>,
     ) -> Result<ExecOutcome, Failure> {
-        let instruction = issuing.clause;
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
         let command = self.to_text(value).into_owned();
@@ -1468,16 +1490,70 @@ impl Interp {
         // own echo and `>K>` line. The frame holds every object they resolve
         // to for as long as the command runs and the lines are written back.
         let frame = self.roots.activity_mut().push_frame();
+        let issuing = crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        };
         let context = pinned!(
             self,
             crate::pinning::PinKind::RedirectWrapper,
-            self.io_context(code, issuing, &name, io)
+            self.io_context(code, issuing, &name)
         );
+        self.issue_command(issuing, &name, command, indent, frame, context)
+    }
+
+    /// [`crate::ir::Op::ExecWith`] for an `ADDRESS env command WITH ...`:
+    /// issues the command its [`crate::ir::Op::CommandOpen`] opened, with the
+    /// redirections its [`crate::ir::Op::Redirect`]s resolved, then settles
+    /// it as [`Interp::exec_command_value`] does.
+    pub(crate) fn exec_opened_command(
+        &mut self,
+        instruction: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ExecOutcome, Failure> {
+        // The frame holds what the redirections resolved to, which the
+        // opened command held until now, for as long as the command runs and
+        // the lines are written back.
+        let frame = self.roots.activity_mut().push_frame();
+        let (command, indent, name, context) = match self.command_opened(index) {
+            Ok(opened) => opened,
+            Err(failure) => {
+                self.roots.activity_mut().pop_frame(frame);
+                return Err(failure);
+            }
+        };
+        let issuing = crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        };
+        self.issue_command(issuing, &name, command, indent, frame, Ok(Some(context)))
+    }
+
+    /// Issues `command` to the environment `name` under `context`, then
+    /// settles it; pops `frame`, which holds the objects `context` names,
+    /// once the command has run.
+    fn issue_command(
+        &mut self,
+        issuing: crate::redirect::Issuing<'_>,
+        name: &[u8],
+        command: Vec<u8>,
+        indent: usize,
+        frame: correxxt_core::FrameId,
+        context: Result<Option<IoContext>, Failure>,
+    ) -> Result<ExecOutcome, Failure> {
+        let crate::redirect::Issuing {
+            clause: instruction,
+            index,
+            source,
+        } = issuing;
         let (outcome, context) = match context {
             Ok(context) => {
                 let context = context.map(Rc::new);
                 (
-                    self.checked_command(&name, &command, context.as_ref()),
+                    self.checked_command(name, &command, context.as_ref()),
                     context,
                 )
             }
@@ -1494,6 +1570,7 @@ impl Interp {
                     token,
                     io: context,
                     captured: Vec::new(),
+                    captured_error: Vec::new(),
                     raised: None,
                     halted: false,
                     ended: None,

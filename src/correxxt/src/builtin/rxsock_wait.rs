@@ -12,12 +12,18 @@
 //!
 //! Behind it:
 //!
-//! - Linux: an `epoll` reactor ([`epoll`]), started on the first
+//! - Linux: an `epoll` reactor (`epoll`), started on the first
 //!   registration.
 //! - Elsewhere: no reactor yet ([`reactor_available`] answers `false`), and
 //!   the caller runs the wait on a pool thread of its own, polling the
-//!   sockets with a [`Canceller`]'s descriptor that ends it early. `kqueue`
+//!   sockets with a [`Canceller`](rxsock_wait::Canceller)'s descriptor that ends it early. `kqueue`
 //!   and Windows reactors go in beside `epoll`.
+//!
+//! [`OnEnd`]: rxsock_wait::OnEnd
+//! [`register`]: rxsock_wait::register
+//! [`Wait`]: rxsock_wait::Wait
+//! [`Wait::cancel`]: rxsock_wait::Wait::cancel
+//! [`reactor_available`]: rxsock_wait::reactor_available
 
 use std::time::Instant;
 
@@ -193,7 +199,7 @@ mod none {
 /// whatever was asked, and those answer no wait for priority data alone, so
 /// a descriptor whose event answers none of its waiters would end every
 /// `epoll_wait` at once. Such a descriptor is **muted** -- deleted from the
-/// interest list -- and added again [`MUTED_RECHECK`] later, since its
+/// interest list -- and added again `MUTED_RECHECK` later, since its
 /// socket may yet be connected.
 ///
 /// Registrations and cancellations reach the thread through a command

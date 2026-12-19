@@ -20,8 +20,8 @@ use std::process::{Command, Stdio};
 
 use correxxt::Outcome;
 use support::oracle::{
-    Oracle, StderrComparison, StdoutComparison, descriptor_diffs_modes, did_not_finish,
-    wrapped_exit_code,
+    CppOutcome, Oracle, StderrComparison, StdoutComparison, Termination, assert_finished,
+    descriptor_diffs_modes, unfinished, wrapped_exit_code,
 };
 use support::sidecar::{
     self, Half, Sidecar, empty_run_directory, prepare_run_directory, resolved_environment,
@@ -396,6 +396,15 @@ fn the_multiset_stdout_licence_covers_order_and_nothing_else() {
         let cpp = oracle.run_in(&abs, &dir, &[]);
         empty_run_directory(&dir);
         let rust = run_rust(&abs, &dir, &[], None);
+        // A side stopped at its deadline answers whatever it printed before, which the
+        // multiset comparison would take for its answer.
+        assert_finished(&cpp, &format!("{listed}: the oracle"));
+        assert!(
+            !watchdog::did_not_finish(&rust),
+            "{listed}: this crate did not finish\n--- stdout\n{}\n--- stderr\n{}",
+            String::from_utf8_lossy(&rust.stdout),
+            String::from_utf8_lossy(&rust.stderr)
+        );
         assert!(
             !cpp.stdout.is_empty(),
             "{listed}: on HASH_ORDERED_STDOUT and the oracle wrote no stdout, so the \
@@ -432,23 +441,19 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
     let cwd = prepare_run_directory(&dir, &sidecar);
     let rust = run_rust(&abs, &cwd, &overrides, stdin);
 
-    // Checked before `descriptor_diffs_modes` calls `cpp.expect_exit_code()`
+    // Checked before `descriptor_diffs_modes` calls `cpp.exit_code()`
     // itself: that panic has no `rel_path` in it and fires from inside
     // `support/oracle.rs`, while this file's own report is built from the
     // `Mismatch`es this function returns and printed only after the whole
     // sweep finishes -- so the panic form is not merely less informative
     // here, it never reaches a reader at all. Naming the path is this
-    // caller's job because it is the one thing `expect_exit_code` cannot
+    // caller's job because it is the one thing `exit_code` cannot
     // know.
-    if did_not_finish(&cpp) {
+    if let Some(reason) = unfinished(&cpp, "the oracle") {
         return Some(Mismatch {
             rel_path: rel_path.to_string(),
             owner: None,
-            reason: format!(
-                "the oracle did not finish: {:?} -- a structural failure, not a byte \
-                 comparison",
-                cpp.termination
-            ),
+            reason,
             structural: true,
         });
     }
@@ -458,14 +463,11 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
     // finish produced no answer to compare: leaving it to the byte comparison
     // would make it red only under the gate, where the oracle's own
     // non-finish above is red in every mode.
-    if watchdog::did_not_finish(&rust) {
+    if let Some(report) = watchdog::unfinished(&rust, "the crate's run") {
         return Some(Mismatch {
             rel_path: rel_path.to_string(),
             owner: None,
-            reason: format!(
-                "the crate did not finish: {:?} -- a structural failure, not a byte comparison",
-                String::from_utf8_lossy(&rust.stderr).trim_end()
-            ),
+            reason: format!("{report}\n-- a structural failure, not a byte comparison"),
             structural: true,
         });
     }
@@ -483,7 +485,7 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
             "{} differ (loud failure: {construct} is not implemented; rust rc {rust_exit}, \
              oracle rc {})",
             diffs.join(", "),
-            cpp.expect_exit_code()
+            cpp.exit_code()
         ),
         // No loud-failure marker: a real divergence rather than a known gap,
         // so give enough of all three channels to diagnose it from the
@@ -496,7 +498,7 @@ fn check_case(oracle: &Oracle, corpus_dir: &Path, rel_path: &str) -> Option<Mism
             excerpt(&rust.stderr),
             excerpt(&cpp.stdout),
             excerpt(&cpp.stderr),
-            cpp.expect_exit_code()
+            cpp.exit_code()
         ),
     };
 
@@ -838,10 +840,7 @@ fn a_sidecar_changes_what_an_interpreter_answers(shard: usize) {
             // stderr -- an interactive-debug transcript, say -- reads as inert
             // against stdout alone, which this control was measured doing.
             let oracle_without = run_oracle(&partial);
-            if oracle_with.stdout != oracle_without.stdout
-                || oracle_with.stderr != oracle_without.stderr
-                || oracle_with.termination != oracle_without.termination
-            {
+            if !oracle_blind_to(&rel_path, &half, &oracle_with, &oracle_without) {
                 continue;
             }
             asked.push((rel_path.clone(), abs.clone(), dirs.len(), half, partial));
@@ -853,7 +852,10 @@ fn a_sidecar_changes_what_an_interpreter_answers(shard: usize) {
         let dir = &dirs[at].0;
         let overrides = resolved_environment(sidecar, dir);
         let cwd = prepare_run_directory(dir, sidecar);
-        run_rust(abs, &cwd, &overrides, sidecar.stdin.as_deref())
+        watchdog::finished(
+            run_rust(abs, &cwd, &overrides, sidecar.stdin.as_deref()),
+            &abs.display().to_string(),
+        )
     };
     // **Runs that are to miss a library come first.** These runs share one
     // process, and once a run has loaded a library, a later load by the same
@@ -932,6 +934,41 @@ fn a_sidecar_changes_what_one_of_the_interpreters_answers_6() {
 #[test]
 fn a_sidecar_changes_what_one_of_the_interpreters_answers_7() {
     a_sidecar_changes_what_an_interpreter_answers(7);
+}
+
+/// Whether the oracle answers `rel_path` alike with its whole sidecar
+/// (`with`) and without its `half` (`without`), on all three descriptors.
+/// Fails first where either run did not finish, with what it printed: a run
+/// stopped at its deadline is no answer, and against a finished one it would
+/// read as the half changing the oracle's, which leaves this interpreter
+/// unasked.
+fn oracle_blind_to(
+    rel_path: &str,
+    half: &impl std::fmt::Debug,
+    with: &CppOutcome,
+    without: &CppOutcome,
+) -> bool {
+    for (which, run) in [("with", with), ("without", without)] {
+        assert_finished(
+            run,
+            &format!("{rel_path}: the oracle's run {which} its {half:?}"),
+        );
+    }
+    with.stdout == without.stdout && with.stderr == without.stderr && with.ended_as(without)
+}
+
+/// An oracle run the deadline stopped fails the sidecar control, with its
+/// output, whether or not the other run answered: it is no answer to compare.
+#[test]
+#[should_panic(expected = "printed before the deadline")]
+fn the_sidecar_control_fails_an_oracle_run_that_did_not_finish() {
+    let finished = CppOutcome::new(b"an answer\n".to_vec(), Vec::new(), Termination::Exited(0));
+    let stopped = CppOutcome::new(
+        b"printed before the deadline\n".to_vec(),
+        Vec::new(),
+        Termination::TimedOut,
+    );
+    oracle_blind_to("lang/x.rex", &"stdin", &finished, &stopped);
 }
 
 /// The stem of every `<name>.env` or `<name>.d/` beside a corpus program.

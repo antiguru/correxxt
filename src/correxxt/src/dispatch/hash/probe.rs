@@ -28,7 +28,7 @@ pub(super) fn probe(
     probe_in(interp, receiver, CONTENTS, store, index)
 }
 
-/// [`probe`] against a store the caller has already read, so that a
+/// [`probe()`] against a store the caller has already read, so that a
 /// `Directory`'s method table can be searched with the same chain walk.
 #[inline]
 pub(super) fn probe_in(
@@ -134,17 +134,16 @@ fn find_text_in(
     if let Some(found) = find_plain_string(interp, store, code, wanted) {
         return Ok(found);
     }
-    let (slots, codes) = codes_of(interp, store)?;
-    let chain = chain_in(slots, codes, code);
-    let place = Place::of(chain, codes);
+    let chain = table_of(interp, store)?.chain_of(code);
+    let place = Place::of(chain);
     let mut at = chain.ok().map(|(_, head)| head);
     while let Some(position) = at {
-        if let Some(held) = slot_at(interp, store.indexes, position)?
+        if let Some(held) = index_at(interp, store, position)?
             && *interp.to_text(held) == *wanted
         {
             return Ok(Ok(position));
         }
-        at = codes_of(interp, store)?.1.next(position);
+        at = table_of(interp, store)?.next(position);
     }
     Ok(Err(place))
 }
@@ -181,14 +180,13 @@ impl Guard {
     ) -> Result<Guard, Failure> {
         let mut candidates = Vec::new();
         {
-            let (slots, codes) = codes_of(interp, store)?;
-            let indexes = array_slots(interp, store.indexes)?;
-            if let Ok((_, head)) = chain_in(slots, codes, code) {
-                for position in codes.chain(head) {
-                    if let Some(candidate) = indexes.get(position).copied().flatten() {
-                        candidates.push(candidate);
-                    }
-                }
+            let table = table_of(interp, store)?;
+            if let Ok((_, head)) = table.chain_of(code) {
+                candidates.extend(
+                    table
+                        .chain(head)
+                        .filter_map(|position| table.index(position)),
+                );
             }
         }
         // A candidate a later comparison removes must not be swept and its
@@ -236,20 +234,19 @@ fn probe_by_protocol(
         // A differing cached code is a different index for every key that
         // keeps the hash contract, and nothing is sent to it: only the chain
         // of the index's own code is compared.
-        let (slots, codes) = codes_of(interp, &store)?;
-        let chain = chain_in(slots, codes, code);
-        let place = Place::of(chain, codes);
+        let chain = table_of(interp, &store)?.chain_of(code);
+        let place = Place::of(chain);
         let mut at = chain.ok().map(|(_, head)| head);
         while let Some(position) = at {
-            let Some(held) = slot_at(interp, store.indexes, position)? else {
-                at = codes_of(interp, &store)?.1.next(position);
+            let Some(held) = index_at(interp, &store, position)? else {
+                at = table_of(interp, &store)?.next(position);
                 continue;
             };
             let known = match guard.as_ref().map(|guard| guard.seen(held)) {
                 None | Some(Seen::Pending) => None,
                 Some(Seen::Compared(matches)) => Some(matches),
                 Some(Seen::Unseen) => {
-                    at = codes_of(interp, &store)?.1.next(position);
+                    at = table_of(interp, &store)?.next(position);
                     continue;
                 }
             };
@@ -263,16 +260,16 @@ fn probe_by_protocol(
                         guard.compared.push((held, matches));
                     }
                     if generation != interp.store_generation || writes != interp.store_writes {
-                        // The comparison ran code that wrote a store. New
-                        // arrays, or the compared entry gone, start the walk
-                        // again. In the same arrays a position keeps its entry
+                        // The comparison ran code that wrote a store. A new
+                        // table, or the compared entry gone, start the walk
+                        // again. In the same table a position keeps its entry
                         // while it is live, so the answer stands.
                         let current = store_in(interp, receiver, half)?;
                         if guard.is_none() {
                             guard = Some(Guard::began(interp, &current, code, held, matches)?);
                         }
                         let restart = !current.same_layout(&store)
-                            || slot_at(interp, current.indexes, position)? != Some(held);
+                            || index_at(interp, &current, position)? != Some(held);
                         store = current;
                         if restart {
                             continue 'search;
@@ -291,7 +288,7 @@ fn probe_by_protocol(
                 ));
             }
             // Read after the comparison: a removal it made relinked the chain.
-            at = codes_of(interp, &store)?.1.next(position);
+            at = table_of(interp, &store)?.next(position);
         }
         return Ok((
             store,
@@ -303,31 +300,30 @@ fn probe_by_protocol(
     }
 }
 
-/// [`find_text`]'s chain walk with the arrays borrowed once, for a plain
+/// [`find_text`]'s chain walk with the table borrowed once, for a plain
 /// string `wanted` and candidates whose every index is one too: inline or a
 /// `Body::Text`, whose bytes are what `to_text` would answer. `None`, and the
 /// one-by-one walk instead, for anything else -- a candidate index of another
-/// kind, or an array that is not one, which that walk refuses.
+/// kind, or a table that is not one, which that walk refuses.
 fn find_plain_string(
     interp: &Interp,
     store: &Store,
     code: u64,
     wanted: &[u8],
 ) -> Option<Result<usize, Place>> {
-    let (slots, codes) = codes_of(interp, store).ok()?;
-    let indexes = array_slots(interp, store.indexes).ok()?;
-    let chain = chain_in(slots, codes, code);
+    let table = table_of(interp, store).ok()?;
+    let chain = table.chain_of(code);
     let Ok((_, head)) = chain else {
-        return Some(Err(Place::of(chain, codes)));
+        return Some(Err(Place::of(chain)));
     };
-    for position in codes.chain(head) {
-        if let Some(held) = indexes.get(position).copied().flatten()
+    for position in table.chain(head) {
+        if let Some(held) = table.index(position)
             && plain_text_is(interp, held, wanted)?
         {
             return Some(Ok(position));
         }
     }
-    Some(Err(Place::of(chain, codes)))
+    Some(Err(Place::of(chain)))
 }
 
 /// Whether `held`'s string value is `wanted`, for a plain string only: the

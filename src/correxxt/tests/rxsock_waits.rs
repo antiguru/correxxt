@@ -9,11 +9,21 @@
 
 #![expect(clippy::disallowed_methods, reason = "this harness times real runs")]
 
-use std::io::{BufReader, Read as _, Write as _};
+#[path = "support/bounded.rs"]
+mod bounded;
+mod watchdog;
+
+use std::io::{Read, Write as _};
 use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
+
+use bounded::Owned;
+
+/// How long a test waits for the next of a child's lines, and for the rest of its output.
+const BOUND: Duration = Duration::from_secs(60);
 
 /// A program listening on a loopback port it prints, once, on its own line.
 const LISTEN: &str = "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
@@ -23,7 +33,7 @@ const LISTEN: &str = "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
 
 /// `source` started under `rexx` in a directory of its own, with its
 /// standard output piped.
-fn start(name: &str, source: &str) -> (Child, PathBuf) {
+fn start(name: &str, source: &str) -> (Owned, PathBuf) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("rxsock-waits-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the probe directory");
@@ -37,21 +47,132 @@ fn start(name: &str, source: &str) -> (Child, PathBuf) {
         .stderr(Stdio::inherit())
         .spawn()
         .expect("rexx starts");
-    (child, dir)
+    (Owned::new(child), dir)
 }
 
-/// The next line `child` writes, without its newline.
-fn line(reader: &mut impl std::io::BufRead) -> String {
-    let mut text = String::new();
-    reader.read_line(&mut text).expect("a line");
-    text.trim_end().to_string()
+/// A child's output, read on a thread of its own so that a wait for it can be bounded. A wait
+/// that runs out fails the test with what was read so far; the child is then killed when its
+/// [`Owned`] guard is dropped.
+struct Out {
+    lines: Receiver<std::io::Result<String>>,
+    read: String,
+}
+
+impl Out {
+    /// The output of `child`, which must have been started with a piped stdout.
+    fn of(child: &mut Owned) -> Out {
+        Out::new(child.child().stdout.take().expect("piped stdout"))
+    }
+
+    fn new(stream: impl Read + Send + 'static) -> Out {
+        // The only line reader of a child's output in this file: the scan in
+        // `this_file_reads_and_runs_only_through_the_bounded_helpers` holds the rest to it.
+        use std::io::{BufRead as _, BufReader};
+        let (sent, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stream);
+            loop {
+                let mut text = String::new();
+                match reader.read_line(&mut text) {
+                    Ok(0) => break,
+                    Ok(_) => {
+                        if sent.send(Ok(text)).is_err() {
+                            break;
+                        }
+                    }
+                    Err(error) => {
+                        let _ = sent.send(Err(error));
+                        break;
+                    }
+                }
+            }
+        });
+        Out {
+            lines,
+            read: String::new(),
+        }
+    }
+
+    /// The next raw line, newline and all, or `None` at the end of the output, waiting at most
+    /// `bound` for it.
+    fn next_within(&mut self, bound: Duration, what: &str) -> Option<String> {
+        match self.lines.recv_timeout(bound) {
+            Ok(Ok(text)) => {
+                self.read.push_str(&text);
+                Some(text)
+            }
+            Ok(Err(error)) => panic!("reading {what}: {error}; read so far:\n{}", self.read),
+            Err(RecvTimeoutError::Disconnected) => None,
+            Err(RecvTimeoutError::Timeout) => {
+                panic!("no {what} within {bound:?}; read so far:\n{}", self.read)
+            }
+        }
+    }
+
+    /// The next line, without its newline, waiting at most `bound` for it. The output ending
+    /// first fails the test.
+    fn line_within(&mut self, bound: Duration) -> String {
+        match self.next_within(bound, "line") {
+            Some(text) => text.trim_end().to_string(),
+            None => panic!(
+                "the output ended before a line; read so far:\n{}",
+                self.read
+            ),
+        }
+    }
+
+    /// The next line, without its newline.
+    fn line(&mut self) -> String {
+        self.line_within(BOUND)
+    }
+
+    /// The rest of the output, up to its end, which must come within [`BOUND`].
+    fn rest(&mut self) -> String {
+        self.rest_within(BOUND)
+    }
+
+    /// The rest of the output, up to its end, which must come within `bound` of the call, however
+    /// many lines arrive before it.
+    fn rest_within(&mut self, bound: Duration) -> String {
+        let deadline = Instant::now() + bound;
+        let mut rest = String::new();
+        while let Some(text) =
+            self.next_within(deadline.saturating_duration_since(Instant::now()), "end")
+        {
+            rest.push_str(&text);
+        }
+        rest
+    }
 }
 
 /// Ends `child` and removes `dir`.
-fn finish(mut child: Child, dir: &PathBuf) {
-    let _ = child.kill();
-    let _ = child.wait();
+fn finish(child: Owned, dir: &PathBuf) {
+    drop(child);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Waits until `within` after `sent` for `child` to end, and kills it if it has not, so that
+/// reading the rest of `out`, its stdout, ends. Answers its status and how long after `sent` it
+/// ended, or `None` where it was killed, and the rest of `out`.
+fn ended_within(
+    child: &mut Owned,
+    out: &mut Out,
+    sent: Instant,
+    within: Duration,
+) -> (Option<(ExitStatus, Duration)>, String) {
+    let mut ended = None;
+    while sent.elapsed() < within {
+        if let Some(status) = child.child().try_wait().expect("the child's state") {
+            ended = Some((status, sent.elapsed()));
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if ended.is_none() {
+        let _ = child.child().kill();
+        let _ = child.child().wait();
+    }
+    (ended, out.rest())
 }
 
 /// Context switches, voluntary and not, of every thread of process `pid`. Another process's
@@ -86,10 +207,24 @@ fn a_blocked_receive_answers_as_the_data_arrives() {
              do forever\n  if SockRecv(c, 'd', 100) <= 0 then leave\n  call SockSend c, d\nend\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let port: u16 = line(&mut out).parse().expect("a port");
+    let mut out = Out::of(&mut child);
+    let port: u16 = out.line().parse().expect("a port");
+    let mut trips = echo_trips(port, BOUND);
+    finish(child, &dir);
+    trips.sort();
+    let median = trips[trips.len() / 2];
+    assert!(
+        median < Duration::from_millis(1),
+        "the median round trip was {median:?}: {trips:?}"
+    );
+}
+
+/// The round trips of one byte each to the echo at `port`, each sent a few milliseconds after the
+/// last reply came. A reply that does not come within `bound` fails the test.
+fn echo_trips(port: u16, bound: Duration) -> Vec<Duration> {
     let mut peer = TcpStream::connect(("127.0.0.1", port)).expect("a connection");
     peer.set_nodelay(true).expect("no delay");
+    peer.set_read_timeout(Some(bound)).expect("a read timeout");
     let mut trips = Vec::new();
     let mut reply = [0u8; 8];
     for _ in 0..41 {
@@ -99,14 +234,26 @@ fn a_blocked_receive_answers_as_the_data_arrives() {
         peer.read_exact(&mut reply[..1]).expect("the echo");
         trips.push(sent.elapsed());
     }
-    drop(peer);
-    finish(child, &dir);
-    trips.sort();
-    let median = trips[trips.len() / 2];
-    assert!(
-        median < Duration::from_millis(1),
-        "the median round trip was {median:?}: {trips:?}"
-    );
+    trips
+}
+
+/// An echo that never replies fails the round trips at the bound rather than hanging the test:
+/// the listener here accepts and then holds the connection without writing; the check must
+/// answer well within the twenty seconds it is given.
+#[test]
+fn an_echo_that_never_replies_fails_at_the_bound() {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+    let port = listener.local_addr().expect("its address").port();
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(|| echo_trips(port, Duration::from_secs(1)));
+        let _ = sent.send(waited.is_err());
+    });
+    let (_held, _) = listener.accept().expect("the connection");
+    let failed = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the echo ends at its bound");
+    assert!(failed, "the round trips answered with no echo");
 }
 
 /// `SockSelect` with a timeout and nothing ready answers 0 once the timeout
@@ -122,10 +269,10 @@ fn a_select_with_a_timeout_ends_at_the_timeout() {
              say n r.0 (.datetime~new - t)~microseconds\nend\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let _port = line(&mut out);
+    let mut out = Out::of(&mut child);
+    let _port = out.line();
     for _ in 0..5 {
-        let answer = line(&mut out);
+        let answer = out.line();
         let words: Vec<&str> = answer.split_whitespace().collect();
         assert_eq!(words[..2], ["0", "1"], "{answer}");
         let took: u64 = words[2].parse().expect("microseconds");
@@ -134,8 +281,7 @@ fn a_select_with_a_timeout_ends_at_the_timeout() {
             "a 0.2 s select took {took} us"
         );
     }
-    let mut rest = String::new();
-    out.read_to_string(&mut rest).expect("the rest");
+    out.rest();
     finish(child, &dir);
 }
 
@@ -153,13 +299,13 @@ fn a_blocked_receive_does_not_wake_while_idle() {
              call SockConnect c, 'n.'\nsay 'ready'\nr = SockRecv(c, 'd', 10)\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let _port = line(&mut out);
-    assert_eq!(line(&mut out), "ready");
+    let mut out = Out::of(&mut child);
+    let _port = out.line();
+    assert_eq!(out.line(), "ready");
     std::thread::sleep(Duration::from_millis(200));
-    let before = switches(child.id());
+    let before = switches(child.child().id());
     std::thread::sleep(Duration::from_millis(500));
-    let woken = switches(child.id()) - before;
+    let woken = switches(child.child().id()) - before;
     finish(child, &dir);
     assert!(woken < 20, "the idle wait was switched in {woken} times");
 }
@@ -177,13 +323,13 @@ fn a_hung_up_exception_entry_does_not_spin_a_select() {
         "s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nsay 'ready'\n\
          e.0 = 1; e.1 = s\nn = SockSelect('', '', 'e.', 1)\nsay 'select' n e.0\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    assert_eq!(line(&mut out), "ready");
+    let mut out = Out::of(&mut child);
+    assert_eq!(out.line(), "ready");
     std::thread::sleep(Duration::from_millis(200));
-    let before = switches(child.id());
+    let before = switches(child.child().id());
     std::thread::sleep(Duration::from_millis(500));
-    let woken = switches(child.id()) - before;
-    assert_eq!(line(&mut out), "select 0 1");
+    let woken = switches(child.child().id()) - before;
+    assert_eq!(out.line(), "select 0 1");
     finish(child, &dir);
     assert!(woken < 100, "the select was switched in {woken} times");
 }
@@ -201,7 +347,7 @@ fn threads(pid: u32) -> usize {
 /// once all are in their receive; run under a descriptor limit that has room
 /// for them.
 #[cfg(target_os = "linux")]
-fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
+fn start_receivers(name: &str, count: usize) -> (Owned, PathBuf) {
     let source = "parse arg n\nsay 'base'\ncall SysSleep 0.3\n\
          do i = 1 to n\n  s = SockSocket('AF_INET', 'SOCK_DGRAM', 0)\n\
          a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
@@ -229,7 +375,7 @@ fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
         .stderr(Stdio::inherit())
         .spawn()
         .expect("rexx starts");
-    (child, dir)
+    (Owned::new(child), dir)
 }
 
 /// A thousand activities blocked in `SockRecv` at once are served by the
@@ -241,11 +387,11 @@ fn start_receivers(name: &str, count: usize) -> (Child, PathBuf) {
 #[test]
 fn a_thousand_blocked_receives_share_one_thread() {
     let (mut child, dir) = start_receivers("thousand", 1000);
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    assert_eq!(line(&mut out), "base");
-    let base = threads(child.id());
-    assert_eq!(line(&mut out), "ready");
-    let waiting = threads(child.id());
+    let mut out = Out::of(&mut child);
+    assert_eq!(out.line(), "base");
+    let base = threads(child.child().id());
+    assert_eq!(out.line(), "ready");
+    let waiting = threads(child.child().id());
     finish(child, &dir);
     assert!(
         waiting <= base + 1,
@@ -272,12 +418,12 @@ fn two_waits_on_one_socket_both_end() {
                say 'peek' SockRecv(c, 'd', 100, 'MSG_PEEK') d\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let port: u16 = line(&mut out).parse().expect("a port");
+    let mut out = Out::of(&mut child);
+    let port: u16 = out.line().parse().expect("a port");
     let mut peer = TcpStream::connect(("127.0.0.1", port)).expect("a connection");
-    assert_eq!(line(&mut out), "waiting");
+    assert_eq!(out.line(), "waiting");
     peer.write_all(b"hello").expect("the send");
-    let mut ended = [line(&mut out), line(&mut out)];
+    let mut ended = [out.line(), out.line()];
     ended.sort();
     drop(peer);
     finish(child, &dir);
@@ -307,8 +453,8 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
            if SockSelect('q.', '', '', 3) = 0 then say 'recv timed out'\n\
            else say 'recv' SockRecv(s, 'd', 100) d\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let reused = line(&mut out);
+    let mut out = Out::of(&mut child);
+    let reused = out.line();
     let words: Vec<&str> = reused.split_whitespace().collect();
     assert_eq!(
         words[0], "1",
@@ -322,7 +468,7 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
         .expect("the send");
     let mut lines = Vec::new();
     while lines.len() < 2 {
-        let next = line(&mut out);
+        let next = out.line();
         if next.starts_with("recv") {
             assert!(
                 sent.elapsed() < Duration::from_millis(500),
@@ -416,6 +562,7 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
             .stdin(Stdio::null())
             .output()
             .expect("rexx runs");
+        let output = bounded::ended_on_its_own(output, kind);
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert_eq!(
             stdout,
@@ -434,8 +581,8 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
 /// other closes it a second later, and the waiting accept answers -1 with `EBADF`
 /// (`r[rxsock.sockets.deviation.204]`). The accept also says whether it waited half a
 /// second or more: one that started only after the close would answer the same at once, so
-/// this keeps a late waiter from passing. The wait is bounded, so a wait that goes on fails
-/// the test rather than hanging it.
+/// this keeps a late waiter from passing. Both runs are bounded, so either going on fails the
+/// test, with what it printed, rather than hanging it.
 #[test]
 fn a_close_in_another_instance_ends_the_wait() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -456,28 +603,331 @@ fn a_close_in_another_instance_ends_the_wait() {
          s = linein('{file}')\ncall SysSleep 1\nsay SockClose(s)\n\
          ::requires 'rxsock' LIBRARY\n"
     );
-    let (sent, answered) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let outcome = correxxt::run_program(
-            "waiter.rex",
-            waiter.into_bytes(),
-            correxxt::Invocation::none(),
-        );
-        let _ = sent.send(outcome.stdout);
-    });
-    let closed = correxxt::run_program(
-        "closer.rex",
-        closer.into_bytes(),
-        correxxt::Invocation::none(),
+    let waiting = start_in_process_within(
+        "waiter.rex",
+        waiter,
+        watchdog::ROW_DEADLINE + Duration::from_secs(10),
     );
+    let closed = run_in_process_within("closer.rex", closer, watchdog::ROW_DEADLINE);
     assert_eq!(String::from_utf8_lossy(&closed.stdout), "0\n");
-    let waited = answered
-        .recv_timeout(Duration::from_secs(10))
-        .expect("the close ends the other instance's wait");
-    let waited = String::from_utf8_lossy(&waited);
+    let waited = waiting.end();
+    let waited = String::from_utf8_lossy(&waited.stdout);
     let port = waited.lines().next().unwrap_or_default();
     assert_eq!(waited, format!("{port}\n-1 9 1\n"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `source` run in this process under a deadline of `deadline`, the wait for it given half as
+/// long again. A run stopped at either bound comes back as an outcome [`watchdog::unfinished`]
+/// reads.
+fn bounded_in_process(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
+    watchdog::run_bounded_with(
+        path,
+        source.into_bytes(),
+        correxxt::Invocation::none().with_deadline(deadline),
+        deadline.mul_f64(1.5),
+    )
+}
+
+/// `source` run in this process, failing the test, with what it printed, where it has not ended
+/// within `deadline`; the wait for it is given half as long again.
+fn run_in_process_within(path: &str, source: String, deadline: Duration) -> correxxt::Outcome {
+    watchdog::finished(bounded_in_process(path, source, deadline), path)
+}
+
+/// An in-process run going on beside the test, as [`start_in_process_within`] started it.
+struct InProcess {
+    path: &'static str,
+    outcome: Receiver<correxxt::Outcome>,
+}
+
+/// `source` started in this process on a thread of its own, under the bounds
+/// [`run_in_process_within`] gives it; [`InProcess::end`] waits for it.
+fn start_in_process_within(path: &'static str, source: String, deadline: Duration) -> InProcess {
+    let (sent, outcome) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sent.send(bounded_in_process(path, source, deadline));
+    });
+    InProcess { path, outcome }
+}
+
+impl InProcess {
+    /// The run's outcome, failing the test, with what it printed, where it has not ended within
+    /// its deadline. The wait is bounded by the run's own: [`bounded_in_process`] answers once
+    /// the wait it gives the run is over, or its thread fails.
+    fn end(self) -> correxxt::Outcome {
+        match self.outcome.recv() {
+            Ok(outcome) => watchdog::finished(outcome, self.path),
+            Err(_) => panic!(
+                "the thread running {} failed; its own message is above this one",
+                self.path
+            ),
+        }
+    }
+}
+
+/// An in-process run that does not end within its deadline fails the test, with what it printed,
+/// rather than hanging it. The program prints a line and then sleeps for half a minute; the
+/// check must answer well within that.
+#[test]
+fn an_in_process_run_past_its_deadline_fails_with_its_output() {
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(|| {
+            run_in_process_within(
+                "sleeper.rex",
+                "say 'before the deadline'\ncall SysSleep 30\n".to_string(),
+                Duration::from_secs(1),
+            )
+        });
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the run ends at its deadline")
+        .expect("the run fails");
+    assert!(
+        failure.starts_with("sleeper.rex did not end on its own")
+            && failure.contains("--- stdout\nbefore the deadline\n"),
+        "{failure}"
+    );
+}
+
+/// A run started beside the test that does not end within its deadline fails the wait for it,
+/// with what it printed, rather than hanging it. The program prints a line and then sleeps for
+/// half a minute; the check must answer well within that.
+#[test]
+fn a_run_started_beside_the_test_fails_past_its_deadline_with_its_output() {
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let running = start_in_process_within(
+            "sleeper.rex",
+            "say 'before the deadline'\ncall SysSleep 30\n".to_string(),
+            Duration::from_secs(1),
+        );
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| running.end()));
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the run ends at its deadline")
+        .expect("the wait for the run fails");
+    assert!(
+        failure.starts_with("sleeper.rex did not end on its own")
+            && failure.contains("--- stdout\nbefore the deadline\n"),
+        "{failure}"
+    );
+}
+
+/// Every read of a child's output and every in-process run in this file goes through one of the
+/// bounded helpers, so a call site that went back to an unbounded read or run fails here: each
+/// rule names a call and the only functions that may make it. A line reader comes from
+/// `BufRead`, which is in scope only in [`Out::new`], so a raw `lines()` read of a child's output
+/// elsewhere needs `BufRead` named there. Comments and the text of string and character literals
+/// are not read, so a literal's line that starts with `fn ` does not open a function. A function
+/// an allowance names
+/// must still make that call, so that an allowance does not outlive its reason.
+#[test]
+fn this_file_reads_and_runs_only_through_the_bounded_helpers() {
+    let rules: [(&str, &[&str]); 6] = [
+        // In-process runs go through `bounded_in_process`, by way of the watchdog.
+        (concat!("run_", "program"), &[]),
+        // The one whole-file read is of `/proc`, not of a child.
+        (concat!("read_to_", "string"), &["switches"]),
+        (concat!("read_to_", "end"), &[]),
+        (concat!("wait_with_", "output"), &[]),
+        (concat!("Buf", "Read"), &["new"]),
+        // That child runs under `bounded-run`, which kills it at its bound.
+        (
+            concat!(".out", "put()"),
+            &["a_closed_wait_does_not_act_on_a_reused_number"],
+        ),
+    ];
+    let violations = unbounded_calls(include_str!("rxsock_waits.rs"), &rules);
+    assert!(
+        violations.is_empty(),
+        "calls outside the bounded helpers:\n{}",
+        violations.join("\n")
+    );
+}
+
+/// The lines of `source` that make a call a rule forbids in the function they are in, and the
+/// allowances no line of their function uses. Only [`code_lines`] is read.
+fn unbounded_calls(source: &str, rules: &[(&str, &[&str])]) -> Vec<String> {
+    let codes = code_lines(source);
+    let mut function = "";
+    let mut violations = Vec::new();
+    let mut used = std::collections::HashSet::new();
+    for (number, (line, code)) in source.lines().zip(&codes).enumerate() {
+        let item = code.trim_start();
+        if let Some(rest) = item.strip_prefix("fn ") {
+            function = rest.split(['(', '<']).next().unwrap_or_default();
+        }
+        for &(call, allowed) in rules {
+            if code.contains(call) {
+                if allowed.contains(&function) {
+                    used.insert((call, function));
+                } else {
+                    violations.push(format!("{}: `{call}` in {function}: {line}", number + 1));
+                }
+            }
+        }
+    }
+    for &(call, allowed) in rules {
+        for function in allowed {
+            if !used.contains(&(call, *function)) {
+                violations.push(format!(
+                    "`{call}` is allowed in {function}, which does not make it"
+                ));
+            }
+        }
+    }
+    violations
+}
+
+/// The lines of Rust `source`, each with its comments and the text inside its string and
+/// character literals left out; a literal keeps its quotes. A string literal may carry a `b` or
+/// `c` prefix, a raw one an `r`, `br` or `cr` prefix. A line inside a literal that runs over
+/// several lines is left empty. A lifetime is code.
+fn code_lines(source: &str) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    let mut chars = source.chars().peekable();
+    let mut previous = ' ';
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    // A newline inside a comment or a literal still ends its line.
+    let skip = |c: char, lines: &mut Vec<String>| {
+        if c == '\n' {
+            lines.push(String::new());
+        }
+    };
+    while let Some(c) = chars.next() {
+        let last = lines.last_mut().expect("one line at least");
+        match c {
+            '\n' => lines.push(String::new()),
+            '/' if chars.peek() == Some(&'/') => while chars.next_if(|&c| c != '\n').is_some() {},
+            '/' if chars.peek() == Some(&'*') => {
+                chars.next();
+                let mut depth = 1;
+                while depth > 0
+                    && let Some(c) = chars.next()
+                {
+                    match (c, chars.peek()) {
+                        ('/', Some('*')) => {
+                            chars.next();
+                            depth += 1;
+                        }
+                        ('*', Some('/')) => {
+                            chars.next();
+                            depth -= 1;
+                        }
+                        _ => skip(c, &mut lines),
+                    }
+                }
+            }
+            '"' => {
+                last.push('"');
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => {
+                            if let Some(escaped) = chars.next() {
+                                skip(escaped, &mut lines);
+                            }
+                        }
+                        _ => skip(c, &mut lines),
+                    }
+                }
+                lines.last_mut().expect("one line at least").push('"');
+            }
+            // An `r` opens a raw string where it starts a word or follows a `b` or `c`: any other word
+            // directly before a quote is a reserved prefix, which does not compile.
+            'r' if (!in_word(previous) || matches!(previous, 'b' | 'c')) && {
+                let mut ahead = chars.clone();
+                while ahead.next_if_eq(&'#').is_some() {}
+                ahead.peek() == Some(&'"')
+            } =>
+            {
+                let mut hashes = 0;
+                while chars.next_if_eq(&'#').is_some() {
+                    hashes += 1;
+                }
+                chars.next();
+                last.push_str("r\"");
+                while let Some(c) = chars.next() {
+                    if c == '"' {
+                        let mut closing = 0;
+                        while closing < hashes && chars.next_if_eq(&'#').is_some() {
+                            closing += 1;
+                        }
+                        if closing == hashes {
+                            break;
+                        }
+                    } else {
+                        skip(c, &mut lines);
+                    }
+                }
+                lines.last_mut().expect("one line at least").push('"');
+            }
+            '\'' => {
+                let mut ahead = chars.clone();
+                let literal = match ahead.next() {
+                    Some('\\') => true,
+                    Some(_) => ahead.next() == Some('\''),
+                    None => false,
+                };
+                last.push('\'');
+                if literal {
+                    while let Some(c) = chars.next() {
+                        match c {
+                            '\'' => break,
+                            '\\' => {
+                                chars.next();
+                            }
+                            _ => {}
+                        }
+                    }
+                    last.push('\'');
+                }
+            }
+            _ => last.push(c),
+        }
+        previous = c;
+    }
+    lines
+}
+
+/// The scan finds a call a rule forbids, names an allowance that nothing uses, and reads neither
+/// comments nor the text of literals: not a call there, nor a literal's line that starts with
+/// `fn `, nor a quote in a character literal, nor a quote in a raw string of any prefix.
+#[test]
+fn the_scan_finds_a_forbidden_call() {
+    let source = r###"fn reader<'a>() {
+    let shown = "a string's line \
+fn inside() { child.slurp(&mut w) }";
+    let quote = '"'; let x = child.slurp(&mut v);
+    /* slurp in a block comment */
+}
+fn other() {
+    // slurp in a comment
+    let raw = r"slurp"; let more = r##"slurp "# slurp"##;
+    let bytes = br"\"; let more = br#"slurp " slurp"#;
+    let text = cr"\"; let more = cr#"slurp " slurp"#;
+    let plain = b"slurp \""; let text = c"slurp \""; let quote = b'"';
+}
+"###;
+    assert_eq!(
+        unbounded_calls(source, &[("slurp", &["absent"])]),
+        [
+            "4: `slurp` in reader:     let quote = '\"'; let x = child.slurp(&mut v);",
+            "`slurp` is allowed in absent, which does not make it",
+        ]
+    );
 }
 
 /// A halt reaches every activity waiting on a socket: with a hundred
@@ -494,25 +944,16 @@ fn a_halt_ends_many_socket_waits_promptly() {
          n = SockSelect('r.', '', '')\nsay 'after' n\n\
          ::class halted\n::method receive\n  use arg s\n  r = SockRecv(s, 'd', 10)\n",
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    assert_eq!(line(&mut out), "ready");
+    let mut out = Out::of(&mut child);
+    assert_eq!(out.line(), "ready");
     std::thread::sleep(Duration::from_millis(200));
     let sent = Instant::now();
     let signalled = Command::new("kill")
-        .args(["-INT", &child.id().to_string()])
+        .args(["-INT", &child.child().id().to_string()])
         .status()
         .expect("kill runs");
     assert!(signalled.success());
-    let mut ended = None;
-    while sent.elapsed() < Duration::from_secs(5) {
-        if let Some(status) = child.try_wait().expect("the child's state") {
-            ended = Some((status, sent.elapsed()));
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let mut rest = String::new();
-    let _ = out.read_to_string(&mut rest);
+    let (ended, rest) = ended_within(&mut child, &mut out, sent, Duration::from_secs(5));
     finish(child, &dir);
     let (status, took) = ended.expect("the program ended after the halt");
     assert!(!status.success(), "a halted program fails: {status:?}");
@@ -540,11 +981,11 @@ fn a_refused_connect_answers_as_the_refusal_arrives() {
              say SockConnect(c, 'a.') errno\n"
         ),
     );
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let _port = line(&mut out);
-    let answer = line(&mut out);
-    let timely = line(&mut out);
-    let again = line(&mut out);
+    let mut out = Out::of(&mut child);
+    let _port = out.line();
+    let answer = out.line();
+    let timely = out.line();
+    let again = out.line();
     finish(child, &dir);
     assert_eq!(answer, "-1 ECONNREFUSED");
     assert_eq!(timely, "1");
@@ -557,4 +998,113 @@ fn a_refused_connect_answers_as_the_refusal_arrives() {
         "-1 ECONNREFUSED"
     };
     assert_eq!(again, host_answer);
+}
+
+/// A child that a halt does not end is killed at the bound, so reading the rest of its output
+/// ends rather than waiting for a child nothing ends. The child ignores SIGINT and holds its
+/// stdout open for a minute; the check must answer well within that.
+#[test]
+fn a_child_the_halt_does_not_end_is_killed_at_the_bound() {
+    let child = Command::new("sh")
+        .args(["-c", "trap '' INT; echo ready; exec sleep 60"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut child = Owned::new(child);
+    let mut out = Out::of(&mut child);
+    assert_eq!(out.line(), "ready");
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let signalled = Command::new("kill")
+            .args(["-INT", &child.child().id().to_string()])
+            .status()
+            .expect("kill runs");
+        assert!(signalled.success());
+        let answer = ended_within(&mut child, &mut out, Instant::now(), Duration::from_secs(1));
+        let _ = sent.send(answer);
+    });
+    let (ended, rest) = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the check answers once the bound has passed");
+    assert!(ended.is_none(), "the child ended: {ended:?}");
+    assert_eq!(rest, "");
+}
+
+/// A line a child never writes fails the test at the bound, showing what the child wrote before
+/// it, and the child is killed as the failure unwinds. The child writes one line and then holds
+/// its stdout open for a minute without writing; the check must answer well within that.
+#[test]
+fn a_line_that_never_comes_fails_at_the_bound() {
+    let child = Command::new("sh")
+        .args(["-c", "echo first; exec sleep 60"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut child = Owned::new(child);
+    let pid = rustix::process::Pid::from_child(child.child());
+    let mut out = Out::of(&mut child);
+    assert_eq!(out.line(), "first");
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _child = child;
+            out.line_within(Duration::from_secs(1))
+        }));
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the line ends at its bound")
+        .expect("the wait for the line fails");
+    assert!(
+        failure.starts_with("no line within 1s; read so far:\nfirst\n"),
+        "{failure}"
+    );
+    assert_eq!(
+        rustix::process::test_kill_process(pid),
+        Err(rustix::io::Errno::SRCH),
+        "the child is still there"
+    );
+}
+
+/// The rest of a child's output fails the test once its bound has passed, even while lines keep
+/// coming, and shows what was read. The child writes a line every tenth of a second for a minute;
+/// the check must answer well within that.
+#[test]
+fn the_rest_of_an_output_that_keeps_coming_fails_at_the_bound() {
+    let child = Command::new("sh")
+        .args([
+            "-c",
+            "i=0; while [ $i -lt 600 ]; do echo line; sleep 0.1; i=$((i+1)); done",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut child = Owned::new(child);
+    let mut out = Out::of(&mut child);
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _child = child;
+            out.rest_within(Duration::from_secs(1))
+        }));
+        let failure = waited
+            .err()
+            .and_then(|payload| payload.downcast::<String>().ok());
+        let _ = sent.send(failure);
+    });
+    let failure = answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait for the rest ends at its bound")
+        .expect("the wait for the rest fails");
+    assert!(
+        failure.starts_with("no end within ") && failure.contains("read so far:\nline\n"),
+        "{failure}"
+    );
 }

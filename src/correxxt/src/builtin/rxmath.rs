@@ -5,7 +5,7 @@
 //! Every result is a double rendered by [`crate::dispatch::library::double_text`] at the
 //! routine's precision. The trigonometric routines reduce a degree or grade
 //! angle before any library call, and form the radian angle in the x87's
-//! extended precision, which [`extended`] carries out in integers.
+//! extended precision, which `extended` carries out in integers.
 
 mod extended;
 

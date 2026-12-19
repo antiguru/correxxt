@@ -601,16 +601,18 @@ fn context_stack_frames(
 pub(crate) enum LiveLevel {
     /// The activation at this depth.
     Activation(usize),
-    /// This row of [`Activity::native_handles`].
+    /// This row of [`Activity::native_handles`](crate::activity::Activity::native_handles).
     Native(usize),
-    /// This row of [`Activity::method_levels`].
+    /// This row of [`Activity::method_levels`](crate::activity::Activity::method_levels).
     Method(usize),
-    /// This row of [`Activity::internal_levels`].
+    /// This row of [`Activity::internal_levels`](crate::activity::Activity::internal_levels).
     Internal(usize),
-    /// This row of [`Activity::fragments`].
+    /// This row of [`Activity::fragments`](crate::activity::Activity::fragments).
     Fragment(usize),
     /// This row of [`Activity::native_tails`]: a sent primitive method that
     /// entered the activation listed before it.
+    ///
+    /// [`Activity::native_tails`]: crate::activity::Activity::native_tails
     Entering(usize),
 }
 
@@ -710,6 +712,8 @@ pub(crate) fn build_live_frame(interp: &mut Interp, level: LiveLevel) -> Result<
 /// The `StackFrame` of the primitive method in row `row` of
 /// [`Activity::method_levels`]: no line, no invocation and no context, and
 /// its built-in method line as its traceback.
+///
+/// [`Activity::method_levels`]: crate::activity::Activity::method_levels
 fn build_method_level_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, Failure> {
     let level = &interp.activity.method_levels[row];
     let (resolution, receiver) = (level.resolution, level.receiver);
@@ -791,6 +795,8 @@ fn build_fragment_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, Failu
 /// The `~invocation` of the fragment in row `row` of
 /// [`Activity::fragments`], minted on the first ask and kept for the
 /// fragment's life, as an interpret activation keeps its own.
+///
+/// [`Activity::fragments`]: crate::activity::Activity::fragments
 fn fragment_invocation(interp: &mut Interp, row: usize) -> u32 {
     if let Some(minted) = interp.activity.fragments[row].invocation {
         return minted;
@@ -1088,6 +1094,8 @@ pub(crate) fn native_method_executable(
 ///
 /// # Panics
 /// If no native call is in that row.
+///
+/// [`Activity::native_handles`]: crate::activity::Activity::native_handles
 pub(crate) fn build_native_frame_at(interp: &mut Interp, row: usize) -> Result<ObjRef, Failure> {
     let native = &interp.activity.native_handles[row];
     let (caller, callerless) = (native.caller, native.callerless);
@@ -1156,6 +1164,8 @@ pub(crate) fn build_native_frame_at(interp: &mut Interp, row: usize) -> Result<O
 ///
 /// # Panics
 /// If no internal level is in that row.
+///
+/// [`Activity::internal_levels`]: crate::activity::Activity::internal_levels
 fn build_internal_frame_at(interp: &mut Interp, row: usize) -> Result<ObjRef, Failure> {
     let level = &interp.activity.internal_levels[row];
     let name = match level.name {

@@ -84,7 +84,8 @@ r[class.commandoutput.lineout]
 `string`, or with an omitted place, the line is that text alone and nothing more
 is added, so that `lineOut` alone ends a line that `charOut` began, and writes
 nothing when no line is begun. A `string` that is not a string is replaced by
-the answer of its `string` method, and not of its `makeString` or its `request`;
+the answer of its `string` method, and not of its `makeString` or its `request`,
+and whether it is a string is a property of its class, which no message asks;
 an instance of a subclass of `String` is a string here ([the deviation
 rule](r:class.commandoutput.deviation.109)); `.nil` is `The NIL object`. A line
 end inside `string` does not split the line: it is written as one line, with the
@@ -120,6 +121,8 @@ x = .commandhandler~deregister('spec_co_lineout')
   return 'from makestring'
 ::method string
   return 'from string'
+::method isInstanceOf
+  return 1
 ::class made
 ::method makestring
   return 'only makestring'
@@ -172,7 +175,7 @@ x = .commandhandler~deregister('spec_co_charout')
   say o~charout('0a'x),
     o~charout('ef' || '0a'x || 'gh' || '0a'x || '0a'x || 'ij')
   say o~charout('a' || '0d0a'x || 'b' || '0d'x || 'c')
-  say o~charout(12.50) o~charout(.nil)
+  say o~charout(12.50) o~charout(.nil) o~charout(.claims~new)
   do e over .array~of("o~charout('a', 1)", "o~charout(, 1)",,
       "o~charout('a', , 3)")
     self~try(o, e)
@@ -186,13 +189,18 @@ x = .commandhandler~deregister('spec_co_charout')
   return
 bad: say e condition('o')~code
   return
+::class claims
+::method string
+  return '!'
+::method isInstanceOf
+  return 1
 ```
 
 ```output
 0 0 0 0
 0 0
 0
-0 0
+0 0 0
 o~charout('a', 1) 93.963
 o~charout(, 1) 93.963
 o~charout('a', , 3) 93.902
@@ -201,7 +209,7 @@ o~charout('a', , 3) 93.902
 3 <gh>
 4 <>
 5 <ija\r>
-6 <b\rc12.50The NIL object>
+6 <b\rc12.50The NIL object!>
 ```
 
 r[class.commandoutput.pending]
@@ -209,7 +217,9 @@ The text that `charOut` has written after the last line end is not yet a line,
 and it is kept. It is written as a line by the next `lineOut`, which appends
 to it its own string, by [`flush`](r:class.commandoutput.flush), by
 [`close`](r:class.commandoutput.close) and when the method `command` of the
-handler returns, so that nothing is lost at the end of a command. The text
+handler returns, so that nothing is lost at the end of a command; a condition
+that ends the method leaves it unwritten ([the conditions
+rule](r:class.commandhandler.conditions.redirected)). The text
 that was kept is written once, and it ends a line each time: after `flush` or
 `close` a later `charOut` begins a new line.
 

@@ -305,6 +305,13 @@ impl Invocation {
         }
     }
 
+    /// Whether the run hands its buffered output to sinks: whether
+    /// [`Invocation::with_sinks`] built this invocation.
+    #[doc(hidden)]
+    pub fn has_sinks(&self) -> bool {
+        self.sinks.is_some()
+    }
+
     /// The same invocation, abandoned if the run is still executing clauses
     /// `deadline` after it starts.
     pub fn with_deadline(self, deadline: Duration) -> Invocation {

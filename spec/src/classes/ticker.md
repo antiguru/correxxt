@@ -1,7 +1,7 @@
 ---
 element: "Ticker"
 kind: class
-deviations: [109, 119, 135, 183, 206]
+deviations: [109, 119, 135, 183, 206, 239]
 rexxref: "Builtin Classes > Utility Classes > Ticker Class; Builtin Classes > Utility Classes > Ticker Class > attachment; Builtin Classes > Utility Classes > Ticker Class > cancel; Builtin Classes > Utility Classes > Ticker Class > canceled/cancelled; Builtin Classes > Utility Classes > Ticker Class > init; Builtin Classes > Utility Classes > Ticker Class > interval"
 ---
 
@@ -227,8 +227,14 @@ When the span is negative `init` stops after `sign`; the further messages that
 build the text of the error are not specified. A ticker that is refused for
 its target sends the interval nothing. `init` sends no message to the
 attachment, and none to the ticker itself, so an override of `attachment` or
-`interval` does not run. The example logs the sends of an override of each
-message in a subclass of `TimeSpan`.
+`interval` does not run. The answer of the `isA` that the target is sent is read
+as [a truth value](r:expr.logical.truth): one that is then neither 0 nor 1
+raises `SYNTAX 34.901` ([Deviation 239](r:class.ticker.deviation.239)). The
+interval is sent `isA` with `TimeSpan`, whose answer is read as the value of an
+IF is: one that is neither 0 nor 1 raises `SYNTAX 34.1`. Whether the interval is
+a `DateTime`, and whether it or what its `request` or `string` answers is a
+string, is a property of its class, and no message is sent for it. The example
+logs the sends of an override of each message in a subclass of `TimeSpan`.
 
 ```rexx
 .environment~log = .list~new
@@ -278,6 +284,79 @@ span: isA AlarmNotification sign days totalMicroseconds
 seconds: isA AlarmNotification
 negative: 93.951 isA AlarmNotification sign
 refused: 88.914 0
+```
+
+```rexx
+do v over .array~of(.yes~new, ' 1', .nil)
+  .local~answer = v
+  line = ''
+  do kind over .array~of(.TimeSpan)
+    .local~kind = kind
+    line = line try()
+  end
+  say line~strip
+end
+exit
+try: procedure
+  signal on syntax name bad
+  a = .ticker~new(.time~new, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method triggered
+::class time
+::method isA
+  use arg class
+  if class == .local~kind then return .local~answer
+  return 0
+::method totalMicroseconds
+  return 1000000000
+::method sign
+  return 1
+::method days
+  return 0
+::method '-'
+  return .timespan~new(1000000000)
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+made
+34.1
+34.1
+```
+
+```rexx
+.local~log = ''
+say try(.giver~new) try(.claims~new)
+say 'isInstanceOf sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg time
+  signal on syntax name bad
+  a = .ticker~new(time, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method triggered
+::class giver
+::method request
+  return .claims~new
+::method string
+  return .claims~new
+::class claims
+::method isInstanceOf
+  .local~log = .local~log 'isInstanceOf'
+  return 1
+```
+
+```output
+93.951 93.951
+isInstanceOf sent 0 times
 ```
 
 ## What the ticker answers
@@ -708,4 +787,38 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+```
+
+r[class.ticker.deviation.239]
+The answer of the `isA` with `AlarmNotification` that `init` sends the target is
+read as a truth value, as [the sends rule](r:class.ticker.init.sends) says, so
+an object that converts to `1` accepts the target and `.nil` and a plain object
+raise `SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try()
+end
+exit
+try: procedure
+  signal on syntax name bad
+  a = .ticker~new(1000, .target~new)
+  a~cancel
+  return 'made'
+bad: return condition('o')~code
+::class target inherit AlarmNotification
+::method isA
+  return .local~answer
+::method triggered
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+made
+34.901
+34.901
 ```

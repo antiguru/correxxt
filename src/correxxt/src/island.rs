@@ -158,22 +158,55 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
                 // claim, and the borrow ends before the lend below.
                 let mut root = island.0;
                 if unsafe { root.as_mut() }.serve_own_recall() {
-                    baton.lend_to_self(island, move || {
-                        // The whole island moves here, not its pointer alone.
-                        let mut root = { island }.0;
-                        // SAFETY: run by `give_back` on this thread, which
-                        // holds the vacancy by its claim again, as above; the
-                        // borrow ends before the vacancy is freed.
-                        let baton = unsafe { root.as_mut() }.leave_own_recall();
-                        baton.free_vacancy();
-                    });
-                    return Some(Lent { baton, island });
+                    return Some(lend_in_claim(baton, island));
                 }
                 baton.free_vacancy();
                 claim = false;
             }
         }
     }
+}
+
+/// On a thread that holds a vacancy by its claim and has entered its own
+/// recall in it ([`Interp::serve_own_recall`], [`Interp::enter_own_recall`]):
+/// lends the baton to itself with what the vacancy was made with, until its
+/// callback gives it back, which ends the recall
+/// ([`Interp::leave_own_recall`]) and frees the vacancy.
+fn lend_in_claim(baton: &InterpBaton, island: Island) -> Lent<'_> {
+    baton.lend_to_self(island, move || {
+        // The whole island moves here, not its pointer alone.
+        let mut root = { island }.0;
+        // SAFETY: run by `give_back` on this thread, which holds the vacancy
+        // by its claim again, as in `wait_served`; the borrow ends before the
+        // vacancy is freed.
+        let baton = unsafe { root.as_mut() }.leave_own_recall();
+        baton.free_vacancy();
+    });
+    Lent { baton, island }
+}
+
+/// On a vacated call's own thread, which calls back while a thread that
+/// claimed the call's vacancy has lent the baton on from it, and has claimed
+/// the free vacancy innermost above, vacated with `island`
+/// ([`crate::baton::Took::Above`]): runs `recall`'s callback in that
+/// vacancy, as a callback takes a free baton, rather than waiting for the
+/// claimer's callback to end, which may be waiting at native level for this
+/// one. The callback's end frees the vacancy again.
+pub(crate) fn serve_above(
+    baton: &InterpBaton,
+    island: Island,
+    recall: crate::scheduler::Recall,
+) -> Lent<'_> {
+    let mut root = island.0;
+    // SAFETY: as in `wait_served`: the thread that made the vacancy derived
+    // the pointer from its own borrow before it vacated, and touches the
+    // interpreter again only once it has the vacancy back, which waits while
+    // this thread holds it by its claim. This thread's own borrow, below its
+    // call, stays idle until that thread and the claimer below it have given
+    // their vacancies back, as it is while its vacancy is served. The borrow
+    // ends before the lend.
+    unsafe { root.as_mut() }.enter_own_recall(recall);
+    lend_in_claim(baton, island)
 }
 
 /// On a thread that lent the baton for a callback and was handed a vacancy

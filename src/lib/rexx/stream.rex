@@ -47,7 +47,7 @@ done:
   use strict arg collection
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array (collection)
-  if \items~isA(.array) then raise syntax 98.913 array (collection)
+  if \items~isA:.Object(.array) then raise syntax 98.913 array (collection)
   do item over items
     self~lineOut(item)
   end
@@ -81,23 +81,24 @@ done:
 ::class "Stream" public mixinclass InputOutputStream
 
 /* r[class.stream.new], r[class.stream.new.sends] and r[class.stream.init]:
-   the count of the argument is checked, then makeString is sent to a name
-   that is not a string, once. The Rust half records the name and what it
-   resolves to; the names of the standard streams and HANDLE: names mark the
-   stream afterwards. */
+   the count of the argument is checked, then a name that is not a string is
+   sent request('STRING') once, and an answer that is not a string raises
+   93.938 with no message sent to it (r[class.index.string]). The Rust half
+   records the name and what it resolves to; the names of the standard
+   streams and HANDLE: names mark the stream afterwards. */
 ::method init
   expose stream_name
   use strict arg name
   if name~isA(.File) then text = name~absolutePath
-  else if name~isInstanceOf(.string) then text = name~makeString:.string
+  else if name~isInstanceOf:.Object(.string) then text = name~makeString:.string
   else text = name~request('STRING')
-  if .nil == text then raise syntax 93.938 array (1)
+  if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array (1)
   stream_name = text
   self~!c_stream_init(text)
-  upper = text~translate
+  upper = translate(text)
   if upper == 'STDIN' | upper == 'STDIN:' | upper == 'STDOUT' | upper == 'STDOUT:' | upper == 'STDERR' | upper == 'STDERR:' then
     self~!std_set
-  else if upper~left(7) == 'HANDLE:' then self~!handle_set(text~substr(8))
+  else if left(upper, 7) == 'HANDLE:' then self~!handle_set(substr(text, 8))
 
 /* r[class.stream.string] */
 ::method string
@@ -207,27 +208,28 @@ done:
    starts with (r[class.stream.args.objects]). */
 ::method correxxt_value private
   use arg value
-  /* An instance of a String subclass is read by its own characters
-     (Deviation 109). */
-  if value~isInstanceOf(.string) then return value~makeString:.string
+  /* An instance of a String subclass, given or answered, is read by its
+     own characters (Deviation 109). */
+  if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   value~request('STRING')
   if var('RESULT') then
-    if result~isInstanceOf(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result~makeString:.string
   value~string
   if var('RESULT') then
-    if result~isInstanceOf(.string) then return result
+    if result~isInstanceOf:.Object(.string) then return result~makeString:.string
   return .nil~string
 
 /* The string value of the option of arrayIn and arrayOut, which sits at
    argument position `n`: read through makeString as the option of open is,
    so an object with no such method, and .nil, raise 88.909
-   (r[class.stream.deviation.183]). */
+   (r[class.stream.deviation.183]). An answer that is an instance of a String
+   subclass is read by its own characters (r[class.stream.deviation.109]). */
 ::method correxxt_option private
   use arg value, n
-  if value~isInstanceOf(.string) then return value~makeString:.string
+  if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   text = value~request('STRING')
-  if \text~isInstanceOf(.string) then raise syntax 88.909 array (n)
-  return text
+  if \text~isInstanceOf:.Object(.string) then raise syntax 88.909 array (n)
+  return text~makeString:.string
 
 /* r[class.stream.say] and r[class.stream.say.sends] */
 ::method say unguarded
@@ -275,7 +277,7 @@ done:
   if letter \== 'L' & letter \== 'C' then raise syntax 93.0
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array (collection)
-  if \items~isA(.array) then raise syntax 98.913 array (collection)
+  if \items~isA:.Object(.array) then raise syntax 98.913 array (collection)
   total = items~items
   written = 0
   signal on notready name stopped

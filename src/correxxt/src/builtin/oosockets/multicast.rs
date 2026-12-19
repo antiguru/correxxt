@@ -160,6 +160,17 @@ fn change_membership(
     leave: bool,
 ) -> Result<(), i32> {
     let done = match group {
+        // macOS takes no IPv4 membership on a socket of IPv6, which a socket
+        // on every address is: it joins the group's mapped address there.
+        #[cfg(target_vendor = "apple")]
+        IpAddr::V4(group) if of_ipv6(socket) => {
+            let mapped = group.to_ipv6_mapped();
+            if leave {
+                rustix::net::sockopt::set_ipv6_drop_membership(socket, &mapped, interface.index)
+            } else {
+                rustix::net::sockopt::set_ipv6_add_membership(socket, &mapped, interface.index)
+            }
+        }
         IpAddr::V4(group) => {
             let local = interface.v4.unwrap_or(Ipv4Addr::UNSPECIFIED);
             v4_membership(socket, &group, &local, interface.index, leave)
@@ -173,6 +184,15 @@ fn change_membership(
         }
     };
     done.map_err(|e| e.raw_os_error())
+}
+
+/// Whether `socket` is a socket of IPv6.
+#[cfg(target_vendor = "apple")]
+fn of_ipv6(socket: &OwnedFd) -> bool {
+    rustix::net::getsockname(socket)
+        .ok()
+        .and_then(|local| std::net::SocketAddr::try_from(local).ok())
+        .is_some_and(|local| local.is_ipv6())
 }
 
 /// An IPv4 membership by the interface's index, where the system takes one.

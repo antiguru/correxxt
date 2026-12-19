@@ -8,7 +8,10 @@
  * that a program could see. `understands` checks that an object understands a
  * message, which is what the page calls 93.948 for an argument or an answer
  * that lacks one (an UNKNOWN method counts as understanding). Its labels are
- * private to the method body they follow.
+ * private to the method body they follow. The answer of the argument's `isA`
+ * is read as the value of an IF is (r[expr.logical.truth]): concatenation
+ * converts it to its string, and a string that is neither 0 nor 1 raises
+ * 34.901.
  */
 
 ::class "OrderedCollection" public mixinclass Collection
@@ -71,15 +74,14 @@
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.union], r[class.orderedcollection.union.sends]
 -- r[class.orderedcollection.operand], r[class.orderedcollection.operand.isa]
 ::method union
   use strict arg other
   copy = self~copy
-  isa = other~isA(.Collection)
-  if \ (isa~class == .String | isa~class~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+  isa = '' || other~isA(.Collection)
   if isa == 1 then source = other
   else if isa == 0 then do
     if \ understands(other, 'MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
@@ -95,14 +97,13 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.difference], r[class.orderedcollection.difference.sends]
 ::method difference
   use strict arg other
   copy = self~copy
-  isa = other~isA(.Collection)
-  if \ (isa~class == .String | isa~class~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+  isa = '' || other~isA(.Collection)
   if isa == 1 then source = other
   else if isa == 0 then do
     if \ understands(other, 'MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
@@ -123,15 +124,14 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.intersection], r[class.orderedcollection.intersection.sends]
 ::method intersection
   use strict arg other
   made = self~class~new
   work = self~copy
-  isa = other~isA(.Collection)
-  if \ (isa~class == .String | isa~class~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+  isa = '' || other~isA(.Collection)
   if isa == 1 then source = other
   else if isa == 0 then do
     if \ understands(other, 'MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
@@ -154,15 +154,14 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.xor], r[class.orderedcollection.xor.sends]
 ::method xor
   use strict arg other
   made = self~copy
   work = self~copy
-  isa = other~isA(.Collection)
-  if \ (isa~class == .String | isa~class~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+  isa = '' || other~isA(.Collection)
   if isa == 1 then source = other
   else if isa == 0 then do
     if \ understands(other, 'MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
@@ -187,13 +186,12 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')
 
 -- r[class.orderedcollection.subset], r[class.orderedcollection.subset.sends]
 ::method subset
   use strict arg other
-  isa = other~isA(.Collection)
-  if \ (isa~class == .String | isa~class~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+  isa = '' || other~isA(.Collection)
   if isa == 1 then source = other
   else if isa == 0 then do
     if \ understands(other, 'MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
@@ -214,4 +212,4 @@ understands: procedure
 
 understands: procedure
   use arg object, name
-  return object~hasMethod(name) | object~hasMethod('UNKNOWN')
+  return object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')

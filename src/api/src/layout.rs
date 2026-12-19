@@ -1678,13 +1678,15 @@ interface! {
         /// (`false`), from the clause after the one that made the call.
         /// See r[native.threads.trace].
         SetThreadTrace: { call(*mut RexxThreadContext_, logical_t) },
-        /// Holds the object for as long as the interpreter runs, so that its handle stays valid
-        /// in later native calls, and answers that handle, or `NULLOBJECT` where the handle names
-        /// no object.
+        /// Holds the object until `ReleaseGlobalReference` releases it, so that its handle stays
+        /// valid in later native calls, and answers that handle, or `NULLOBJECT` where the handle
+        /// names no object. Each request adds a hold: an object requested twice answers the same
+        /// handle and stays held until it has been released twice.
         RequestGlobalReference: { call(*mut RexxThreadContext_, RexxObjectPtr) -> RexxObjectPtr },
-        /// Accepts the release of a global reference. The object stays held all the same, as
-        /// `RequestGlobalReference` holds it, so its handle remains valid in later native calls,
-        /// and releasing a handle that was never requested makes it global.
+        /// Releases one hold that `RequestGlobalReference` took; once each request has been
+        /// released, the object can be collected when nothing else holds it. The handle still
+        /// names the object until it is collected. A handle that names no global reference is
+        /// ignored.
         ReleaseGlobalReference: { call(*mut RexxThreadContext_, RexxObjectPtr) },
         /// Drops the local reference that keeps the object alive, so that it can be collected once
         /// nothing else holds it. The handle still names the object until it is collected. On an

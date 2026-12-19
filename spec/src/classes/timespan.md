@@ -2,7 +2,7 @@
 element: "TimeSpan"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > TimeSpan Class; Builtin Classes > Utility Classes > TimeSpan Class > init; Builtin Classes > Utility Classes > TimeSpan Class > fromCivilTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromDays (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromHours (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromLongTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromMicroseconds (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromMinutes (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromNormalTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromSeconds (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromStringFormat (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > Arithmetic Methods; Builtin Classes > Utility Classes > TimeSpan Class > addDays; Builtin Classes > Utility Classes > TimeSpan Class > addHours; Builtin Classes > Utility Classes > TimeSpan Class > addMicroseconds; Builtin Classes > Utility Classes > TimeSpan Class > addMinutes; Builtin Classes > Utility Classes > TimeSpan Class > addSeconds; Builtin Classes > Utility Classes > TimeSpan Class > addWeeks; Builtin Classes > Utility Classes > TimeSpan Class > compareTo; Builtin Classes > Utility Classes > TimeSpan Class > days; Builtin Classes > Utility Classes > TimeSpan Class > duration; Builtin Classes > Utility Classes > TimeSpan Class > hashCode; Builtin Classes > Utility Classes > TimeSpan Class > hours; Builtin Classes > Utility Classes > TimeSpan Class > makeString; Builtin Classes > Utility Classes > TimeSpan Class > microseconds; Builtin Classes > Utility Classes > TimeSpan Class > minutes; Builtin Classes > Utility Classes > TimeSpan Class > seconds; Builtin Classes > Utility Classes > TimeSpan Class > sign; Builtin Classes > Utility Classes > TimeSpan Class > string; Builtin Classes > Utility Classes > TimeSpan Class > totalDays; Builtin Classes > Utility Classes > TimeSpan Class > totalHours; Builtin Classes > Utility Classes > TimeSpan Class > totalMicroseconds; Builtin Classes > Utility Classes > TimeSpan Class > totalMinutes; Builtin Classes > Utility Classes > TimeSpan Class > totalSeconds"
-deviations: [109, 126, 127, 130, 131, 132, 133, 163, 183, 206]
+deviations: [109, 126, 127, 130, 131, 132, 133, 163, 183, 206, 239]
 ---
 
 # TimeSpan
@@ -1366,11 +1366,16 @@ error. The number that the other methods take is read for its string value: once
 by `*`, `/`, `%` and `//`, and twice by `addMicroseconds`; `addDays`,
 `addHours`, `addMinutes`, `addSeconds` and `addWeeks` read it once and multiply
 the converted string by the microseconds of the unit
-([Deviation 183](r:class.timespan.deviation.183)). The first example
+([Deviation 183](r:class.timespan.deviation.183)). The answer of the `isA`
+that `-` sends is read as [a truth value](r:expr.logical.truth): one that is
+then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.timespan.deviation.239)); those that `+` sends are read as the
+value of an IF is, and raise `SYNTAX 34.1`. The first example
 gives a receiver and the span that it is added to methods that log every
 message, and prints what each call logged: the message itself first, then what
 it sent; the second passes an object that logs the messages that it got in the
 place of a number.
+
 
 ```rexx
 names = 'ADDDAYS ADDHOURS ADDMINUTES ADDSECONDS ADDMICROSECONDS ADDWEEKS',
@@ -1497,6 +1502,9 @@ r[class.timespan.sends.compare]
 to the receiver with the argument it got, as [the sends rule of
 `Orderable`](r:class.orderable.compare.sends) says in full; `<>`, `><`, `\<`,
 `\>`, `\<<` and `\>>` send another operator first.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.timespan.deviation.239)).
 
 ```rexx
 names = 'COMPARETO = == < > <= >= <> >< << >> <<= >>= \= \== \< \> \<<',
@@ -2124,4 +2132,41 @@ tally 1
 5
 05:02:00.000000
 05:02:00.000000
+```
+
+r[class.timespan.deviation.239]
+The answer of the `isA` that `-` and `compareTo` send their argument is read as
+a truth value, as [the arithmetic sends rule](r:class.timespan.sends.arithmetic)
+and [the compare sends rule](r:class.timespan.sends.compare) say, so an object
+that converts to `1` makes the argument a `TimeSpan` and `.nil` and a plain
+object raise `SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it
+raises `SYNTAX 97.1` for each of the three.
+
+```rexx
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  say try('-') try('compareTo')
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .timespan~new(5)~send(op, .span~new)
+  if r~isA(.TimeSpan) then return 'TimeSpan'
+  return r
+bad: return condition('o')~code
+::class span
+::method isA
+  return .local~answer
+::method totalMicroseconds
+  return 2
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+TimeSpan 1
+34.901 34.901
+34.901 34.901
 ```

@@ -2083,12 +2083,10 @@ impl correxxt_api::values::Baton for Vacated {
         // has returned. Only a thread that serves the vacancy, or
         // holds a lend above it, serves a recall, so the recall is posted only
         // then, and this thread, whose call the vacancy is, never claims it.
-        if let Some(vacancy) = self.vacancy.get()
-            && self.baton.take_vacancy(vacancy)
-        {
-            return true;
-        }
-        self.inbox.post(Posted::Recall(Recall {
+        // Where the claimer has lent the baton on and a vacancy made above
+        // that lend is free, this thread claims that one and runs the callback
+        // in it: its maker may be waiting at native level for this callback.
+        let recall = Recall {
             by: Recaller::Call {
                 activity: self.activity,
                 frame: self.frame,
@@ -2096,7 +2094,18 @@ impl correxxt_api::values::Baton for Vacated {
             thread: std::thread::current().id(),
             base: Some(self.stack.0),
             room: Some(self.stack.1),
-        }));
+        };
+        if let Some(vacancy) = self.vacancy.get() {
+            match self.baton.take_vacancy(vacancy) {
+                crate::baton::Took::Back => return true,
+                crate::baton::Took::Above(island) => {
+                    std::mem::forget(crate::island::serve_above(&self.baton, island, recall));
+                    return true;
+                }
+                crate::baton::Took::Served => {}
+            }
+        }
+        self.inbox.post(Posted::Recall(recall));
         std::mem::forget(crate::island::Lent::wait(&self.baton));
         true
     }
@@ -2680,7 +2689,10 @@ impl Host for Interp {
             .expect("a native activation is running")
             .locals
             .resolve_live(handle, |object| lives(heap, object))
-            .or_else(|| self.global_references.resolve(handle))
+            .or_else(|| {
+                self.global_references
+                    .resolve_live(handle, |object| lives(heap, object))
+            })
             .or_else(|| {
                 let object = *self.borrowed_native_handles.get(&handle.addr())?;
                 lives(heap, object).then_some(object)
@@ -2950,6 +2962,8 @@ impl Interp {
     ///
     /// # Panics
     /// As [`Interp::native_frame`].
+    ///
+    /// [`Activity::native_handles`]: crate::activity::Activity::native_handles
     fn native_token(&self) -> u64 {
         let row = self.activity.native_handles.len() - 1;
         u64::cast_from(row) << 32 | u64::from(self.activity.native_handles[row].id)

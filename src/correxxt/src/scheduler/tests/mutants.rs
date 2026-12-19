@@ -32,7 +32,7 @@ fn counted(source: &str, spec: &str) -> Counted {
         .with_deadline(super::RUN_DEADLINE)
         .with_switch_mode(SwitchMode::Sim(config));
     let text = source.as_bytes().to_vec();
-    std::thread::Builder::new()
+    let run = std::thread::Builder::new()
         .stack_size(crate::INTERPRETER_STACK_BYTES)
         .spawn(move || {
             let outcome = crate::execute_on(
@@ -51,7 +51,11 @@ fn counted(source: &str, spec: &str) -> Counted {
         })
         .expect("the interpreter thread")
         .join()
-        .expect("the run did not panic")
+        .expect("the run did not panic");
+    Counted {
+        outcome: super::finished(run.outcome),
+        ..run
+    }
 }
 
 /// Asserts `run` ended at rc 0 with `stdout` and nothing on stderr.

@@ -1002,31 +1002,32 @@ argument, the other collection: none, or an omitted one, raises `SYNTAX 93.901`
 and a second raises `SYNTAX 93.902`. The argument is read as a list of entries
 as [the operand rule](r:class.collection.operand) says: what its `isA` answers
 decides whether it is sent `allItems`, `supplier` or `makeArray`, and an answer
-that is neither 0 nor 1 raises `SYNTAX 34.1`. All five send `supplier` to a
-map, `difference` and `subset` included, and none of them sends `items` to the
+that is neither 0 nor 1 raises `SYNTAX 34.1`. All five send `supplier` to a map,
+`difference` and `subset` included, and none of them sends `items` to the
 argument; in both the five differ from the operations of
 [`Collection`](collection.md). An element of a list is an index and an item at
 once, and an entry of a map is its own index with its own item. The answers of
 `allItems` and `makeArray` are read as [the list
-rule](r:class.collection.operand.list) says, an instance of a subclass of
-`List` included ([Deviation 118](r:class.relation.deviation.118)); one with no
+rule](r:class.collection.operand.list) says, an instance of a subclass of `List`
+included ([Deviation 118](r:class.relation.deviation.118)); one with no
 `makeArray` method raises `SYNTAX 98.913`. A supplier is sent `available`, and
 while that answers true `index` and `item`, then `next`: `union`, `difference`
-and `subset` send `item` before `index`, `intersection` and `xor` `index`
-before `item`. An argument that `isA` does not report as ordered or as a map
-and that has no `makeArray` method, `.nil` included, raises `SYNTAX 93.948`,
-and so does a supplier that is `.nil`. The five work on the object that `copy`
-of the receiver answers, and `intersection` and `xor` also on the one that
-`new` of its class answers ([their rule](r:class.relation.setops.sends)), so
-the answers are instances of the class of the receiver unless a subclass
-overrides those; any object that understands the messages sent to it will do.
-A message that the copy, the new object or the supplier does not understand
-raises `SYNTAX 93.948` when it is sent; an `UNKNOWN` method counts as
-understanding it. The entries are compared as pairs: an index is equal by
-[the index rule](r:class.relation.indexes) and an item by `==`. In the example
-each kind of argument records the message it is sent, then a map argument
-records the order of the messages to its supplier, and the last cases show
-errors.
+and `subset` send `item` before `index`, `intersection` and `xor` `index` before
+`item`. An argument that `isA` does not report as ordered or as a map and that
+has neither a `makeArray` method nor an `unknown` method, `.nil` included,
+raises `SYNTAX 93.948`, and so does a supplier that is `.nil`. An `unknown`
+method stands in for the `makeArray` that the argument lacks, and the argument
+is not asked what it understands. The five work on the object that `copy` of the
+receiver answers, and `intersection` and `xor` also on the one that `new` of its
+class answers ([their rule](r:class.relation.setops.sends)), so the answers are
+instances of the class of the receiver unless a subclass overrides those; any
+object that understands the messages sent to it will do. A message that the
+copy, the new object or the supplier does not understand raises `SYNTAX 93.948`
+when it is sent; an `UNKNOWN` method counts as understanding it. The entries are
+compared as pairs: an index is equal by [the index
+rule](r:class.relation.indexes) and an item by `==`. In the example each kind of
+argument records the message it is sent, then a map argument records the order
+of the messages to its supplier, and the last cases show errors.
 
 ```rexx
 .local~log = .array~new
@@ -1172,6 +1173,36 @@ r~union(.pk~new(.object~new))  => 98.913
 r~xor(.ord~new) => 98.913
 .nocopy~new~union(.array~of(1)) => 93.948
 r~union(.noitem~new) => 93.948
+```
+
+```rexx
+do op over 'union difference intersection xor subset'~makeArray(' ')
+  .local~log = ''
+  say op '=>' try(op) .local~log
+end
+exit
+try: procedure
+  use arg op
+  signal on syntax name bad
+  r = .relation~new~send(op, .quiet~new)
+  return 'ok'
+bad: return condition('o')~code
+::class quiet
+::method hasMethod
+  .local~log = space(.local~log 'hasMethod')
+  return .false
+::method unknown
+  .local~log = space(.local~log arg(1))
+  if arg(1) == 'MAKEARRAY' then return .array~of('x')
+  return .nil
+```
+
+```output
+union => ok MAKEARRAY
+difference => ok MAKEARRAY
+intersection => ok MAKEARRAY
+xor => ok MAKEARRAY
+subset => ok MAKEARRAY
 ```
 
 r[class.relation.union]

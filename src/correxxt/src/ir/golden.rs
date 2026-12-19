@@ -86,6 +86,19 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::ExecWith { index: at, src } => {
                 out.push_str(&format!("{index}: ExecWith index={at} src={src}\n"));
             }
+            Op::CommandOpen { index: at, src } => {
+                out.push_str(&format!("{index}: CommandOpen index={at} src={src}\n"));
+            }
+            Op::Redirect {
+                index: at,
+                stream,
+                src,
+            } => {
+                out.push_str(&format!(
+                    "{index}: Redirect index={at} stream={stream:?} src={}\n",
+                    render_arg(*src)
+                ));
+            }
             Op::RaisePart {
                 index: at,
                 part,
@@ -108,8 +121,14 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::LoopTest { index: at, end } => {
                 out.push_str(&format!("{index}: LoopTest index={at} end={end}\n"));
             }
-            Op::LoopTested { index: at, src } => {
-                out.push_str(&format!("{index}: LoopTested index={at} src={src}\n"));
+            Op::LoopTested {
+                index: at,
+                src,
+                list,
+            } => {
+                out.push_str(&format!(
+                    "{index}: LoopTested index={at} src={src} list={list}\n"
+                ));
             }
             Op::Clause { index: at, end } => {
                 out.push_str(&format!("{index}: Clause index={at} end={end}\n"));
@@ -226,8 +245,20 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::Answer { src } => {
                 out.push_str(&format!("{index}: Answer src={src}\n"));
             }
-            Op::ListTest { src, last } => {
-                out.push_str(&format!("{index}: ListTest src={src} last={last}\n"));
+            Op::ListDecide { src, last, skip } => {
+                out.push_str(&format!(
+                    "{index}: ListDecide src={src} last={last} skip={skip}\n"
+                ));
+            }
+            Op::GuardTest {
+                index: at,
+                src,
+                list,
+                exec,
+            } => {
+                out.push_str(&format!(
+                    "{index}: GuardTest index={at} src={src} list={list} exec={exec}\n"
+                ));
             }
             // The `symbol` field is not rendered, for the reason [`Op::Load`]'s
             // is not: a `SymbolId`'s index is into a table pre-seeded with

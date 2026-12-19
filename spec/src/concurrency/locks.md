@@ -777,28 +777,29 @@ ran
 r[conc.locks.deadlock]
 An activity waits for another when it asks for a lock that the other holds, or
 when it waits, with [`result`](r:class.message.result) or
-[`wait`](r:class.message.wait), for a message that the other runs. A wait of
-either kind that would close a ring of such waits, with the waiting activity
-in it, could never end, and it is refused: it raises `SYNTAX 98.905` in the
-activity that was about to wait, at the clause that asked for the lock or at
-the `result` or `wait` of the message. A guarded method asks for its lock when
-it starts, so a refused guarded method does not run: the sender sees the
-error, or the message keeps it when the message was started, and
-[`result`](r:class.message.result) raises it again. The lock that `GUARD ON`
-asks for is refused in the same way. When the waits of two activities close a
-ring at once, which of them is refused is not specified, and the other goes on
-when the refused one has ended and let go of its locks. In the first example a
-method holds the lock of its object and waits for the result of a message that
-it started to the same object, whose method needs the lock. Whichever of the
-two waits closes the ring is refused, the request for the lock or the
-`result`, and either way the error reaches the trap of the main program. The
-second is a ring of two objects, in which each of two activities holds the
+[`wait`](r:class.message.wait), for a message that the other runs, or when it
+loads a package whose prologue the other runs ([rule](r:env.search.required)).
+A wait of any of these kinds that would close a ring of such waits, with the
+waiting activity in it, could never end, and it is refused: it raises `SYNTAX
+98.905` in the activity that was about to wait, at the clause that asked for
+the lock, at the `result` or `wait` of the message, or at the load. A guarded
+method asks for its lock when it starts, so a refused guarded method does not
+run: the sender sees the error, or the message keeps it when the message was
+started, and [`result`](r:class.message.result) raises it again. The lock that
+`GUARD ON` asks for is refused in the same way. When the waits of two activities
+close a ring at once, which of them is refused is not specified, and the other
+goes on when the refused one has ended and let go of its locks. In the first
+example a method holds the lock of its object and waits for the result of a
+message that it started to the same object, whose method needs the lock.
+Whichever of the two waits closes the ring is refused, the request for the lock
+or the `result`, and either way the error reaches the trap of the main program.
+The second is a ring of two objects, in which each of two activities holds the
 lock of its own object and then asks for the other's; one of them is refused,
-and the method that it asked for does not run. The third asks for the lock
-with `GUARD ON` in an unguarded method. The fourth has no lock in the ring:
-two started unguarded methods each wait for the result of the other's message;
-the one that closes the ring is refused, and the result of the other raises
-the same error again.
+and the method that it asked for does not run. The third asks for the lock with
+`GUARD ON` in an unguarded method. The fourth has no lock in the ring: two
+started unguarded methods each wait for the result of the other's message; the
+one that closes the ring is refused, and the result of the other raises the same
+error again.
 
 ```rexx
 o = .k~new
@@ -918,21 +919,43 @@ err 98.905
 
 r[conc.locks.deviation.14]
 An activity that waits inside a nested construct, such as the code of an
-INTERPRET or a method that [`run`](r:class.object.run) runs, for something,
-such as a lock, a result or the change of a variable, that only an activity
-that is suspended beneath it can provide is refused, and the program ends with
-exit code 120. ooRexx runs each activity on a thread of its own, so the
-activity that waits is not in the way of the one that must go on, and the
-program ends normally.
-The refusal comes once nothing else can run, and only where the wait provably
-never ends: while no native code from outside the interpreter can run, as
-[the rule of Deviation 20](r:conc.activities.deviation.20) defines such code.
-Once such code is present, a thread it started may still end the wait, so the
-wait goes on. Once it has waited five seconds and nothing else is left to run,
-a line on stderr says so and names the activity that the wait keeps from
-running. Apart from that line the program runs as it would without it, and a
-HALT the host asks for ends the wait where [the host's
-request](r:conc.halt.signal) ends such a wait.
+INTERPRET, a method that [`run`](r:class.object.run) runs, a package's prologue
+or the installation of a `::REQUIRES`, for something, such as a lock, a result,
+the change of a variable, a line of a queue ([rule](r:class.rexxqueue.linein))
+or the end of a package's prologue ([rule](r:env.search.required)), that only
+an activity that is suspended beneath it can provide is refused, and the
+program ends with exit code 120. ooRexx runs each activity on a thread of its
+own, so the activity that waits is not in the way of the one that must go on,
+and the program ends normally. The refusal comes once nothing else can run, and
+only where the wait provably never ends: while no native code from outside the
+interpreter can run, as [the rule of Deviation
+20](r:conc.activities.deviation.20) defines such code. Once such code is
+present, a thread it started may still end the wait, so the wait goes on. A
+wait that another process may end always goes on: one for a line of a queue that
+the API service holds, a named queue or the session queue once a command has
+started, as another process may add the line; one for a command's end, as
+another process may do what the command waits for; and one for sockets without
+a timeout, as another process may make them ready. Once it has waited five
+seconds and nothing else is left to run, a line on stderr says so and names the
+activity that the wait keeps from running. Apart from that line the program
+runs as it would without it, and a HALT the host asks for ends the wait where
+[the host's request](r:conc.halt.signal) ends such a wait. A wait for a lock,
+a result or the end of a package's prologue, which that request does not end by
+itself ([the signal rule](r:conc.halt.deviation.10)), it ends too once nothing
+else is left to run, as elsewhere the activity beneath would take its own HALT
+and so end what the wait is for: the HALT is taken in the clause that waits.
+A `CALL ON HALT` trap would run its call only at the end of that clause, which
+comes only once the wait has ended, so under such a trap the HALT is raised as
+an untrapped one is, with its request left queued, and the program ends with
+exit code 252 unless a trap or CATCH clause for SYNTAX takes the error. In
+ooRexx the program ends that way where the activity beneath ends in the error
+its own HALT raises; where that activity goes on instead, the wait ends and the
+trap's call runs.
+A `SIGNAL ON HALT` trap takes the HALT in the clause that waits, so the trap's
+handler runs. Where the wait is not pinned, and in ooRexx, a wait for a result
+ends first in the error the activity beneath ends in: with no trap or CATCH
+clause for SYNTAX, the handler does not run, and the program ends with exit
+code 252.
 In the first example the first message waits in an INTERPRET until a flag is
 set; the second sets the flag and then waits, in an INTERPRET, for the first
 one's result. In the second a method that `run` runs keeps the lock of the

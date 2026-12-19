@@ -75,6 +75,8 @@ pub(crate) struct TrappedCondition {
     /// `CONDITION('D')`: the `RAISE ... DESCRIPTION` value, or `None` when
     /// the raise carried none. See [`Raised::description`] for the one
     /// condition whose description this cannot supply.
+    ///
+    /// [`Raised::description`]: crate::error::Raised::description
     pub(crate) description: Option<Vec<u8>>,
     /// `CONDITION('O')`: the condition object, built when the condition is
     /// trapped rather than when it is asked for. **Eagerly, and that is the
@@ -287,7 +289,7 @@ pub(crate) struct Activation {
     /// ```
     pub(crate) extra: ExtraNames,
     pub(crate) frame: SlotFrame,
-    /// Whether this activation is the one that must `pop_slots` [`frame`],
+    /// Whether this activation is the one that must `pop_slots` [`frame`](Self::frame),
     /// and equivalently whether the pool in it is its own.
     pub(crate) owns_frame: bool,
     /// How this activation was entered -- what an instruction whose legality
@@ -378,17 +380,17 @@ pub(crate) struct Activation {
     /// `DATE`/`TIME`'s clock reading, in `builtin::datetime`'s own
     /// microseconds-since-0001-01-01 unit -- the last value this activation
     /// ever read, or [`NO_CLOCK`] before its first one. **This is not itself
-    /// the per-clause cache** -- see [`clock_stale`] for that half -- because
+    /// the per-clause cache** -- see [`clock_stale`](Self::clock_stale) for that half -- because
     /// the lazy `TIME('R')` reset needs the *stale* value still readable one
     /// call after the clause that produced it stopped being current, to
     /// anchor the reset to.
     pub(crate) cached_clock: i64,
     /// `TIME('E')`/`TIME('R')`'s anchor, `settings.elapsedTime`: the reading
-    /// elapsed time is measured from, in [`cached_clock`]'s unit, or
+    /// elapsed time is measured from, in [`cached_clock`](Self::cached_clock)'s unit, or
     /// [`NO_CLOCK`] before this activation's first `E` or `R`.
     pub(crate) elapsed_anchor: i64,
-    /// Whether [`cached_clock`] needs a fresh read before this activation's
-    /// clause may trust it -- the per-clause half [`cached_clock`]'s own doc
+    /// Whether [`cached_clock`](Self::cached_clock) needs a fresh read before this activation's
+    /// clause may trust it -- the per-clause half [`cached_clock`](Self::cached_clock)'s own doc
     /// names, set `true` once per instruction by `Op::Clause`'s region on
     /// whichever activation is executing at the time, so the time stamp is
     /// invalidated right after each instruction returns.
@@ -409,7 +411,7 @@ pub(crate) struct Activation {
     /// which `StackFrame~name` and `RexxContext~name` both answer.
     pub(crate) call_name: Option<Rc<[u8]>>,
     /// The arguments this activation was entered with, the other half of
-    /// [`call_name`]'s snapshot -- `StackFrame~arguments` and
+    /// [`call_name`](Self::call_name)'s snapshot -- `StackFrame~arguments` and
     /// `RexxContext~args`.
     pub(crate) call_arguments: Option<Rc<[Option<ObjRef>]>>,
     /// The streams the builtins have opened by name in this activation,
@@ -451,7 +453,7 @@ pub(crate) type StreamTable = NameMap<Box<[u8]>, StreamEntry>;
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Entry {
-    /// The program's own activation, which [`Interp::run`] starts.
+    /// The program's own activation, which `Interp::run` starts.
     TopLevel,
     /// A label in the running program's own source, reached by `CALL` or by
     /// a function invocation -- the one entry a `PROCEDURE` is legal in.
@@ -1561,6 +1563,8 @@ impl Interp {
 
     /// The activation at `depth`, counted as [`Activity::frames`] counts: `0`
     /// is the running one.
+    ///
+    /// [`Activity::frames`]: crate::activity::Activity::frames
     pub(crate) fn frame_at(&self, depth: usize) -> Option<&Activation> {
         match self.frame_slot(depth)? {
             FrameSlot::Running => self.activity.running.as_deref(),
@@ -1779,6 +1783,9 @@ impl Interp {
             self.end_cold();
         }
         let ended = self.activity.running.take()?;
+        if !self.activity.issues.is_empty() {
+            crate::redirect::drop_ended_issues(&mut self.activity.issues, ended.id);
+        }
         self.activity.running = self.activity.suspended.pop();
         // The resumed caller's setting, or `OFF` where nothing is left to
         // resume -- which is the state `Interp::new` starts in.

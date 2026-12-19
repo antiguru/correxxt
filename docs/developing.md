@@ -60,15 +60,15 @@ reads that source, so regenerating it needs the submodule. A regular build and t
 
 The same job compares `include/` with the pinned `api/` headers. The ABI dump of
 `src/api/tests/abi_dump.rs` is compiled against `api/` (`REXX_UPSTREAM` set, tests
-`..._upstream_headers_...`), and `scripts/names-diff.py third_party/ooRexx/api include` diffs every
+`..._upstream_headers_...`), and `src/api/tests/names_diff.rs` (`REXX_UPSTREAM` set) diffs every
 declared name both ways. Each header of both trees is read twice, as C++17 and as C11, so what sits
 under `#ifndef __cplusplus` is compared too. Macros come from the preprocessor with their expansion
 (a changed value or body differs, two spellings of one value do not); types, fields, functions and
 C++ methods come from clang's syntax tree, a function with its full signature, storage class,
 `inline` and default arguments, a member of an anonymous record with the position of that record.
-The list of headers is diffed as well. A difference fails unless `EXCEPTIONS` in the script lists
+The list of headers is diffed as well. A difference fails unless `exceptions` in the test lists
 it with its reason. Types are compared with typedef names resolved, so a typedef swapped at a use
-site is caught by the ABI dump, not by the diff. The script needs `clang` and `clang++`, which the
+site is caught by the ABI dump, not by the diff. The test needs `clang` and `clang++`, which the
 CI image has.
 
 The text of each error message is in `src/inventory/messages/<major>.tsv`, written
@@ -203,7 +203,11 @@ by up to half a second's allocation before it is killed. Running the `standalone
 with `--test-threads 4` stays within 8 GiB. correxxt's own bound, `REXX_HEAP_LIMIT`, bounds
 what a program's objects hold, not the process, so it does not replace the cap. macOS also
 limits a socket path to 104 bytes, and tests bind sockets under the target directory, so from a
-deep worktree set `CARGO_TARGET_DIR` to a shorter path.
+deep worktree set `CARGO_TARGET_DIR` to a shorter path. The `REXX_API_DIR` that
+`.cargo/config.toml` sets lies under the checkout's own `target`, whatever `CARGO_TARGET_DIR`
+says: a checkout deep enough to put its socket path past the limit gets no API service, and
+`tests_reach_only_private_services` in `tests/rxapi.rs` fails naming the path; move the
+checkout to a shorter path.
 
 The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
 `127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on
@@ -235,6 +239,9 @@ From the repository root, under the memory cap:
 
 * `cargo fmt --all -- --check --config error_on_line_overflow=true` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
+* Every CI job builds with `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings`, set at the top
+  of each workflow, so a warning fails the job on every toolchain it uses, the declared MSRV's
+  included. Set both to see a job's build as CI does.
 * `cargo nextest run --workspace --profile standalone` runs the regular tier, the tests that need
   nothing of `third_party/`. The profile's `default-filter` in `.config/nextest.toml` holds the
   upstream tier out, and the comments above the profile give each entry's tier and the path it

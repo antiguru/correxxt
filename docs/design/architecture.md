@@ -135,11 +135,12 @@ collection classes; ordered collections are backed by an array store, mapped one
 Each store holds handles in both positions and is traced. `makeArray` stays per class: hash
 collections answer indexes, `Array` and `List` answer items, `Stem` its tails. A base-class object
 hashes internally; any other object, including a String subclass, is sent `HASHCODE`. The hash
-store is compact, as CPython's dict is: dense entry arrays in insertion order, with each entry's
-cached hash, and a sparse open-addressed slot index into them. A removal leaves a hole that
-iteration skips, and a rebuild re-slots the live entries from their cached hashes in their order,
-so it sends nothing. The live entries of one hash form a chain from the oldest, so a `Relation`
-or `Bag` reaches the oldest duplicate first. Iteration walks the entry arrays, which gives
+store is compact, as CPython's dict is: one native table per store, a heap object the
+collection's pool binds, with a dense entry array in insertion order, each entry's cached hash,
+and a sparse open-addressed slot index into them. A removal leaves a hole that iteration skips,
+and a rebuild re-slots the live entries from their cached hashes in their order into a fresh
+table, so it sends nothing. The live entries of one hash form a chain from the oldest, so a
+`Relation` or `Bag` reaches the oldest duplicate first. Iteration walks the entries, which gives
 insertion order (Deviation 33). Argument arity per entry point is taken from the ooRexx method
 table, not guessed.
 
@@ -182,7 +183,12 @@ table, not guessed.
   from starts none, so a program with one activity pays nothing. A thread that calls back and finds
   the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton
   (`Interp::serve_own_recall`), and frees the vacancy once the callback returns, so a blocked call
-  that waits for that callback does not wait for itself. System exit handlers and the
+  that waits for that callback does not wait for itself. A callback of the blocked call that
+  arrives meanwhile waits for that callback as for a kernel lock, except that where the callback
+  has vacated the baton again for a call of its own, it runs in that vacancy instead
+  (`Baton::take_vacancy`, `island::serve_above`). A thread whose own callback is not the next to
+  serve, as one held for a guard lock another activity owns, frees the vacancy and waits until a
+  thread can be had to run that activity, or the call returns. System exit handlers and the
   libraries built into the interpreter run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or

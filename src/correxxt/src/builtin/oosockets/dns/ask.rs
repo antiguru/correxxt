@@ -16,6 +16,10 @@ use super::super::{connect, transport, udp};
 use super::wire::{self, Labels, Record, Reply};
 use crate::builtin::rxsock_sys::{self, PollFlags, PollRequest};
 
+/// The error of a connection that the server ended before its answer was
+/// whole.
+const CONNECTION_RESET: i32 = rustix::io::Errno::CONNRESET.raw_os_error();
+
 /// The most an answer over UDP can be.
 const LARGEST_DATAGRAM: usize = 65_535;
 
@@ -75,7 +79,7 @@ enum Progress {
     Message(Vec<u8>),
     /// Its socket failed with this error.
     Broken(i32),
-    /// A TCP connection that ended before the whole answer.
+    /// A TCP connection that the server ended before the whole answer.
     Cut,
 }
 
@@ -227,7 +231,9 @@ impl Asking {
                     return Step::Wait { polls, until };
                 }
                 Progress::Broken(errno) => self.socket_failed(server, errno),
-                Progress::Cut => self.last = Some(Failed::Named(unreadable())),
+                // No answer was read: the server ended the connection, which
+                // is what its socket met (`r[oosockets.dns.lookup.errors]`).
+                Progress::Cut => self.socket_failed(server, CONNECTION_RESET),
                 Progress::Message(message) => {
                     let over_udp = matches!(exchange.way, Way::Udp(_));
                     match wire::read_reply(&message, exchange.id, &self.labels, self.kind, over_udp)

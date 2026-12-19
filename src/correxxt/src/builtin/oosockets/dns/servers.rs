@@ -2,7 +2,7 @@
 //! how many rounds it makes (`r[oosockets.dns.servers]`): those a program
 //! set, else those of the tests' variable, else the system's.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::time::Duration;
 
 use super::super::address::Address;
@@ -130,13 +130,35 @@ pub(crate) fn system() -> Settings {
         .unwrap_or_default()
         .iter()
         .filter(|adapter| adapter.oper_status() == ipconfig::OperStatus::IfOperStatusUp)
-        .flat_map(|adapter| adapter.dns_servers().iter())
-        .map(|address| SocketAddr::new(*address, DNS_PORT))
+        .flat_map(|adapter| adapter_servers(adapter.dns_servers(), adapter.ipv6_if_index()))
         .collect();
     if !servers.is_empty() {
         settings.servers = servers;
     }
     settings
+}
+
+/// The name servers an adapter lists as sockets of port 53
+/// (`r[oosockets.dns.servers.system]`), `if_index` the adapter's IPv6
+/// interface index: a site-local address (`fec0::/10`) is left out, as
+/// systems list placeholders there where an adapter has no IPv6 server, and
+/// a link-local one (`fe80::/10`) is reached through that interface. Every
+/// other address is as listed.
+#[cfg_attr(
+    not(any(windows, test)),
+    expect(dead_code, reason = "only Windows lists adapters")
+)]
+pub(crate) fn adapter_servers(addresses: &[IpAddr], if_index: u32) -> Vec<SocketAddr> {
+    addresses
+        .iter()
+        .filter_map(|address| match address {
+            IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfec0 => None,
+            IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfe80 => Some(SocketAddr::V6(
+                SocketAddrV6::new(*v6, DNS_PORT, 0, if_index),
+            )),
+            address => Some(SocketAddr::new(*address, DNS_PORT)),
+        })
+        .collect()
 }
 
 /// The settings the tests' variable says, where it is set and says them:

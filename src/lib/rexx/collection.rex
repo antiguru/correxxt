@@ -58,10 +58,8 @@
     do while supplier~available
       checked = require(supplier, 'INDEX', checked)
       index = supplier~index
-      has = copy~hasIndex(index)
-      -- a logical value: a non-string is refused, and a string that is not 0 or 1 by `\`
-      kind = has~class
-      if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+      -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+      has = '' || copy~hasIndex(index)
       if \ has then do
         checked = require(supplier, 'ITEM', checked)
         item = supplier~item
@@ -73,7 +71,7 @@
     return copy
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -82,9 +80,7 @@
   do i = 1 to items~size
     item = items~at(i)
     index = indexes~at(i)
-    has = copy~hasIndex(index)
-    kind = has~class
-    if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+    has = '' || copy~hasIndex(index)
     if \ has then copy~put(item, index)
   end
   return copy
@@ -92,7 +88,7 @@
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -106,7 +102,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 -- r[class.collection.difference], r[class.collection.difference.sends]
@@ -115,13 +111,15 @@ asarray: procedure
   if other~isA(.OrderedCollection) then answer = other~allItems
   else if other~isA(.MapCollection) then answer = other~allIndexes
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     answer = other~makeArray
   end
   copy = self~copy
   checked = require(other, 'ITEMS', '')
   count = other~items
-  if count == .nil then raise syntax 93.948 array(1, 'Collection')
+  -- r[class.collection.operand.answer]: an answer that is not a String, .nil
+  -- among them, is not a count
+  if \count~isA:.Object(.String) then raise syntax 93.948 array(1, 'Collection')
   checked = ''
   do position = 1 to count
     checked = require(answer, '[]', checked)
@@ -134,7 +132,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -162,7 +160,7 @@ require: procedure
     return made
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -178,7 +176,7 @@ require: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -192,7 +190,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 -- r[class.collection.xor], r[class.collection.xor.sends]
@@ -222,7 +220,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -242,7 +240,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -256,7 +254,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 -- r[class.collection.subset], r[class.collection.subset.sends],
@@ -269,13 +267,12 @@ asarray: procedure
   else if other~isA(.MapCollection) then do
     map = 1
     answer = other~allIndexes
-    isSet = other~isA(.Set)
-    kind = isSet~class
-    if \ (kind == .String | kind~isSubclassOf(.String)) then raise syntax 93.948 array(1, 'Collection')
+    -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+    isSet = '' || other~isA(.Set)
     if \ \ isSet then setlike = 1
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     answer = other~makeArray
   end
   copy = self~copy
@@ -289,7 +286,8 @@ asarray: procedure
   do i = 1 to last
     item = receiver~at(i)
     checked = require(answer, 'HASITEM', checked)
-    if \ answer~hasItem(item) then return .false
+    -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
+    if \ ('' || answer~hasItem(item)) then return .false
     if map & \ setlike then do
       mine = self[item]
       theirs = other[item]
@@ -301,7 +299,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -338,8 +336,10 @@ require: procedure
   do i = 1 to last
     if \ arg(i, 'E') then raise syntax 93.903 array(i)
     pair = arg(i)
-    if \ pair~isA(.Array) then raise syntax 88.923 array(i)
-    if \ pair~dimension then raise syntax 88.923 array(i)
+    -- each answer is read as the value of an IF (r[expr.logical.truth]), with
+    -- `\`'s 34.901
+    if \ ('' || pair~isA(.Array)) then raise syntax 88.923 array(i)
+    if \ ('' || pair~dimension) then raise syntax 88.923 array(i)
     count = pair~items
     top = pair~last
     if count = 2 & top = 2 then nop
@@ -375,7 +375,7 @@ require: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -409,7 +409,7 @@ require: procedure
     return copy
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -425,7 +425,7 @@ require: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -439,7 +439,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 
@@ -465,7 +465,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -481,7 +481,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -495,7 +495,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 
@@ -527,7 +527,7 @@ asarray: procedure
     return made
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -548,7 +548,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -562,7 +562,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 
@@ -598,7 +598,7 @@ asarray: procedure
     return copy
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -623,7 +623,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -637,7 +637,7 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 
 
@@ -664,7 +664,7 @@ asarray: procedure
     return copy~isEmpty
   end
   else do
-    if \ other~hasMethod('MAKEARRAY') then raise syntax 93.948 array(1, 'Collection')
+    if \ (other~hasMethod:.object('MAKEARRAY') | other~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     source = other~makeArray
   end
   pair = arrays(source)
@@ -681,7 +681,7 @@ asarray: procedure
 require: procedure
   use arg object, name, checked
   if wordpos(name, checked) = 0 then do
-    if \ (object~hasMethod(name) | object~hasMethod('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
+    if \ (object~hasMethod:.object(name) | object~hasMethod:.object('UNKNOWN')) then raise syntax 93.948 array(1, 'Collection')
     checked = checked name
   end
   return checked
@@ -695,6 +695,6 @@ arrays: procedure
 
 asarray: procedure
   use arg source
-  if \ source~hasMethod('MAKEARRAY') then raise syntax 98.913 array('object')
+  if \ source~hasMethod:.object('MAKEARRAY') then raise syntax 98.913 array('object')
   return source~makeArray
 

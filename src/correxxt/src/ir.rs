@@ -23,7 +23,7 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled, compile_value};
-pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};
+pub(crate) use drive::{DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 
@@ -97,9 +97,10 @@ pub(crate) enum Op {
     /// the region.
     LoopTest { index: u32, end: u32 },
     /// The end of the header test [`Op::LoopTest`] opened: the condition
-    /// value in register `src` decides the pass, and the header clause's
-    /// boundary runs. Continues at the body or settles the loop's answer.
-    LoopTested { index: u32, src: u16 },
+    /// value in register `src` decides the pass, a comma list's (`list`) as
+    /// its [`Op::ListDecide`]s decided it, and the header clause's boundary
+    /// runs. Continues at the body or settles the loop's answer.
+    LoopTested { index: u32, src: u16, list: bool },
     /// Files the `SELECT CASE` value of the instruction at `index`, which the
     /// ops before it left in register `src`: rooted, echoed as `>K>` and the
     /// block opened.
@@ -115,6 +116,23 @@ pub(crate) enum Op {
     /// raises from the registers its [`Op::RaisePart`]s filled, the first of
     /// which is `src`.
     ExecWith { index: u32, src: u16 },
+    /// Opens the command the `ADDRESS env command WITH ...` at `index` issues,
+    /// from the value its expression left in register `src`: the string
+    /// request, the `>>>` line, and the configuration the environment has
+    /// stored. Its three [`Op::Redirect`]s follow, then the
+    /// [`Op::ExecWith`] that issues it (`r[instr.address.with.using]`).
+    CommandOpen { index: u32, src: u16 },
+    /// Resolves the `stream` redirection of the command the `ADDRESS` at
+    /// `index` opened ([`Op::CommandOpen`]): from the value in register
+    /// `src`, which the ops before it evaluated, where the instruction's own
+    /// `WITH` names an expression for that stream, and otherwise from what
+    /// the instruction or the stored configuration names, `src` being
+    /// [`Op::ARG_OMITTED`].
+    Redirect {
+        index: u32,
+        stream: crate::redirect::Stream,
+        src: u16,
+    },
     /// The check the `REPLY` at `index` makes before it evaluates its
     /// expression, ahead of that expression's ops: its refusal outside a
     /// method, so that the expression does not run where the instruction may
@@ -191,13 +209,25 @@ pub(crate) enum Op {
     /// `src` to the step function that ran the region
     /// ([`Chunk::value_region`]). Only a value region holds one.
     Answer { src: u16 },
-    /// Judges one item of a comma list in register `src`, in a value region:
-    /// emits its `>>>` line and raises 34.6 for a value that is not `0` or
-    /// `1`. A false item ends the region answering `0`; a true `last` item
-    /// ends it answering `1`; either answer is left in `src`. A true item
-    /// that is not last falls through to the next item's ops. Only a value
-    /// region holds one.
-    ListTest { src: u16, last: bool },
+    /// Judges one item of a comma list in register `src`, in a clause's own
+    /// ops: emits its `>>>` line and raises 34.6 for a value that is not `0`
+    /// or `1`. A false item leaves `0` in `src` and
+    /// skips the `skip` ops after it, to the op that reads the list's value; a
+    /// true `last` item leaves `1` there. A true item that is not last falls
+    /// through to the next item's ops.
+    ListDecide { src: u16, last: bool, skip: u32 },
+    /// The test of the `GUARD ... WHEN` at `index`, behind its condition's
+    /// ops: the value in register `src` decides it, a comma list's (`list`)
+    /// as its [`Op::ListDecide`]s left it. Where it holds the clause goes on
+    /// to its end. Where it does not, the clause goes back to the `GUARD`'s
+    /// [`Op::Exec`] at `exec`, which waits for a change or tests again, in the
+    /// same clause.
+    GuardTest {
+        index: u32,
+        src: u16,
+        list: bool,
+        exec: u32,
+    },
     /// Closes the branch control has just run off the end of: the clause
     /// boundary a promoted construct owes where wrapper
     /// around the whole arm runs one.
@@ -579,7 +609,7 @@ impl PlanSlot {
     }
 }
 
-/// Why [`compile`] answered no chunk. Neither is a language construct the
+/// Why [`compile()`] answered no chunk. Neither is a language construct the
 /// compiler refuses: every instruction compiles.
 #[derive(Debug)]
 pub(crate) enum Refused {
@@ -690,7 +720,7 @@ const UNCACHED_CALL: u16 = u16::MAX;
 /// One call site's kept resolution, or none yet, with the
 /// `Interp::routine_generation` it was made under. A `Routine` copy the kept
 /// resolution names is pinned, and the program of a `::ROUTINE` it names in
-/// another program is held ([`Interp::repin`]), while the site keeps it.
+/// another program is held ([`Interp::repin`](crate::Interp::repin)), while the site keeps it.
 struct CallSite {
     resolved: Cell<Option<Resolved>>,
     generation: Cell<u32>,
@@ -898,7 +928,7 @@ pub(crate) struct ConditionOps {
 
 /// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
 /// at `root` compiled to the ops of `[start, end)`, past the body's last op,
-/// whose last op is an [`Op::Answer`] or a last [`Op::ListTest`].
+/// whose last op is an [`Op::Answer`].
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ValueRegion {
     pub(crate) root: ExprId,
@@ -981,10 +1011,11 @@ pub(crate) struct Chunk {
     /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
     guards: GuardTable,
     /// **The value regions, sorted by root.** An expression a step function
-    /// evaluates in the middle of its work -- a `GUARD`'s `WHEN`, on every
-    /// test -- compiles to a region of its own after the body's last op,
-    /// where no op of the body jumps or falls through, and the step function
-    /// runs it by the slot's root ([`Chunk::value_region`]). Boxed twice, as
+    /// evaluates in the middle of its work -- a loop condition its test
+    /// region does not take, an `ADDRESS` command's `WITH` redirection --
+    /// compiles to a region of its own after the body's last op, where no op
+    /// of the body jumps or falls through, and the step function runs it by
+    /// the slot's root ([`Chunk::value_region`]). Boxed twice, as
     /// [`Chunk::guards`] is, so that the field is one word.
     value_regions: ValueRegions,
 }
@@ -1044,6 +1075,17 @@ impl Chunk {
 
     /// The ops of `[at, end)`, or `None` when that is not a range of this
     /// stream.
+    /// The index of the op after `op`, which is one of this chunk's own.
+    pub(crate) fn op_after(&self, op: &Op) -> u32 {
+        let offset =
+            (std::ptr::from_ref(op).addr() - self.ops.as_ptr().addr()) / std::mem::size_of::<Op>();
+        debug_assert!(
+            std::ptr::eq(&self.ops[offset], op),
+            "an op outside the chunk it was found in"
+        );
+        u32::try_from(offset).expect("a position in a stream op_index holds to u32") + 1
+    }
+
     fn ops_in(&self, at: u32, end: u32) -> Option<&[Op]> {
         self.ops.get(usize::cast_from(at)..usize::cast_from(end))
     }

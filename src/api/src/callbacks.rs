@@ -241,9 +241,16 @@ pub trait Surface {
     /// where it raised a condition, which the host holds.
     fn call_routine(&mut self, routine: ObjRef, arguments: Option<ObjRef>) -> Option<ObjRef>;
 
-    /// Holds `object` as a global reference, which [`crate::values::Host::resolve`]
-    /// then answers from any native call for as long as the interpreter runs.
+    /// Adds a hold on `object` as a global reference, which
+    /// [`crate::values::Host::resolve`] then answers from any native call until
+    /// each hold has been released.
     fn global_reference(&mut self, object: ObjRef);
+
+    /// Drops one hold of the global reference `handle` names; once the last
+    /// is dropped it no longer holds its object, and the handle still resolves
+    /// while the object lives. A handle that names no global reference is
+    /// ignored.
+    fn release_global_reference(&mut self, handle: RexxObjectPtr);
 
     /// Bytes the running method's
     /// receiver keeps until they are freed.
@@ -2083,9 +2090,7 @@ impl Activation<'_> {
         )
     }
 
-    /// `RequestGlobalReference` and `ReleaseGlobalReference`, the same handle
-    /// answered. A release adds a reference as a request does, so a released
-    /// handle stays good.
+    /// `RequestGlobalReference`, the same handle answered.
     pub fn global_reference(&self, slot: &'static str, handle: RexxObjectPtr) -> RexxObjectPtr {
         let Some(object) = self.resolve(handle) else {
             return std::ptr::null_mut();
@@ -2097,6 +2102,18 @@ impl Activation<'_> {
                 .global_reference(object);
             handle
         })
+    }
+
+    /// `ReleaseGlobalReference`: drops one hold; once each request is
+    /// released the handle no longer holds its object, and answers until a
+    /// collection takes it.
+    pub fn release_global_reference(&self, handle: RexxObjectPtr) {
+        self.with_surface("RexxThreadInterface.ReleaseGlobalReference", (), |cx| {
+            cx.host
+                .surface()
+                .expect("checked by with_surface")
+                .release_global_reference(handle);
+        });
     }
 
     /// `ReleaseLocalReference`: the handle no longer roots its object, and

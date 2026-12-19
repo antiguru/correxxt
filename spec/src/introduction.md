@@ -113,7 +113,7 @@ it. The line under it reads "Not run on the oracle."
 An output marked `upstream=#N` is an example the oracle answers otherwise since
 an upstream change that open issue N is to follow. The oracle gate expects the
 difference, and reports the marker for removal when the oracle answers as
-shown.
+shown. An example the oracle does not finish is reported, marked or not.
 
 An output marked `escaped` (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: `\a` or `\x07` is the

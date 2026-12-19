@@ -24,6 +24,7 @@ pub(crate) struct GuardKey {
 pub(crate) enum Waiting {
     Guard(GuardKey),
     Message(MessageId),
+    Prologue(crate::plan::ProgramId),
 }
 
 struct Lock {
@@ -493,6 +494,8 @@ pub(crate) struct GuardExec {
     pub(crate) wait: GuardExecWait,
     /// The variables its `WHEN` watches.
     pub(crate) watched: Vec<crate::activation::InstanceVar>,
+    /// Whether a halt woke the wait this test of its `WHEN` follows.
+    pub(crate) halted: bool,
 }
 
 /// What a parked [`GuardExec`] waits for.
@@ -503,6 +506,9 @@ pub(crate) enum GuardExecWait {
     /// A change to a watched variable, after which it reserves the lock again
     /// where it held it.
     When { reacquire: bool },
+    /// The wait [`GuardExecWait::When`] names, not yet begun: a test found
+    /// the condition false, and the instruction's op parks when it runs again.
+    Owed { reacquire: bool },
 }
 
 /// Whether a method the directive `kind` declares is guarded: every

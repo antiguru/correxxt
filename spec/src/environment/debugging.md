@@ -2825,7 +2825,11 @@ An empty line that comes after a line that failed as it was read, such as
 parsed, ends the stop and goes on to the next clause of the
 program, as an empty line always does. ooRexx ends interactive tracing at that
 empty line: the clauses that follow are run without being traced and without
-a stop. The example is not run against it.
+a stop. ooRexx also reports the error of a later clause as one of a line read
+at a stop, as it does after the RAISE of
+[Deviation 151](r:env.debugging.deviation.151): in the second example, after
+`x = ((`, no trap takes the error of `x = 1 + 'a'`, and the program ends there
+with return code 0. The examples are not run against it.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('trace 1.5', '', '', '', '')))
@@ -2879,6 +2883,64 @@ two
 three
 [read 4: ]
      7 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('x = ((', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     5 *-* say 'one'
+one
+<notice>
+[read 1: x = ((]
+error 35
+error 35.1
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
 ```
 
 r[env.debugging.deviation.181]

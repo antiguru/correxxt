@@ -4,7 +4,7 @@ use correxxt_cast::CastFrom;
 use std::borrow::Cow;
 
 use correxxt_api::callbacks::{BufferKind, Surface};
-use correxxt_api::layout::POINTER;
+use correxxt_api::layout::{POINTER, RexxObjectPtr};
 use correxxt_api::values::Numeric;
 use correxxt_core::{
     BehaviourId, Body, BufferState, Bytes, Decoded, NativeState, ObjRef, ScopePools, VarRef,
@@ -772,6 +772,12 @@ impl Surface for Interp {
         self.global_references.register(object);
     }
 
+    fn release_global_reference(&mut self, handle: RexxObjectPtr) {
+        let heap = &self.heap;
+        self.global_references
+            .release(handle, |object| super::lives(heap, object));
+    }
+
     fn allocate_object_memory(&mut self, size: usize) -> Option<POINTER> {
         let buffer = Surface::new_buffer(self, size);
         let mut table = self.object_memory()?;
@@ -1386,6 +1392,8 @@ impl Interp {
     /// The index in [`Activity::suspended`] of the activation that made the
     /// native call [`Interp::native_token`] named `frame`, or `None` where it
     /// is the running one or that call has returned.
+    ///
+    /// [`Activity::suspended`]: crate::activity::Activity::suspended
     pub(crate) fn suspended_caller(&self, frame: u64) -> Option<usize> {
         let row = usize::try_from(frame >> 32).ok()?;
         let caller = self
@@ -1509,6 +1517,8 @@ impl Interp {
 /// long as this lives, and swapped back when it drops, an unwind included.
 /// Both activations stay in `running` and `suspended`, where the collector
 /// reads them.
+///
+/// [`Activity::running`]: crate::activity::Activity::running
 struct CallerSwap<'a> {
     interp: &'a mut Interp,
     index: usize,

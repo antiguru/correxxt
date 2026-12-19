@@ -16,6 +16,7 @@ mod bytes;
 mod frame;
 mod handle;
 mod hash_seed;
+mod hash_table;
 mod heap;
 #[cfg(any(test, not(target_pointer_width = "64")))]
 mod name_hash;
@@ -37,6 +38,7 @@ pub use handle::{
     Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN,
 };
 pub use hash_seed::{HashSeed, KeyedHasher};
+pub use hash_table::{HashEntry, HashTable, NO_ENTRY, SLOT_DELETED, SLOT_EMPTY};
 #[cfg(feature = "sharing")]
 pub use heap::SharingCount;
 pub use heap::{CollectStats, Heap};

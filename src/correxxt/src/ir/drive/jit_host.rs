@@ -745,6 +745,17 @@ fn pass_of(
                 },
                 // The test region's last op, which decides the pass.
                 Op::LoopTested { .. } if test && at + 1 == end => Step::Tested { pc: at },
+                // A comma-list item in the test region, which skips to that
+                // last op where it decides the list.
+                Op::ListDecide { skip, .. }
+                    if test
+                        && at.checked_add(skip).and_then(|to| to.checked_add(2)) == Some(end) =>
+                {
+                    Step::Decide {
+                        pc: at,
+                        target: end - 1,
+                    }
+                }
                 // A value echo, whose own gate generated code asks: the op
                 // through the host while `TRACE` shows intermediates, and
                 // nothing otherwise. A body that sets `TRACE` keeps them
@@ -839,6 +850,8 @@ fn pass_of(
                 | Op::CaseTest { .. }
                 | Op::ExecValue { .. }
                 | Op::ExecWith { .. }
+                | Op::CommandOpen { .. }
+                | Op::Redirect { .. }
                 | Op::ReplyCheck { .. }
                 | Op::RaisePart { .. }
                 | Op::ForwardPart { .. }
@@ -863,7 +876,13 @@ fn pass_of(
                 // A value region's own ends, which stand past the body's last
                 // op where no loop's ops reach: `Interp::run_value` runs them,
                 // inside the step function of the clause that owns them.
-                Op::Answer { .. } | Op::ListTest { .. } => return None,
+                Op::Answer { .. } => return None,
+                // A `GUARD ... WHEN`'s test goes back to the `GUARD`'s own op
+                // where the condition is false, and a comma list's item
+                // outside a test region skips to the op that reads the list:
+                // moves inside the clause the host does not take, so the loop
+                // stays with the driver.
+                Op::GuardTest { .. } | Op::ListDecide { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the
@@ -943,7 +962,9 @@ fn pass_of(
                     case_counted = true;
                 }
             }
-            Step::Op { .. } | Step::Invoke { .. } | Step::Between { .. } => hosted += 1,
+            Step::Op { .. } | Step::Invoke { .. } | Step::Between { .. } | Step::Decide { .. } => {
+                hosted += 1;
+            }
             Step::Builtin { .. }
             | Step::Compound { .. }
             | Step::Open { .. }
@@ -1296,6 +1317,7 @@ impl Driven<'_, '_> {
             self.interp.debug_pause_in_region(
                 ran,
                 self.code,
+                self.chunk,
                 open.index,
                 clause,
                 self.source,
@@ -1518,6 +1540,16 @@ impl Host for Driven<'_, '_> {
                         CONTINUE
                     }
                     Err(failure) => self.stop(JitExit::Fail(failure)),
+                };
+            }
+            // A comma-list item in a header test region, as the driver's arm
+            // takes it: where it decides the list, compiled code goes on at the
+            // region's `Op::LoopTested`, `skip` ops on.
+            Some(&Op::ListDecide { src, last, skip }) => {
+                return match self.interp.list_decide_op(self.registers, src, last) {
+                    Ok(false) => CONTINUE,
+                    Ok(true) => self.go_on(pc + 1 + skip, pc),
+                    Err(failure) => self.leave(Err(failure)),
                 };
             }
             // A block with CATCH or FINALLY clauses opens its guard, as the
@@ -2247,7 +2279,6 @@ impl Driven<'_, '_> {
                         &mut header,
                         end,
                         ops,
-                        pc,
                         top,
                     ) {
                         RegionExit::Done => return CONTINUE,

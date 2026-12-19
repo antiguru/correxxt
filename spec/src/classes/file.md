@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183, 206]
+deviations: [109, 118, 126, 137, 183, 206, 239, 242, 244, 247]
 ---
 
 # File
@@ -99,8 +99,12 @@ is `dir`, a slash and `path` without the slashes that it begins with, where
 the slash is left out when `dir` ends in one: `/x` and `//x` with the `dir`
 `d` are both `d/x`, and with the `dir` `/` both `/x`. A `dir` that is the
 empty string counts as a `dir`, so `a` with an empty `dir` is `/a`. A `dir`
-that is a `File` is read as its absolute path, and any other `dir` as a
-[string argument](r:class.index.string), with the error that a `path` has. The text of the path is kept as it was written, apart
+that is a `File` is read as its absolute path, as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says, and any other `dir` as a
+[string argument](r:class.index.string), with the error that a `path` has.
+The answer of the `isA` that a `dir` is sent is read as [a truth
+value](r:expr.logical.truth): one that is then neither 0 nor 1 raises `SYNTAX
+34.1`. The text of the path is kept as it was written, apart
 from these steps: `path` ([the path rule](r:class.file.path)) answers it, and
 a `File` made with a relative `path` or `dir` is relative to the current
 directory when it is made ([the absolute rule](r:class.file.absolute)). `init`
@@ -138,6 +142,12 @@ say f~path
 signal on syntax name b6
 x = f~init('third')
 b6: say condition('o')~code
+signal on syntax name b7
+say .file~new('a', .fuzzy~new)
+b7: say condition('o')~code
+::class fuzzy
+::method isA
+  return 'maybe'
 ```
 
 ```output
@@ -156,6 +166,7 @@ d/x /x d/
 88.909
 dir/second
 91.999
+34.1
 ```
 
 r[class.file.new.sends]
@@ -227,8 +238,13 @@ r[class.file.string-args]
 A `path`, a `dir`, a `name`, a directory of a search path and the string that
 `writeChars` writes are read as [a string argument](r:class.index.string) when
 the method does not read them as a `File`: the object is sent `request` with
-`STRING`, and when that does not answer a string its `makeString` is sent. The
-example prints what a probe object is sent in each place.
+`STRING` once, and its answer is the string when it is one. The `request` of
+`Object` sends `makeString` when the object has one, so an object with a
+`makeString` method is read as its answer. Nothing else is sent to the object
+when the answer is not a string: that raises the error of the method's rule,
+except for the string that `writeChars` writes, which is then the answer of
+`string`, as [the writeChars rule](r:class.file.writechars) says. The example
+prints what a probe object is sent in each place.
 
 ```rexx
 .environment~log = .array~new
@@ -275,6 +291,63 @@ readChars name     [request STRING makeString]
 readLines name     [request STRING makeString]
 writeChars name    [request STRING makeString]
 writeChars string  [request STRING makeString]
+```
+
+r[class.file.absolutepath-answer]
+Where a method of `File` reads an argument as a `File`, it reads the answer of
+the argument's `absolutePath` as [`Stream~new`](r:class.stream.new.sends) reads
+it. These are the `dir` of `new`, the argument of `renameTo` and of
+`compareTo`, and so of the comparison operators, an item of an array `path` of
+`searchPath`, and the name of `readChars`, `readLines`, `writeChars` and
+`writeLines`. Each is read so when its `isA` with the class `File` answers
+true. The answer of the `absolutePath` that `compareTo` sends its own receiver
+is read so too. `absolutePath` is sent once, and its answer is the path when it is a
+string; an instance of a subclass of `String` is read by its own characters
+([the conversion rule](r:conv.string.object)). An answer that is not a string,
+`.nil` included, raises `SYNTAX 93.938` ([Deviation
+183](r:class.file.deviation.183)). No message is sent to the answer, and
+`renameTo` then moves nothing. In the example an object that claims to be a
+`File` answers a path, or `.nil`.
+
+```rexx
+w = 'spec-file-answer.tmp'
+a = .file~new(w)~absolutePath
+.file~writeChars(.faked~new(a), 'abc', 'Replace')
+say .file~readChars(.faked~new(a)) .file~readLines(.faked~new(a))~items
+say .file~new('x', .faked~new('/spec-dir'))~path
+say .file~new(w)~compareTo(.faked~new(a)) (.file~new(w) = .faked~new(a))
+call try '.file~readChars(.faked~new(.nil))'
+call try '.file~readLines(.faked~new(.nil))'
+call try ".file~writeChars(.faked~new(.nil), 'x')"
+call try ".file~writeLines(.faked~new(.nil), .array~of('x'))"
+junk = .file~new(w)~delete
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say arg(1) '=> no error'
+  return
+bad: say arg(1) '=>' condition('o')~code
+  return
+::class faked
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method absolutePath
+  expose answer
+  return answer
+```
+
+```output
+abc 1
+/spec-dir/x
+0 1
+.file~readChars(.faked~new(.nil)) => 93.938
+.file~readLines(.faked~new(.nil)) => 93.938
+.file~writeChars(.faked~new(.nil), 'x') => 93.938
+.file~writeLines(.faked~new(.nil), .array~of('x')) => 93.938
 ```
 
 r[class.file.args.order]
@@ -1077,9 +1150,14 @@ rule](r:class.file.renameto.directory) says. The receiver keeps its own path, so
 its `exists` answers 0 afterwards and the argument's answers 1; a directory
 takes its contents along. The argument is sent `isA` with `.File`; one that
 answers false raises `SYNTAX 88.914`, as does a string or `.nil`, and no
-argument raises `SYNTAX 93.901`, a second one `93.902`. What happens when a
+argument raises `SYNTAX 93.901`, a second one `93.902`. The argument is then
+sent `absolutePath`, whose answer is read as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says. What happens when a
 directory is at the argument's path is the subject of [the next
 rule](r:class.file.renameto.directory).
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)).
 
 ```rexx
 d = 'spec-file-ren.tmp'
@@ -1281,6 +1359,16 @@ argument is sent `isA` with `.DateTime`; one that answers false raises
 `SYNTAX 88.914`, and so does a string, a number, `.nil` or a `TimeSpan`. Sent
 as a message, `lastModified=` takes exactly one argument: none raises
 `SYNTAX 93.901` and a second one `93.902`.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)). The argument is then sent `fullDate` once,
+and its answer is read as a whole-number argument ([the string
+rule](r:class.index.string)): a string as it is, an instance of a subclass of
+`String` by its own characters ([Deviation 109](r:class.file.deviation.109)),
+and any other object as its string value. An answer that is then not a whole
+number from -9223372036854775808 to 9223372036854775807 raises `SYNTAX 88.907`,
+and no time is set. The second example gives objects that claim to be a
+`DateTime`.
 
 ```rexx
 f = .file~new('spec-file-time.tmp')
@@ -1335,6 +1423,51 @@ f~"LASTMODIFIED="(.spy~new) => 88.914
 isA DateTime
 f~"LASTMODIFIED="(d, d) => 93.902
 2004-02-16T07:08:09.000000
+```
+
+```rexx
+f = .file~new('spec-file-time-answer.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+good = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)~fullDate
+call try .stand~new(.made~new(good))
+call try .stand~new(.nil)
+call try .stand~new('abc')
+call try .stand~new(.made~new('abc'))
+say f~"LASTACCESSED="(.stand~new(.made~new(good))) f~lastAccessed~isoDate
+junk = f~delete
+exit
+try:
+  signal on syntax name bad
+  r = f~"LASTMODIFIED="(arg(1))
+  say r f~lastModified~isoDate
+  return
+bad: say condition('o')~code
+  return
+::class stand
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method fullDate
+  expose answer
+  return answer
+::class made
+::method init
+  expose text
+  use arg text
+::method makeString
+  expose text
+  return text
+```
+
+```output
+1 2003-01-15T12:05:06.000000
+88.907
+88.907
+88.907
+1 2003-01-15T12:05:06.000000
 ```
 
 r[class.file.lastaccessed]
@@ -1494,13 +1627,18 @@ The argument is sent `isA` with `.File` first; an argument that is no `File` (an
 instance of a subclass is one) raises `SYNTAX 88.914` then, and nothing more is
 sent ([Deviation 126](r:class.file.deviation.126)). Otherwise the receiver is
 sent `isCaseSensitive`, and then `absolutePath` is sent to the receiver and to
-the argument, in that order. When `isCaseSensitive` answers true the comparison
+the argument, in that order; each answer is read as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says, the receiver's before
+`absolutePath` is sent to the argument. When `isCaseSensitive` answers true the comparison
 tells upper and lower case letters apart. When it answers false two paths whose
 letters differ only in case are equal, and the order of the others is that of
 the paths with their letters from `a` to `z` written as capitals. No argument
 raises `SYNTAX 93.901`, and a second one `93.902`. The comparison operators of a
 `File` answer from `compareTo` as [those of
 `Orderable`](r:class.orderable.compare) say.
+The answer of `isA` is read as [a truth value](r:expr.logical.truth): one that
+is then neither 0 nor 1 raises `SYNTAX 34.901` ([Deviation
+239](r:class.file.deviation.239)).
 
 ```rexx
 a = .file~new('/t/a'); b = .file~new('/t/b')
@@ -1733,11 +1871,18 @@ r[class.file.searchpath]
 `path` is cut at every `:`, the class is sent `pathSeparator`, whose answer
 plays no part, and the empty pieces are dropped. Any other `path` is sent
 `request` with the argument `ARRAY`. When it answers an array, its items are
-the directories, each read as [a string argument](r:class.index.string), so a
-`.nil` item raises `SYNTAX 88.909`. A path object outside the `Array` class and
+the directories. An item is sent `isA` with the class `File`; one that answers
+true is read by its `absolutePath`, as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says, and any other is read as [a
+string argument](r:class.index.string), so a `.nil` item raises `SYNTAX
+88.909`. The answer of an item's `isA` is read as [a truth
+value](r:expr.logical.truth): one that is then neither 0 nor 1 raises `SYNTAX
+34.1`. A path object outside the `Array` class and
 its subclasses can supply a string through `request('STRING')` when the
 array request gives no array. A path that supplies neither valid form raises
-`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). An omitted
+`SYNTAX 98.913` ([Deviation 183](r:class.file.deviation.183)). Whether the
+`path`, or an answer of `request`, is an array is a property of its class, and
+no message is sent to it for that. An omitted
 `path` stands for the directories of the environment
 variable `PATH`. The directories are tried in order, and the answer is the first
 one that holds a file of that name, as `new` of `File` with `name` as `path` and
@@ -1787,6 +1932,7 @@ call show 'a.txt', 5
 call show 'a.txt', .nil
 call show 'a.txt', .array~of(.nil)
 call show 'a.txt', .object~new
+call show 'a.txt', .array~of(.fuzzy~new)
 call setlocal
 call value 'PATH', d2':'d1, 'ENVIRONMENT'
 r = .file~searchPath('a.txt')
@@ -1820,6 +1966,9 @@ try:
 bad2: say arg(1) '=>' condition('o')~code
   return
 ::class sub subclass file
+::class fuzzy
+::method isA
+  return 'maybe'
 ```
 
 ```output
@@ -1841,6 +1990,7 @@ bad2: say arg(1) '=>' condition('o')~code
 [a.txt] 98.913
 [a.txt] 88.909
 [a.txt] 98.913
+[a.txt] 34.1
 File 1
 File 1
 .file~searchPath => 93.901
@@ -1958,9 +2108,12 @@ r[class.file.readchars]
 `readChars` takes the name of a file, and answers the whole content of the
 file as a string, bytes unchanged, line ends included. The name is a `File`
 or a string: an argument that is sent `isA` with `.File` and answers true is
-read by its `absolutePath`, and any other is read as a [string
-argument](r:class.index.string). An argument that has no string value, as
-`.nil` has none, raises `SYNTAX 93.938`. A file that cannot be read, as one
+read by its `absolutePath`, as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says, and any other is read as a
+[string argument](r:class.index.string). An argument that has no string value, as
+`.nil` has none, raises `SYNTAX 93.938`. The answer of `isA` is read as [a
+truth value](r:expr.logical.truth): one that is then neither 0 nor 1 raises
+`SYNTAX 34.1`. A file that cannot be read, as one
 that does not exist or a directory, answers the empty string. No argument
 raises `SYNTAX 93.901` and a second one `93.902`.
 
@@ -1977,6 +2130,7 @@ call try '.file~readChars'
 call try '.file~readChars(f, 1)'
 call try '.file~readChars(.nil)'
 call try '.file~readChars(.object~new)'
+call try '.file~readChars(.fuzzy~new)'
 .environment~log = .array~new
 say (.file~readChars(.logfile~new(f)) == x)
 say .environment~log~toString(,' ')
@@ -1996,6 +2150,9 @@ bad: say arg(1) '=>' condition('o')~code
 ::method absolutePath
   .environment~log~append('absolutePath')
   forward class (super)
+::class fuzzy
+::method isA
+  return 'maybe'
 ```
 
 ```output
@@ -2007,6 +2164,7 @@ String 10 61620D0A63640A1A6566
 .file~readChars(f, 1) => 93.902
 .file~readChars(.nil) => 93.938
 .file~readChars(.object~new) => 93.938
+.file~readChars(.fuzzy~new) => 34.1
 1
 isA File absolutePath
 ```
@@ -2088,8 +2246,12 @@ read as [`readChars`](r:class.file.readchars) reads it, with the same error,
 and a call whose name and `mode` are both wrong raises the error of one of
 them, as [the precedence rule](r:conv.error.precedence) says. The string is
 read as the string value of an argument ([the string
-rule](r:class.index.string)), so `.nil` is written as `The NIL object` and no
-object is refused. A file that cannot be opened is not written, and nothing is
+rule](r:class.index.string)), so `.nil` is written as `The NIL object`. An
+object whose `request` with `STRING` answers no string is written as the
+answer of its `string`. When that answer is no string either, it is read as [a
+string argument](r:class.index.string): an object with a `makeString` method
+is written as its answer, and one with no string value, as an instance of
+`Object` has none, raises `SYNTAX 88.909`. A file that cannot be opened is not written, and nothing is
 reported. No argument raises `SYNTAX 93.901`, a call with only the name
 `93.901` as well, and a fourth argument `93.902`.
 
@@ -2120,6 +2282,9 @@ call try '.file~writeChars'
 call try '.file~writeChars(f)'
 call try '.file~writeChars(f, "x", "A", 1)'
 call try 'f2 = .file~writeChars(f, "x")'
+call try '.file~writeChars(f, .giver~new(.object~new))'
+.file~writeChars(f, .giver~new(.made~new('made')), 'Replace')
+say .file~readChars(f)
 junk = .file~new(f)~delete
 exit
 try:
@@ -2129,6 +2294,20 @@ try:
   return
 bad: say arg(1) '=>' condition('o')~code
   return
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
+::class made
+::method init
+  expose text
+  use arg text
+::method makeString
+  expose text
+  return text
 ```
 
 ```output
@@ -2146,6 +2325,8 @@ The NIL object12
 .file~writeChars(f) => 93.901
 .file~writeChars(f, "x", "A", 1) => 93.902
 f2 = .file~writeChars(f, "x") => 91.999
+.file~writeChars(f, .giver~new(.object~new)) => 88.909
+made
 ```
 
 r[class.file.writelines]
@@ -2163,11 +2344,25 @@ them, as [the precedence rule](r:conv.error.precedence) says. The collection is
 then sent `request` with the argument `ARRAY`, a `List` subclass among them
 ([Deviation 118](r:class.file.deviation.118)), and the items of the array that
 answers are written in order, each as its string value ([the string
-rule](r:class.index.string)); a position with no item is left out, and an
-answer that is not an array raises `SYNTAX 98.913`. An `Array`, a `List` and a
+rule](r:class.index.string)), and what an item's `string` answers is read as
+[`writeChars`](r:class.file.writechars) reads that of its string, so one with
+no string value raises `SYNTAX 88.909`;
+a position with no item is left out, and an
+answer that is not an array raises `SYNTAX 98.913`. An instance of a subclass
+of `Array` is an array ([Deviation 242](r:class.file.deviation.242)). Whether a
+position has an item is asked of the array with `hasIndex`, and the answer is
+read as [a truth value](r:expr.logical.truth): one that is then neither 0 nor
+1 raises `SYNTAX 34.901`. An `Array`, a `List` and a
 `Queue` are ordered collections. With `Replace` an empty collection empties the
 file, and with `Append` it leaves it as it was. No argument raises `SYNTAX
 93.901`, one with only the name `93.901` too, and a fourth argument `93.902`.
+The answer of the collection's `isA` is read as [a truth
+value](r:expr.logical.truth): one that is then neither 0 nor 1 raises `SYNTAX
+34.901` ([Deviation 239](r:class.file.deviation.239)). Whether the answer of
+`request` is an array is a property of its class, and no message is sent to it
+for that. The collection and its items are read before the file is opened, so
+a `writeLines` that raises neither creates the file nor changes one that
+exists ([Deviation 244](r:class.file.deviation.244)).
 
 ```rexx
 f = 'spec-file-writelines.tmp'
@@ -2199,6 +2394,7 @@ call try '.file~writeLines(f, .mutablebuffer~new("abc"))'
 call try '.file~writeLines(.nil, .array~of("a"))'
 call try '.file~writeLines(f, .array~of("a"), "")'
 call try '.file~writeLines(f, .bad~new)'
+call try '.file~writeLines(f, .array~of(.giver~new(.object~new)))'
 call try '.file~writeLines'
 call try '.file~writeLines(f)'
 call try '.file~writeLines(f, .array~of("a"), "A", 1)'
@@ -2224,6 +2420,13 @@ bad: say arg(1) '=>' condition('o')~code
 ::method isA
   .environment~log~append('isA' arg(1)~id)
   return 0
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
 ```
 
 ```output
@@ -2248,11 +2451,40 @@ an Object
 .file~writeLines(.nil, .array~of("a")) => 93.938
 .file~writeLines(f, .array~of("a"), "") => 88.916
 .file~writeLines(f, .bad~new) => 98.913
+.file~writeLines(f, .array~of(.giver~new(.object~new))) => 88.909
 .file~writeLines => 93.901
 .file~writeLines(f) => 93.901
 .file~writeLines(f, .array~of("a"), "A", 1) => 93.902
 .file~writeLines(f, .spy~new) => 88.914
 isA OrderedCollection
+```
+
+```rexx
+.local~log = ''
+say try('searchPath') try('writeLines')
+say 'isA sent' .local~log~words 'times'
+exit
+try: procedure
+  use arg m
+  signal on syntax name bad
+  if m == 'searchPath' then return .file~searchPath('x', .giver~new)
+  .file~writeLines('spec_never_written.txt', .giver~new)
+  return 'written'
+bad: return condition('o')~code
+::class giver
+::method isA
+  return 1
+::method makeArray
+  return .claims~new
+::class claims
+::method isA
+  .local~log = .local~log 'isA'
+  return 1
+```
+
+```output
+98.913 98.913
+isA sent 0 times
 ```
 
 ## Deviations
@@ -2265,6 +2497,11 @@ says, and its answer is read so), and `request`, `makeString` and `string` are
 not sent to it ([Deviation 109](r:class.string.deviation.109)). ooRexx sends
 such an instance `request` with `STRING`, so an override can change what is
 read.
+Such an instance that the `string` of the string that `writeChars` writes
+answers, or that the `fullDate` that `lastModified=` and `lastAccessed=` send
+answers, is read so too, and no message is sent to it. ooRexx sends it
+`request` and `makeString`. In the second example those answers log every
+message they are sent, and none is logged.
 
 ```rexx
 .environment~sent = 0
@@ -2287,6 +2524,44 @@ say 'sends' .environment~sent
 p/q p/q/a
 abc
 sends 0
+```
+
+```rexx
+f = 'spec-file-dev109-answer.tmp'
+.local~log = ''
+names = '== \== = \= << >> || length left right substr pos upper strip',
+  'makeString request string isA isInstanceOf compareTo'
+do n over names~makeArray(' ')
+  .logged~define(n, .method~new(n, ".local~log = .log '"n"'; forward class (super)"))
+end
+.file~writeChars(f, .giver~new(.logged~new('abc')), 'Replace')
+say .file~readChars(f) '|'.log
+stamp = .datetime~new(2003, 1, 15, 12, 5, 6, 0, 0)~fullDate
+say .file~new(f)~"LASTMODIFIED="(.stand~new(.logged~new(stamp))),
+    .file~new(f)~lastModified~isoDate '|'.log
+junk = .file~new(f)~delete
+::class stand
+::method init
+  expose answer
+  use arg answer
+::method isA
+  return 1
+::method fullDate
+  expose answer
+  return answer
+::class giver
+::method init
+  expose answer
+  use arg answer
+::method string
+  expose answer
+  return answer
+::class logged subclass string
+```
+
+```output
+abc |
+1 2003-01-15T12:05:06.000000 |
 ```
 
 r[class.file.deviation.118]
@@ -2444,8 +2719,26 @@ r[class.file.deviation.183]
 rule](r:class.index.string). ooRexx sends `STRIP` to the mode itself, so an
 object without that method raises `SYNTAX 97.1` even if `MAKESTRING` supplies
 a valid mode. `searchPath` also accepts a directory list from an object's
-`request('STRING')` when its array conversion gives no array. ooRexx
+`request('STRING')` when its array conversion gives no array; the `textPath`
+of the second example answers 1 to `isInstanceOf` and is not asked. ooRexx
 raises `SYNTAX 98.913` in that case.
+A `File` argument whose `absolutePath` answers no string, `.nil` included,
+raises `SYNTAX 93.938` wherever a method of `File` reads it, and so does the
+receiver of `compareTo` when its own `absolutePath` answers no string; an
+instance of a subclass of `String` that either answers is read by its own
+characters, and no message is sent to the answer, as [the absolutePath answer
+rule](r:class.file.absolutepath-answer) says. ooRexx sends the receiver's
+answer `compareTo`, so an answer without that method raises `SYNTAX 97.1`. ooRexx sends an answer that is no
+string `request` with `STRING`, and raises `SYNTAX 88.909` from `new`,
+`compareTo`, the comparison operators and `searchPath`, and `SYNTAX 93.938`
+from `readChars`, `readLines`, `writeChars` and `writeLines`; it sends an
+instance of a subclass of `String` `request` and `makeString`. Its `renameTo`
+sends the argument `qualifiedPath` instead of `absolutePath`, so it raises
+`SYNTAX 97.1` for an object that claims to be a `File` without being one,
+whatever that object's `absolutePath` answers. In the third example, whose
+receiver ignores case, such an object answers `.nil`, then an object that logs every message it is sent, then
+an instance of a subclass of `String` that logs likewise and names the absolute
+path of a file that does not exist yet; nothing is logged.
 
 ```rexx
 f = 'spec-file-write-mode.tmp'
@@ -2523,6 +2816,8 @@ bad: say condition('o')~code
 ::method makeString
   expose path
   return path
+::method isInstanceOf
+  return 1
 ::class bothPaths subclass textPath
 ::method init
   expose dirs
@@ -2555,6 +2850,123 @@ second
 98.913
 first
 98.913
+```
+
+```rexx
+w = 'spec-file-dev183-answer.tmp'
+f = .caseless~new(w)
+.local~path = f~absolutePath
+names = '== \== = \= << >> < > <= >= || upper lower length right left substr',
+  'pos lastPos translate verify strip makeString request string isA',
+  'isInstanceOf compareTo caselessEquals hashCode startsWith'
+do n over names~makeArray(' ')
+  .logged~define(n, .method~new(n, ".local~log = .log '"n"'; forward class (super)"))
+end
+do kind over 'nil plain sub'~makeArray(' ')
+  say '--' kind
+  call try kind, "r = .file~new('x', fake)~name"
+  call try kind, 'r = f~renameTo(fake)'
+  call try kind, 'r = f~compareTo(fake)'
+  call try kind, 'r = (f = fake)'
+  call try kind, 'r = .standin~new(w, kind)~compareTo(f)'
+  call try kind, "r = .file~searchPath('x', .array~of(fake))"
+  call try kind, 'r = .file~readChars(fake)~length'
+  call try kind, 'r = .file~readLines(fake)~items'
+  call try kind, ".file~writeChars(fake, 'a'); r = .file~readChars(w)"
+  call try kind, ".file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w))"
+end
+junk = f~delete
+exit
+try:
+  use arg kind, code
+  .local~log = ''
+  fake = .faked~new(kind)
+  signal on syntax name bad
+  interpret code
+  say code '=>' r '|'.log
+  return
+bad: say code '=>' condition('o')~code '|'.log
+  return
+::class faked
+::method init
+  expose kind
+  use arg kind
+::method isA
+  return 1
+::method absolutePath
+  expose kind
+  if kind == 'nil' then return .nil
+  if kind == 'plain' then return .plain~new
+  return .logged~new(.path)
+::class caseless subclass file
+::method isCaseSensitive
+  return 0
+::class standin subclass caseless
+::method init
+  expose kind
+  use arg path, kind
+  self~init:super(path)
+::method absolutePath
+  expose kind
+  if kind == 'nil' then return .nil
+  if kind == 'plain' then return .plain~new
+  return .logged~new(.path)
+::class plain
+::method request
+  .local~log = .log 'request'
+  forward class (super)
+::method string
+  .local~log = .log 'string'
+  forward class (super)
+::method '=='
+  .local~log = .log '=='
+  forward class (super)
+::method '\=='
+  .local~log = .log '\=='
+  forward class (super)
+::method isInstanceOf
+  .local~log = .log 'isInstanceOf'
+  forward class (super)
+::method unknown
+  .local~log = .log arg(1)
+  raise syntax 97.1 array (self, arg(1))
+::class logged subclass string
+```
+
+```output
+-- nil
+r = .file~new('x', fake)~name => 93.938 |
+r = f~renameTo(fake) => 93.938 |
+r = f~compareTo(fake) => 93.938 |
+r = (f = fake) => 93.938 |
+r = .standin~new(w, kind)~compareTo(f) => 93.938 |
+r = .file~searchPath('x', .array~of(fake)) => 93.938 |
+r = .file~readChars(fake)~length => 93.938 |
+r = .file~readLines(fake)~items => 93.938 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) => 93.938 |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) => 93.938 |
+-- plain
+r = .file~new('x', fake)~name => 93.938 |
+r = f~renameTo(fake) => 93.938 |
+r = f~compareTo(fake) => 93.938 |
+r = (f = fake) => 93.938 |
+r = .standin~new(w, kind)~compareTo(f) => 93.938 |
+r = .file~searchPath('x', .array~of(fake)) => 93.938 |
+r = .file~readChars(fake)~length => 93.938 |
+r = .file~readLines(fake)~items => 93.938 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) => 93.938 |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) => 93.938 |
+-- sub
+r = .file~new('x', fake)~name => x |
+r = f~renameTo(fake) => 0 |
+r = f~compareTo(fake) => 0 |
+r = (f = fake) => 1 |
+r = .standin~new(w, kind)~compareTo(f) => 0 |
+r = .file~searchPath('x', .array~of(fake)) => The NIL object |
+r = .file~readChars(fake)~length => 0 |
+r = .file~readLines(fake)~items => 0 |
+.file~writeChars(fake, 'a'); r = .file~readChars(w) => a |
+.file~writeLines(fake, .array~of('b')); r = c2x(.file~readChars(w)) => 61620A |
 ```
 
 r[class.file.deviation.206]
@@ -2591,4 +3003,195 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 SYNTAX 98.907
 SYNTAX 98.907
+```
+
+r[class.file.deviation.239]
+The answer of the `isA` that `renameTo`, `lastModified=`, `lastAccessed=` and
+`compareTo` send their argument, and that `writeLines` sends the collection, is
+read as a truth value, as [the renameTo rule](r:class.file.renameto), [the
+lastModified= rule](r:class.file.lastmodified-set), [the compareTo
+rule](r:class.file.compareto) and [the writeLines rule](r:class.file.writelines)
+say, so an object that converts to `1` is accepted and `.nil` and a plain object
+raise `SYNTAX 34.901`. ooRexx sends the answer the operator `\`, so it raises
+`SYNTAX 97.1` for each of the three.
+
+```rexx
+f = .file~new('/spec-nonexistent-239/a')
+do v over .array~of(.yes~new, .nil, .object~new)
+  .local~answer = v
+  line = ''
+  do m over 'RENAMETO LASTMODIFIED= LASTACCESSED= COMPARETO WRITELINES'~makeArray(' ')
+    line = line try(f, m)
+  end
+  say line~strip
+end
+exit
+try: procedure
+  use arg f, m
+  signal on syntax name bad
+  if m == 'WRITELINES' then do
+    .file~writeLines('spec_never_written.txt', .fake~new)
+    return 'written'
+  end
+  return f~send(m, .fake~new)
+bad: return condition('o')~code
+::class fake
+::method isA
+  return .local~answer
+::method absolutePath
+  return '/spec-nonexistent-239/a'
+::method fullDate
+  return 0
+::method makeArray
+  return 'no array'
+::class yes
+::method makestring
+  return 1
+```
+
+```output
+0 0 0 0 98.913
+34.901 34.901 34.901 34.901 34.901
+34.901 34.901 34.901 34.901 34.901
+```
+
+r[class.file.deviation.242]
+When the answer to the `request` with `ARRAY` that `writeLines` sends the
+collection is an instance of a subclass of `Array`, it is accepted as an array,
+as [the writeLines rule](r:class.file.writelines) says, and its items are
+written: it is sent `hasIndex` for each position, so an override decides which
+are left out. ooRexx raises `SYNTAX 98.913` for such an answer and sends it no
+`hasIndex`, so the first example prints `SYNTAX 98.913` and `request ARRAY`
+there. The second example shows how the answer of `hasIndex` is read: `1`
+keeps the item, `.false` leaves it out, and ` 1` and a plain object raise
+`SYNTAX 34.901`.
+
+```rexx
+f = 'spec-file-dev242.tmp'
+.environment~log = ''
+say try(f)
+say .environment~log~strip
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, 'Replace')
+  return 'written' .file~readLines(f)~toString(,' ')
+bad: return 'SYNTAX' condition('o')~code
+::class giver inherit orderedcollection
+::method isA
+  return 1
+::method request
+  .environment~log = .environment~log 'request' arg(1)
+  return .sub~of('one', 'two')
+::class sub subclass array
+::method hasIndex
+  .environment~log = .environment~log 'hasIndex' arg(1)
+  return self~hasIndex:super(arg(1))
+```
+
+```output
+written one two
+request ARRAY hasIndex 1 hasIndex 2
+```
+
+```rexx
+f = 'spec-file-hasindex242.tmp'
+do v over .array~of('1', ' 1', .object~new, .false)
+  .local~answer = v
+  say strip(try(f))
+end
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, 'Replace')
+  return 'written' c2x(.file~readChars(f))
+bad: return 'SYNTAX' condition('o')~code
+::class giver inherit orderedcollection
+::method isA
+  return 1
+::method request
+  return .sub~of('a', 'b')
+::class sub subclass array
+::method hasIndex
+  return .local~answer
+```
+
+```output
+written 610A620A
+SYNTAX 34.901
+SYNTAX 34.901
+written
+```
+
+r[class.file.deviation.244]
+A `writeLines` that raises leaves the file as it was, as [the writeLines
+rule](r:class.file.writelines) says: in the example the collection's `request`
+answers `.nil` and then an `Array` subclass whose `hasIndex` answers `x`, and
+neither call creates the file; a `Replace` that raises keeps the text of a file
+that exists. ooRexx opens the file before it reads the collection, so both
+calls raise `SYNTAX 98.913` and leave an empty file behind, and the `Replace`
+leaves the file empty.
+
+```rexx
+f = 'spec-file-dev244.tmp'
+junk = .file~new(f)~delete
+do answer over .array~of(.nil, .badarr~of('a'))
+  .local~answer = answer
+  say try(f, 'Append') 'exists' .file~new(f)~exists
+  junk = .file~new(f)~delete
+end
+call charOut f, 'old'
+call charOut f
+.local~answer = .nil
+say try(f, 'Replace') .file~readChars(f)
+junk = .file~new(f)~delete
+exit
+try: procedure
+  use arg f, mode
+  signal on syntax name bad
+  .file~writeLines(f, .giver~new, mode)
+  return 'written'
+bad: return 'SYNTAX' condition('o')~code
+::class giver
+::method isA
+  return 1
+::method request
+  return .local~answer
+::class badarr subclass array
+::method hasIndex
+  return 'x'
+```
+
+```output
+SYNTAX 98.913 exists 0
+SYNTAX 34.901 exists 0
+SYNTAX 98.913 old
+```
+
+r[class.file.deviation.247]
+`renameTo` moves the file to the path that the argument's `absolutePath`
+answers, as [the renameTo rule](r:class.file.renameto) says, also when the
+argument is an instance of a subclass of `File` that overrides `absolutePath`.
+ooRexx sends the argument no `absolutePath` and moves the file to the path that
+the instance was made with, so the example prints `1 1 0` there.
+
+```rexx
+call lineout 'spec-file-dev247-from.tmp', 'x'
+call lineout 'spec-file-dev247-from.tmp'
+r = .file~new('spec-file-dev247-from.tmp')~renameTo(.elsewhere~new('spec-file-dev247-made.tmp'))
+say r .file~new('spec-file-dev247-made.tmp')~exists,
+    .file~new('spec-file-dev247-other.tmp')~exists
+junk = .file~new('spec-file-dev247-made.tmp')~delete
+junk = .file~new('spec-file-dev247-other.tmp')~delete
+::class elsewhere subclass file
+::method absolutePath
+  return .file~new('spec-file-dev247-other.tmp')~absolutePath
+```
+
+```output
+1 0 1
 ```

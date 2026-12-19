@@ -1,7 +1,7 @@
 ---
 element: "DNSRecord"
 kind: class
-deviations: [223, 230, 231, 232, 240]
+deviations: [223, 230, 231, 232, 240, 250]
 ---
 
 # Network~lookup and DNSRecord
@@ -190,9 +190,10 @@ bytes is taken. A server that answers it with `FORMERR` is asked again without
 EDNS, and for the rest of the lookup without it; an answer that says it did
 not fit is asked for again over TCP. A datagram that is not the answer to the
 question (another id, or another question) is dropped, and the answer is
-waited for still. A server that answers with an error other than `NXDOMAIN`,
-whose answer cannot be read, whose socket fails, or that does not answer in
-time, is left for the next one.
+waited for still; so is a message that does not say it is an answer to a
+`QUERY`. A server that answers with an error other than `NXDOMAIN`, whose
+answer cannot be read, whose socket fails, or that does not answer in time, is
+left for the next one.
 
 ```rexx
 first = .Dns~new
@@ -240,7 +241,12 @@ answer code (`NXDOMAIN`, `SERVFAIL`, `REFUSED`, `FORMERR`, `NOTIMP`, the names
 the DNS gives the others, or `RCODE` and the number for one it gives no name:
 [the deviation rule](r:oosockets.dns.deviation.230)), or `BADANSWER` for an
 answer that cannot be read; the third its number (0 for
-`BADANSWER`), the fourth the null string, and the fifth `DNS`.
+`BADANSWER`), the fourth the null string, and the fifth `DNS`. A connection over
+TCP that the server ends before its answer is whole, before any of it or inside
+it, is not an answer of the server but what its socket met: `ECONNRESET`, about
+the server's address and port, its fifth item `SOCKET`. A message of no bytes
+is an answer that cannot be read. Bytes after the length the answer says are
+ignored.
 
 ```rexx
 s = .Dns~new
@@ -318,10 +324,12 @@ address; this machine (`127.0.0.1`) where it has none. Its `timeout:` option
 says the seconds, from 1 to 30, and its `attempts:` option the rounds, from 1 to
 5; without them, 5 seconds and 2 rounds. On Windows, they are the name
 servers of the network interfaces that are up, interface by interface in the
-order the system lists them, as the book's description of `lookup` has it;
-this machine (`127.0.0.1`) where none of them has any; and 5 seconds and 2
-rounds. They are read anew for each lookup begun and each reading of the
-attributes.
+order the system lists them, as the book's description of `lookup` has it,
+but for the site-local addresses (`fec0::/10`), which a system lists in the
+place of servers an interface does not have, and with a link-local address
+(`fe80::/10`) reached through the interface that lists it; this machine
+(`127.0.0.1`) where none of them has any; and 5 seconds and 2 rounds. They are
+read anew for each lookup begun and each reading of the attributes.
 
 r[oosockets.dns.servers.test]
 The environment variable `OOSOCKETS_TEST_DNS`, which is for the package's own
@@ -387,6 +395,7 @@ were set, or the system's.
 r[oosockets.dns.nameservertimeout.set]
 `nameServerTimeout=` sets them, for every lookup begun from then on, to a
 number of seconds above 0, fractions allowed, or to `.nil`, the system's again.
+A number above 0 that is smaller than a nanosecond is a nanosecond.
 A negative number raises `88.925`, and 0 or anything that is not a number
 `88.917`.
 
@@ -496,7 +505,9 @@ r[oosockets.dns.record.type]
 r[oosockets.dns.record.data]
 `data` is the record's data as zone files write it: an `A` record's address, an
 `AAAA` record's as RFC 5952 writes it, an IPv4-mapped one with its last 32
-bits in dotted decimal ([the deviation rule](r:oosockets.dns.deviation.232)); the `host` of a `CNAME`, `NS` or `PTR`
+bits in dotted decimal ([the deviation rule](r:oosockets.dns.deviation.232)),
+every other one, the deprecated IPv4-compatible range (`::a.b.c.d`) included,
+in hexadecimal (`::1:2`); the `host` of a `CNAME`, `NS` or `PTR`
 record; the preference and the host of an `MX` record, and the priority, the
 weight, the port and the target of an `SRV` record, separated by blanks; the
 strings of a `TXT` record, each in double quotes with `\` before a double quote
@@ -507,7 +518,12 @@ the bytes in upper-case hexadecimal.
 r[oosockets.dns.record.rdata]
 `rdata` is the record's data as bytes. A name in the data of one of the eight
 types is written out in full, label by label, however the server compressed it,
-so that the bytes are the record's own whichever server sent them.
+so that the bytes are the record's own whichever server sent them. So is each
+name in the data of the other types that RFC 1035 defines with names, `MD`,
+`MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO` (3, 4, 6, 7, 8, 9 and 14), whose
+`data` is the generic form of those bytes; a record of one of them whose data
+is not its type's, or whose names cannot be read, is an answer that cannot be
+read ([the deviation rule](r:oosockets.dns.deviation.250)).
 
 ```rexx
 s = .Dns~new
@@ -644,7 +660,7 @@ SOCKET
 r[oosockets.dns.deviation.232]
 The address of an `AAAA` record that is an IPv4-mapped address is written
 with its last 32 bits in dotted decimal, as RFC 5952's section 5 says it is
-best written, and as the package shows such an address everywhere else.
+best written.
 ooRexx writes those bits as two hexadecimal groups, so that the example below
 prints `::ffff:102:304` there ([Deviation 232](../deviations.md)).
 
@@ -696,4 +712,41 @@ syntax: say condition("o")~code
 
 ```output
 88.917
+```
+
+r[oosockets.dns.deviation.250]
+The names in the data of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
+the other types RFC 1035 defines with names, are written out in full in its
+`rdata` and `data`, as RFC 3597's section 4 says a reader of those types must
+take them. ooRexx leaves the pointers the server compressed them with, which
+mean nothing outside the server's message, so that the example below prints
+`\# 24 C00CC00C0000000100000002000000030000000400000005` there, the bytes
+as they came ([Deviation 250](../deviations.md)).
+
+```rexx
+s = .Dns~new
+s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
+say .Network~lookup("example.test", 6)[1]~data
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+```
+
+```output
+\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 ```
