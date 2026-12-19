@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `f194bd145b514c22393838b4d987577b5407d1da`
+- Correxxt inventory commit `ad428e8501e32979e6f391e4cee24cd9399d2fb6`
 - ooRexx pin `0029bd817c28769d09ffeae7d14bd7137974961c` from `third_party/ooRexx`
 - ooTest pin r13936
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1608 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 198 active and 34 withdrawn Deviations.
+- `deviations.tsv` lists 209 active and 35 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ the gate excludes on correxxt, each with its reason.
 | Samples | 0 | 0 | 16 | 0 |
 | Streams | 2 | 0 | 0 | 0 |
 | Utilities | 4 | 0 | 0 | 0 |
-| ooSockets | 0 | 0 | 0 | 13 |
+| ooSockets | 0 | 1 | 0 | 11 |
 
 ## Observed results
 
@@ -95,7 +95,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Streams | ooRexx | 257 | 257 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | correxxt | 74 | 71 | 3 | 0 | 0 | 0 | 0 | 0 |
 | Utilities | ooRexx | 74 | 74 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ooSockets | correxxt | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 522 |
+| ooSockets | correxxt | 93 | 93 | 0 | 0 | 0 | 0 | 0 | 444 |
 | ooSockets | ooRexx | 537 | 536 | 1 | 0 | 0 | 0 | 0 | 0 |
 
 ## Recorded exclusions and allowances
@@ -203,12 +203,13 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Utilities | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
 | Utilities | Deviation 86 | the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672 | 1 |
 | Utilities | Deviation 86 | the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi | 1 |
-| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 8 |
+| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 6 |
 | ooSockets | Excluded | its STARTTLS test needs parts of ooSockets correxxt does not ship yet (#1245) | 1 |
-| ooSockets | Excluded | its TLSSocket and MulticastSocket tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
-| ooSockets | Excluded | its UDP, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
-| ooSockets | Excluded | its UDPSocket, MulticastSocket and TLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of abort during another activity's read expects the description Deviation 224 replaces | 1 |
-| ooSockets | Excluded | its UDPSocket, MulticastSocket, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback | 1 |
+| ooSockets | Excluded | its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its test of abort during another activity's read expects the description Deviation 224 replaces, and its test of a UDPSocket's options compares the message text of error 88.938 | 1 |
+| ooSockets | Excluded | its TLSSocket tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Unspecified | assertions 1004; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated | 1 |
 
 ### Corpus programs outside the differential
 
