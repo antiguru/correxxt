@@ -954,6 +954,23 @@ impl Piece {
     fn write(&self, out: &mut Vec<u8>) {
         match self {
             Piece::Class(table) => out.extend_from_slice(table),
+            Piece::Range(0, 256) => {
+                // The byte alphabet is fixed; the caller still allocates
+                // and charges the new result like every other range.
+                const ALPHABET: [u8; 256] = {
+                    let mut bytes = [0; 256];
+                    let mut byte = 0u8;
+                    loop {
+                        bytes[byte as usize] = byte;
+                        if byte == u8::MAX {
+                            break;
+                        }
+                        byte += 1;
+                    }
+                    bytes
+                };
+                out.extend_from_slice(&ALPHABET);
+            }
             Piece::Range(start, length) => {
                 let mut byte = *start;
                 for _ in 0..*length {
