@@ -640,9 +640,9 @@ A HALT that a host asks for at that boundary is one such condition, so its
 clause of the text runs, as when a signal ends a wait in that clause
 ([`r[conc.halt.deviation.10]`](r:conc.halt.deviation.10)), though that clause
 owes no handler: its `CALL ON HALT` handler runs at the INTERPRET clause's
-boundary, as the fourth example shows. ooRexx does this for a condition the
-handlers took only where the host has a halt exit installed. With none, as
-here, it defers that condition, and such a HALT, to the next condition that a
+boundary, as the fourth example shows. ooRexx does this, for a condition the
+handlers took and for such a HALT alike, only where the host has a halt exit
+installed. With none, as here, it defers that condition, and such a HALT, to the next condition that a
 `CALL ON` trap takes in the same activation, and loses it when the activation
 ends first, so the first three examples print no `h2` line and the fourth
 prints no `halt` line ([Deviation 199](../deviations.md)).

@@ -2047,6 +2047,50 @@ fn a_halt_left_waiting_when_an_interpret_ends_is_delivered_at_the_clause() {
     assert_eq!(stdout, "-- left.rex\nclear\nhh 2\nafter\n");
 }
 
+/// A HALT that a SIGINT asks for while the last clause of an `INTERPRET`'s text runs, a clause
+/// that owes no handler (`haltexit`, a classic `RexxStart` host): the `CALL ON HALT` handler runs
+/// at the `INTERPRET` clause's boundary, with `SIGL` that clause's line, whether or not the host
+/// has a halt exit installed, and a halt exit's clear is called as the trap takes it (Deviation
+/// 199). In `sleep.rex` the signal ends a `SysSleep` wait; in `command.rex` the command's child
+/// sends it. With the exit, standard output is the oracle's, measured with the same driver built
+/// against it. With none, ooRexx loses the HALT and prints no `halt` line, as its `rexx` command
+/// does.
+#[test]
+fn a_halt_asked_for_in_an_interpret_texts_last_clause_runs_its_handler() {
+    // spec: instr.interpret.deviation.199
+    let sleep = "call on halt\naddress system '(sleep 0.2; kill -INT $PPID) >/dev/null 2>&1 &'\n\
+                 n = 0\ninterpret 'x = SysSleep(30)'\nn = 1\nsay 'end' n 'sleep answered' x\nexit\n\
+                 halt:\n  say 'halt' sigl n\n  return\n";
+    let command = "call on halt\nn = 0\ninterpret \"address system 'kill -INT $PPID'\"\nn = 1\n\
+                   say 'end' n\nexit\nhalt:\n  say 'halt' sigl n\n  return\n";
+    let binary = driver("haltexit");
+    let mut stdout = String::new();
+    for exits in ["exit", "none"] {
+        for file in [("sleep.rex", sleep), ("command.rex", command)] {
+            // Unbuffered, so the program's lines and the driver's `clear` come out in the order
+            // they happen (Deviation 40), as the oracle's do.
+            let output = run_binary_with(
+                &binary,
+                "haltexit",
+                &[file],
+                &[exits, file.0],
+                &[("REXX_UNBUFFERED", "1")],
+                |_| {},
+            );
+            assert!(output.status.success(), "{output:?}");
+            stdout.push_str(&format!("-- {exits} {}\n", file.0));
+            stdout.push_str(&String::from_utf8_lossy(&output.stdout));
+        }
+    }
+    assert_eq!(
+        stdout,
+        "-- exit sleep.rex\nclear\nhalt 4 0\nend 1 sleep answered 4\nrc=0\n\
+         -- exit command.rex\nclear\nhalt 3 0\nend 1\nrc=0\n\
+         -- none sleep.rex\nhalt 4 0\nend 1 sleep answered 4\nrc=0\n\
+         -- none command.rex\nhalt 3 0\nend 1\nrc=0\n"
+    );
+}
+
 /// A `HALT` that a `RAISE` in a `::routine` or a method offers its caller, taken there by a
 /// trap or a CATCH clause, calls the halt exit's clear once, with no halt request pending
 /// (`haltclear`, whose flag these programs never arm but one). So does a `RAISE PROPAGATE` of a

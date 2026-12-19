@@ -2,7 +2,7 @@
 element: "Halt and program end"
 kind: concept
 rexxref: "Concurrency; Builtin Classes > Fundamental Classes > Message Class > halt; Objects and Classes > Object Destruction and Uninitialization"
-deviations: [10, 12, 21, 162, 245]
+deviations: [10, 12, 21, 162, 245, 246]
 ---
 
 # Halt and program end
@@ -1592,3 +1592,59 @@ finallySignal: halt 6 0
 > second interpreter runs each program that sends the signal; its text is a
 > `::RESOURCE`. ooRexx prints `halt 7 2`, `halt 6 1`, `halt 8 2` and `halt 7
 > 1` on the lines that start with `halt`.
+
+r[conc.halt.deviation.246]
+A HALT that the host asks for while the last clause of the text of an
+INTERPRET runs, where that clause raises a condition that a CATCH clause
+takes, is taken at the start of the CATCH clause, as [the rule
+above](r:conc.halt.deviation.245) says: a CALL trap for HALT lets the first
+instruction of the clause finish and calls its routine with that
+instruction's line in `SIGL`, a SAY included. ooRexx, where that first
+instruction is a SAY, raises the HALT while the SAY writes its line, where no
+trap for HALT is on, and what follows depends on timing: in some runs the
+program ends with Error 4.1 before the line is written, in others the HALT is
+lost ([Deviation
+246](../deviations.md#246-a-halt-pending-at-a-catch-after-an-interpret)).
+In the example the text of the INTERPRET sends the signal with a command that
+then fails, so that the clause raises ERROR, which the block takes.
+
+```rexx
+f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt
+do
+  interpret "address system 'kill -INT $PPID; exit 1'"
+catch error
+  say 'caught'
+  say 'next'
+end
+say 'end'
+exit
+halt:
+  say 'halt' sigl
+  return
+::END
+```
+
+```output
+caught
+halt 5
+next
+end
+```
+
+> **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
+> second interpreter runs the program that sends the signal; its text is the
+> `::RESOURCE`. What ooRexx does depends on timing. In some runs the second
+> interpreter reports Error 4.1 on its standard error, at the SAY on line 5,
+> and ends before writing the line; in others it loses the HALT and prints only
+> `end`. In neither does it print `caught` or `halt`.
