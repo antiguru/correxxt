@@ -206,7 +206,8 @@ data has come, or its stream has ended, failed or been closed; a server is
 ready when a client waits for `accept`. With `L` a connection is ready only
 when a whole line has come, or its stream has ended. With `W` a connection is
 ready when it takes more data without waiting, and a server only once it is
-closed. The mode is `R`, `L` or `W`, in either case.
+closed. The mode is a word of which only the first letter counts, `R`, `L` or
+`W` in either case: `Read`, `line` and `w` are modes.
 
 r[oosockets.network.select.kept]
 Before it first looks at the sockets, `select` sends what `bufferOutput` kept
@@ -223,8 +224,8 @@ timeout.
 r[oosockets.network.select.arguments]
 A `sockets` that is not a collection, or an item that is not a socket, raises
 `SYNTAX 88.917`; a timeout that is not `.nil` or a number of seconds raises
-`88.917` (`88.925` for a negative one), a mode that is not `R`, `L` or `W`
-`88.916`. `sockets` is required (`93.901`), and arguments past the mode raise
+`88.917` (`88.925` for a negative one), a mode that does not begin with `R`, `L` or `W`,
+the null string and a mode with a leading blank included, `88.916`. `sockets` is required (`93.901`), and arguments past the mode raise
 `93.902`.
 
 ```rexx
@@ -237,11 +238,12 @@ d = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~lineOut("hello")
 r = .Network~select(all, 5)
 say r~items (r[1] == srv) (r[2] == s)
-say .Network~select(.list~of(c), 0, "w")~items
+say .Network~select(.list~of(c), 0, "w")~items .Network~select(.list~of(c), 0, "Writable")~items
 call try '.Network~select(c)'
 call try '.Network~select(.array~of(c, 42))'
 call try '.Network~select(all, -1)'
 call try '.Network~select(all, 0, "x")'
+call try '.Network~select(all, 0, " r")'
 c~close; d~close; s~close; srv~close
 exit
 try:
@@ -256,10 +258,11 @@ bad: say condition("o")~code
 ```output
 0
 2 1 1
-1
+1 1
 88.917
 88.917
 88.925
+88.916
 88.916
 ```
 
