@@ -239,6 +239,9 @@ From the repository root, under the memory cap:
 
 * `cargo fmt --all -- --check --config error_on_line_overflow=true` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
+* Every CI job builds with `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings`, set at the top
+  of each workflow, so a warning fails the job on every toolchain it uses, the declared MSRV's
+  included. Set both to see a job's build as CI does.
 * `cargo nextest run --workspace --profile standalone` runs the regular tier, the tests that need
   nothing of `third_party/`. The profile's `default-filter` in `.config/nextest.toml` holds the
   upstream tier out, and the comments above the profile give each entry's tier and the path it

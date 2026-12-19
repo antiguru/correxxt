@@ -23,6 +23,12 @@ concurrency:
   group: windows-cargo-check
   cancel-in-progress: false
 
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
 jobs:
   # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
   # with the Windows calling convention; the `jit` job of `test.yml` runs them as tests on x86-64
