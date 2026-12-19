@@ -475,9 +475,21 @@ impl Udp {
             .position(|member| member.takes(to.0.ip))
             .ok_or_else(|| rustix::io::Errno::AFNOSUPPORT.raw_os_error())?;
         let member = &self.members[index];
+        let destination = member.destination(to.0.with_port(to.1));
         // A connect the system refuses changes nothing: the old peer stays.
-        rustix::net::connect(&member.socket, &member.destination(to.0.with_port(to.1)))
-            .map_err(|e| e.raw_os_error())?;
+        rustix::net::connect(&member.socket, &destination).map_err(|e| e.raw_os_error())?;
+        // The system lets a socket connect to its own address and port, so
+        // that it hears itself: undone, as a refusal is.
+        if member
+            .local()
+            .is_some_and(|local| local.ip() == destination.ip() && local.port() == destination.port())
+        {
+            self.disconnect_member(index);
+            if self.peer.as_ref().is_some_and(|old| old.member == index) {
+                self.peer = None;
+            }
+            return Err(rustix::io::Errno::CONNREFUSED.raw_os_error());
+        }
         if let Some(old) = self.peer.take()
             && old.member != index
         {

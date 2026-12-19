@@ -284,7 +284,9 @@ on `send(data)` sends to it, `receive` returns only what the peer sends, and
 Where the peer has nothing on its port, the system may say so, and the next
 `receive` or `send` raises `SYNTAX 48.3`; a socket that is not connected is
 never told. A host and a port given to `send` on a connected socket raise
-`SYNTAX 88.938`.
+`SYNTAX 88.938`. A connect that the system makes to the socket's own address
+and port is undone: it raises `SYNTAX 48.3` with `ECONNREFUSED`, as a refusal
+does, and the socket is not connected afterwards.
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -305,6 +307,22 @@ a~close; b~close
 1 127.0.0.1 1
 to the peer
 88.938
+```
+
+```rexx
+a = .UDPSocket~new(0, "127.0.0.1")
+b = .UDPSocket~new(0, "127.0.0.1")
+a~connect("127.0.0.1", b~localPort)
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2] a~connected
+a~close; b~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 ECONNREFUSED 0
 ```
 
 r[oosockets.udpsocket.connect.name]
