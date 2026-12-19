@@ -311,13 +311,11 @@ to the peer
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
-b = .UDPSocket~new(0, "127.0.0.1")
-a~connect("127.0.0.1", b~localPort)
 signal on syntax
 a~connect("127.0.0.1", a~localPort)
 syntax:
 say condition("o")~code condition("o")~additional[2] a~connected
-a~close; b~close
+a~close
 ::requires "oosockets.cls"
 ```
 
