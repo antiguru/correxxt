@@ -12,6 +12,7 @@ from statistics import median
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import time
 
@@ -129,16 +130,47 @@ def terminate(process):
         pass
 
 
-def run(binary, case, paths, run_dir, regex_class, timeout):
-    run_dir.mkdir()
-    (run_dir / "rxapi").mkdir()
-    (run_dir / "tmp").mkdir()
+def stop_api_daemons(api_dir, variable):
+    """Stop only rxapi processes started with this run's private directory."""
+    marker = os.fsencode(f"{variable}={api_dir}")
+    start = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - start
+        found = False
+        for proc in Path("/proc").iterdir():
+            if not proc.name.isdecimal():
+                continue
+            try:
+                if (proc / "comm").read_bytes() != b"rxapi\n":
+                    continue
+                # Pin the process before reading its environment and signaling it,
+                # so a reused PID cannot redirect the signal to an unrelated task.
+                fd = os.pidfd_open(int(proc.name))
+                try:
+                    if ((proc / "comm").read_bytes() == b"rxapi\n"
+                            and marker in (proc / "environ").read_bytes().split(b"\0")):
+                        found = True
+                        sig = signal.SIGTERM if elapsed < 1 else signal.SIGKILL
+                        signal.pidfd_send_signal(fd, sig)
+                finally:
+                    os.close(fd)
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                # /proc may hide unrelated processes, or a helper may have exited.
+                continue
+        if not found:
+            return
+        require(elapsed < 5, f"rxapi did not stop for {api_dir}")
+        time.sleep(0.05)
+
+
+def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+    run_dir.mkdir(mode=0o700)
+    (run_dir / "tmp").mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("REXX_", "VALGRIND_", "LD_", "RXQUEUE"))
            and k not in ("XDG_RUNTIME_DIR", "RXAPISESSION")}
     env.update(
         LC_ALL="C",
-        REXX_API_DIR=str(run_dir / "rxapi"),
         TMPDIR=str(run_dir / "tmp"),
         REXX_HASH_SEED="1",
         LD_LIBRARY_PATH=f"{binary.parent}:{binary.parent.parent / 'lib'}",
@@ -157,29 +189,16 @@ def run(binary, case, paths, run_dir, regex_class, timeout):
         env["PATH"] = f"{env['REXX_PATH']}:{env['PATH']}"
         args = [paths["parser"], paths["ebnf2svg.rex"]]
 
-    start = time.monotonic()
-    with (run_dir / "stdout").open("wb") as out, (run_dir / "stderr").open("wb") as err:
-        process = subprocess.Popen(
-            ["prlimit", f"--as={CAP}", "--", binary, *args],
-            cwd=run_dir, env=env, stdout=out, stderr=err, start_new_session=True,
-        )
-        watchdog = threading.Timer(timeout, terminate, (process,))
-        watchdog.start()
+    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
+    # Keep the Unix socket path short regardless of the output directory's depth.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
+        env[variable] = api_dir
         try:
-            _, status, usage = os.wait4(process.pid, 0)
-        except BaseException:
-            terminate(process)
-            process.wait()
-            raise
+            returncode, usage, wall = run_measured(binary, args, run_dir, env, timeout)
         finally:
-            watchdog.cancel()
-            watchdog.join()
-        process.returncode = os.waitstatus_to_exitcode(status)
-        # Do not let an engine-specific API helper carry state into the next arm.
-        terminate(process)
-    wall = time.monotonic() - start
-    require(process.returncode == 0 and not (run_dir / "stderr").stat().st_size,
-            f"{run_dir}: exit {process.returncode} or nonempty stderr")
+            stop_api_daemons(api_dir, variable)
+    require(returncode == 0 and not (run_dir / "stderr").stat().st_size,
+            f"{run_dir}: exit {returncode} or nonempty stderr")
     stdout = (run_dir / "stdout").read_bytes().replace(os.fsencode(run_dir), b"<RUN>")
     stdout, rate = normalized_output(case, stdout, run_dir)
     svg = sorted((run_dir / "svg").glob("*.svg"))
@@ -190,6 +209,31 @@ def run(binary, case, paths, run_dir, regex_class, timeout):
         "cpu_s": usage.ru_utime + usage.ru_stime, "wall_s": wall,
         "peak_rss_kib": usage.ru_maxrss, "rexxcps": rate, "output_sha256": digest,
     }
+
+
+def run_measured(binary, args, run_dir, env, timeout):
+    start = time.monotonic()
+    with (run_dir / "stdout").open("wb") as out, (run_dir / "stderr").open("wb") as err:
+        process = subprocess.Popen(
+            ["prlimit", f"--as={CAP}", "--", binary, *args],
+            cwd=run_dir, env=env, stdout=out, stderr=err, start_new_session=True,
+        )
+        watchdog = threading.Timer(timeout, terminate, (process,))
+        watchdog.start()
+        try:
+            _, status, usage = os.wait4(process.pid, 0)
+            wall = time.monotonic() - start
+        except BaseException:
+            terminate(process)
+            process.wait()
+            raise
+        finally:
+            watchdog.cancel()
+            watchdog.join()
+            # Only same-group children; the private service cleanup handles detached rxapi.
+            terminate(process)
+        process.returncode = os.waitstatus_to_exitcode(status)
+    return process.returncode, usage, wall
 
 
 def main():
@@ -205,6 +249,8 @@ def main():
     args = cli.parse_args()
     if sys.platform != "linux" or args.reps < 1 or args.timeout < 1:
         cli.error("Linux, positive reps and a positive timeout are required")
+    # Fail before starting an interpreter on kernels without Linux pidfds.
+    os.close(os.pidfd_open(os.getpid()))
     cases = tuple(dict.fromkeys(args.case or CASES))
     binaries = {"oracle": args.oracle.absolute(), "candidate": args.candidate.absolute()}
     for binary in binaries.values():
@@ -241,7 +287,7 @@ def main():
                 for arm in (arms if i % 2 == 0 else reversed(arms)):
                     pair[arm] = run(
                         binaries[arm], case, paths, output / f"{i + 1}-{case}-{arm}",
-                        classes[arm], args.timeout,
+                        classes[arm], args.timeout, arm,
                     )
                     print(json.dumps({"case": case, "rep": i + 1, "arm": arm, **pair[arm]}),
                           file=report, flush=True)

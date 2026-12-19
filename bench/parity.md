@@ -1,6 +1,6 @@
 # Linux application parity benchmark
 
-Run from the root with Python 3.12+, curl, and util-linux's prlimit. Build Correxxt
+Run from the root on Linux 5.3+ with Python 3.12+, curl, and util-linux's prlimit. Build Correxxt
 in the standard fat-LTO release configuration without the optional JIT, and use
 the pinned ooRexx release oracle from scripts/setup-third-party.sh. You can also
 supply separate frozen builds. Keep each executable with its own libraries: the
@@ -18,6 +18,8 @@ If the user systemd bus is unavailable, use scripts/rss-cap.sh 8388608 instead
 of the systemd-run prefix. Keep the cache and output outside the checkout.
 Platforms other than Linux are not supported: the runner records Linux wait4 CPU
 and peak RSS, and puts an additional 8 GiB address-space cap on each execution.
+Python keeps the runner usable with two prebuilt interpreters and no Cargo
+build; Rexx does not expose wait4 accounting or the needed process controls.
 
 Use a new output directory each time. Reuse the input cache and omit --fetch on
 later runs. The runner checks the pinned SHA-256 hashes even with cached files.
@@ -31,7 +33,11 @@ parsing the SVG generator. The REXXCPS fixture preserves the original
 1,000-clause body verbatim but replaces the calibration wrapper with a fixed
 iteration count. Use --case to select rows and --reps 2 for a smoke run with both
 orders. Runs alternate interpreter order and rotate workload order. Each
-process has a private working directory, temporary directory and API directory.
+process has a private working directory, temporary directory and short,
+mode-0700 API directory outside the output tree. ooRexx gets XDG_RUNTIME_DIR;
+Correxxt gets REXX_API_DIR. After each measured process exits, the runner
+stops detached rxapi helpers belonging to that run before removing its API
+directory.
 The harness rejects nonzero exit, nonempty stderr, and unequal output after
 removing the REXXCPS version/rate lines and word-count elapsed time. It checks
 all 346 SVG filenames and bytes and requires the parser success message.
