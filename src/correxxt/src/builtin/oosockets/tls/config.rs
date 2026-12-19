@@ -248,8 +248,10 @@ fn system_verifier() -> Result<Arc<dyn ServerCertVerifier>, Error> {
     static SYSTEM: OnceLock<Result<Arc<dyn ServerCertVerifier>, Error>> = OnceLock::new();
     SYSTEM
         .get_or_init(|| {
-            rustls_platform_verifier::Verifier::new(provider())
-                .map(|verifier| Arc::new(verifier) as Arc<dyn ServerCertVerifier>)
+            rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
+                let verifier: Arc<dyn ServerCertVerifier> = Arc::new(verifier);
+                verifier
+            })
         })
         .clone()
 }

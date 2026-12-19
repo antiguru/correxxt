@@ -328,11 +328,10 @@ fn step(
         }
         if let Purpose::Start(starting) = &mut shake.purpose
             && let Some(starting) = starting.take()
+            && let Err(why) = start(&mut state, starting)
         {
-            if let Err(why) = start(&mut state, starting) {
-                drop(state);
-                return failed(interp, caller, connection, shake, why);
-            }
+            drop(state);
+            return failed(interp, caller, connection, shake, why);
         }
         let id = state.transport.as_ref().map(Transport::id);
         let Some(secured) = state.transport.as_mut().and_then(Transport::secured) else {
@@ -374,7 +373,8 @@ fn step(
                         }
                         // No thread: the session's messages are processed
                         // here.
-                        Err((session, processed)) => {
+                        Err(kept) => {
+                            let (session, processed) = *kept;
                             if let Err(fault) = secured.give_back(session, processed) {
                                 drop(state);
                                 return failed(
@@ -486,7 +486,7 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
 /// processed here where no thread can be started.
 fn lend(
     session: rustls::Connection,
-) -> Result<(Lent, Arc<EndMark>), (rustls::Connection, Processed)> {
+) -> Result<(Lent, Arc<EndMark>), Box<(rustls::Connection, Processed)>> {
     let lent: Lent = Arc::new(Mutex::new(None));
     let mark = EndMark::unregistered();
     let session = Arc::new(Mutex::new(Some(session)));
@@ -514,7 +514,7 @@ fn lend(
     match kept {
         Some(mut session) => {
             let processed = session.process_new_packets();
-            Err((session, processed))
+            Err(Box::new((session, processed)))
         }
         None => Ok((lent, mark)),
     }

@@ -606,7 +606,7 @@ impl Secured {
     }
 
     /// Shuts the socket's output, after the session's last records.
-    pub(crate) fn shutdown_output(&mut self) -> Result<(), Fault> {
+    pub(crate) fn shutdown_output(&self) -> Result<(), Fault> {
         rustix::net::shutdown(&self.socket, Shutdown::Write)
             .map_err(|error| Fault::Os(error.raw_os_error()))
     }
