@@ -2358,7 +2358,7 @@ clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
 first instruction, and the CALL handler after its second. Ruled by the owner
 on 2026-12-18 (#1883).
 
-## 246. A HALT pending at a CATCH after an INTERPRET ends the program in ooRexx
+## 246. A HALT pending at a CATCH after an INTERPRET
 
 A HALT that the host asks for while the last clause of the text of an
 INTERPRET runs, where that clause raises a condition that a CATCH clause

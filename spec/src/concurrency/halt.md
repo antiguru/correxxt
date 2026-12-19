@@ -1604,7 +1604,7 @@ instruction is a SAY, raises the HALT while the SAY writes its line, where no
 trap for HALT is on, and what follows depends on timing: in some runs the
 program ends with Error 4.1 before the line is written, in others the HALT is
 lost ([Deviation
-246](../deviations.md#246-a-halt-pending-at-a-catch-after-an-interpret-ends-the-program-in-oorexx)).
+246](../deviations.md#246-a-halt-pending-at-a-catch-after-an-interpret)).
 In the example the text of the INTERPRET sends the signal with a command that
 then fails, so that the clause raises ERROR, which the block takes.
 
