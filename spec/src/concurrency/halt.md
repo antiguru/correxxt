@@ -2,7 +2,7 @@
 element: "Halt and program end"
 kind: concept
 rexxref: "Concurrency; Builtin Classes > Fundamental Classes > Message Class > halt; Objects and Classes > Object Destruction and Uninitialization"
-deviations: [10, 12, 21, 162]
+deviations: [10, 12, 21, 162, 245]
 ---
 
 # Halt and program end
@@ -1484,3 +1484,111 @@ first target was sent cancel for first ticker
 t~init(30, n2, "third ticker") => 93.963
 first ticker 02:00:00.000000 1
 ```
+
+r[conc.halt.deviation.245]
+A HALT that the host asks for while a clause runs, and that is still to be
+taken when a CATCH clause starts that takes a condition the clause raised, or
+when a FINALLY clause starts that the clause left its block through, is taken
+at that clause boundary, the start of the CATCH or FINALLY clause ([the
+boundary rule](r:cond.halt.raise.handlers)). A SIGNAL trap for HALT sees the
+line of the CATCH or FINALLY clause in `SIGL`, and none of the clause's
+instructions runs. A CALL trap for HALT lets the first instruction of the
+clause finish ([the CALL trap rule](r:cond.halt.call)) and calls its routine
+with that instruction's line in `SIGL`. ooRexx takes such a HALT one clause
+later: a SIGNAL trap sees the line of the clause's first instruction, after it
+ran, and a CALL trap calls its routine after the second
+([Deviation
+245](../deviations.md#245-a-halt-pending-as-a-catch-or-finally-clause-starts)).
+In the example each program sends the signal with a command that then fails,
+so that the clause that issued it raises ERROR, which the block takes.
+
+```rexx
+do name over 'catchCall', 'catchSignal', 'finallyCall', 'finallySignal'
+  f = SysTempFileName('conc-halt-????.rex')
+  do line over .resources[name~upper]
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  do i = 1 to out.0
+    say name':' out.i
+  end
+  call SysFileDelete f
+end
+::resource catchCall
+call on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+  n = 2
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource catchSignal
+signal on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+::resource finallyCall
+call on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+    n = 2
+  end
+catch error
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource finallySignal
+signal on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+  end
+catch error
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+```
+
+```output
+catchCall: halt 6 1
+catchCall: end 2
+catchSignal: halt 5 0
+finallyCall: halt 7 1
+finallyCall: end 2
+finallySignal: halt 6 0
+```
+
+> **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
+> second interpreter runs each program that sends the signal; its text is a
+> `::RESOURCE`. ooRexx prints `halt 7 2`, `halt 6 1`, `halt 8 2` and `halt 7
+> 1` on the lines that start with `halt`.
