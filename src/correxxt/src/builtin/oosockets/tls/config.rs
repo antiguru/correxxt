@@ -10,11 +10,6 @@
 //! (`r[oosockets.index.trust.exact]`). A pin is checked after the
 //! verification, which it does not replace.
 
-#![expect(
-    dead_code,
-    reason = "the TLS and DTLS classes make their configurations here"
-)]
-
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -247,6 +242,22 @@ fn anchors(settings: &Settings) -> RootCertStore {
     roots
 }
 
+/// The system's verifier, made once for the process: making it loads the
+/// system's trusted certificates (`r[oosockets.index.trust.system]`).
+fn system_verifier() -> Result<Arc<dyn ServerCertVerifier>, Error> {
+    static SYSTEM: OnceLock<Result<Arc<dyn ServerCertVerifier>, Error>> = OnceLock::new();
+    SYSTEM
+        .get_or_init(|| {
+            rustls_platform_verifier::Verifier::new(provider())
+                .map(|verifier| Arc::new(verifier) as Arc<dyn ServerCertVerifier>)
+        })
+        .clone()
+}
+
+/// The other end's certificate as a client's verification saw it, which a
+/// failure of the verification is named by.
+pub(crate) type Presented = Arc<Mutex<Option<Vec<u8>>>>;
+
 /// The error the system's verifier makes where the system's store holds no
 /// certificate it can use: the one failure of making it that is not an error
 /// of the client.
@@ -261,16 +272,14 @@ pub(crate) struct ServerVerifier {
     chain: Option<Arc<dyn ServerCertVerifier>>,
     settings: Arc<Settings>,
     provider: Arc<CryptoProvider>,
+    /// The last certificate verified.
+    presented: Presented,
 }
 
 impl ServerVerifier {
     /// The verifier of `settings`.
     pub(crate) fn new(settings: Arc<Settings>) -> Result<ServerVerifier, Error> {
-        let system = if settings.trusted.is_empty() {
-            Some(rustls_platform_verifier::Verifier::new(provider()))
-        } else {
-            None
-        };
+        let system = settings.trusted.is_empty().then(system_verifier);
         ServerVerifier::with_system(settings, system)
     }
 
@@ -278,7 +287,7 @@ impl ServerVerifier {
     /// it was made, where `settings` trusts nothing explicitly.
     fn with_system(
         settings: Arc<Settings>,
-        system: Option<Result<rustls_platform_verifier::Verifier, Error>>,
+        system: Option<Result<Arc<dyn ServerCertVerifier>, Error>>,
     ) -> Result<ServerVerifier, Error> {
         let provider = provider();
         let chain: Option<Arc<dyn ServerCertVerifier>> = if let Some(system) = system {
@@ -287,7 +296,7 @@ impl ServerVerifier {
             // (`r[oosockets.index.trust.system]`). Any other failure to make
             // the verifier is the client's failure to be made.
             match system {
-                Ok(verifier) => Some(Arc::new(verifier)),
+                Ok(verifier) => Some(verifier),
                 Err(Error::General(why)) if why == EMPTY_SYSTEM_STORE => None,
                 Err(error) => return Err(error),
             }
@@ -310,6 +319,7 @@ impl ServerVerifier {
             chain,
             settings,
             provider,
+            presented: Presented::default(),
         })
     }
 
@@ -323,6 +333,9 @@ impl ServerVerifier {
         host: &ServerName<'_>,
         now: UnixTime,
     ) -> Result<(), Error> {
+        if let Ok(mut presented) = self.presented.lock() {
+            *presented = Some(end_entity.as_ref().to_vec());
+        }
         let chained = match &self.chain {
             Some(chain) => chain
                 .verify_server_cert(end_entity, intermediates, host, &[], now)
@@ -596,6 +609,7 @@ impl ResolvesServerCert for ServerIdentities {
 pub(crate) struct Client {
     pub(crate) config: Arc<ClientConfig>,
     pub(crate) named: NamedIssuers,
+    pub(crate) presented: Presented,
 }
 
 /// The configuration of a client with `settings`
@@ -603,6 +617,7 @@ pub(crate) struct Client {
 pub(crate) fn client(settings: &Settings) -> Result<Client, Error> {
     let settings = Arc::new(settings.clone());
     let verifier = Arc::new(ServerVerifier::new(Arc::clone(&settings))?);
+    let presented = Arc::clone(&verifier.presented);
     let named = NamedIssuers::default();
     let identities = Arc::new(ClientIdentities {
         keys: certified(&settings)?,
@@ -618,6 +633,7 @@ pub(crate) fn client(settings: &Settings) -> Result<Client, Error> {
     Ok(Client {
         config: Arc::new(config),
         named,
+        presented,
     })
 }
 
@@ -625,7 +641,16 @@ pub(crate) fn client(settings: &Settings) -> Result<Client, Error> {
 #[derive(Debug)]
 pub(crate) enum ServerError {
     Refused(Refusal),
-    Tls(Error),
+    Tls(
+        #[cfg_attr(
+            not(test),
+            expect(
+                dead_code,
+                reason = "a server that cannot be made is said in the package's words"
+            )
+        )]
+        Error,
+    ),
 }
 
 /// The configuration of a server with `settings`

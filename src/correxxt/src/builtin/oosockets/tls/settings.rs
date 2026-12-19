@@ -6,11 +6,6 @@
 //! The model belongs to no TLS library: [`super::config`] turns it into a
 //! `rustls` configuration, and the DTLS classes into their own.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the TLS and DTLS classes read the settings")
-)]
-
 use std::sync::Arc;
 
 use rustls_pki_types::{CertificateDer, PrivateKeyDer};

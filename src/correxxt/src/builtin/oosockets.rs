@@ -20,6 +20,7 @@
 //!
 //! - [`transport`](oosockets::transport): the way a connection's bytes go, which TLS replaces in
 //!   place.
+//! - [`secured`](oosockets::secured): a connection's bytes through a TLS session.
 //! - [`stream`]: `TCPSocket` and `UnixSocket` as streams.
 //! - [`connect`](oosockets::connect): making a connection.
 //! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
@@ -47,6 +48,7 @@ pub(crate) mod lookup;
 pub(crate) mod multicast;
 pub(crate) mod network;
 pub(crate) mod options;
+pub(crate) mod secured;
 pub(crate) mod select;
 pub(crate) mod server;
 pub(crate) mod stream;

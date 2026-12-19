@@ -296,19 +296,51 @@ static LIBRARIES: &[RustLibrary] = &[
             ),
             (
                 "TCPSocket_secure",
-                crate::builtin::oosockets::stream::secure,
+                crate::builtin::oosockets::stream::secure::secure,
             ),
             (
-                "TCPSocket_noTlsText",
-                crate::builtin::oosockets::stream::no_tls_text,
+                "TCPSocket_protocol",
+                crate::builtin::oosockets::stream::secure::protocol,
             ),
             (
-                "TCPSocket_noCertificate",
-                crate::builtin::oosockets::stream::no_certificate,
+                "TCPSocket_cipher",
+                crate::builtin::oosockets::stream::secure::cipher,
             ),
             (
-                "TCPSocket_noCertificates",
-                crate::builtin::oosockets::stream::no_certificates,
+                "TCPSocket_applicationProtocol",
+                crate::builtin::oosockets::stream::secure::application_protocol,
+            ),
+            (
+                "TCPSocket_serverName",
+                crate::builtin::oosockets::stream::secure::server_name_method,
+            ),
+            (
+                "TCPSocket_peerCertificate",
+                crate::builtin::oosockets::stream::secure::peer_certificate,
+            ),
+            (
+                "TCPSocket_peerCertificates",
+                crate::builtin::oosockets::stream::secure::peer_certificates,
+            ),
+            (
+                "TCPSocket_acceptedIssuers",
+                crate::builtin::oosockets::stream::secure::accepted_issuers,
+            ),
+            (
+                "TCPSocket_startTLS",
+                crate::builtin::oosockets::stream::secure::start_tls,
+            ),
+            (
+                "TCPSocket_startTLSServer",
+                crate::builtin::oosockets::stream::secure::start_tls_server,
+            ),
+            (
+                "TLSSocket_init",
+                crate::builtin::oosockets::connect::tls_init,
+            ),
+            (
+                "TLSServerSocket_init",
+                crate::builtin::oosockets::server::tls_init,
             ),
             (
                 "TCPServerSocket_init",

@@ -63,7 +63,6 @@ impl ExtensionFields for Held {
 }
 
 /// The settings of `object`, where it is a `TLSOptions` object.
-#[expect(dead_code, reason = "the TLS and DTLS classes read the settings")]
 pub(crate) fn settings(interp: &Interp, object: ObjRef) -> Option<Settings> {
     match interp.heap.get(object).map(|object| &object.body) {
         Some(Body::Instance {

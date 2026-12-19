@@ -72,13 +72,15 @@
 ::method writeTimeout unguarded external "LIBRARY oosockets TCPSocket_writeTimeout"
 ::method "writeTimeout=" unguarded external "LIBRARY oosockets TCPSocket_setWriteTimeout"
 ::method secure unguarded external "LIBRARY oosockets TCPSocket_secure"
-::method protocol unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method cipher unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method applicationProtocol unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method serverName unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method peerCertificate unguarded external "LIBRARY oosockets TCPSocket_noCertificate"
-::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
-::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
+::method protocol unguarded external "LIBRARY oosockets TCPSocket_protocol"
+::method cipher unguarded external "LIBRARY oosockets TCPSocket_cipher"
+::method applicationProtocol unguarded external "LIBRARY oosockets TCPSocket_applicationProtocol"
+::method serverName unguarded external "LIBRARY oosockets TCPSocket_serverName"
+::method peerCertificate unguarded external "LIBRARY oosockets TCPSocket_peerCertificate"
+::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_peerCertificates"
+::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_acceptedIssuers"
+::method startTLS unguarded external "LIBRARY oosockets TCPSocket_startTLS"
+::method startTLSServer unguarded external "LIBRARY oosockets TCPSocket_startTLSServer"
 ::method option unguarded external "LIBRARY oosockets TCPSocket_option"
 ::method enterRead private unguarded external "LIBRARY oosockets TCPSocket_enterRead"
 ::method leaveRead private unguarded external "LIBRARY oosockets TCPSocket_leaveRead"
@@ -121,6 +123,16 @@
 ::method "receiveBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setReceiveBufferSize"
 ::method sendBufferSize unguarded external "LIBRARY oosockets TCPServerSocket_sendBufferSize"
 ::method "sendBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setSendBufferSize"
+
+
+::class TLSSocket public subclass TCPSocket
+
+::method init unguarded external "LIBRARY oosockets TLSSocket_init"
+
+
+::class TLSServerSocket public subclass TCPServerSocket
+
+::method init unguarded external "LIBRARY oosockets TLSServerSocket_init"
 
 
 ::class UnixSocket public subclass TCPSocket

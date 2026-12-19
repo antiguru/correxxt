@@ -6,12 +6,14 @@
 //! - [`x509`]: what a certificate holds, and PEM text.
 //! - [`pkcs12`]: PKCS#12 keystores and encrypted keys.
 //! - [`files`]: the files `TLSOptions~trust` and `~certificate` read.
+//! - [`failure`]: what a failed handshake or connection says.
 //! - [`settings`]: the settings, which belong to no TLS library.
 //! - [`config`]: the settings as `rustls` configurations, and the
 //!   verification of certificates.
 
 pub(crate) mod config;
 pub(crate) mod der;
+pub(crate) mod failure;
 pub(crate) mod files;
 pub(crate) mod pkcs12;
 pub(crate) mod settings;

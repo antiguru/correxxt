@@ -47,7 +47,6 @@ pub(crate) fn init(
 
 /// A new `Certificate` for the certificate whose DER is `der`, which
 /// [`x509::read`] reads, or `None` where it does not.
-#[expect(dead_code, reason = "the socket classes' peerCertificate makes them")]
 pub(crate) fn make(interp: &mut Interp, der: &[u8]) -> Result<Option<ObjRef>, Failure> {
     if x509::read(der).is_none() {
         return Ok(None);

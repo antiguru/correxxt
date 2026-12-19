@@ -34,10 +34,6 @@ impl Moment {
     }
 
     /// The seconds since 1970-01-01T00:00:00 UTC, negative before it.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the verification of certificates uses it")
-    )]
     pub(crate) fn unix_seconds(&self) -> i64 {
         let (year, month) = (i64::from(self.year), i64::from(self.month));
         // Days from the civil date, counting years from March.

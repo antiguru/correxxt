@@ -13,7 +13,6 @@ pub(crate) enum Layer {
     Socket,
     /// 48.4: every error of a TLS or DTLS class and of `startTLS`, also one
     /// of the socket underneath.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
     Tls,
 }
 
@@ -106,13 +105,10 @@ impl NetError {
         }
     }
 
-    /// The same failure raised by a TLS or DTLS class: its place `TLS`
-    /// where it was the socket's.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
+    /// The same failure found by TLS: an expired timeout of a handshake
+    /// (`r[oosockets.tlssocket.errors]`).
     pub(crate) fn in_tls(mut self) -> NetError {
-        if self.place == Place::Socket {
-            self.place = Place::Tls;
-        }
+        self.place = Place::Tls;
         self
     }
 }
@@ -140,7 +136,9 @@ impl Subject<'_> {
 
 /// The `SYNTAX` condition `error` raises for `subject`: code 48.3 or 48.4 by
 /// `layer`, its first item what failed and the subject, then the error's
-/// name, number, text and place (`r[oosockets.index.errors.additional]`).
+/// name, number, text and place (`r[oosockets.index.errors.additional]`). A
+/// failure of the socket underneath a TLS class keeps its place `SOCKET`
+/// (`r[oosockets.tlssocket.errors]`).
 pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Failure {
     let mut first = error.what.as_bytes().to_vec();
     first.extend_from_slice(b" (");
@@ -150,10 +148,7 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
         Layer::Socket => 3,
         Layer::Tls => 4,
     };
-    let place = match (layer, error.place) {
-        (Layer::Tls, Place::Socket) => Place::Tls,
-        (_, place) => place,
-    };
+    let place = error.place;
     Raised::syntax(
         48,
         sub,
