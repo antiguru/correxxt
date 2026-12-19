@@ -242,9 +242,9 @@ under <code>nohup</code>; ooRexx installs no handler then and the signal kills i
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore; a wait for the result or the end of a
 message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
-SysWaitEventSem or SysRequestMutexSem with no time limit and the wait for a
-command of the activity that the program began on, and can leave the other
-waits waiting for ever. A halted wait for a command sets RC to -4, where
+SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can
+leave the other waits waiting for ever. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
 activity, that halt wakes the same waits, and ooRexx ends none of them.</p>
 <h2 id="11-sigpipe-in-a-commands-child"><a class="header" href="#11-sigpipe-in-a-commands-child">11. SIGPIPE in a command's child</a></h2>
@@ -523,12 +523,12 @@ MIN apply FUZZ to whole numbers, and a divisor is checked for LOSTDIGITS when
 the dividend is zero. A LOSTDIGITS description renders its
 operand the same way however it was produced. ooRexx departs from each of
 these.</p>
-<h2 id="54-chars-and-lines-on-a-transient-stream"><a class="header" href="#54-chars-and-lines-on-a-transient-stream">54. CHARS and LINES on a transient stream</a></h2>
-<p>CHARS and LINES on a transient stream ask how much input waits and consume
-none. With <code>/dev/null</code> as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where correxxt answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as correxxt does,
-and no character is lost.</p>
+<h2 id="54-withdrawn"><a class="header" href="#54-withdrawn">54. Withdrawn</a></h2>
+<p>CHARS and LINES on a transient stream answer alike on correxxt and ooRexx
+r14152: <code>0</code> with <code>/dev/null</code> as standard input, and on a named pipe both wait
+for a character, which the next read returns. See the <a href="builtins/chars.html#r-bif.chars.transient">rule for
+CHARS</a> and the <a href="builtins/lines.html#r-bif.lines.transient">rule for LINES</a>.
+Withdrawn by the owner on 2026-12-19.</p>
 <h2 id="55-a-stream-opened-write"><a class="header" href="#55-a-stream-opened-write">55. A stream opened WRITE</a></h2>
 <p>A stream opened WRITE reads nothing: reads fail with ERROR, CHARS and LINES
 answer 0, and line positioning on a text stream is NOTREADY. ooRexx opens it
@@ -554,10 +554,12 @@ as end of file when it places writes, and overwrites it.</p>
 <h2 id="61-lineout-on-an-append-record-stream"><a class="header" href="#61-lineout-on-an-append-record-stream">61. LINEOUT on an APPEND record stream</a></h2>
 <p>On a record stream opened APPEND, LINEOUT completes the record at the end of
 the stream. ooRexx can raise a bare <code>93</code> there.</p>
-<h2 id="62-a-read-past-the-end"><a class="header" href="#62-a-read-past-the-end">62. A read past the end</a></h2>
+<h2 id="62-withdrawn"><a class="header" href="#62-withdrawn">62. Withdrawn</a></h2>
 <p>A CHARIN that reads nothing at the end, and a record-stream LINEIN that reads
-nothing, leave the stream NOTREADY with description <code>NOTREADY:EOF</code>. ooRexx
-leaves <code>ERROR:0</code>.</p>
+nothing, leave the stream <code>NOTREADY</code> with the description <code>NOTREADY:EOF</code> on
+correxxt and ooRexx r14152 alike. See the <a href="builtins/charin.html#r-bif.charin.end.state">rule for
+CHARIN</a> and the <a href="builtins/stream.html#r-bif.stream.description.end">rule for
+STREAM</a>. Withdrawn by the owner on 2026-12-19.</p>
 <h2 id="63-copy-of-a-class-a-rexxcontext-or-rexxinfo"><a class="header" href="#63-copy-of-a-class-a-rexxcontext-or-rexxinfo">63. COPY of a class, a RexxContext or <code>.RexxInfo</code></a></h2>
 <p>Copying a class object, a RexxContext or <code>.RexxInfo</code> raises <code>93.970</code> on every
 route. ooRexx copies them when the copy is reached through a scope override.</p>
@@ -1735,11 +1737,10 @@ takes, so <code>D</code> names a day. ooRexx's <code>endOf</code> raises <code>S
 and needs <code>DA</code> (<a href="classes/datetime.html#r-class.datetime.deviation.211">rule</a>). Ruled by the owner
 on 2026-12-11 (#1456).</p>
 <h2 id="212-datetimes-negative-first-weekday"><a class="header" href="#212-datetimes-negative-first-weekday">212. DateTime's negative first weekday</a></h2>
-<p><code>DateTime</code>'s <code>setStartOfWeek</code> raises <code>SYNTAX 88.916</code> for a negative number, as
-for any other number outside 0 to 7. ooRexx takes a negative whole number and
-starts the week on the day it names modulo 7, while it refuses 8 and over
-(<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by the owner on 2026-12-11
-(#1456).</p>
+<p>A first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises <code>SYNTAX 88.916</code> for a negative number, as for any other number outside 0 to 7. ooRexx
+takes a negative whole number and starts the week on the day it names modulo 7,
+while it refuses 8 and over (<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by
+the owner on 2026-12-11 (#1456).</p>
 <h2 id="213-an-array-read-from-a-variablereference"><a class="header" href="#213-an-array-read-from-a-variablereference">213. An array read from a VariableReference</a></h2>
 <p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
 the variable: <code>DO OVER</code> a reference iterates the items of the array the variable

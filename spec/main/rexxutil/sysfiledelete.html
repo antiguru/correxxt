@@ -186,7 +186,7 @@ number that is not zero when it could not remove it. The name is read as
 an object in its place, follow <a href="index.html#r-util.index.args">the argument rule</a>: a call
 with no argument raises <code>SYNTAX 88.901</code>, a second argument raises
 <code>SYNTAX 88.922</code>, and <code>.nil</code> raises <code>SYNTAX 88.909</code>. A name that is the null
-string names no file, so the call answers <code>13</code>.</p>
+string names no file, so the call answers <code>2</code>.</p>
 <pre><code class="language-rexx">call try "SysFileDelete()"
 call try "SysFileDelete('c1zqfdx', 'y')"
 call try "SysFileDelete(.nil)"
@@ -203,14 +203,15 @@ e: say condition('o')~code
 <pre><code class="language-output">88.901
 88.922
 88.909
-13
-13
+2
+2
 </code></pre>
 <h2 id="the-result"><a class="header" href="#the-result">The result</a></h2>
 <div class="rule" id="r-util.sysfiledelete.answer"><a href="#r-util.sysfiledelete.answer">[util.sysfiledelete.answer]</a></div>
 <p>When the name is that of a file that exists and the directory that holds it
 may be changed, the file is removed and the call answers <code>0</code>. The name of a
-symbolic link removes the link and leaves what it points to. A name of a
+symbolic link removes the link and leaves what it points to, whether that
+exists or not and whether the program may write to it or not. A name of a
 fifo is removed the same way.
 The call removes one entry: a name with a <code>*</code> or a <code>?</code> in it is not a pattern.</p>
 <pre><code class="language-rexx">call lineout 'c1zqfdf', 'x'
@@ -229,14 +230,16 @@ say SysFileDelete('c1zqfdg') SysFileExists('c1zqfdg')
 0 0
 </code></pre>
 <div class="rule" id="r-util.sysfiledelete.fail"><a href="#r-util.sysfiledelete.fail">[util.sysfiledelete.fail]</a></div>
-<p>The call removes nothing and answers <code>21</code> when the name is that of a
-directory, <code>.</code> included; SysFileDelete does not remove a directory. It answers
-<code>13</code> for every other failure, whatever the system's reason: when no entry has
-the name, including a name in a directory that does not exist, a name under a
-file and a symbolic link that points to nothing; and when the system refuses
-the removal, as it does for a file in a directory that the program may not
-change. This <code>13</code> departs from the system's number for a name that nothing
-has.</p>
+<p>The call removes nothing and answers the system's error number when it cannot
+remove the name: <code>2</code> when no entry has the name, including a name in a
+directory that does not exist, <code>20</code> for a name under a file, <code>21</code> when the
+name is that of a directory, <code>.</code> included (SysFileDelete does not remove a
+directory), and <code>13</code> when the system refuses the removal, as it does for a
+file in a directory that the program may not change and for a file that the
+program may not write to. A name that is not a symbolic link is checked for
+write permission before it is removed, and a failure of that check answers its
+own number. A symbolic link is not checked and is removed, even one that
+points to nothing or to a directory.</p>
 <pre><code class="language-rexx">call SysMkDir 'c1zqfdd'
 call lineout 'c1zqfdd/in', 'x'
 call lineout 'c1zqfdd/in'
@@ -248,14 +251,21 @@ address system 'chmod 555 c1zqfdd'
 say SysFileDelete('c1zqfdd/in') SysIsFile('c1zqfdd/in')
 address system 'chmod 755 c1zqfdd'
 say SysFileDelete('c1zqfdd/in') SysIsFile('c1zqfdd/in')
-address system 'rm c1zqfdl'
+call lineout 'c1zqfdr', 'x'
+call lineout 'c1zqfdr'
+address system 'chmod 444 c1zqfdr; ln -s c1zqfdr c1zqfdk; ln -s c1zqfdd c1zqfdj'
+say SysFileDelete('c1zqfdr') SysFileDelete('c1zqfdk') SysIsFile('c1zqfdr') SysFileDelete('c1zqfdj')
+address system 'chmod 644 c1zqfdr'
+call SysFileDelete 'c1zqfdr'
+address system 'rm -f c1zqfdl'
 call SysRmDir 'c1zqfdd'
 </code></pre>
-<pre><code class="language-output">13 13 13
-13 1
+<pre><code class="language-output">2 2 20
+0 0
 21 21 1
 13 1
 0 0
+13 0 1 0
 </code></pre>
 
                     </main>

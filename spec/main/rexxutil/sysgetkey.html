@@ -264,6 +264,20 @@ call SysFileDelete 'c6zqkey.rex'
 []
 []
 </code></pre>
+<h2 id="with-a-terminal"><a class="header" href="#with-a-terminal">With a terminal</a></h2>
+<div class="rule" id="r-util.sysgetkey.halt"><a href="#r-util.sysgetkey.halt">[util.sysgetkey.halt]</a></div>
+<p>Where the standard input is a terminal, SysGetKey waits for a key with the
+terminal out of canonical mode, and with echo off for <code>NOECHO</code>. A HALT that a
+signal asks for ends that wait at once, as it ends the waits of <a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a>: a HALT asked for before the call ends it too. The call answers the null string and reads no
+key, and the clause that made the call finishes with that answer before the
+HALT is taken, so that <code>key = SysGetKey()</code> assigns the null string to <code>key</code>,
+which a <code>SIGNAL ON HALT</code> or <code>CALL ON HALT</code> trap can read. The terminal's
+settings are those from before the call, as they are after a key.</p>
+<blockquote>
+<p><strong>Note.</strong> No example shows this rule, because an example has no terminal. A
+test that runs a program on a pseudo-terminal cites it.</p>
+</blockquote>
 
                     </main>
 

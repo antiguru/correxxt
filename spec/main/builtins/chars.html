@@ -177,7 +177,6 @@
 <pre><code>CHARS([name])
 </code></pre>
 <p class="references">ANSI: 9.7.3; rexxref: Functions &gt; Built-in Functions &gt; CHARS (Characters Remaining)</p>
-<p class="deviations">Deviations: D54</p>
 <p>CHARS answers how many characters a <a href="index.html#r-bif.index.stream.name">stream</a> has left
 to read. It reads nothing and moves nothing.</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
@@ -253,19 +252,37 @@ return
 0 1
 0 2
 </code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-bif.chars.deviation.54"><a href="#r-bif.chars.deviation.54">[bif.chars.deviation.54]</a></div>
-<p>CHARS of the standard input, or of any other transient stream, answers
-whether characters wait to be read, 0 for none and a positive number
-otherwise, and consumes none. The positive number is not specified. When the
-input is empty, as it is for the examples of this book, the answer is 0.
-ooRexx answers 1 to some of these questions when the standard input is
-<code>/dev/null</code>, which holds no character. For an empty pipe, a pipe that holds
-data, and a file, it answers as this rule says.</p>
-<pre><code class="language-rexx">say chars() chars('stdin')
+<h2 id="transient-streams"><a class="header" href="#transient-streams">Transient streams</a></h2>
+<div class="rule" id="r-bif.chars.transient"><a href="#r-bif.chars.transient">[bif.chars.transient]</a></div>
+<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a>, CHARS answers 1 when a
+character waits to be read and 0 when none does, and a character it finds
+stays for the next read. The standard input and a terminal are asked as they
+stand: with no character waiting, the answer is 0 at once. On a Unix-like
+system, any other transient stream, such as a
+<a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, waits for a character, and
+answers 1 when one arrives and 0 when its input ends first. Whether it waits
+on other systems is not specified. A stream that opened a named pipe by its
+name holds it open for writing too, so its input does not end while the
+stream is open, and CHARS waits until a character comes. A HALT that a
+signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait:
+CHARS answers 0, the HALT is taken at the end of the clause that waited, and
+CHARS and LINES answer 0 without waiting until the next read of the stream.
+The examples of this book run with an empty standard input.</p>
+<pre><code class="language-rexx">f = 'spec-chars-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf ab) &gt;' f '&amp;'
+say chars(f) charin(f) chars(f) charin(f)
+say chars() chars('stdin')
+call stream f, 'c', 'close'
+address system 'rm -f' f
 </code></pre>
-<pre><code class="language-output">0 0
+<pre><code class="language-output">1 a 1 b
+0 0
 </code></pre>
+<blockquote>
+<p><strong>Note.</strong> The program opens the named pipe by asking CHARS, and the command
+writes to it only after a pause, so the first CHARS waits for <code>a</code>.</p>
+</blockquote>
 
                     </main>
 

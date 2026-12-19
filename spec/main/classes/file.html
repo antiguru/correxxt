@@ -1077,7 +1077,9 @@ bad: return condition('o')~code
 answers 1, and answers 0 when there is nothing there, when the directory is not
 empty, when it cannot remove it, and when it is a file that the process may not
 write to, a read-only one as <code>setReadOnly</code> makes: the permissions of a directory
-do not keep it from being removed. It takes no argument; one raises
+do not keep it from being removed. A symbolic link is removed whatever it
+names, whether that exists or not and whether the program may write to it or
+not, and answers 1; what it names stays. It takes no argument; one raises
 <code>SYNTAX 93.902</code>. It sends the receiver <code>isDirectory</code>, and <a href="#r-class.file.delete.isdirectory">the next
 rule</a> says what its answer decides.</p>
 <pre><code class="language-rexx">d = .file~new('spec-file-delete.tmp')
@@ -1111,6 +1113,23 @@ say .environment~log~toString(,' ')
 1 0
 93.902
 isDirectory
+</code></pre>
+<pre><code class="language-rexx">f = .file~new('spec-file-delete-link.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+f~setReadOnly
+address system 'ln -s spec-file-delete-link.tmp spec-file-delete-link.lnk'
+address system 'ln -s spec-file-delete-nowhere spec-file-delete-broken.lnk'
+say .file~new('spec-file-delete-link.lnk')~delete .file~new('spec-file-delete-broken.lnk')~delete
+say .file~new('spec-file-delete-link.lnk')~exists .file~new('spec-file-delete-broken.lnk')~exists f~exists
+say f~delete f~exists
+f~setWritable
+say f~delete f~exists
+</code></pre>
+<pre><code class="language-output">1 1
+0 0 1
+0 1
+1 0
 </code></pre>
 <div class="rule" id="r-class.file.makedir"><a href="#r-class.file.makedir">[class.file.makedir]</a></div>
 <p><code>makeDir</code> makes the directory that the last component of the absolute path

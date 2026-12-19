@@ -216,7 +216,7 @@ e: say condition('o')~code
 88.922
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.info"><a href="#r-util.sysqueryprocess.info">[util.sysqueryprocess.info]</a></div>
-<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
+<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
 <code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of the string is
 the word. Any other string raises <code>SYNTAX 40.1</code>: the null string, a word with
 a blank before or after it, a part of a word such as <code>P</code>, a word with
@@ -275,6 +275,16 @@ say 'parent of the program:' (b.1 == ppid)
 1 1
 parent of a command is the program: 1
 parent of the program: 1
+</code></pre>
+<div class="rule" id="r-util.sysqueryprocess.pgid"><a href="#r-util.sysqueryprocess.pgid">[util.sysqueryprocess.pgid]</a></div>
+<p><code>PGID</code> answers the number of the process group of the process that runs the
+program, not that of its parent. A program that leads a group of its own
+answers its own number. A command that ADDRESS runs belongs to the group of the
+program unless it changes that, so it answers the same number.</p>
+<pre><code class="language-rexx">address system "awk '{print $5}' /proc/$$/stat" with output stem g.
+say datatype(SysQueryProcess('PGID'), 'W') (SysQueryProcess('PGID') == g.1)
+</code></pre>
+<pre><code class="language-output">1 1
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.pprio"><a href="#r-util.sysqueryprocess.pprio">[util.sysqueryprocess.pprio]</a></div>
 <p><code>PPRIO</code> answers the priority of the process as a whole number, the niceness

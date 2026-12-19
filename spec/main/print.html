@@ -257,9 +257,9 @@ The output shown is still the specified one, and the checker accepts
 the mismatch on correxxt; when the example starts to pass, it reports that
 the marker is to be removed.</p>
 <p>An output marked <code>no-oracle</code> (combinable with the other markers) is an example
-the oracle crashes on, answers with an accident of memory, or answers
-differently depending on the host it runs on; the oracle gate does not run
-it. The line under it reads "Not run on the oracle."</p>
+the oracle crashes on, answers with an accident of memory, answers
+differently depending on the host it runs on, or sets a switch that only
+correxxt reads; the oracle gate does not run it. The line under it reads "Not run on the oracle."</p>
 <p>An output marked <code>upstream=#N</code> is an example the oracle answers otherwise since
 an upstream change that open issue N is to follow. The oracle gate expects the
 difference, and reports the marker for removal when the oracle answers as
@@ -27358,6 +27358,71 @@ e: say arg(1) '=&gt;' condition('o')~code
 ::routine r external "library spec_no_such_lib_xyz" =&gt; 98.903
 ::frob =&gt; 99.916
 </code></pre>
+<div class="rule" id="r-dir.routine.external.object"><a href="directives/routine.html#r-dir.routine.external.object">[dir.routine.external.object]</a></div>
+<p>A library has one <code>Routine</code> object for each routine of its routine table, the
+one that <a href="directives/../classes/routine.html#r-class.routine.loadexternalroutine"><code>loadExternalRoutine</code></a> answers
+and that a package imports with <code>::REQUIRES library LIBRARY</code>. The first
+<code>::ROUTINE</code> directive that binds the routine, in any package, declares that
+object, and its package is the package of the directive. Every later
+<code>EXTERNAL</code> directive that binds the same routine, in that package or another,
+declares a <code>Routine</code> object of its own: it is not the shared one, it has the
+package of its own directive, and a call of its name runs it, so the frame of
+the call has it as its executable. It starts with a copy of the annotations
+that the shared object holds where the directive stands, so an annotation that
+a later <code>::ANNOTATE</code> writes to the first directive's routine is not in it, and
+the <a href="directives/annotate.html#r-dir.annotate.read"><code>::ANNOTATE</code></a> of the later directive writes to its
+own. A directive that binds a routine of the <code>REXX</code> package or of <code>rexxutil</code>
+always declares an object of its own, since those routines belong to a package
+already: <code>loadExternalRoutine</code> answers the routine of that package, whose
+package is <code>REXX</code>.</p>
+<pre><code class="language-rexx">a = .package~new('spec-dir-routine-bind-a', .array~of( -
+  '::routine first external "LIBRARY rxmath RxCalcSqrt"', -
+  '::annotate routine first note "one"', -
+  '::routine second external "LIBRARY rxmath RxCalcSqrt"', -
+  '::annotate routine first later "two"', -
+  '::routine fs external "LIBRARY REXX Filespec"'))
+b = .package~new('spec-dir-routine-bind-b', .array~of( -
+  '::routine other external "LIBRARY rxmath RxCalcSqrt"', -
+  '::routine fs external "LIBRARY REXX Filespec"'))
+shared = .routine~loadExternalRoutine('x', 'LIBRARY rxmath RxCalcSqrt')
+f = a~findRoutine('FIRST')
+s = a~findRoutine('SECOND')
+o = b~findRoutine('OTHER')
+say (f == shared) (s == shared) (o == shared) (s == o)
+say shared~package~name f~package~name s~package~name o~package~name
+say f~annotation('NOTE') s~annotation('NOTE') o~annotation('NOTE')
+say f~annotation('LATER') s~annotation('LATER') o~annotation('LATER')
+say s~call(16) o~call(16) shared~call(16)
+x = a~findRoutine('FS')
+y = b~findRoutine('FS')
+z = .routine~loadExternalRoutine('x', 'LIBRARY REXX Filespec')
+say (x == z) (y == z) (x == y) x~package~name y~package~name z~package~name
+say x~call('N', '/a/b.c') y~call('N', '/a/b.c')
+</code></pre>
+<pre><code class="language-output">1 0 0 0
+spec-dir-routine-bind-a spec-dir-routine-bind-a spec-dir-routine-bind-a spec-dir-routine-bind-b
+one one one
+two The NIL object two
+4 4 4
+0 0 0 spec-dir-routine-bind-a spec-dir-routine-bind-b REXX
+b.c b.c
+</code></pre>
+<pre><code class="language-rexx">shared = .routine~loadExternalRoutine('x', 'LIBRARY rxmath RxCalcSqrt')
+me = .context~package
+signal on syntax name e1
+x = first('no number')
+e1: f = condition('o')~stackFrames~firstItem~executable
+say (f == shared) (f == me~findRoutine('FIRST')) (f == me~findRoutine('SECOND'))
+signal on syntax name e2
+x = second('no number')
+e2: f = condition('o')~stackFrames~firstItem~executable
+say (f == shared) (f == me~findRoutine('FIRST')) (f == me~findRoutine('SECOND'))
+::routine first external "LIBRARY rxmath RxCalcSqrt"
+::routine second external "LIBRARY rxmath RxCalcSqrt"
+</code></pre>
+<pre><code class="language-output">1 1 0
+0 0 1
+</code></pre>
 <div class="rule" id="r-dir.routine.external.traceback"><a href="directives/routine.html#r-dir.routine.external.traceback">[dir.routine.external.traceback]</a></div>
 <p>When a call by name to a routine declared with <code>EXTERNAL "LIBRARY REXX ..."</code>
 raises an error in that routine, the error report's traceback names the
@@ -44445,7 +44510,10 @@ directive makes it is the package of the program that holds the directive. For
 a routine made by <code>new</code> or <code>newFile</code> it is the package that <code>new</code> made, as
 <a href="classes/method.html#r-class.method.new.context">the context rule</a> says, which is named by the
 name argument or the file name, and is the same object every time. For
-<code>loadExternalRoutine</code> it is <code>.nil</code>. The method takes no argument.</p>
+<code>loadExternalRoutine</code> it is <code>.nil</code> until a <code>::ROUTINE</code> directive binds the
+library routine, and the package of the first directive that did afterwards,
+as <a href="classes/../directives/routine.html#r-dir.routine.external.object">the object rule</a> says. The method takes no
+argument.</p>
 <pre><code class="language-rexx">me = .context~package
 r = me~findRoutine('PLAIN')
 say (r~package == me) (r~package == r~package)
@@ -72514,49 +72582,44 @@ d~weekDay(1) =&gt; 93.902
 d~isLeapYear(1) =&gt; 93.902
 </code></pre>
 <div class="rule" id="r-class.datetime.period"><a href="classes/datetime.html#r-class.datetime.period">[class.datetime.period]</a></div>
-<p><code>startOf(period, shift, timeOption)</code> and <code>endOf(period, shift, timeOption)</code>
-return a DateTime at the start or end of the selected minute, hour, day,
-week, month, quarter, year, decade, century or millennium. The whole-number
-shift defaults to zero and counts periods. For startOf a day and for either boundary of a week or longer, Start takes
+<p><code>startOf(period, shift, timeOption, firstWeekday, scope)</code> and <code>endOf(period, shift, timeOption, firstWeekday, scope)</code> return a DateTime at the start or end
+of the selected minute, hour, day, week, month, quarter, year, decade, century
+or millennium. The whole-number shift defaults to zero and counts periods. For
+startOf a day and for either boundary of a week or longer, Start takes
 midnight, End takes the last microsecond of the day, and Respect keeps the
 receiver's time. The default is Start for <code>startOf</code> and End for <code>endOf</code>.
-<code>setStartOfWeek</code> changes the receiver's first weekday. A Class scope also
-sets the initial weekday for subsequently created instances. Monday is 1 and
-Sunday is 7, and 0 also names Sunday. A word names a day by its first three
-characters, which must be the first three letters of the day's English name in
-any case, so <code>mon</code>, <code>Monday</code> and <code>MONXYZ</code> each name Monday but <code> mon</code> names no
-day, and an omitted weekday is Monday. Locale, in any case, selects the host's
-first weekday. Any other first weekday, a negative number included, raises
-<code>SYNTAX 88.916</code>
-(<a href="classes/datetime.html#r-class.datetime.deviation.212">Deviation 212</a>).
-<code>setStartOfWeek</code> answers the first weekday it sets: a number as given, or the
-number of the named day or of the host's first weekday. A number is a weekday
-when it is whole at nine digits, and the whole number it rounds to is the
-weekday set, for new instances too where the scope is Class.
-Minute and hour boundaries ignore the time option. The end of a day is
-always its last microsecond. Where the option applies, an empty or invalid
-option raises 40.920. A derived DateTime takes the class default weekday.
-A scope that does not abbreviate Class selects the instance. These three
-methods accept trailing arguments.</p>
+Minute and hour boundaries ignore the time option, the end of a day is always
+its last microsecond, and where the option applies an empty or invalid option
+raises 40.920.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
 say d~startOf('hour', 1)
 say d~endOf('quarter', -2)
-say d~setStartOfWeek('Thursday') d~startOf('week', , 'Respect')
+say d~startOf('week', , 'Respect', 'Thursday')
 say d~startOf('decade', , 'End') d~endOf('decade')
 </code></pre>
 <pre><code class="language-output">2026-12-08T14:00:00.000000
 2026-06-30T23:59:59.999999
-4 2026-12-03T13:47:26.123456
+2026-12-03T13:47:26.123456
 2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
 </code></pre>
+<div class="rule" id="r-class.datetime.period.week"><a href="classes/datetime.html#r-class.datetime.period.week">[class.datetime.period.week]</a></div>
+<p>The first weekday and the scope are read for a week only, and for any other
+period they are ignored, whatever they hold. A week starts on the receiver's
+first weekday, which a new instance takes from its class and which is Monday
+until a Class scope changes it. Where the first weekday is given, the call sets
+it on the receiver before it finds the boundary, and the receiver keeps it for
+later calls, also where the call then raises for its time option or because the
+boundary lies outside the range. Where it is omitted, the receiver keeps the
+weekday it has. A DateTime that a call derives takes the class's first weekday,
+not the receiver's.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026,12,9,10,30,15,0,0)
 say d~startOf('day',,'End') d~startOf('day',,'Respect')
 say d~endOf('day',,'bad') d~startOf('hour',,'bad')
-say d~setStartOfWeek(4) d~startOf('week') d~startOf('day')~startOf('week')
+say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
 say d~addDays(0)~startOf('week')
-say d~setStartOfWeek('MONXYZ','bogus','extra') d~setStartOfWeek()
+say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
 say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~setStartOfWeek('Mo')")
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)")
   do
     interpret x
   catch syntax
@@ -72566,13 +72629,33 @@ end
 </code></pre>
 <pre><code class="language-output">2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
 2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
-4 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-03T00:00:00.000000 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
 2026-12-07T00:00:00.000000
-1 1
+2026-12-07T00:00:00.000000 2026-12-07T00:00:00.000000
 2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
 40.920
 40.920
 88.916
+97.2
+</code></pre>
+<div class="rule" id="r-class.datetime.period.weekday"><a href="classes/datetime.html#r-class.datetime.period.weekday">[class.datetime.period.weekday]</a></div>
+<p>A first weekday is a number from 0 to 7, where Monday is 1, Sunday is 7 and 0
+also names Sunday. It is a word that names a day by its first three
+characters, which must be the first three letters of the day's English name in
+any case, so <code>mon</code>, <code>Monday</code> and <code>MONXYZ</code> each name Monday but <code> mon</code> names no
+day. <code>ISO</code>, in capitals, is Monday, and <code>Locale</code>, in any case, is the host's
+first weekday. A number is a weekday when it is whole at nine digits, and the
+whole number it rounds to is the weekday set. Any other first weekday, a
+negative number and the null string included, raises <code>SYNTAX 88.916</code>
+(<a href="classes/datetime.html#r-class.datetime.deviation.212">Deviation 212</a>). The <code>NIL</code> object, or any
+other object that has no string methods, as first weekday or as scope raises
+<code>SYNTAX 97.1</code>. Where the host does not report a first weekday, <code>Locale</code> is the
+class's first weekday at that time, and the class keeps that answer for every
+later <code>Locale</code>.</p>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('week', , , 0) d~startOf('week', , , 'Fridays')
+</code></pre>
+<pre><code class="language-output">2026-12-06T00:00:00.000000 2026-12-04T00:00:00.000000
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The next example gives weekdays close to whole numbers, with the
@@ -72581,14 +72664,14 @@ instance's scope and with Class.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
 do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
     4.0000000004, 5.00000000000000000001, 4)
-  say d~setStartOfWeek(start) d~startOf('week')~standardDate d~endOf('week')~standardDate
+  say start d~startOf('week', , , start)~standardDate d~endOf('week', , , start)~standardDate
 end
-say d~setStartOfWeek(4, 'Class')
-say d~setStartOfWeek(1.000000001, 'Class')
+say d~startOf('week', , , 4, 'Class')~standardDate
+say d~startOf('week', , , 1.000000001, 'Class')~standardDate
 e = .datetime~new(2026, 12, 9)
 say e~startOf('week')~standardDate e~endOf('week')~standardDate
 do
-  d~setStartOfWeek(-1.5)
+  d~startOf('week', , , -1.5)
 catch syntax
   say condition('o')~code
 end
@@ -72600,17 +72683,125 @@ end
 4.0000000004 20261203 20261209
 5.00000000000000000001 20261204 20261210
 4 20261203 20261209
-4
-1.000000001
+20261203
+20261207
 20261207 20261213
 88.916
 </code></pre>
-<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~setStartOfWeek(0) d~startOf('week')
-say d~setStartOfWeek('Fridays') d~startOf('week')
+<blockquote>
+<p><strong>Note.</strong> The next example lets the host command that reports the first
+weekday fail, by taking the search path away. <code>Locale</code> then takes the
+class's first weekday, and keeps it for later calls.</p>
+</blockquote>
+<pre><code class="language-rexx">ignore = .datetime~new~startOf('week', , , 3, 'Class')
+call value 'PATH', '/nonexistent', 'ENVIRONMENT'
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+ignore = .datetime~new~startOf('week', , , 5, 'Class')
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+say .datetime~new(2026, 12, 9)~startOf('week')~standardDate
 </code></pre>
-<pre><code class="language-output">0 2026-12-06T00:00:00.000000
-5 2026-12-04T00:00:00.000000
+<pre><code class="language-output">20261209
+20261209
+20261204
+</code></pre>
+<div class="rule" id="r-class.datetime.period.locale"><a href="classes/datetime.html#r-class.datetime.period.locale">[class.datetime.period.locale]</a></div>
+<p>A Unix host reports its first weekday as the first line of the output of the
+command <code>locale first_weekday</code>, and macOS as that of a query of the current
+calendar through <code>osascript</code>. The line is a whole number from 1, for Sunday, to
+7, for Saturday. The host does not report a first weekday where the command
+exits with a status other than 0, prints nothing, or prints a first line that
+is not such a number, and a line after the first changes nothing. A key and a
+value in one line, such as <code>first_weekday=3</code>, is not such a number. The
+program's standard error is the command's standard error, so that what the
+command writes there reaches it.</p>
+<blockquote>
+<p><strong>Note.</strong> The example runs a second program once for each row. Before each
+run it writes a command named <code>locale</code> and one named <code>osascript</code>, which print
+a line <code>noise</code> to standard error and then the row's output, and puts them first
+on the search path. The second program prints its <code>Locale</code> week start, and the
+example prints that, the number of lines the second program wrote to standard
+error and whether the first is <code>noise</code>. The last five rows answer the default
+Monday: the first line of the third is out of range, the fourth is a key and a
+value, the fifth and the sixth are out of range and the seventh fails.</p>
+</blockquote>
+<pre><code class="language-rexx">dir = directory() || '/c4zqlocale'
+address system 'mkdir' dir
+call lineout dir'/child.rex', "say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate"
+call lineout dir'/child.rex'
+call value 'PATH', dir':'value('PATH', , 'ENVIRONMENT'), 'ENVIRONMENT'
+call try 'echo 3', 0
+call try 'echo 7; echo 3', 0
+call try 'echo 19971201; echo 3', 0
+call try 'echo first_weekday=3', 0
+call try 'echo 8', 0
+call try 'echo 0', 0
+call try 'echo 3', 1
+address system 'rm -r' dir
+exit
+try: procedure expose dir
+  use arg body, status
+  do name over .array~of('locale', 'osascript')
+    f = dir'/'name
+    call SysFileDelete f
+    call lineout f, 'echo noise &gt;&amp;2'
+    call lineout f, body
+    call lineout f, 'exit' status
+    call lineout f
+    address system 'chmod +x' f
+  end
+  address system 'rexx' dir'/child.rex' with output stem out. error stem err.
+  say out.1 err.0 (pos('noise', err.1) &gt; 0)
+  return
+</code></pre>
+<pre><code class="language-output">20261208 1 1
+20261205 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+</code></pre>
+<div class="rule" id="r-class.datetime.period.scope"><a href="classes/datetime.html#r-class.datetime.period.scope">[class.datetime.period.scope]</a></div>
+<p>The scope selects the class where it is the word <code>Class</code>, in any case, and
+otherwise the receiver, so <code>Cl</code> and the null string select the receiver. A
+Class scope also sets the first weekday of the instances that the receiver's
+class creates afterwards, and no instance created before it changes. A class
+that inherits from <code>DateTime</code> has a first weekday of its own. <code>setStartOfWeek</code>
+is a private method of the class, so that a send from outside it raises
+<code>SYNTAX 97.2</code>. A fourth or fifth argument that follows a period other than a
+week, and any argument after the fifth, is accepted and ignored.</p>
+<blockquote>
+<p><strong>Note.</strong> The next example gives the scope. The first weekday of the
+receiver and of the class are separate, and only the word Class, whole,
+reaches the class.</p>
+</blockquote>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
+say d~startOf('week', , , 'Wed', 'Cl')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
+say d~endOf('week', , , 'Sat', 'cLASS')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
+say d~startOf('week', , , 'ISO')~standardDate d~startOf('week')~standardDate d~addDays(0)~startOf('week')~standardDate
+say d~startOf('day', , , 'bogus', .nil)~standardDate
+do x over .array~of('iso', .nil, ' mon', '')
+  do
+    d~startOf('week', , , x)
+  catch syntax
+    say condition('o')~code
+  end
+end
+do
+  d~startOf('week', , , 'Mon', .nil)
+catch syntax
+  say condition('o')~code
+end
+</code></pre>
+<pre><code class="language-output">20261209 20261207
+20261211 20261205
+20261207 20261207 20261205
+20261209
+88.916
+97.1
+88.916
+88.916
+97.1
 </code></pre>
 <div class="rule" id="r-class.datetime.period.names"><a href="classes/datetime.html#r-class.datetime.period.names">[class.datetime.period.names]</a></div>
 <p>A period is named by its name or an abbreviation that keeps its capitals:
@@ -72681,15 +72872,15 @@ say d~startOf('d') d~endOf('d')
 <pre><code class="language-output">2026-12-09T00:00:00.000000 2026-12-09T23:59:59.999999
 </code></pre>
 <div class="rule" id="r-class.datetime.deviation.212"><a href="classes/datetime.html#r-class.datetime.deviation.212">[class.datetime.deviation.212]</a></div>
-<p><code>setStartOfWeek</code> raises <code>SYNTAX 88.916</code> for a negative number, as for any
-other number outside 0 to 7 (<a href="classes/../deviations.html">Deviation 212</a>). ooRexx takes
-a negative whole number, answers it, and starts the week on the day it names
-modulo 7, so -1 and -8 name Saturday, while it raises <code>SYNTAX 88.916</code> for 8
-and over.</p>
+<p>A first weekday that <code>startOf</code> or <code>endOf</code> is given raises <code>SYNTAX 88.916</code> for
+a negative number, as for any other number outside 0 to 7
+(<a href="classes/../deviations.html">Deviation 212</a>). ooRexx takes a negative whole number and
+starts the week on the day it names modulo 7, so -1 and -8 name Saturday, while
+it raises <code>SYNTAX 88.916</code> for 8 and over.</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-call show 'd~setStartOfWeek(5)'
-call show 'd~setStartOfWeek(-1)'
-call show 'd~setStartOfWeek(8)'
+call show "d~startOf('week', , , 5)"
+call show "d~startOf('week', , , -1)"
+call show "d~startOf('week', , , 8)"
 say d~startOf('week')
 exit
 show:
@@ -72699,7 +72890,7 @@ show:
 failed: say '=&gt;' condition('o')~code
   return
 </code></pre>
-<pre><code class="language-output">5
+<pre><code class="language-output">2026-12-04T00:00:00.000000
 =&gt; 88.916
 =&gt; 88.916
 2026-12-04T00:00:00.000000
@@ -80747,7 +80938,9 @@ bad: return condition('o')~code
 answers 1, and answers 0 when there is nothing there, when the directory is not
 empty, when it cannot remove it, and when it is a file that the process may not
 write to, a read-only one as <code>setReadOnly</code> makes: the permissions of a directory
-do not keep it from being removed. It takes no argument; one raises
+do not keep it from being removed. A symbolic link is removed whatever it
+names, whether that exists or not and whether the program may write to it or
+not, and answers 1; what it names stays. It takes no argument; one raises
 <code>SYNTAX 93.902</code>. It sends the receiver <code>isDirectory</code>, and <a href="classes/file.html#r-class.file.delete.isdirectory">the next
 rule</a> says what its answer decides.</p>
 <pre><code class="language-rexx">d = .file~new('spec-file-delete.tmp')
@@ -80781,6 +80974,23 @@ say .environment~log~toString(,' ')
 1 0
 93.902
 isDirectory
+</code></pre>
+<pre><code class="language-rexx">f = .file~new('spec-file-delete-link.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+f~setReadOnly
+address system 'ln -s spec-file-delete-link.tmp spec-file-delete-link.lnk'
+address system 'ln -s spec-file-delete-nowhere spec-file-delete-broken.lnk'
+say .file~new('spec-file-delete-link.lnk')~delete .file~new('spec-file-delete-broken.lnk')~delete
+say .file~new('spec-file-delete-link.lnk')~exists .file~new('spec-file-delete-broken.lnk')~exists f~exists
+say f~delete f~exists
+f~setWritable
+say f~delete f~exists
+</code></pre>
+<pre><code class="language-output">1 1
+0 0 1
+0 1
+1 0
 </code></pre>
 <div class="rule" id="r-class.file.makedir"><a href="classes/file.html#r-class.file.makedir">[class.file.makedir]</a></div>
 <p><code>makeDir</code> makes the directory that the last component of the absolute path
@@ -96951,7 +97161,7 @@ say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stream"><a class="header" href="#stream">Stream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; Stream Class; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; new (Inherited Class Method); Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; chars; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; command; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; description; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; flush; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; init; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lines; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; makeArray; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; position; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; qualify; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; query; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; say; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; seek; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; state; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; string; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; supplier; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; uninit</p>
-<p class="deviations">Deviations: D55, D58, D59, D62, D109, D135, D139, D140, D142, D183, D206</p>
+<p class="deviations">Deviations: D55, D58, D59, D109, D135, D139, D140, D142, D183, D206</p>
 <p>A <code>Stream</code> is an object that stands for a stream: the file, or the standard
 stream, that its name denotes. Its methods do what the stream built-in
 functions do, with the stream as the receiver in place of a name argument, and
@@ -97475,8 +97685,7 @@ raises</a>, and what the methods send. The answers are
 strings. A method with no counterpart among the functions, or whose messages
 another rule states, has a rule of its own. The Deviations that the rules of
 the functions state hold for the methods that do the same:
-<a href="classes/../builtins/stream.html#r-bif.stream.deviation.49">49</a>, <a href="classes/../builtins/lines.html#r-bif.lines.deviation.54">54</a>,
-<a href="classes/../builtins/lineout.html#r-bif.lineout.deviation.56">56</a>, <a href="classes/../builtins/stream.html#r-bif.stream.deviation.57">57</a>,
+<a href="classes/../builtins/stream.html#r-bif.stream.deviation.49">49</a>, <a href="classes/../builtins/lineout.html#r-bif.lineout.deviation.56">56</a>, <a href="classes/../builtins/stream.html#r-bif.stream.deviation.57">57</a>,
 <a href="classes/../builtins/lineout.html#r-bif.lineout.deviation.60">60</a>, <a href="classes/../builtins/stream.html#r-bif.stream.deviation.74">74</a>,
 <a href="classes/../builtins/stream.html#r-bif.stream.deviation.79">79</a>, <a href="classes/../builtins/stream.html#r-bif.stream.deviation.98">98</a>,
 <a href="classes/../builtins/index.html#r-bif.index.stream.notready.deviation.99">99</a> and
@@ -98838,8 +99047,8 @@ character is <code>C</code> they are the characters, a line end among them, one 
 item. Any other argument, the null string and a number among them, raises
 <code>SYNTAX 93.915</code>. The stream is read as <a href="classes/../builtins/linein.html#r-bif.linein.result">LINEIN</a> and
 <a href="classes/../builtins/charin.html#r-bif.charin.result">CHARIN</a> read, and the read position is at the end
-afterwards: the state is <code>NOTREADY</code> (see <a href="classes/stream.html#r-class.stream.deviation.62">Deviation
-62</a> for the characters). A stream that is at its
+afterwards: the state is <code>NOTREADY</code> (<a href="classes/stream.html#r-class.stream.arrayin.end">the end of the
+characters</a>). A stream that is at its
 end, and one that cannot be read, give an empty array, and a stream that
 cannot be read is <code>ERROR</code>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-arrayin-zq.tmp'
@@ -98889,6 +99098,24 @@ cats 21
 [1] 93.915
 [ L] 93.915
 0 ERROR ERROR:
+</code></pre>
+<div class="rule" id="r-class.stream.arrayin.end"><a href="classes/stream.html#r-class.stream.arrayin.end">[class.stream.arrayin.end]</a></div>
+<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
+with the description <code>NOTREADY:EOF</code>, <a href="classes/../builtins/stream.html#r-bif.stream.description.end">as for the
+functions</a>, and that holds for the <code>charIn</code> that
+<code>arrayIn</code> sends to read the characters, at the end of them.</p>
+<pre><code class="language-rexx">f = 'spec-stream-arrayin-end-zq.tmp'
+call charout f, 'ab'
+call charout f
+s = .stream~new(f)
+say s~arrayin('chars')~items s~state s~description
+s~close
+say s~charin(, 2) s~state '[' || s~charin || ']' s~state s~description
+s~close
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">2 NOTREADY NOTREADY:EOF
+ab READY [] NOTREADY NOTREADY:EOF
 </code></pre>
 <div class="rule" id="r-class.stream.arrayin.sends"><a href="classes/stream.html#r-class.stream.arrayin.sends">[class.stream.arrayin.sends]</a></div>
 <p><code>arrayIn</code> reads its argument as a string argument, as <a href="classes/stream.html#r-class.stream.deviation.183">Deviation
@@ -99669,25 +99896,6 @@ NOTREADY raised
 READY: READY
 0 NOTREADY
 NOTREADY raised
-</code></pre>
-<div class="rule" id="r-class.stream.deviation.62"><a href="classes/stream.html#r-class.stream.deviation.62">[class.stream.deviation.62]</a></div>
-<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
-with the description <code>NOTREADY:EOF</code>, <a href="classes/../builtins/stream.html#r-bif.stream.deviation.62">as for the
-functions</a>, and that holds for the <code>charIn</code> that
-<code>arrayIn</code> sends to read the characters, at the end of them. ooRexx leaves
-<code>ERROR:0</code> after a read of characters that finds none.</p>
-<pre><code class="language-rexx">f = 'spec-stream-dev62-zq.tmp'
-call charout f, 'ab'
-call charout f
-s = .stream~new(f)
-say s~arrayin('chars')~items s~state s~description
-s~close
-say s~charin(, 2) s~state '[' || s~charin || ']' s~state s~description
-s~close
-call sysfiledelete f
-</code></pre>
-<pre><code class="language-output">2 NOTREADY NOTREADY:EOF
-ab READY [] NOTREADY NOTREADY:EOF
 </code></pre>
 <div class="rule" id="r-class.stream.deviation.109"><a href="classes/stream.html#r-class.stream.deviation.109">[class.stream.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> that is given as a name, a string to
@@ -101944,9 +102152,9 @@ command of another Rexx program starts shares that program's <code>SESSION</code
 as <a href="environment/commands.html#r-env.commands.rxqueue.child">the child rule</a> states.
 The monitors that connect the streams to the program are <a href="environment/objects.html#r-env.objects.bindings">the
 bindings</a> of the environment objects. With
-<code>/dev/null</code> as standard input, what CHARS and LINES answer is Deviation 54
-(<a href="environment/../builtins/chars.html#r-bif.chars.deviation.54">for CHARS</a>, <a href="environment/../builtins/lines.html#r-bif.lines.deviation.54">for
-LINES</a>).</p>
+<code>/dev/null</code> as standard input, CHARS and LINES answer 0 at once, as they do for
+a standard input that holds no character (<a href="environment/../builtins/chars.html#r-bif.chars.transient">for
+CHARS</a>, <a href="environment/../builtins/lines.html#r-bif.lines.transient">for LINES</a>).</p>
 <pre><code class="language-rexx">say stream('STDIN', 'S') stream('STDOUT', 'S') stream('STDERR', 'S')
 say queued() rxqueue('Get')
 say .syscargs~items arg() '['arg(1)']'
@@ -116723,7 +116931,7 @@ call SysMkDir 'c1zqidxd'
 say SysMkDir('c1zqidxd') SysFileDelete('c1zqidxd') SysRmDir('c1zqidxd')
 say SysFileTree('c1zqidxnone/*', 's.') SysFileSearch('x', 'c1zqidxnone', 's.') SysGetFileDateTime('c1zqidxnone') SysSetFileDateTime('c1zqidxnone')
 </code></pre>
-<pre><code class="language-output">13 2 2
+<pre><code class="language-output">2 2 2
 2 2
 0 0
 17 21 0
@@ -116775,7 +116983,7 @@ number that is not zero when it could not remove it. The name is read as
 an object in its place, follow <a href="rexxutil/index.html#r-util.index.args">the argument rule</a>: a call
 with no argument raises <code>SYNTAX 88.901</code>, a second argument raises
 <code>SYNTAX 88.922</code>, and <code>.nil</code> raises <code>SYNTAX 88.909</code>. A name that is the null
-string names no file, so the call answers <code>13</code>.</p>
+string names no file, so the call answers <code>2</code>.</p>
 <pre><code class="language-rexx">call try "SysFileDelete()"
 call try "SysFileDelete('c1zqfdx', 'y')"
 call try "SysFileDelete(.nil)"
@@ -116792,14 +117000,15 @@ e: say condition('o')~code
 <pre><code class="language-output">88.901
 88.922
 88.909
-13
-13
+2
+2
 </code></pre>
 <h2 id="the-result"><a class="header" href="#the-result">The result</a></h2>
 <div class="rule" id="r-util.sysfiledelete.answer"><a href="rexxutil/sysfiledelete.html#r-util.sysfiledelete.answer">[util.sysfiledelete.answer]</a></div>
 <p>When the name is that of a file that exists and the directory that holds it
 may be changed, the file is removed and the call answers <code>0</code>. The name of a
-symbolic link removes the link and leaves what it points to. A name of a
+symbolic link removes the link and leaves what it points to, whether that
+exists or not and whether the program may write to it or not. A name of a
 fifo is removed the same way.
 The call removes one entry: a name with a <code>*</code> or a <code>?</code> in it is not a pattern.</p>
 <pre><code class="language-rexx">call lineout 'c1zqfdf', 'x'
@@ -116818,14 +117027,16 @@ say SysFileDelete('c1zqfdg') SysFileExists('c1zqfdg')
 0 0
 </code></pre>
 <div class="rule" id="r-util.sysfiledelete.fail"><a href="rexxutil/sysfiledelete.html#r-util.sysfiledelete.fail">[util.sysfiledelete.fail]</a></div>
-<p>The call removes nothing and answers <code>21</code> when the name is that of a
-directory, <code>.</code> included; SysFileDelete does not remove a directory. It answers
-<code>13</code> for every other failure, whatever the system's reason: when no entry has
-the name, including a name in a directory that does not exist, a name under a
-file and a symbolic link that points to nothing; and when the system refuses
-the removal, as it does for a file in a directory that the program may not
-change. This <code>13</code> departs from the system's number for a name that nothing
-has.</p>
+<p>The call removes nothing and answers the system's error number when it cannot
+remove the name: <code>2</code> when no entry has the name, including a name in a
+directory that does not exist, <code>20</code> for a name under a file, <code>21</code> when the
+name is that of a directory, <code>.</code> included (SysFileDelete does not remove a
+directory), and <code>13</code> when the system refuses the removal, as it does for a
+file in a directory that the program may not change and for a file that the
+program may not write to. A name that is not a symbolic link is checked for
+write permission before it is removed, and a failure of that check answers its
+own number. A symbolic link is not checked and is removed, even one that
+points to nothing or to a directory.</p>
 <pre><code class="language-rexx">call SysMkDir 'c1zqfdd'
 call lineout 'c1zqfdd/in', 'x'
 call lineout 'c1zqfdd/in'
@@ -116837,14 +117048,21 @@ address system 'chmod 555 c1zqfdd'
 say SysFileDelete('c1zqfdd/in') SysIsFile('c1zqfdd/in')
 address system 'chmod 755 c1zqfdd'
 say SysFileDelete('c1zqfdd/in') SysIsFile('c1zqfdd/in')
-address system 'rm c1zqfdl'
+call lineout 'c1zqfdr', 'x'
+call lineout 'c1zqfdr'
+address system 'chmod 444 c1zqfdr; ln -s c1zqfdr c1zqfdk; ln -s c1zqfdd c1zqfdj'
+say SysFileDelete('c1zqfdr') SysFileDelete('c1zqfdk') SysIsFile('c1zqfdr') SysFileDelete('c1zqfdj')
+address system 'chmod 644 c1zqfdr'
+call SysFileDelete 'c1zqfdr'
+address system 'rm -f c1zqfdl'
 call SysRmDir 'c1zqfdd'
 </code></pre>
-<pre><code class="language-output">13 13 13
-13 1
+<pre><code class="language-output">2 2 20
+0 0
 21 21 1
 13 1
 0 0
+13 0 1 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysfileexists"><a class="header" href="#sysfileexists">SysFileExists</a></h1>
 <pre><code>SysFileExists(name)
@@ -123265,7 +123483,7 @@ e: say condition('o')~code
 88.922
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.info"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.info">[util.sysqueryprocess.info]</a></div>
-<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
+<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
 <code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of the string is
 the word. Any other string raises <code>SYNTAX 40.1</code>: the null string, a word with
 a blank before or after it, a part of a word such as <code>P</code>, a word with
@@ -123324,6 +123542,16 @@ say 'parent of the program:' (b.1 == ppid)
 1 1
 parent of a command is the program: 1
 parent of the program: 1
+</code></pre>
+<div class="rule" id="r-util.sysqueryprocess.pgid"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.pgid">[util.sysqueryprocess.pgid]</a></div>
+<p><code>PGID</code> answers the number of the process group of the process that runs the
+program, not that of its parent. A program that leads a group of its own
+answers its own number. A command that ADDRESS runs belongs to the group of the
+program unless it changes that, so it answers the same number.</p>
+<pre><code class="language-rexx">address system "awk '{print $5}' /proc/$$/stat" with output stem g.
+say datatype(SysQueryProcess('PGID'), 'W') (SysQueryProcess('PGID') == g.1)
+</code></pre>
+<pre><code class="language-output">1 1
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.pprio"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.pprio">[util.sysqueryprocess.pprio]</a></div>
 <p><code>PPRIO</code> answers the priority of the process as a whole number, the niceness
@@ -123563,12 +123791,32 @@ say SysSetPriority(1, -19) SysQueryProcess('PPRIO')
 0 19
 0 19
 </code></pre>
+<div class="rule" id="r-util.syssetpriority.reported"><a href="rexxutil/syssetpriority.html#r-util.syssetpriority.reported">[util.syssetpriority.reported]</a></div>
+<p>The niceness that the system reports for the program, as <code>ps -o ni= -p</code> and
+<code>/proc/self/stat</code> show it, is the new one after the call. In the example the
+program reads it from <code>/proc/self/stat</code>, whose nineteenth field is the
+niceness once the program name, which may hold blanks and brackets, is
+skipped.</p>
+<pre><code class="language-rexx">base = SysQueryProcess('PPRIO')
+want = min(base + 2, 19)
+call SysSetPriority 1, -want
+say (niceOf() == want)
+exit
+niceOf: procedure
+  line = linein('/proc/self/stat')
+  call stream '/proc/self/stat', 'c', 'close'
+  parse value substr(line, lastpos(')', line) + 2) with . . . . . . . . . . . . . . . . nice .
+  return nice
+</code></pre>
+<pre><code class="language-output">1
+</code></pre>
 <h2 id="deviations-91"><a class="header" href="#deviations-91">Deviations</a></h2>
 <div class="rule" id="r-util.syssetpriority.deviation.156"><a href="rexxutil/syssetpriority.html#r-util.syssetpriority.deviation.156">[util.syssetpriority.deviation.156]</a></div>
 <p>The call changes the priority of the
 process, whichever activity of the program makes it: the number that
 SysQueryProcess answers for <code>PPRIO</code> and the niceness of the commands that
-ADDRESS starts are the new ones in every activity. ooRexx changes the priority
+ADDRESS starts are the new ones in every activity, and so is the niceness that
+the system reports for the program. ooRexx changes the priority
 of the system thread that runs the calling activity: the activities that are
 running on other threads, and the commands that they start, keep the priority
 they had, and an activity started later has the new priority or the old one,
@@ -123579,8 +123827,15 @@ d = min(3, 19 - base)
 m = .t~new~start('q', base + d)
 say 'worker:' m~result
 say 'program:' (SysQueryProcess('PPRIO') - base == d)
+say 'reported:' (niceOf() - base == d)
 address system 'nice' with output stem c.
 say 'command:' (c.1 - base == d)
+exit
+niceOf: procedure
+  line = linein('/proc/self/stat')
+  call stream '/proc/self/stat', 'c', 'close'
+  parse value substr(line, lastpos(')', line) + 2) with . . . . . . . . . . . . . . . . nice .
+  return nice
 ::class t
 ::method q unguarded
   use arg delta
@@ -123588,6 +123843,7 @@ say 'command:' (c.1 - base == d)
 </code></pre>
 <pre><code class="language-output">worker: 0
 program: 1
+reported: 1
 command: 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="syssleep"><a class="header" href="#syssleep">SysSleep</a></h1>
@@ -125273,6 +125529,20 @@ call SysFileDelete 'c6zqkey.rex'
 []
 []
 </code></pre>
+<h2 id="with-a-terminal"><a class="header" href="#with-a-terminal">With a terminal</a></h2>
+<div class="rule" id="r-util.sysgetkey.halt"><a href="rexxutil/sysgetkey.html#r-util.sysgetkey.halt">[util.sysgetkey.halt]</a></div>
+<p>Where the standard input is a terminal, SysGetKey waits for a key with the
+terminal out of canonical mode, and with echo off for <code>NOECHO</code>. A HALT that a
+signal asks for ends that wait at once, as it ends the waits of <a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
+ends</a>: a HALT asked for before the call ends it too. The call answers the null string and reads no
+key, and the clause that made the call finishes with that answer before the
+HALT is taken, so that <code>key = SysGetKey()</code> assigns the null string to <code>key</code>,
+which a <code>SIGNAL ON HALT</code> or <code>CALL ON HALT</code> trap can read. The terminal's
+settings are those from before the call, as they are after a key.</p>
+<blockquote>
+<p><strong>Note.</strong> No example shows this rule, because an example has no terminal. A
+test that runs a program on a pseudo-terminal cites it.</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysgetmessage"><a class="header" href="#sysgetmessage">SysGetMessage</a></h1>
 <pre><code>SysGetMessage(num [, filename [, str]...])
 </code></pre>
@@ -129977,12 +130247,12 @@ that has no words of its own is <code>system failure</code>, where the system fa
 more than the words do, it follows them after a colon and a blank, and the
 words after the colon are not specified.</p>
 <div class="rule" id="r-oosockets.index.errors.additional"><a href="oosockets/index.html#r-oosockets.index.errors.additional">[oosockets.index.errors.additional]</a></div>
-<p>The condition's <code>ADDITIONAL</code> is an array of five strings: what failed with the
+<p>The condition's <code>ADDITIONAL</code> is an array of six strings: what failed with the
 hosts and port in parentheses, as the message has it; the system's name for
 the error, such as <code>ECONNREFUSED</code> or <code>EAI_NONAME</code>, or <code>ETIMEDOUT</code> for a timeout
 the package's own; the system's number for it, <code>0</code> where it has none; the
-system's text for it, the null string where it has none; and where it failed,
-<code>SOCKET</code>, <code>TLS</code> or <code>DNS</code>.</p>
+system's text for it, the null string where it has none; where it failed,
+<code>SOCKET</code>, <code>TLS</code> or <code>DNS</code>; and <a href="oosockets/index.html#r-oosockets.index.errors.kind">the kind of the failure</a>.</p>
 <pre><code class="language-rexx">signal on syntax
 say .Network~resolve("localhost", 0)
 syntax:
@@ -129999,6 +130269,45 @@ end
 [0]
 []
 [SOCKET]
+[TIMEOUT]
+</code></pre>
+<div class="rule" id="r-oosockets.index.errors.kind"><a href="oosockets/index.html#r-oosockets.index.errors.kind">[oosockets.index.errors.kind]</a></div>
+<p>The sixth item of <code>ADDITIONAL</code> is the kind of the failure, for a program that
+does one thing after some failures and another after the rest. It is the same
+on every system, whatever the system's name for the error is: <code>TIMEOUT</code> for a
+timeout, the package's own or the system's; <code>REFUSED</code> for a connection to
+which nobody listens; <code>UNREACHABLE</code> where there is no route to the machine or
+to its network; <code>NAME</code> for every failure to look a name up, a refused lookup
+beyond the <a href="oosockets/index.html#r-oosockets.index.lookups.limit">limit</a> included; <code>CLOSED</code> for a
+use of a socket that is closed; <code>PERMISSION</code> where the system does not allow
+the call; and <code>OTHER</code> for any other failure.</p>
+<pre><code class="language-rexx">t = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPServerSocket~new(0, "127.0.0.1")
+port = s~localPort
+s~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
+cases = .array~of(".Network~resolve('kind-timeout.invalid', 0)", -
+                  ".Network~resolve('no-such-host.invalid')", -
+                  "u~receive", -
+                  ".TCPSocket~new('127.0.0.1', port)", -
+                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch c = syntax
+    say c~additional[6]
+  end
+end
+t~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">TIMEOUT
+NAME
+CLOSED
+REFUSED
+OTHER
 </code></pre>
 <h2 id="lookups"><a class="header" href="#lookups">Lookups</a></h2>
 <div class="rule" id="r-oosockets.index.lookups"><a href="oosockets/index.html#r-oosockets.index.lookups">[oosockets.index.lookups]</a></div>
@@ -130015,11 +130324,75 @@ its canonical name, the name of an address) and of what. The environment
 variable <code>OOSOCKETS_TEST_LOOKUP_DELAY</code>, which is for the package's own tests,
 holds up each lookup by its milliseconds; a question asked under another value
 of it is another question.</p>
+<div class="rule" id="r-oosockets.index.test-switches"><a href="oosockets/index.html#r-oosockets.index.test-switches">[oosockets.index.test-switches]</a></div>
+<p>The library <code>oosockets</code> has a routine <code>oosockets_test_switches</code>, which a
+program binds with <code>::ROUTINE ... EXTERNAL "LIBRARY oosockets oosockets_test_switches"</code>. It answers 0, which tells the package's tests to
+leave out the tests that need one of the switches they set. Of those switches,
+correxxt reads only <code>OOSOCKETS_TEST_LOOKUP_DELAY</code>
+(<a href="oosockets/index.html#r-oosockets.index.lookups.join">the join rule</a>). The routine raises
+<code>SYNTAX 88.922</code> when it is given an argument.</p>
+<pre><code class="language-rexx">say switches()
+signal on syntax
+say switches(1)
+exit
+syntax:
+  say condition('O')~code
+  exit
+::routine switches external "LIBRARY oosockets oosockets_test_switches"
+</code></pre>
+<pre><code class="language-output">0
+88.922
+</code></pre>
 <div class="rule" id="r-oosockets.index.lookups.limit"><a href="oosockets/index.html#r-oosockets.index.lookups.limit">[oosockets.index.lookups.limit]</a></div>
 <p>At most 64 lookups are under way at a time, given up or not. A lookup beyond
 them is refused at once with <code>SYNTAX 48.3</code>, whose <code>ADDITIONAL</code> names the
 refusal (<code>too many lookups under way (64)</code>) and whose error name is
 <code>EAI_AGAIN</code>, the name of a failure that may succeed later.</p>
+<h2 id="system-sockets"><a class="header" href="#system-sockets">System sockets</a></h2>
+<div class="rule" id="r-oosockets.index.handles"><a href="oosockets/index.html#r-oosockets.index.handles">[oosockets.index.handles]</a></div>
+<p><code>handle</code> and <code>handles</code> of a <code>TCPSocket</code>, a <code>TCPServerSocket</code>, a <code>UDPSocket</code> and
+the classes derived from them answer the sockets of the system that the object
+holds, as whole numbers, the descriptors that a program hands to the system.
+<code>handles</code> returns a new <code>Array</code> at every call, with one number for each system
+socket: one for a connection, one for each item of <code>localAddresses</code> for a server
+or a <code>UDPSocket</code>, in the order of that array. <code>handle</code> returns the first number.
+A closed object holds none, so <code>handle</code> returns <code>.nil</code> and <code>handles</code> an empty
+array. A number stays the same while its socket is open, and no two open sockets
+have the same one; once a socket is closed, the system may give its number to
+another. The numbers themselves are the system's choice, and a program should
+not rely on any. A method that takes no argument raises <code>SYNTAX 93.902</code> when
+given one, as <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the deviation rule</a> says.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+a = srv~accept
+u = .UDPSocket~new(0, "127.0.0.1")
+do s over srv, c, a, u
+  say s~class~id s~handle~datatype("W") (s~handles~items) (s~handles[1] == s~handle)
+end
+say (c~handle \== a~handle) (c~handle \== srv~handle) (a~handle \== srv~handle)
+say (srv~handles \== srv~handles)
+h = c~handle
+c~lineOut("x"); say a~lineIn
+say (h == c~handle)
+do s over srv, c, a, u
+  s~close
+  say s~handle s~handles~items
+end
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">TCPSERVERSOCKET 1 1 1
+TCPSOCKET 1 1 1
+TCPSOCKET 1 1 1
+UDPSOCKET 1 1 1
+1 1 1
+1
+x
+1
+The NIL object 0
+The NIL object 0
+The NIL object 0
+The NIL object 0
+</code></pre>
 <h2 id="timeouts-activities-and-halt"><a class="header" href="#timeouts-activities-and-halt">Timeouts, activities and HALT</a></h2>
 <div class="rule" id="r-oosockets.index.timeouts.argument"><a href="oosockets/index.html#r-oosockets.index.timeouts.argument">[oosockets.index.timeouts.argument]</a></div>
 <p>A timeout is <code>.nil</code>, for no limit, or a number of seconds that is not
@@ -130057,8 +130430,9 @@ c = condition("o")
 say c~additional[1] c~additional[2] (time("e") - t &lt; 2)
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">timed out (localhost) ETIMEDOUT 1
+<pre><code class="language-output no-oracle">timed out (localhost) ETIMEDOUT 1
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-oosockets.index.timeouts.activities"><a href="oosockets/index.html#r-oosockets.index.timeouts.activities">[oosockets.index.timeouts.activities]</a></div>
 <p>A method that waits for the network makes only the activity that called it
 wait; the other activities run on, and may call the package meanwhile.</p>
@@ -130202,8 +130576,9 @@ say .Network~resolve("localhost")
 syntax: say condition("o")~additional[2]
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">ETIMEDOUT
+<pre><code class="language-output no-oracle">ETIMEDOUT
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="waiting-on-several-sockets-1"><a class="header" href="#waiting-on-several-sockets-1">Waiting on several sockets</a></h2>
 <div class="rule" id="r-oosockets.network.select"><a href="oosockets/network.html#r-oosockets.network.select">[oosockets.network.select]</a></div>
 <p><code>select(sockets [, timeout] [, mode])</code> waits until at least one of the sockets
@@ -130220,7 +130595,8 @@ data has come, or its stream has ended, failed or been closed; a server is
 ready when a client waits for <code>accept</code>. With <code>L</code> a connection is ready only
 when a whole line has come, or its stream has ended. With <code>W</code> a connection is
 ready when it takes more data without waiting, and a server only once it is
-closed. The mode is <code>R</code>, <code>L</code> or <code>W</code>, in either case.</p>
+closed. The mode is a word of which only the first letter counts, <code>R</code>, <code>L</code> or
+<code>W</code> in either case: <code>Read</code>, <code>line</code> and <code>w</code> are modes.</p>
 <div class="rule" id="r-oosockets.network.select.kept"><a href="oosockets/network.html#r-oosockets.network.select.kept">[oosockets.network.select.kept]</a></div>
 <p>Before it first looks at the sockets, <code>select</code> sends what <code>bufferOutput</code> kept
 on each connection, as much as goes without waiting, unless a write is under
@@ -130234,8 +130610,8 @@ timeout.</p>
 <div class="rule" id="r-oosockets.network.select.arguments"><a href="oosockets/network.html#r-oosockets.network.select.arguments">[oosockets.network.select.arguments]</a></div>
 <p>A <code>sockets</code> that is not a collection, or an item that is not a socket, raises
 <code>SYNTAX 88.917</code>; a timeout that is not <code>.nil</code> or a number of seconds raises
-<code>88.917</code> (<code>88.925</code> for a negative one), a mode that is not <code>R</code>, <code>L</code> or <code>W</code>
-<code>88.916</code>. <code>sockets</code> is required (<code>93.901</code>), and arguments past the mode raise
+<code>88.917</code> (<code>88.925</code> for a negative one), a mode that does not begin with <code>R</code>, <code>L</code> or <code>W</code>,
+the null string and a mode with a leading blank included, <code>88.916</code>. <code>sockets</code> is required (<code>93.901</code>), and arguments past the mode raise
 <code>93.902</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -130246,11 +130622,12 @@ d = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~lineOut("hello")
 r = .Network~select(all, 5)
 say r~items (r[1] == srv) (r[2] == s)
-say .Network~select(.list~of(c), 0, "w")~items
+say .Network~select(.list~of(c), 0, "w")~items .Network~select(.list~of(c), 0, "Writable")~items
 call try '.Network~select(c)'
 call try '.Network~select(.array~of(c, 42))'
 call try '.Network~select(all, -1)'
 call try '.Network~select(all, 0, "x")'
+call try '.Network~select(all, 0, " r")'
 c~close; d~close; s~close; srv~close
 exit
 try:
@@ -130263,10 +130640,11 @@ bad: say condition("o")~code
 </code></pre>
 <pre><code class="language-output">0
 2 1 1
-1
+1 1
 88.917
 88.917
 88.925
+88.916
 88.916
 </code></pre>
 <h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
@@ -130741,8 +131119,9 @@ wait, with <code>L</code> when a <code>lineIn</code> would not, and with <code>W
 A closed socket, or one at the end of its stream, is ready. It is
 <a href="oosockets/network.html#r-oosockets.network.select"><code>Network~select</code></a> of the socket alone, and so
 sends what was kept first, and the socket is not ready to read while a read
-waits in another activity. The mode is one of <code>R</code>, <code>L</code> and <code>W</code>, in either case
-(<code>SYNTAX 88.916</code> otherwise).</p>
+waits in another activity. The mode is a word of which the first letter is <code>R</code>,
+<code>L</code> or <code>W</code>, in either case (<code>SYNTAX 88.916</code> otherwise), as <a href="oosockets/network.html#r-oosockets.network.select.mode">the select
+rule</a> has it.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -131391,8 +131770,8 @@ and asks it of the first. A failure on the first raises.</p>
 read as before, <code>SO_KEEPALIVE</code>, <code>TCP_NODELAY</code>, <code>SO_RCVBUF</code> and <code>SO_SNDBUF</code>
 read <code>0</code>, and <code>TCP_KEEPCNT</code>, <code>TCP_KEEPIDLE</code> and <code>TCP_KEEPINTVL</code> read what was
 set, or <code>.nil</code>. Any other option, and setting one of the system's, raises
-<code>SYNTAX 48.3</code> with <code>EBADF</code> and the option's name before <code>socket is closed</code>,
-for a server too. Setting an attribute of a closed server raises
+<code>SYNTAX 48.3</code> with <code>EBADF</code>, <a href="oosockets/index.html#r-oosockets.index.errors.kind">the kind</a>
+<code>CLOSED</code>, and the option's name before <code>socket is closed</code>, for a server too. Setting an attribute of a closed server raises
 <code>the server socket is closed</code>, as its other methods do
 (<a href="oosockets/options.html#r-oosockets.options.attributes">the attributes</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -131401,22 +131780,37 @@ c~keepAliveCount = 4
 c~close
 say c~option("SO_RCVBUF") c~option("TCP_KEEPCNT") c~option("SO_REUSEADDR")
 say c~option("TCP_KEEPIDLE") == .nil
-signal on syntax
-say c~option("SO_TYPE")
-syntax:
-say condition("o")~code condition("o")~additional[2]
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
 srv~close
+cases = .array~of("c~option('SO_TYPE')", "c~option('SO_RCVBUF', 4096)", -
+                  "u~option('SO_RCVBUF', 4096)", "srv~option('SO_RCVBUF', 4096)")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch e = syntax
+    say e~code e~additional[2] e~additional[6]
+  end
+end
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">0 4 0
 1
-48.3 EBADF
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
 </code></pre>
 <h2 id="options-7"><a class="header" href="#options-7">options</a></h2>
 <div class="rule" id="r-oosockets.options.options"><a href="oosockets/options.html#r-oosockets.options.options">[oosockets.options.options]</a></div>
-<p><code>options</code> returns a new <code>StringTable</code> of every name and what <code>option</code> returns
-for it, <code>.nil</code> where <code>option</code> raises or the socket's class has no such option.
-<code>SO_ERROR</code> is always <code>.nil</code> in it, so that asking does not clear an error.</p>
+<p><code>options</code> returns a new <code>StringTable</code> of the names the socket's class has and
+what <code>option</code> returns for each, <code>.nil</code> where <code>option</code> raises. A class has every
+name but those it leaves out: a <code>UDPSocket</code> and a <code>MulticastSocket</code> leave out
+<code>SO_KEEPALIVE</code>, <code>SO_LINGER</code>, <code>SO_OOBINLINE</code>, <code>TCP_KEEPCNT</code>, <code>TCP_KEEPIDLE</code>,
+<code>TCP_KEEPINTVL</code> and <code>TCP_NODELAY</code>, which are those of a connection, and a Unix
+socket the names <a href="oosockets/options.html#r-oosockets.options.unix">it has none of</a>. <code>SO_ERROR</code> is
+always <code>.nil</code> in it, so that asking does not clear an error.</p>
 <div class="rule" id="r-oosockets.options.class"><a href="oosockets/options.html#r-oosockets.options.class">[oosockets.options.class]</a></div>
 <p><code>options</code>, sent to a class, returns the same for a new socket of the class: a
 connection over IPv4 for <code>TCPSocket</code> (over IPv6 for the names only IPv6 has),
@@ -131424,7 +131818,7 @@ a server for any address for <code>TCPServerSocket</code>, a Unix domain socket 
 <code>UnixSocket</code> and <code>UnixServerSocket</code>.</p>
 <pre><code class="language-rexx">t = .TCPSocket~options
 say t~items t["SO_TYPE"] t["SO_REUSEADDR"] (t["SO_ERROR"] == .nil)
-say .TCPServerSocket~options["SO_REUSEADDR"]
+say .TCPServerSocket~options["SO_REUSEADDR"] .UnixSocket~options~items
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~noDelay = 1
@@ -131433,14 +131827,15 @@ c~close; srv~close
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">26 STREAM 0 1
-1
+1 12
 1 StringTable
 </code></pre>
 <div class="rule" id="r-oosockets.options.datagram"><a href="oosockets/options.html#r-oosockets.options.datagram">[oosockets.options.datagram]</a></div>
 <p>A <a href="oosockets/udpsocket.html"><code>UDPSocket</code></a> and a <a href="oosockets/multicastsocket.html"><code>MulticastSocket</code></a>
 have the names a <code>TCPSocket</code> has, with these differences. <code>SO_RCVTIMEO</code> is
 <code>receiveTimeout</code> in milliseconds, and setting it raises <code>SYNTAX 88.937</code>;
-<code>SO_SNDTIMEO</code> is 0, and setting it raises <code>88.936</code>; <code>SO_LINGER</code> is <code>0 0</code>,
+<code>SO_SNDTIMEO</code> is <code>sendTimeout</code> in milliseconds, and setting it raises
+<code>88.937</code>; <code>SO_LINGER</code> is <code>0 0</code>,
 and setting it raises <code>88.938</code>, for there is no connection to linger on. <code>SO_REUSEADDR</code>
 and <code>SO_REUSEPORT</code> are 0, and 1 for a <code>MulticastSocket</code>, and cannot be set.
 <code>SO_BROADCAST</code> is the attribute <code>broadcast</code>, and <code>SO_RCVBUF</code> and <code>SO_SNDBUF</code>
@@ -131457,6 +131852,7 @@ u~option("SO_LINGER", 1)
 syntax:
 say condition("o")~code
 say .UDPSocket~options["SO_REUSEADDR"] .MulticastSocket~options["SO_REUSEPORT"]
+say .UDPSocket~options~items u~options~items (.UDPSocket~options~hasIndex("TCP_NODELAY"))
 u~close
 say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 ::requires "oosockets.cls"
@@ -131464,6 +131860,7 @@ say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 <pre><code class="language-output">2500 DGRAM 0 0
 88.938
 0 1
+19 19 0
 0 0
 </code></pre>
 <h2 id="the-attributes"><a class="header" href="#the-attributes">The attributes</a></h2>
@@ -131755,6 +132152,54 @@ u~close
 0.25
 88.925
 </code></pre>
+<div class="rule" id="r-oosockets.udpsocket.sendtimeout"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.sendtimeout">[oosockets.udpsocket.sendtimeout]</a></div>
+<p><code>sendTimeout</code> limits each <code>send</code>'s wait for room in the system's buffer for what
+is sent, as <a href="oosockets/index.html#r-oosockets.index.timeouts.argument">the timeout rule</a> has it; it
+returns the value as it was set, <code>.nil</code> at first, and is the option
+<code>SO_SNDTIMEO</code> in milliseconds to the nearest, <code>0</code> for none. A value that is
+neither <code>.nil</code> nor a number raises <code>SYNTAX 88.917</code>, and a negative one <code>88.925</code>.
+The setting and the option are kept once the socket is closed. A send waits
+only while the buffer is full; where the time, counted from the moment it found
+no room, is over, the datagram is not sent and the send raises <code>SYNTAX 48.3</code> with
+<code>timed out</code> and the host and the port, and the error name <code>ETIMEDOUT</code>. A
+<code>sendTimeout</code> of 0 gives up at once, without waiting. The limit applies to a
+connected socket's <code>send</code> as well.</p>
+<pre><code class="language-rexx">u = .UDPSocket~new(0, "127.0.0.1")
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.4
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.0005
+say u~sendTimeout u~option("SO_SNDTIMEO")
+call try 'u~sendTimeout = -1'
+call try 'u~sendTimeout = "soon"'
+call try 'u~option("SO_SNDTIMEO", 100)'
+u~send("x", "127.0.0.1", u~localPort)
+say u~receive~data
+u~sendTimeout = .nil
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 3
+u~close
+say u~sendTimeout u~option("SO_SNDTIMEO")
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  say condition("o")~code
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">The NIL object 0
+0.4 400
+0.0005 1
+88.925
+88.917
+88.937
+x
+The NIL object 0
+3 3000
+</code></pre>
 <div class="rule" id="r-oosockets.udpsocket.peek"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek">[oosockets.udpsocket.peek]</a></div>
 <p><code>peek</code> waits as <code>receive</code> does and returns the same <code>Datagram</code> the next
 <code>receive</code> returns, without taking it: the next <code>receive</code> or <code>peek</code> returns that
@@ -131833,7 +132278,9 @@ on <code>send(data)</code> sends to it, <code>receive</code> returns only what t
 Where the peer has nothing on its port, the system may say so, and the next
 <code>receive</code> or <code>send</code> raises <code>SYNTAX 48.3</code>; a socket that is not connected is
 never told. A host and a port given to <code>send</code> on a connected socket raise
-<code>SYNTAX 88.938</code>.</p>
+<code>SYNTAX 88.938</code>. A connect that the system makes to the socket's own address
+and port is undone: it raises <code>SYNTAX 48.3</code> with <code>ECONNREFUSED</code>, as a refusal
+does, and the socket is not connected afterwards.</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~connect("127.0.0.1", b~localPort)
@@ -131850,6 +132297,16 @@ a~close; b~close
 <pre><code class="language-output">1 127.0.0.1 1
 to the peer
 88.938
+</code></pre>
+<pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2] a~connected
+a~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED 0
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.connect.name"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.connect.name">[oosockets.udpsocket.connect.name]</a></div>
 <p>A host name is looked up as <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.name">the send rule</a>
@@ -135539,7 +135996,6 @@ say (changestr('x', s, 'y') == s) (changestr('', s, 'y') == 'banana')
 <pre><code>CHARIN([name] [, [start] [, length]])
 </code></pre>
 <p class="references">ANSI: 9.7.1; rexxref: Functions &gt; Built-in Functions &gt; CHARIN (Character Input)</p>
-<p class="deviations">Deviations: D62</p>
 <p>CHARIN reads characters from a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> and answers
 them as a string. It reads from the stream's read position, which a <code>start</code>
 argument can set first, and it reads as many characters as <code>length</code> asks
@@ -135664,6 +136120,19 @@ nothing; only the next call, which finds none, does. The example shows the
 condition raised after the clause that made the call, which is when a
 <code>CALL ON</code> trap runs.</p>
 </blockquote>
+<div class="rule" id="r-bif.charin.end.state"><a href="builtins/charin.html#r-bif.charin.end.state">[bif.charin.end.state]</a></div>
+<p>A CHARIN that reads no character because the data is at its end leaves the
+stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
+answers them with its <code>S</code> and <code>D</code> options).</p>
+<pre><code class="language-rexx">f = 'spec-charin-end-state.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">ab [] NOTREADY NOTREADY:EOF
+</code></pre>
 <div class="rule" id="r-bif.charin.zero"><a href="builtins/charin.html#r-bif.charin.zero">[bif.charin.zero]</a></div>
 <p>When <code>length</code> is 0, CHARIN reads nothing and returns the null string. If
 <code>start</code> is given and names a character of the stream, it still sets the read
@@ -135739,21 +136208,6 @@ return
 <pre><code class="language-output">notready STDIN
 notready STDIN
 [] [] []
-</code></pre>
-<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
-<div class="rule" id="r-bif.charin.deviation.62"><a href="builtins/charin.html#r-bif.charin.deviation.62">[bif.charin.deviation.62]</a></div>
-<p>A CHARIN that reads no character because the data is at its end leaves the
-stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
-answers them with its <code>S</code> and <code>D</code> options). ooRexx leaves the state <code>ERROR</code>,
-with the description <code>ERROR:0</code>.</p>
-<pre><code class="language-rexx">f = 'spec-charin-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
-call sysfiledelete f
-</code></pre>
-<pre><code class="language-output">ab [] NOTREADY NOTREADY:EOF
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="charout"><a class="header" href="#charout">CHAROUT</a></h1>
 <pre><code>CHAROUT([name] [, [string] [, start]])
@@ -135938,7 +136392,7 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
-<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
+<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="builtins/charout.html#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.
@@ -135959,7 +136413,6 @@ call sysfiledelete f
 <pre><code>CHARS([name])
 </code></pre>
 <p class="references">ANSI: 9.7.3; rexxref: Functions &gt; Built-in Functions &gt; CHARS (Characters Remaining)</p>
-<p class="deviations">Deviations: D54</p>
 <p>CHARS answers how many characters a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> has left
 to read. It reads nothing and moves nothing.</p>
 <h2 id="arguments-64"><a class="header" href="#arguments-64">Arguments</a></h2>
@@ -136035,19 +136488,37 @@ return
 0 1
 0 2
 </code></pre>
-<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
-<div class="rule" id="r-bif.chars.deviation.54"><a href="builtins/chars.html#r-bif.chars.deviation.54">[bif.chars.deviation.54]</a></div>
-<p>CHARS of the standard input, or of any other transient stream, answers
-whether characters wait to be read, 0 for none and a positive number
-otherwise, and consumes none. The positive number is not specified. When the
-input is empty, as it is for the examples of this book, the answer is 0.
-ooRexx answers 1 to some of these questions when the standard input is
-<code>/dev/null</code>, which holds no character. For an empty pipe, a pipe that holds
-data, and a file, it answers as this rule says.</p>
-<pre><code class="language-rexx">say chars() chars('stdin')
+<h2 id="transient-streams"><a class="header" href="#transient-streams">Transient streams</a></h2>
+<div class="rule" id="r-bif.chars.transient"><a href="builtins/chars.html#r-bif.chars.transient">[bif.chars.transient]</a></div>
+<p>On a <a href="builtins/index.html#r-bif.index.stream.transient">transient stream</a>, CHARS answers 1 when a
+character waits to be read and 0 when none does, and a character it finds
+stays for the next read. The standard input and a terminal are asked as they
+stand: with no character waiting, the answer is 0 at once. On a Unix-like
+system, any other transient stream, such as a
+<a href="builtins/index.html#r-bif.index.stream.transient.named">named pipe</a>, waits for a character, and
+answers 1 when one arrives and 0 when its input ends first. Whether it waits
+on other systems is not specified. A stream that opened a named pipe by its
+name holds it open for writing too, so its input does not end while the
+stream is open, and CHARS waits until a character comes. A HALT that a
+signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait:
+CHARS answers 0, the HALT is taken at the end of the clause that waited, and
+CHARS and LINES answer 0 without waiting until the next read of the stream.
+The examples of this book run with an empty standard input.</p>
+<pre><code class="language-rexx">f = 'spec-chars-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf ab) &gt;' f '&amp;'
+say chars(f) charin(f) chars(f) charin(f)
+say chars() chars('stdin')
+call stream f, 'c', 'close'
+address system 'rm -f' f
 </code></pre>
-<pre><code class="language-output">0 0
+<pre><code class="language-output">1 a 1 b
+0 0
 </code></pre>
+<blockquote>
+<p><strong>Note.</strong> The program opens the named pipe by asking CHARS, and the command
+writes to it only after a pause, so the first CHARS waits for <code>a</code>.</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="compare"><a class="header" href="#compare">COMPARE</a></h1>
 <pre><code>COMPARE(string1, string2 [, pad])
 </code></pre>
@@ -136567,7 +137038,7 @@ ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and correxxt foll
 chapter lists every condition, the information each carries, and the traps
 that catch them.</p>
 </blockquote>
-<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
+<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
 <div class="rule" id="r-bif.condition.deviation.106"><a href="builtins/condition.html#r-bif.condition.deviation.106">[bif.condition.deviation.106]</a></div>
 <p>In the routine of a CALL trap, the option <code>S</code> of CONDITION answers the state
 of the trap that caught the condition, also after the routine has changed the
@@ -136710,7 +137181,7 @@ whitespace, control characters and <code>'00'x</code> are characters like any ot
 <p><strong>Note.</strong> Whether, when and with which code COPIES fails for a count whose
 result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
+<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
 <div class="rule" id="r-bif.copies.deviation.4"><a href="builtins/copies.html#r-bif.copies.deviation.4">[bif.copies.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of COPIES is the same object as
 another string of equal value: as <code>string</code> itself, when the call leaves it
@@ -136929,7 +137400,7 @@ say c2d(d2c(127, 1), 1) c2d(d2c(-128, 1), 1) c2d(d2c(128, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 127 -128 -128
 </code></pre>
-<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
+<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
 <div class="rule" id="r-bif.d2c.deviation.4"><a href="builtins/d2c.html#r-bif.d2c.deviation.4">[bif.d2c.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of D2C is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -137078,7 +137549,7 @@ say x2d(d2x(7, 1), 1) x2d(d2x(-8, 1), 1) x2d(d2x(8, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 7 -8 -8
 </code></pre>
-<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
+<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
 <div class="rule" id="r-bif.d2x.deviation.4"><a href="builtins/d2x.html#r-bif.d2x.deviation.4">[bif.d2x.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of D2X is the same object as
 another string of equal value, as
@@ -137905,7 +138376,7 @@ c: say condition('o')~code
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,
 I, L and T.</p>
 </blockquote>
-<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
+<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
 <div class="rule" id="r-bif.date.deviation.165"><a href="builtins/date.html#r-bif.date.deviation.165">[bif.date.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -138030,7 +138501,7 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">610962 C3
 </code></pre>
-<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
+<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="builtins/delstr.html#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -138169,7 +138640,7 @@ the same as the number of them, however large it is.</p>
 </code></pre>
 <pre><code class="language-output">[a d] [a ] [a ]
 </code></pre>
-<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
+<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
 <div class="rule" id="r-bif.delword.deviation.4"><a href="builtins/delword.html#r-bif.delword.deviation.4">[bif.delword.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of DELWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -139626,7 +140097,7 @@ carry out of the integer part does not make the number scientific:
 point against a fixed limit, as the <a href="builtins/index.html#r-bif.index.num.sci">note on the writing
 rule</a> says.</p>
 </blockquote>
-<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
+<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="builtins/format.html#r-bif.format.deviation.4">[bif.format.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -140075,7 +140546,7 @@ when <code>n</code> is at least <code>LENGTH(target) + 1</code>; read literally 
 from inside the builtin where this page, like ooRexx, pads (see the note on
 <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
+<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
 <div class="rule" id="r-bif.insert.deviation.4"><a href="builtins/insert.html#r-bif.insert.deviation.4">[bif.insert.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of INSERT is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -140382,7 +140853,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code LEFT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
+<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
 <div class="rule" id="r-bif.left.deviation.4"><a href="builtins/left.html#r-bif.left.deviation.4">[bif.left.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of LEFT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -141052,7 +141523,7 @@ charout [aYXdQ   ]
 close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 </code></pre>
-<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
+<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.lineout.deviation.56"><a href="builtins/lineout.html#r-bif.lineout.deviation.56">[bif.lineout.deviation.56]</a></div>
 <p>A <code>line</code> counts from the start of the data, as <a href="builtins/lineout.html#r-bif.lineout.line">the line
 rule</a> says, by the line ends that are there, whichever
@@ -141107,7 +141578,7 @@ example has no reader to hold the FIFO open.</p>
 <pre><code>LINES([name] [, option])
 </code></pre>
 <p class="references">ANSI: 9.7.6; rexxref: Functions &gt; Built-in Functions &gt; LINES (Lines Remaining)</p>
-<p class="deviations">Deviations: D54, D58</p>
+<p class="deviations">Deviations: D58</p>
 <p>LINES tells whether a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> has lines left to read,
 or, when asked, how many. It reads nothing and moves nothing.</p>
 <h2 id="arguments-90"><a class="header" href="#arguments-90">Arguments</a></h2>
@@ -141247,19 +141718,24 @@ return
 0 3
 0 3
 </code></pre>
-<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
-<div class="rule" id="r-bif.lines.deviation.54"><a href="builtins/lines.html#r-bif.lines.deviation.54">[bif.lines.deviation.54]</a></div>
-<p>LINES of the standard input, or of any other transient stream, answers
-whether input waits to be read, 0 for none and otherwise a positive number
-that is not specified, and consumes none. When the input is empty, as it is
-for the examples of this book, the answer is 0. ooRexx answers 1 to some of
-these questions when the standard input is <code>/dev/null</code>, which holds no
-line. For an empty pipe, a pipe that holds data, and a file, it answers as
-this rule says.</p>
-<pre><code class="language-rexx">say lines() lines('stdin') lines(, 'C')
+<h2 id="transient-streams-1"><a class="header" href="#transient-streams-1">Transient streams</a></h2>
+<div class="rule" id="r-bif.lines.transient"><a href="builtins/lines.html#r-bif.lines.transient">[bif.lines.transient]</a></div>
+<p>On a <a href="builtins/index.html#r-bif.index.stream.transient">transient stream</a>, LINES answers as
+<a href="builtins/chars.html#r-bif.chars.transient">CHARS answers</a>, with either option: 1 when a
+character waits to be read and 0 when none does, and it waits for a character
+where CHARS waits. A character it finds stays for the next read.</p>
+<pre><code class="language-rexx">f = 'spec-lines-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf "one\ntwo\n") &gt;' f '&amp;'
+say lines(f) linein(f) lines(f, 'C') lines(f, 'N') linein(f)
+say lines() lines('stdin') lines(, 'C')
+call stream f, 'c', 'close'
+address system 'rm -f' f
 </code></pre>
-<pre><code class="language-output">0 0 0
+<pre><code class="language-output">1 one 1 1 two
+0 0 0
 </code></pre>
+<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
 <div class="rule" id="r-bif.lines.deviation.58"><a href="builtins/lines.html#r-bif.lines.deviation.58">[bif.lines.deviation.58]</a></div>
 <p>With the option <code>C</code>, LINES answers the lines that remain after the read
 position, whatever was done to the stream before. ooRexx's count can be
@@ -141387,7 +141863,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
+<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="builtins/lower.html#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -141514,7 +141990,7 @@ say max(1.04, 1.01) max(1.01, 1.04)
 1.09 1.09
 1.04 1.04
 </code></pre>
-<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
+<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
 <div class="rule" id="r-bif.max.deviation.44"><a href="builtins/max.html#r-bif.max.deviation.44">[bif.max.deviation.44]</a></div>
 <p>MAX rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -141651,7 +142127,7 @@ say min(1.04, 1.01) min(1.01, 1.04)
 1.04 1.04
 1.01 1.01
 </code></pre>
-<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
+<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
 <div class="rule" id="r-bif.min.deviation.44"><a href="builtins/min.html#r-bif.min.deviation.44">[bif.min.deviation.44]</a></div>
 <p>MIN rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -141857,7 +142333,7 @@ negative when <code>n + length</code> is at least <code>LENGTH(target) + 2</code
 it would raise from inside the builtin where this page, like ooRexx, pads
 (see the note on <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
+<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
 <div class="rule" id="r-bif.overlay.deviation.4"><a href="builtins/overlay.html#r-bif.overlay.deviation.4">[bif.overlay.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -142645,7 +143121,7 @@ say reverse(1/3)
 putting each character in front of those before it, which gives the string
 above.</p>
 </blockquote>
-<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
+<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
 <div class="rule" id="r-bif.reverse.deviation.4"><a href="builtins/reverse.html#r-bif.reverse.deviation.4">[bif.reverse.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of REVERSE is the same object as
 another string of equal value: as <code>string</code> itself, when the reversal leaves it
@@ -142778,7 +143254,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code RIGHT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
+<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
 <div class="rule" id="r-bif.right.deviation.4"><a href="builtins/right.html#r-bif.right.deviation.4">[bif.right.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of RIGHT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -143615,7 +144091,7 @@ SESSION C4ZQRXQNS C4ZQRXQNS
 1 1
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
-<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
+<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
 <div class="rule" id="r-bif.rxqueue.session.deviation.241"><a href="builtins/rxqueue.html#r-bif.rxqueue.session.deviation.241">[bif.rxqueue.session.deviation.241]</a></div>
 <p>The queue <code>SESSION</code> works without a service (<a href="builtins/../deviations.html">Deviation
 241</a>): when the service cannot be reached, the queue is kept
@@ -144175,7 +144651,7 @@ specify. The ANSI draft (9.3.19) defines SPACE through <code>COPIES</code> and
 <code>SUBWORD</code>, with the same answers, and checks <code>n</code> for a value below 0 under
 the same error 40.13.</p>
 </blockquote>
-<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
+<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="builtins/space.html#r-bif.space.deviation.4">[bif.space.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
@@ -144194,7 +144670,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -144345,6 +144821,38 @@ NOTREADY:EOF
 READY:
 ERROR: 1
 ERROR: 1
+</code></pre>
+<div class="rule" id="r-bif.stream.description.end"><a href="builtins/stream.html#r-bif.stream.description.end">[bif.stream.description.end]</a></div>
+<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
+with the description <code>NOTREADY:EOF</code>: a <code>CHARIN</code> of nothing, and a <code>LINEIN</code> of a
+text stream or of a record stream.</p>
+<pre><code class="language-rexx">f = 'spec-stream-description-end.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+x = charin(f, 1, 2)
+say stream(f, 'd')
+x = charin(f, , 1)
+say stream(f, 'd')
+x = linein(f, 1)
+say stream(f, 'd')
+x = linein(f)
+say stream(f, 'd')
+call stream f, 'c', 'close'
+call stream f, 'c', 'open read binary reclength 1'
+x = linein(f) || linein(f)
+say x stream(f, 'd')
+x = linein(f)
+say '[' || x || ']' stream(f, 'd')
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">READY:
+NOTREADY:EOF
+READY:
+NOTREADY:EOF
+ab READY:
+[] NOTREADY:EOF
 </code></pre>
 <h2 id="commands-1"><a class="header" href="#commands-1">Commands</a></h2>
 <div class="rule" id="r-bif.stream.command"><a href="builtins/stream.html#r-bif.stream.command">[bif.stream.command]</a></div>
@@ -145331,7 +145839,7 @@ call sysfiledelete f
 READY:
 first
 </code></pre>
-<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
+<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.49"><a href="builtins/stream.html#r-bif.stream.deviation.49">[bif.stream.deviation.49]</a></div>
 <p>On a stream open for reading and writing, a relative <code>SEEK</code> with <code>READ</code> moves
 from the read position, and one with <code>WRITE</code> from the write position, whatever
@@ -145443,24 +145951,6 @@ return
 0 1 0
 0 1 1
 0 2
-</code></pre>
-<div class="rule" id="r-bif.stream.deviation.62"><a href="builtins/stream.html#r-bif.stream.deviation.62">[bif.stream.deviation.62]</a></div>
-<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
-with the description <code>NOTREADY:EOF</code>. ooRexx leaves <code>ERROR:0</code> after a <code>CHARIN</code>
-of nothing.</p>
-<pre><code class="language-rexx">f = 'spec-stream-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-x = charin(f, 1, 2)
-say stream(f, 'd')
-x = charin(f, , 1)
-say stream(f, 'd')
-call charout f
-call sysfiledelete f
-</code></pre>
-<pre><code class="language-output">READY:
-NOTREADY:EOF
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.74"><a href="builtins/stream.html#r-bif.stream.deviation.74">[bif.stream.deviation.74]</a></div>
 <p>A stream opened <code>APPEND</code> on a file it can only write writes every line at the
@@ -145874,7 +146364,7 @@ the two are independent of each other.</p>
 </code></pre>
 <pre><code class="language-output">[a  ] [a] [a]
 </code></pre>
-<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
+<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="builtins/strip.html#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
@@ -145996,7 +146486,7 @@ and copies every byte unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">00096200
 </code></pre>
-<h2 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h2>
+<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
 <div class="rule" id="r-bif.substr.deviation.4"><a href="builtins/substr.html#r-bif.substr.deviation.4">[bif.substr.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SUBSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -146107,7 +146597,7 @@ of the last selected word.</p>
 </code></pre>
 <pre><code class="language-output">610A62 610D
 </code></pre>
-<h2 id="deviations-142"><a class="header" href="#deviations-142">Deviations</a></h2>
+<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
 <div class="rule" id="r-bif.subword.deviation.4"><a href="builtins/subword.html#r-bif.subword.deviation.4">[bif.subword.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SUBWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -146882,7 +147372,7 @@ f: say condition('o')~code
 1
 40.904
 </code></pre>
-<h2 id="deviations-143"><a class="header" href="#deviations-143">Deviations</a></h2>
+<h2 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="builtins/time.html#r-bif.time.deviation.165">[bif.time.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -147317,7 +147807,7 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <pre><code class="language-output">610920 6100
 </code></pre>
-<h2 id="deviations-144"><a class="header" href="#deviations-144">Deviations</a></h2>
+<h2 id="deviations-142"><a class="header" href="#deviations-142">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="builtins/translate.html#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
@@ -147459,7 +147949,7 @@ negative zero.</p>
 <p><strong>Note.</strong> The ANSI draft (9.4.6) raises the same <code>SYNTAX 40.13</code> for a
 negative <code>n</code>.</p>
 </blockquote>
-<h2 id="deviations-145"><a class="header" href="#deviations-145">Deviations</a></h2>
+<h2 id="deviations-143"><a class="header" href="#deviations-143">Deviations</a></h2>
 <div class="rule" id="r-bif.trunc.deviation.4"><a href="builtins/trunc.html#r-bif.trunc.deviation.4">[bif.trunc.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of TRUNC is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -147582,7 +148072,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-146"><a class="header" href="#deviations-146">Deviations</a></h2>
+<h2 id="deviations-144"><a class="header" href="#deviations-144">Deviations</a></h2>
 <div class="rule" id="r-bif.upper.deviation.4"><a href="builtins/upper.html#r-bif.upper.deviation.4">[bif.upper.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of UPPER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -148409,7 +148899,7 @@ end of the word as anywhere else in it.</p>
 </code></pre>
 <pre><code class="language-output">780D 710A72
 </code></pre>
-<h2 id="deviations-147"><a class="header" href="#deviations-147">Deviations</a></h2>
+<h2 id="deviations-145"><a class="header" href="#deviations-145">Deviations</a></h2>
 <div class="rule" id="r-bif.word.deviation.4"><a href="builtins/word.html#r-bif.word.deviation.4">[bif.word.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of WORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -148842,7 +149332,7 @@ letters in capitals and its whitespace removed.</p>
 </code></pre>
 <pre><code class="language-output">A5F 00FF []
 </code></pre>
-<h2 id="deviations-148"><a class="header" href="#deviations-148">Deviations</a></h2>
+<h2 id="deviations-146"><a class="header" href="#deviations-146">Deviations</a></h2>
 <div class="rule" id="r-bif.x2b.deviation.4"><a href="builtins/x2b.html#r-bif.x2b.deviation.4">[bif.x2b.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2B is the same object as
 another string of equal value, as
@@ -148948,7 +149438,7 @@ When the number is odd, it has a <code>0</code> on its left as well.</p>
 </code></pre>
 <pre><code class="language-output">A5F0 00FF 0A5F []
 </code></pre>
-<h2 id="deviations-149"><a class="header" href="#deviations-149">Deviations</a></h2>
+<h2 id="deviations-147"><a class="header" href="#deviations-147">Deviations</a></h2>
 <div class="rule" id="r-bif.x2c.deviation.4"><a href="builtins/x2c.html#r-bif.x2c.deviation.4">[bif.x2c.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2C is the same object as
 another string of equal value, as
@@ -149178,7 +149668,7 @@ its leading zeros and its whitespace removed, its letters in capitals, and
 </code></pre>
 <pre><code class="language-output">FF AB12 0 0
 </code></pre>
-<h2 id="deviations-150"><a class="header" href="#deviations-150">Deviations</a></h2>
+<h2 id="deviations-148"><a class="header" href="#deviations-148">Deviations</a></h2>
 <div class="rule" id="r-bif.x2d.deviation.4"><a href="builtins/x2d.html#r-bif.x2d.deviation.4">[bif.x2d.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2D is the same object as
 another string of equal value, as
@@ -149418,7 +149908,7 @@ or highest character. It has no class names and no further groups; those are
 ooRexx's, and so is <code>SYNTAX 40.28</code> for an argument that starts a group and
 is neither one character long nor a class name.</p>
 </blockquote>
-<h2 id="deviations-151"><a class="header" href="#deviations-151">Deviations</a></h2>
+<h2 id="deviations-149"><a class="header" href="#deviations-149">Deviations</a></h2>
 <div class="rule" id="r-bif.xrange.deviation.4"><a href="builtins/xrange.html#r-bif.xrange.deviation.4">[bif.xrange.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of XRANGE is the same object as
 another string of equal value, such as the literal <code>'a'</code> beside the answer of
@@ -149541,7 +150031,7 @@ C3A4
 41U
 41U
 </code></pre>
-<h2 id="deviations-152"><a class="header" href="#deviations-152">Deviations</a></h2>
+<h2 id="deviations-150"><a class="header" href="#deviations-150">Deviations</a></h2>
 <div class="rule" id="r-exp.index.deviation.186"><a href="experimental/index.html#r-exp.index.deviation.186">[exp.index.deviation.186]</a></div>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of a feature is
 accepted, and the package means what the page of the feature says. ooRexx
@@ -149669,7 +150159,7 @@ D7FF =&gt; ok
 E000 =&gt; ok
 41 110000 =&gt; 15.0
 </code></pre>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-153"><a class="header" href="#deviations-153">Deviations</a></h1>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-151"><a class="header" href="#deviations-151">Deviations</a></h1>
 <p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
@@ -149738,9 +150228,9 @@ under <code>nohup</code>; ooRexx installs no handler then and the signal kills i
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore; a wait for the result or the end of a
 message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
-SysWaitEventSem or SysRequestMutexSem with no time limit and the wait for a
-command of the activity that the program began on, and can leave the other
-waits waiting for ever. A halted wait for a command sets RC to -4, where
+SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can
+leave the other waits waiting for ever. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
 activity, that halt wakes the same waits, and ooRexx ends none of them.</p>
 <h2 id="11-sigpipe-in-a-commands-child"><a class="header" href="#11-sigpipe-in-a-commands-child">11. SIGPIPE in a command's child</a></h2>
@@ -150019,12 +150509,12 @@ MIN apply FUZZ to whole numbers, and a divisor is checked for LOSTDIGITS when
 the dividend is zero. A LOSTDIGITS description renders its
 operand the same way however it was produced. ooRexx departs from each of
 these.</p>
-<h2 id="54-chars-and-lines-on-a-transient-stream"><a class="header" href="#54-chars-and-lines-on-a-transient-stream">54. CHARS and LINES on a transient stream</a></h2>
-<p>CHARS and LINES on a transient stream ask how much input waits and consume
-none. With <code>/dev/null</code> as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where correxxt answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as correxxt does,
-and no character is lost.</p>
+<h2 id="54-withdrawn"><a class="header" href="#54-withdrawn">54. Withdrawn</a></h2>
+<p>CHARS and LINES on a transient stream answer alike on correxxt and ooRexx
+r14152: <code>0</code> with <code>/dev/null</code> as standard input, and on a named pipe both wait
+for a character, which the next read returns. See the <a href="builtins/chars.html#r-bif.chars.transient">rule for
+CHARS</a> and the <a href="builtins/lines.html#r-bif.lines.transient">rule for LINES</a>.
+Withdrawn by the owner on 2026-12-19.</p>
 <h2 id="55-a-stream-opened-write"><a class="header" href="#55-a-stream-opened-write">55. A stream opened WRITE</a></h2>
 <p>A stream opened WRITE reads nothing: reads fail with ERROR, CHARS and LINES
 answer 0, and line positioning on a text stream is NOTREADY. ooRexx opens it
@@ -150050,10 +150540,12 @@ as end of file when it places writes, and overwrites it.</p>
 <h2 id="61-lineout-on-an-append-record-stream"><a class="header" href="#61-lineout-on-an-append-record-stream">61. LINEOUT on an APPEND record stream</a></h2>
 <p>On a record stream opened APPEND, LINEOUT completes the record at the end of
 the stream. ooRexx can raise a bare <code>93</code> there.</p>
-<h2 id="62-a-read-past-the-end"><a class="header" href="#62-a-read-past-the-end">62. A read past the end</a></h2>
+<h2 id="62-withdrawn"><a class="header" href="#62-withdrawn">62. Withdrawn</a></h2>
 <p>A CHARIN that reads nothing at the end, and a record-stream LINEIN that reads
-nothing, leave the stream NOTREADY with description <code>NOTREADY:EOF</code>. ooRexx
-leaves <code>ERROR:0</code>.</p>
+nothing, leave the stream <code>NOTREADY</code> with the description <code>NOTREADY:EOF</code> on
+correxxt and ooRexx r14152 alike. See the <a href="builtins/charin.html#r-bif.charin.end.state">rule for
+CHARIN</a> and the <a href="builtins/stream.html#r-bif.stream.description.end">rule for
+STREAM</a>. Withdrawn by the owner on 2026-12-19.</p>
 <h2 id="63-copy-of-a-class-a-rexxcontext-or-rexxinfo"><a class="header" href="#63-copy-of-a-class-a-rexxcontext-or-rexxinfo">63. COPY of a class, a RexxContext or <code>.RexxInfo</code></a></h2>
 <p>Copying a class object, a RexxContext or <code>.RexxInfo</code> raises <code>93.970</code> on every
 route. ooRexx copies them when the copy is reached through a scope override.</p>
@@ -151231,11 +151723,10 @@ takes, so <code>D</code> names a day. ooRexx's <code>endOf</code> raises <code>S
 and needs <code>DA</code> (<a href="classes/datetime.html#r-class.datetime.deviation.211">rule</a>). Ruled by the owner
 on 2026-12-11 (#1456).</p>
 <h2 id="212-datetimes-negative-first-weekday"><a class="header" href="#212-datetimes-negative-first-weekday">212. DateTime's negative first weekday</a></h2>
-<p><code>DateTime</code>'s <code>setStartOfWeek</code> raises <code>SYNTAX 88.916</code> for a negative number, as
-for any other number outside 0 to 7. ooRexx takes a negative whole number and
-starts the week on the day it names modulo 7, while it refuses 8 and over
-(<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by the owner on 2026-12-11
-(#1456).</p>
+<p>A first weekday given to <code>DateTime</code>'s <code>startOf</code> or <code>endOf</code> raises <code>SYNTAX 88.916</code> for a negative number, as for any other number outside 0 to 7. ooRexx
+takes a negative whole number and starts the week on the day it names modulo 7,
+while it refuses 8 and over (<a href="classes/datetime.html#r-class.datetime.deviation.212">rule</a>). Ruled by
+the owner on 2026-12-11 (#1456).</p>
 <h2 id="213-an-array-read-from-a-variablereference"><a class="header" href="#213-an-array-read-from-a-variablereference">213. An array read from a VariableReference</a></h2>
 <p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
 the variable: <code>DO OVER</code> a reference iterates the items of the array the variable

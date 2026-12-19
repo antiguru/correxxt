@@ -82,16 +82,16 @@
 <a href=#82 id=82 data-nosnippet>82</a><span class="doccomment">/// How often a socket held by another activity's call is looked at again.
 <a href=#83 id=83 data-nosnippet>83</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>RECHECK: Duration = Duration::from_millis(<span class="number">50</span>);
 <a href=#84 id=84 data-nosnippet>84</a>
-<a href=#85 id=85 data-nosnippet>85</a><span class="doccomment">/// A `mode` argument (88.916).
+<a href=#85 id=85 data-nosnippet>85</a><span class="doccomment">/// A `mode` argument (88.916): a word of which the first letter counts.
 <a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>mode_argument(interp: <span class="kw-2">&amp;mut </span>Interp, value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Mode, Failure&gt; {
 <a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = value <span class="kw">else </span>{
 <a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Mode::Read);
 <a href=#89 id=89 data-nosnippet>89</a>    };
 <a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">let </span>text = address::text_argument(interp, value)<span class="question-mark">?</span>.to_ascii_uppercase();
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">match </span>text.as_slice() {
-<a href=#92 id=92 data-nosnippet>92</a>        <span class="string">b"R" </span>=&gt; <span class="prelude-val">Ok</span>(Mode::Read),
-<a href=#93 id=93 data-nosnippet>93</a>        <span class="string">b"L" </span>=&gt; <span class="prelude-val">Ok</span>(Mode::Line),
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="string">b"W" </span>=&gt; <span class="prelude-val">Ok</span>(Mode::Write),
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">match </span>text.first() {
+<a href=#92 id=92 data-nosnippet>92</a>        <span class="prelude-val">Some</span>(<span class="string">b'R'</span>) =&gt; <span class="prelude-val">Ok</span>(Mode::Read),
+<a href=#93 id=93 data-nosnippet>93</a>        <span class="prelude-val">Some</span>(<span class="string">b'L'</span>) =&gt; <span class="prelude-val">Ok</span>(Mode::Line),
+<a href=#94 id=94 data-nosnippet>94</a>        <span class="prelude-val">Some</span>(<span class="string">b'W'</span>) =&gt; <span class="prelude-val">Ok</span>(Mode::Write),
 <a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(Raised::syntax(
 <a href=#96 id=96 data-nosnippet>96</a>            <span class="number">88</span>,
 <a href=#97 id=97 data-nosnippet>97</a>            <span class="number">916</span>,

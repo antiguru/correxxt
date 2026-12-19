@@ -309,8 +309,9 @@ say .Network~resolve("localhost")
 syntax: say condition("o")~additional[2]
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">ETIMEDOUT
+<pre><code class="language-output no-oracle">ETIMEDOUT
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="waiting-on-several-sockets"><a class="header" href="#waiting-on-several-sockets">Waiting on several sockets</a></h2>
 <div class="rule" id="r-oosockets.network.select"><a href="#r-oosockets.network.select">[oosockets.network.select]</a></div>
 <p><code>select(sockets [, timeout] [, mode])</code> waits until at least one of the sockets
@@ -327,7 +328,8 @@ data has come, or its stream has ended, failed or been closed; a server is
 ready when a client waits for <code>accept</code>. With <code>L</code> a connection is ready only
 when a whole line has come, or its stream has ended. With <code>W</code> a connection is
 ready when it takes more data without waiting, and a server only once it is
-closed. The mode is <code>R</code>, <code>L</code> or <code>W</code>, in either case.</p>
+closed. The mode is a word of which only the first letter counts, <code>R</code>, <code>L</code> or
+<code>W</code> in either case: <code>Read</code>, <code>line</code> and <code>w</code> are modes.</p>
 <div class="rule" id="r-oosockets.network.select.kept"><a href="#r-oosockets.network.select.kept">[oosockets.network.select.kept]</a></div>
 <p>Before it first looks at the sockets, <code>select</code> sends what <code>bufferOutput</code> kept
 on each connection, as much as goes without waiting, unless a write is under
@@ -341,8 +343,8 @@ timeout.</p>
 <div class="rule" id="r-oosockets.network.select.arguments"><a href="#r-oosockets.network.select.arguments">[oosockets.network.select.arguments]</a></div>
 <p>A <code>sockets</code> that is not a collection, or an item that is not a socket, raises
 <code>SYNTAX 88.917</code>; a timeout that is not <code>.nil</code> or a number of seconds raises
-<code>88.917</code> (<code>88.925</code> for a negative one), a mode that is not <code>R</code>, <code>L</code> or <code>W</code>
-<code>88.916</code>. <code>sockets</code> is required (<code>93.901</code>), and arguments past the mode raise
+<code>88.917</code> (<code>88.925</code> for a negative one), a mode that does not begin with <code>R</code>, <code>L</code> or <code>W</code>,
+the null string and a mode with a leading blank included, <code>88.916</code>. <code>sockets</code> is required (<code>93.901</code>), and arguments past the mode raise
 <code>93.902</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -353,11 +355,12 @@ d = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~lineOut("hello")
 r = .Network~select(all, 5)
 say r~items (r[1] == srv) (r[2] == s)
-say .Network~select(.list~of(c), 0, "w")~items
+say .Network~select(.list~of(c), 0, "w")~items .Network~select(.list~of(c), 0, "Writable")~items
 call try '.Network~select(c)'
 call try '.Network~select(.array~of(c, 42))'
 call try '.Network~select(all, -1)'
 call try '.Network~select(all, 0, "x")'
+call try '.Network~select(all, 0, " r")'
 c~close; d~close; s~close; srv~close
 exit
 try:
@@ -370,10 +373,11 @@ bad: say condition("o")~code
 </code></pre>
 <pre><code class="language-output">0
 2 1 1
-1
+1 1
 88.917
 88.917
 88.925
+88.916
 88.916
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>

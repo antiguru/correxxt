@@ -772,10 +772,10 @@
 <a href=#772 id=772 data-nosnippet>772</a>    </span>Ended(Waited),
 <a href=#773 id=773 data-nosnippet>773</a>}
 <a href=#774 id=774 data-nosnippet>774</a>
-<a href=#775 id=775 data-nosnippet>775</a><span class="doccomment">/// How long a command's wait on the baton goes between looks for a posted
-<a href=#776 id=776 data-nosnippet>776</a>/// halt ([`Interp::collect_on_baton`]): the halt ends the wait at most this
-<a href=#777 id=777 data-nosnippet>777</a>/// much after it arrives.
-<a href=#778 id=778 data-nosnippet>778</a></span><span class="kw">const </span>HALT_POLL: std::time::Duration = std::time::Duration::from_millis(<span class="number">10</span>);
+<a href=#775 id=775 data-nosnippet>775</a><span class="doccomment">/// How long a command's wait on the baton, or the wait of `SysGetKey`, goes
+<a href=#776 id=776 data-nosnippet>776</a>/// between looks for a posted halt ([`Interp::collect_on_baton`]): the halt
+<a href=#777 id=777 data-nosnippet>777</a>/// ends the wait at most this much after it arrives.
+<a href=#778 id=778 data-nosnippet>778</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>HALT_POLL: std::time::Duration = std::time::Duration::from_millis(<span class="number">10</span>);
 <a href=#779 id=779 data-nosnippet>779</a>
 <a href=#780 id=780 data-nosnippet>780</a><span class="doccomment">/// What kills a simulation-mode command child's process group, which the
 <a href=#781 id=781 data-nosnippet>781</a>/// child leads, once the child itself has been handed to a thread.

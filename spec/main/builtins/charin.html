@@ -177,7 +177,6 @@
 <pre><code>CHARIN([name] [, [start] [, length]])
 </code></pre>
 <p class="references">ANSI: 9.7.1; rexxref: Functions &gt; Built-in Functions &gt; CHARIN (Character Input)</p>
-<p class="deviations">Deviations: D62</p>
 <p>CHARIN reads characters from a <a href="index.html#r-bif.index.stream.name">stream</a> and answers
 them as a string. It reads from the stream's read position, which a <code>start</code>
 argument can set first, and it reads as many characters as <code>length</code> asks
@@ -302,6 +301,19 @@ nothing; only the next call, which finds none, does. The example shows the
 condition raised after the clause that made the call, which is when a
 <code>CALL ON</code> trap runs.</p>
 </blockquote>
+<div class="rule" id="r-bif.charin.end.state"><a href="#r-bif.charin.end.state">[bif.charin.end.state]</a></div>
+<p>A CHARIN that reads no character because the data is at its end leaves the
+stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
+answers them with its <code>S</code> and <code>D</code> options).</p>
+<pre><code class="language-rexx">f = 'spec-charin-end-state.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">ab [] NOTREADY NOTREADY:EOF
+</code></pre>
 <div class="rule" id="r-bif.charin.zero"><a href="#r-bif.charin.zero">[bif.charin.zero]</a></div>
 <p>When <code>length</code> is 0, CHARIN reads nothing and returns the null string. If
 <code>start</code> is given and names a character of the stream, it still sets the read
@@ -377,21 +389,6 @@ return
 <pre><code class="language-output">notready STDIN
 notready STDIN
 [] [] []
-</code></pre>
-<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-bif.charin.deviation.62"><a href="#r-bif.charin.deviation.62">[bif.charin.deviation.62]</a></div>
-<p>A CHARIN that reads no character because the data is at its end leaves the
-stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
-answers them with its <code>S</code> and <code>D</code> options). ooRexx leaves the state <code>ERROR</code>,
-with the description <code>ERROR:0</code>.</p>
-<pre><code class="language-rexx">f = 'spec-charin-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
-call sysfiledelete f
-</code></pre>
-<pre><code class="language-output">ab [] NOTREADY NOTREADY:EOF
 </code></pre>
 
                     </main>

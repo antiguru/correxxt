@@ -323,8 +323,8 @@ and asks it of the first. A failure on the first raises.</p>
 read as before, <code>SO_KEEPALIVE</code>, <code>TCP_NODELAY</code>, <code>SO_RCVBUF</code> and <code>SO_SNDBUF</code>
 read <code>0</code>, and <code>TCP_KEEPCNT</code>, <code>TCP_KEEPIDLE</code> and <code>TCP_KEEPINTVL</code> read what was
 set, or <code>.nil</code>. Any other option, and setting one of the system's, raises
-<code>SYNTAX 48.3</code> with <code>EBADF</code> and the option's name before <code>socket is closed</code>,
-for a server too. Setting an attribute of a closed server raises
+<code>SYNTAX 48.3</code> with <code>EBADF</code>, <a href="index.html#r-oosockets.index.errors.kind">the kind</a>
+<code>CLOSED</code>, and the option's name before <code>socket is closed</code>, for a server too. Setting an attribute of a closed server raises
 <code>the server socket is closed</code>, as its other methods do
 (<a href="#r-oosockets.options.attributes">the attributes</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -333,22 +333,37 @@ c~keepAliveCount = 4
 c~close
 say c~option("SO_RCVBUF") c~option("TCP_KEEPCNT") c~option("SO_REUSEADDR")
 say c~option("TCP_KEEPIDLE") == .nil
-signal on syntax
-say c~option("SO_TYPE")
-syntax:
-say condition("o")~code condition("o")~additional[2]
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
 srv~close
+cases = .array~of("c~option('SO_TYPE')", "c~option('SO_RCVBUF', 4096)", -
+                  "u~option('SO_RCVBUF', 4096)", "srv~option('SO_RCVBUF', 4096)")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch e = syntax
+    say e~code e~additional[2] e~additional[6]
+  end
+end
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">0 4 0
 1
-48.3 EBADF
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
 </code></pre>
 <h2 id="options"><a class="header" href="#options">options</a></h2>
 <div class="rule" id="r-oosockets.options.options"><a href="#r-oosockets.options.options">[oosockets.options.options]</a></div>
-<p><code>options</code> returns a new <code>StringTable</code> of every name and what <code>option</code> returns
-for it, <code>.nil</code> where <code>option</code> raises or the socket's class has no such option.
-<code>SO_ERROR</code> is always <code>.nil</code> in it, so that asking does not clear an error.</p>
+<p><code>options</code> returns a new <code>StringTable</code> of the names the socket's class has and
+what <code>option</code> returns for each, <code>.nil</code> where <code>option</code> raises. A class has every
+name but those it leaves out: a <code>UDPSocket</code> and a <code>MulticastSocket</code> leave out
+<code>SO_KEEPALIVE</code>, <code>SO_LINGER</code>, <code>SO_OOBINLINE</code>, <code>TCP_KEEPCNT</code>, <code>TCP_KEEPIDLE</code>,
+<code>TCP_KEEPINTVL</code> and <code>TCP_NODELAY</code>, which are those of a connection, and a Unix
+socket the names <a href="#r-oosockets.options.unix">it has none of</a>. <code>SO_ERROR</code> is
+always <code>.nil</code> in it, so that asking does not clear an error.</p>
 <div class="rule" id="r-oosockets.options.class"><a href="#r-oosockets.options.class">[oosockets.options.class]</a></div>
 <p><code>options</code>, sent to a class, returns the same for a new socket of the class: a
 connection over IPv4 for <code>TCPSocket</code> (over IPv6 for the names only IPv6 has),
@@ -356,7 +371,7 @@ a server for any address for <code>TCPServerSocket</code>, a Unix domain socket 
 <code>UnixSocket</code> and <code>UnixServerSocket</code>.</p>
 <pre><code class="language-rexx">t = .TCPSocket~options
 say t~items t["SO_TYPE"] t["SO_REUSEADDR"] (t["SO_ERROR"] == .nil)
-say .TCPServerSocket~options["SO_REUSEADDR"]
+say .TCPServerSocket~options["SO_REUSEADDR"] .UnixSocket~options~items
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~noDelay = 1
@@ -365,14 +380,15 @@ c~close; srv~close
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">26 STREAM 0 1
-1
+1 12
 1 StringTable
 </code></pre>
 <div class="rule" id="r-oosockets.options.datagram"><a href="#r-oosockets.options.datagram">[oosockets.options.datagram]</a></div>
 <p>A <a href="udpsocket.html"><code>UDPSocket</code></a> and a <a href="multicastsocket.html"><code>MulticastSocket</code></a>
 have the names a <code>TCPSocket</code> has, with these differences. <code>SO_RCVTIMEO</code> is
 <code>receiveTimeout</code> in milliseconds, and setting it raises <code>SYNTAX 88.937</code>;
-<code>SO_SNDTIMEO</code> is 0, and setting it raises <code>88.936</code>; <code>SO_LINGER</code> is <code>0 0</code>,
+<code>SO_SNDTIMEO</code> is <code>sendTimeout</code> in milliseconds, and setting it raises
+<code>88.937</code>; <code>SO_LINGER</code> is <code>0 0</code>,
 and setting it raises <code>88.938</code>, for there is no connection to linger on. <code>SO_REUSEADDR</code>
 and <code>SO_REUSEPORT</code> are 0, and 1 for a <code>MulticastSocket</code>, and cannot be set.
 <code>SO_BROADCAST</code> is the attribute <code>broadcast</code>, and <code>SO_RCVBUF</code> and <code>SO_SNDBUF</code>
@@ -389,6 +405,7 @@ u~option("SO_LINGER", 1)
 syntax:
 say condition("o")~code
 say .UDPSocket~options["SO_REUSEADDR"] .MulticastSocket~options["SO_REUSEPORT"]
+say .UDPSocket~options~items u~options~items (.UDPSocket~options~hasIndex("TCP_NODELAY"))
 u~close
 say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 ::requires "oosockets.cls"
@@ -396,6 +413,7 @@ say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 <pre><code class="language-output">2500 DGRAM 0 0
 88.938
 0 1
+19 19 0
 0 0
 </code></pre>
 <h2 id="the-attributes"><a class="header" href="#the-attributes">The attributes</a></h2>

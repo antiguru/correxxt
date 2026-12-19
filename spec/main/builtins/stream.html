@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -328,6 +328,38 @@ NOTREADY:EOF
 READY:
 ERROR: 1
 ERROR: 1
+</code></pre>
+<div class="rule" id="r-bif.stream.description.end"><a href="#r-bif.stream.description.end">[bif.stream.description.end]</a></div>
+<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
+with the description <code>NOTREADY:EOF</code>: a <code>CHARIN</code> of nothing, and a <code>LINEIN</code> of a
+text stream or of a record stream.</p>
+<pre><code class="language-rexx">f = 'spec-stream-description-end.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+x = charin(f, 1, 2)
+say stream(f, 'd')
+x = charin(f, , 1)
+say stream(f, 'd')
+x = linein(f, 1)
+say stream(f, 'd')
+x = linein(f)
+say stream(f, 'd')
+call stream f, 'c', 'close'
+call stream f, 'c', 'open read binary reclength 1'
+x = linein(f) || linein(f)
+say x stream(f, 'd')
+x = linein(f)
+say '[' || x || ']' stream(f, 'd')
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">READY:
+NOTREADY:EOF
+READY:
+NOTREADY:EOF
+ab READY:
+[] NOTREADY:EOF
 </code></pre>
 <h2 id="commands"><a class="header" href="#commands">Commands</a></h2>
 <div class="rule" id="r-bif.stream.command"><a href="#r-bif.stream.command">[bif.stream.command]</a></div>
@@ -1426,24 +1458,6 @@ return
 0 1 0
 0 1 1
 0 2
-</code></pre>
-<div class="rule" id="r-bif.stream.deviation.62"><a href="#r-bif.stream.deviation.62">[bif.stream.deviation.62]</a></div>
-<p>A read that finds nothing at the end of the data leaves the stream <code>NOTREADY</code>
-with the description <code>NOTREADY:EOF</code>. ooRexx leaves <code>ERROR:0</code> after a <code>CHARIN</code>
-of nothing.</p>
-<pre><code class="language-rexx">f = 'spec-stream-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-x = charin(f, 1, 2)
-say stream(f, 'd')
-x = charin(f, , 1)
-say stream(f, 'd')
-call charout f
-call sysfiledelete f
-</code></pre>
-<pre><code class="language-output">READY:
-NOTREADY:EOF
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.74"><a href="#r-bif.stream.deviation.74">[bif.stream.deviation.74]</a></div>
 <p>A stream opened <code>APPEND</code> on a file it can only write writes every line at the

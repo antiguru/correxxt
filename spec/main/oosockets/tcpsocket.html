@@ -616,8 +616,9 @@ wait, with <code>L</code> when a <code>lineIn</code> would not, and with <code>W
 A closed socket, or one at the end of its stream, is ready. It is
 <a href="network.html#r-oosockets.network.select"><code>Network~select</code></a> of the socket alone, and so
 sends what was kept first, and the socket is not ready to read while a read
-waits in another activity. The mode is one of <code>R</code>, <code>L</code> and <code>W</code>, in either case
-(<code>SYNTAX 88.916</code> otherwise).</p>
+waits in another activity. The mode is a word of which the first letter is <code>R</code>,
+<code>L</code> or <code>W</code>, in either case (<code>SYNTAX 88.916</code> otherwise), as <a href="network.html#r-oosockets.network.select.mode">the select
+rule</a> has it.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept

@@ -324,6 +324,54 @@ u~close
 0.25
 88.925
 </code></pre>
+<div class="rule" id="r-oosockets.udpsocket.sendtimeout"><a href="#r-oosockets.udpsocket.sendtimeout">[oosockets.udpsocket.sendtimeout]</a></div>
+<p><code>sendTimeout</code> limits each <code>send</code>'s wait for room in the system's buffer for what
+is sent, as <a href="index.html#r-oosockets.index.timeouts.argument">the timeout rule</a> has it; it
+returns the value as it was set, <code>.nil</code> at first, and is the option
+<code>SO_SNDTIMEO</code> in milliseconds to the nearest, <code>0</code> for none. A value that is
+neither <code>.nil</code> nor a number raises <code>SYNTAX 88.917</code>, and a negative one <code>88.925</code>.
+The setting and the option are kept once the socket is closed. A send waits
+only while the buffer is full; where the time, counted from the moment it found
+no room, is over, the datagram is not sent and the send raises <code>SYNTAX 48.3</code> with
+<code>timed out</code> and the host and the port, and the error name <code>ETIMEDOUT</code>. A
+<code>sendTimeout</code> of 0 gives up at once, without waiting. The limit applies to a
+connected socket's <code>send</code> as well.</p>
+<pre><code class="language-rexx">u = .UDPSocket~new(0, "127.0.0.1")
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.4
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.0005
+say u~sendTimeout u~option("SO_SNDTIMEO")
+call try 'u~sendTimeout = -1'
+call try 'u~sendTimeout = "soon"'
+call try 'u~option("SO_SNDTIMEO", 100)'
+u~send("x", "127.0.0.1", u~localPort)
+say u~receive~data
+u~sendTimeout = .nil
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 3
+u~close
+say u~sendTimeout u~option("SO_SNDTIMEO")
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  say condition("o")~code
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">The NIL object 0
+0.4 400
+0.0005 1
+88.925
+88.917
+88.937
+x
+The NIL object 0
+3 3000
+</code></pre>
 <div class="rule" id="r-oosockets.udpsocket.peek"><a href="#r-oosockets.udpsocket.peek">[oosockets.udpsocket.peek]</a></div>
 <p><code>peek</code> waits as <code>receive</code> does and returns the same <code>Datagram</code> the next
 <code>receive</code> returns, without taking it: the next <code>receive</code> or <code>peek</code> returns that
@@ -402,7 +450,9 @@ on <code>send(data)</code> sends to it, <code>receive</code> returns only what t
 Where the peer has nothing on its port, the system may say so, and the next
 <code>receive</code> or <code>send</code> raises <code>SYNTAX 48.3</code>; a socket that is not connected is
 never told. A host and a port given to <code>send</code> on a connected socket raise
-<code>SYNTAX 88.938</code>.</p>
+<code>SYNTAX 88.938</code>. A connect that the system makes to the socket's own address
+and port is undone: it raises <code>SYNTAX 48.3</code> with <code>ECONNREFUSED</code>, as a refusal
+does, and the socket is not connected afterwards.</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~connect("127.0.0.1", b~localPort)
@@ -419,6 +469,16 @@ a~close; b~close
 <pre><code class="language-output">1 127.0.0.1 1
 to the peer
 88.938
+</code></pre>
+<pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2] a~connected
+a~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED 0
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.connect.name"><a href="#r-oosockets.udpsocket.connect.name">[oosockets.udpsocket.connect.name]</a></div>
 <p>A host name is looked up as <a href="#r-oosockets.udpsocket.send.name">the send rule</a>

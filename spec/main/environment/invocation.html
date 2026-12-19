@@ -387,9 +387,9 @@ command of another Rexx program starts shares that program's <code>SESSION</code
 as <a href="commands.html#r-env.commands.rxqueue.child">the child rule</a> states.
 The monitors that connect the streams to the program are <a href="objects.html#r-env.objects.bindings">the
 bindings</a> of the environment objects. With
-<code>/dev/null</code> as standard input, what CHARS and LINES answer is Deviation 54
-(<a href="../builtins/chars.html#r-bif.chars.deviation.54">for CHARS</a>, <a href="../builtins/lines.html#r-bif.lines.deviation.54">for
-LINES</a>).</p>
+<code>/dev/null</code> as standard input, CHARS and LINES answer 0 at once, as they do for
+a standard input that holds no character (<a href="../builtins/chars.html#r-bif.chars.transient">for
+CHARS</a>, <a href="../builtins/lines.html#r-bif.lines.transient">for LINES</a>).</p>
 <pre><code class="language-rexx">say stream('STDIN', 'S') stream('STDOUT', 'S') stream('STDERR', 'S')
 say queued() rxqueue('Get')
 say .syscargs~items arg() '['arg(1)']'

@@ -177,7 +177,7 @@
 <pre><code>LINES([name] [, option])
 </code></pre>
 <p class="references">ANSI: 9.7.6; rexxref: Functions &gt; Built-in Functions &gt; LINES (Lines Remaining)</p>
-<p class="deviations">Deviations: D54, D58</p>
+<p class="deviations">Deviations: D58</p>
 <p>LINES tells whether a <a href="index.html#r-bif.index.stream.name">stream</a> has lines left to read,
 or, when asked, how many. It reads nothing and moves nothing.</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
@@ -317,19 +317,24 @@ return
 0 3
 0 3
 </code></pre>
+<h2 id="transient-streams"><a class="header" href="#transient-streams">Transient streams</a></h2>
+<div class="rule" id="r-bif.lines.transient"><a href="#r-bif.lines.transient">[bif.lines.transient]</a></div>
+<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a>, LINES answers as
+<a href="chars.html#r-bif.chars.transient">CHARS answers</a>, with either option: 1 when a
+character waits to be read and 0 when none does, and it waits for a character
+where CHARS waits. A character it finds stays for the next read.</p>
+<pre><code class="language-rexx">f = 'spec-lines-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf "one\ntwo\n") &gt;' f '&amp;'
+say lines(f) linein(f) lines(f, 'C') lines(f, 'N') linein(f)
+say lines() lines('stdin') lines(, 'C')
+call stream f, 'c', 'close'
+address system 'rm -f' f
+</code></pre>
+<pre><code class="language-output">1 one 1 1 two
+0 0 0
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-bif.lines.deviation.54"><a href="#r-bif.lines.deviation.54">[bif.lines.deviation.54]</a></div>
-<p>LINES of the standard input, or of any other transient stream, answers
-whether input waits to be read, 0 for none and otherwise a positive number
-that is not specified, and consumes none. When the input is empty, as it is
-for the examples of this book, the answer is 0. ooRexx answers 1 to some of
-these questions when the standard input is <code>/dev/null</code>, which holds no
-line. For an empty pipe, a pipe that holds data, and a file, it answers as
-this rule says.</p>
-<pre><code class="language-rexx">say lines() lines('stdin') lines(, 'C')
-</code></pre>
-<pre><code class="language-output">0 0 0
-</code></pre>
 <div class="rule" id="r-bif.lines.deviation.58"><a href="#r-bif.lines.deviation.58">[bif.lines.deviation.58]</a></div>
 <p>With the option <code>C</code>, LINES answers the lines that remain after the read
 position, whatever was done to the stream before. ooRexx's count can be

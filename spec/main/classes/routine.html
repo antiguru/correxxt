@@ -808,7 +808,10 @@ directive makes it is the package of the program that holds the directive. For
 a routine made by <code>new</code> or <code>newFile</code> it is the package that <code>new</code> made, as
 <a href="method.html#r-class.method.new.context">the context rule</a> says, which is named by the
 name argument or the file name, and is the same object every time. For
-<code>loadExternalRoutine</code> it is <code>.nil</code>. The method takes no argument.</p>
+<code>loadExternalRoutine</code> it is <code>.nil</code> until a <code>::ROUTINE</code> directive binds the
+library routine, and the package of the first directive that did afterwards,
+as <a href="../directives/routine.html#r-dir.routine.external.object">the object rule</a> says. The method takes no
+argument.</p>
 <pre><code class="language-rexx">me = .context~package
 r = me~findRoutine('PLAIN')
 say (r~package == me) (r~package == r~package)

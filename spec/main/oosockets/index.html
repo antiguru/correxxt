@@ -309,12 +309,12 @@ that has no words of its own is <code>system failure</code>, where the system fa
 more than the words do, it follows them after a colon and a blank, and the
 words after the colon are not specified.</p>
 <div class="rule" id="r-oosockets.index.errors.additional"><a href="#r-oosockets.index.errors.additional">[oosockets.index.errors.additional]</a></div>
-<p>The condition's <code>ADDITIONAL</code> is an array of five strings: what failed with the
+<p>The condition's <code>ADDITIONAL</code> is an array of six strings: what failed with the
 hosts and port in parentheses, as the message has it; the system's name for
 the error, such as <code>ECONNREFUSED</code> or <code>EAI_NONAME</code>, or <code>ETIMEDOUT</code> for a timeout
 the package's own; the system's number for it, <code>0</code> where it has none; the
-system's text for it, the null string where it has none; and where it failed,
-<code>SOCKET</code>, <code>TLS</code> or <code>DNS</code>.</p>
+system's text for it, the null string where it has none; where it failed,
+<code>SOCKET</code>, <code>TLS</code> or <code>DNS</code>; and <a href="#r-oosockets.index.errors.kind">the kind of the failure</a>.</p>
 <pre><code class="language-rexx">signal on syntax
 say .Network~resolve("localhost", 0)
 syntax:
@@ -331,6 +331,45 @@ end
 [0]
 []
 [SOCKET]
+[TIMEOUT]
+</code></pre>
+<div class="rule" id="r-oosockets.index.errors.kind"><a href="#r-oosockets.index.errors.kind">[oosockets.index.errors.kind]</a></div>
+<p>The sixth item of <code>ADDITIONAL</code> is the kind of the failure, for a program that
+does one thing after some failures and another after the rest. It is the same
+on every system, whatever the system's name for the error is: <code>TIMEOUT</code> for a
+timeout, the package's own or the system's; <code>REFUSED</code> for a connection to
+which nobody listens; <code>UNREACHABLE</code> where there is no route to the machine or
+to its network; <code>NAME</code> for every failure to look a name up, a refused lookup
+beyond the <a href="#r-oosockets.index.lookups.limit">limit</a> included; <code>CLOSED</code> for a
+use of a socket that is closed; <code>PERMISSION</code> where the system does not allow
+the call; and <code>OTHER</code> for any other failure.</p>
+<pre><code class="language-rexx">t = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPServerSocket~new(0, "127.0.0.1")
+port = s~localPort
+s~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
+cases = .array~of(".Network~resolve('kind-timeout.invalid', 0)", -
+                  ".Network~resolve('no-such-host.invalid')", -
+                  "u~receive", -
+                  ".TCPSocket~new('127.0.0.1', port)", -
+                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch c = syntax
+    say c~additional[6]
+  end
+end
+t~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">TIMEOUT
+NAME
+CLOSED
+REFUSED
+OTHER
 </code></pre>
 <h2 id="lookups"><a class="header" href="#lookups">Lookups</a></h2>
 <div class="rule" id="r-oosockets.index.lookups"><a href="#r-oosockets.index.lookups">[oosockets.index.lookups]</a></div>
@@ -347,11 +386,75 @@ its canonical name, the name of an address) and of what. The environment
 variable <code>OOSOCKETS_TEST_LOOKUP_DELAY</code>, which is for the package's own tests,
 holds up each lookup by its milliseconds; a question asked under another value
 of it is another question.</p>
+<div class="rule" id="r-oosockets.index.test-switches"><a href="#r-oosockets.index.test-switches">[oosockets.index.test-switches]</a></div>
+<p>The library <code>oosockets</code> has a routine <code>oosockets_test_switches</code>, which a
+program binds with <code>::ROUTINE ... EXTERNAL "LIBRARY oosockets oosockets_test_switches"</code>. It answers 0, which tells the package's tests to
+leave out the tests that need one of the switches they set. Of those switches,
+correxxt reads only <code>OOSOCKETS_TEST_LOOKUP_DELAY</code>
+(<a href="#r-oosockets.index.lookups.join">the join rule</a>). The routine raises
+<code>SYNTAX 88.922</code> when it is given an argument.</p>
+<pre><code class="language-rexx">say switches()
+signal on syntax
+say switches(1)
+exit
+syntax:
+  say condition('O')~code
+  exit
+::routine switches external "LIBRARY oosockets oosockets_test_switches"
+</code></pre>
+<pre><code class="language-output">0
+88.922
+</code></pre>
 <div class="rule" id="r-oosockets.index.lookups.limit"><a href="#r-oosockets.index.lookups.limit">[oosockets.index.lookups.limit]</a></div>
 <p>At most 64 lookups are under way at a time, given up or not. A lookup beyond
 them is refused at once with <code>SYNTAX 48.3</code>, whose <code>ADDITIONAL</code> names the
 refusal (<code>too many lookups under way (64)</code>) and whose error name is
 <code>EAI_AGAIN</code>, the name of a failure that may succeed later.</p>
+<h2 id="system-sockets"><a class="header" href="#system-sockets">System sockets</a></h2>
+<div class="rule" id="r-oosockets.index.handles"><a href="#r-oosockets.index.handles">[oosockets.index.handles]</a></div>
+<p><code>handle</code> and <code>handles</code> of a <code>TCPSocket</code>, a <code>TCPServerSocket</code>, a <code>UDPSocket</code> and
+the classes derived from them answer the sockets of the system that the object
+holds, as whole numbers, the descriptors that a program hands to the system.
+<code>handles</code> returns a new <code>Array</code> at every call, with one number for each system
+socket: one for a connection, one for each item of <code>localAddresses</code> for a server
+or a <code>UDPSocket</code>, in the order of that array. <code>handle</code> returns the first number.
+A closed object holds none, so <code>handle</code> returns <code>.nil</code> and <code>handles</code> an empty
+array. A number stays the same while its socket is open, and no two open sockets
+have the same one; once a socket is closed, the system may give its number to
+another. The numbers themselves are the system's choice, and a program should
+not rely on any. A method that takes no argument raises <code>SYNTAX 93.902</code> when
+given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the deviation rule</a> says.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+a = srv~accept
+u = .UDPSocket~new(0, "127.0.0.1")
+do s over srv, c, a, u
+  say s~class~id s~handle~datatype("W") (s~handles~items) (s~handles[1] == s~handle)
+end
+say (c~handle \== a~handle) (c~handle \== srv~handle) (a~handle \== srv~handle)
+say (srv~handles \== srv~handles)
+h = c~handle
+c~lineOut("x"); say a~lineIn
+say (h == c~handle)
+do s over srv, c, a, u
+  s~close
+  say s~handle s~handles~items
+end
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">TCPSERVERSOCKET 1 1 1
+TCPSOCKET 1 1 1
+TCPSOCKET 1 1 1
+UDPSOCKET 1 1 1
+1 1 1
+1
+x
+1
+The NIL object 0
+The NIL object 0
+The NIL object 0
+The NIL object 0
+</code></pre>
 <h2 id="timeouts-activities-and-halt"><a class="header" href="#timeouts-activities-and-halt">Timeouts, activities and HALT</a></h2>
 <div class="rule" id="r-oosockets.index.timeouts.argument"><a href="#r-oosockets.index.timeouts.argument">[oosockets.index.timeouts.argument]</a></div>
 <p>A timeout is <code>.nil</code>, for no limit, or a number of seconds that is not
@@ -389,8 +492,9 @@ c = condition("o")
 say c~additional[1] c~additional[2] (time("e") - t &lt; 2)
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">timed out (localhost) ETIMEDOUT 1
+<pre><code class="language-output no-oracle">timed out (localhost) ETIMEDOUT 1
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-oosockets.index.timeouts.activities"><a href="#r-oosockets.index.timeouts.activities">[oosockets.index.timeouts.activities]</a></div>
 <p>A method that waits for the network makes only the activity that called it
 wait; the other activities run on, and may call the package meanwhile.</p>
