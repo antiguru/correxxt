@@ -234,8 +234,11 @@ LP 1
 model: O_both_nobuffer=READY: READY 1 1;CO_abc=0 READY 1 1;LO_de=0 READY 1 1;CI_2=ab READY 1 1;LI=cde READY 1 1;Q_read=1 READY 1 1;S_=1=S93.958 READY 1 1;CO_x_3=S93.958 READY 1 1;CI_1_1=S93.958 READY 1 1;LI_1=S93.958 READY 1 1;LP_1=S93.958 READY 1 1; [-]
 
 # CHARS and LINES on a transient stream answer 1: what waits cannot be
-# counted without reading it (iostrms.xml:189-193).
-case name=transient-counts transient=1
+# counted without reading it (iostrms.xml:189-193). The oracle cannot be
+# judged on it: after CHARS or LINES has set a character aside, its CHARIN of
+# a length over 1 on a stream opened BOTH NOBUFFER answers that character and
+# then a byte it did not read, so the answer differs from run to run.
+case name=transient-counts transient=1 oracle=charin-after-a-count-answers-a-stale-byte
 O both nobuffer
 CO abcd
 LO e
