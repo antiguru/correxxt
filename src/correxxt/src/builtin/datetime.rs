@@ -10,8 +10,6 @@
 //! time('E') immediately      0.000023   so that R did reset
 //! ```
 
-use chrono::{Offset, TimeZone};
-
 use correxxt_core::ObjRef;
 use correxxt_num::Number;
 
@@ -785,31 +783,60 @@ fn now_base_time(interp: &mut Interp) -> i64 {
     micros
 }
 
+/// The host's zone: the process's `TZ`, else the system's (`/etc/localtime`
+/// on Unix, the zone Windows is set to), as glibc's `localtime` reads it for
+/// ooRexx. A `TZ` that names no zone reads as UTC, as glibc reads it.
+///
+/// jiff keeps the zone it read for up to five minutes, so a change to the
+/// system's zone during a run shows within that time rather than at once. On
+/// Windows the zone Windows is set to is looked up by its IANA name in the
+/// database jiff bundles, a `TZ` holding an IANA name is honoured, and a
+/// Windows zone with no IANA name reads as UTC. The spec leaves the host's
+/// zone unspecified, so none of these is a Deviation.
+fn host_zone() -> jiff::tz::TimeZone {
+    jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC)
+}
+
+/// Microseconds in 400 Gregorian years, after which the calendar, and so a
+/// zone's rule for the years past its last transition, repeats.
+const CYCLE_MICROS: i64 = 146_097 * MICROSECONDS_IN_DAY;
+/// The instants an offset is read for: -262,143-01-01 to the end of
+/// 262,142, the range chrono read when this offset came from it. Outside it
+/// the offset is 0, as it was.
+const OFFSET_FIRST: i64 = -8_334_601_228_800 * MICROSECONDS;
+const OFFSET_LAST: i64 = 8_210_266_876_800 * MICROSECONDS - 1;
+
+/// `unix_micros` moved whole 400-year cycles into the years jiff reads,
+/// -9,999 to 9,999, where the zone answers as it does at `unix_micros`: past
+/// the zone's last transition (or before its first) either way. `None`
+/// outside [`OFFSET_FIRST`] to [`OFFSET_LAST`].
+fn within_jiff_years(unix_micros: i64) -> Option<i64> {
+    if !(OFFSET_FIRST..=OFFSET_LAST).contains(&unix_micros) {
+        return None;
+    }
+    let low = jiff::Timestamp::MIN.as_microsecond() + CYCLE_MICROS / 400;
+    let high = jiff::Timestamp::MAX.as_microsecond() - CYCLE_MICROS / 400;
+    let mut at = unix_micros;
+    if at > high {
+        at -= (at - high).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    if at < low {
+        at += (low - at).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    Some(at)
+}
+
 /// Microseconds the host's local zone is ahead of UTC at `utc_micros`,
 /// which is [`UNIX_BASE_TIME`]-based like every other reading here.
 ///
 /// `.File`'s timestamps read through this too: a file's stamp is encoded at
 /// the offset in force **at that stamp**, not at the offset in force now.
 pub(crate) fn local_offset_micros(utc_micros: i64) -> i64 {
-    let unix_micros = utc_micros - UNIX_BASE_TIME;
-    let secs = unix_micros.div_euclid(MICROSECONDS);
-    let nanos =
-        u32::try_from(unix_micros.rem_euclid(MICROSECONDS) * 1_000).expect("below a second");
-    match chrono::Local.timestamp_opt(secs, nanos) {
-        chrono::offset::LocalResult::Single(at) => {
-            i64::from(at.offset().fix().local_minus_utc()) * MICROSECONDS
-        }
-        // An instant the host's zone maps to zero or two local readings --
-        // the hour a DST jump skips, and the hour it repeats. `Ambiguous`
-        // carries both; the earlier is what `localtime` answers for a
-        // repeated hour, and `None` cannot arise from a real clock sample
-        // because a skipped hour never occurs. Neither is a reason to fail
-        // a `DATE` call, so both fall back to the zone's offset now.
-        chrono::offset::LocalResult::Ambiguous(earlier, _) => {
-            i64::from(earlier.offset().fix().local_minus_utc()) * MICROSECONDS
-        }
-        chrono::offset::LocalResult::None => 0,
-    }
+    within_jiff_years(utc_micros - UNIX_BASE_TIME)
+        .and_then(|at| jiff::Timestamp::from_microsecond(at).ok())
+        .map_or(0, |at| {
+            i64::from(host_zone().to_offset(at).seconds()) * MICROSECONDS
+        })
 }
 
 /// The seconds `zone` is ahead of UTC at `utc_micros`, as
