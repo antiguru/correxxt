@@ -86,9 +86,6 @@ impl Interp {
         // object does not exist yet: a `::CLASS` has no class object until
         // the install pass creates one.
         let mut staged: BTreeMap<AnnotatedSite, Vec<(Box<[u8]>, Box<[u8]>)>> = BTreeMap::new();
-        // Every write to a `Directive` target, in `::ANNOTATE` order, which
-        // is the order a shared library `Routine` object's table takes them in.
-        let mut directive_writes: Vec<(usize, Box<[u8]>, Box<[u8]>)> = Vec::new();
         // The package's routine records, handed over where this walk finishes
         // as `resolveDependencies` hands its tables to the package, so a
         // translation that raises leaves none.
@@ -173,12 +170,29 @@ impl Interp {
                             let name = program.symbols.name(annotation.name).as_bytes();
                             pairs.retain(|(held, _)| **held != *name);
                             pairs.push((name.into(), annotation.value.clone()));
+                            // The shared object of a library routine takes
+                            // the write now, in `::ANNOTATE` order, because a
+                            // later directive bound to the same routine copies
+                            // that object's table as it stands where the
+                            // directive is, in this file or another.
                             if let AnnotatedSite::Directive(directive) = site {
-                                directive_writes.push((
+                                let installed = InstalledRoutine {
+                                    program: id,
                                     directive,
-                                    name.into(),
-                                    annotation.value.clone(),
-                                ));
+                                };
+                                let shared = routine_codes
+                                    .iter()
+                                    .find(|(held, _)| *held == installed)
+                                    .map(|(_, row)| *row)
+                                    .filter(|row| {
+                                        self.library_routine_owners.get(row) == Some(&installed)
+                                    });
+                                if let Some(code) = shared {
+                                    self.record_annotations(
+                                        &[environment::Annotated::LibraryRoutine(code)],
+                                        &[(name.into(), annotation.value.clone())],
+                                    );
+                                }
                             }
                         }
                     }
@@ -256,8 +270,17 @@ impl Interp {
                     // Only the first binding finds the shared code without a
                     // package, so only that directive's routine is the shared
                     // object. A later one, in this package or another, gets a
-                    // copy that reports its own package.
-                    self.library_routine_owners.entry(row).or_insert(installed);
+                    // copy that reports its own package and starts with the
+                    // annotations the shared object holds at this directive.
+                    let owner = *self.library_routine_owners.entry(row).or_insert(installed);
+                    if owner != installed {
+                        let held =
+                            self.annotation_pairs(&environment::Annotated::LibraryRoutine(row));
+                        staged
+                            .entry(AnnotatedSite::Directive(index))
+                            .or_default()
+                            .extend(held);
+                    }
                 }
             }
             if let Some(row) = internal {
@@ -380,21 +403,6 @@ impl Interp {
                 AnnotatedSite::Member(_, name) => environment::Annotated::Unattached(id, name),
             };
             self.record_annotations(&[site], &pairs);
-        }
-        // `::ANNOTATE ROUTINE` of the directive whose routine is the shared
-        // object of a library procedure writes into that object's table. Any
-        // other directive's routine is an object of its own.
-        for (directive, name, value) in directive_writes {
-            let installed = InstalledRoutine {
-                program: id,
-                directive,
-            };
-            if let Some(code) = self.shared_library_routine_code(installed) {
-                self.record_annotations(
-                    &[environment::Annotated::LibraryRoutine(code)],
-                    &[(name, value)],
-                );
-            }
         }
 
         for index in &order {
