@@ -9,7 +9,7 @@
 # `the_row_files_hold_only_checked_rows` (`tests/suite.rs`) asserts each is
 # present. A `platform windows` row is a test of a group below
 # `extensions/platform/windows/`, which needs a Windows API this host lacks.
-# ootest revision 13936
+# ootest revision 14153
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE2	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysCurPos	TESTCURPOS	NotRun	restrictOS line 43
@@ -35,6 +35,19 @@ base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP4	NotRun	restrictOS line 
 base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP5	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP6	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP7	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysFileErrors	TEST_CLS_WITHOUT_CONSOLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_COPY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_COPY_DIRECTORY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_CREATION_TIME	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_DELETE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_JUNCTION	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MKDIR	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MOVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MOVE_TO_ITSELF	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_OPEN_FILE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_RMDIR	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_SET_INVALID_DATE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_SYMBOLIC_LINKS	NotRun	restrictOS line 42
 base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX1	NotRun	restrictOS line 44
 base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX2	NotRun	restrictOS line 44
 base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX3	NotRun	restrictOS line 44
@@ -180,6 +193,7 @@ base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_SYNTAX4
 doc/rexxref/chapter7/Section4	TEST_BEEP_EXAMPLE_7_4_6	NotRun	test type DOC_EXAMPLE_NOISE_TEST
 extensions/platform/windows/ole/ExcelQuickTest	TEST_GOODCREATION	NotRun	platform windows
 extensions/platform/windows/ole/ExcelQuickTest	TEST_GOODOS	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_ARRAY_TO_VARIANT_POINTER	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_CLSID_PROGID	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_EVENT_ARGUMENTS_IN_ORDER	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_EVENT_NO_VALUE_RETURNED	NotRun	platform windows
@@ -189,6 +203,7 @@ extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_OK	NotRun	pla
 extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_THIRD_OF_FOUR	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_HASOLEMETHOD	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_LONG_EXCEPTION_DESCRIPTION	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_TYPED_SAFE_ARRAYS	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_TYPE_MISMATCH_ARGUMENT_NUMBER	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_VT_BOOL_NOT_LOGICAL	NotRun	platform windows
 extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS01	NotRun	platform windows
@@ -251,9 +266,14 @@ extensions/platform/windows/ole/RexxProcess	TESTPROCESS	NotRun	platform windows
 extensions/platform/windows/ole/SpecialFolders	TEST_SHELL_NAMESPACE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_0MSSLEEP_WORKS	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_1MSSLEEP_GOOD_VALUE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_DAMAGED_BITMAP	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_DIALOG_TEMPLATE_SIZE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_LOCATE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_LONG_FONT_NAME	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_PACKAGELOAD	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_GOOD_VALUE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_WORKS	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_TBBUTTON_KEYWORDS	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_01CREATE	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_02EMPTY	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_03ISDATAAVAILABLE	NotRun	platform windows
@@ -271,6 +291,7 @@ extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_DEFAULTCHAR	
 extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_MAPPINGFLAGS	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_12UTF8_COPY_INVALID_CHARS	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_13CLEANUP	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLEAR_LONG_BACKUP_NAME	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE01	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE02	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CURRENTHANDLE_ATTRIBUTE	NotRun	platform windows
@@ -317,8 +338,19 @@ extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN04	NotRun	platform
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN_CLOSE	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS03	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS05	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_BINARY_DATA	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_COUNT_OUT_OF_RANGE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_MANY_STRINGS	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_START_OUT_OF_RANGE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_ADDDESKTOPICON_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_ADDSHORTCUT_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEDESKTOPICON_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEDESKTOPICON_NO_SUCH_ICON	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEGROUP_EMPTY_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEGROUP_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_EMPTY_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_SHOWGROUP_LONG_NAME	NotRun	platform windows
 regressions/bug2061_newline_misalignment	TEST_STDERR_NEWLINE	NotRun	restrictOS line 41
 regressions/bug2061_newline_misalignment	TEST_STDOUT_NEWLINE	NotRun	restrictOS line 41
 samples/windows/adsi	TEST_ADSI1	NotRun	restrictOS line 42
