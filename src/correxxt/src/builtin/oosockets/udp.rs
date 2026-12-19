@@ -483,10 +483,9 @@ impl Udp {
         rustix::net::connect(&member.socket, &destination).map_err(|e| e.raw_os_error())?;
         // The system lets a socket connect to its own address and port, so
         // that it hears itself: undone, as a refusal is.
-        if member
-            .local()
-            .is_some_and(|local| local.ip() == destination.ip() && local.port() == destination.port())
-        {
+        if member.local().is_some_and(|local| {
+            local.ip() == destination.ip() && local.port() == destination.port()
+        }) {
             self.disconnect_member(index);
             if self.peer.as_ref().is_some_and(|old| old.member == index) {
                 self.peer = None;

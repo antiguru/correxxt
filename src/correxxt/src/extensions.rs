@@ -538,10 +538,7 @@ static LIBRARIES: &[RustLibrary] = &[
                 crate::builtin::oosockets::udp::set_send_timeout,
             ),
             ("UDPSocket_handle", crate::builtin::oosockets::udp::handle),
-            (
-                "UDPSocket_handles",
-                crate::builtin::oosockets::udp::handles,
-            ),
+            ("UDPSocket_handles", crate::builtin::oosockets::udp::handles),
             (
                 "UDPSocket_broadcast",
                 crate::builtin::oosockets::options::udp_broadcast,

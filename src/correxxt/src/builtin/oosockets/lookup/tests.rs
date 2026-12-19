@@ -285,7 +285,12 @@ fn the_kind_of_a_failure_follows_the_error() {
     assert_eq!(NetError::timed_out().kind, Kind::Timeout);
     assert_eq!(NetError::os(libc::ETIMEDOUT).kind, Kind::Timeout);
     assert_eq!(NetError::os(libc::ECONNREFUSED).kind, Kind::Refused);
-    for errno in [libc::ENETUNREACH, libc::EHOSTUNREACH, libc::ENETDOWN, libc::EHOSTDOWN] {
+    for errno in [
+        libc::ENETUNREACH,
+        libc::EHOSTUNREACH,
+        libc::ENETDOWN,
+        libc::EHOSTDOWN,
+    ] {
         assert_eq!(NetError::os(errno).kind, Kind::Unreachable, "errno {errno}");
     }
     for errno in [libc::EACCES, libc::EPERM] {

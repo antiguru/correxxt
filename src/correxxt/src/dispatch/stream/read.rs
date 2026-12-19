@@ -147,5 +147,6 @@ pub(super) fn read_line_from(
 
 #[cfg(windows)]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
-    matches!(open.lookahead, correxxt_core::Lookahead::Byte(_)) || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
+    matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))
+        || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
 }
