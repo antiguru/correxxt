@@ -2693,14 +2693,9 @@ impl Interp {
     /// [`crate::ir::Op::Exec`]'s work, or [`crate::ir::Op::ExecWith`]'s from
     /// register `src`: the one arm both ops share in the driver.
     #[inline]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what the driver's shared arm holds, which the guard's compiled condition reads"
-    )]
     pub(crate) fn exec_op(
         &mut self,
         code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         index: usize,
         instruction: &Instruction,

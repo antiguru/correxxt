@@ -1556,9 +1556,7 @@ impl Interp {
                                     match pinned!(
                                         self,
                                         crate::pinning::PinKind::OpExec,
-                                        self.exec_op(
-                                            code, chunk, registers, index, clause, source, src
-                                        )
+                                        self.exec_op(code, registers, index, clause, source, src)
                                     ) {
                                         Ok(ExecOutcome::Done(flow)) => {
                                             break 'cold Ok(RegionEnd::Flowed(flow));
