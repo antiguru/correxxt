@@ -55,7 +55,7 @@ pub use feature::{Feature, Features, NIGHTLY};
 pub use image::{
     checked_program_image, program_from_image, program_from_static_image, program_image,
 };
-pub use scanner::{ResourceBody, Scanned, scan};
+pub use scanner::{ResourceBody, Scanned, scan, scan_to_error};
 pub use selector::Selector;
 pub use source::{ProgramSource, SourceKind};
 pub use token::{
@@ -68,7 +68,6 @@ use correxxt_inventory::errors::E99_914;
 use crate::block::translate_block;
 use crate::clause::{ClauseCursor, split_clauses};
 use crate::directive::{Declared, parse_directive};
-use crate::scanner::scan_to_error;
 use crate::selector::SelectorTable;
 use crate::token::ParseCtx;
 
