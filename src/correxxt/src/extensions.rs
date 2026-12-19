@@ -459,6 +459,133 @@ static LIBRARIES: &[RustLibrary] = &[
                 "UnixServerSocket_classOptions",
                 crate::builtin::oosockets::options::unix_server_class_options,
             ),
+            ("UDPSocket_init", crate::builtin::oosockets::udp::init),
+            ("UDPSocket_send", crate::builtin::oosockets::udp::send),
+            ("UDPSocket_receive", crate::builtin::oosockets::udp::receive),
+            ("UDPSocket_peek", crate::builtin::oosockets::udp::peek),
+            (
+                "UDPSocket_available",
+                crate::builtin::oosockets::udp::available,
+            ),
+            (
+                "UDPSocket_readable",
+                crate::builtin::oosockets::udp::readable,
+            ),
+            ("UDPSocket_connect", crate::builtin::oosockets::udp::connect),
+            (
+                "UDPSocket_connected",
+                crate::builtin::oosockets::udp::connected,
+            ),
+            (
+                "UDPSocket_disconnect",
+                crate::builtin::oosockets::udp::disconnect,
+            ),
+            ("UDPSocket_close", crate::builtin::oosockets::udp::close),
+            (
+                "UDPSocket_localAddress",
+                crate::builtin::oosockets::udp::local_address,
+            ),
+            (
+                "UDPSocket_localAddresses",
+                crate::builtin::oosockets::udp::local_addresses,
+            ),
+            (
+                "UDPSocket_localPort",
+                crate::builtin::oosockets::udp::local_port,
+            ),
+            (
+                "UDPSocket_remoteAddress",
+                crate::builtin::oosockets::udp::remote_address,
+            ),
+            (
+                "UDPSocket_remotePort",
+                crate::builtin::oosockets::udp::remote_port,
+            ),
+            ("UDPSocket_string", crate::builtin::oosockets::udp::string),
+            (
+                "UDPSocket_receiveTimeout",
+                crate::builtin::oosockets::udp::receive_timeout,
+            ),
+            (
+                "UDPSocket_setReceiveTimeout",
+                crate::builtin::oosockets::udp::set_receive_timeout,
+            ),
+            (
+                "UDPSocket_broadcast",
+                crate::builtin::oosockets::options::udp_broadcast,
+            ),
+            (
+                "UDPSocket_setBroadcast",
+                crate::builtin::oosockets::options::set_udp_broadcast,
+            ),
+            (
+                "UDPSocket_receiveBufferSize",
+                crate::builtin::oosockets::options::udp_receive_buffer_size,
+            ),
+            (
+                "UDPSocket_setReceiveBufferSize",
+                crate::builtin::oosockets::options::set_udp_receive_buffer_size,
+            ),
+            (
+                "UDPSocket_sendBufferSize",
+                crate::builtin::oosockets::options::udp_send_buffer_size,
+            ),
+            (
+                "UDPSocket_setSendBufferSize",
+                crate::builtin::oosockets::options::set_udp_send_buffer_size,
+            ),
+            (
+                "UDPSocket_option",
+                crate::builtin::oosockets::options::udp_option,
+            ),
+            (
+                "UDPSocket_options",
+                crate::builtin::oosockets::options::udp_options,
+            ),
+            (
+                "UDPSocket_classOptions",
+                crate::builtin::oosockets::options::udp_class_options,
+            ),
+            (
+                "MulticastSocket_init",
+                crate::builtin::oosockets::multicast::init,
+            ),
+            (
+                "MulticastSocket_joinGroup",
+                crate::builtin::oosockets::multicast::join_group,
+            ),
+            (
+                "MulticastSocket_leaveGroup",
+                crate::builtin::oosockets::multicast::leave_group,
+            ),
+            (
+                "MulticastSocket_loopback",
+                crate::builtin::oosockets::multicast::loopback,
+            ),
+            (
+                "MulticastSocket_setLoopback",
+                crate::builtin::oosockets::multicast::set_loopback,
+            ),
+            (
+                "MulticastSocket_networkInterface",
+                crate::builtin::oosockets::multicast::network_interface,
+            ),
+            (
+                "MulticastSocket_setNetworkInterface",
+                crate::builtin::oosockets::multicast::set_network_interface,
+            ),
+            (
+                "MulticastSocket_timeToLive",
+                crate::builtin::oosockets::multicast::time_to_live,
+            ),
+            (
+                "MulticastSocket_setTimeToLive",
+                crate::builtin::oosockets::multicast::set_time_to_live,
+            ),
+            (
+                "MulticastSocket_classOptions",
+                crate::builtin::oosockets::options::multicast_class_options,
+            ),
             // A native only this crate's tests bind, for a wait that keeps
             // an object (`crate::builtin::oosockets::wait::tests`).
             #[cfg(test)]

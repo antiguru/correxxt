@@ -2,8 +2,8 @@
 //! module keeps.
 
 use super::{
-    Arity, Cleared, Failure, Interp, Keys, NativeMethod, ObjRef, keys_of, native_hash_supplier,
-    not_this_task, owns, pairs, same_index, slot_at, store_of,
+    Arity, Chains, Cleared, Failure, Interp, Keys, NativeMethod, ObjRef, index_at, keys_of,
+    native_hash_supplier, not_this_task, owns, pairs, same_index, store_of, stored_item, table_of,
 };
 
 /// Every live entry under `index`, oldest first, paired with the store it
@@ -22,20 +22,17 @@ fn slots_for(
     let keys = keys_of(interp, receiver);
     let code = super::code_of(super::hash_of(interp, keys, index)?);
     let store = store_of(interp, receiver)?;
-    // Keep the saved array identities live across replacement callbacks.
-    for array in [store.indexes, store.items, store.codes, store.slots] {
-        interp.roots.activity_mut().push_temp(array);
-    }
+    // Keep the saved table's identity live across replacement callbacks.
+    interp.roots.activity_mut().push_temp(store.table);
     // The candidates and their indexes, read before any comparison sends:
     // the chain of the index's code, which lists each entry of that code
     // once, oldest first.
     let mut candidates = Vec::new();
     {
-        let (slots, codes) = super::codes_of(interp, &store)?;
-        let indexes = super::array_slots(interp, store.indexes)?;
-        if let Ok((_, head)) = super::chain_in(slots, codes, code) {
-            for position in codes.chain(head) {
-                if let Some(held) = indexes.get(position).copied().flatten() {
+        let table = table_of(interp, &store)?;
+        if let Ok((_, head)) = table.chain_of(code) {
+            for position in table.chain(head) {
+                if let Some(held) = table.index(position) {
                     candidates.push((position, held));
                 }
             }
@@ -49,11 +46,11 @@ fn slots_for(
         // An earlier comparison may have removed this candidate: one that no
         // longer holds its entry is skipped. A position is filled once, so a
         // live one still holds the entry collected.
-        if slot_at(interp, store.indexes, position)? != Some(held) {
+        if index_at(interp, &store, position)? != Some(held) {
             continue;
         }
         if same_index(interp, &store, keys, position, index)?
-            && slot_at(interp, store.indexes, position)? == Some(held)
+            && index_at(interp, &store, position)? == Some(held)
         {
             found.push(position);
         }
@@ -78,19 +75,15 @@ fn first_slot_for(
     let keys = keys_of(interp, receiver);
     let code = super::code_of(super::hash_of(interp, keys, index)?);
     let store = store_of(interp, receiver)?;
-    // Keep the saved array identities live across replacement callbacks.
-    for array in [store.indexes, store.items, store.codes, store.slots] {
-        interp.roots.activity_mut().push_temp(array);
-    }
-    let mut at = {
-        let (slots, codes) = super::codes_of(interp, &store)?;
-        super::chain_in(slots, codes, code)
-            .ok()
-            .map(|(_, head)| head)
-    };
+    // Keep the saved table's identity live across replacement callbacks.
+    interp.roots.activity_mut().push_temp(store.table);
+    let mut at = table_of(interp, &store)?
+        .chain_of(code)
+        .ok()
+        .map(|(_, head)| head);
     while let Some(position) = at {
-        let Some(held) = slot_at(interp, store.indexes, position)? else {
-            at = super::codes_of(interp, &store)?.1.next(position);
+        let Some(held) = index_at(interp, &store, position)? else {
+            at = table_of(interp, &store)?.next(position);
             continue;
         };
         let generation = interp.store_generation;
@@ -101,16 +94,16 @@ fn first_slot_for(
             // collection's. The receiver's own store and the entry at hand
             // decide: unchanged, the walk goes on as if nothing was written.
             let current = store_of(interp, receiver)?;
-            let held_still = slot_at(interp, current.indexes, position)? == Some(held);
+            let held_still = index_at(interp, &current, position)? == Some(held);
             if !current.same_layout(&store) || !held_still {
-                let stands = matches && current.same_arrays(&store) && held_still;
+                let stands = matches && current.same_table(&store) && held_still;
                 return Ok((store, stands.then_some(position)));
             }
         }
         if matches {
             return Ok((store, Some(position)));
         }
-        at = super::codes_of(interp, &store)?.1.next(position);
+        at = table_of(interp, &store)?.next(position);
     }
     Ok((store, None))
 }
@@ -134,7 +127,7 @@ fn native_relation_all_at(
     let (store, slots) = slots_for(interp, receiver, index)?;
     let mut items = Vec::new();
     for slot in slots {
-        items.push(slot_at(interp, store.items, slot)?.unwrap_or(ObjRef::NIL));
+        items.push(stored_item(interp, &store, slot)?.unwrap_or(ObjRef::NIL));
     }
     Ok(Some(super::collection::array_of(interp, items)))
 }
@@ -264,7 +257,7 @@ fn native_relation_supplier(
     let (store, slots) = slots_for(interp, receiver, index)?;
     let mut items = Vec::with_capacity(slots.len());
     for slot in slots {
-        items.push(slot_at(interp, store.items, slot)?.unwrap_or(ObjRef::NIL));
+        items.push(stored_item(interp, &store, slot)?.unwrap_or(ObjRef::NIL));
     }
     let indexes = vec![index; items.len()];
     let items = super::collection::array_of(interp, items);
@@ -310,21 +303,19 @@ fn native_relation_has_item(
             (store, all)
         }
     };
-    // The active lookup keeps its hash store through growth. These arrays are
-    // actually read after callbacks, even if a rebuild detached them from the
-    // receiver. EMPTY clears them in place.
-    for array in [store.indexes, store.items, store.codes, store.slots] {
-        interp.roots.activity_mut().push_temp(array);
-    }
+    // The active lookup keeps its hash store through growth. This table is
+    // actually read after callbacks, even if a rebuild detached it from the
+    // receiver. EMPTY clears it in place.
+    interp.roots.activity_mut().push_temp(store.table);
     // One pass over the candidates the search began with, each compared at
     // most once, as [`slots_for`] does.
     for position in candidates {
         // A callback may empty this location or replace its value.
         // Read the selected contents' current item only if it is live.
-        if slot_at(interp, store.indexes, position)?.is_none() {
+        if index_at(interp, &store, position)?.is_none() {
             continue;
         }
-        if let Some(item) = slot_at(interp, store.items, position)?
+        if let Some(item) = stored_item(interp, &store, position)?
             && super::collection::same_item(interp, wanted, item)?
         {
             return Ok(Some(crate::eval::logical(true)));
@@ -373,18 +364,16 @@ fn native_relation_remove_item(
             (store, all)
         }
     };
-    // Keep the saved array identities live across replacement callbacks.
-    for array in [store.indexes, store.items, store.codes, store.slots] {
-        interp.roots.activity_mut().push_temp(array);
-    }
+    // Keep the saved table's identity live across replacement callbacks.
+    interp.roots.activity_mut().push_temp(store.table);
     // One pass over the candidates the search began with, each compared at
     // most once, as [`slots_for`] does. A match that a callback has removed or
-    // moved to new arrays is skipped.
+    // moved to a new table is skipped.
     for position in candidates {
-        if slot_at(interp, store.indexes, position)?.is_none() {
+        if index_at(interp, &store, position)?.is_none() {
             continue;
         }
-        let Some(item) = slot_at(interp, store.items, position)? else {
+        let Some(item) = stored_item(interp, &store, position)? else {
             continue;
         };
         if super::collection::same_item(interp, wanted, item)?

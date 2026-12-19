@@ -248,16 +248,16 @@ fn listen_on(address: SocketAddr, backlog: i32) -> Result<OwnedFd, i32> {
     Ok(socket)
 }
 
-/// The port `socket` listens on.
-fn port_of(socket: &OwnedFd) -> u16 {
+/// The port `socket` is on.
+pub(crate) fn port_of(socket: &OwnedFd) -> u16 {
     rustix::net::getsockname(socket)
         .ok()
         .and_then(|address| SocketAddr::try_from(address).ok())
         .map_or(0, |address| address.port())
 }
 
-/// A failure to listen that leaves an address of a name out: one not on
-/// this machine, or of a family it does not have.
+/// A failure to listen (or bind) that leaves an address of a name out: one
+/// not on this machine, or of a family it does not have.
 fn left_out(errno: i32) -> bool {
     errno == rustix::io::Errno::ADDRNOTAVAIL.raw_os_error()
         || errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error()
@@ -267,17 +267,17 @@ fn shown_tcp(port: u16) -> Vec<u8> {
     format!("a TCPServerSocket on port {port}").into_bytes()
 }
 
-/// How often a server on a name with port 0 tries again for a port free on
+/// How often a socket on a name with port 0 tries again for a port free on
 /// every address of the name.
 const PORT_TRIES: usize = 8;
 
-/// Listens on every one of `addresses`, on `port` (0: one the system
-/// chooses, the same for all): the sockets, the addresses listened on, and
-/// the port, or the first failure that is not an address left out.
-fn listen_all(
+/// Makes a socket with `make` on every one of `addresses`, on `port` (0: one
+/// the system chooses, the same for all): the sockets, the addresses they are
+/// on, and the port, or the first failure that is not an address left out.
+pub(crate) fn on_every(
     addresses: &[Address],
     port: u16,
-    backlog: i32,
+    make: impl Fn(SocketAddr) -> Result<OwnedFd, i32>,
 ) -> Result<(Vec<OwnedFd>, Vec<Address>, u16), i32> {
     let mut last = rustix::io::Errno::ADDRNOTAVAIL.raw_os_error();
     for _ in 0..PORT_TRIES {
@@ -286,7 +286,7 @@ fn listen_all(
         let mut chosen = port;
         let mut retry = false;
         for address in addresses {
-            match listen_on(address.with_port(chosen), backlog) {
+            match make(address.with_port(chosen)) {
                 Ok(socket) => {
                     if chosen == 0 {
                         chosen = port_of(&socket);
@@ -431,7 +431,7 @@ fn listen_named(
     port: u16,
     backlog: i32,
 ) -> Answered {
-    match listen_all(addresses, port, backlog) {
+    match on_every(addresses, port, |address| listen_on(address, backlog)) {
         Ok((sockets, used, chosen)) => made_tcp(interp, receiver, sockets, used, chosen),
         Err(errno) => {
             let port_text = port.to_string().into_bytes();

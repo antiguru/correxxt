@@ -38,6 +38,10 @@ pub(crate) enum Class {
     Unix,
     /// `UnixServerSocket`.
     UnixServer,
+    /// `UDPSocket`.
+    Udp,
+    /// `MulticastSocket`.
+    Multicast,
 }
 
 impl Class {
@@ -47,7 +51,15 @@ impl Class {
             Class::TcpServer => "TCPServerSocket",
             Class::Unix => "UnixSocket",
             Class::UnixServer => "UnixServerSocket",
+            Class::Udp => "UDPSocket",
+            Class::Multicast => "MulticastSocket",
         }
+    }
+
+    /// Whether its sockets are datagram sockets, which have no connection to
+    /// keep alive or to linger on (`r[oosockets.options.datagram]`).
+    fn datagram(self) -> bool {
+        matches!(self, Class::Udp | Class::Multicast)
     }
 
     fn server(self) -> bool {
@@ -199,8 +211,9 @@ fn role(class: Class, name: Name) -> Role {
             Role::Own
         }
         Name::RcvBuf | Name::SndBuf => Role::Attribute,
+        Name::Broadcast if class.datagram() => Role::Attribute,
         Name::KeepAlive | Name::NoDelay | Name::KeepIdle | Name::KeepIntvl | Name::KeepCnt
-            if !class.server() =>
+            if !class.server() && !class.datagram() =>
         {
             Role::Attribute
         }
@@ -657,8 +670,11 @@ pub(crate) fn millis(limit: Option<Duration>) -> u64 {
 /// (`r[oosockets.options.own]`).
 fn own(socket: &OptionSocket<'_>, name: Name) -> Vec<u8> {
     match name {
-        Name::ReuseAddr => if socket.class.server() { b"1" } else { b"0" }.to_vec(),
-        Name::ReusePort => b"0".to_vec(),
+        Name::ReuseAddr if socket.class.server() || socket.class == Class::Multicast => {
+            b"1".to_vec()
+        }
+        Name::ReusePort if socket.class == Class::Multicast => b"1".to_vec(),
+        Name::ReuseAddr | Name::ReusePort => b"0".to_vec(),
         Name::Linger => match (&socket.kept.linger, socket.class.server()) {
             (Some((text, _)), false) => {
                 let mut shown = b"1 ".to_vec();
@@ -851,14 +867,18 @@ fn write(socket: &mut OptionSocket<'_>, name: Name, text: &[u8]) -> Result<Value
         Name::RcvTimeo => {
             let through = if class.server() {
                 "the acceptTimeout attribute"
+            } else if class.datagram() {
+                "the receiveTimeout attribute"
             } else {
                 "the readTimeout attribute"
             };
             return Err(set_through(name.text(), through));
         }
-        Name::SndTimeo if class.server() => return Err(read_only(name)),
+        Name::SndTimeo if class.server() || class.datagram() => return Err(read_only(name)),
         Name::SndTimeo => return Err(set_through(name.text(), "the writeTimeout attribute")),
-        Name::Linger if class.server() => return Err(refused(class, name.text(), "TCPSocket")),
+        Name::Linger if class.server() || class.datagram() => {
+            return Err(refused(class, name.text(), "TCPSocket"));
+        }
         Name::Linger => {
             socket.kept.linger = linger_value(text)?;
             return read(socket, name);
@@ -980,12 +1000,26 @@ pub(crate) fn options_method(
 
 /// New sockets of `class`'s kind, in the order their options are asked
 /// (`r[oosockets.options.class]`): for a client over IPv4 first, for a
-/// server over IPv6 first, made as a server without an address makes its
-/// socket.
+/// server and a datagram socket over IPv6 first, made as a socket without an
+/// address makes its own.
 fn fresh_sockets(class: Class) -> Vec<OwnedFd> {
+    if class.datagram() {
+        return [AddressFamily::INET6, AddressFamily::INET]
+            .into_iter()
+            .filter_map(|family| {
+                let socket = super::udp::datagram_socket(family).ok()?;
+                if family == AddressFamily::INET6 {
+                    let _ = rustix::net::sockopt::set_ipv6_v6only(&socket, false);
+                }
+                Some(socket)
+            })
+            .collect();
+    }
     let families: &[AddressFamily] = match class {
         Class::Tcp => &[AddressFamily::INET, AddressFamily::INET6],
-        Class::TcpServer => &[AddressFamily::INET6, AddressFamily::INET],
+        Class::TcpServer | Class::Udp | Class::Multicast => {
+            &[AddressFamily::INET6, AddressFamily::INET]
+        }
         #[cfg(unix)]
         Class::Unix | Class::UnixServer => &[AddressFamily::UNIX],
         #[cfg(not(unix))]
@@ -1558,4 +1592,179 @@ pub(crate) fn set_server_send_buffer_size(
     args: &[Option<ObjRef>],
 ) -> Answered {
     set_server_buffer(interp, receiver, args, "sendBufferSize", Name::SndBuf)
+}
+
+// --- The datagram sockets' methods and attributes ----------------------------------------
+
+/// `UDPSocket~options` (and `MulticastSocket~options` through its own).
+pub(crate) fn udp_class_options(
+    interp: &mut Interp,
+    _receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    class_options(interp, args, Class::Udp)
+}
+
+/// `MulticastSocket~options`.
+pub(crate) fn multicast_class_options(
+    interp: &mut Interp,
+    _receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    class_options(interp, args, Class::Multicast)
+}
+
+/// `option(name [, value])` of a `UDPSocket`: set on every socket of it,
+/// read from the first (`r[oosockets.options.datagram]`).
+pub(crate) fn udp_option(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    let shared = super::udp::udp(interp, receiver);
+    option_method(interp, args, |run| {
+        let state = shared.borrow();
+        let mut kept = Kept::default();
+        run(&mut state.option_socket(&mut kept))
+    })
+}
+
+/// `options` of a `UDPSocket`.
+pub(crate) fn udp_options(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    let shared = super::udp::udp(interp, receiver);
+    options_method(interp, args, |run| {
+        let state = shared.borrow();
+        let mut kept = Kept::default();
+        run(&mut state.option_socket(&mut kept))
+    })
+}
+
+/// What an attribute of a `UDPSocket` that is an option reads: the system's
+/// value, 0 once closed (`r[oosockets.options.buffers]`).
+fn udp_attribute(interp: &Interp, receiver: ObjRef, name: Name) -> Vec<u8> {
+    let shared = super::udp::udp(interp, receiver);
+    let state = shared.borrow();
+    let mut kept = Kept::default();
+    let socket = state.option_socket(&mut kept);
+    read(&socket, name)
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| b"0".to_vec())
+}
+
+/// Sets an attribute of a `UDPSocket` that is an option, on every socket of
+/// it: a failure is `SYNTAX` 48.3 without the option's name.
+fn set_udp_attribute(
+    interp: &Interp,
+    receiver: ObjRef,
+    name: Name,
+    number: i64,
+) -> Result<(), Failure> {
+    let shared = super::udp::udp(interp, receiver);
+    let state = shared.borrow();
+    if state.is_closed() {
+        return Err(state.closed_failure());
+    }
+    let mut kept = Kept::default();
+    let socket = state.option_socket(&mut kept);
+    apply(&socket, name, number).map_err(|sys| socket.failure(None, sys_error(sys)))
+}
+
+/// `broadcast` (`r[oosockets.udpsocket.broadcast]`).
+pub(crate) fn udp_broadcast(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let on = udp_attribute(interp, receiver, Name::Broadcast) != b"0";
+    Ok(Some(stream::boolean(interp, on)))
+}
+
+/// `broadcast=`: `.true` or `.false` (88.927).
+pub(crate) fn set_udp_broadcast(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 1, 1)?;
+    let text = address::text_argument(interp, arg(args, 0).unwrap_or(ObjRef::NIL))?;
+    let on = logical("broadcast", &text)?;
+    set_udp_attribute(interp, receiver, Name::Broadcast, i64::from(on))?;
+    Ok(None)
+}
+
+fn udp_buffer(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    name: Name,
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let value = udp_attribute(interp, receiver, name);
+    answer(interp, Some(value))
+}
+
+fn set_udp_buffer(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: &[Option<ObjRef>],
+    attribute: &str,
+    name: Name,
+) -> Answered {
+    check_count(args, 1, 1)?;
+    let text = address::text_argument(interp, arg(args, 0).unwrap_or(ObjRef::NIL))?;
+    let number = positive_value(attribute, &text)?;
+    set_udp_attribute(interp, receiver, name, number)?;
+    Ok(None)
+}
+
+/// `UDPSocket~receiveBufferSize`.
+pub(crate) fn udp_receive_buffer_size(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    udp_buffer(interp, receiver, args, Name::RcvBuf)
+}
+
+/// `UDPSocket~receiveBufferSize=`.
+pub(crate) fn set_udp_receive_buffer_size(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    set_udp_buffer(interp, receiver, args, "receiveBufferSize", Name::RcvBuf)
+}
+
+/// `UDPSocket~sendBufferSize`.
+pub(crate) fn udp_send_buffer_size(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    udp_buffer(interp, receiver, args, Name::SndBuf)
+}
+
+/// `UDPSocket~sendBufferSize=`.
+pub(crate) fn set_udp_send_buffer_size(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    set_udp_buffer(interp, receiver, args, "sendBufferSize", Name::SndBuf)
 }

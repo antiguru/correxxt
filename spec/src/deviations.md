@@ -1698,6 +1698,21 @@ an object outside the array class hierarchy supplies no array. ooRexx raises
 argument. ooRexx sends `STRIP` to the mode itself, so a mode object without
 that method raises `SYNTAX 97.1` even if it can supply valid mode text.
 
+`File` reads what `absolutePath` answers for an argument that claims to be a
+`File` as `Stream~new` reads it: the `dir` of `new`, the argument of `renameTo`
+and of `compareTo`, and so of the comparison operators, an item of an array
+`path` of `searchPath`, and the name of `readChars`, `readLines`, `writeChars`
+and `writeLines`, and the receiver's own answer in `compareTo`. An answer that
+is no string, `.nil` included, raises `SYNTAX 93.938`, an instance of a
+subclass of `String` is read by its own characters, and no message is sent to
+the answer. ooRexx sends an argument's answer that is no string
+`REQUEST('STRING')`, and raises `SYNTAX 88.909` from `new`, `compareTo`, the
+comparison operators and `searchPath`; it sends the receiver's answer
+`compareTo`, which raises `SYNTAX 97.1` for an answer without that method; its
+`renameTo` sends the argument `qualifiedPath` instead of `absolutePath`, and
+raises `SYNTAX 97.1` for an object that is not a `File`
+([example](r:class.file.deviation.183)).
+
 `Properties` reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and `getWhole` can return the original default object. When loading or
@@ -2146,6 +2161,26 @@ reads can be set again. ooRexx takes only whole seconds and raises
 to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
 2026-12-16 (#1245).
 
+## 233. A socket on 0.0.0.0 answers from where the question came
+
+A `UDPSocket` of the `oosockets.cls` package made with the address `0.0.0.0`
+or `::` sends a datagram to one of its recent senders from the machine's
+address that sender's datagram came to, as a socket made without an address
+does, while the datagrams it receives keep `0.0.0.0` or `::` as their
+`localAddress`. ooRexx sends from the address the system chooses, so that a
+sender that waits for the answer from where it sent the question never gets it
+([rule](r:oosockets.udpsocket.deviation.233)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 234. A UDP peek leaves a reported error
+
+`peek` of a `UDPSocket` of the `oosockets.cls` package raises an error the
+system reported for the socket, such as a refused connection, and leaves it,
+so that the next `receive` raises it as well and clears it. ooRexx's `peek`
+uses the error up, and the next `receive` waits for a datagram
+([rule](r:oosockets.udpsocket.deviation.234)). Ruled by the owner on
+2026-12-16 (#1245).
+
 ## 235. A blocked native call returns after a nested construct it let run
 
 While a call into a native library that is not built in, or a wait for an
@@ -2304,3 +2339,11 @@ it checks the mode and before it reads the collection: when it then raises,
 such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
 file that did not exist is left behind empty, and with `Replace` an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+
+## 247. renameTo reads the argument's absolutePath
+
+`File~renameTo` moves the file to the path that the argument's `absolutePath`
+answers, so a subclass of `File` that overrides `absolutePath` decides where the
+file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
+`absolutePath` and moves the file to the path the instance was made with.
+Ruled by the owner on 2026-12-18 (#1917).

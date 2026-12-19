@@ -35,5 +35,8 @@ libc = "0.2.186"
 # Reads `src/inventory/data/errors.tsv`, from which `include/oorexxerrors.h` is written.
 correxxt-upstream.workspace = true
 
+# Reads clang's syntax-tree dumps of the header trees (`tests/names_diff.rs`).
+serde_json = "1"
+
 [lints]
 workspace = true

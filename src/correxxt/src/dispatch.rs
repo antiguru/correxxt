@@ -2369,6 +2369,7 @@ impl Interp {
                     }),
                     Body::WeakRef(_) => Err("a weak reference"),
                     Body::Cell(..) => Err("a variable's cell"),
+                    Body::Hash(_) => Err("a hash collection's store"),
                     // `>name`'s own object. Its behaviour is the native class's
                     // whole set, hidden operators included, so a name it
                     // does not hold reaches `UNKNOWN` on both sides.

@@ -2100,7 +2100,7 @@ impl Interp {
             // where the same instruction over `v` itself is rc 0 -- so this arm
             // may not chase the way the string conversion beside it does.
             Some(Body::VarRef(_)) => Conversion::Refused,
-            Some(Body::Native(_) | Body::WeakRef(_) | Body::Cell(..)) | None => {
+            Some(Body::Native(_) | Body::WeakRef(_) | Body::Cell(..) | Body::Hash(_)) | None => {
                 Conversion::Requested
             }
         }

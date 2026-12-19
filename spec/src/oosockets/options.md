@@ -235,6 +235,42 @@ c~close; srv~close
 1 StringTable
 ```
 
+r[oosockets.options.datagram]
+A [`UDPSocket`](udpsocket.md) and a [`MulticastSocket`](multicastsocket.md)
+have the names a `TCPSocket` has, with these differences. `SO_RCVTIMEO` is
+`receiveTimeout` in milliseconds, and setting it raises `SYNTAX 88.937`;
+`SO_SNDTIMEO` is 0, and setting it raises `88.936`; `SO_LINGER` is `0 0`,
+and setting it raises `88.938`, for there is no connection to linger on. `SO_REUSEADDR`
+and `SO_REUSEPORT` are 0, and 1 for a `MulticastSocket`, and cannot be set.
+`SO_BROADCAST` is the attribute `broadcast`, and `SO_RCVBUF` and `SO_SNDBUF`
+are `receiveBufferSize` and `sendBufferSize`: they read 0 once the socket is
+closed, and setting one of these attributes then raises `the UDP socket is
+closed`. The options of TCP are the system's, which refuses them for a UDP socket
+(`SYNTAX 48.3`). Of a socket on several addresses, an option is
+set on each and asked of the first. The class method `options` answers for a
+new socket on every address, IPv6 and IPv4.
+
+```rexx
+u = .UDPSocket~new(0, "127.0.0.1")
+u~receiveTimeout = 2.5
+say u~option("SO_RCVTIMEO") u~option("SO_TYPE") u~option("SO_LINGER")
+signal on syntax
+u~option("SO_LINGER", 1)
+syntax:
+say condition("o")~code
+say .UDPSocket~options["SO_REUSEADDR"] .MulticastSocket~options["SO_REUSEPORT"]
+u~close
+say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
+::requires "oosockets.cls"
+```
+
+```output
+2500 DGRAM 0 0
+88.938
+0 1
+0 0
+```
+
 ## The attributes
 
 r[oosockets.options.attributes]
