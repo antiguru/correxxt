@@ -2168,6 +2168,33 @@ reads can be set again. ooRexx takes only whole seconds and raises
 to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
 2026-12-16 (#1245).
 
+## 230. DNS answer codes 6 to 11 by their names
+
+The second item of `ADDITIONAL` of the error a `Network~lookup` of the
+`oosockets.cls` package raises for a name server's answer code from 6 to 11
+is the name the DNS gives that code (`YXDOMAIN`, `YXRRSET`, `NXRRSET`,
+`NOTAUTH`, `NOTZONE`, `DSOTYPENI`); `RCODE` and the number is kept for 12 to
+15, which have none. ooRexx writes `RCODE` and the number for 6 to 11 as
+well ([rule](r:oosockets.dns.deviation.230)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 231. A lookup's timeout is a SOCKET error
+
+A `Network~lookup` of the `oosockets.cls` package that runs out of time
+raises `SYNTAX 48.3` with `SOCKET` as the fifth item of `ADDITIONAL`, as the
+package's other waits that run out do. ooRexx gives `DNS` there
+([rule](r:oosockets.dns.deviation.231)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 232. An IPv4-mapped AAAA address in mixed form
+
+The `address` and `data` of an `AAAA` record that `Network~lookup` of the
+`oosockets.cls` package returns write an IPv4-mapped address with its last 32
+bits in dotted decimal (`::ffff:1.2.3.4`), as RFC 5952's section 5 recommends.
+ooRexx writes them as hexadecimal groups (`::ffff:102:304`)
+([rule](r:oosockets.dns.deviation.232)). Ruled by the owner on 2026-12-16
+(#1245).
+
 ## 233. A socket on 0.0.0.0 answers from where the question came
 
 A `UDPSocket` of the `oosockets.cls` package made with the address `0.0.0.0`
@@ -2300,6 +2327,15 @@ answer otherwise in these places:
 
 Ruled by the owner on 2026-12-17 (#1806).
 
+## 240. A short escape in a DNS name is refused
+
+A name given to `Network~lookup` of the `oosockets.cls` package in which a
+`\` is followed by one or two digits and not a third raises `SYNTAX 88.917`,
+as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
+the label's text and asks for the name
+([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
+(#1245).
+
 ## 241. The session queue with no API service
 
 The `SESSION` queue works when the API service cannot be reached, whether no
@@ -2381,3 +2417,13 @@ answers, so a subclass of `File` that overrides `absolutePath` decides where the
 file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
 `absolutePath` and moves the file to the path the instance was made with.
 Ruled by the owner on 2026-12-18 (#1917).
+
+## 250. Names in SOA data are written out
+
+The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
+the other types RFC 1035 defines with names, that `Network~lookup` of the
+`oosockets.cls` package returns hold each name written out in full, as RFC
+3597's section 4 says a reader of those types must take them. ooRexx leaves the
+compression pointers the server sent, which mean nothing outside the server's
+message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
+2026-12-19 (#1245).

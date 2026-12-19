@@ -169,6 +169,20 @@ fn aton_part(part: &[u8]) -> Option<u32> {
 /// an IPv4 address where the first 96 bits are zero (but for `::` and `::1`)
 /// or the address is IPv4-mapped.
 pub(crate) fn ipv6_text(address: &Ipv6Addr) -> String {
+    short_form(address, true)
+}
+
+/// An IPv6 address's short form as RFC 5952 writes it
+/// (`r[oosockets.dns.record.data]`): as [`ipv6_text`], but the last 32 bits
+/// are an IPv4 address only where the address is IPv4-mapped, and the
+/// deprecated IPv4-compatible range (`::a.b.c.d`) is in hexadecimal.
+pub(crate) fn ipv6_text_rfc5952(address: &Ipv6Addr) -> String {
+    short_form(address, false)
+}
+
+/// The short form of `address`; `compatible_tail` says whether the
+/// IPv4-compatible range ends in an IPv4 address too.
+fn short_form(address: &Ipv6Addr, compatible_tail: bool) -> String {
     let groups = address.segments();
     let mut best: Option<(usize, usize)> = None;
     let mut run: Option<(usize, usize)> = None;
@@ -188,8 +202,8 @@ pub(crate) fn ipv6_text(address: &Ipv6Addr) -> String {
             run = None;
         }
     }
-    let tail_v4 =
-        matches!(best, Some((0, 6))) || (matches!(best, Some((0, 5))) && groups[5] == 0xffff);
+    let tail_v4 = (compatible_tail && matches!(best, Some((0, 6))))
+        || (matches!(best, Some((0, 5))) && groups[5] == 0xffff);
     let mut text = String::new();
     let mut index = 0;
     while index < 8 {
@@ -201,6 +215,9 @@ pub(crate) fn ipv6_text(address: &Ipv6Addr) -> String {
             continue;
         }
         if tail_v4 && index == 6 {
+            if !text.ends_with(':') {
+                text.push(':');
+            }
             let [a, b] = groups[6].to_be_bytes();
             let [c, d] = groups[7].to_be_bytes();
             text.push_str(&Ipv4Addr::new(a, b, c, d).to_string());

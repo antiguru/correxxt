@@ -10,8 +10,9 @@ sockets, servers, and the names, addresses and interfaces of the machine. This
 page holds what all its classes share: how the package is made available, how
 hosts and addresses are written and shown, how a failure is raised, and how a
 wait for the network is limited and interrupted. [The Network page](network.md)
-holds the class that looks up names and lists the interfaces. Every example on
-these pages works on the machine itself, without a network.
+holds the class that looks up names and lists the interfaces, and [the DNS
+page](dns.md) its method that asks the name servers for records. Every example
+on these pages works on the machine itself, without a network.
 
 ## Availability
 
