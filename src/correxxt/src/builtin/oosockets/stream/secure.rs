@@ -368,24 +368,14 @@ fn step(
                         return failed(interp, caller, connection, shake, Why::Fault(fault));
                     }
                     Ok(Some(session)) => match lend(session) {
-                        Ok(lent) => {
+                        Some(lent) => {
                             shake.lent = Some(lent);
                         }
-                        // No thread: the session's messages are processed
-                        // here.
-                        Err(kept) => {
-                            let (session, processed) = *kept;
-                            if let Err(fault) = secured.give_back(session, processed) {
-                                drop(state);
-                                return failed(
-                                    interp,
-                                    caller,
-                                    connection,
-                                    shake,
-                                    Why::Fault(fault),
-                                );
-                            }
-                            continue;
+                        // The system's verifier never runs on the baton:
+                        // with no thread for it, the handshake fails.
+                        None => {
+                            drop(state);
+                            return failed(interp, caller, connection, shake, no_thread());
                         }
                     },
                     Ok(None) => {}
@@ -482,42 +472,28 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
 }
 
 /// Lends `session` to a thread that processes what it has taken in: the
-/// slot its answer comes in and the mark that thread ends, or the session
-/// processed here where no thread can be started.
-fn lend(
-    session: rustls::Connection,
-) -> Result<(Lent, Arc<EndMark>), Box<(rustls::Connection, Processed)>> {
+/// slot its answer comes in and the mark that thread ends, or `None` where no
+/// thread can be started.
+fn lend(session: rustls::Connection) -> Option<(Lent, Arc<EndMark>)> {
     let lent: Lent = Arc::new(Mutex::new(None));
     let mark = EndMark::unregistered();
-    let session = Arc::new(Mutex::new(Some(session)));
-    let (slot, ended, given) = (Arc::clone(&lent), Arc::clone(&mark), Arc::clone(&session));
+    let (slot, ended) = (Arc::clone(&lent), Arc::clone(&mark));
     let started = std::thread::Builder::new()
         .name("tls-verify".to_owned())
         .stack_size(LENT_STACK_BYTES)
         .spawn(move || {
-            let taken = given.lock().unwrap_or_else(PoisonError::into_inner).take();
-            if let Some(mut session) = taken {
-                let processed = session.process_new_packets();
-                *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some((session, processed));
-            }
+            let mut session = session;
+            let processed = session.process_new_packets();
+            *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some((session, processed));
             ended.end();
         });
-    let kept = if started.is_err() {
-        // The closure was dropped unrun: the session is still here.
-        session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-    } else {
-        None
-    };
-    match kept {
-        Some(mut session) => {
-            let processed = session.process_new_packets();
-            Err(Box::new((session, processed)))
-        }
-        None => Ok((lent, mark)),
-    }
+    started.ok().map(|_| (lent, mark))
+}
+
+/// The failure of a handshake whose server's certificate no thread can
+/// verify (`r[oosockets.tlssocket.errors]`).
+fn no_thread() -> Why {
+    Why::Refused("no thread can verify the server's certificate", true)
 }
 
 /// Leaves the gates the handshake holds, and its wait's mark.
