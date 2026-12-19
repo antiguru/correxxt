@@ -242,6 +242,21 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::ListTest { src, last } => {
                 out.push_str(&format!("{index}: ListTest src={src} last={last}\n"));
             }
+            Op::ListDecide { src, last, skip } => {
+                out.push_str(&format!(
+                    "{index}: ListDecide src={src} last={last} skip={skip}\n"
+                ));
+            }
+            Op::GuardTest {
+                index: at,
+                src,
+                list,
+                exec,
+            } => {
+                out.push_str(&format!(
+                    "{index}: GuardTest index={at} src={src} list={list} exec={exec}\n"
+                ));
+            }
             // The `symbol` field is not rendered, for the reason [`Op::Load`]'s
             // is not: a `SymbolId`'s index is into a table pre-seeded with
             // every keyword spelling, so the number says nothing about the

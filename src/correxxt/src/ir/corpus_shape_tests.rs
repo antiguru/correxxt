@@ -81,6 +81,8 @@ impl Root {
             | Op::CaseTest { .. }
             | Op::Answer { .. }
             | Op::ListTest { .. }
+            | Op::ListDecide { .. }
+            | Op::GuardTest { .. }
             | Op::TraceLiteral { .. }
             | Op::TraceRead { .. }
             | Op::TraceOperator { .. }
@@ -302,8 +304,10 @@ struct Seen {
     /// stream, and how many to [`Chunk::conditions`].
     loop_tests: usize,
     side_conditions: usize,
-    /// How many `GUARD ... WHEN` conditions compiled to [`Chunk::conditions`].
-    guard_side_conditions: usize,
+    /// How many `GUARD ... WHEN` conditions compiled to the clause's own
+    /// ops, plain and comma lists.
+    guard_tests: usize,
+    guard_list_tests: usize,
     /// How many `REPLY`s with an expression compiled to `Op::ExecWith`, and
     /// how many bare ones stayed `Op::Exec`.
     reply_values: usize,
@@ -464,27 +468,61 @@ fn check_body(
             continue;
         }
 
-        // **A `GUARD ... WHEN` condition** of reads and operators is in the
-        // side table, and any other is not: one that calls or sends, or a
-        // comma list, runs from its value region on every test.
-        if let InstructionKind::Guard(guard) = &instruction.kind {
-            let side = chunk.condition_at(index);
-            match guard.condition.as_ref().map(|c| body.expr(*c)) {
-                Some(condition) if !outside_side_table(&body.exprs, condition.id()) => {
+        // **A `GUARD ... WHEN` condition** is in the clause's own ops, behind
+        // the `GUARD`'s `Op::Exec`, and the region ends in its
+        // `Op::GuardTest`, which goes back to that `Op::Exec`: a plain
+        // condition's value op last before it, a comma list's items each
+        // judged by an `Op::ListDecide`. Nothing of it is in the side table.
+        if let InstructionKind::Guard(guard) = &instruction.kind
+            && let Some(condition) = guard.condition.map(|c| body.expr(c))
+        {
+            let ops: Vec<&Op> = region
+                .iter()
+                .filter(|op| !matches!(op, Op::TraceClause { .. }))
+                .collect();
+            let exec = chunk.ops.iter().position(|op| std::ptr::eq(op, ops[0]));
+            assert!(
+                chunk.condition_at(index).is_none()
+                    && matches!(ops.first(), Some(Op::Exec { index }) if *index == at)
+                    && matches!(
+                        ops.last(),
+                        Some(Op::GuardTest { index, exec: back, .. })
+                            if *index == at && Some(usize::cast_from(*back)) == exec
+                    ),
+                "{where_}: instruction {index} ({construct}) is not its Exec, its WHEN's ops, \
+                 then a GuardTest back to the Exec\n{}",
+                render(&chunk)
+            );
+            let decides = ops
+                .iter()
+                .filter(|op| matches!(op, Op::ListDecide { .. }))
+                .count();
+            match condition.kind() {
+                ExprView::Logical(items) => {
+                    let items = items.iter().flatten().count();
                     assert!(
-                        side.is_some(),
-                        "{where_}: instruction {index} ({construct}) has a value-only WHEN \
-                         outside the side table\n{}",
+                        decides == items
+                            && matches!(ops.last(), Some(Op::GuardTest { list: true, .. })),
+                        "{where_}: instruction {index} ({construct}) has a WHEN list of {items} \
+                         items and {decides} decisions\n{}",
                         render(&chunk)
                     );
-                    seen.guard_side_conditions += 1;
+                    seen.guard_list_tests += 1;
                 }
-                _ => assert!(
-                    side.is_none(),
-                    "{where_}: instruction {index} ({construct}) put a WHEN that calls, sends \
-                     or is a comma list in the side table\n{}",
-                    render(&chunk)
-                ),
+                _ => {
+                    let expected = root_of(condition);
+                    let actual = ops.iter().copied().filter_map(Root::of).next_back();
+                    assert!(
+                        decides == 0
+                            && actual == Some(expected)
+                            && matches!(ops.last(), Some(Op::GuardTest { list: false, .. })),
+                        "{where_}: instruction {index} ({construct}) has a WHEN calling for \
+                         {expected:?} and ops ending in {actual:?}\n{}",
+                        render(&chunk)
+                    );
+                    *seen.roots.entry(expected).or_default() += 1;
+                    seen.guard_tests += 1;
+                }
             }
         }
 
@@ -951,9 +989,9 @@ fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
         seen.side_conditions
     );
     assert!(
-        seen.guard_side_conditions > 0,
-        "no corpus GUARD WHEN compiled its condition to the side table, so the GUARD row above \
-         holds only over an empty set"
+        seen.guard_tests > 0,
+        "no corpus GUARD WHEN with a plain condition was seen, so the GUARD row above holds \
+         only over an empty set"
     );
     assert!(
         seen.reply_values > 0 && seen.bare_replies > 0,

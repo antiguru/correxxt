@@ -222,20 +222,32 @@ pub(super) fn assert_keyword_echoes_precede_their_value(ops: &[Op]) {
 }
 
 /// Every [`Op::Exec`] region holds nothing but its own [`Op::Clause`], the
-/// optional [`Op::TraceClause`] between them, and the `Exec` itself.
+/// optional [`Op::TraceClause`] between them, and the `Exec` itself, save a
+/// `GUARD ... WHEN`'s: its condition's ops follow the `Exec`, and the region
+/// ends in the [`Op::GuardTest`] that goes back to it.
 pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
     for (at, op) in ops.iter().enumerate() {
         let (Op::Clause { end, .. } | Op::CallingClause { end, .. }) = op else {
             continue;
         };
         let inside = &ops[at + 1..usize::cast_from(*end).min(ops.len())];
-        if !inside.iter().any(|op| matches!(op, Op::Exec { .. })) {
+        let Some(exec) = inside.iter().position(|op| matches!(op, Op::Exec { .. })) else {
             continue;
-        }
+        };
+        let tested = match inside.last() {
+            Some(Op::GuardTest { exec: back, .. }) => usize::cast_from(*back) == at + 1 + exec,
+            _ => false,
+        };
         for (offset, op) in inside.iter().enumerate() {
+            let fits = if offset <= exec {
+                matches!(op, Op::Exec { .. } | Op::TraceClause { .. })
+            } else {
+                tested && !matches!(op, Op::Exec { .. } | Op::TraceClause { .. })
+            };
             assert!(
-                matches!(op, Op::Exec { .. } | Op::TraceClause { .. }),
-                "op {} sits in the Exec region of clause {at}, which may hold nothing but its echo and the Exec itself",
+                fits,
+                "op {} sits in the Exec region of clause {at}, which may hold nothing but its \
+                 echo and the Exec itself, or a GUARD's WHEN ending in its test",
                 at + 1 + offset
             );
         }
@@ -284,7 +296,8 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::ForwardPart { index, .. }
                 | Op::Signal { index, .. }
                 | Op::ParseBegin { index, .. }
-                | Op::ParseRun { index, .. } => Some(*index),
+                | Op::ParseRun { index, .. }
+                | Op::GuardTest { index, .. } => Some(*index),
                 Op::TraceKeyword { .. }
                 | Op::LoopHeaderValue { .. }
                 | Op::Clause { .. }
@@ -322,6 +335,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::ParseStore { .. }
                 | Op::Answer { .. }
                 | Op::ListTest { .. }
+                | Op::ListDecide { .. }
                 | Op::JumpUnless { .. } => None,
             };
             assert!(
@@ -331,6 +345,28 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 at + 1 + inside,
                 named.unwrap_or_default()
             );
+            // The two ops that move inside a clause land inside it: a
+            // `GUARD`'s test back on the `GUARD`'s own `Op::Exec` before it, a
+            // comma-list item's decision on an op after it.
+            let here = at + 1 + inside;
+            match *op {
+                Op::GuardTest { index, exec, .. } => {
+                    let exec = usize::cast_from(exec);
+                    assert!(
+                        exec > at
+                            && exec < here
+                            && matches!(ops[exec], Op::Exec { index: of } if of == index),
+                        "the GUARD test at {here} goes back to {exec}, which is not its GUARD's \
+                         Exec inside the clause region at {at}"
+                    );
+                }
+                Op::ListDecide { skip, .. } => assert!(
+                    here + usize::cast_from(skip) < usize::cast_from(*end),
+                    "the list item's decision at {here} skips past the end of its clause \
+                     region at {at}"
+                ),
+                _ => {}
+            }
         }
     }
 }

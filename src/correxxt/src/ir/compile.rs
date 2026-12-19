@@ -2140,44 +2140,32 @@ fn compile_attempt(
                     }
                     close_region(&mut ops, at)?;
                 }
-                // A `GUARD ... WHEN`: the clause is the delegating `Op::Exec`
-                // region below, and `exec_guard` evaluates the condition on every
-                // test (the first and each one after a wake). The condition
-                // compiles to a value region, which runs it in every setting, and
-                // one that only reads and compares also to the side table
-                // `Chunk::conditions`, which runs it while `TRACE` shows no
-                // intermediates, as a loop's `WHILE` runs there. The registers of
-                // both are above the clause's own top, which nothing else holds
-                // while the clause runs.
+                // A `GUARD`: the clause is the delegating `Op::Exec`, which
+                // reserves or releases the lock and waits for it. A `WHEN`
+                // condition's ops follow it in the same region, then
+                // `Op::GuardTest`, which judges the value and, where the
+                // condition is false, goes back to the `Op::Exec` in the same
+                // clause to wait for a change or to test again. A comma list's
+                // items are judged by `Op::ListDecide`s, which leave the list's
+                // value for the test. Nothing of the condition runs inside a
+                // step function.
                 InstructionKind::Guard(guard) => {
+                    let at = op_index(&ops)?;
+                    let echo = echoes(trace, instruction);
+                    ops.push(Op::Clause {
+                        index: instruction_index(index)?,
+                        end: 0,
+                    });
+                    push_echo(&mut ops, echo, instruction_index(index)?);
+                    let exec = op_index(&ops)?;
+                    ops.push(Op::Exec {
+                        index: instruction_index(index)?,
+                    });
                     if let Some(condition) = guard.condition {
-                        if value_only(&body.exprs, condition) {
-                            let mark = registers.mark();
-                            let dst = registers.alloc()?;
-                            let start = op_index(&conditions)?;
-                            compile_slot(
-                                &mut conditions,
-                                false,
-                                &mut consts,
-                                &mut registers,
-                                &mut hints,
-                                &mut calls,
-                                &mut stack,
-                                plan,
-                                &body.exprs,
-                                condition,
-                                dst,
-                            )?;
-                            condition_of[index] = Some(ConditionOps {
-                                start,
-                                end: op_index(&conditions)?,
-                                dst,
-                            });
-                            registers.release(mark);
-                        }
-                        compile_value_region(
-                            &mut value_ops,
-                            &mut value_regions,
+                        let mark = registers.mark();
+                        let dst = registers.alloc()?;
+                        let list = push_list_value(
+                            &mut ops,
                             echoes_values,
                             &mut consts,
                             &mut registers,
@@ -2187,18 +2175,16 @@ fn compile_attempt(
                             plan,
                             &body.exprs,
                             condition,
+                            dst,
                         )?;
+                        ops.push(Op::GuardTest {
+                            index: instruction_index(index)?,
+                            src: dst,
+                            list,
+                            exec,
+                        });
+                        registers.release(mark);
                     }
-                    let at = op_index(&ops)?;
-                    let echo = echoes(trace, instruction);
-                    ops.push(Op::Clause {
-                        index: instruction_index(index)?,
-                        end: 0,
-                    });
-                    push_echo(&mut ops, echo, instruction_index(index)?);
-                    ops.push(Op::Exec {
-                        index: instruction_index(index)?,
-                    });
                     close_region(&mut ops, at)?;
                 }
                 // The kinds whose whole execution is one call into
@@ -2868,6 +2854,78 @@ fn push_condition<'a>(
         });
     }
     Ok(())
+}
+
+/// The ops that leave the value of `condition` in register `dst`, in a
+/// clause's own stream: its slot's ops, or, for a comma list, each item's
+/// ops followed by its [`Op::ListDecide`], a false item skipping to the op
+/// behind the last item's. Answers whether `condition` is a comma list.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "compile_slot's own, which each item is compiled with"
+)]
+fn push_list_value<'a>(
+    ops: &mut Vec<Op>,
+    echoes_values: bool,
+    consts: &mut Constants<'a>,
+    registers: &mut Registers,
+    hints: &mut Hints,
+    calls: &mut Calls,
+    stack: &mut Vec<Pending>,
+    plan: &Plan,
+    exprs: &'a Exprs,
+    condition: ExprId,
+    dst: u16,
+) -> Result<bool, Emit> {
+    let items: Vec<ExprId> = match exprs.get(condition).kind() {
+        ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
+        _ => {
+            compile_slot(
+                ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                stack,
+                plan,
+                exprs,
+                condition,
+                dst,
+            )?;
+            return Ok(false);
+        }
+    };
+    let mut decides = Vec::with_capacity(items.len());
+    for (item_at, &item) in items.iter().enumerate() {
+        compile_slot(
+            ops,
+            echoes_values,
+            consts,
+            registers,
+            hints,
+            calls,
+            stack,
+            plan,
+            exprs,
+            item,
+            dst,
+        )?;
+        decides.push(op_index(ops)?);
+        ops.push(Op::ListDecide {
+            src: dst,
+            last: item_at + 1 == items.len(),
+            skip: 0,
+        });
+    }
+    // Each false item skips to the op behind the last item's test.
+    let behind = op_index(ops)?;
+    for decide in decides {
+        if let Op::ListDecide { skip, .. } = &mut ops[usize::cast_from(decide)] {
+            *skip = behind - decide - 1;
+        }
+    }
+    Ok(true)
 }
 
 /// How the opening of `parse` takes it, from what the template and the plan

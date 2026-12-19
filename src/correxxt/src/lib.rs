@@ -1163,6 +1163,14 @@ impl Loud {
         }
     }
 
+    /// A compiled `GUARD ... WHEN` test found no run of that `GUARD` open on
+    /// its activity -- an internal inconsistency, never a program error.
+    fn guard_test_unopened() -> Loud {
+        Loud {
+            message: "a compiled GUARD test found no run of its GUARD open".to_string(),
+        }
+    }
+
     /// The driver reached an op it has no arm for.
     fn op_not_driven(what: &'static str) -> Loud {
         Loud {
