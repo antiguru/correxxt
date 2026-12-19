@@ -706,11 +706,16 @@ which ends the INTERPRET clause's routine after that boundary, and where it
 ends with a SIGNAL, which goes to its label after that boundary, as the second
 and third examples show. Where it ends with an EXIT, the condition is dropped.
 A HALT that a host asks for at that boundary is one such condition, so its
-<code>CALL ON HALT</code> handler runs. ooRexx does this only where the host has a halt
-exit installed. With none, as here, it defers the condition to the next
-condition that a <code>CALL ON</code> trap takes in the same activation, and loses it
-when the activation ends first, so the examples print no <code>h2</code> line (<a href="../deviations.html">Deviation
-199</a>).</p>
+<code>CALL ON HALT</code> handler runs. So is a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait in that clause
+(<a href="../concurrency/halt.html#r-conc.halt.deviation.10"><code>r[conc.halt.deviation.10]</code></a>), though that clause
+owes no handler: its <code>CALL ON HALT</code> handler runs at the INTERPRET clause's
+boundary, as the fourth example shows. ooRexx does this for a condition the
+handlers took only where the host has a halt exit installed. With none, as
+here, it defers that condition, and such a HALT, to the next condition that a
+<code>CALL ON</code> trap takes in the same activation, and loses it when the activation
+ends first, so the first three examples print no <code>h2</code> line and the fourth
+prints no <code>halt</code> line (<a href="../deviations.html">Deviation 199</a>).</p>
 <pre><code class="language-rexx">call on user c1 name h1
 call on user c2 name h2
 interpret 'zq = raiser()'
@@ -769,6 +774,39 @@ h2:
 h2 3
 at lab 3
 </code></pre>
+<pre><code class="language-rexx">f = SysTempFileName('interpret-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt
+address system '(sleep 0.2; kill -INT $PPID) &gt;/dev/null 2&gt;&amp;1 &amp;'
+n = 0
+interpret 'x = SysSleep(60)'
+n = 1
+say 'end' n 'sleep answered' x
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+</code></pre>
+<pre><code class="language-output">halt 4 0
+end 1 sleep answered 4
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> As in the examples of <a href="../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a
+second interpreter runs the program that sends the signal; its text is the
+<code>::RESOURCE</code>. The command starts a shell in the background that sends
+SIGINT to the interpreter while the <code>SysSleep</code> in the last clause of the
+text waits; the signal ends that wait.</p>
+</blockquote>
 <div class="rule" id="r-instr.interpret.settings.transfer"><a href="#r-instr.interpret.settings.transfer">[instr.interpret.settings.transfer]</a></div>
 <p>A TRACE or ADDRESS setting that the text makes stays in force when a condition
 or an EXIT ends the text, as it does when the text ends in any other way (<a href="../builtins/trace.html#r-bif.trace.scope">the

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: D10, D12, D21, D162</p>
+<p class="deviations">Deviations: D10, D12, D21, D162, D245</p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -1544,6 +1544,109 @@ first target was sent cancel for first ticker
 t~init(30, n2, "third ticker") =&gt; 93.963
 first ticker 02:00:00.000000 1
 </code></pre>
+<div class="rule" id="r-conc.halt.deviation.245"><a href="#r-conc.halt.deviation.245">[conc.halt.deviation.245]</a></div>
+<p>A HALT that the host asks for while a clause runs, and that is still to be
+taken when a CATCH clause starts that takes a condition the clause raised, or
+when a FINALLY clause starts that the clause left its block through, is taken
+at that clause boundary, the start of the CATCH or FINALLY clause (<a href="../conditions/halt.html#r-cond.halt.raise.handlers">the
+boundary rule</a>). A SIGNAL trap for HALT sees the
+line of the CATCH or FINALLY clause in <code>SIGL</code>, and none of the clause's
+instructions runs. A CALL trap for HALT lets the first instruction of the
+clause finish (<a href="../conditions/halt.html#r-cond.halt.call">the CALL trap rule</a>) and calls its routine
+with that instruction's line in <code>SIGL</code>. ooRexx takes such a HALT one clause
+later: a SIGNAL trap sees the line of the clause's first instruction, after it
+ran, and a CALL trap calls its routine after the second
+(<a href="../deviations.html#245-a-halt-pending-as-a-catch-or-finally-clause-starts">Deviation
+245</a>).
+In the example each program sends the signal with a command that then fails,
+so that the clause that issued it raises ERROR, which the block takes.</p>
+<pre><code class="language-rexx">do name over 'catchCall', 'catchSignal', 'finallyCall', 'finallySignal'
+  f = SysTempFileName('conc-halt-????.rex')
+  do line over .resources[name~upper]
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  do i = 1 to out.0
+    say name':' out.i
+  end
+  call SysFileDelete f
+end
+::resource catchCall
+call on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+  n = 2
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource catchSignal
+signal on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+::resource finallyCall
+call on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+    n = 2
+  end
+catch error
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource finallySignal
+signal on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+  end
+catch error
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+</code></pre>
+<pre><code class="language-output">catchCall: halt 6 1
+catchCall: end 2
+catchSignal: halt 5 0
+finallyCall: halt 7 1
+finallyCall: end 2
+finallySignal: halt 6 0
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> As in the examples of <a href="#r-conc.halt.signal">the signal rule</a>, a
+second interpreter runs each program that sends the signal; its text is a
+<code>::RESOURCE</code>. ooRexx prints <code>halt 7 2</code>, <code>halt 6 1</code>, <code>halt 8 2</code> and <code>halt 7 1</code> on the lines that start with <code>halt</code>.</p>
+</blockquote>
 
                     </main>
 

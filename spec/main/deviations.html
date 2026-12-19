@@ -1618,13 +1618,18 @@ clause of the text of an INTERPRET ran is still waiting when the text ends.
 Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
 clause, before a RETURN that ended the text returns or a SIGNAL that ended it
 goes to its label, so that no such condition is lost, a HALT that a host asked
-for included. ooRexx does the same where the host has a halt exit installed.
-With no exits, as with its <code>rexx</code> command, it defers the condition to the next
-condition that a <code>CALL ON</code> trap takes in that activation, and runs its handler
-then, with that clause's line in <code>SIGL</code>; the condition is lost when the
-activation ends first. Where the text ends with an EXIT, both drop it
+for included. The same holds for a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait there, though that
+clause owes no handler: its <code>CALL ON HALT</code> handler runs at the INTERPRET
+clause's boundary. ooRexx does the same for a condition the handlers took
+where the host has a halt exit installed. With no exits, as with its <code>rexx</code>
+command, it defers that condition, and such a HALT, to the next condition that
+a <code>CALL ON</code> trap takes in that activation, and runs its handler then, with
+that clause's line in <code>SIGL</code>; the condition is lost when the activation ends
+first. Where the text ends with an EXIT, both drop it
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04
-(#1344).</p>
+(#1344), and widened to a HALT asked for while the text's last clause runs on
+2026-12-18 (#1883).</p>
 <h2 id="200-withdrawn"><a class="header" href="#200-withdrawn">200. Withdrawn</a></h2>
 <p>On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the <a href="instructions/finally.html#r-instr.finally.handler.exit.queue">rule</a>.</p>
 <h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
@@ -2000,6 +2005,17 @@ it checks the mode and before it reads the collection: when it then raises,
 such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
 file that did not exist is left behind empty, and with <code>Replace</code> an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
+<h2 id="245-a-halt-pending-as-a-catch-or-finally-clause-starts"><a class="header" href="#245-a-halt-pending-as-a-catch-or-finally-clause-starts">245. A HALT pending as a CATCH or FINALLY clause starts</a></h2>
+<p>A HALT that the host asks for while a clause runs, and that is still to be
+taken when the CATCH clause that takes the clause's condition, or the FINALLY
+clause that the clause left its block through, starts, is taken at the start
+of that CATCH or FINALLY clause, the clause boundary at which a host's request
+is raised: a <code>SIGNAL ON HALT</code> trap sees the line of the CATCH or FINALLY
+clause in <code>SIGL</code>, and a <code>CALL ON HALT</code> handler runs once the clause's first
+instruction has run (<a href="concurrency/halt.html#r-conc.halt.deviation.245">rule</a>). ooRexx takes it one
+clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
+first instruction, and the CALL handler after its second. Ruled by the owner
+on 2026-12-18 (#1883).</p>
 <h2 id="247-renameto-reads-the-arguments-absolutepath"><a class="header" href="#247-renameto-reads-the-arguments-absolutepath">247. renameTo reads the argument's absolutePath</a></h2>
 <p><code>File~renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>
 answers, so a subclass of <code>File</code> that overrides <code>absolutePath</code> decides where the

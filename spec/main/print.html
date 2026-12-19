@@ -14246,11 +14246,16 @@ which ends the INTERPRET clause's routine after that boundary, and where it
 ends with a SIGNAL, which goes to its label after that boundary, as the second
 and third examples show. Where it ends with an EXIT, the condition is dropped.
 A HALT that a host asks for at that boundary is one such condition, so its
-<code>CALL ON HALT</code> handler runs. ooRexx does this only where the host has a halt
-exit installed. With none, as here, it defers the condition to the next
-condition that a <code>CALL ON</code> trap takes in the same activation, and loses it
-when the activation ends first, so the examples print no <code>h2</code> line (<a href="instructions/../deviations.html">Deviation
-199</a>).</p>
+<code>CALL ON HALT</code> handler runs. So is a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait in that clause
+(<a href="instructions/../concurrency/halt.html#r-conc.halt.deviation.10"><code>r[conc.halt.deviation.10]</code></a>), though that clause
+owes no handler: its <code>CALL ON HALT</code> handler runs at the INTERPRET clause's
+boundary, as the fourth example shows. ooRexx does this for a condition the
+handlers took only where the host has a halt exit installed. With none, as
+here, it defers that condition, and such a HALT, to the next condition that a
+<code>CALL ON</code> trap takes in the same activation, and loses it when the activation
+ends first, so the first three examples print no <code>h2</code> line and the fourth
+prints no <code>halt</code> line (<a href="instructions/../deviations.html">Deviation 199</a>).</p>
 <pre><code class="language-rexx">call on user c1 name h1
 call on user c2 name h2
 interpret 'zq = raiser()'
@@ -14309,6 +14314,39 @@ h2:
 h2 3
 at lab 3
 </code></pre>
+<pre><code class="language-rexx">f = SysTempFileName('interpret-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt
+address system '(sleep 0.2; kill -INT $PPID) &gt;/dev/null 2&gt;&amp;1 &amp;'
+n = 0
+interpret 'x = SysSleep(60)'
+n = 1
+say 'end' n 'sleep answered' x
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+</code></pre>
+<pre><code class="language-output">halt 4 0
+end 1 sleep answered 4
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> As in the examples of <a href="instructions/../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a
+second interpreter runs the program that sends the signal; its text is the
+<code>::RESOURCE</code>. The command starts a shell in the background that sends
+SIGINT to the interpreter while the <code>SysSleep</code> in the last clause of the
+text waits; the signal ends that wait.</p>
+</blockquote>
 <div class="rule" id="r-instr.interpret.settings.transfer"><a href="instructions/interpret.html#r-instr.interpret.settings.transfer">[instr.interpret.settings.transfer]</a></div>
 <p>A TRACE or ADDRESS setting that the text makes stays in force when a condition
 or an EXIT ends the text, as it does when the text ends in any other way (<a href="instructions/../builtins/trace.html#r-bif.trace.scope">the
@@ -111439,7 +111477,7 @@ rarely or not at all.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: D10, D12, D21, D162</p>
+<p class="deviations">Deviations: D10, D12, D21, D162, D245</p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -112808,6 +112846,109 @@ first target was sent cancel for first ticker
 t~init(30, n2, "third ticker") =&gt; 93.963
 first ticker 02:00:00.000000 1
 </code></pre>
+<div class="rule" id="r-conc.halt.deviation.245"><a href="concurrency/halt.html#r-conc.halt.deviation.245">[conc.halt.deviation.245]</a></div>
+<p>A HALT that the host asks for while a clause runs, and that is still to be
+taken when a CATCH clause starts that takes a condition the clause raised, or
+when a FINALLY clause starts that the clause left its block through, is taken
+at that clause boundary, the start of the CATCH or FINALLY clause (<a href="concurrency/../conditions/halt.html#r-cond.halt.raise.handlers">the
+boundary rule</a>). A SIGNAL trap for HALT sees the
+line of the CATCH or FINALLY clause in <code>SIGL</code>, and none of the clause's
+instructions runs. A CALL trap for HALT lets the first instruction of the
+clause finish (<a href="concurrency/../conditions/halt.html#r-cond.halt.call">the CALL trap rule</a>) and calls its routine
+with that instruction's line in <code>SIGL</code>. ooRexx takes such a HALT one clause
+later: a SIGNAL trap sees the line of the clause's first instruction, after it
+ran, and a CALL trap calls its routine after the second
+(<a href="concurrency/../deviations.html#245-a-halt-pending-as-a-catch-or-finally-clause-starts">Deviation
+245</a>).
+In the example each program sends the signal with a command that then fails,
+so that the clause that issued it raises ERROR, which the block takes.</p>
+<pre><code class="language-rexx">do name over 'catchCall', 'catchSignal', 'finallyCall', 'finallySignal'
+  f = SysTempFileName('conc-halt-????.rex')
+  do line over .resources[name~upper]
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  do i = 1 to out.0
+    say name':' out.i
+  end
+  call SysFileDelete f
+end
+::resource catchCall
+call on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+  n = 2
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource catchSignal
+signal on halt
+n = 0
+do
+  address system 'kill -INT $PPID; exit 1'
+catch error
+  n = 1
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+::resource finallyCall
+call on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+    n = 2
+  end
+catch error
+end
+say 'end' n
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+::resource finallySignal
+signal on halt
+n = 0
+do
+  do
+    address system 'kill -INT $PPID; exit 1'
+  finally
+    n = 1
+  end
+catch error
+end
+say 'not reached'
+exit
+halt:
+  say 'halt' sigl n
+::END
+</code></pre>
+<pre><code class="language-output">catchCall: halt 6 1
+catchCall: end 2
+catchSignal: halt 5 0
+finallyCall: halt 7 1
+finallyCall: end 2
+finallySignal: halt 6 0
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> As in the examples of <a href="concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a
+second interpreter runs each program that sends the signal; its text is a
+<code>::RESOURCE</code>. ooRexx prints <code>halt 7 2</code>, <code>halt 6 1</code>, <code>halt 8 2</code> and <code>halt 7 1</code> on the lines that start with <code>halt</code>.</p>
+</blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="native-libraries"><a class="header" href="#native-libraries">Native libraries</a></h1>
 <p class="references">rexxref: Directives &gt; ::REQUIRES; Directives &gt; ::ROUTINE</p>
 <p>This chapter specifies what a Rexx program sees of code that is not written in
@@ -150863,13 +151004,18 @@ clause of the text of an INTERPRET ran is still waiting when the text ends.
 Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
 clause, before a RETURN that ended the text returns or a SIGNAL that ended it
 goes to its label, so that no such condition is lost, a HALT that a host asked
-for included. ooRexx does the same where the host has a halt exit installed.
-With no exits, as with its <code>rexx</code> command, it defers the condition to the next
-condition that a <code>CALL ON</code> trap takes in that activation, and runs its handler
-then, with that clause's line in <code>SIGL</code>; the condition is lost when the
-activation ends first. Where the text ends with an EXIT, both drop it
+for included. The same holds for a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait there, though that
+clause owes no handler: its <code>CALL ON HALT</code> handler runs at the INTERPRET
+clause's boundary. ooRexx does the same for a condition the handlers took
+where the host has a halt exit installed. With no exits, as with its <code>rexx</code>
+command, it defers that condition, and such a HALT, to the next condition that
+a <code>CALL ON</code> trap takes in that activation, and runs its handler then, with
+that clause's line in <code>SIGL</code>; the condition is lost when the activation ends
+first. Where the text ends with an EXIT, both drop it
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04
-(#1344).</p>
+(#1344), and widened to a HALT asked for while the text's last clause runs on
+2026-12-18 (#1883).</p>
 <h2 id="200-withdrawn"><a class="header" href="#200-withdrawn">200. Withdrawn</a></h2>
 <p>On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the <a href="instructions/finally.html#r-instr.finally.handler.exit.queue">rule</a>.</p>
 <h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
@@ -151245,6 +151391,17 @@ it checks the mode and before it reads the collection: when it then raises,
 such as <code>SYNTAX 98.913</code> for a collection whose <code>request</code> answers no array, a
 file that did not exist is left behind empty, and with <code>Replace</code> an existing
 file is left emptied. Ruled by the owner on 2026-12-18 (#1855).</p>
+<h2 id="245-a-halt-pending-as-a-catch-or-finally-clause-starts"><a class="header" href="#245-a-halt-pending-as-a-catch-or-finally-clause-starts">245. A HALT pending as a CATCH or FINALLY clause starts</a></h2>
+<p>A HALT that the host asks for while a clause runs, and that is still to be
+taken when the CATCH clause that takes the clause's condition, or the FINALLY
+clause that the clause left its block through, starts, is taken at the start
+of that CATCH or FINALLY clause, the clause boundary at which a host's request
+is raised: a <code>SIGNAL ON HALT</code> trap sees the line of the CATCH or FINALLY
+clause in <code>SIGL</code>, and a <code>CALL ON HALT</code> handler runs once the clause's first
+instruction has run (<a href="concurrency/halt.html#r-conc.halt.deviation.245">rule</a>). ooRexx takes it one
+clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
+first instruction, and the CALL handler after its second. Ruled by the owner
+on 2026-12-18 (#1883).</p>
 <h2 id="247-renameto-reads-the-arguments-absolutepath"><a class="header" href="#247-renameto-reads-the-arguments-absolutepath">247. renameTo reads the argument's absolutePath</a></h2>
 <p><code>File~renameTo</code> moves the file to the path that the argument's <code>absolutePath</code>
 answers, so a subclass of <code>File</code> that overrides <code>absolutePath</code> decides where the
