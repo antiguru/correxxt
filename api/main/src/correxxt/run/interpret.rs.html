@@ -339,7 +339,7 @@
 <a href=#339 id=339 data-nosnippet>339</a>    }
 <a href=#340 id=340 data-nosnippet>340</a>
 <a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// The setting whose flags decide which clauses pause.
-<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">fn </span>pausing_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::trace::TraceMode {
+<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pausing_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::trace::TraceMode {
 <a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">match </span><span class="self">self</span>.activation().debug.saved {
 <a href=#344 id=344 data-nosnippet>344</a>            <span class="prelude-val">Some</span>(saved) =&gt; saved,
 <a href=#345 id=345 data-nosnippet>345</a>            <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.trace_mode(),

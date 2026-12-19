@@ -167,7 +167,7 @@
 <a href=#167 id=167 data-nosnippet>167</a><span class="doccomment">/// 34.3: a single (non-list) `WHILE` condition is not exactly `0` or `1`.
 <a href=#168 id=168 data-nosnippet>168</a>/// Same shape as `raised_if_not_logical`/`raised_when_not_logical`, with
 <a href=#169 id=169 data-nosnippet>169</a>/// `WHILE`'s own sub-number; a comma-list condition never reaches this
-<a href=#170 id=170 data-nosnippet>170</a>/// raiser (34.6 instead, which its region's `Op::ListTest` raises).
+<a href=#170 id=170 data-nosnippet>170</a>/// raiser (34.6 instead, which its item's `Op::ListDecide` raises).
 <a href=#171 id=171 data-nosnippet>171</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_while_not_logical(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
 <a href=#172 id=172 data-nosnippet>172</a>    Raised::syntax(<span class="number">34</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
 <a href=#173 id=173 data-nosnippet>173</a>}
