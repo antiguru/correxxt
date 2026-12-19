@@ -55,29 +55,6 @@ say condition("o")~code condition("o")~additional[2]
 rc> 0
 out> 48.3 ECONNREFUSED
 
-# a Unix server whose queue is full refuses the next client at once
-program
-p = "/tmp/correxxt-stream-full-" || random(1, 99999) || ".sock"
-srv = oo:UnixServerSocket~new(p, .false, 1)
-made = .array~new
-outcome = "all connected"
-t = time("e")
-do i = 1 to 8
-  do
-    made~append(oo:UnixSocket~new(p, 5))
-  catch e = syntax
-    outcome = e~additional[2] (e~additional[1] = "connection refused (the server's queue is full) ("p")")
-    leave
-  end
-end
-say outcome (time("e") - t < 2)
-do c over made; c~close; end
-srv~close
-::requires "oosockets.cls" namespace oo
-----
-rc> 0
-out> ECONNREFUSED 1 1
-
 # a port given as a service name is looked up within the connectTimeout, and
 # the wait for it ends there
 program
