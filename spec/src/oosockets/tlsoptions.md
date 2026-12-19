@@ -165,7 +165,8 @@ read the private key`, `the private key is not the certificate's`, `wrong
 password for the PKCS#12 file`, `cannot read the PKCS#12 file`; where more
 can be said, it follows after a colon, and the words after that colon are not
 specified. The condition's other items of `ADDITIONAL` are the null string,
-`0`, the null string and `TLS`.
+`0`, the null string, `TLS` and the [kind](r:oosockets.index.errors.kind)
+`OTHER`.
 
 ```rexx
 signal on syntax
@@ -183,6 +184,7 @@ end
 [0]
 []
 [TLS]
+[OTHER]
 ```
 
 ## This end's certificates
