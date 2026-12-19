@@ -17,7 +17,6 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 #[cfg(unix)]
 use rustix::fs::{FlockOperation, flock};
 
@@ -106,18 +105,18 @@ pub enum Exit {
     PathOccupied,
 }
 
-fn timestamp<Tz: TimeZone>(time: &DateTime<Tz>) -> Timestamp {
-    // Each field is a calendar position, at most 365 (`ordinal0`).
-    let narrow = |value: u32| u16::try_from(value).expect("a calendar field is below 366");
+fn timestamp(time: &jiff::civil::DateTime) -> Timestamp {
+    // Each field is a calendar position, at most 365 (the day of the year from 0).
+    let narrow = |value: i16| u16::try_from(value).expect("a calendar field is below 366");
     Timestamp {
-        year: u16::try_from(time.year() - 1900).unwrap_or(0),
-        month: narrow(time.month0()),
-        day: narrow(time.day()),
-        weekday: narrow(time.weekday().num_days_from_sunday()),
-        yearday: narrow(time.ordinal0()),
-        hours: narrow(time.hour()),
-        minutes: narrow(time.minute()),
-        seconds: narrow(time.second()),
+        year: u16::try_from(i32::from(time.year()) - 1900).unwrap_or(0),
+        month: narrow(i16::from(time.month()) - 1),
+        day: narrow(i16::from(time.day())),
+        weekday: narrow(i16::from(time.weekday().to_sunday_zero_offset())),
+        yearday: narrow(time.day_of_year() - 1),
+        hours: narrow(i16::from(time.hour())),
+        minutes: narrow(i16::from(time.minute())),
+        seconds: narrow(i16::from(time.second())),
     }
 }
 
@@ -126,7 +125,10 @@ fn timestamp<Tz: TimeZone>(time: &DateTime<Tz>) -> Timestamp {
     reason = "an item's timestamp is real local time"
 )]
 fn now() -> Timestamp {
-    timestamp(&Local::now())
+    // The process's `TZ`, else the system's zone; a `TZ` that names no zone
+    // reads as UTC, as glibc's `localtime` reads it.
+    let zone = jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC);
+    timestamp(&zone.to_datetime(jiff::Timestamp::now()))
 }
 
 /// A client thread's message to the owner.
@@ -645,7 +647,6 @@ fn send_reply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
 
     #[test]
     fn losing_every_event_sender_is_a_failure() {
@@ -683,10 +684,7 @@ mod tests {
 
     #[test]
     fn timestamps_count_as_struct_tm_does() {
-        let monday = Utc
-            .with_ymd_and_hms(2026, 11, 2, 13, 14, 15)
-            .single()
-            .expect("a valid date");
+        let monday = jiff::civil::date(2026, 11, 2).at(13, 14, 15, 0);
         assert_eq!(
             timestamp(&monday),
             Timestamp {
