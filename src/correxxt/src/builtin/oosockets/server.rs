@@ -25,6 +25,7 @@ use super::error::{self, Layer, NetError, Subject};
 use super::lookup::{self, Answer, Question, Unanswered};
 use super::network::lookup_limit;
 use super::options::{self, OptionSocket};
+use super::secured::Secured;
 use super::select::{self, Mode, Readiness, Selectable};
 use super::stream::{self, Answered, Connection, Gate, Kind, check_count};
 use super::transport::{self, Plain, Transport, WOULD_BLOCK};
@@ -62,6 +63,8 @@ pub(crate) struct Server {
     shown: Vec<u8>,
     accept_timeout: (Option<Vec<u8>>, wait::Limit),
     accepts: Gate,
+    /// A `TLSServerSocket`'s configuration: its connections speak TLS.
+    tls: Option<Arc<rustls::ServerConfig>>,
 }
 
 pub(crate) type SharedServer = Rc<RefCell<Server>>;
@@ -85,6 +88,17 @@ impl Server {
             shown: Vec::new(),
             accept_timeout: (None, None),
             accepts: Gate::default(),
+            tls: None,
+        }
+    }
+
+    /// The code the server's failures raise: 48.4 for a `TLSServerSocket`
+    /// (`r[oosockets.tlsserversocket.errors]`).
+    fn layer(&self) -> Layer {
+        if self.tls.is_some() {
+            Layer::Tls
+        } else {
+            Layer::Socket
         }
     }
 
@@ -115,7 +129,7 @@ impl Server {
         };
         OptionSocket {
             class,
-            layer: Layer::Socket,
+            layer: self.layer(),
             descriptors: self.sockets.iter().collect(),
             hosts,
             port,
@@ -141,7 +155,7 @@ impl Server {
             hosts: &hosts,
             port: matches!(self.listening, Listening::Tcp).then_some(port.as_slice()),
         };
-        error::raise(Layer::Socket, &error, subject)
+        error::raise(self.layer(), &error, subject)
     }
 
     fn close_now(&mut self) {
@@ -263,8 +277,13 @@ fn left_out(errno: i32) -> bool {
         || errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error()
 }
 
-fn shown_tcp(port: u16) -> Vec<u8> {
-    format!("a TCPServerSocket on port {port}").into_bytes()
+fn shown_tcp(port: u16, tls: bool) -> Vec<u8> {
+    let class = if tls {
+        "TLSServerSocket"
+    } else {
+        "TCPServerSocket"
+    };
+    format!("a {class} on port {port}").into_bytes()
 }
 
 /// How often a socket on a name with port 0 tries again for a port free on
@@ -328,6 +347,7 @@ struct Making {
     name: Vec<u8>,
     port: u16,
     backlog: i32,
+    tls: Option<Arc<rustls::ServerConfig>>,
 }
 
 /// `TCPServerSocket~new`'s `init(port [, address] [, backlog])`
@@ -346,6 +366,44 @@ pub(crate) fn tcp_init(
         Some(value) => address::text_argument(interp, value)?,
     };
     let backlog = backlog_argument(interp, arg(2))?;
+    listen(interp, receiver, port, host, backlog, None)
+}
+
+/// `TLSServerSocket~new`'s `init(port, options [, address] [, backlog])`
+/// (`r[oosockets.tlsserversocket.new]`): the options are checked before
+/// anything listens.
+pub(crate) fn tls_init(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 2, 4)?;
+    let arg = |index: usize| args.get(index).copied().flatten();
+    let port = address::listening_port(interp, arg(0).unwrap_or(ObjRef::NIL), "port")?;
+    let config = super::stream::secure::server_config(interp, arg(1), "TLSServerSocket~new")?;
+    let host = match arg(2) {
+        None => Vec::new(),
+        Some(value) => address::text_argument(interp, value)?,
+    };
+    let backlog = backlog_argument(interp, arg(3))?;
+    listen(interp, receiver, port, host, backlog, Some(config))
+}
+
+/// Listens on `port` of `host` (every address where empty).
+fn listen(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    port: u16,
+    host: Vec<u8>,
+    backlog: i32,
+    tls: Option<Arc<rustls::ServerConfig>>,
+) -> Answered {
+    let layer = if tls.is_some() {
+        Layer::Tls
+    } else {
+        Layer::Socket
+    };
     if host.is_empty() {
         // Every address: IPv6 and IPv4 on one socket, or IPv4 alone.
         let every = Address::from(std::net::IpAddr::from([0u16; 8]));
@@ -360,7 +418,7 @@ pub(crate) fn tcp_init(
         return match listened {
             Ok((socket, address)) => {
                 let chosen = port_of(&socket);
-                made_tcp(interp, receiver, vec![socket], vec![address], chosen)
+                made_tcp(interp, receiver, vec![socket], vec![address], chosen, tls)
             }
             Err(errno) => {
                 let port_text = port.to_string().into_bytes();
@@ -368,12 +426,12 @@ pub(crate) fn tcp_init(
                     hosts: &[],
                     port: Some(&port_text),
                 };
-                Err(error::raise(Layer::Socket, &NetError::os(errno), subject))
+                Err(error::raise(layer, &NetError::os(errno), subject))
             }
         };
     }
     if let Some(address) = Address::parse(&host) {
-        return listen_named(interp, receiver, &host, &[address], port, backlog);
+        return listen_named(interp, receiver, &host, &[address], port, backlog, tls);
     }
     let deadline = wait::deadline(interp, lookup_limit(interp, None));
     lookup::ask(
@@ -385,12 +443,18 @@ pub(crate) fn tcp_init(
             name: host,
             port,
             backlog,
+            tls,
         }),
         |interp, answer, receiver, held| {
             let Ok(making) = held.downcast::<Making>() else {
                 return Err(
                     Loud::scheduler_inconsistency("a server resumed with another wait").into(),
                 );
+            };
+            let layer = if making.tls.is_some() {
+                Layer::Tls
+            } else {
+                Layer::Socket
             };
             let port_text = making.port.to_string().into_bytes();
             let hosts = [making.name.clone()];
@@ -406,15 +470,14 @@ pub(crate) fn tcp_init(
                     &found,
                     making.port,
                     making.backlog,
+                    making.tls.clone(),
                 ),
                 Ok(_) => {
                     Err(Loud::scheduler_inconsistency("a lookup answered another question").into())
                 }
-                Err(Unanswered::Failed(failure)) => {
-                    Err(error::raise(Layer::Socket, &failure, subject))
-                }
+                Err(Unanswered::Failed(failure)) => Err(error::raise(layer, &failure, subject)),
                 Err(Unanswered::TimedOut) => {
-                    Err(error::raise(Layer::Socket, &NetError::timed_out(), subject))
+                    Err(error::raise(layer, &NetError::timed_out(), subject))
                 }
                 Err(Unanswered::Halted) => Ok(None),
             }
@@ -430,9 +493,15 @@ fn listen_named(
     addresses: &[Address],
     port: u16,
     backlog: i32,
+    tls: Option<Arc<rustls::ServerConfig>>,
 ) -> Answered {
+    let layer = if tls.is_some() {
+        Layer::Tls
+    } else {
+        Layer::Socket
+    };
     match on_every(addresses, port, |address| listen_on(address, backlog)) {
-        Ok((sockets, used, chosen)) => made_tcp(interp, receiver, sockets, used, chosen),
+        Ok((sockets, used, chosen)) => made_tcp(interp, receiver, sockets, used, chosen, tls),
         Err(errno) => {
             let port_text = port.to_string().into_bytes();
             let hosts = [host.to_vec()];
@@ -440,7 +509,7 @@ fn listen_named(
                 hosts: &hosts,
                 port: Some(&port_text),
             };
-            Err(error::raise(Layer::Socket, &NetError::os(errno), subject))
+            Err(error::raise(layer, &NetError::os(errno), subject))
         }
     }
 }
@@ -451,15 +520,17 @@ fn made_tcp(
     sockets: Vec<OwnedFd>,
     addresses: Vec<Address>,
     port: u16,
+    tls: Option<Arc<rustls::ServerConfig>>,
 ) -> Answered {
     let server = Server {
         sockets,
         addresses,
         port,
         listening: Listening::Tcp,
-        shown: shown_tcp(port),
+        shown: shown_tcp(port, tls.is_some()),
         accept_timeout: (None, None),
         accepts: Gate::default(),
+        tls,
     };
     attach(interp, receiver, server)?;
     Ok(None)
@@ -487,9 +558,10 @@ pub(crate) fn accept(
     }
     // The class of the socket made is found now, while the method's package
     // is the running one, and kept with the server across the waits.
-    let name: &[u8] = match shared.borrow().listening {
-        Listening::Tcp => b"TCPSOCKET",
-        Listening::Unix { .. } => b"UNIXSOCKET",
+    let name: &[u8] = match (&shared.borrow().listening, shared.borrow().tls.is_some()) {
+        (Listening::Tcp, true) => b"TLSSOCKET",
+        (Listening::Tcp, false) => b"TCPSOCKET",
+        (Listening::Unix { .. }, _) => b"UNIXSOCKET",
     };
     let Some(class) = interp.find_class(name, true) else {
         return Err(Loud::scheduler_inconsistency("oosockets.cls has no socket class").into());
@@ -677,7 +749,7 @@ fn accepted_socket(
             port: Some(&port),
         };
         return Err(error::raise(
-            Layer::Socket,
+            shared.borrow().layer(),
             &NetError::os(error.raw_os_error()),
             subject,
         ));
@@ -705,7 +777,22 @@ fn accepted_socket(
         ),
     };
     let object = crate::dispatch::new_bare_instance(interp, class)?;
-    let connection = Connection::new(Transport::Plain(Plain::new(socket)), kind, shown);
+    let tls = shared.borrow().tls.clone();
+    let connection = match tls {
+        // The handshake is made by the socket's first read, write or
+        // question about it (`r[oosockets.tlsserversocket.accept]`).
+        Some(config) => match Secured::server(socket, config, Vec::new()) {
+            Ok((secured, facts)) => {
+                let mut connection =
+                    Connection::new(Transport::Tls(Box::new(secured)), kind, shown);
+                connection.tls = Some(facts);
+                connection.layer = Layer::Tls;
+                connection
+            }
+            Err(_) => return Err(error::raise_tls(b"cannot start TLS".to_vec())),
+        },
+        None => Connection::new(Transport::Plain(Plain::new(socket)), kind, shown),
+    };
     stream::attach(interp, object, connection)?;
     Ok(Some(object))
 }
@@ -978,6 +1065,7 @@ pub(crate) fn unix_init(
         shown,
         accept_timeout: (None, None),
         accepts: Gate::default(),
+        tls: None,
     };
     attach(interp, receiver, server)?;
     Ok(None)

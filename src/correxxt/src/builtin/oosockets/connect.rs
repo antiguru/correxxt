@@ -22,7 +22,9 @@ use super::address::{self, Address, Port};
 use super::error::{self, Layer, NetError, Subject};
 use super::lookup::{self, Answer, Begun, Outcome, Question, Ticket};
 use super::network::lookup_limit;
+use super::secured::Secured;
 use super::stream::{self, Answered, Connection, Kind, check_count};
+use super::tls;
 use super::transport::{self, Plain, Transport};
 use super::wait::{self, EndMark};
 use crate::builtin::rxsock_sys::{self, PollRequest};
@@ -129,6 +131,15 @@ struct Connecting {
     shown_host: Option<Vec<u8>>,
     /// Whether any attempt was made.
     attempted: bool,
+    /// A `TLSSocket`'s client: the connection made speaks TLS.
+    tls: Option<TlsClient>,
+}
+
+/// What a `TLSSocket` makes its session with.
+struct TlsClient {
+    client: tls::config::Client,
+    /// The system verifies the server's certificate.
+    off_baton: bool,
 }
 
 /// `TCPSocket~new`'s `init(host, port [, connectTimeout] [, localAddress]
@@ -141,6 +152,61 @@ pub(crate) fn tcp_init(
 ) -> Answered {
     check_count(args, 2, 5)?;
     let arg = |index: usize| args.get(index).copied().flatten();
+    init(
+        interp,
+        receiver,
+        [arg(0), arg(1), arg(2), arg(3), arg(4)],
+        None,
+    )
+}
+
+/// `TLSSocket~new`'s `init(host, port [, options] [, connectTimeout]
+/// [, localAddress] [, localPort])` (`r[oosockets.tlssocket.new]`): the
+/// options are checked before anything is looked up, and the handshake is
+/// made within the connect timeout.
+pub(crate) fn tls_init(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 2, 6)?;
+    let arg = |index: usize| args.get(index).copied().flatten();
+    let host = arg(0).unwrap_or(ObjRef::NIL);
+    if !crate::redirect::is_string(interp, host) {
+        // The certificate is verified by one name: a collection has none
+        // (`r[oosockets.tlssocket.new]`).
+        return Err(Raised::syntax(
+            88,
+            938,
+            vec![
+                b"a collection of hosts".to_vec(),
+                b"TLSSocket~new".to_vec(),
+                b"a TCPSocket and its startTLS with the name the certificate has".to_vec(),
+            ],
+        )
+        .into());
+    }
+    let settings = stream::secure::client_settings(interp, arg(2))?;
+    let (client, off_baton) = stream::secure::client_config(&settings)?;
+    let tls = TlsClient { client, off_baton };
+    init(
+        interp,
+        receiver,
+        [arg(0), arg(1), arg(3), arg(4), arg(5)],
+        Some(tls),
+    )
+}
+
+/// Makes the connection of `TCPSocket~new` and `TLSSocket~new`, from the
+/// host, port, connect timeout, local address and local port.
+fn init(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    args: [Option<ObjRef>; 5],
+    tls: Option<TlsClient>,
+) -> Answered {
+    let arg = |index: usize| args[index];
     let host = arg(0).unwrap_or(ObjRef::NIL);
     let (texts, single) = host_entries(interp, host)?;
     let port = address::connecting_port(interp, arg(1).unwrap_or(ObjRef::NIL), "port")?;
@@ -188,6 +254,7 @@ pub(crate) fn tcp_init(
         next_start: None,
         best: None,
         attempted: false,
+        tls,
     };
     let delay = lookup::test_delay(interp);
     step(interp, receiver, connecting, delay)
@@ -293,7 +360,12 @@ impl Connecting {
     }
 
     fn fail(&self, error: &NetError) -> Failure {
-        error::raise(Layer::Socket, error, self.subject())
+        let layer = if self.tls.is_some() {
+            Layer::Tls
+        } else {
+            Layer::Socket
+        };
+        error::raise(layer, error, self.subject())
     }
 
     /// Keeps `error` if it got further than the failures before it.
@@ -638,7 +710,7 @@ fn step(interp: &mut Interp, receiver: ObjRef, mut c: Connecting, delay: Duratio
             Some(Ok(())) => {
                 let attempt = c.attempts.swap_remove(index);
                 c.drop_attempts();
-                return connected(interp, receiver, &c, attempt, port);
+                return connected(interp, receiver, c, attempt, port);
             }
             Some(Err(errno)) => {
                 let attempt = c.attempts.swap_remove(index);
@@ -851,25 +923,44 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Answered {
     step(interp, receiver, connecting, delay)
 }
 
-/// The connection is made: it becomes the receiver's.
+/// The connection is made: it becomes the receiver's. A `TLSSocket`'s
+/// handshake follows, within what is left of the connect timeout, its name
+/// the host given (`r[oosockets.tlssocket.name]`).
 fn connected(
     interp: &mut Interp,
     receiver: ObjRef,
-    c: &Connecting,
+    c: Connecting,
     attempt: Attempt,
     port: u16,
 ) -> Answered {
-    let shown = match &c.shown_host {
-        Some(host) => address::endpoint(host, port),
-        None => address::endpoint(attempt.to.text().as_bytes(), port),
+    let address_text = attempt.to.text().into_bytes();
+    let host = c.shown_host.clone().unwrap_or(address_text);
+    let shown = address::endpoint(&host, port);
+    let Some(tls) = c.tls else {
+        let connection = Connection::new(
+            Transport::Plain(Plain::new(attempt.socket)),
+            Kind::Tcp,
+            shown,
+        );
+        stream::attach(interp, receiver, connection)?;
+        return Ok(None);
     };
-    let connection = Connection::new(
-        Transport::Plain(Plain::new(attempt.socket)),
-        Kind::Tcp,
-        shown,
-    );
-    stream::attach(interp, receiver, connection)?;
-    Ok(None)
+    let Some(name) = stream::secure::server_name(&host) else {
+        transport::close(attempt.socket);
+        return Err(stream::secure::not_a_name(Subject {
+            hosts: &c.hosts,
+            port: Some(&c.port_text),
+        }));
+    };
+    let made = Secured::client(attempt.socket, tls.client, name, tls.off_baton);
+    let Ok((secured, facts)) = made else {
+        return Err(error::raise_tls(b"cannot start TLS".to_vec()));
+    };
+    let mut connection = Connection::new(Transport::Tls(Box::new(secured)), Kind::Tcp, shown);
+    connection.tls = Some(facts);
+    connection.layer = Layer::Tls;
+    let shared = stream::attach(interp, receiver, connection)?;
+    stream::secure::connect(interp, receiver, &shared, c.deadline)
 }
 
 // --- Unix domain sockets -----------------------------------------------------

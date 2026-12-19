@@ -279,7 +279,7 @@ impl OptionSocket<'_> {
 }
 
 /// A use of a socket that is closed (`r[oosockets.options.closed]`).
-fn closed_error() -> NetError {
+pub(crate) fn closed_error() -> NetError {
     NetError {
         what: "socket is closed".to_owned(),
         ..NetError::os(transport::EBADF)

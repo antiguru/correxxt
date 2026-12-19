@@ -296,19 +296,51 @@ static LIBRARIES: &[RustLibrary] = &[
             ),
             (
                 "TCPSocket_secure",
-                crate::builtin::oosockets::stream::secure,
+                crate::builtin::oosockets::stream::secure::secure,
             ),
             (
-                "TCPSocket_noTlsText",
-                crate::builtin::oosockets::stream::no_tls_text,
+                "TCPSocket_protocol",
+                crate::builtin::oosockets::stream::secure::protocol,
             ),
             (
-                "TCPSocket_noCertificate",
-                crate::builtin::oosockets::stream::no_certificate,
+                "TCPSocket_cipher",
+                crate::builtin::oosockets::stream::secure::cipher,
             ),
             (
-                "TCPSocket_noCertificates",
-                crate::builtin::oosockets::stream::no_certificates,
+                "TCPSocket_applicationProtocol",
+                crate::builtin::oosockets::stream::secure::application_protocol,
+            ),
+            (
+                "TCPSocket_serverName",
+                crate::builtin::oosockets::stream::secure::server_name_method,
+            ),
+            (
+                "TCPSocket_peerCertificate",
+                crate::builtin::oosockets::stream::secure::peer_certificate,
+            ),
+            (
+                "TCPSocket_peerCertificates",
+                crate::builtin::oosockets::stream::secure::peer_certificates,
+            ),
+            (
+                "TCPSocket_acceptedIssuers",
+                crate::builtin::oosockets::stream::secure::accepted_issuers,
+            ),
+            (
+                "TCPSocket_startTLS",
+                crate::builtin::oosockets::stream::secure::start_tls,
+            ),
+            (
+                "TCPSocket_startTLSServer",
+                crate::builtin::oosockets::stream::secure::start_tls_server,
+            ),
+            (
+                "TLSSocket_init",
+                crate::builtin::oosockets::connect::tls_init,
+            ),
+            (
+                "TLSServerSocket_init",
+                crate::builtin::oosockets::server::tls_init,
             ),
             (
                 "TCPServerSocket_init",
@@ -610,6 +642,63 @@ static LIBRARIES: &[RustLibrary] = &[
             (
                 "MulticastSocket_classOptions",
                 crate::builtin::oosockets::options::multicast_class_options,
+            ),
+            (
+                "TLSOptions_init",
+                crate::builtin::oosockets::tlsoptions::init,
+            ),
+            (
+                "TLSOptions_trust",
+                crate::builtin::oosockets::tlsoptions::trust,
+            ),
+            (
+                "TLSOptions_trusted",
+                crate::builtin::oosockets::tlsoptions::trusted,
+            ),
+            (
+                "TLSOptions_identity",
+                crate::builtin::oosockets::tlsoptions::identity,
+            ),
+            (
+                "TLSOptions_certificate",
+                crate::builtin::oosockets::tlsoptions::certificate,
+            ),
+            (
+                "TLSOptions_clientCertificate",
+                crate::builtin::oosockets::tlsoptions::client_certificate,
+            ),
+            (
+                "TLSOptions_setClientCertificate",
+                crate::builtin::oosockets::tlsoptions::set_client_certificate,
+            ),
+            (
+                "TLSOptions_minVersion",
+                crate::builtin::oosockets::tlsoptions::min_version,
+            ),
+            (
+                "TLSOptions_setMinVersion",
+                crate::builtin::oosockets::tlsoptions::set_min_version,
+            ),
+            (
+                "TLSOptions_protocols",
+                crate::builtin::oosockets::tlsoptions::protocols,
+            ),
+            (
+                "TLSOptions_setProtocols",
+                crate::builtin::oosockets::tlsoptions::set_protocols,
+            ),
+            ("TLSOptions_pin", crate::builtin::oosockets::tlsoptions::pin),
+            (
+                "TLSOptions_pins",
+                crate::builtin::oosockets::tlsoptions::pins,
+            ),
+            (
+                "Certificate_init",
+                crate::builtin::oosockets::certificate::init,
+            ),
+            (
+                "Certificate_fingerprintOf",
+                crate::builtin::oosockets::certificate::fingerprint_of,
             ),
             // A native only this crate's tests bind, for a wait that keeps
             // an object (`crate::builtin::oosockets::wait::tests`).

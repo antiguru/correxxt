@@ -72,13 +72,15 @@
 ::method writeTimeout unguarded external "LIBRARY oosockets TCPSocket_writeTimeout"
 ::method "writeTimeout=" unguarded external "LIBRARY oosockets TCPSocket_setWriteTimeout"
 ::method secure unguarded external "LIBRARY oosockets TCPSocket_secure"
-::method protocol unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method cipher unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method applicationProtocol unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method serverName unguarded external "LIBRARY oosockets TCPSocket_noTlsText"
-::method peerCertificate unguarded external "LIBRARY oosockets TCPSocket_noCertificate"
-::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
-::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
+::method protocol unguarded external "LIBRARY oosockets TCPSocket_protocol"
+::method cipher unguarded external "LIBRARY oosockets TCPSocket_cipher"
+::method applicationProtocol unguarded external "LIBRARY oosockets TCPSocket_applicationProtocol"
+::method serverName unguarded external "LIBRARY oosockets TCPSocket_serverName"
+::method peerCertificate unguarded external "LIBRARY oosockets TCPSocket_peerCertificate"
+::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_peerCertificates"
+::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_acceptedIssuers"
+::method startTLS unguarded external "LIBRARY oosockets TCPSocket_startTLS"
+::method startTLSServer unguarded external "LIBRARY oosockets TCPSocket_startTLSServer"
 ::method option unguarded external "LIBRARY oosockets TCPSocket_option"
 ::method enterRead private unguarded external "LIBRARY oosockets TCPSocket_enterRead"
 ::method leaveRead private unguarded external "LIBRARY oosockets TCPSocket_leaveRead"
@@ -121,6 +123,16 @@
 ::method "receiveBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setReceiveBufferSize"
 ::method sendBufferSize unguarded external "LIBRARY oosockets TCPServerSocket_sendBufferSize"
 ::method "sendBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setSendBufferSize"
+
+
+::class TLSSocket public subclass TCPSocket
+
+::method init unguarded external "LIBRARY oosockets TLSSocket_init"
+
+
+::class TLSServerSocket public subclass TCPServerSocket
+
+::method init unguarded external "LIBRARY oosockets TLSServerSocket_init"
 
 
 ::class UnixSocket public subclass TCPSocket
@@ -270,3 +282,54 @@
 ::method string
   expose name
   return name
+
+
+::class TLSOptions public
+
+::method init unguarded external "LIBRARY oosockets TLSOptions_init"
+::method trust unguarded external "LIBRARY oosockets TLSOptions_trust"
+::method trusted unguarded external "LIBRARY oosockets TLSOptions_trusted"
+-- This end's certificates, for the package's own code only.
+::method identity package unguarded external "LIBRARY oosockets TLSOptions_identity"
+::method certificate unguarded external "LIBRARY oosockets TLSOptions_certificate"
+::method clientCertificate unguarded external "LIBRARY oosockets TLSOptions_clientCertificate"
+::method "clientCertificate=" unguarded external "LIBRARY oosockets TLSOptions_setClientCertificate"
+::method minVersion unguarded external "LIBRARY oosockets TLSOptions_minVersion"
+::method "minVersion=" unguarded external "LIBRARY oosockets TLSOptions_setMinVersion"
+::method protocols unguarded external "LIBRARY oosockets TLSOptions_protocols"
+::method "protocols=" unguarded external "LIBRARY oosockets TLSOptions_setProtocols"
+::method pin unguarded external "LIBRARY oosockets TLSOptions_pin"
+::method pins unguarded external "LIBRARY oosockets TLSOptions_pins"
+
+::method openSSLVersion class unguarded
+  use strict arg
+  return .nil
+
+
+::class Certificate public
+
+::method init unguarded external "LIBRARY oosockets Certificate_init"
+::method fingerprintOf class unguarded external "LIBRARY oosockets Certificate_fingerprintOf"
+
+::attribute der get unguarded
+::attribute fingerprint get unguarded
+::attribute subject get unguarded
+::attribute issuer get unguarded
+::attribute notBefore get unguarded
+::attribute notAfter get unguarded
+::attribute serial get unguarded
+
+::method names unguarded
+  expose names
+  use strict arg
+  return names~copy
+
+::method pem unguarded
+  expose pem
+  use strict arg
+  return pem
+
+::method string unguarded
+  expose subject
+  use strict arg
+  return subject

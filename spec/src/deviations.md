@@ -2418,6 +2418,24 @@ file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
 `absolutePath` and moves the file to the path the instance was made with.
 Ruled by the owner on 2026-12-18 (#1917).
 
+## 248. A PEM key encrypted the older way is refused everywhere
+
+A private key that `TLSOptions~certificate` of the `oosockets.cls` package
+reads from PEM text encrypted in the older way, with `Proc-Type` and
+`DEK-Info` lines, raises `SYNTAX 48.4` on every system, as ooRexx's book says
+Windows refuses it. ooRexx on other systems decrypts it with the password and
+takes it ([rule](r:oosockets.tlsoptions.deviation.248)). Ruled by the owner on
+2026-12-18 (#1245).
+
+## 249. The key derivation budget
+
+A PKCS#12 keystore or an encrypted private key that `TLSOptions~trust` or
+`TLSOptions~certificate` of the `oosockets.cls` package reads, whose key
+derivations together take more than 10,000,000 iterations of their hash, raises
+`SYNTAX 48.4`, as a file made to stall its reader. ooRexx reads such a file
+([rule](r:oosockets.tlsoptions.deviation.249)). Ruled by the owner on
+2026-12-18 (#1245).
+
 ## 250. Names in SOA data are written out
 
 The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
@@ -2427,3 +2445,35 @@ the other types RFC 1035 defines with names, that `Network~lookup` of the
 compression pointers the server sent, which mean nothing outside the server's
 message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
 2026-12-19 (#1245).
+
+## 251. A TLS name that is no host name is refused
+
+`startTLS` of the `oosockets.cls` package, given a name that is no host name
+or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
+address` before any handshake and closes the socket, and `TLSSocket~new` given
+such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
+handshake with the name: with `""` it checks no name, so that a certificate
+made for another host is accepted, and another name is checked as a host name. Ruled by
+the owner on 2026-12-19 (#1245).
+
+## 252. Reads after a failed server handshake fail again at once
+
+After the handshake of a `TLSServerSocket`'s accepted socket has failed, every
+later read of the socket raises `NOTREADY` at once with the description
+`ERROR:TLS handshake failed:` and the failure's words, as the first did, and
+`chars` answers 0 ([rule](r:oosockets.tlsserversocket.deviation.252)). ooRexx
+r13934 fails only the first read: a later read waits out `readTimeout` and
+ends with `NOTREADY:TIMEOUT`, `chars` answers 1, and a read ends with
+`NOTREADY:EOF` only once the client has closed the connection. Ruled by the
+owner on 2026-12-19 (#1245).
+
+## 253. TLS records held after a write timed out
+
+Where a write of a `TLSSocket` has timed out with records that TLS has made
+and not written, `flush` waits for them and raises `NOTREADY` with
+`NOTREADY:TIMEOUT` if it cannot write them, and a `close` whose other end has
+gone before they were written reports `ERROR:ECONNRESET` and the system's
+words ([rule](r:oosockets.tlssocket.deviation.253)). ooRexx r13934 answers
+`READY:` from `flush` without writing them, and answers `READY:` from `close`
+and loses them. Ruled by the owner on 2026-12-19 (#1245).
