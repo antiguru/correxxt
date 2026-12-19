@@ -190,12 +190,13 @@ pub(crate) fn is_file(
     Ok(answer(interp, i64::from(found)))
 }
 
-/// `SysFileDelete(name)`: an `access(W_OK)` pre-check and then `unlink`.
+/// `SysFileDelete(name)`: a write check and then `unlink`.
 ///
-/// **The pre-check collapses every one of its own failures to `EACCES`**, so a
-/// name that is not there answers `13` and not the `ENOENT` the delete itself
-/// would give -- measured, and a port calling `std::fs::remove_file` and
-/// mapping its error would answer `2`.
+/// A name that is a symbolic link skips the write check and is unlinked
+/// whatever it names, even when nothing is there (`util.sysfiledelete.answer`).
+/// For any other name the check is `access(W_OK)`, and a failure of it answers
+/// that failure's own error number, so a name that nothing has answers `2`
+/// (`util.sysfiledelete.fail`).
 #[cfg(unix)]
 pub(crate) fn file_delete(
     interp: &mut Interp,
@@ -204,9 +205,12 @@ pub(crate) fn file_delete(
 ) -> Result<ObjRef, Failure> {
     check_arity(args, 1)?;
     let path = path_argument(interp, args, 1)?;
-    const EACCES: i64 = 13;
-    if rustix::fs::access(path.as_slice(), rustix::fs::Access::WRITE_OK).is_err() {
-        return Ok(answer(interp, EACCES));
+    let is_link = rustix::fs::lstat(path.as_slice())
+        .is_ok_and(|stat| rustix::fs::FileType::from_raw_mode(stat.st_mode).is_symlink());
+    if !is_link
+        && let Err(errno) = rustix::fs::access(path.as_slice(), rustix::fs::Access::WRITE_OK)
+    {
+        return Ok(answer(interp, i64::from(errno.raw_os_error())));
     }
     let code = match rustix::fs::unlink(path.as_slice()) {
         Ok(()) => 0,

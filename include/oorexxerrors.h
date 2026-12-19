@@ -449,6 +449,8 @@
 #define Rexx_Error_System_service_locale_info 48002
 #define Rexx_Error_System_service_socket 48003
 #define Rexx_Error_System_service_tls 48004
+#define Rexx_Error_System_service_attribute_unknown 48005
+#define Rexx_Error_System_service_attribute_not_set 48006
 #define Rexx_Error_System_service_user_defined 48900
 #define Rexx_Error_System_service 48000
 #define Rexx_Error_Interpretation_initialization 49001
@@ -605,6 +607,8 @@
 #define Rexx_Error_Incorrect_method_variable_name 93985
 #define Rexx_Error_Incorrect_method_error_number 93986
 #define Rexx_Error_Incorrect_method_object_variable 93987
+#define Rexx_Error_Incorrect_method_collection_contains_itself 93988
+#define Rexx_Error_Incorrect_method_argument_must_be 93989
 #define Rexx_Error_Incorrect_method 93000
 #define Rexx_Error_No_method_name 97001
 #define Rexx_Error_No_method_private 97002

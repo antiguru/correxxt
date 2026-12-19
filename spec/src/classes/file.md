@@ -1004,7 +1004,9 @@ r[class.file.delete]
 answers 1, and answers 0 when there is nothing there, when the directory is not
 empty, when it cannot remove it, and when it is a file that the process may not
 write to, a read-only one as `setReadOnly` makes: the permissions of a directory
-do not keep it from being removed. It takes no argument; one raises
+do not keep it from being removed. A symbolic link is removed whatever it
+names, whether that exists or not and whether the program may write to it or
+not, and answers 1; what it names stays. It takes no argument; one raises
 `SYNTAX 93.902`. It sends the receiver `isDirectory`, and [the next
 rule](r:class.file.delete.isdirectory) says what its answer decides.
 
@@ -1042,6 +1044,27 @@ say .environment~log~toString(,' ')
 1 0
 93.902
 isDirectory
+```
+
+```rexx
+f = .file~new('spec-file-delete-link.tmp')
+call lineout f~path, 'x'
+call lineout f~path
+f~setReadOnly
+address system 'ln -s spec-file-delete-link.tmp spec-file-delete-link.lnk'
+address system 'ln -s spec-file-delete-nowhere spec-file-delete-broken.lnk'
+say .file~new('spec-file-delete-link.lnk')~delete .file~new('spec-file-delete-broken.lnk')~delete
+say .file~new('spec-file-delete-link.lnk')~exists .file~new('spec-file-delete-broken.lnk')~exists f~exists
+say f~delete f~exists
+f~setWritable
+say f~delete f~exists
+```
+
+```output
+1 1
+0 0 1
+0 1
+1 0
 ```
 
 r[class.file.makedir]

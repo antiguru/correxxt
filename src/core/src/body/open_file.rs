@@ -12,6 +12,19 @@ enum WriteBuffering {
     Standard,
 }
 
+/// What a look for data on a transient stream leaves for the next read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lookahead {
+    Nothing,
+    /// A byte taken to learn that data waits, which the next read returns
+    /// first. A stream that waits for data, or a device that cannot say how
+    /// much waits without being read, leaves one.
+    Byte(u8),
+    /// A wait for data was interrupted: the counts answer 0 without waiting
+    /// until the next read.
+    Interrupted,
+}
+
 /// The descriptor an open stream holds, with the logical positions one
 /// descriptor serves. The character positions are 1-based "next byte", . A SEEK
 /// that would move one below 1 fails, so a write position is 0 only on a stream
@@ -34,10 +47,9 @@ pub struct OpenFile {
     buffering: WriteBuffering,
     pub read_position: i64,
     pub write_position: i64,
-    /// A byte taken from a transient stream to learn whether data waits, which
-    /// the next read returns first. Only a device that cannot say how much
-    /// waits without being read leaves one.
-    pub pending: Option<u8>,
+    /// What the last look for data on a transient stream left for the next
+    /// read.
+    pub lookahead: Lookahead,
     pub transient: bool,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
@@ -101,7 +113,7 @@ impl OpenFile {
             },
             read_position: 1,
             write_position,
-            pending: None,
+            lookahead: Lookahead::Nothing,
             transient,
             line_mark: None,
             line_total: 0,

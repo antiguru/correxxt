@@ -4,10 +4,12 @@ use correxxt_cast::CastTruncate;
 use std::os::fd::{AsFd, BorrowedFd, IntoRawFd as _};
 
 use correxxt_core::ObjRef;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex};
 
 use super::{answer, c_string, check_arity, int_argument, optional_text, required};
+use crate::command::HALT_POLL;
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -87,25 +89,54 @@ pub(crate) fn get_key(
     }
     interp.hand_over_output();
     let tty = std::fs::File::open("/dev/tty").ok();
-    let key = read_key(tty.as_ref().map(AsFd::as_fd), stdin.as_fd(), echo);
+    // The wait is made here, on the baton, in short polls: a signal's halt
+    // ends it as it ends the wait for a command (`r[util.sysgetkey.halt]`).
+    let key = read_key(tty.as_ref().map(AsFd::as_fd), stdin.as_fd(), echo, || {
+        interp.serve_signal_now();
+        let halted = interp.halt_owes_a_wait();
+        if halted {
+            interp.halt_ended_a_wait();
+        }
+        halted
+    });
     Ok(interp.text_built(key_text(key)))
 }
 
+/// What a wait for a key ended with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    /// A byte was read.
+    Byte(u8),
+    /// The input ended or the read failed.
+    Ended,
+    /// A halt ended the wait before a byte came.
+    Halted,
+}
+
 /// What `getkey` stores of the `getchar` answer `key`: the byte as a C
-/// string, so a NUL is the null string, and `EOF` truncated to `'FF'x`.
-fn key_text(key: Option<u8>) -> Vec<u8> {
+/// string, so a NUL is the null string, and `EOF` truncated to `'FF'x`. A
+/// wait that a halt ended answers the null string, as `SysSleep` answers
+/// its own errno there.
+fn key_text(key: Key) -> Vec<u8> {
     match key {
-        Some(0) => Vec::new(),
-        Some(byte) => vec![byte],
-        None => vec![0xFF],
+        Key::Byte(0) | Key::Halted => Vec::new(),
+        Key::Byte(byte) => vec![byte],
+        Key::Ended => vec![0xFF],
     }
 }
 
 /// Reads one byte from `input` with `tty`, where there is one, out of
 /// canonical mode and with echo off unless `echo`, then restores `tty`'s
-/// settings. `None` at end of input or on an error, interrupted reads
-/// included.
-fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> Option<u8> {
+/// settings, whichever way the wait ends. The wait polls `input` for at most
+/// [`HALT_POLL`] at a time and asks `halted` between polls, so a signal that
+/// interrupts a poll, or a halt that `halted` finds, ends it with
+/// [`Key::Halted`] and nothing read. `Ended` at end of input or on an error.
+fn read_key(
+    tty: Option<BorrowedFd<'_>>,
+    input: BorrowedFd<'_>,
+    echo: bool,
+    mut halted: impl FnMut() -> bool,
+) -> Key {
     let original = tty.and_then(|tty| rustix::termios::tcgetattr(tty).ok());
     if let (Some(tty), Some(original)) = (tty, &original) {
         let mut raw = original.clone();
@@ -117,10 +148,23 @@ fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> O
         raw.special_codes[SpecialCodeIndex::VTIME] = 0;
         let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, &raw);
     }
-    let mut byte = [0u8; 1];
-    let key = match rustix::io::read(input, &mut byte) {
-        Ok(1) => Some(byte[0]),
-        _ => None,
+    let timeout = Timespec::try_from(HALT_POLL).expect("a short wait is a timespec");
+    let key = loop {
+        if halted() {
+            break Key::Halted;
+        }
+        let mut polled = [PollFd::new(&input, PollFlags::IN)];
+        match poll(&mut polled, Some(&timeout)) {
+            Ok(0) | Err(Errno::INTR) => continue,
+            Ok(_) => {}
+            Err(_) => break Key::Ended,
+        }
+        let mut byte = [0u8; 1];
+        match rustix::io::read(input, &mut byte) {
+            Ok(1) => break Key::Byte(byte[0]),
+            Err(Errno::INTR) => {}
+            _ => break Key::Ended,
+        }
     };
     if let (Some(tty), Some(original)) = (tty, &original) {
         let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, original);
@@ -129,7 +173,7 @@ fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> O
 }
 
 /// `SysQueryProcess([selector])`: `PID` (the default), `PPID`, `PGID` (the
-/// **parent's** group, `getpgid(getppid())`), `PPRIO`, `PTIME`, `PMEM`,
+/// process group of this process, `getpgid(0)`), `PPRIO`, `PTIME`, `PMEM`,
 /// `PSWAPS` or `PRCVDSIG`, without regard to case; 40.1 for any other.
 pub(crate) fn query_process(
     interp: &mut Interp,
@@ -151,8 +195,7 @@ pub(crate) fn query_process(
         return Ok(answer(interp, pid));
     }
     if is(b"PGID") {
-        let group = rustix::process::getpgid(rustix::process::getppid())
-            .map_or(-1, |group| pid_number(Some(group)));
+        let group = rustix::process::getpgid(None).map_or(-1, |group| pid_number(Some(group)));
         return Ok(answer(interp, group));
     }
     if is(b"PPRIO") {
@@ -304,9 +347,10 @@ fn clock(seconds: u32, milliseconds: u32) -> String {
     )
 }
 
-/// `SysSetPriority([class], priority)`: `setpriority` of this thread's nice
-/// value to `-priority`, answering `0` or its errno. The class is checked as
-/// a whole number and otherwise ignored.
+/// `SysSetPriority([class], priority)`: sets the niceness of the process to
+/// `-priority`, answering `0` or the errno of the refusal, as
+/// [`set_process_nice`] says. The class is checked as a whole number and
+/// otherwise ignored.
 pub(crate) fn set_priority(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -321,11 +365,69 @@ pub(crate) fn set_priority(
     let nice = i32::try_from(priority)
         .expect("int_argument answers an int")
         .wrapping_neg();
-    let code = match rustix::process::setpriority_process(None, nice) {
+    let code = match set_process_nice(nice) {
         Ok(()) => 0,
         Err(errno) => errno.raw_os_error(),
     };
     Ok(answer(interp, i64::from(code)))
+}
+
+/// Sets the niceness of the whole process (Deviation 156), so that every
+/// activity and every command started afterwards has `nice`.
+///
+/// Where the system keeps the niceness per process, one call does it.
+#[cfg(not(target_os = "linux"))]
+fn set_process_nice(nice: i32) -> Result<(), Errno> {
+    rustix::process::setpriority_process(None, nice)
+}
+
+/// Sets the niceness of the whole process (Deviation 156), so that every
+/// activity and every command started afterwards has `nice`.
+///
+/// Linux keeps the niceness per thread, and a program's activities do not run
+/// on its first thread, so the call sets it on every thread. The calling
+/// thread goes first: when the system refuses it, nothing else changes and
+/// its errno is the answer. A thread that ends meanwhile is not a refusal. A
+/// thread that another one starts while the list is read inherits the
+/// niceness of its starter, which is either set already or not yet listed, so
+/// the list is read again until a pass finds no thread it has not set. Another
+/// thread that the system refuses, which has a lower niceness than the
+/// caller's and may not be raised by it, is set no further and its errno is
+/// the answer once the rest are done.
+#[cfg(target_os = "linux")]
+fn set_process_nice(nice: i32) -> Result<(), Errno> {
+    use std::collections::HashSet;
+    rustix::process::setpriority_process(None, nice)?;
+    let mut done = HashSet::new();
+    let mut refused = None;
+    loop {
+        let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
+            // Without `/proc` only the calling thread can be reached.
+            return Ok(());
+        };
+        let mut fresh = false;
+        for entry in tasks.flatten() {
+            let Some(thread) = entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.parse::<i32>().ok())
+                .and_then(rustix::process::Pid::from_raw)
+            else {
+                continue;
+            };
+            if !done.insert(thread) {
+                continue;
+            }
+            fresh = true;
+            match rustix::process::setpriority_process(Some(thread), nice) {
+                Ok(()) | Err(Errno::SRCH) => {}
+                Err(errno) => refused = refused.or(Some(errno)),
+            }
+        }
+        if !fresh {
+            return refused.map_or(Ok(()), Err);
+        }
+    }
 }
 
 /// `SysFork()`: refuses, as [`Loud::fork_child`] says.

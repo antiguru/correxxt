@@ -212,7 +212,11 @@ checkout to a shorter path.
 The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
 `127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on
 the loopback interface `lo`, as on a stock Linux system. Without them those tests fail, printing
-the addresses or datagrams they got; they do not skip.
+the addresses or datagrams they got; they do not skip. On Linux, `tests/udp_send_timeout.rs`
+also needs `unshare` and `ip`, and a system that lets an unprivileged user make a network
+namespace, and fails naming the reason where it cannot. Ubuntu refuses one while
+`kernel.apparmor_restrict_unprivileged_userns` is 1: `scripts/allow-network-namespaces.sh` sets
+it to 0, as the CI jobs that run the test do.
 
 * Probe from a fresh empty directory, with absolute paths: the current directory is on the external
   routine search path, and a stray `.rex` there runs instead of a typo'd name.

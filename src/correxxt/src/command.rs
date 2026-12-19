@@ -772,10 +772,10 @@ enum Arrived {
     Ended(Waited),
 }
 
-/// How long a command's wait on the baton goes between looks for a posted
-/// halt ([`Interp::collect_on_baton`]): the halt ends the wait at most this
-/// much after it arrives.
-const HALT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+/// How long a command's wait on the baton, or the wait of `SysGetKey`, goes
+/// between looks for a posted halt ([`Interp::collect_on_baton`]): the halt
+/// ends the wait at most this much after it arrives.
+pub(crate) const HALT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// What kills a simulation-mode command child's process group, which the
 /// child leads, once the child itself has been handed to a thread.

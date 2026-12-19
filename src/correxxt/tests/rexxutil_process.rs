@@ -61,10 +61,11 @@ fn sys_wait_with_no_child_answers_minus_one() {
     }
 }
 
-/// `PGID` is the parent's process group, `getpgid(getppid())`: a child in a
-/// group of its own answers this process's group and not its own.
+/// `PGID` is the process group of the program itself: a child that leads a
+/// group of its own answers its own number, and not the group of the process
+/// that started it.
 #[test]
-fn pgid_is_the_parents_group() {
+fn pgid_is_the_programs_own_group() {
     let (mut command, dir) = rexx(
         "sys-query-pgid",
         "say SysQueryProcess('PGID') SysQueryProcess('PID')\n",
@@ -74,8 +75,8 @@ fn pgid_is_the_parents_group() {
     let text = String::from_utf8_lossy(&output.stdout);
     let (group, pid) = text.trim().split_once(' ').expect("two words");
     let ours = rustix::process::getpgrp().as_raw_nonzero().get();
-    assert_eq!(group, ours.to_string(), "{text}");
-    assert_ne!(group, pid, "{text}");
+    assert_eq!(group, pid, "{text}");
+    assert_ne!(group, ours.to_string(), "{text}");
 }
 
 /// The command waiter and SysWait may each reap the command's child. Either

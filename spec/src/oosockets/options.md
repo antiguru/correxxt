@@ -178,8 +178,8 @@ Once the socket is closed, the options the package answers itself
 read as before, `SO_KEEPALIVE`, `TCP_NODELAY`, `SO_RCVBUF` and `SO_SNDBUF`
 read `0`, and `TCP_KEEPCNT`, `TCP_KEEPIDLE` and `TCP_KEEPINTVL` read what was
 set, or `.nil`. Any other option, and setting one of the system's, raises
-`SYNTAX 48.3` with `EBADF` and the option's name before `socket is closed`,
-for a server too. Setting an attribute of a closed server raises
+`SYNTAX 48.3` with `EBADF`, [the kind](r:oosockets.index.errors.kind)
+`CLOSED`, and the option's name before `socket is closed`, for a server too. Setting an attribute of a closed server raises
 `the server socket is closed`, as its other methods do
 ([the attributes](r:oosockets.options.attributes)).
 
@@ -190,26 +190,41 @@ c~keepAliveCount = 4
 c~close
 say c~option("SO_RCVBUF") c~option("TCP_KEEPCNT") c~option("SO_REUSEADDR")
 say c~option("TCP_KEEPIDLE") == .nil
-signal on syntax
-say c~option("SO_TYPE")
-syntax:
-say condition("o")~code condition("o")~additional[2]
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
 srv~close
+cases = .array~of("c~option('SO_TYPE')", "c~option('SO_RCVBUF', 4096)", -
+                  "u~option('SO_RCVBUF', 4096)", "srv~option('SO_RCVBUF', 4096)")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch e = syntax
+    say e~code e~additional[2] e~additional[6]
+  end
+end
 ::requires "oosockets.cls"
 ```
 
 ```output
 0 4 0
 1
-48.3 EBADF
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
 ```
 
 ## options
 
 r[oosockets.options.options]
-`options` returns a new `StringTable` of every name and what `option` returns
-for it, `.nil` where `option` raises or the socket's class has no such option.
-`SO_ERROR` is always `.nil` in it, so that asking does not clear an error.
+`options` returns a new `StringTable` of the names the socket's class has and
+what `option` returns for each, `.nil` where `option` raises. A class has every
+name but those it leaves out: a `UDPSocket` and a `MulticastSocket` leave out
+`SO_KEEPALIVE`, `SO_LINGER`, `SO_OOBINLINE`, `TCP_KEEPCNT`, `TCP_KEEPIDLE`,
+`TCP_KEEPINTVL` and `TCP_NODELAY`, which are those of a connection, and a Unix
+socket the names [it has none of](r:oosockets.options.unix). `SO_ERROR` is
+always `.nil` in it, so that asking does not clear an error.
 
 r[oosockets.options.class]
 `options`, sent to a class, returns the same for a new socket of the class: a
@@ -220,7 +235,7 @@ a server for any address for `TCPServerSocket`, a Unix domain socket for
 ```rexx
 t = .TCPSocket~options
 say t~items t["SO_TYPE"] t["SO_REUSEADDR"] (t["SO_ERROR"] == .nil)
-say .TCPServerSocket~options["SO_REUSEADDR"]
+say .TCPServerSocket~options["SO_REUSEADDR"] .UnixSocket~options~items
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~noDelay = 1
@@ -231,7 +246,7 @@ c~close; srv~close
 
 ```output
 26 STREAM 0 1
-1
+1 12
 1 StringTable
 ```
 
@@ -239,7 +254,8 @@ r[oosockets.options.datagram]
 A [`UDPSocket`](udpsocket.md) and a [`MulticastSocket`](multicastsocket.md)
 have the names a `TCPSocket` has, with these differences. `SO_RCVTIMEO` is
 `receiveTimeout` in milliseconds, and setting it raises `SYNTAX 88.937`;
-`SO_SNDTIMEO` is 0, and setting it raises `88.936`; `SO_LINGER` is `0 0`,
+`SO_SNDTIMEO` is `sendTimeout` in milliseconds, and setting it raises
+`88.937`; `SO_LINGER` is `0 0`,
 and setting it raises `88.938`, for there is no connection to linger on. `SO_REUSEADDR`
 and `SO_REUSEPORT` are 0, and 1 for a `MulticastSocket`, and cannot be set.
 `SO_BROADCAST` is the attribute `broadcast`, and `SO_RCVBUF` and `SO_SNDBUF`
@@ -259,6 +275,7 @@ u~option("SO_LINGER", 1)
 syntax:
 say condition("o")~code
 say .UDPSocket~options["SO_REUSEADDR"] .MulticastSocket~options["SO_REUSEPORT"]
+say .UDPSocket~options~items u~options~items (.UDPSocket~options~hasIndex("TCP_NODELAY"))
 u~close
 say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 ::requires "oosockets.cls"
@@ -268,6 +285,7 @@ say u~option("SO_BROADCAST") u~option("SO_RCVBUF")
 2500 DGRAM 0 0
 88.938
 0 1
+19 19 0
 0 0
 ```
 
