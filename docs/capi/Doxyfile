@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 #
 # Doxygen configuration of the C and C++ API reference, built from the headers
-# in include/ (#1131). Run it from the repository root, with CAPI_OUT set to
-# the directory to write into and CAPI_VERSION to the version it documents:
+# in include/ (#1131). scripts/build-capi-docs.sh runs it from the repository
+# root, with CAPI_OUT set to the directory to write into, CAPI_VERSION to the
+# version it documents, and CAPI_SPEC_LINKS to the filter that links rule IDs:
 #
-#     CAPI_OUT=target/capi CAPI_VERSION=main doxygen docs/capi/Doxyfile
+#     CAPI_OUT=target/capi CAPI_VERSION=main \
+#       CAPI_SPEC_LINKS="target/release/capi-spec-links spec ../../spec/main/" \
+#       doxygen docs/capi/Doxyfile
 #
 # The HTML lands in $CAPI_OUT/html. It lives outside include/, which declares
 # ooRexx's names and no others. Only the Unix platform directory is read, since
@@ -22,6 +25,10 @@ INPUT                  = include/rexx.h \
                          include/platform/unix/rexxapitypes.h \
                          include/platform/unix/rexxplatformdefs.h \
                          include/platform/unix/rexxplatformapis.h
+# Each r[rule.id] a header cites becomes a link to that rule in the published
+# specification (src/spec/src/bin/capi-spec-links.rs); the build script sets
+# the command, with the specification and the URL of the book beside this one.
+INPUT_FILTER           = "$(CAPI_SPEC_LINKS)"
 FULL_PATH_NAMES        = YES
 STRIP_FROM_PATH        = include
 
