@@ -636,11 +636,16 @@ which ends the INTERPRET clause's routine after that boundary, and where it
 ends with a SIGNAL, which goes to its label after that boundary, as the second
 and third examples show. Where it ends with an EXIT, the condition is dropped.
 A HALT that a host asks for at that boundary is one such condition, so its
-`CALL ON HALT` handler runs. ooRexx does this only where the host has a halt
-exit installed. With none, as here, it defers the condition to the next
-condition that a `CALL ON` trap takes in the same activation, and loses it
-when the activation ends first, so the examples print no `h2` line ([Deviation
-199](../deviations.md)).
+`CALL ON HALT` handler runs. So is a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait in that clause
+([`r[conc.halt.deviation.10]`](r:conc.halt.deviation.10)), though that clause
+owes no handler: its `CALL ON HALT` handler runs at the INTERPRET clause's
+boundary, as the fourth example shows. ooRexx does this, for a condition the
+handlers took and for such a HALT alike, only where the host has a halt exit
+installed. With none, as here, it defers that condition, and such a HALT, to the next condition that a
+`CALL ON` trap takes in the same activation, and loses it when the activation
+ends first, so the first three examples print no `h2` line and the fourth
+prints no `halt` line ([Deviation 199](../deviations.md)).
 
 ```rexx
 call on user c1 name h1
@@ -711,6 +716,42 @@ h1 3
 h2 3
 at lab 3
 ```
+
+```rexx
+f = SysTempFileName('interpret-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt
+address system '(sleep 0.2; kill -INT $PPID) >/dev/null 2>&1 &'
+n = 0
+interpret 'x = SysSleep(60)'
+n = 1
+say 'end' n 'sleep answered' x
+exit
+halt:
+  say 'halt' sigl n
+  return
+::END
+```
+
+```output
+halt 4 0
+end 1 sleep answered 4
+```
+
+> **Note.** As in the examples of [the signal rule](r:conc.halt.signal), a
+> second interpreter runs the program that sends the signal; its text is the
+> `::RESOURCE`. The command starts a shell in the background that sends
+> SIGINT to the interpreter while the `SysSleep` in the last clause of the
+> text waits; the signal ends that wait.
 
 r[instr.interpret.settings.transfer]
 A TRACE or ADDRESS setting that the text makes stays in force when a condition

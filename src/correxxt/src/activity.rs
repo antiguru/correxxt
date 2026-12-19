@@ -322,6 +322,11 @@ pub(crate) struct Activity {
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
     /// lines the clause traces can run another activation's clauses first.
     pub(crate) debug_stop_owed: Option<crate::activation::ActivationId>,
+    /// Whether the loop test region that ran last was the `DO`/`LOOP`
+    /// clause's own first test, whose pause under interactive debug the
+    /// region's end takes; a re-test after an `END` takes none, and one after
+    /// an `ITERATE` takes the `ITERATE`'s ([`crate::run::EscapePause`]).
+    pub(crate) tested_by_do: bool,
     /// A `SetThreadTrace` that native code made through the thread context of a call this
     /// activity runs: the setting, on or off, and the activation depth of the clause that
     /// made the call. The clause boundary that ends that clause, or one of an activation it
@@ -400,6 +405,9 @@ pub(crate) struct Activity {
     /// A command clause whose child waits off the baton, until the clause
     /// settles it.
     pub(crate) blocked: crate::command::Blocks,
+    /// The commands `ADDRESS env command WITH ...` clauses have opened and
+    /// not yet issued, innermost last ([`crate::redirect::Issue`]).
+    pub(crate) issues: Vec<crate::redirect::Issue>,
     /// Whether a park's continuation is running, outside every driver, so a
     /// native call it makes does not leave one and a Rust routine it runs
     /// waits pinned. A primitive method it runs may still park
@@ -466,6 +474,11 @@ pub(crate) struct Activity {
     pub(crate) running_methods: Vec<correxxt_classes::MethodId>,
     /// A `GUARD` instruction parked for its lock or its `WHEN`.
     pub(crate) guard_exec: Option<Box<crate::guards::GuardExec>>,
+    /// The `GUARD WHEN` runs whose conditions are being evaluated, from
+    /// their [`crate::ir::Op::Exec`] to their [`crate::ir::Op::GuardTest`],
+    /// innermost last: a condition can call a method that runs a `GUARD` of
+    /// its own before the test.
+    pub(crate) guard_tests: Vec<crate::guards::GuardExec>,
     /// Whether a watched variable changed since the running `GUARD WHEN` last
     /// began evaluating.
     pub(crate) guard_posted: bool,
@@ -732,6 +745,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            tested_by_do: _,
             trace_request: _,
             fragments: _,
             fragment_clause: _,
@@ -758,6 +772,7 @@ impl Activity {
                 windows_util_wait: _,
             native_call: _,
             blocked: _,
+            issues: _,
             resuming: _,
             first: _,
             root_then: _,
@@ -776,6 +791,7 @@ impl Activity {
             kept_place: _,
             running_methods: _,
             guard_exec: _,
+            guard_tests: _,
             guard_posted: _,
             when_parked: _,
             asleep: _,
@@ -907,6 +923,7 @@ impl Activity {
             clause_line_override: None,
             fragment_depth: 0,
             debug_stop_owed: None,
+            tested_by_do: false,
             trace_request: None,
             fragments: Vec::new(),
             fragment_clause: 0,
@@ -934,6 +951,7 @@ impl Activity {
             windows_util_wait: None,
             native_call: None,
             blocked: crate::command::Blocks::default(),
+            issues: Vec::new(),
             resuming: false,
             first: None,
             root_then: None,
@@ -954,6 +972,7 @@ impl Activity {
             kept_place: None,
             running_methods: Vec::new(),
             guard_exec: None,
+            guard_tests: Vec::new(),
             guard_posted: false,
             when_parked: false,
             asleep: None,
@@ -1123,6 +1142,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            tested_by_do: _,
             trace_request: _,
             fragments: _,
             fragment_clause: _,
@@ -1150,6 +1170,7 @@ impl Activity {
             native_park,
             native_call,
             blocked,
+            issues,
             resuming: _,
             first,
             root_then,
@@ -1171,6 +1192,7 @@ impl Activity {
             kept_place: _,
             running_methods: _,
             guard_exec,
+            guard_tests,
             guard_posted: _,
             when_parked: _,
             asleep: _,
@@ -1188,7 +1210,11 @@ impl Activity {
             #[cfg(feature = "sharing")]
                 sharing_tag: _,
         } = self;
-        if let Some(exec) = guard_exec {
+        for exec in guard_exec
+            .iter()
+            .map(|exec| &**exec)
+            .chain(guard_tests.iter())
+        {
             out.extend(exec.watched.iter().flat_map(|var| [var.owner, var.scope]));
         }
         out.extend(loop_objects.iter().map(|(_, object)| *object));
@@ -1205,6 +1231,9 @@ impl Activity {
         // condition object that will hold it.
         out.extend(*pending_additional);
         blocked.object_roots(out);
+        for issue in issues {
+            issue.object_roots(out);
+        }
         out.extend(native_frames_owed.iter().copied());
         out.extend(*pending_result);
         out.extend(*pending_description);

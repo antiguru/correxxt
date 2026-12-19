@@ -34,6 +34,9 @@ pub(crate) enum ExecOutcome {
     /// A `FORWARD` whose send the driver begins. Boxed so that the outcome
     /// every [`crate::ir::Op::Exec`] instruction answers keeps its size.
     Forward(Box<crate::run::ForwardSend>),
+    /// A `GUARD`'s `WHEN` is to be tested: the condition's ops behind the
+    /// instruction's op run next, in the same clause.
+    Proceed,
 }
 
 // Every `Op::Exec` instruction (`CALL`, `NUMERIC`, `GUARD` and the rest)

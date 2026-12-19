@@ -27,9 +27,9 @@ use correxxt_core::{
 };
 use correxxt_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use correxxt_parse::{
-    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef, ExprView,
-    Forward, Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
-    NumericSetting, ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
+    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprRef, ExprView, Forward,
+    Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting,
+    ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -86,8 +86,8 @@ pub(crate) use loops::QuickTest;
 #[cfg(test)]
 use loops::numeric_less;
 pub(crate) use loops::{
-    FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen, loop_header_plan,
-    loop_header_slot,
+    EscapePause, FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen,
+    loop_header_plan, loop_header_slot,
 };
 
 /// A `FORWARD` with its options evaluated and checked, whose send the driver
@@ -1551,18 +1551,17 @@ impl Interp {
     }
 
     /// `GUARD ON`/`GUARD OFF`, with or without a `WHEN` expression.
-    /// A reserve another activity holds the lock for, and a `WHEN` that is
+    /// A reserve another activity holds the lock for, and a `WHEN` that was
     /// false, answer a park; the instruction's op runs it again once woken,
-    /// and it goes on from the wait.
+    /// and it goes on from the wait. Where a `WHEN` is to be tested it answers
+    /// [`ExecOutcome::Proceed`], with the run filed for the
+    /// [`crate::ir::Op::GuardTest`] behind the condition's ops, which comes
+    /// back here where the condition is false.
     #[inline(never)]
     pub(crate) fn exec_guard(
         &mut self,
-        code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
-        registers: RegFrame<'_>,
         index: usize,
         guard: &Guard,
-        source: Option<&ProgramSource>,
     ) -> Result<ExecOutcome, Failure> {
         use crate::guards::{GuardExec, GuardExecWait};
         let Some(key) = crate::guards::GuardKey::of(self.activation()) else {
@@ -1579,8 +1578,20 @@ impl Interp {
         } else {
             Step::Done
         };
+        // **The wait for a change, entered where the test filed it**, without
+        // taking the run out of its box: the test boxed it, and boxing it again
+        // here cost an allocation on every wait.
+        let id = self.activation().id;
+        if let Some(parked) = self.activity.guard_exec.as_deref_mut()
+            && parked.activation == id
+            && parked.index == index
+            && let GuardExecWait::Owed { reacquire } = parked.wait
+        {
+            parked.wait = GuardExecWait::When { reacquire };
+            return Ok(ExecOutcome::Park(crate::scheduler::ParkReason::GuardWhen));
+        }
         let (mut exec, mut step) = match self.take_guard_exec(index) {
-            Some(exec) => {
+            Some(mut exec) => {
                 let step = match exec.wait {
                     GuardExecWait::Reserve => {
                         debug_assert!(self.granted(key), "a GUARD woke without its lock");
@@ -1589,6 +1600,15 @@ impl Interp {
                     }
                     GuardExecWait::When { reacquire: true } => Step::Reserve,
                     GuardExecWait::When { reacquire: false } => Step::Evaluate,
+                    // The test found the condition false and nothing changed
+                    // while it ran: the wait for a change, which the branch
+                    // above enters for every such run.
+                    GuardExecWait::Owed { reacquire } => {
+                        debug_assert!(false, "an owed GUARD wait reached the take");
+                        exec.wait = GuardExecWait::When { reacquire };
+                        self.activity.guard_exec = Some(Box::new(exec));
+                        return Ok(ExecOutcome::Park(crate::scheduler::ParkReason::GuardWhen));
+                    }
                 };
                 (exec, step)
             }
@@ -1606,6 +1626,7 @@ impl Interp {
                     index,
                     wait: GuardExecWait::Reserve,
                     watched,
+                    halted: false,
                 };
                 let step = if guard.on {
                     Step::Reserve
@@ -1630,58 +1651,83 @@ impl Interp {
                         return Err(failure);
                     }
                 },
+                // The condition's own ops run next, in this clause, and its
+                // `Op::GuardTest` takes the run back.
                 Step::Evaluate => {
-                    let Some(condition) = &guard.condition else {
-                        break;
-                    };
                     self.activity.guard_posted = false;
-                    let halted = std::mem::take(&mut self.activity.woken_by_halt);
-                    let frame = self.roots.activity_mut().push_frame();
-                    let trace = ConditionTrace::Keyword(
-                        self.activity.clause_state.current_value_indent,
-                        "WHEN",
-                    );
-                    // The chunk's side-table ops where it compiled them and
-                    // `TRACE` shows no intermediates, as a loop condition's,
-                    // and its value region everywhere else.
-                    let holds = self
-                        .guard_condition(code, chunk, registers, index, *condition, source, trace);
-                    self.roots.activity_mut().pop_frame(frame);
-                    match holds {
-                        Ok(true) => Step::Done,
-                        Ok(false) => {
-                            let reacquire = self.activation().flags.reserved();
-                            self.guard_off(key);
-                            if !self.activity.guard_posted {
-                                // A `CALL ON HALT` trap queues, and the wait
-                                // parks again.
-                                if halted && let Err(failure) = self.take_requested_halt() {
-                                    self.end_guard_exec(exec);
-                                    return Err(failure);
-                                }
-                                exec.wait = GuardExecWait::When { reacquire };
-                                self.activity.guard_exec = Some(Box::new(exec));
-                                return Ok(ExecOutcome::Park(
-                                    crate::scheduler::ParkReason::GuardWhen,
-                                ));
-                            }
-                            if reacquire {
-                                Step::Reserve
-                            } else {
-                                Step::Evaluate
-                            }
-                        }
-                        Err(failure) => {
-                            self.end_guard_exec(exec);
-                            return Err(failure);
-                        }
-                    }
+                    exec.halted = std::mem::take(&mut self.activity.woken_by_halt);
+                    self.activity.guard_tests.push(exec);
+                    return Ok(ExecOutcome::Proceed);
                 }
                 Step::Done => break,
             };
         }
         self.end_guard_exec(exec);
         Ok(ExecOutcome::Done(Flow::Next))
+    }
+
+    /// [`crate::ir::Op::GuardTest`]: whether the `WHEN` condition of the
+    /// `GUARD` at `index`, whose value is `value`, holds, a comma list's
+    /// (`list`) as its items decided it. Where it does not, the lock is
+    /// released, and the run is filed for the `GUARD`'s
+    /// [`crate::ir::Op::Exec`], which the clause runs again: to wait for a
+    /// change to a watched variable, or, where one changed while the
+    /// condition ran, to test again, reserving the lock again first where the
+    /// method held it.
+    #[inline(never)]
+    pub(crate) fn guard_test(
+        &mut self,
+        index: usize,
+        value: ObjRef,
+        list: bool,
+    ) -> Result<bool, Failure> {
+        use crate::guards::GuardExecWait;
+        let id = self.activation().id;
+        if !self
+            .activity
+            .guard_tests
+            .last()
+            .is_some_and(|exec| exec.activation == id && exec.index == index)
+        {
+            return Err(Loud::guard_test_unopened().into());
+        }
+        let Some(mut exec) = self.activity.guard_tests.pop() else {
+            return Err(Loud::guard_test_unopened().into());
+        };
+        let Some(key) = crate::guards::GuardKey::of(self.activation()) else {
+            self.end_guard_exec(exec);
+            return Err(Raised::guard_outside_method().into());
+        };
+        let trace =
+            ConditionTrace::Keyword(self.activity.clause_state.current_value_indent, "WHEN");
+        match self.condition_value(value, trace, list, raised_guard_not_logical) {
+            Ok(true) => {
+                self.end_guard_exec(exec);
+                Ok(true)
+            }
+            Ok(false) => {
+                let reacquire = self.activation().flags.reserved();
+                self.guard_off(key);
+                exec.wait = if self.activity.guard_posted {
+                    GuardExecWait::When { reacquire }
+                } else {
+                    // A `CALL ON HALT` trap queues, and the wait parks again.
+                    if exec.halted
+                        && let Err(failure) = self.take_requested_halt()
+                    {
+                        self.end_guard_exec(exec);
+                        return Err(failure);
+                    }
+                    GuardExecWait::Owed { reacquire }
+                };
+                self.activity.guard_exec = Some(Box::new(exec));
+                Ok(false)
+            }
+            Err(failure) => {
+                self.end_guard_exec(exec);
+                Err(failure)
+            }
+        }
     }
 
     /// A bare `REPLY`.
@@ -2100,7 +2146,7 @@ impl Interp {
             // where the same instruction over `v` itself is rc 0 -- so this arm
             // may not chase the way the string conversion beside it does.
             Some(Body::VarRef(_)) => Conversion::Refused,
-            Some(Body::Native(_) | Body::WeakRef(_) | Body::Cell(..)) | None => {
+            Some(Body::Native(_) | Body::WeakRef(_) | Body::Cell(..) | Body::Hash(_)) | None => {
                 Conversion::Requested
             }
         }
@@ -2645,17 +2691,11 @@ impl Interp {
     }
 
     /// [`crate::ir::Op::Exec`]'s work, or [`crate::ir::Op::ExecWith`]'s from
-    /// register `src`: the one arm both ops share in the driver. A `GUARD` whose
-    /// `WHEN` the chunk compiled into its side table runs it from there.
+    /// register `src`: the one arm both ops share in the driver.
     #[inline]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what the driver's shared arm holds, which the guard's compiled condition reads"
-    )]
     pub(crate) fn exec_op(
         &mut self,
         code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         index: usize,
         instruction: &Instruction,
@@ -2668,7 +2708,7 @@ impl Interp {
                 if let Some(parked) = self.scripted_park() {
                     return Ok(parked);
                 }
-                self.exec_guard(code, chunk, registers, index, guard, source)
+                self.exec_guard(index, guard)
             }
             None => self.exec_instruction(
                 code,
@@ -2677,7 +2717,7 @@ impl Interp {
                 source,
                 self.activity.region_procedure_permitted,
             ),
-            Some(src) => self.exec_with(code, chunk, registers, index, instruction, source, src),
+            Some(src) => self.exec_with(code, registers, index, instruction, source, src),
         }
     }
 
@@ -2701,14 +2741,9 @@ impl Interp {
     /// hands `exec_instruction`. A `RAISE` or a `THROW` runs from the
     /// registers its parts filled from `src` on.
     #[inline(never)]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "what Op::Exec hands exec_instruction, plus the chunk and frame the value regions are in"
-    )]
     pub(crate) fn exec_with(
         &mut self,
         code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         index: usize,
         instruction: &Instruction,
@@ -2749,35 +2784,29 @@ impl Interp {
             {
                 self.end_blocked_command(index, instruction, source)
             }
+            // An `ADDRESS env command WITH ...` opened its command and
+            // resolved its redirections in ops of its own.
+            InstructionKind::Address(address) if address.io.is_some() => {
+                self.exec_opened_command(instruction, index, source)
+            }
             InstructionKind::Command { .. } | InstructionKind::Address(_) => {
-                let (environment, io) = match &instruction.kind {
+                let environment = match &instruction.kind {
                     // A computed environment is never written with a command
                     // (`r[instr.address.command]`), and the image decoder
                     // refuses one.
                     InstructionKind::Address(address) if address.dynamic.is_some() => {
                         return Err(Loud::instruction(&instruction.kind).into());
                     }
-                    InstructionKind::Address(address) => (
-                        Some(address.environment.as_deref().unwrap_or_default()),
-                        address.io.as_deref(),
-                    ),
-                    _ => (None, None),
+                    InstructionKind::Address(address) => {
+                        Some(address.environment.as_deref().unwrap_or_default())
+                    }
+                    _ => None,
                 };
                 // Before the expression's ops, the clause read this indent,
                 // and they put it back: a call in the expression that returns
                 // has restored it, and one that does not (a `SIGNAL` out of
                 // the callee, a raise) leaves the clause before this op runs.
                 let indent = self.activity.clause_state.current_value_indent;
-                let regions = crate::ir::ClauseRegions {
-                    chunk,
-                    registers,
-                    index,
-                    source,
-                };
-                let issuing = crate::redirect::Issuing {
-                    regions: &regions,
-                    clause: instruction,
-                };
                 // **The configuration is this command's alone.** An `ADDRESS`
                 // that carries a command never sets the address, so it stores
                 // nothing under the name -- measured, a later command in the
@@ -2785,13 +2814,12 @@ impl Interp {
                 // its one line.
                 self.exec_command_value(
                     code,
-                    issuing,
+                    instruction,
                     index,
                     source,
                     value,
                     indent,
                     environment,
-                    io,
                 )
             }
             // `Op::ReplyCheck` made the check that comes before the
@@ -3855,68 +3883,30 @@ impl Interp {
         self.run_bounded_from_chunk(code, chunk, registers, start, end, source)
     }
 
-    /// Whether the `WHILE`/`UNTIL` condition rooted at `condition`, of the
-    /// loop at `do_index`, holds: run from [`crate::ir::Chunk::conditions`]
-    /// where it compiled there and `TRACE` shows no intermediates, and from
-    /// its value region otherwise. A condition that calls or sends is not
-    /// here at all where the loop's test region takes it
-    /// ([`Interp::streams_loop_tests`]). A comma list's value is the logical
-    /// its items decided.
+    /// Whether the `WHILE`/`UNTIL` condition of the loop at `do_index` holds,
+    /// run from [`crate::ir::Chunk::conditions`]. Only a condition that reads
+    /// values and is never a comma list is kept there, and only where its
+    /// clause echoes no values; every other one is the loop's test region,
+    /// which never comes here. A frame that runs a chunk compiled before
+    /// native code first switched the trace runs it here under the setting
+    /// switched to, which leaves out the lines [Deviation
+    /// 166](r:native.threads.trace.deviation.166) names.
     #[inline(always)]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the condition's chunk and frame, its loop, its source, and its trace line"
-    )]
     pub(crate) fn loop_condition(
         &mut self,
         code: &Code<'_>,
         chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         do_index: usize,
-        condition: ExprId,
-        source: Option<&ProgramSource>,
         trace: ConditionTrace<'_>,
         raise: fn(&[u8]) -> Raised,
     ) -> Result<bool, Failure> {
-        if let Some(compiled) = chunk.condition_at(do_index)
-            && !self.tracing_intermediates()
-        {
-            let value = self.run_condition(code, chunk, registers, compiled)?;
-            // Never a comma list, which `compile` does not compile.
-            return self.condition_value(value, trace, false, raise);
-        }
-        let value = self.run_value(code, chunk, registers, do_index, condition, source)?;
-        let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
-        self.condition_value(value, trace, checked, raise)
-    }
-
-    /// Whether the `GUARD ... WHEN` condition rooted at `condition` holds:
-    /// run from [`crate::ir::Chunk::conditions`] where it compiled there and
-    /// `TRACE` shows no intermediates, and from its value region otherwise.
-    /// A comma list's value is the logical its items decided.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the condition's chunk and frame, its clause, and its trace line"
-    )]
-    fn guard_condition(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &crate::ir::Chunk,
-        registers: RegFrame<'_>,
-        index: usize,
-        condition: ExprId,
-        source: Option<&ProgramSource>,
-        trace: ConditionTrace<'_>,
-    ) -> Result<bool, Failure> {
-        if let Some(compiled) = chunk.condition_at(index)
-            && !self.tracing_intermediates()
-        {
-            let value = self.run_condition(code, chunk, registers, compiled)?;
-            return self.condition_value(value, trace, false, raised_guard_not_logical);
-        }
-        let value = self.run_value(code, chunk, registers, index, condition, source)?;
-        let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
-        self.condition_value(value, trace, checked, raised_guard_not_logical)
+        let Some(compiled) = chunk.condition_at(do_index) else {
+            return Err(Loud::loop_condition_uncompiled().into());
+        };
+        let value = self.run_condition(code, chunk, registers, compiled)?;
+        // Never a comma list, which the test region takes.
+        self.condition_value(value, trace, false, raise)
     }
 
     /// A compiled comma-list element owns its result line, followed by the

@@ -18,6 +18,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
 jobs:
   oosqlite:
     name: ooSQLite examples

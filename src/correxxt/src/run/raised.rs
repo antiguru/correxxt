@@ -167,7 +167,7 @@ pub(crate) fn raised_from_settings(error: SettingsError) -> Raised {
 /// 34.3: a single (non-list) `WHILE` condition is not exactly `0` or `1`.
 /// Same shape as `raised_if_not_logical`/`raised_when_not_logical`, with
 /// `WHILE`'s own sub-number; a comma-list condition never reaches this
-/// raiser (34.6 instead, which its region's `Op::ListTest` raises).
+/// raiser (34.6 instead, which its item's `Op::ListDecide` raises).
 pub(super) fn raised_while_not_logical(found: &[u8]) -> Raised {
     Raised::syntax(34, 3, vec![found.to_vec()])
 }

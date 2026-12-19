@@ -28,7 +28,7 @@ pub(super) fn take_in(
 }
 
 /// Removes an already compared entry if it is still live in its original
-/// backing arrays, answering the value actually removed.
+/// table, answering the value actually removed.
 ///
 /// `removeItem` identifies an entry rather than an index because two entries
 /// under one index can differ only by their item.
@@ -39,13 +39,13 @@ pub(super) fn take_at(
     position: usize,
 ) -> Result<Option<ObjRef>, Failure> {
     let current = store_of(interp, receiver)?;
-    if !current.same_arrays(store) {
+    if !current.same_table(store) {
         return Ok(None);
     }
-    // A callback can remove the selected entry. In the same arrays a live
+    // A callback can remove the selected entry. In the same table a live
     // position still holds the entry that was compared, since a position is
     // filled once.
-    if slot_at(interp, current.indexes, position)?.is_none() {
+    if index_at(interp, &current, position)?.is_none() {
         return Ok(None);
     }
     interp.bump_route_generation();
@@ -59,7 +59,7 @@ fn take_one(
     mut store: Store,
     position: usize,
 ) -> Result<Option<ObjRef>, Failure> {
-    let item = remove_entry(interp, receiver, half, &mut store, position)?;
+    let item = remove_entry(interp, &mut store, position)?;
     compact_after_removal(interp, receiver, half, &store, item)?;
     Ok(item)
 }
@@ -72,16 +72,16 @@ pub(super) fn take_positions(
     positions: Vec<usize>,
 ) -> Result<Vec<ObjRef>, Failure> {
     let mut current = store_of(interp, receiver)?;
-    if !current.same_arrays(store) {
+    if !current.same_table(store) {
         return Ok(Vec::new());
     }
     let mut removed = Vec::new();
     for position in positions {
-        if slot_at(interp, current.indexes, position)?.is_none() {
+        if index_at(interp, &current, position)?.is_none() {
             continue;
         }
         interp.bump_route_generation();
-        if let Some(item) = remove_entry(interp, receiver, CONTENTS, &mut current, position)? {
+        if let Some(item) = remove_entry(interp, &mut current, position)? {
             interp.roots.activity_mut().push_temp(item);
             removed.push(item);
         }
@@ -169,17 +169,15 @@ pub(super) fn native_hash_remove_item(
     let keys = keys_of(interp, receiver);
     if method_store(interp, receiver)?.is_none() && unknown_method(interp, receiver).is_none() {
         let store = store_of(interp, receiver)?;
-        // Keep the saved array identities live across replacement callbacks.
-        for array in [store.indexes, store.items, store.codes, store.slots] {
-            interp.roots.activity_mut().push_temp(array);
-        }
+        // Keep the saved table's identity live across replacement callbacks.
+        interp.roots.activity_mut().push_temp(store.table);
         // One pass over the entries the search began with, each compared at
         // most once: a comparison that changes the receiver never starts the
         // search again, so the search ends whatever the comparisons do. A
-        // match that a callback has removed or moved to new arrays is skipped
+        // match that a callback has removed or moved to a new table is skipped
         // (`r[class.table.deviation.33]`).
         for position in entries(interp, &store)? {
-            if slot_at(interp, store.indexes, position)?.is_none() {
+            if index_at(interp, &store, position)?.is_none() {
                 continue;
             }
             let Some(item) = item_at(interp, &store, position)? else {

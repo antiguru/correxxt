@@ -222,20 +222,32 @@ pub(super) fn assert_keyword_echoes_precede_their_value(ops: &[Op]) {
 }
 
 /// Every [`Op::Exec`] region holds nothing but its own [`Op::Clause`], the
-/// optional [`Op::TraceClause`] between them, and the `Exec` itself.
+/// optional [`Op::TraceClause`] between them, and the `Exec` itself, save a
+/// `GUARD ... WHEN`'s: its condition's ops follow the `Exec`, and the region
+/// ends in the [`Op::GuardTest`] that goes back to it.
 pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
     for (at, op) in ops.iter().enumerate() {
         let (Op::Clause { end, .. } | Op::CallingClause { end, .. }) = op else {
             continue;
         };
         let inside = &ops[at + 1..usize::cast_from(*end).min(ops.len())];
-        if !inside.iter().any(|op| matches!(op, Op::Exec { .. })) {
+        let Some(exec) = inside.iter().position(|op| matches!(op, Op::Exec { .. })) else {
             continue;
-        }
+        };
+        let tested = match inside.last() {
+            Some(Op::GuardTest { exec: back, .. }) => usize::cast_from(*back) == at + 1 + exec,
+            _ => false,
+        };
         for (offset, op) in inside.iter().enumerate() {
+            let fits = if offset <= exec {
+                matches!(op, Op::Exec { .. } | Op::TraceClause { .. })
+            } else {
+                tested && !matches!(op, Op::Exec { .. } | Op::TraceClause { .. })
+            };
             assert!(
-                matches!(op, Op::Exec { .. } | Op::TraceClause { .. }),
-                "op {} sits in the Exec region of clause {at}, which may hold nothing but its echo and the Exec itself",
+                fits,
+                "op {} sits in the Exec region of clause {at}, which may hold nothing but its \
+                 echo and the Exec itself, or a GUARD's WHEN ending in its test",
                 at + 1 + offset
             );
         }
@@ -277,12 +289,15 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::SelectCase { index, .. }
                 | Op::ExecValue { index, .. }
                 | Op::ExecWith { index, .. }
+                | Op::CommandOpen { index, .. }
+                | Op::Redirect { index, .. }
                 | Op::ReplyCheck { index }
                 | Op::RaisePart { index, .. }
                 | Op::ForwardPart { index, .. }
                 | Op::Signal { index, .. }
                 | Op::ParseBegin { index, .. }
-                | Op::ParseRun { index, .. } => Some(*index),
+                | Op::ParseRun { index, .. }
+                | Op::GuardTest { index, .. } => Some(*index),
                 Op::TraceKeyword { .. }
                 | Op::LoopHeaderValue { .. }
                 | Op::Clause { .. }
@@ -319,7 +334,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::UseArg(..)
                 | Op::ParseStore { .. }
                 | Op::Answer { .. }
-                | Op::ListTest { .. }
+                | Op::ListDecide { .. }
                 | Op::JumpUnless { .. } => None,
             };
             assert!(
@@ -329,6 +344,28 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 at + 1 + inside,
                 named.unwrap_or_default()
             );
+            // The two ops that move inside a clause land inside it: a
+            // `GUARD`'s test back on the `GUARD`'s own `Op::Exec` before it, a
+            // comma-list item's decision on an op after it.
+            let here = at + 1 + inside;
+            match *op {
+                Op::GuardTest { index, exec, .. } => {
+                    let exec = usize::cast_from(exec);
+                    assert!(
+                        exec > at
+                            && exec < here
+                            && matches!(ops[exec], Op::Exec { index: of } if of == index),
+                        "the GUARD test at {here} goes back to {exec}, which is not its GUARD's \
+                         Exec inside the clause region at {at}"
+                    );
+                }
+                Op::ListDecide { skip, .. } => assert!(
+                    here + usize::cast_from(skip) < usize::cast_from(*end),
+                    "the list item's decision at {here} skips past the end of its clause \
+                     region at {at}"
+                ),
+                _ => {}
+            }
         }
     }
 }
@@ -336,10 +373,9 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
 /// **A value region is entered only by `Interp::run_value`.** The regions
 /// tile the ops past the body's end (`body_end`, where the driver's range
 /// over the body stops), so no fall-through reaches one; no op of the body
-/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`] and
-/// [`Op::ListTest`] stand only in a region, a region ending in an `Answer`
-/// or a last `ListTest` and holding nothing but an expression slot's ops
-/// otherwise. Every node a region's op names lies in the slot rooted at the
+/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`]
+/// stands only in a region, a region ending in an `Answer` and holding
+/// nothing but an expression slot's ops otherwise. Every node a region's op names lies in the slot rooted at the
 /// region's root.
 pub(super) fn assert_value_regions_stand_apart(
     exprs: &Exprs,
@@ -356,7 +392,7 @@ pub(super) fn assert_value_regions_stand_apart(
             Op::Clause { end, .. } | Op::CallingClause { end, .. } | Op::LoopTest { end, .. } => {
                 end
             }
-            Op::Answer { .. } | Op::ListTest { .. } => {
+            Op::Answer { .. } => {
                 panic!("the op at {at} ends a value region inside the body")
             }
             _ => continue,
@@ -389,8 +425,7 @@ pub(super) fn assert_value_regions_stand_apart(
         for (offset, op) in region.iter().enumerate() {
             let last = offset + 1 == region.len();
             let fits = match *op {
-                Op::Answer { .. } | Op::ListTest { last: true, .. } => last,
-                Op::ListTest { last: false, .. } => !last,
+                Op::Answer { .. } => last,
                 Op::CallArgs { node, .. }
                 | Op::TraceFunction { node, .. }
                 | Op::Reference { node, .. }

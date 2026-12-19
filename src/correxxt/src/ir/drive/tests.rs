@@ -957,7 +957,8 @@ fn a_raise_runs_its_expressions_from_its_compiled_ops() {
 
 /// A loop's `WHILE` and `UNTIL` run from the chunk's compiled condition ops on
 /// every test, the `DO`'s own first one included; a condition holding a call
-/// does not compile there, and `TRACE I` runs its value region instead.
+/// does not compile there, and under `TRACE I` the loop's test region runs
+/// it instead.
 #[test]
 fn loop_conditions_run_from_their_compiled_ops() {
     let runs = |program: &[u8], expected_stdout: &str| {
@@ -1018,12 +1019,11 @@ fn loop_conditions_run_from_their_compiled_ops() {
     );
 }
 
-/// A loop's `WHILE` or `UNTIL` runs from its value region wherever neither
-/// the side table nor the loop's test region takes it: under `TRACE I`, as a
-/// comma list, where its clause can change the `TRACE` setting, and under
-/// interactive debug.
+/// A loop's `WHILE` or `UNTIL` that the side table does not take runs from
+/// the loop's test region: under `TRACE I`, as a comma list, where its
+/// clause can change the `TRACE` setting, and under interactive debug.
 #[test]
-fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_region() {
+fn loop_conditions_the_side_table_leaves_run_from_their_test_region() {
     let runs = |program: &str, expected_stdout: &str| {
         let before = (condition_runs(), loop_tests(), value_region_runs());
         let outcome = execute(
@@ -1047,14 +1047,14 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "trace i\nk = 0\ndo while k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     assert_eq!(
         runs(
             "trace i\nk = 0\ndo while length(k) < 2 & k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // An `UNTIL` comma list, tested after each of two passes.
     assert_eq!(
@@ -1062,7 +1062,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo until k > 0, k > 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 2)
+        (0, 2, 0)
     );
     // A `WHILE` comma list holding a call.
     assert_eq!(
@@ -1070,7 +1070,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while k < 2, length(k) = 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // A `TRACE()` call in the condition.
     assert_eq!(
@@ -1078,7 +1078,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while trace('o') \\== 'x' & k < 2\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
     // Interactive debug, its pauses reading the queued lines.
     assert_eq!(
@@ -1087,15 +1087,66 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
              k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3)
+        (0, 3, 0)
     );
 }
 
-/// A `GUARD ... WHEN` of reads and operators runs its condition from the side
-/// table while `TRACE` shows no intermediates; one that calls a function, a
-/// comma list, and any under `TRACE I` run from its value region.
+/// Under interactive debug a loop condition run from the loop's test region
+/// pauses where the `DO` clause did: once after the `DO`'s own first test,
+/// before the traps that test raised, not after an `END`'s test, and after
+/// the test an `ITERATE` ran. An `=` at the `DO`'s pause runs the whole `DO`
+/// clause again, its control variable's start included. Each pause runs the
+/// line `say "@" k`, then goes on.
 #[test]
-fn guard_conditions_run_from_their_compiled_ops() {
+fn a_loop_test_region_pauses_where_its_do_clause_did() {
+    let runs = |program: &str, first: &str| {
+        let mut input = first.as_bytes().to_vec();
+        for _ in 0..40 {
+            input.extend_from_slice(b"say \"@\" k\n\n");
+        }
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none()
+                .with_input(crate::ProgramInput::Bytes(input))
+                .with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        String::from_utf8_lossy(&outcome.stdout).into_owned()
+    };
+    let iterates = "k = 0\ntrace ?r\ndo while k < 3\n  k = k + 1\n  if k = 2 then iterate\n  \
+                    say 'body' k\nend\ntrace o\nsay 'k' k\n";
+    assert_eq!(
+        runs(iterates, ""),
+        "@ 0\n@ 1\n@ 1\nbody 1\n@ 1\n@ 2\n@ 2\n@ 2\n@ 3\n@ 3\nbody 3\n@ 3\n@ 3\nk 3\n@ 3\n"
+    );
+    // The condition reads a stream that is not there, so each of its tests
+    // raises `NOTREADY`, delivered after that test's pause.
+    let traps = "call on notready\nk = 0\ntrace ?r\n\
+                 do while linein('/nonexistent/x') == '' & k < 3\n  k = k + 1\n  \
+                 if k = 2 then iterate\n  say 'body' k\nend\ntrace o\nsay 'k' k\nexit\n\
+                 notready: say 'trap' k\nreturn\n";
+    let once = "@ 0\n@ 0\ntrap 0\n@ 0\n@ 1\n@ 1\nbody 1\n@ 1\n@ 1\ntrap 1\n@ 1\n@ 2\n@ 2\n\
+                @ 2\ntrap 2\n@ 2\n@ 2\n@ 3\n@ 3\nbody 3\n@ 3\n@ 3\ntrap 3\n@ 3\n@ 3\nk 3\n@ 3\n";
+    assert_eq!(runs(traps, ""), once);
+    // The `=` puts `i` back to 1 after the line before it set it to 5.
+    assert_eq!(
+        runs(
+            "k = 0\ntrace ?r\ndo i = 1 to 2 while k < 3\n  k = k + 1\n  say 'body' i k\nend\n\
+             trace o\nsay 'k' k\n",
+            "i = 5\n=\n"
+        ),
+        "@ 0\n@ 1\nbody 1 1\n@ 1\n@ 2\nbody 2 2\n@ 2\n@ 2\nk 2\n@ 2\n"
+    );
+    assert_eq!(runs(traps, "=\n"), format!("@ 0\n@ 0\ntrap 0\n{}", once));
+}
+
+/// A `GUARD ... WHEN` runs its condition from its clause's own ops in every
+/// setting: reads and operators, a call, a comma list, and under `TRACE I`.
+/// None runs from the side table or a value region.
+#[test]
+fn guard_conditions_run_in_their_own_clause() {
     let runs = |method: &str, expected_stdout: &str| {
         let program = format!(
             "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n  return n\n"
@@ -1112,26 +1163,21 @@ fn guard_conditions_run_from_their_compiled_ops() {
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
         ran
     };
-    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (1, 0));
-    assert_eq!(runs("  guard off when n > 1", "2\n"), (1, 0));
-    assert_eq!(
-        runs("  guard on when length(n) = 1", "2\n"),
-        (0, 1),
-        "a condition that calls a function ran from the side table, which cannot park"
-    );
-    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 1));
+    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (0, 0));
+    assert_eq!(runs("  guard off when n > 1", "2\n"), (0, 0));
+    assert_eq!(runs("  guard on when length(n) = 1", "2\n"), (0, 0));
+    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 0));
     assert_eq!(
         runs("  trace i\n  guard on when n = 2\n  trace o", "2\n"),
-        (0, 1),
-        "a condition run from the side table under TRACE I would drop its intermediate lines"
+        (0, 0)
     );
 }
 
 /// A `GUARD ... WHEN` re-tested after a pinned wait -- reached from a method a
-/// native method calls -- runs from its value region again, as its first test
-/// did.
+/// native method calls -- tests its condition from its clause's ops again,
+/// as its first test did, and runs no value region.
 #[test]
-fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
+fn a_guard_retested_after_a_pinned_wait_tests_in_its_clause_again() {
     let program = "o = .g~new\nm = o~start('waiter')\ncall SysSleep 0.05\no~set\nsay m~result\n\
                    ::class g\n::method init\n  expose v\n  v = 0\n\
                    ::method set unguarded\n  expose v\n  v = 1\n\
@@ -1150,39 +1196,65 @@ fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
     let stderr = String::from_utf8_lossy(&outcome.stderr);
     assert_eq!(outcome.exit_code, 0, "{stderr}");
     assert_eq!(outcome.stdout, b"1 2\n");
-    assert_eq!(
-        value_region_runs() - before,
-        2,
-        "the first test and the one after the pinned wait"
+    assert_eq!(value_region_runs() - before, 0);
+}
+
+/// A `GUARD ... WHEN` whose condition raises, caught by a `CATCH` in a
+/// method its own outer `WHEN` calls, leaves no test open behind it: the
+/// outer `WHEN`'s test is its own.
+#[test]
+fn a_guard_condition_that_raises_leaves_no_test_open() {
+    let program = "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n\
+                   ::method m\n  expose n\n  guard on when n = 2 & self~probe = 1\n  \
+                   return 'ok'\n::method probe\n  expose n\n  z = 0\n  do\n    \
+                   guard on when n / z > 0\n  catch c = syntax\n    nop\n  end\n  return 1\n";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
     );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"ok\n");
+}
+
+/// A `GUARD ... WHEN` whose condition is false but changed a variable the
+/// `GUARD` watches while it ran tests again at once, where nothing else would
+/// wake its wait: the method a condition calls bumps `v` each time, so the
+/// fourth test holds.
+#[test]
+fn a_guard_condition_that_changes_its_watched_variable_tests_again() {
+    let program = "o = .k~new\nsay o~m\n::class k\n::method init\n  expose v\n  v = 0\n\
+                   ::method m\n  expose v\n  guard on when self~bump(v)\n  return 'v' v\n\
+                   ::method bump unguarded\n  expose v\n  use arg seen\n  v += 1\n  \
+                   return seen > 2\n";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"v 4\n");
 }
 
 /// A value region's run leaves the construct frames and the temporaries as it
-/// found them, both where it answers and where it raises.
+/// found them, both where it answers and where it raises: a `::CONSTANT`
+/// expression's value chunk, whose region is the whole stream.
 #[test]
 fn a_value_region_leaves_the_frames_and_temporaries_as_it_found_them() {
     let before = value_region_ends();
-    for (method, stdout) in [
-        (
-            "  guard on when n = 2, length(n) = 1, n > 1\n  return n",
-            "2\n",
-        ),
-        (
-            "  z = 0\n  do\n    guard on when n = 2, 1 / z > 0\n  catch c = syntax\n    \
-             return c~code\n  end",
-            "42.3\n",
-        ),
-    ] {
-        let program = format!(
-            "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n"
-        );
+    for (constant, code, stdout) in [("k (length('ab'))", 0, "2\n"), ("k (1 / 0)", 214, "")] {
+        let program = format!("say .g~k\n::class g\n::constant {constant}\n");
         let outcome = execute(
             TEST_PATH,
             program.into_bytes(),
             false,
             Invocation::none().with_deadline(RUN_DEADLINE),
         );
-        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(outcome.exit_code, code, "stderr: {:?}", outcome.stderr);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), stdout);
     }
     let after = value_region_ends();
@@ -1204,8 +1276,7 @@ fn a_value_region_lookup_that_misses_is_loud() {
     forget_value_regions(true);
     let outcome = execute(
         TEST_PATH,
-        b"say .g~new~m\n::class g\n::method m\n  expose n\n  guard on when length(n) = 3\n  return 'no'\n"
-            .to_vec(),
+        b"say .g~k\n::class g\n::constant k (length('ab'))\n".to_vec(),
         false,
         Invocation::none().with_deadline(RUN_DEADLINE),
     );
@@ -1432,7 +1503,7 @@ fn a_use_arg_target_leaves_the_default_rooted() {
 /// A loop's `WHILE` or `UNTIL` that calls or sends runs from the loop's test
 /// region on every test -- the `DO`'s, after a pass that fell through, and
 /// after an `ITERATE` -- and a Rexx method it sends to runs on the driver's
-/// own frame; `TRACE I` runs the condition's value region instead.
+/// own frame. `TRACE I` runs it from the test region too.
 #[test]
 fn loop_conditions_that_send_run_from_their_test_region() {
     let run = |program: &[u8], expected_stdout: &str| {
@@ -1466,11 +1537,11 @@ fn loop_conditions_that_send_run_from_their_test_region() {
     let (tests, entered) = run(program.as_bytes(), "5\n");
     assert_eq!(tests, 5);
     assert_eq!(entered, 7, "INIT, more five times and n");
-    // `TRACE I` runs the condition's value region.
+    // `TRACE I` runs it from the test region too, its echo ops in it.
     let program =
         format!("trace i\no = .c~new\ndo while o~more\nend\ntrace o\nsay o~n\nexit\n{COUNTER}");
     let (tests, _) = run(program.as_bytes(), "5\n");
-    assert_eq!(tests, 0);
+    assert_eq!(tests, 5);
 }
 
 #[test]
@@ -1633,4 +1704,88 @@ exit
         String::from_utf8_lossy(&outcome.stdout),
         "finally\nsyntax 42.3 after 2 calls\n"
     );
+}
+
+/// The expressions of an `ADDRESS env command WITH ...`'s own redirections
+/// run from the clause's ops, and none runs a value region; an issue opened
+/// in a callee its expression calls, or left behind by a raise out of one of
+/// them, leaves the command that opened around it its own.
+#[test]
+fn address_with_expressions_run_their_ops() {
+    let runs = |program: &str, expected_stdout: &str| {
+        let before = value_region_runs();
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
+        value_region_runs() - before
+    };
+    assert_eq!(
+        runs(
+            "i = .array~of('in')\na = .array~new\ne = .array~new\n\
+             address system 'cat; echo err >&2' with input using (i) output using (pick(a)) \
+             error using (e)\nsay a[1] e[1]\nexit\npick: return arg(1)\n",
+            "in err\n"
+        ),
+        0,
+        "every stream from an expression"
+    );
+    assert_eq!(
+        runs(
+            "a = .array~new\naddress system 'echo outer' with output using (inner(a))\n\
+             say a[1]\nexit\n\
+             inner: b = .array~new\n  address system 'echo inner' with output using (b)\n  \
+             say b[1]\n  return arg(1)\n",
+            "inner\nouter\n"
+        ),
+        0,
+        "a command issued inside the expression of another"
+    );
+    assert_eq!(
+        runs(
+            "do n = 1 to 2\n  a = .array~new\n  do\n    \
+             address system 'echo' n with output using (pick(n, a))\n    say a[1]\n  \
+             catch syntax\n    say 'caught' n\n  end\nend\nexit\n\
+             pick: if arg(1) = 1 then return 1 / 0\n  return arg(2)\n",
+            "caught 1\n2\n"
+        ),
+        0,
+        "a command opened again after a raise left the first one behind"
+    );
+}
+
+/// An issue that a raise out of an `ADDRESS ... WITH` left behind in a called
+/// routine goes when the routine returns: each later call opens its command
+/// with only its own issue held, rather than one more for every earlier call
+/// that caught the raise.
+#[test]
+fn a_routine_that_returns_drops_the_issue_a_raise_left() {
+    let program = "\
+do i = 1 to 3
+  call f
+end
+say 'done'
+exit
+f: procedure
+  a = .array~of('x')
+  do
+    address system 'cat' with input using (a) output using (.nil~zzz)
+  catch syntax
+  end
+  return
+";
+    crate::redirect::take_most_issues_held();
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "done\n");
+    assert_eq!(crate::redirect::take_most_issues_held(), 1);
 }

@@ -695,13 +695,11 @@ fn compile_attempt(
                     // without entering a value region. Its registers are taken
                     // after the header's and held as theirs are, to past the
                     // `END`: the body's clauses allocate above them, so a pass
-                    // boundary finds them untouched. No echo op is emitted; the
-                    // header runs the condition's value region instead whenever
-                    // `TRACE` shows intermediates.
+                    // boundary finds them untouched. Only a condition the side
+                    // table can run is kept there; every other one is the test
+                    // region below.
                     if let Some(conditional) = &body_node.conditional
-                        && !value_only(&body.exprs, conditional.condition)
-                        && !is_comma_list(&body.exprs, conditional.condition)
-                        && plan.trace_events().get(index) == Some(&crate::trace::TraceEvent::Keeps)
+                        && (echoes_values || !value_only(&body.exprs, conditional.condition))
                     {
                         // **A condition that calls or sends is a region of its own
                         // in the stream**, between the header's region and the
@@ -709,22 +707,23 @@ fn compile_attempt(
                         // the side table has none. The pass boundary jumps to its
                         // `LoopTest`, which opens the header clause; `LoopTested`
                         // decides the pass. Its register is held to past the `END`
-                        // as the header's are. No echo op is emitted; the boundary
-                        // runs the condition's value region instead whenever
-                        // `TRACE` shows intermediates. A loop whose clause can
-                        // change the `TRACE` setting (a `TRACE()` call in the
-                        // condition) has no test region, since a region decides
-                        // once, on entry, and the rest of a test after the
-                        // change would go unechoed.
+                        // as the header's are. A condition that only reads values
+                        // lands here too when its clause echoes values (`TRACE`
+                        // shows intermediates, or the clause can change the
+                        // setting), so its echo ops run in the test; each echo op
+                        // checks the setting as it runs, so a `TRACE()` call part
+                        // way through the condition echoes the rest as the new
+                        // setting says. A comma list is one item at a time, each
+                        // decided by its `ListDecide`.
                         let dst = registers.alloc()?;
                         let test = op_index(&ops)?;
                         ops.push(Op::LoopTest {
                             index: instruction_index(index)?,
                             end: 0,
                         });
-                        compile_slot(
+                        let list = push_list_value(
                             &mut ops,
-                            false,
+                            echoes_values,
                             &mut consts,
                             &mut registers,
                             &mut hints,
@@ -738,6 +737,7 @@ fn compile_attempt(
                         ops.push(Op::LoopTested {
                             index: instruction_index(index)?,
                             src: dst,
+                            list,
                         });
                         let body = op_index(&ops)?;
                         if let Op::LoopTest { end, .. } = &mut ops[usize::cast_from(test)] {
@@ -781,29 +781,6 @@ fn compile_attempt(
                             end: op_index(&conditions)?,
                             dst,
                         });
-                    }
-                    // **Every condition has a value region too**, which the
-                    // pass boundary runs wherever neither of the above takes
-                    // the test: while `TRACE` shows intermediates, under
-                    // interactive debug, for a comma list, and for a loop
-                    // whose clause can change the setting. Its echo ops follow
-                    // this clause's setting as the stream's do; its registers
-                    // lie above the header's and the test's, and nothing holds
-                    // them past the test.
-                    if let Some(conditional) = &body_node.conditional {
-                        compile_value_region(
-                            &mut value_ops,
-                            &mut value_regions,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            conditional.condition,
-                        )?;
                     }
                     // A repeating loop's `END` carries the op that ends
                     // a pass. `Simple` has no pass to end, and its `END` stays the
@@ -1769,34 +1746,56 @@ fn compile_attempt(
                         expression.id(),
                         dst,
                     )?;
-                    // An `ADDRESS` that issues a command evaluates the
-                    // expressions of its own `WITH` redirections after the
-                    // command's `>>>` line, in the step function, so each is a
-                    // value region, above the command's register
+                    // An `ADDRESS` that issues a command opens it after its
+                    // expression, which writes the command's `>>>` line, and
+                    // then resolves its streams one at a time, `INPUT`,
+                    // `OUTPUT`, `ERROR`: each expression of its own `WITH`
+                    // redirections runs here, above the command's register,
+                    // just before the op that resolves its stream
                     // (`r[instr.address.with.using]`,
                     // `r[instr.address.with.stream]`).
                     if let InstructionKind::Address(address) = kind
                         && address.command.is_some()
                         && let Some(io) = &address.io
                     {
-                        for redirection in [&io.input, &io.output, &io.error] {
-                            if let correxxt_parse::Redirection::Stream(root)
-                            | correxxt_parse::Redirection::Using(root) = redirection
-                            {
-                                compile_value_region(
-                                    &mut value_ops,
-                                    &mut value_regions,
-                                    echoes_values,
-                                    &mut consts,
-                                    &mut registers,
-                                    &mut hints,
-                                    &mut calls,
-                                    &mut stack,
-                                    plan,
-                                    &body.exprs,
-                                    *root,
-                                )?;
-                            }
+                        let at_index = instruction_index(index)?;
+                        ops.push(Op::CommandOpen {
+                            index: at_index,
+                            src: dst,
+                        });
+                        for (stream, redirection) in [
+                            (crate::redirect::Stream::Input, &io.input),
+                            (crate::redirect::Stream::Output, &io.output),
+                            (crate::redirect::Stream::Error, &io.error),
+                        ] {
+                            let held = registers.mark();
+                            let src = match redirection {
+                                correxxt_parse::Redirection::Stream(root)
+                                | correxxt_parse::Redirection::Using(root) => {
+                                    let value = registers.alloc()?;
+                                    compile_slot(
+                                        &mut ops,
+                                        echoes_values,
+                                        &mut consts,
+                                        &mut registers,
+                                        &mut hints,
+                                        &mut calls,
+                                        &mut stack,
+                                        plan,
+                                        &body.exprs,
+                                        *root,
+                                        value,
+                                    )?;
+                                    value
+                                }
+                                _ => Op::ARG_OMITTED,
+                            };
+                            ops.push(Op::Redirect {
+                                index: at_index,
+                                stream,
+                                src,
+                            });
+                            registers.release(held);
                         }
                     }
                     // An instruction whose rest can transfer control or run Rexx
@@ -2118,44 +2117,32 @@ fn compile_attempt(
                     }
                     close_region(&mut ops, at)?;
                 }
-                // A `GUARD ... WHEN`: the clause is the delegating `Op::Exec`
-                // region below, and `exec_guard` evaluates the condition on every
-                // test (the first and each one after a wake). The condition
-                // compiles to a value region, which runs it in every setting, and
-                // one that only reads and compares also to the side table
-                // `Chunk::conditions`, which runs it while `TRACE` shows no
-                // intermediates, as a loop's `WHILE` runs there. The registers of
-                // both are above the clause's own top, which nothing else holds
-                // while the clause runs.
+                // A `GUARD`: the clause is the delegating `Op::Exec`, which
+                // reserves or releases the lock and waits for it. A `WHEN`
+                // condition's ops follow it in the same region, then
+                // `Op::GuardTest`, which judges the value and, where the
+                // condition is false, goes back to the `Op::Exec` in the same
+                // clause to wait for a change or to test again. A comma list's
+                // items are judged by `Op::ListDecide`s, which leave the list's
+                // value for the test. Nothing of the condition runs inside a
+                // step function.
                 InstructionKind::Guard(guard) => {
+                    let at = op_index(&ops)?;
+                    let echo = echoes(trace, instruction);
+                    ops.push(Op::Clause {
+                        index: instruction_index(index)?,
+                        end: 0,
+                    });
+                    push_echo(&mut ops, echo, instruction_index(index)?);
+                    let exec = op_index(&ops)?;
+                    ops.push(Op::Exec {
+                        index: instruction_index(index)?,
+                    });
                     if let Some(condition) = guard.condition {
-                        if value_only(&body.exprs, condition) {
-                            let mark = registers.mark();
-                            let dst = registers.alloc()?;
-                            let start = op_index(&conditions)?;
-                            compile_slot(
-                                &mut conditions,
-                                false,
-                                &mut consts,
-                                &mut registers,
-                                &mut hints,
-                                &mut calls,
-                                &mut stack,
-                                plan,
-                                &body.exprs,
-                                condition,
-                                dst,
-                            )?;
-                            condition_of[index] = Some(ConditionOps {
-                                start,
-                                end: op_index(&conditions)?,
-                                dst,
-                            });
-                            registers.release(mark);
-                        }
-                        compile_value_region(
-                            &mut value_ops,
-                            &mut value_regions,
+                        let mark = registers.mark();
+                        let dst = registers.alloc()?;
+                        let list = push_list_value(
+                            &mut ops,
                             echoes_values,
                             &mut consts,
                             &mut registers,
@@ -2165,18 +2152,16 @@ fn compile_attempt(
                             plan,
                             &body.exprs,
                             condition,
+                            dst,
                         )?;
+                        ops.push(Op::GuardTest {
+                            index: instruction_index(index)?,
+                            src: dst,
+                            list,
+                            exec,
+                        });
+                        registers.release(mark);
                     }
-                    let at = op_index(&ops)?;
-                    let echo = echoes(trace, instruction);
-                    ops.push(Op::Clause {
-                        index: instruction_index(index)?,
-                        end: 0,
-                    });
-                    push_echo(&mut ops, echo, instruction_index(index)?);
-                    ops.push(Op::Exec {
-                        index: instruction_index(index)?,
-                    });
                     close_region(&mut ops, at)?;
                 }
                 // The kinds whose whole execution is one call into
@@ -2598,9 +2583,8 @@ pub(crate) fn compile_value(
 }
 
 /// The value region of the slot rooted at `root` ([`Chunk::value_region`]):
-/// its ops into `value_ops`, ending in [`Op::Answer`], or for a comma list
-/// each item's ops followed by its [`Op::ListTest`], whose last ends the
-/// region. Its registers are allocated from the top in force, above every
+/// its ops into `value_ops`, ending in [`Op::Answer`]. No value region is
+/// built for a condition, so a comma list is refused. Its registers are allocated from the top in force, above every
 /// register the clause holds while the region runs, and released after it.
 /// Its echo ops follow the clause's `echoes_values`, as the stream's do.
 #[expect(
@@ -2623,49 +2607,20 @@ fn compile_value_region<'a>(
     let mark = registers.mark();
     let dst = registers.alloc()?;
     let start = op_index(value_ops)?;
-    let items: Option<Vec<ExprId>> = match exprs.get(root).kind() {
-        ExprView::Logical(items) => Some(items.iter().flatten().map(|item| item.id()).collect()),
-        _ => None,
-    };
-    match items {
-        Some(items) => {
-            for (item_at, &item) in items.iter().enumerate() {
-                compile_slot(
-                    value_ops,
-                    echoes_values,
-                    consts,
-                    registers,
-                    hints,
-                    calls,
-                    stack,
-                    plan,
-                    exprs,
-                    item,
-                    dst,
-                )?;
-                value_ops.push(Op::ListTest {
-                    src: dst,
-                    last: item_at + 1 == items.len(),
-                });
-            }
-        }
-        None => {
-            compile_slot(
-                value_ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                stack,
-                plan,
-                exprs,
-                root,
-                dst,
-            )?;
-            value_ops.push(Op::Answer { src: dst });
-        }
-    }
+    compile_slot(
+        value_ops,
+        echoes_values,
+        consts,
+        registers,
+        hints,
+        calls,
+        stack,
+        plan,
+        exprs,
+        root,
+        dst,
+    )?;
+    value_ops.push(Op::Answer { src: dst });
     registers.release(mark);
     value_regions.push(ValueRegion {
         root,
@@ -2846,6 +2801,78 @@ fn push_condition<'a>(
         });
     }
     Ok(())
+}
+
+/// The ops that leave the value of `condition` in register `dst`, in a
+/// clause's own stream: its slot's ops, or, for a comma list, each item's
+/// ops followed by its [`Op::ListDecide`], a false item skipping to the op
+/// behind the last item's. Answers whether `condition` is a comma list.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "compile_slot's own, which each item is compiled with"
+)]
+fn push_list_value<'a>(
+    ops: &mut Vec<Op>,
+    echoes_values: bool,
+    consts: &mut Constants<'a>,
+    registers: &mut Registers,
+    hints: &mut Hints,
+    calls: &mut Calls,
+    stack: &mut Vec<Pending>,
+    plan: &Plan,
+    exprs: &'a Exprs,
+    condition: ExprId,
+    dst: u16,
+) -> Result<bool, Emit> {
+    let items: Vec<ExprId> = match exprs.get(condition).kind() {
+        ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
+        _ => {
+            compile_slot(
+                ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                stack,
+                plan,
+                exprs,
+                condition,
+                dst,
+            )?;
+            return Ok(false);
+        }
+    };
+    let mut decides = Vec::with_capacity(items.len());
+    for (item_at, &item) in items.iter().enumerate() {
+        compile_slot(
+            ops,
+            echoes_values,
+            consts,
+            registers,
+            hints,
+            calls,
+            stack,
+            plan,
+            exprs,
+            item,
+            dst,
+        )?;
+        decides.push(op_index(ops)?);
+        ops.push(Op::ListDecide {
+            src: dst,
+            last: item_at + 1 == items.len(),
+            skip: 0,
+        });
+    }
+    // Each false item skips to the op behind the last item's test.
+    let behind = op_index(ops)?;
+    for decide in decides {
+        if let Op::ListDecide { skip, .. } = &mut ops[usize::cast_from(decide)] {
+            *skip = behind - decide - 1;
+        }
+    }
+    Ok(true)
 }
 
 /// How the opening of `parse` takes it, from what the template and the plan
@@ -3062,13 +3089,6 @@ fn push_template<'a>(
     }
     Ok(())
 }
-
-/// Whether the slot rooted at `root` is a comma list, which is a whole
-/// condition judged item by item rather than a value.
-fn is_comma_list(exprs: &Exprs, root: ExprId) -> bool {
-    matches!(exprs.node(root).kind(), NodeKind::Logical(_))
-}
-
 /// How many arguments a message node with `children` children passes: all
 /// but its receiver and, where `scoped`, its scope.
 fn message_argc(children: usize, scoped: bool) -> usize {

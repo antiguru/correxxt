@@ -17,6 +17,12 @@ on:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
 jobs:
   # A pull request runs the gate when it carries the `gate` label or changes the pinned ooRexx
   # or its build script. Adding a label runs it only when that label is `gate`, so another label
