@@ -1091,11 +1091,11 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
     );
 }
 
-/// A `GUARD ... WHEN` of reads and operators runs its condition from the side
-/// table while `TRACE` shows no intermediates; one that calls a function, a
-/// comma list, and any under `TRACE I` run from its value region.
+/// A `GUARD ... WHEN` runs its condition from its clause's own ops in every
+/// setting: reads and operators, a call, a comma list, and under `TRACE I`.
+/// None runs from the side table or a value region.
 #[test]
-fn guard_conditions_run_from_their_compiled_ops() {
+fn guard_conditions_run_in_their_own_clause() {
     let runs = |method: &str, expected_stdout: &str| {
         let program = format!(
             "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n  return n\n"
@@ -1112,26 +1112,21 @@ fn guard_conditions_run_from_their_compiled_ops() {
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
         ran
     };
-    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (1, 0));
-    assert_eq!(runs("  guard off when n > 1", "2\n"), (1, 0));
-    assert_eq!(
-        runs("  guard on when length(n) = 1", "2\n"),
-        (0, 1),
-        "a condition that calls a function ran from the side table, which cannot park"
-    );
-    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 1));
+    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (0, 0));
+    assert_eq!(runs("  guard off when n > 1", "2\n"), (0, 0));
+    assert_eq!(runs("  guard on when length(n) = 1", "2\n"), (0, 0));
+    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 0));
     assert_eq!(
         runs("  trace i\n  guard on when n = 2\n  trace o", "2\n"),
-        (0, 1),
-        "a condition run from the side table under TRACE I would drop its intermediate lines"
+        (0, 0)
     );
 }
 
 /// A `GUARD ... WHEN` re-tested after a pinned wait -- reached from a method a
-/// native method calls -- runs from its value region again, as its first test
-/// did.
+/// native method calls -- tests its condition from its clause's ops again,
+/// as its first test did, and runs no value region.
 #[test]
-fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
+fn a_guard_retested_after_a_pinned_wait_tests_in_its_clause_again() {
     let program = "o = .g~new\nm = o~start('waiter')\ncall SysSleep 0.05\no~set\nsay m~result\n\
                    ::class g\n::method init\n  expose v\n  v = 0\n\
                    ::method set unguarded\n  expose v\n  v = 1\n\
@@ -1150,11 +1145,48 @@ fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
     let stderr = String::from_utf8_lossy(&outcome.stderr);
     assert_eq!(outcome.exit_code, 0, "{stderr}");
     assert_eq!(outcome.stdout, b"1 2\n");
-    assert_eq!(
-        value_region_runs() - before,
-        2,
-        "the first test and the one after the pinned wait"
+    assert_eq!(value_region_runs() - before, 0);
+}
+
+/// A `GUARD ... WHEN` whose condition raises, caught by a `CATCH` in a
+/// method its own outer `WHEN` calls, leaves no test open behind it: the
+/// outer `WHEN`'s test is its own.
+#[test]
+fn a_guard_condition_that_raises_leaves_no_test_open() {
+    let program = "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n\
+                   ::method m\n  expose n\n  guard on when n = 2 & self~probe = 1\n  \
+                   return 'ok'\n::method probe\n  expose n\n  z = 0\n  do\n    \
+                   guard on when n / z > 0\n  catch c = syntax\n    nop\n  end\n  return 1\n";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
     );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"ok\n");
+}
+
+/// A `GUARD ... WHEN` whose condition is false but changed a variable the
+/// `GUARD` watches while it ran tests again at once, where nothing else would
+/// wake its wait: the method a condition calls bumps `v` each time, so the
+/// fourth test holds.
+#[test]
+fn a_guard_condition_that_changes_its_watched_variable_tests_again() {
+    let program = "o = .k~new\nsay o~m\n::class k\n::method init\n  expose v\n  v = 0\n\
+                   ::method m\n  expose v\n  guard on when self~bump(v)\n  return 'v' v\n\
+                   ::method bump unguarded\n  expose v\n  use arg seen\n  v += 1\n  \
+                   return seen > 2\n";
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"v 4\n");
 }
 
 /// A value region's run leaves the construct frames and the temporaries as it
@@ -1164,11 +1196,11 @@ fn a_value_region_leaves_the_frames_and_temporaries_as_it_found_them() {
     let before = value_region_ends();
     for (method, stdout) in [
         (
-            "  guard on when n = 2, length(n) = 1, n > 1\n  return n",
-            "2\n",
+            "  k = 0\n  do until k > 0, length(k) = 1\n    k = k + 1\n  end\n  return k",
+            "1\n",
         ),
         (
-            "  z = 0\n  do\n    guard on when n = 2, 1 / z > 0\n  catch c = syntax\n    \
+            "  z = 0\n  do\n    do while n = 2, 1 / z > 0\n    end\n  catch c = syntax\n    \
              return c~code\n  end",
             "42.3\n",
         ),
@@ -1204,8 +1236,7 @@ fn a_value_region_lookup_that_misses_is_loud() {
     forget_value_regions(true);
     let outcome = execute(
         TEST_PATH,
-        b"say .g~new~m\n::class g\n::method m\n  expose n\n  guard on when length(n) = 3\n  return 'no'\n"
-            .to_vec(),
+        b"k = 0\ndo until k > 0, length(k) = 1\n  k = k + 1\nend\nsay 'no'\n".to_vec(),
         false,
         Invocation::none().with_deadline(RUN_DEADLINE),
     );

@@ -469,6 +469,11 @@ pub(crate) struct Activity {
     pub(crate) running_methods: Vec<correxxt_classes::MethodId>,
     /// A `GUARD` instruction parked for its lock or its `WHEN`.
     pub(crate) guard_exec: Option<Box<crate::guards::GuardExec>>,
+    /// The `GUARD WHEN` runs whose conditions are being evaluated, from
+    /// their [`crate::ir::Op::Exec`] to their [`crate::ir::Op::GuardTest`],
+    /// innermost last: a condition can call a method that runs a `GUARD` of
+    /// its own before the test.
+    pub(crate) guard_tests: Vec<crate::guards::GuardExec>,
     /// Whether a watched variable changed since the running `GUARD WHEN` last
     /// began evaluating.
     pub(crate) guard_posted: bool,
@@ -780,6 +785,7 @@ impl Activity {
             kept_place: _,
             running_methods: _,
             guard_exec: _,
+            guard_tests: _,
             guard_posted: _,
             when_parked: _,
             asleep: _,
@@ -959,6 +965,7 @@ impl Activity {
             kept_place: None,
             running_methods: Vec::new(),
             guard_exec: None,
+            guard_tests: Vec::new(),
             guard_posted: false,
             when_parked: false,
             asleep: None,
@@ -1177,6 +1184,7 @@ impl Activity {
             kept_place: _,
             running_methods: _,
             guard_exec,
+            guard_tests,
             guard_posted: _,
             when_parked: _,
             asleep: _,
@@ -1194,7 +1202,11 @@ impl Activity {
             #[cfg(feature = "sharing")]
                 sharing_tag: _,
         } = self;
-        if let Some(exec) = guard_exec {
+        for exec in guard_exec
+            .iter()
+            .map(|exec| &**exec)
+            .chain(guard_tests.iter())
+        {
             out.extend(exec.watched.iter().flat_map(|var| [var.owner, var.scope]));
         }
         out.extend(loop_objects.iter().map(|(_, object)| *object));

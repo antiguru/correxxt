@@ -165,6 +165,9 @@ enum Suspended {
     /// The region parks at the op and resumes through
     /// [`Deliver::ForwardContinue`].
     ForwardContinue,
+    /// A `GUARD`'s `WHEN` is to be tested: the region goes on to the
+    /// condition's ops behind the op.
+    Proceed,
 }
 
 /// Where [`Interp::drive`] goes on with the level it holds.
@@ -497,6 +500,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::List { .. } => "List",
         Op::Answer { .. } => "Answer",
         Op::ListTest { .. } => "ListTest",
+        Op::ListDecide { .. } => "ListDecide",
+        Op::GuardTest { .. } => "GuardTest",
     }
 }
 
@@ -539,10 +544,10 @@ impl Interp {
         clippy::too_many_arguments,
         reason = "the region's state, which the callers hold as locals"
     )]
-    fn region_ops(
+    fn region_ops<'c>(
         &mut self,
         code: &Code<'_>,
-        chunk: &Chunk,
+        chunk: &'c Chunk,
         registers: RegFrame<'_>,
         source: Option<&ProgramSource>,
         clause: &Instruction,
@@ -550,8 +555,7 @@ impl Interp {
         stale: bool,
         header: &mut Option<LoopHeaderValues>,
         end: u32,
-        ops: &[Op],
-        from: u32,
+        ops: &'c [Op],
         top: bool,
     ) -> RegionExit {
         let ran: Result<RegionEnd, Failure> = 'cold: {
@@ -1552,16 +1556,15 @@ impl Interp {
                                     match pinned!(
                                         self,
                                         crate::pinning::PinKind::OpExec,
-                                        self.exec_op(
-                                            code, chunk, registers, index, clause, source, src
-                                        )
+                                        self.exec_op(code, registers, index, clause, source, src)
                                     ) {
                                         Ok(ExecOutcome::Done(flow)) => {
                                             break 'cold Ok(RegionEnd::Flowed(flow));
                                         }
+                                        // A `GUARD`'s `WHEN`: its ops follow.
+                                        Ok(ExecOutcome::Proceed) => {}
                                         Ok(outcome) => match self.exec_suspends(
-                                            outcome, top, code, chunk, registers, index, clause,
-                                            source,
+                                            outcome, top, code, index, clause, source,
                                         ) {
                                             Suspended::Region(region) => break 'cold region,
                                             Suspended::Parked => break 'entered Deliver::Exec,
@@ -1571,6 +1574,7 @@ impl Interp {
                                             Suspended::ForwardContinue => {
                                                 break 'entered Deliver::ForwardContinue;
                                             }
+                                            Suspended::Proceed => {}
                                         },
                                         Err(failure) => break 'cold Err(failure),
                                     }
@@ -1947,6 +1951,52 @@ impl Interp {
                                     );
                                     break 'cold Ok(RegionEnd::Answered(*src));
                                 }
+                                // A comma list's item in a clause's own ops: a
+                                // false one skips to the op that reads the
+                                // list's value.
+                                Op::ListDecide { src, last, skip } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk reserved"
+                                    );
+                                    match self.list_decide_op(registers, *src, *last) {
+                                        Ok(false) => {}
+                                        Ok(true) => {
+                                            if *skip > 0
+                                                && remaining
+                                                    .nth(usize::cast_from(*skip) - 1)
+                                                    .is_none()
+                                            {
+                                                break 'cold Err(Loud::jump_out_of_range().into());
+                                            }
+                                        }
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                // A `GUARD ... WHEN`'s test. A false condition
+                                // takes the clause back to the `GUARD`'s
+                                // `Op::Exec`, which waits for a change or tests
+                                // again: the one op that runs the region from
+                                // an earlier op of its own.
+                                Op::GuardTest {
+                                    index: at,
+                                    src,
+                                    list,
+                                    exec,
+                                } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "GuardTest");
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk reserved"
+                                    );
+                                    match self.guard_test_op(
+                                        chunk, registers, *at, *src, *list, *exec, end,
+                                    ) {
+                                        Ok(None) => {}
+                                        Ok(Some(again)) => remaining = again.iter(),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
                                 Op::ListTest { src, last } => {
                                     debug_assert!(
                                         chunk.holds_register(*src),
@@ -1965,7 +2015,7 @@ impl Interp {
                             continue 'region_loop;
                         };
                         break 'park Park {
-                            at: op_after(ops, region_op, from),
+                            at: chunk.op_after(region_op),
                             header: header.take().map(Box::new),
                             deliver,
                         };
@@ -2215,7 +2265,7 @@ impl Interp {
                         };
                         match self.region_ops(
                             code, chunk, registers, source, clause, index, stale, header, end, ops,
-                            from, top,
+                            top,
                         ) {
                             RegionExit::Done => end,
                             RegionExit::Next(next) => next,
@@ -2922,7 +2972,8 @@ impl Interp {
 
     /// A failure of the region opened at `clause_pc`, blamed by the loop
     /// whose header test the region is ([`Op::LoopTest`]), and by nothing
-    /// for any other region.
+    /// for any other region. A `GUARD ... WHEN` test the failure cut short
+    /// ([`Op::GuardTest`]) ends here too.
     #[cold]
     #[inline(never)]
     fn blame_failed_test(
@@ -2937,6 +2988,20 @@ impl Interp {
             .and_then(<[Op]>::first)
         {
             self.blame_loop_test_failure(code, source);
+        }
+        // A `GUARD ... WHEN` whose condition failed before its test: the run
+        // its `Op::Exec` filed ends, its watches withdrawn.
+        if let Some(id) = self.running_activation().map(|activation| activation.id) {
+            while self
+                .activity
+                .guard_tests
+                .last()
+                .is_some_and(|exec| exec.activation == id)
+            {
+                if let Some(exec) = self.activity.guard_tests.pop() {
+                    self.end_guard_exec(exec);
+                }
+            }
         }
     }
 
@@ -3323,7 +3388,6 @@ impl Interp {
                         &mut header,
                         end,
                         ops,
-                        from,
                         false,
                     ) {
                         RegionExit::Done => {}
@@ -3346,6 +3410,51 @@ impl Interp {
                 Err(Loud::op_not_driven("a value region that answers nothing").into())
             }
             Err(failure) => Err(failure),
+        }
+    }
+
+    /// One [`Op::ListDecide`]: [`Interp::list_test_op`]'s work on the item
+    /// in register `src`, which leaves the list's value there where the item
+    /// decides it, and answers whether it did.
+    #[inline(never)]
+    fn list_decide_op(
+        &mut self,
+        registers: RegFrame<'_>,
+        src: u16,
+        last: bool,
+    ) -> Result<bool, Failure> {
+        let Some(answer) = self.list_test_op(registers.get(src), last)? else {
+            return Ok(false);
+        };
+        registers.set(src, answer);
+        Ok(true)
+    }
+
+    /// One [`Op::GuardTest`]: the test [`Interp::guard_test`] makes of the
+    /// value in register `src`, and, where the condition is false, the ops
+    /// of the clause from the `GUARD`'s [`Op::Exec`] at `exec`, which the
+    /// region runs again.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the op's fields, and the chunk and frame it reads"
+    )]
+    #[inline(never)]
+    fn guard_test_op<'c>(
+        &mut self,
+        chunk: &'c Chunk,
+        registers: RegFrame<'_>,
+        index: u32,
+        src: u16,
+        list: bool,
+        exec: u32,
+        end: u32,
+    ) -> Result<Option<&'c [Op]>, Failure> {
+        if self.guard_test(usize::cast_from(index), registers.get(src), list)? {
+            return Ok(None);
+        }
+        match chunk.ops_in(exec, end) {
+            Some(again) => Ok(Some(again)),
+            None => Err(Loud::jump_out_of_range().into()),
         }
     }
 
@@ -3618,15 +3727,11 @@ impl Interp {
     /// parked its activity at a level of a root driver (`top`) that nothing
     /// pins parks the region, and the op runs the instruction again once the
     /// activity wakes. Anywhere else a park is a pinned wait, after which the
-    /// instruction runs again: a `GUARD` from `chunk`'s ops for its
-    /// condition, as the op ran it, and anything else through
-    /// `exec_instruction`. A split is recorded on the replying activation
+    /// instruction runs again, a `GUARD` through `exec_guard`, which can
+    /// answer that its condition's ops are to run next, and anything else
+    /// through `exec_instruction`. A split is recorded on the replying activation
     /// and served at the next countdown visit, which this makes the next
     /// clause boundary. A `FORWARD` is sent by [`Interp::begin_forward`].
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the op's chunk, frame and clause, which the instruction runs again from"
-    )]
     #[cold]
     #[inline(never)]
     fn exec_suspends(
@@ -3634,8 +3739,6 @@ impl Interp {
         mut outcome: ExecOutcome,
         top: bool,
         code: &Code<'_>,
-        chunk: &Chunk,
-        registers: RegFrame<'_>,
         index: usize,
         clause: &Instruction,
         source: Option<&ProgramSource>,
@@ -3653,9 +3756,7 @@ impl Interp {
                 self,
                 crate::pinning::PinKind::OpExec,
                 match &clause.kind {
-                    InstructionKind::Guard(guard) => {
-                        self.exec_guard(code, chunk, registers, index, guard, source)
-                    }
+                    InstructionKind::Guard(guard) => self.exec_guard(index, guard),
                     _ => self.exec_instruction(code, index, clause, source, false),
                 }
             ) {
@@ -3665,6 +3766,7 @@ impl Interp {
         }
         Suspended::Region(match outcome {
             ExecOutcome::Done(flow) => Ok(RegionEnd::Flowed(flow)),
+            ExecOutcome::Proceed => return Suspended::Proceed,
             ExecOutcome::Forward(send) => return self.begin_forward(*send, top),
             ExecOutcome::Park(_) => unreachable!("the loop above runs every park"),
             ExecOutcome::Split(value) => {
@@ -5868,17 +5970,6 @@ fn debug_assert_names_the_clause(code: &Code<'_>, index: u32, clause: &Instructi
         Some(std::ptr::from_ref(clause)),
         "a {op} op names an instruction that is not the clause of the region it sits in"
     );
-}
-
-/// The position of the op after `op` in its chunk's stream, for `op` one of
-/// `ops`, which start at position `from`.
-fn op_after(ops: &[Op], op: &Op, from: u32) -> u32 {
-    let offset = (std::ptr::from_ref(op).addr() - ops.as_ptr().addr()) / std::mem::size_of::<Op>();
-    debug_assert!(
-        std::ptr::eq(&ops[offset], op),
-        "an op outside the region it was found in"
-    );
-    from + u32::try_from(offset).expect("a position in a stream op_index holds to u32") + 1
 }
 
 /// The op instruction `target` resumes at, or the loud failure a chunk whose
