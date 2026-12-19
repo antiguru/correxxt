@@ -1878,8 +1878,8 @@ goes to its label, so that no such condition is lost, a HALT that a host asked
 for included. The same holds for a HALT that a host asks for while the last
 clause of the text runs, as when a signal ends a wait there, though that
 clause owes no handler: its `CALL ON HALT` handler runs at the INTERPRET
-clause's boundary. ooRexx does the same for a condition the handlers took
-where the host has a halt exit installed. With no exits, as with its `rexx`
+clause's boundary. ooRexx does the same, for a condition the handlers took and
+for such a HALT alike, where the host has a halt exit installed. With no exits, as with its `rexx`
 command, it defers that condition, and such a HALT, to the next condition that
 a `CALL ON` trap takes in that activation, and runs its handler then, with
 that clause's line in `SIGL`; the condition is lost when the activation ends
@@ -2359,6 +2359,20 @@ instruction has run ([rule](r:conc.halt.deviation.245)). ooRexx takes it one
 clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
 first instruction, and the CALL handler after its second. Ruled by the owner
 on 2026-12-18 (#1883).
+
+## 246. A HALT pending at a CATCH after an INTERPRET
+
+A HALT that the host asks for while the last clause of the text of an
+INTERPRET runs, where that clause raises a condition that a CATCH clause
+takes, is taken at the start of the CATCH clause, as [Deviation
+245](#245-a-halt-pending-as-a-catch-or-finally-clause-starts) says, and a
+`CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
+included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
+instruction is a SAY, raises the HALT while the SAY writes its line, where no
+trap for HALT is on. What ooRexx does depends on timing: in some runs it ends
+the program with Error 4.1 from the SAY's monitor before the line is written,
+in others it loses the HALT and prints only `end`. Ruled by the owner
+on 2026-12-18 (#1933).
 
 ## 247. renameTo reads the argument's absolutePath
 
