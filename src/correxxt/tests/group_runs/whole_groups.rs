@@ -9,7 +9,7 @@ use super::super::group_runner::{
     with_no_other_row_running,
 };
 use super::super::support::oracle;
-use super::{RACES_ITS_END, UNSATISFIABLE_WAIT, WALL_CLOCK, inverted};
+use super::{PROCESS_CPU_TIME, RACES_ITS_END, UNSATISFIABLE_WAIT, WALL_CLOCK, inverted};
 
 /// Where the table is written when set.
 const TABLE_ENV: &str = "REXX_WHOLE_GROUPS_TABLE";
@@ -407,6 +407,13 @@ fn rows_of(
 ) -> Vec<Row> {
     let (dir, group) = split(file);
     let mut left_out = left_out_of(file, part, derived);
+    // Here and not in `left_out_of`: the simulation gate runs each group in
+    // a process of its own, where these rows hold.
+    for row in PROCESS_CPU_TIME {
+        if let Some(test) = row.strip_prefix(&format!("{file} ")) {
+            left_out.insert(format!("{group}.{test}"));
+        }
+    }
     let (row, ours) = checked(oracle, run, file, part, &left_out, &[]);
     let mut rows = vec![row];
     if part == Part::Whole {
