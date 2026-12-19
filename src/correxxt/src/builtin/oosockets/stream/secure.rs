@@ -6,8 +6,8 @@
 //! does, so that no read or write of another activity runs beside it, and
 //! waits as reads do: parked on what the session waits for, until its
 //! deadline, a halt, or a close from another activity. Where the system
-//! verifies the server's certificate, the session is lent to a thread of its
-//! own to process what came, and the call waits for the thread.
+//! verifies the server's certificate, the session is lent to a thread of a
+//! bounded pool to process what came, and the call waits for the thread.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -33,13 +33,12 @@ use crate::builtin::rxsock_sys::PollRequest;
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
-/// The stack of a thread that processes a handshake's messages.
-const LENT_STACK_BYTES: usize = 1024 * 1024;
-
 /// The pool variable that keeps the `Certificate` objects of the other
 /// end's certificates, so that `peerCertificate` answers the same object
 /// each time (`r[oosockets.tlssocket.peercertificate]`).
 const CERTIFICATES: &[u8] = b"PEERCERTIFICATES";
+
+mod workers;
 
 // --- Options --------------------------------------------------------------------
 
@@ -340,6 +339,8 @@ fn step(
             return done(interp, caller, connection, shake);
         };
         if let Some((lent, mark)) = shake.lent.take() {
+            // Read before the slot: a thread answers before it ends the mark.
+            let thread_ended = mark.ended();
             let back = lent.lock().unwrap_or_else(PoisonError::into_inner).take();
             match back {
                 Some((session, processed)) => {
@@ -347,6 +348,11 @@ fn step(
                         drop(state);
                         return failed(interp, caller, connection, shake, Why::Fault(fault));
                     }
+                }
+                // The thread ended without an answer: its job panicked.
+                None if thread_ended => {
+                    drop(state);
+                    return failed(interp, caller, connection, shake, no_thread());
                 }
                 None => shake.lent = Some((lent, mark)),
             }
@@ -471,23 +477,36 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
     }
 }
 
-/// Lends `session` to a thread that processes what it has taken in: the
-/// slot its answer comes in and the mark that thread ends, or `None` where no
-/// thread can be started.
+/// Lends `session` to a thread of the pool that processes what it has taken
+/// in: the slot its answer comes in and the mark that thread ends, or `None`
+/// where no thread can run it. A handshake given up before the thread takes
+/// the session is not processed.
 fn lend(session: rustls::Connection) -> Option<(Lent, Arc<EndMark>)> {
     let lent: Lent = Arc::new(Mutex::new(None));
     let mark = EndMark::unregistered();
-    let (slot, ended) = (Arc::clone(&lent), Arc::clone(&mark));
-    let started = std::thread::Builder::new()
-        .name("tls-verify".to_owned())
-        .stack_size(LENT_STACK_BYTES)
-        .spawn(move || {
-            let mut session = session;
-            let processed = session.process_new_packets();
+    let (slot, ended) = (Arc::downgrade(&lent), Arc::clone(&mark));
+    let job = Box::new(move || {
+        // The wait ends however the job ends, a panic included.
+        let _ending = Ending(ended);
+        if slot.strong_count() == 0 {
+            return;
+        }
+        let mut session = session;
+        let processed = session.process_new_packets();
+        if let Some(slot) = slot.upgrade() {
             *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some((session, processed));
-            ended.end();
-        });
-    started.ok().map(|_| (lent, mark))
+        }
+    });
+    workers::run(job).ok().map(|()| (lent, mark))
+}
+
+/// Ends the wait for a lent session when dropped.
+struct Ending(Arc<EndMark>);
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        self.0.end();
+    }
 }
 
 /// The failure of a handshake whose server's certificate no thread can
