@@ -401,7 +401,8 @@ jobs:
         run: cargo doc --locked --workspace --no-deps --lib --document-private-items
       - name: The C API reference builds without warnings
         # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
-        # in include/ with no documentation, fails the build.
+        # in include/ with no documentation, fails the build, as does a rule ID a header cites
+        # that is no rule of the specification.
         run: scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" check
 
   # Every publishable crate builds from its packaged tarball, as the release job publishes it:
@@ -780,7 +781,7 @@ jobs:
   test:
     name: cargo test # the name branch protection requires; keep it
     if: always()
-    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, macos-build, i686-check, i686]
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, macos-build, i686-check, i686]
     runs-on: ubuntu-26.04
     permissions:
       actions: read # to ask which runner, if any, the macOS job got
@@ -790,7 +791,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MACOS_RESULT: ${{ needs.macos-build.result }}
         run: |
-          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
+          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, wasm: ${{ needs.wasm.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
           test "${{ needs.shard.result }}" = success
           test "${{ needs.upstream-tier.result }}" = success
           test "${{ needs.msrv-standalone.result }}" = success
@@ -805,6 +806,7 @@ jobs:
           test "${{ needs.fmt.result }}" = success
           test "${{ needs.jit.result }}" = success
           test "${{ needs.jit-eager.result }}" = success
+          test "${{ needs.wasm.result }}" = success
           # macOS alone may be skipped for want of a runner. GitHub's hosted macOS arm64 pool can
           # have no capacity for hours; the job then ends without ever starting a step. Its check
           # run reads `cancelled`, and `needs` hands this job either `cancelled` or `abandoned`
@@ -851,6 +853,55 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features correxxt/jit -- -D warnings
       - name: JIT tests, debug
         run: cargo test --locked -p correxxt --features jit --lib -- jit
+
+  # The highlighter a page of the specification would load (`src/highlight`), built as a page
+  # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
+  # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
+  # module are then loaded in Node and asked for one program's spans.
+  wasm:
+    name: wasm highlighter
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: wasm32-unknown-unknown
+          components: clippy
+          cache-key: wasm
+      - name: Clippy for wasm32
+        # The binding module is compiled only for wasm32, so the workspace's clippy job never
+        # sees it.
+        run: cargo clippy --locked -p correxxt-highlight --target wasm32-unknown-unknown -- -D warnings
+      - name: Build the highlighter for wasm32
+        # Without the release profile's debug information, which a page never needs and which
+        # is most of the module otherwise.
+        run: >-
+          cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
+          --config profile.release.debug=false --config profile.release.strip=true
+      - name: The wasm-bindgen version the highlighter is built with
+        # The tool refuses a module from another version, so it is read from the build, where
+        # `src/highlight/Cargo.toml` pins it, and not written again here.
+        id: bindgen
+        run: >-
+          echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
+          -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
+          | tee -a "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+      - name: Generate the script glue
+        run: >-
+          wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight"
+          target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
+      - name: Sizes
+        run: |
+          for f in "$RUNNER_TEMP"/highlight/correxxt_highlight_bg.wasm "$RUNNER_TEMP"/highlight/correxxt_highlight.js; do
+            echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: The glue and module answer a program's spans
+        run: node scripts/check-highlight-glue.cjs "$RUNNER_TEMP/highlight"
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that

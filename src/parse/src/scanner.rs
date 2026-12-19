@@ -54,7 +54,7 @@ pub fn scan(source: &ProgramSource) -> Result<Scanned, ParseError> {
 /// that error. The tokens stop before the failing clause's first token, so a
 /// parse of them meets every earlier clause as a parse reading one clause at a
 /// time does.
-pub(crate) fn scan_to_error(source: &ProgramSource) -> (Scanned, Option<ParseError>) {
+pub fn scan_to_error(source: &ProgramSource) -> (Scanned, Option<ParseError>) {
     let (symbols, keywords) = Keywords::shared();
     let mut scanner = Scanner::new(source, symbols);
     let error = scanner.run().err().map(|error| {
