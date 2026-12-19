@@ -121,8 +121,14 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::LoopTest { index: at, end } => {
                 out.push_str(&format!("{index}: LoopTest index={at} end={end}\n"));
             }
-            Op::LoopTested { index: at, src } => {
-                out.push_str(&format!("{index}: LoopTested index={at} src={src}\n"));
+            Op::LoopTested {
+                index: at,
+                src,
+                list,
+            } => {
+                out.push_str(&format!(
+                    "{index}: LoopTested index={at} src={src} list={list}\n"
+                ));
             }
             Op::Clause { index: at, end } => {
                 out.push_str(&format!("{index}: Clause index={at} end={end}\n"));
@@ -238,9 +244,6 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             }
             Op::Answer { src } => {
                 out.push_str(&format!("{index}: Answer src={src}\n"));
-            }
-            Op::ListTest { src, last } => {
-                out.push_str(&format!("{index}: ListTest src={src} last={last}\n"));
             }
             Op::ListDecide { src, last, skip } => {
                 out.push_str(&format!(

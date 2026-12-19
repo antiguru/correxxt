@@ -27,9 +27,9 @@ use correxxt_core::{
 };
 use correxxt_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use correxxt_parse::{
-    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef, ExprView,
-    Forward, Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
-    NumericSetting, ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
+    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprRef, ExprView, Forward,
+    Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, NumericSetting,
+    ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -86,8 +86,8 @@ pub(crate) use loops::QuickTest;
 #[cfg(test)]
 use loops::numeric_less;
 pub(crate) use loops::{
-    FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen, loop_header_plan,
-    loop_header_slot,
+    EscapePause, FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen,
+    loop_header_plan, loop_header_slot,
 };
 
 /// A `FORWARD` with its options evaluated and checked, whose send the driver
@@ -3883,39 +3883,30 @@ impl Interp {
         self.run_bounded_from_chunk(code, chunk, registers, start, end, source)
     }
 
-    /// Whether the `WHILE`/`UNTIL` condition rooted at `condition`, of the
-    /// loop at `do_index`, holds: run from [`crate::ir::Chunk::conditions`]
-    /// where it compiled there and `TRACE` shows no intermediates, and from
-    /// its value region otherwise. A condition that calls or sends is not
-    /// here at all where the loop's test region takes it
-    /// ([`Interp::streams_loop_tests`]). A comma list's value is the logical
-    /// its items decided.
+    /// Whether the `WHILE`/`UNTIL` condition of the loop at `do_index` holds,
+    /// run from [`crate::ir::Chunk::conditions`]. Only a condition that reads
+    /// values and is never a comma list is kept there, and only where its
+    /// clause echoes no values; every other one is the loop's test region,
+    /// which never comes here. A frame that runs a chunk compiled before
+    /// native code first switched the trace runs it here under the setting
+    /// switched to, which leaves out the lines [Deviation
+    /// 166](r:native.threads.trace.deviation.166) names.
     #[inline(always)]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the condition's chunk and frame, its loop, its source, and its trace line"
-    )]
     pub(crate) fn loop_condition(
         &mut self,
         code: &Code<'_>,
         chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         do_index: usize,
-        condition: ExprId,
-        source: Option<&ProgramSource>,
         trace: ConditionTrace<'_>,
         raise: fn(&[u8]) -> Raised,
     ) -> Result<bool, Failure> {
-        if let Some(compiled) = chunk.condition_at(do_index)
-            && !self.tracing_intermediates()
-        {
-            let value = self.run_condition(code, chunk, registers, compiled)?;
-            // Never a comma list, which `compile` does not compile.
-            return self.condition_value(value, trace, false, raise);
-        }
-        let value = self.run_value(code, chunk, registers, do_index, condition, source)?;
-        let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
-        self.condition_value(value, trace, checked, raise)
+        let Some(compiled) = chunk.condition_at(do_index) else {
+            return Err(Loud::loop_condition_uncompiled().into());
+        };
+        let value = self.run_condition(code, chunk, registers, compiled)?;
+        // Never a comma list, which the test region takes.
+        self.condition_value(value, trace, false, raise)
     }
 
     /// A compiled comma-list element owns its result line, followed by the

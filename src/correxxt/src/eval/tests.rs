@@ -726,42 +726,30 @@ fn a_logical_operator_reports_a_bad_left_operand() {
 
 // ---- NodeKind::Logical (the comma list) ----
 
-/// Parses `if <cond> then nop`, extracts the `IF`'s own `condition` (a
-/// `NodeKind::Logical` for a comma list, any other expression otherwise) and
-/// runs it as a value chunk, whose comma list ends in `Op::ListTest`s. The
-/// parser builds a comma list only as the condition of `IF`/`WHEN`/`GUARD`/
-/// `WHILE`/`UNTIL` (`exprs.rs`'s own doc comment on `NodeKind::Logical`); this
-/// isolates the list's own handling from the clause around it.
-fn eval_condition(interp: &mut Interp, source: &[u8]) -> Result<ObjRef, Failure> {
-    let program = parse_program(source.to_vec()).expect("test program parses");
-    // Activated like `eval_source`'s own programs: the chunk's echo ops read
-    // the *running activation's* `TRACE`, so there has to be one.
-    let program = activate(interp, program);
-    let condition = match &program.main.instructions[0].kind {
-        InstructionKind::If { condition, .. } => *condition,
-        other => panic!("expected an IF, got {other:?}"),
-    };
-    run_root(interp, &program, condition)
-}
-
-fn eval_condition_text(interp: &mut Interp, source: &[u8]) -> Vec<u8> {
-    let value = eval_condition(interp, source)
-        .unwrap_or_else(|failure| panic!("expected {source:?} to evaluate, got {failure:?}"));
-    interp.to_text(value).to_vec()
+/// What `program` writes, run whole: a comma list is only ever a condition,
+/// which compiles into its clause and never into a value chunk.
+fn comma_list_stdout(program: &str) -> String {
+    let outcome = crate::run_program(
+        "comma-list.rex",
+        program.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "stderr: {:?}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    String::from_utf8_lossy(&outcome.stdout).into_owned()
 }
 
 #[test]
 fn a_comma_list_is_an_and_of_its_parts() {
     // if 1, 1, 1 then -> true ; if 1, 0, 1 then -> false (measured
     // against the oracle's own THEN/ELSE branch taken).
-    let mut interp = Interp::new();
     assert_eq!(
-        eval_condition_text(&mut interp, b"if 1, 1, 1 then nop"),
-        b"1"
-    );
-    assert_eq!(
-        eval_condition_text(&mut interp, b"if 1, 0, 1 then nop"),
-        b"0"
+        comma_list_stdout("if 1, 1, 1 then say 1\nelse say 0\nif 1, 0, 1 then say 1\nelse say 0\n"),
+        "1\n0\n"
     );
 }
 
@@ -769,48 +757,30 @@ fn a_comma_list_is_an_and_of_its_parts() {
 fn a_comma_list_element_failure_raises_34_6_not_34_901() {
     // if 1, 'x' then -> Error 34.6, found "x" (checked left to right:
     // if 'x', 1 then also gives 34.6 on "x", the first element).
-    let mut interp = Interp::new();
-    let failure = eval_condition(&mut interp, b"if 1, 'x' then nop").unwrap_err();
-    let Failure::Raised(raised) = failure else {
-        panic!("expected Raised, got {failure:?}");
+    let raised = |condition: &str| {
+        comma_list_stdout(&format!(
+            "signal on syntax\nif {condition} then nop\nexit\n\
+             syntax: co = condition('o'); say co~code co~additional[1]\n"
+        ))
     };
-    assert_eq!((raised.number, raised.sub), (34, 6));
-    assert_eq!(raised.additional, vec![b"x".to_vec()]);
-
-    let first_bad = eval_condition(&mut interp, b"if 'x', 1 then nop").unwrap_err();
-    let Failure::Raised(first_bad) = first_bad else {
-        panic!("expected Raised, got {first_bad:?}");
-    };
-    assert_eq!(first_bad.additional, vec![b"x".to_vec()]);
+    assert_eq!(raised("1, 'x'"), "34.6 x\n");
+    assert_eq!(raised("'x', 1"), "34.6 x\n");
 }
 
 #[test]
 fn a_comma_list_short_circuits_on_the_first_false_element() {
     // The opposite of `&`'s own rule
-    // (logical_operators_do_not_short_circuit, above).
-    let mut interp = Interp::new();
-    // An activation, which the `'x'` version of this test did not need:
-    // division reads the frame's own `NUMERIC DIGITS`, so the control case
-    // below reaches `activation()` where a literal never would.
-    activate(
-        &mut interp,
-        parse_program(b"nop".to_vec()).expect("test program parses"),
-    );
+    // (logical_operators_do_not_short_circuit, above): the element after a
+    // false one is never evaluated, not merely left unchecked, and one that
+    // is reached raises, or the two cases before it prove nothing.
     assert_eq!(
-        eval_condition_text(&mut interp, b"if 0, (1/0) then nop"),
-        b"0",
-        "the second element must never be evaluated, not merely left unchecked"
+        comma_list_stdout(
+            "signal on syntax\nif 0, (1/0) then say 1\nelse say 0\n\
+             if 1, 0, (1/0) then say 1\nelse say 0\nif 1, (1/0) then nop\nexit\n\
+             syntax: co = condition('o'); say co~code\n"
+        ),
+        "0\n0\n42.3\n"
     );
-    assert_eq!(
-        eval_condition_text(&mut interp, b"if 1, 0, (1/0) then nop"),
-        b"0",
-        "short-circuits at the second element, never reaching the third"
-    );
-    let reached = eval_condition(&mut interp, b"if 1, (1/0) then nop");
-    let Err(Failure::Raised(raised)) = reached else {
-        panic!("an element that IS reached must raise, or the two cases above prove nothing");
-    };
-    assert_eq!((raised.number, raised.sub), (42, 3));
 }
 
 // ---- a long chain ----

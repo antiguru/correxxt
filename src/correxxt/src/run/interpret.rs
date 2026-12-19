@@ -339,7 +339,7 @@ impl Interp {
     }
 
     /// The setting whose flags decide which clauses pause.
-    fn pausing_mode(&self) -> crate::trace::TraceMode {
+    pub(crate) fn pausing_mode(&self) -> crate::trace::TraceMode {
         match self.activation().debug.saved {
             Some(saved) => saved,
             None => self.trace_mode(),

@@ -1163,6 +1163,15 @@ impl Loud {
         }
     }
 
+    /// A loop's `WHILE` or `UNTIL` test reached the side table for a condition
+    /// the compiler kept out of it, so in the loop's test region -- a gap in
+    /// the compiler, never a program error.
+    fn loop_condition_uncompiled() -> Loud {
+        Loud {
+            message: "a loop's WHILE or UNTIL test found no compiled condition for it".to_string(),
+        }
+    }
+
     /// A compiled `GUARD ... WHEN` test found no run of that `GUARD` open on
     /// its activity -- an internal inconsistency, never a program error.
     fn guard_test_unopened() -> Loud {
