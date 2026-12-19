@@ -109187,7 +109187,11 @@ caller caught 4
 parsed, ends the stop and goes on to the next clause of the
 program, as an empty line always does. ooRexx ends interactive tracing at that
 empty line: the clauses that follow are run without being traced and without
-a stop. The example is not run against it.</p>
+a stop. ooRexx also reports the error of a later clause as one of a line read
+at a stop, as it does after the RAISE of
+<a href="environment/debugging.html#r-env.debugging.deviation.151">Deviation 151</a>: in the second example, after
+<code>x = ((</code>, no trap takes the error of <code>x = 1 + 'a'</code>, and the program ends there
+with return code 0. The examples are not run against it.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('trace 1.5', '', '', '', '')))
 .traceoutput~destination(.show~new)
 trace ?a
@@ -109237,6 +109241,60 @@ two
 three
 [read 4: ]
      7 *-* exit
+</code></pre>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('x = ((', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k &gt; l~words then .stdout~lineout('&lt;notice&gt;')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+</code></pre>
+<pre><code class="language-output">     5 *-* say 'one'
+one
+&lt;notice&gt;
+[read 1: x = ((]
+error 35
+error 35.1
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
 </code></pre>
 <div class="rule" id="r-env.debugging.deviation.181"><a href="environment/debugging.html#r-env.debugging.deviation.181">[env.debugging.deviation.181]</a></div>
 <p>A TRACE in a string that an INTERPRET in a line runs takes effect as one in
@@ -150542,7 +150600,9 @@ ooRexx resumes the body and runs the FINALLY at the end of the block.</p>
 <p>An empty line that follows a line that failed as it was read, such as
 <code>trace 1.5</code>, whose setting does not exist, or an expression that cannot be
 parsed, goes on to the next stop. ooRexx ends interactive tracing at that empty
-line.</p>
+line, and it reports the error of a later clause as one of a line read at a
+stop, so that no trap takes it and the program ends with return code 0.
+Widened by the owner on 2026-12-18 to the error of a later clause (#1942).</p>
 <h2 id="153-a-damaged-compiled-image-is-refused"><a class="header" href="#153-a-damaged-compiled-image-is-refused">153. A damaged compiled image is refused</a></h2>
 <p>An image that ends too early, one that has bytes after its end, and one that
 has any changed byte of the decoded image after its <code>#!</code> line are refused with
