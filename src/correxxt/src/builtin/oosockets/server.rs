@@ -130,6 +130,7 @@ impl Server {
             what: "the server socket is closed".to_owned(),
             number: 0,
             text: String::new(),
+            kind: error::Kind::Closed,
             ..NetError::os(transport::EBADF)
         };
         let port = self.subject_port();

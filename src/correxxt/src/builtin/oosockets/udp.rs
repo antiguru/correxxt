@@ -267,6 +267,7 @@ impl Udp {
             what: "the UDP socket is closed".to_owned(),
             number: 0,
             text: String::new(),
+            kind: error::Kind::Closed,
             ..NetError::os(transport::EBADF)
         };
         self.failure(&error, &[])

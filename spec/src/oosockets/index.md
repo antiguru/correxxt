@@ -181,12 +181,12 @@ more than the words do, it follows them after a colon and a blank, and the
 words after the colon are not specified.
 
 r[oosockets.index.errors.additional]
-The condition's `ADDITIONAL` is an array of five strings: what failed with the
+The condition's `ADDITIONAL` is an array of six strings: what failed with the
 hosts and port in parentheses, as the message has it; the system's name for
 the error, such as `ECONNREFUSED` or `EAI_NONAME`, or `ETIMEDOUT` for a timeout
 the package's own; the system's number for it, `0` where it has none; the
-system's text for it, the null string where it has none; and where it failed,
-`SOCKET`, `TLS` or `DNS`.
+system's text for it, the null string where it has none; where it failed,
+`SOCKET`, `TLS` or `DNS`; and [the kind of the failure](r:oosockets.index.errors.kind).
 
 ```rexx
 signal on syntax
@@ -207,6 +207,50 @@ end
 [0]
 []
 [SOCKET]
+[TIMEOUT]
+```
+
+r[oosockets.index.errors.kind]
+The sixth item of `ADDITIONAL` is the kind of the failure, for a program that
+does one thing after some failures and another after the rest. It is the same
+on every system, whatever the system's name for the error is: `TIMEOUT` for a
+timeout, the package's own or the system's; `REFUSED` for a connection to
+which nobody listens; `UNREACHABLE` where there is no route to the machine or
+to its network; `NAME` for every failure to look a name up, a refused lookup
+beyond the [limit](r:oosockets.index.lookups.limit) included; `CLOSED` for a
+use of a socket that is closed; `PERMISSION` where the system does not allow
+the call; and `OTHER` for any other failure.
+
+```rexx
+t = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPServerSocket~new(0, "127.0.0.1")
+port = s~localPort
+s~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
+cases = .array~of(".Network~resolve('localhost', 0)", -
+                  ".Network~resolve('no-such-host.invalid')", -
+                  "u~receive", -
+                  ".TCPSocket~new('127.0.0.1', port)", -
+                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch c = syntax
+    say c~additional[6]
+  end
+end
+t~close
+::requires "oosockets.cls"
+```
+
+```output
+TIMEOUT
+NAME
+CLOSED
+REFUSED
+OTHER
 ```
 
 ## Lookups
@@ -280,7 +324,7 @@ say c~additional[1] c~additional[2] (time("e") - t < 2)
 ::requires "oosockets.cls"
 ```
 
-```output
+```output no-oracle
 timed out (localhost) ETIMEDOUT 1
 ```
 

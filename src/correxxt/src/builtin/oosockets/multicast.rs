@@ -15,7 +15,7 @@ use correxxt_core::ObjRef;
 use rustix::fd::OwnedFd;
 
 use super::address::{self, Address, Port};
-use super::error::{NetError, Place};
+use super::error::{Kind, NetError, Place};
 use super::network::{lookup_limit, system_interfaces};
 use super::stream::{Answered, boolean, check_count};
 use super::udp::{self, Action, Resolving, SharedUdp};
@@ -98,6 +98,7 @@ fn no_such_interface(text: &[u8]) -> NetError {
         number: 0,
         text: String::new(),
         place: Place::Socket,
+        kind: Kind::Other,
     }
 }
 

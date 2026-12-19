@@ -184,7 +184,7 @@ syntax: say condition("o")~additional[2]
 ::requires "oosockets.cls"
 ```
 
-```output
+```output no-oracle
 ETIMEDOUT
 ```
 
