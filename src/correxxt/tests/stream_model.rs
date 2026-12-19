@@ -838,23 +838,8 @@ fn oracle_rule(
         "LO" => words.len() > 2,
         _ => by_line,
     };
-    let read_past_the_end = matches!(words[0], "CI" | "LI")
-        && oracle.state == "ERROR"
-        && model.state == "NOTREADY"
-        && oracle.result == model.result
-        && same_positions;
-    if read_past_the_end {
-        return Some((62, "charin-eof-notready"));
-    }
     if scenario.transient {
-        let counted = scenario.ops[..at]
-            .iter()
-            .any(|op| matches!(op.as_str(), "CH" | "LN" | "LC"));
-        return match words[0] {
-            _ if !opened.contains("nobuffer") => Some((48, "transient-no-seek")),
-            "CI" | "LI" if counted => Some((54, "transient-counts-read")),
-            _ => None,
-        };
+        return (!opened.contains("nobuffer")).then_some((48, "transient-no-seek"));
     }
     let appending = opened.contains("append");
     let ctrlz = scenario.initial == "ctrlz";

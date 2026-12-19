@@ -335,22 +335,21 @@ LO x
 ----
 model: O_both_append_nobuffer=READY: READY 7 1;LO_x=0 READY 9 1; [ab|cd^x|]
 
-# An empty transient stream answers 0 to CHARS and LINES, and data waiting
-# answers 1 without being taken. The oracle cannot run it: its CHARS reads
-# a byte to learn whether data waits, and on an empty FIFO this process
-# holds open for writing that read never returns.
-case name=transient-empty transient=1 oracle=blocks-reading-an-empty-fifo
+# Data waiting on a transient stream answers 1 to CHARS and LINES, and a
+# character they set aside comes first in the next read, one at a time
+# (r[bif.chars.transient]). No case asks a FIFO that holds nothing: the
+# stream holds it open for writing, so its input never ends, and CHARS
+# waits for a character that no one writes.
+case name=transient-counts-keep transient=1
 O both nobuffer
-CH
-LN
-LC
 CO ab
 CH
 LN
-CI 2
-CH
+LC
+CI 1
+CI 1
 ----
-model: O_both_nobuffer=READY: READY 1 1;CH=0 READY 1 1;LN=0 READY 1 1;LC=0 READY 1 1;CO_ab=0 READY 1 1;CH=1 READY 1 1;LN=1 READY 1 1;CI_2=ab READY 1 1;CH=0 READY 1 1; [-]
+model: O_both_nobuffer=READY: READY 1 1;CO_ab=0 READY 1 1;CH=1 READY 1 1;LN=1 READY 1 1;LC=1 READY 1 1;CI_1=a READY 1 1;CI_1=b READY 1 1; [-]
 
 # /dev/null holds no data: CHARS and LINES answer 0, so a loop reading while
 # LINES answers 1 ends at once.

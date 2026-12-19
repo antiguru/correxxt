@@ -464,13 +464,13 @@ the dividend is zero. A LOSTDIGITS description renders its
 operand the same way however it was produced. ooRexx departs from each of
 these.
 
-## 54. CHARS and LINES on a transient stream
+## 54. Withdrawn
 
-CHARS and LINES on a transient stream ask how much input waits and consume
-none. With `/dev/null` as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where correxxt answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as correxxt does,
-and no character is lost.
+CHARS and LINES on a transient stream answer alike on correxxt and ooRexx
+r14152: `0` with `/dev/null` as standard input, and on a named pipe both wait
+for a character, which the next read returns. See the [rule for
+CHARS](r:bif.chars.transient) and the [rule for LINES](r:bif.lines.transient).
+Withdrawn by the owner on 2026-12-19.
 
 ## 55. A stream opened WRITE
 
@@ -511,11 +511,13 @@ as end of file when it places writes, and overwrites it.
 On a record stream opened APPEND, LINEOUT completes the record at the end of
 the stream. ooRexx can raise a bare `93` there.
 
-## 62. A read past the end
+## 62. Withdrawn
 
 A CHARIN that reads nothing at the end, and a record-stream LINEIN that reads
-nothing, leave the stream NOTREADY with description `NOTREADY:EOF`. ooRexx
-leaves `ERROR:0`.
+nothing, leave the stream `NOTREADY` with the description `NOTREADY:EOF` on
+correxxt and ooRexx r14152 alike. See the [rule for
+CHARIN](r:bif.charin.end.state) and the [rule for
+STREAM](r:bif.stream.description.end). Withdrawn by the owner on 2026-12-19.
 
 ## 63. COPY of a class, a RexxContext or `.RexxInfo`
 
