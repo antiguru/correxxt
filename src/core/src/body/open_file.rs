@@ -12,17 +12,6 @@ enum WriteBuffering {
     Standard,
 }
 
-/// The descriptor an open stream holds, with the logical positions one
-/// descriptor serves. The character positions are 1-based "next byte", . A SEEK
-/// that would move one below 1 fails, so a write position is 0 only on a stream
-/// opened READ, which has none.
-///
-/// A stream is buffered unless it was opened `NOBUFFER` or is a terminal
-/// (rexxref streamclasses.xml, `NOBUFFER`): its writes reach the file when
-/// [`STREAM_BUFFER`] bytes have gathered, when the next write does not follow
-/// on, and before anything reads, measures or positions the descriptor
-/// through [`OpenFile::flushed`], so another stream or process sees them only
-/// from then on. A drop writes what is left.
 /// What a look for data on a transient stream leaves for the next read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lookahead {
@@ -36,6 +25,17 @@ pub enum Lookahead {
     Interrupted,
 }
 
+/// The descriptor an open stream holds, with the logical positions one
+/// descriptor serves. The character positions are 1-based "next byte", . A SEEK
+/// that would move one below 1 fails, so a write position is 0 only on a stream
+/// opened READ, which has none.
+///
+/// A stream is buffered unless it was opened `NOBUFFER` or is a terminal
+/// (rexxref streamclasses.xml, `NOBUFFER`): its writes reach the file when
+/// [`STREAM_BUFFER`] bytes have gathered, when the next write does not follow
+/// on, and before anything reads, measures or positions the descriptor
+/// through [`OpenFile::flushed`], so another stream or process sees them only
+/// from then on. A drop writes what is left.
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
