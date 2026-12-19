@@ -228,7 +228,7 @@ port = s~localPort
 s~close
 u = .UDPSocket~new(0, "127.0.0.1")
 u~close
-cases = .array~of(".Network~resolve('localhost', 0)", -
+cases = .array~of(".Network~resolve('kind-timeout.invalid', 0)", -
                   ".Network~resolve('no-such-host.invalid')", -
                   "u~receive", -
                   ".TCPSocket~new('127.0.0.1', port)", -
