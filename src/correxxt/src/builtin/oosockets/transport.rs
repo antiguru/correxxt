@@ -35,6 +35,13 @@ pub(crate) const EBADF: i32 = windows_sys::Win32::Networking::WinSock::WSAENOTSO
 /// `ECONNRESET`: the peer reset the connection.
 pub(crate) const ECONNRESET: i32 = rustix::io::Errno::CONNRESET.raw_os_error();
 
+/// `EPIPE`: the connection cannot take more output. Windows reports it as
+/// an aborted connection.
+#[cfg(unix)]
+pub(crate) const EPIPE: i32 = rustix::io::Errno::PIPE.raw_os_error();
+#[cfg(windows)]
+pub(crate) const EPIPE: i32 = windows_sys::Win32::Networking::WinSock::WSAECONNABORTED;
+
 /// The most a read takes from the transport at once.
 pub(crate) const READ_PIECE: usize = 256 * 1024;
 

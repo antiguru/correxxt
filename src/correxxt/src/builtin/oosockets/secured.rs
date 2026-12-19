@@ -37,7 +37,7 @@ const BUFFER_LIMIT: usize = 64 * 1024;
 const HELLO_LIMIT: usize = 16 * 1024;
 
 /// What a handshake agreed on and the other end presented, kept once the
-/// connection is closed (`r[oosockets.tcpsocket.tls.after]`).
+/// connection is closed (`r[oosockets.tlssocket.after]`).
 #[derive(Debug, Default)]
 pub(crate) struct Facts {
     /// This end is the server.
@@ -47,7 +47,8 @@ pub(crate) struct Facts {
     pub(crate) protocol: String,
     pub(crate) cipher: String,
     pub(crate) alpn: Vec<u8>,
-    /// The host name the client asked for, as it asked for it, or sent.
+    /// The host name the client asked for, without a dot at its end, as the
+    /// client wrote it: none for an address.
     pub(crate) sni: Vec<u8>,
     /// The other end's certificates, its own first, each its DER.
     pub(crate) peer: Vec<Vec<u8>>,
@@ -155,13 +156,16 @@ impl Secured {
         socket: OwnedFd,
         client: config::Client,
         name: rustls_pki_types::ServerName<'static>,
-        sent: Vec<u8>,
         off_baton: bool,
     ) -> Result<(Secured, SharedFacts), rustls::Error> {
+        let sni = match &name {
+            rustls_pki_types::ServerName::DnsName(dns) => dns.as_ref().as_bytes().to_vec(),
+            _ => Vec::new(),
+        };
         let mut session = rustls::ClientConnection::new(client.config, name)?;
         session.set_buffer_limit(Some(BUFFER_LIMIT));
         let facts = Arc::new(Mutex::new(Facts {
-            sni: sent,
+            sni,
             named: client.named,
             ..Facts::default()
         }));
@@ -387,7 +391,7 @@ impl Secured {
     }
 
     /// Reads the name a client asks for from its first bytes, once they hold
-    /// it (`r[oosockets.tcpsocket.servername]`).
+    /// it (`r[oosockets.tlssocket.servername]`).
     fn read_hello(&mut self) {
         let Some(hello) = self.hello.as_ref() else {
             return;

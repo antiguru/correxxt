@@ -1,6 +1,6 @@
 //! What a failure of TLS says: the words of the first item of `ADDITIONAL`
 //! and of a socket's description, and the error's name and number
-//! (`r[oosockets.tcpsocket.tls.failures]`).
+//! (`r[oosockets.tlssocket.failures]`).
 
 use rustls::{AlertDescription, Error};
 
@@ -92,7 +92,7 @@ impl Failed {
 }
 
 /// The name and number a failed verification with `words` is known by, the
-/// same on every system (`r[oosockets.tcpsocket.tls.failures]`). `presented`
+/// same on every system (`r[oosockets.tlssocket.failures.names]`). `presented`
 /// is the other end's certificate, where it presented one.
 fn certificate_name(words: &str, presented: Option<&[u8]>) -> (&'static str, i64) {
     match words {

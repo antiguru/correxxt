@@ -26,7 +26,7 @@ fn client_hello(host: &str) -> Vec<u8> {
 
 /// A server reads the name a client asks for as the client wrote it, in its
 /// case, from the first record or from pieces of it
-/// (`r[oosockets.tcpsocket.servername]`).
+/// (`r[oosockets.tlssocket.servername]`).
 #[test]
 fn the_name_a_client_hello_asks_for() {
     let hello = client_hello("OTHER.Example");

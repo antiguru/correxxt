@@ -172,6 +172,21 @@ pub(crate) fn tls_init(
 ) -> Answered {
     check_count(args, 2, 6)?;
     let arg = |index: usize| args.get(index).copied().flatten();
+    let host = arg(0).unwrap_or(ObjRef::NIL);
+    if !crate::redirect::is_string(interp, host) {
+        // The certificate is verified by one name: a collection has none
+        // (`r[oosockets.tlssocket.new]`).
+        return Err(Raised::syntax(
+            88,
+            938,
+            vec![
+                b"a collection of hosts".to_vec(),
+                b"TLSSocket~new".to_vec(),
+                b"a TCPSocket and its startTLS with the name the certificate has".to_vec(),
+            ],
+        )
+        .into());
+    }
     let settings = stream::secure::client_settings(interp, arg(2))?;
     let (client, off_baton) = stream::secure::client_config(&settings)?;
     let tls = TlsClient { client, off_baton };
@@ -910,8 +925,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Answered {
 
 /// The connection is made: it becomes the receiver's. A `TLSSocket`'s
 /// handshake follows, within what is left of the connect timeout, its name
-/// the host given or, for a collection, the address connected to
-/// (`r[oosockets.tlssocket.name]`).
+/// the host given (`r[oosockets.tlssocket.name]`).
 fn connected(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -938,7 +952,7 @@ fn connected(
             port: Some(&c.port_text),
         }));
     };
-    let made = Secured::client(attempt.socket, tls.client, name, host, tls.off_baton);
+    let made = Secured::client(attempt.socket, tls.client, name, tls.off_baton);
     let Ok((secured, facts)) = made else {
         return Err(error::raise_tls(b"cannot start TLS".to_vec()));
     };

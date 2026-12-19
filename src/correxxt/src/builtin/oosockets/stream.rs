@@ -27,7 +27,7 @@ use super::error::{Layer, NetError};
 use super::options::{self, OptionSocket};
 use super::secured::SharedFacts;
 use super::select::{self, Mode, Readiness, Selectable};
-use super::transport::{ECONNRESET, Fault, READ_PIECE, Transport, WOULD_BLOCK};
+use super::transport::{ECONNRESET, EPIPE, Fault, READ_PIECE, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark, Ended, Limit};
 use crate::builtin::rxsock_sys::PollRequest;
 use crate::error::Raised;
@@ -233,10 +233,10 @@ pub(crate) struct Connection {
     option_state: options::Kept,
     /// The unread bytes from the first on that a `peek` has answered, or
     /// that had come when it answered: those TLS may start after
-    /// (`r[oosockets.tcpsocket.starttls.before]`).
+    /// (`r[oosockets.tlssocket.starttls.before]`).
     peeked: usize,
     /// What TLS agreed on, once TLS has started on the connection
-    /// (`r[oosockets.tcpsocket.secure]`).
+    /// (`r[oosockets.tlssocket.secure]`).
     pub(crate) tls: Option<SharedFacts>,
     /// The code the failures of the socket's options raise: 48.4 for a
     /// socket of a TLS class (`r[oosockets.tlssocket.errors]`).
@@ -1266,7 +1266,7 @@ fn write_step(
         } else {
             // Every byte is taken: what the transport holds of them goes too,
             // after TLS's goodbye where the output ends
-            // (`r[oosockets.tcpsocket.tls.held]`).
+            // (`r[oosockets.tlssocket.held]`).
             if matches!(written, Written::Close | Written::ShutdownOutput) && !pending.ended {
                 transport.end_output();
                 pending.ended = true;
@@ -1277,6 +1277,17 @@ fn write_step(
                     return finish_write(interp, receiver, connection, pending, written);
                 }
                 Ok(false) => Fault::Os(WOULD_BLOCK),
+                // A peer that has gone cannot take TLS's goodbye: the close
+                // ends as a plain one would, as no byte of the program's own
+                // is left (`r[oosockets.tlssocket.close]`).
+                Err(Fault::Os(errno))
+                    if matches!(written, Written::Close)
+                        && transport.is_tls()
+                        && (errno == EPIPE || errno == ECONNRESET) =>
+                {
+                    drop(state);
+                    return finish_write(interp, receiver, connection, pending, written);
+                }
                 Err(fault) => fault,
             }
         };
@@ -1435,7 +1446,7 @@ fn linger_step(
             Ok(_) => {}
             Err(Fault::Os(WOULD_BLOCK)) => break,
             // A peer that closes without reading TLS's goodbye answers it with
-            // a reset, which is its close here (`r[oosockets.options.linger.tls]`).
+            // a reset, which is its close here (`r[oosockets.tlssocket.close]`).
             Err(Fault::Os(errno)) if errno == ECONNRESET && lingering.transport.is_tls() => {
                 lingering.transport.close();
                 return Ok(Some(interp.text(b"READY:")));
@@ -1534,7 +1545,7 @@ impl Selectable for Member {
                 return Readiness::Later;
             }
             // Output the transport holds goes first: a write waits for it
-            // (`r[oosockets.tcpsocket.tls.held]`).
+            // (`r[oosockets.tlssocket.held]`).
             let held = state.transport.as_mut().is_some_and(|transport| {
                 transport.holds_output() && !matches!(transport.flush(), Ok(true) | Err(_))
             });

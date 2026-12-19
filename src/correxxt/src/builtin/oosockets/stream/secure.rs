@@ -38,7 +38,7 @@ const LENT_STACK_BYTES: usize = 1024 * 1024;
 
 /// The pool variable that keeps the `Certificate` objects of the other
 /// end's certificates, so that `peerCertificate` answers the same object
-/// each time (`r[oosockets.tcpsocket.peercertificate]`).
+/// each time (`r[oosockets.tlssocket.peercertificate]`).
 const CERTIFICATES: &[u8] = b"PEERCERTIFICATES";
 
 // --- Options --------------------------------------------------------------------
@@ -141,7 +141,6 @@ enum Starting {
     Client {
         client: Client,
         name: ServerName<'static>,
-        asked: Vec<u8>,
         off_baton: bool,
     },
     Server(Arc<rustls::ServerConfig>),
@@ -175,6 +174,9 @@ struct Shake {
     writes: bool,
     /// The session lent to a thread, and the mark the thread ends.
     lent: Option<(Lent, Arc<EndMark>)>,
+    /// The host a failure names, where it is not the connection's: the
+    /// name `startTLS` was given (`r[oosockets.tlssocket.starttls]`).
+    host: Option<Vec<u8>>,
 }
 
 /// Why a handshake one call makes failed.
@@ -208,6 +210,7 @@ impl Shake {
             reads: false,
             writes: false,
             lent: None,
+            host: None,
         }
     }
 }
@@ -423,7 +426,7 @@ fn step(
 
 /// Starts TLS on `state`'s plain connection: refused where its input is
 /// shut, where it already speaks TLS, and where bytes came that no `peek`
-/// has seen (`r[oosockets.tcpsocket.starttls.before]`).
+/// has seen (`r[oosockets.tlssocket.starttls.before]`).
 fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
     if state.input_shut {
         return Err(Why::Refused("the input has been shut down", false));
@@ -463,9 +466,8 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
         Starting::Client {
             client,
             name,
-            asked,
             off_baton,
-        } => Secured::client(socket, client, name, asked, off_baton),
+        } => Secured::client(socket, client, name, off_baton),
         Starting::Server(config) => Secured::server(socket, config, early),
     };
     match made {
@@ -597,7 +599,10 @@ fn failed(
         Why::Closed => crate::builtin::oosockets::options::closed_error(),
         Why::Refused(words, close) => {
             if !close {
-                let (hosts, port) = connection.borrow().subject();
+                let (mut hosts, port) = connection.borrow().subject();
+                if let Some(host) = shake.host {
+                    hosts = vec![host];
+                }
                 let subject = Subject {
                     hosts: &hosts,
                     port: port.as_deref(),
@@ -608,7 +613,10 @@ fn failed(
         }
     };
     close(connection);
-    let (hosts, port) = connection.borrow().subject();
+    let (mut hosts, port) = connection.borrow().subject();
+    if let Some(host) = shake.host {
+        hosts = vec![host];
+    }
     let subject = Subject {
         hosts: &hosts,
         port: port.as_deref(),
@@ -641,7 +649,7 @@ fn empty_answer(interp: &mut Interp, info: Info) -> ObjRef {
 }
 
 /// What `info` answers of the connection's handshake: kept once the socket
-/// is closed (`r[oosockets.tcpsocket.tls.after]`), empty for a connection
+/// is closed (`r[oosockets.tlssocket.after]`), empty for a connection
 /// without TLS or whose handshake was not made.
 fn answer(
     interp: &mut Interp,
@@ -750,7 +758,7 @@ fn certificates(
 // --- The methods ---------------------------------------------------------------
 
 /// `secure`: whether TLS has started on the connection, kept once it is
-/// closed (`r[oosockets.tcpsocket.secure]`).
+/// closed (`r[oosockets.tlssocket.secure]`).
 pub(crate) fn secure(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -790,7 +798,7 @@ fn info(
     step(interp, (receiver, scope), &connection, shake, None)
 }
 
-/// `protocol` (`r[oosockets.tcpsocket.protocol]`).
+/// `protocol` (`r[oosockets.tlssocket.protocol]`).
 pub(crate) fn protocol(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -800,7 +808,7 @@ pub(crate) fn protocol(
     info(interp, receiver, scope, args, Info::Protocol)
 }
 
-/// `cipher` (`r[oosockets.tcpsocket.protocol]`).
+/// `cipher` (`r[oosockets.tlssocket.protocol]`).
 pub(crate) fn cipher(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -810,7 +818,7 @@ pub(crate) fn cipher(
     info(interp, receiver, scope, args, Info::Cipher)
 }
 
-/// `applicationProtocol` (`r[oosockets.tcpsocket.alpn]`).
+/// `applicationProtocol` (`r[oosockets.tlssocket.alpn]`).
 pub(crate) fn application_protocol(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -820,7 +828,7 @@ pub(crate) fn application_protocol(
     info(interp, receiver, scope, args, Info::ApplicationProtocol)
 }
 
-/// `serverName` (`r[oosockets.tcpsocket.servername]`).
+/// `serverName` (`r[oosockets.tlssocket.servername]`).
 pub(crate) fn server_name_method(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -830,7 +838,7 @@ pub(crate) fn server_name_method(
     info(interp, receiver, scope, args, Info::ServerName)
 }
 
-/// `peerCertificate` (`r[oosockets.tcpsocket.peercertificate]`).
+/// `peerCertificate` (`r[oosockets.tlssocket.peercertificate]`).
 pub(crate) fn peer_certificate(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -840,7 +848,7 @@ pub(crate) fn peer_certificate(
     info(interp, receiver, scope, args, Info::PeerCertificate)
 }
 
-/// `peerCertificates` (`r[oosockets.tcpsocket.peercertificate]`).
+/// `peerCertificates` (`r[oosockets.tlssocket.peercertificate]`).
 pub(crate) fn peer_certificates(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -850,7 +858,7 @@ pub(crate) fn peer_certificates(
     info(interp, receiver, scope, args, Info::PeerCertificates)
 }
 
-/// `acceptedIssuers` (`r[oosockets.tcpsocket.acceptedissuers]`).
+/// `acceptedIssuers` (`r[oosockets.tlssocket.acceptedissuers]`).
 pub(crate) fn accepted_issuers(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -862,7 +870,7 @@ pub(crate) fn accepted_issuers(
 
 /// `startTLS([serverName] [, options])`: TLS's client side on the
 /// connection, the handshake made within the read timeout
-/// (`r[oosockets.tcpsocket.starttls]`).
+/// (`r[oosockets.tlssocket.starttls]`).
 pub(crate) fn start_tls(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -889,17 +897,17 @@ pub(crate) fn start_tls(
     let starting = Starting::Client {
         client,
         name,
-        asked,
         off_baton,
     };
-    let shake = Shake::new(Purpose::Start(Some(starting)), deadline);
+    let mut shake = Shake::new(Purpose::Start(Some(starting)), deadline);
+    shake.host = Some(asked);
     step(interp, (receiver, ObjRef::NIL), &connection, shake, None)
 }
 
 /// `startTLSServer(options)`: TLS's server side on the connection, the
 /// handshake made within the read timeout; options that cannot make a server
 /// are refused before anything changes
-/// (`r[oosockets.tcpsocket.starttlsserver]`).
+/// (`r[oosockets.tlsserversocket.starttlsserver]`).
 pub(crate) fn start_tls_server(
     interp: &mut Interp,
     receiver: ObjRef,

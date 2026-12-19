@@ -42,6 +42,34 @@ fn stream_programs() {
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
 
+/// **TLS on stream sockets, run as programs**, with the files of
+/// `tests/oosockets_tls/`: both ends of handshakes that succeed and fail,
+/// `startTLS`, `startTLSServer` and what the handshake agreed on (spec:
+/// oosockets.tlssocket.new oosockets.tlssocket.failures
+/// oosockets.tlsserversocket.accept).
+#[test]
+fn tls_programs() {
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let mut cases = 0;
+    datadriven::walk("tests/oosockets_tls_cases/sockets", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(
+                case.directive, "program",
+                "unknown directive {:?}",
+                case.directive
+            );
+            let outcome = crate::run_program(
+                "/t.rex",
+                case.input.clone().into_bytes(),
+                crate::Invocation::none(),
+            );
+            rendered(&outcome)
+        });
+    });
+    assert!(cases > 0, "tests/oosockets_tls_cases/sockets ran no case");
+}
+
 /// **The Unix domain sockets, run as programs** (spec: oosockets.options.unix).
 #[cfg(unix)]
 #[test]

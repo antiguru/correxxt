@@ -238,6 +238,8 @@
   - [Datagram](oosockets/datagram.md)
   - [TLSOptions](oosockets/tlsoptions.md)
   - [Certificate](oosockets/certificate.md)
+  - [TLSSocket](oosockets/tlssocket.md)
+  - [TLSServerSocket](oosockets/tlsserversocket.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)
