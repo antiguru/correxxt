@@ -29,20 +29,46 @@ pub(crate) fn offset_of(position: i64) -> u64 {
     u64::try_from(position).unwrap_or(0)
 }
 
+fn seek_to_position(file: &mut impl std::io::Seek, position: u64) -> std::io::Result<()> {
+    file.seek(std::io::SeekFrom::Start(position.saturating_sub(1)))?;
+    Ok(())
+}
+
 /// Bytes from `position` (1-based), stopping at the end of the file.
 pub(crate) fn read_from(
     file: &mut std::fs::File,
     position: u64,
     len: usize,
 ) -> std::io::Result<Vec<u8>> {
-    use std::io::{Read, Seek, SeekFrom};
-    file.seek(SeekFrom::Start(position.saturating_sub(1)))?;
+    use std::io::Read;
+    seek_to_position(file, position)?;
     // Grown as bytes arrive, so a count past the end allocates no more than
     // the file holds.
     let mut out = Vec::new();
     file.take(u64::try_from(len).unwrap_or(u64::MAX))
         .read_to_end(&mut out)?;
     Ok(out)
+}
+
+/// Read into a bounded window at a 1-based position, returning the bytes filled.
+/// Retry interruptions and keep reading after a positive short read.
+pub(crate) fn read_into(
+    file: &mut (impl std::io::Read + std::io::Seek),
+    position: u64,
+    buffer: &mut [u8],
+) -> std::io::Result<usize> {
+    use std::io::ErrorKind;
+    seek_to_position(file, position)?;
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match file.read(&mut buffer[filled..]) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(filled)
 }
 
 /// The lines from `position` to the end, counted as follows: an unterminated
@@ -296,4 +322,51 @@ pub(crate) fn line_ends_between(
         at += u64::cast_from(chunk.len());
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
+
+    use super::read_into;
+
+    /// A real EOF (not a positive short read or EINTR) ends a partial window.
+    #[test]
+    fn a_positioned_read_fills_across_short_reads_and_interrupts() {
+        struct Scripted(usize);
+
+        impl Seek for Scripted {
+            fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+                assert_eq!(from, SeekFrom::Start(2));
+                assert_eq!(self.0, 0);
+                self.0 = 1;
+                Ok(2)
+            }
+        }
+
+        impl Read for Scripted {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                self.0 += 1;
+                match self.0 {
+                    2 | 4 => Err(ErrorKind::Interrupted.into()),
+                    3 => {
+                        dst[..2].copy_from_slice(b"ab");
+                        Ok(2)
+                    }
+                    5 => {
+                        dst[0] = b'c';
+                        Ok(1)
+                    }
+                    6 => Ok(0),
+                    _ => panic!("read after EOF"),
+                }
+            }
+        }
+
+        let mut file = Scripted(0);
+        let mut chunk = [b'!'; 5];
+        assert_eq!(read_into(&mut file, 3, &mut chunk).unwrap(), 3);
+        assert_eq!(&chunk, b"abc!!");
+        assert_eq!(file.0, 6);
+    }
 }
