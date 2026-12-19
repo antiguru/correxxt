@@ -1,4 +1,4 @@
-count 143
+count 145
 /* SysUtilVersion, SysLoadFuncs, SysDropFuncs, SysQueryProcess,
    SysSetPriority, SysCls, SysGetKey and SysCreatePipe. Process numbers,
    times and descriptors differ from run to run, so each is shown by how it
@@ -34,12 +34,14 @@ call t "SysQueryProcess('PID', 1)"
 call t "SysQueryProcess(.array~new)"
 
 say '-- SysSetPriority'
+/* Each line shows whether the niceness rose by one exactly where it could:
+   a process that starts at 19 stays there, so the lines read the same
+   whatever niceness the program starts at. */
 nice = SysQueryProcess('PPRIO')
-if nice < 19 then do
-  say SysSetPriority(0, -(nice + 1)) (SysQueryProcess('PPRIO') - nice)
-  say 'thread' (statFields('/proc/thread-self/stat')~nice - nice)
-  say SysSetPriority(, -(nice + 1)) (SysQueryProcess('PPRIO') - nice)
-end
+rise = (nice < 19)
+say SysSetPriority(0, -(nice + 1)) (SysQueryProcess('PPRIO') - nice = rise)
+say 'thread' (statFields('/proc/thread-self/stat')~nice - nice = rise)
+say SysSetPriority(, -(nice + 1)) (SysQueryProcess('PPRIO') - nice = rise)
 say SysSetPriority(, -30) SysQueryProcess('PPRIO')
 call t "SysSetPriority()"
 call t "SysSetPriority(1)"
