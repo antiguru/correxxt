@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use rustix::fd::{AsFd as _, OwnedFd};
 use rustix::net::{AddressFamily, RecvFlags};
 
-use super::super::error::{NetError, Place};
+use super::super::error::{Kind, NetError, Place};
 use super::super::{connect, transport, udp};
 use super::wire::{self, Labels, Record, Reply};
 use crate::builtin::rxsock_sys::{self, PollFlags, PollRequest};
@@ -148,6 +148,7 @@ pub(crate) fn code_error(code: u8) -> NetError {
         number: i64::from(code),
         text: String::new(),
         place: Place::Dns,
+        kind: Kind::Name,
     }
 }
 
@@ -159,6 +160,7 @@ pub(crate) fn unreadable() -> NetError {
         number: 0,
         text: String::new(),
         place: Place::Dns,
+        kind: Kind::Name,
     }
 }
 

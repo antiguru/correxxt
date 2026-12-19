@@ -546,8 +546,9 @@ wait, with `L` when a `lineIn` would not, and with `W` when a write would not.
 A closed socket, or one at the end of its stream, is ready. It is
 [`Network~select`](r:oosockets.network.select) of the socket alone, and so
 sends what was kept first, and the socket is not ready to read while a read
-waits in another activity. The mode is one of `R`, `L` and `W`, in either case
-(`SYNTAX 88.916` otherwise).
+waits in another activity. The mode is a word of which the first letter is `R`,
+`L` or `W`, in either case (`SYNTAX 88.916` otherwise), as [the select
+rule](r:oosockets.network.select.mode) has it.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

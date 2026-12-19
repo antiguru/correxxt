@@ -8,7 +8,7 @@
 # or both in that order; it then cites the rule as `r[ID]`. The test's other
 # assertions are gated. LINES are line numbers and FIRST-LAST ranges, separated
 # by spaces.
-# ootest revision 13936
+# ootest revision 14153
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
@@ -62,7 +62,7 @@ base/class/TimeSpan	TEST_FROMSTRINGFORMATC	Deviation 132	the test reads a span w
 base/class/TimeSpan	TEST_FROMSTRINGFORMATD	Deviation 132	the test reads a span written with a one-digit hour, which fromStringFormat refuses with 88.918 where ooRexx reads it
 base/class/TimeSpan	TEST_FROMSTRINGFORMATE	Deviation 132	the test reads a span written with a one-digit hour, which fromStringFormat refuses with 88.918 where ooRexx reads it
 base/class/TimeSpan	TEST_FROMSTRINGFORMATF	Deviation 132	the test reads a span written with a one-digit hour, which fromStringFormat refuses with 88.918 where ooRexx reads it
-base/directives/OPTIONS	TEST_TRACE_LABELS	Unspecified	assertions 601; one call compares the whole trace, so it checks the wording of the >I> and <I< announcements, messages 101.18 and 101.19, r[conv.error.text], together with the label's clause line and the order and count of the lines
+base/directives/OPTIONS	TEST_TRACE_LABELS	Unspecified	assertions 602; one call compares the whole trace, so it checks the wording of the >I> and <I< announcements, messages 101.18 and 101.19, r[conv.error.text], together with the label's clause line and the order and count of the lines
 base/directives/ROUTINE	TESTCONFLICTMESSAGE	Unspecified	assertions 87; the test compares the message text of error 25.937, whose wording is unspecified, r[conv.error.text]
 base/directives/ROUTINE	TESTDUPLICATEMESSAGE	Unspecified	assertions 84; the test compares the message text of error 25.936, whose wording is unspecified, r[conv.error.text]
 base/keyword/CATCH	TEST_SIGNAL_ON_MISSING_LABEL	Deviation 196	assertions 345; missing NOLABEL raises 16.1 outside the CATCH
@@ -110,6 +110,7 @@ base/keyword/TRACE_TraceObject	TEST_OBJECT_AND_SCOPE	Unspecified	assertions 531;
 base/keyword/TRACE_TraceObject	TEST_TRACEOBJECT_COLLECTOR	Unspecified	assertions 282 415; conditions 356 384 as trObj~attributepool~isNil; each call checks that a sorted trace line starts with an expected one, the announcements' wording that of messages 101.18 and 101.19, r[conv.error.text], together with the clause lines; each condition picks the routine or the method form of the S and F prefix by the wording of a routine announcement or by a clause with a return, so the test picks it by whether the object has an ATTRIBUTEPOOL entry, which a line traced in a method has; the entries, the counts and the T, S and F formats stay gated
 base/rexxutil/SysSleep	TEST_SLEEP_CONCURRENT	Flaky	common.txt: SYSSLEEP.testGroup/TEST_SLEEP_CONCURRENT
 base/rexxutil/SysSleep	TEST_SLEEP_DURATION	Flaky	common.txt: SYSSLEEP.testGroup/TEST_SLEEP_DURATION
+base/rexxutil/platform/unix/SysForkWait	TEST_FORK_AND_WAIT	Deviation 42	the program the test runs calls SysFork, which correxxt refuses
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE	Deviation 111	the manager replaces NAME in the first REQUIRES message, so it is not sent a second; the test expects two
 base/security.manager/SecurityManager	TEST_REQUIRES_HANDLE_NAME_NOT_A_STRING	Deviation 111	the manager replaces NAME with an object that is not a string in every REQUIRES message; the first replacement chooses the file, so the test gets 43.901 naming the written name where it expects the 3.1 the second replacement gives
 base/security.manager/SecurityManager	TEST_STREAM_REPLACE_CLOSE_FAILS	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects
@@ -135,8 +136,8 @@ extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_PERMISSIONS	Environment	
 extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_SIZE	Environment	the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt
 extensions/platform/unix/rxunixsys/SysUnix	TEST_WORDEXP	Deviation 90	SysWordexp refuses the unquoted pathname pattern *
 extensions/sockets/Certificates	TEST_A_SERVER_THAT_ASKS_MUST_TRUST	Unspecified	assertions 488; the test compares the message text of error 88.938, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 487
-extensions/sockets/DNS	TEST_A_NAME_THAT_DOES_NOT_EXIST	Unspecified	assertions 438; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated
-extensions/sockets/UDPSocket	TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE	Unspecified	assertions 1004; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated
+extensions/sockets/DNS	TEST_A_NAME_THAT_DOES_NOT_EXIST	Unspecified	assertions 436; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated
+extensions/sockets/UDPSocket	TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE	Unspecified	assertions 1147; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated
 utilities/rexx/rexx_command	TEST_PASSINGARGS7	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over
 utilities/rxapi	TEST_RXAPI_LOCKED	Deviation 86	the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi
 utilities/rxapi	TEST_RXAPI_WAIT_RELEASES_KERNEL_LOCK	Deviation 86	the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672

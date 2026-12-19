@@ -82,16 +82,16 @@ pub(crate) fn selectable(interp: &Interp, object: ObjRef) -> Option<Box<dyn Sele
 /// How often a socket held by another activity's call is looked at again.
 pub(crate) const RECHECK: Duration = Duration::from_millis(50);
 
-/// A `mode` argument (88.916).
+/// A `mode` argument (88.916): a word of which the first letter counts.
 pub(crate) fn mode_argument(interp: &mut Interp, value: Option<ObjRef>) -> Result<Mode, Failure> {
     let Some(value) = value else {
         return Ok(Mode::Read);
     };
     let text = address::text_argument(interp, value)?.to_ascii_uppercase();
-    match text.as_slice() {
-        b"R" => Ok(Mode::Read),
-        b"L" => Ok(Mode::Line),
-        b"W" => Ok(Mode::Write),
+    match text.first() {
+        Some(b'R') => Ok(Mode::Read),
+        Some(b'L') => Ok(Mode::Line),
+        Some(b'W') => Ok(Mode::Write),
         _ => Err(Raised::syntax(
             88,
             916,

@@ -3,9 +3,9 @@ use correxxt_inventory::errors;
 
 #[test]
 fn every_message_of_the_table_is_present() {
-    // 56 majors + 708 submessages = 764 from the catalogue, and correxxt's
+    // 56 majors + 712 submessages = 768 from the catalogue, and correxxt's
     // own 101.27: the rows of `data/errors.tsv`.
-    assert_eq!(errors::MESSAGES.len(), 765);
+    assert_eq!(errors::MESSAGES.len(), 769);
     assert_eq!(errors::MESSAGES.iter().filter(|m| m.sub == 0).count(), 56);
 }
 

@@ -343,6 +343,7 @@ pub(crate) fn system_interfaces() -> Result<Vec<Interface>, NetError> {
         number: 0,
         text: String::new(),
         place: error::Place::Socket,
+        kind: error::Kind::Other,
     })
 }
 

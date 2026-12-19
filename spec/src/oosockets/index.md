@@ -183,12 +183,12 @@ more than the words do, it follows them after a colon and a blank, and the
 words after the colon are not specified.
 
 r[oosockets.index.errors.additional]
-The condition's `ADDITIONAL` is an array of five strings: what failed with the
+The condition's `ADDITIONAL` is an array of six strings: what failed with the
 hosts and port in parentheses, as the message has it; the system's name for
 the error, such as `ECONNREFUSED` or `EAI_NONAME`, or `ETIMEDOUT` for a timeout
 the package's own; the system's number for it, `0` where it has none; the
-system's text for it, the null string where it has none; and where it failed,
-`SOCKET`, `TLS` or `DNS`.
+system's text for it, the null string where it has none; where it failed,
+`SOCKET`, `TLS` or `DNS`; and [the kind of the failure](r:oosockets.index.errors.kind).
 
 ```rexx
 signal on syntax
@@ -209,6 +209,50 @@ end
 [0]
 []
 [SOCKET]
+[TIMEOUT]
+```
+
+r[oosockets.index.errors.kind]
+The sixth item of `ADDITIONAL` is the kind of the failure, for a program that
+does one thing after some failures and another after the rest. It is the same
+on every system, whatever the system's name for the error is: `TIMEOUT` for a
+timeout, the package's own or the system's; `REFUSED` for a connection to
+which nobody listens; `UNREACHABLE` where there is no route to the machine or
+to its network; `NAME` for every failure to look a name up, a refused lookup
+beyond the [limit](r:oosockets.index.lookups.limit) included; `CLOSED` for a
+use of a socket that is closed; `PERMISSION` where the system does not allow
+the call; and `OTHER` for any other failure.
+
+```rexx
+t = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPServerSocket~new(0, "127.0.0.1")
+port = s~localPort
+s~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
+cases = .array~of(".Network~resolve('kind-timeout.invalid', 0)", -
+                  ".Network~resolve('no-such-host.invalid')", -
+                  "u~receive", -
+                  ".TCPSocket~new('127.0.0.1', port)", -
+                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch c = syntax
+    say c~additional[6]
+  end
+end
+t~close
+::requires "oosockets.cls"
+```
+
+```output
+TIMEOUT
+NAME
+CLOSED
+REFUSED
+OTHER
 ```
 
 ## Certificates and trust
@@ -287,11 +331,87 @@ variable `OOSOCKETS_TEST_LOOKUP_DELAY`, which is for the package's own tests,
 holds up each lookup by its milliseconds; a question asked under another value
 of it is another question.
 
+r[oosockets.index.test-switches]
+The library `oosockets` has a routine `oosockets_test_switches`, which a
+program binds with `::ROUTINE ... EXTERNAL "LIBRARY oosockets
+oosockets_test_switches"`. It answers 0, which tells the package's tests to
+leave out the tests that need one of the switches they set. Of those switches,
+correxxt reads only `OOSOCKETS_TEST_LOOKUP_DELAY`
+([the join rule](r:oosockets.index.lookups.join)). The routine raises
+`SYNTAX 88.922` when it is given an argument.
+
+```rexx
+say switches()
+signal on syntax
+say switches(1)
+exit
+syntax:
+  say condition('O')~code
+  exit
+::routine switches external "LIBRARY oosockets oosockets_test_switches"
+```
+
+```output
+0
+88.922
+```
+
 r[oosockets.index.lookups.limit]
 At most 64 lookups are under way at a time, given up or not. A lookup beyond
 them is refused at once with `SYNTAX 48.3`, whose `ADDITIONAL` names the
 refusal (`too many lookups under way (64)`) and whose error name is
 `EAI_AGAIN`, the name of a failure that may succeed later.
+
+## System sockets
+
+r[oosockets.index.handles]
+`handle` and `handles` of a `TCPSocket`, a `TCPServerSocket`, a `UDPSocket` and
+the classes derived from them answer the sockets of the system that the object
+holds, as whole numbers, the descriptors that a program hands to the system.
+`handles` returns a new `Array` at every call, with one number for each system
+socket: one for a connection, one for each item of `localAddresses` for a server
+or a `UDPSocket`, in the order of that array. `handle` returns the first number.
+A closed object holds none, so `handle` returns `.nil` and `handles` an empty
+array. A number stays the same while its socket is open, and no two open sockets
+have the same one; once a socket is closed, the system may give its number to
+another. The numbers themselves are the system's choice, and a program should
+not rely on any. A method that takes no argument raises `SYNTAX 93.902` when
+given one, as [the deviation rule](r:oosockets.tcpsocket.deviation.223) says.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+a = srv~accept
+u = .UDPSocket~new(0, "127.0.0.1")
+do s over srv, c, a, u
+  say s~class~id s~handle~datatype("W") (s~handles~items) (s~handles[1] == s~handle)
+end
+say (c~handle \== a~handle) (c~handle \== srv~handle) (a~handle \== srv~handle)
+say (srv~handles \== srv~handles)
+h = c~handle
+c~lineOut("x"); say a~lineIn
+say (h == c~handle)
+do s over srv, c, a, u
+  s~close
+  say s~handle s~handles~items
+end
+::requires "oosockets.cls"
+```
+
+```output
+TCPSERVERSOCKET 1 1 1
+TCPSOCKET 1 1 1
+TCPSOCKET 1 1 1
+UDPSOCKET 1 1 1
+1 1 1
+1
+x
+1
+The NIL object 0
+The NIL object 0
+The NIL object 0
+The NIL object 0
+```
 
 ## Timeouts, activities and HALT
 
@@ -340,7 +460,7 @@ say c~additional[1] c~additional[2] (time("e") - t < 2)
 ::requires "oosockets.cls"
 ```
 
-```output
+```output no-oracle
 timed out (localhost) ETIMEDOUT 1
 ```
 

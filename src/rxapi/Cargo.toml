@@ -20,7 +20,8 @@ correxxt-inventory.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # The Unix daemon stamps replies with the local time and uses Unix signals and descriptors.
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+# The local zone as `correxxt`'s `Cargo.toml` describes it, for the stamp.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated"] }
 libc = "0.2.186"
 rustix = { version = "1.1.4", features = ["fs", "net", "process"] }
 
@@ -32,7 +33,9 @@ nix = { version = "0.32.0", default-features = false, features = ["socket", "use
 workspace = true
 
 [target.'cfg(windows)'.dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+# The local zone, for the daemon's stamp: the zone Windows is set to, named in the IANA
+# database jiff bundles there.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
 interprocess = "=2.4.5"
 widestring = "1"
 windows-sys = { version = "0.61.2", features = ["Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }

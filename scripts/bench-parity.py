@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Compare release interpreters on a pinned, fixed-work Linux scorecard."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+from statistics import median
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = "https://svn.code.sf.net/p/oorexx/code-0/docs/trunk"
+WORD_REF = "1d475861d7141ef2fafff293d9339f56e4b0f5db"
+PARSER_REF = "33cf252de3a7ca99b0dbe89a8fe2adb81c9c824b"
+CAP = 8 * 1024**3
+CASES = ("cps", "svg", "wordcount", "parser")
+ASSETS = {
+    "ebnf2svg.rex": (
+        f"{DOCS}/tools/RailRoadDiagrams/ebnf2svg.rex?p=13932",
+        "6951c267e904677ad9f94dcf8bea98e591262c8eb097c9cab0793ed8e696a76c",
+    ),
+    "utilityclasses.ebnf": (
+        f"{DOCS}/rexxref/en-US/images/classes/utilityclasses.ebnf?p=13932",
+        "8b4845a2382c413376091970362c93c305fc049b19de66b97a027d00cc87ff98",
+    ),
+    "wordcount.rex": (
+        "https://raw.githubusercontent.com/acmeism/RosettaCodeData/"
+        f"{WORD_REF}/Task/Word-frequency/REXX/word-frequency-1.rexx",
+        "b8c0ab7fb67d5ad5262b036b5dd624ca8af9d703b5368da0e85e7f2ad777adf4",
+    ),
+    "parser.tgz": (
+        f"https://codeload.github.com/JosepMariaBlasco/rexx-parser/tar.gz/{PARSER_REF}",
+        "7b6c0a8e0a78beed1eee6c7ecb52b3407120a1200741751e3766427b877ee8ae",
+    ),
+}
+PARSER_SHA = "f981639bf52c0346e9ea3ebb9976643bb3a767a06e05cdabb2bbbb4f23c1023e"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def prepare(cache, output, cases, fetch):
+    needed = set()
+    if "svg" in cases or "parser" in cases:
+        needed.add("ebnf2svg.rex")
+    if "svg" in cases or "wordcount" in cases:
+        needed.add("utilityclasses.ebnf")
+    if "wordcount" in cases:
+        needed.add("wordcount.rex")
+    if "parser" in cases:
+        needed.add("parser.tgz")
+    paths = {}
+    if fetch and needed:
+        cache.mkdir(parents=True, exist_ok=True)
+    for name in sorted(needed):
+        url, digest = ASSETS[name]
+        path = cache / name
+        if not path.exists():
+            require(fetch, f"Missing {path}; populate the cache or pass --fetch")
+            data = subprocess.check_output(
+                ["curl", "-fsSL", "--retry", "2", "--max-time", "90", url]
+            )
+            require(sha(data) == digest, f"{name}: downloaded SHA-256 mismatch")
+            with path.open("xb") as f:
+                f.write(data)
+        require(file_sha(path) == digest, f"{path}: SHA-256 mismatch")
+        paths[name] = path
+    if "wordcount" in cases:
+        paths["words"] = output / "words.txt"
+        paths["words"].write_bytes(paths["utilityclasses.ebnf"].read_bytes() * 64)
+    if "parser" in cases:
+        with tarfile.open(paths["parser.tgz"]) as tar:
+            tar.extractall(output, filter="data")
+        paths["parser"] = output / f"rexx-parser-{PARSER_REF}/bin/rxcheck.rex"
+        require(file_sha(paths["parser"]) == PARSER_SHA, "rxcheck.rex: SHA-256 mismatch")
+    if "cps" in cases:
+        paths["cps"] = ROOT / "bench/rexxcps/rexxcps.rex"
+    return paths
+
+
+def normalized_output(case, result, run_dir):
+    if case == "cps":
+        rate = re.search(rb"^\s*Performance:\s*(\d+)", result, re.M)
+        require(
+            rate and int(rate[1]) > 0 and b"Averaged:" in result
+            and b"Failed" not in result and b"NoValue" not in result,
+            f"{run_dir}: invalid REXXCPS result",
+        )
+        return b"\n".join(
+            line for line in result.splitlines()
+            if not re.match(rb"^\s*(Performance:|REXX version is:)", line)
+        ), int(rate[1])
+    if case == "parser":
+        require(result == b"No errors found.\n", f"{run_dir}: invalid parser result")
+    if case == "wordcount":
+        lines = result.splitlines()
+        require(
+            len(lines) >= 5 and lines[0] == b"We found 352 different words"
+            and re.fullmatch(rb" +datetime +1 +4928", lines[3])
+            and re.fullmatch(rb"[0-9]+(?:\.[0-9]+)? seconds elapsed", lines[-1]),
+            f"{run_dir}: invalid word frequency result",
+        )
+        result = b"\n".join(lines[:-1]) + b"\n"
+    return result, None
+
+
+def terminate(process):
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def stop_api_daemons(api_dir, variable):
+    """Stop only rxapi processes started with this run's private directory."""
+    marker = os.fsencode(f"{variable}={api_dir}")
+    start = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - start
+        found = False
+        for proc in Path("/proc").iterdir():
+            if not proc.name.isdecimal():
+                continue
+            try:
+                if (proc / "comm").read_bytes() != b"rxapi\n":
+                    continue
+                # Pin the process before reading its environment and signaling it,
+                # so a reused PID cannot redirect the signal to an unrelated task.
+                fd = os.pidfd_open(int(proc.name))
+                try:
+                    if ((proc / "comm").read_bytes() == b"rxapi\n"
+                            and marker in (proc / "environ").read_bytes().split(b"\0")):
+                        found = True
+                        sig = signal.SIGTERM if elapsed < 1 else signal.SIGKILL
+                        signal.pidfd_send_signal(fd, sig)
+                finally:
+                    os.close(fd)
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                # /proc may hide unrelated processes, or a helper may have exited.
+                continue
+        if not found:
+            return
+        require(elapsed < 5, f"rxapi did not stop for {api_dir}")
+        time.sleep(0.05)
+
+
+def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+    run_dir.mkdir(mode=0o700)
+    (run_dir / "tmp").mkdir(mode=0o700)
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("REXX_", "VALGRIND_", "LD_", "RXQUEUE"))
+           and k not in ("XDG_RUNTIME_DIR", "RXAPISESSION")}
+    env.update(
+        LC_ALL="C",
+        TMPDIR=str(run_dir / "tmp"),
+        REXX_HASH_SEED="1",
+        LD_LIBRARY_PATH=f"{binary.parent}:{binary.parent.parent / 'lib'}",
+        PATH=f"{binary.parent}:{os.defpath}",
+    )
+    if case == "cps":
+        args = [paths["cps"]]
+    elif case == "svg":
+        (run_dir / "svg").mkdir()
+        args = [paths["ebnf2svg.rex"], "--out", "svg", paths["utilityclasses.ebnf"]]
+    elif case == "wordcount":
+        args = [paths["wordcount.rex"], f"{paths['words']},10"]
+    else:
+        (run_dir / "rxregexp.cls").write_bytes(regex_class.read_bytes())
+        env["REXX_PATH"] = f"{run_dir}:{paths['parser'].parent}"
+        env["PATH"] = f"{env['REXX_PATH']}:{env['PATH']}"
+        args = [paths["parser"], paths["ebnf2svg.rex"]]
+
+    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
+    # Keep the Unix socket path short regardless of the output directory's depth.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
+        env[variable] = api_dir
+        try:
+            returncode, usage, wall = run_measured(binary, args, run_dir, env, timeout)
+        finally:
+            stop_api_daemons(api_dir, variable)
+    require(returncode == 0 and not (run_dir / "stderr").stat().st_size,
+            f"{run_dir}: exit {returncode} or nonempty stderr")
+    stdout = (run_dir / "stdout").read_bytes().replace(os.fsencode(run_dir), b"<RUN>")
+    stdout, rate = normalized_output(case, stdout, run_dir)
+    svg = sorted((run_dir / "svg").glob("*.svg"))
+    if case == "svg":
+        require(len(svg) == 346, f"{run_dir}: expected 346 SVG files, got {len(svg)}")
+    digest = sha(json.dumps([sha(stdout), [(p.name, file_sha(p)) for p in svg]]).encode())
+    return {
+        "cpu_s": usage.ru_utime + usage.ru_stime, "wall_s": wall,
+        "peak_rss_kib": usage.ru_maxrss, "rexxcps": rate, "output_sha256": digest,
+    }
+
+
+def run_measured(binary, args, run_dir, env, timeout):
+    start = time.monotonic()
+    with (run_dir / "stdout").open("wb") as out, (run_dir / "stderr").open("wb") as err:
+        process = subprocess.Popen(
+            ["prlimit", f"--as={CAP}", "--", binary, *args],
+            cwd=run_dir, env=env, stdout=out, stderr=err, start_new_session=True,
+        )
+        watchdog = threading.Timer(timeout, terminate, (process,))
+        watchdog.start()
+        try:
+            _, status, usage = os.wait4(process.pid, 0)
+            wall = time.monotonic() - start
+        except BaseException:
+            terminate(process)
+            process.wait()
+            raise
+        finally:
+            watchdog.cancel()
+            watchdog.join()
+            # Only same-group children; the private service cleanup handles detached rxapi.
+            terminate(process)
+        process.returncode = os.waitstatus_to_exitcode(status)
+    return process.returncode, usage, wall
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--oracle", type=Path, required=True, help="ooRexx release executable")
+    cli.add_argument("--candidate", type=Path, required=True, help="Correxxt release executable")
+    cli.add_argument("--inputs", type=Path, required=True, help="cache for the pinned downloads")
+    cli.add_argument("--output", type=Path, required=True, help="new directory for raw results")
+    cli.add_argument("--fetch", action="store_true", help="download missing inputs; otherwise offline")
+    cli.add_argument("--case", choices=CASES, action="append", help="repeatable; default is all four")
+    cli.add_argument("--reps", type=int, default=6)
+    cli.add_argument("--timeout", type=int, default=120, help="seconds per process")
+    args = cli.parse_args()
+    if sys.platform != "linux" or args.reps < 1 or args.timeout < 1:
+        cli.error("Linux, positive reps and a positive timeout are required")
+    # Fail before starting an interpreter on kernels without Linux pidfds.
+    os.close(os.pidfd_open(os.getpid()))
+    cases = tuple(dict.fromkeys(args.case or CASES))
+    binaries = {"oracle": args.oracle.absolute(), "candidate": args.candidate.absolute()}
+    for binary in binaries.values():
+        require(binary.is_file() and os.access(binary, os.X_OK), f"Not executable: {binary}")
+    classes = {
+        "oracle": binaries["oracle"].parent / "rxregexp.cls",
+        "candidate": ROOT / "src/correxxt/packages/rxregexp.cls",
+    }
+    output = args.output.resolve()
+    output.mkdir()
+    paths = prepare(args.inputs.resolve(), output, cases, args.fetch)
+    (output / "inputs.json").write_text(json.dumps(
+        {name: file_sha(path) for name, path in paths.items()}, indent=2) + "\n")
+    binaries_metadata = {}
+    for arm, path in binaries.items():
+        linked = set()
+        for directory in (path.parent, path.parent.parent / "lib"):
+            linked.update(p.resolve() for p in directory.glob("librexx*.so*") if p.is_file())
+            linked.update(p.resolve() for p in directory.glob("librxregexp*.so*") if p.is_file())
+        if "parser" in cases:
+            linked.add(classes[arm])
+        binaries_metadata[arm] = {
+            "path": str(path), "sha256": file_sha(path),
+            "libraries": {str(p): file_sha(p) for p in sorted(linked)},
+        }
+    (output / "binaries.json").write_text(json.dumps(binaries_metadata, indent=2) + "\n")
+    ratios = {case: [] for case in cases}
+    arms = tuple(binaries)
+    with (output / "runs.jsonl").open("w") as report:
+        for i in range(args.reps):
+            for j in range(len(cases)):
+                case = cases[(i + j) % len(cases)]
+                pair = {}
+                for arm in (arms if i % 2 == 0 else reversed(arms)):
+                    pair[arm] = run(
+                        binaries[arm], case, paths, output / f"{i + 1}-{case}-{arm}",
+                        classes[arm], args.timeout, arm,
+                    )
+                    print(json.dumps({"case": case, "rep": i + 1, "arm": arm, **pair[arm]}),
+                          file=report, flush=True)
+                require(pair["oracle"]["output_sha256"] == pair["candidate"]["output_sha256"],
+                        f"{case} repetition {i + 1}: output mismatch (see {output})")
+                ratios[case].append(pair["candidate"]["cpu_s"] / pair["oracle"]["cpu_s"])
+    for case, samples in ratios.items():
+        print(f"{case}: candidate/oracle CPU {median(samples):.3f}x "
+              f"(range {min(samples):.3f}–{max(samples):.3f}, {len(samples)} pairs)")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+        sys.exit(str(exc))

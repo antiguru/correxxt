@@ -1,0 +1,26 @@
+# spec: oosockets.index.handles
+# A Unix domain socket and its server hold one system socket each, which is
+# what the class they derive from answers.
+
+# a connection and a server have a handle, a closed one none
+program
+base = value("TMPDIR",, "ENVIRONMENT")
+if base == "" then base = "/tmp"
+name = base"/correxxt-handles-"random(1, 99999)".sock"
+srv = .UnixServerSocket~new(name)
+c = .UnixSocket~new(name)
+s = srv~accept
+do o over srv, c, s
+  say o~class~id o~handle~datatype("W") o~handles~items (o~handles[1] == o~handle)
+end
+say (c~handle \== s~handle) (c~handle \== srv~handle)
+c~close; s~close; srv~close
+say c~handle s~handle srv~handle c~handles~items s~handles~items srv~handles~items
+::requires "oosockets.cls"
+----
+rc> 0
+out> UNIXSERVERSOCKET 1 1 1
+out> UNIXSOCKET 1 1 1
+out> UNIXSOCKET 1 1 1
+out> 1 1
+out> The NIL object The NIL object The NIL object 0 0 0

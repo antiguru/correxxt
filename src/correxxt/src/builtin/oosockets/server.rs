@@ -30,7 +30,7 @@ use super::select::{self, Mode, Readiness, Selectable};
 use super::stream::{self, Answered, Connection, Gate, Kind, check_count};
 use super::transport::{self, Plain, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark};
-use crate::builtin::rxsock_sys::{self, PollRequest};
+use crate::builtin::rxsock_sys::{self, PollRequest, SocketId};
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -144,6 +144,7 @@ impl Server {
             what: "the server socket is closed".to_owned(),
             number: 0,
             text: String::new(),
+            kind: error::Kind::Closed,
             ..NetError::os(transport::EBADF)
         };
         let port = self.subject_port();
@@ -894,6 +895,41 @@ pub(crate) fn local_addresses(
     let array = interp.new_array(&slots);
     interp.roots.activity_mut().pop_frame(frame);
     Ok(Some(array))
+}
+
+/// The system's sockets of `receiver`, in the order of its addresses: none
+/// once closed.
+fn socket_ids(interp: &Interp, receiver: ObjRef) -> Vec<SocketId> {
+    server(interp, receiver)
+        .borrow()
+        .sockets
+        .iter()
+        .map(transport::raw)
+        .collect()
+}
+
+/// `handle` (`r[oosockets.index.handles]`).
+pub(crate) fn handle(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::first(interp, &ids)
+}
+
+/// `handles` (`r[oosockets.index.handles]`).
+pub(crate) fn handles(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::all(interp, &ids)
 }
 
 /// `localPort`: 0 once closed, and for a Unix server.

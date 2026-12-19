@@ -95,9 +95,9 @@ under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore; a wait for the result or the end of a
 message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
-SysWaitEventSem or SysRequestMutexSem with no time limit and the wait for a
-command of the activity that the program began on, and can leave the other
-waits waiting for ever. A halted wait for a command sets RC to -4, where
+SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can
+leave the other waits waiting for ever. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
 activity, that halt wakes the same waits, and ooRexx ends none of them.
 
@@ -464,13 +464,13 @@ the dividend is zero. A LOSTDIGITS description renders its
 operand the same way however it was produced. ooRexx departs from each of
 these.
 
-## 54. CHARS and LINES on a transient stream
+## 54. Withdrawn
 
-CHARS and LINES on a transient stream ask how much input waits and consume
-none. With `/dev/null` as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where correxxt answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as correxxt does,
-and no character is lost.
+CHARS and LINES on a transient stream answer alike on correxxt and ooRexx
+r14152: `0` with `/dev/null` as standard input, and on a named pipe both wait
+for a character, which the next read returns. See the [rule for
+CHARS](r:bif.chars.transient) and the [rule for LINES](r:bif.lines.transient).
+Withdrawn by the owner on 2026-12-19.
 
 ## 55. A stream opened WRITE
 
@@ -511,11 +511,13 @@ as end of file when it places writes, and overwrites it.
 On a record stream opened APPEND, LINEOUT completes the record at the end of
 the stream. ooRexx can raise a bare `93` there.
 
-## 62. A read past the end
+## 62. Withdrawn
 
 A CHARIN that reads nothing at the end, and a record-stream LINEIN that reads
-nothing, leave the stream NOTREADY with description `NOTREADY:EOF`. ooRexx
-leaves `ERROR:0`.
+nothing, leave the stream `NOTREADY` with the description `NOTREADY:EOF` on
+correxxt and ooRexx r14152 alike. See the [rule for
+CHARIN](r:bif.charin.end.state) and the [rule for
+STREAM](r:bif.stream.description.end). Withdrawn by the owner on 2026-12-19.
 
 ## 63. COPY of a class, a RexxContext or `.RexxInfo`
 
@@ -2017,11 +2019,11 @@ on 2026-12-11 (#1456).
 
 ## 212. DateTime's negative first weekday
 
-`DateTime`'s `setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as
-for any other number outside 0 to 7. ooRexx takes a negative whole number and
-starts the week on the day it names modulo 7, while it refuses 8 and over
-([rule](r:class.datetime.deviation.212)). Ruled by the owner on 2026-12-11
-(#1456).
+A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
+88.916` for a negative number, as for any other number outside 0 to 7. ooRexx
+takes a negative whole number and starts the week on the day it names modulo 7,
+while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
+the owner on 2026-12-11 (#1456).
 
 ## 213. An array read from a VariableReference
 

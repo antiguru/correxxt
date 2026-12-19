@@ -939,7 +939,7 @@ fn character_class(name: &[u8]) -> Option<&'static [u8]> {
 /// One contribution to an `XRANGE` result.
 enum Piece {
     Class(&'static [u8]),
-    /// A run of `length` bytes from `start`, wrapping at `0xff`.
+    /// A run of `length` bytes (1..=256) from `start`, wrapping at `0xff`.
     Range(u8, usize),
 }
 
@@ -955,11 +955,21 @@ impl Piece {
         match self {
             Piece::Class(table) => out.extend_from_slice(table),
             Piece::Range(start, length) => {
-                let mut byte = *start;
-                for _ in 0..*length {
-                    out.push(byte);
-                    byte = byte.wrapping_add(1);
-                }
+                // Every range is 1..=256 bytes, so a second copy of the
+                // alphabet makes even a range that wraps a single slice.
+                const ALPHABET_TWICE: [u8; 512] = {
+                    let mut bytes = [0; 512];
+                    let mut i = 0;
+                    let mut byte = 0u8;
+                    while i < bytes.len() {
+                        bytes[i] = byte;
+                        byte = byte.wrapping_add(1);
+                        i += 1;
+                    }
+                    bytes
+                };
+                let start = usize::from(*start);
+                out.extend_from_slice(&ALPHABET_TWICE[start..start + *length]);
             }
         }
     }

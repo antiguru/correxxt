@@ -29,7 +29,7 @@ use super::secured::SharedFacts;
 use super::select::{self, Mode, Readiness, Selectable};
 use super::transport::{ECONNRESET, EPIPE, Fault, READ_PIECE, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark, Ended, Limit};
-use crate::builtin::rxsock_sys::PollRequest;
+use crate::builtin::rxsock_sys::{PollRequest, SocketId};
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -2117,6 +2117,40 @@ pub(crate) fn local_address(
     check_count(args, 0, 0)?;
     let (address, _) = end_of(&connection(interp, receiver), false);
     Ok(Some(interp.text_built(address)))
+}
+
+/// The system's sockets of `receiver`: its connection's, none once closed.
+fn socket_ids(interp: &Interp, receiver: ObjRef) -> Vec<SocketId> {
+    connection(interp, receiver)
+        .borrow()
+        .transport
+        .as_ref()
+        .map(|transport| vec![super::transport::raw(transport.socket())])
+        .unwrap_or_default()
+}
+
+/// `handle` (`r[oosockets.index.handles]`).
+pub(crate) fn handle(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::first(interp, &ids)
+}
+
+/// `handles` (`r[oosockets.index.handles]`).
+pub(crate) fn handles(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::all(interp, &ids)
 }
 
 /// `localPort`.

@@ -4,7 +4,7 @@ kind: builtin
 syntax: "LINES([name] [, option])"
 ansi: "9.7.6"
 rexxref: "Functions > Built-in Functions > LINES (Lines Remaining)"
-deviations: [54, 58]
+deviations: [58]
 ---
 
 # LINES
@@ -175,24 +175,30 @@ return
 0 3
 ```
 
-## Deviations
+## Transient streams
 
-r[bif.lines.deviation.54]
-LINES of the standard input, or of any other transient stream, answers
-whether input waits to be read, 0 for none and otherwise a positive number
-that is not specified, and consumes none. When the input is empty, as it is
-for the examples of this book, the answer is 0. ooRexx answers 1 to some of
-these questions when the standard input is `/dev/null`, which holds no
-line. For an empty pipe, a pipe that holds data, and a file, it answers as
-this rule says.
+r[bif.lines.transient]
+On a [transient stream](r:bif.index.stream.transient), LINES answers as
+[CHARS answers](r:bif.chars.transient), with either option: 1 when a
+character waits to be read and 0 when none does, and it waits for a character
+where CHARS waits. A character it finds stays for the next read.
 
 ```rexx
+f = 'spec-lines-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf "one\ntwo\n") >' f '&'
+say lines(f) linein(f) lines(f, 'C') lines(f, 'N') linein(f)
 say lines() lines('stdin') lines(, 'C')
+call stream f, 'c', 'close'
+address system 'rm -f' f
 ```
 
 ```output
+1 one 1 1 two
 0 0 0
 ```
+
+## Deviations
 
 r[bif.lines.deviation.58]
 With the option `C`, LINES answers the lines that remain after the read

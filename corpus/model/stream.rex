@@ -404,8 +404,11 @@ linein: procedure expose m.
 
 /* CHARS (funct.xml:1475-1487): the characters from the read position to
    the end, line ends included. A transient stream answers 1 when data waits
-   and 0 when none does (iostrms.xml:189-193), and reading nothing to learn
-   it. A write-only stream has none. */
+   and 0 when none does (iostrms.xml:189-193), and a character it reads to
+   learn it stays for the next read. Where none waits and the input has not
+   ended, it waits for one (r[bif.chars.transient]), which the model, whose
+   stream holds only what it wrote itself, does not show. A write-only stream
+   has none. */
 chars: procedure expose m.
   call implicit
   if \readable() then return 0

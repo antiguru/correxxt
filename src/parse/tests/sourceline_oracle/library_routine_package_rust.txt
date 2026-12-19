@@ -2,7 +2,7 @@ count 21
 /* A library routine is one object per entry of the library's routine table,
    whatever spelling of the entry a loadExternalRoutine or a ::ROUTINE asks
    for: its package is .nil until a directive binds the entry, and the first
-   binder's afterwards, for a later binder's own routine too. */
+   binder's afterwards. A later binder's routine is a copy of its own. */
 early = .Routine~loadExternalRoutine('r', 'LIBRARY rxmath RxCalcSqrt')
 say 'loaded before binding' show(early)
 p = .context~package~loadPackage('pk.cls')

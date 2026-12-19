@@ -1202,6 +1202,7 @@ pub(crate) fn unix_init(
         number: 0,
         text: String::new(),
         place: error::Place::Socket,
+        kind: error::Kind::Other,
     };
     Err(error::raise(
         Layer::Socket,

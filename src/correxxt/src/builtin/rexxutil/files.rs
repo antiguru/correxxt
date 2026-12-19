@@ -1,6 +1,5 @@
 //! The `REXXUTIL` routines over files and search paths.
 
-use chrono::{Datelike as _, NaiveDate, TimeDelta, Timelike as _};
 use correxxt_core::ObjRef;
 use rustix::fs::{AtFlags, FileType, Mode, OFlags, Timespec, Timestamps};
 use rustix::io::Errno;
@@ -9,6 +8,7 @@ use super::{
     answer, c_string, check_arity, optional_text, os_path, path_argument, random_name_seed,
     scan_triple,
 };
+use crate::builtin::civil;
 use crate::error::Raised;
 use crate::{Failure, Interp};
 
@@ -269,14 +269,14 @@ fn zone_type(zone: &tz::TimeZone, seconds: i64) -> Option<tz::LocalTimeType> {
 /// `localtime`: the reading of `seconds` since the epoch in `zone`.
 pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime> {
     let offset = i64::from(zone_type(zone, seconds)?.ut_offset());
-    let at = chrono::DateTime::from_timestamp(seconds.checked_add(offset)?, 0)?;
+    let at = civil::from_seconds(seconds.checked_add(offset)?)?;
     Some(CivilTime {
-        year: i64::from(at.year()),
-        month0: i64::from(at.month0()),
-        day: i64::from(at.day()),
-        hour: i64::from(at.hour()),
-        minute: i64::from(at.minute()),
-        second: i64::from(at.second()),
+        year: at.year,
+        month0: at.month - 1,
+        day: at.day,
+        hour: at.hour,
+        minute: at.minute,
+        second: at.second,
     })
 }
 
@@ -289,18 +289,11 @@ pub(crate) fn local_time(zone: &tz::TimeZone, seconds: i64) -> Option<CivilTime>
 /// the result is outside what the calendar holds.
 fn make_time(zone: &tz::TimeZone, fields: CivilTime) -> i64 {
     let months = fields.year * 12 + fields.month0;
-    let first = i32::try_from(months.div_euclid(12)).ok().and_then(|year| {
-        let month = u32::try_from(months.rem_euclid(12) + 1).ok()?;
-        NaiveDate::from_ymd_opt(year, month, 1)?.and_hms_opt(0, 0, 0)
-    });
     let seconds =
         (fields.day - 1) * 86_400 + fields.hour * 3_600 + fields.minute * 60 + fields.second;
-    let Some(local) =
-        first.and_then(|first| first.checked_add_signed(TimeDelta::try_seconds(seconds)?))
-    else {
+    let Some(local) = civil::seconds_after_month(months, seconds) else {
         return -1;
     };
-    let local = local.and_utc().timestamp();
     // The offsets a day either side: a reading a transition repeats or skips
     // lies between them.
     let offsets = [local - 86_400, local + 86_400]
