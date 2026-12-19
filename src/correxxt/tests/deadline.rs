@@ -325,6 +325,45 @@ fn layer_two_gives_up_with_what_the_run_printed() {
     );
 }
 
+/// The watchdog refuses an invocation that carries sinks of its own, which its
+/// sinks would replace, before the run starts: the caller's sinks never see a
+/// write.
+#[test]
+fn the_watchdog_refuses_an_invocation_with_sinks() {
+    use std::sync::{Arc, Mutex};
+    let written = Arc::new(Mutex::new(Vec::new()));
+    let sink =
+        |written: &Arc<Mutex<Vec<u8>>>| -> Box<dyn FnMut(&[u8]) -> std::io::Result<()> + Send> {
+            let written = Arc::clone(written);
+            Box::new(move |bytes| {
+                written.lock().expect("unpoisoned").extend_from_slice(bytes);
+                Ok(())
+            })
+        };
+    let invocation = Invocation::none().with_sinks(correxxt::Sinks {
+        stdout: sink(&written),
+        stderr: sink(&written),
+        stdout_terminal: false,
+        unbuffered: true,
+        own_descriptors: false,
+    });
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        watchdog::run_bounded_with(
+            PATH,
+            b"say 'ran'\n".to_vec(),
+            invocation,
+            Duration::from_secs(30),
+        )
+    }))
+    .expect_err("the watchdog ran an invocation that carries sinks");
+    let message = refused
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .unwrap_or_default();
+    assert!(message.contains("carries sinks"), "{message}");
+    assert!(written.lock().expect("unpoisoned").is_empty());
+}
+
 /// A sweep with the self-forward in it reddens that one row and completes.
 #[test]
 fn a_sweep_containing_the_self_forward_reddens_one_row_and_completes() {

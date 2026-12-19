@@ -792,12 +792,14 @@ fn unbounded_calls(source: &str, rules: &[(&str, &[&str])]) -> Vec<String> {
 }
 
 /// The lines of Rust `source`, each with its comments and the text inside its string and
-/// character literals left out; a literal keeps its quotes. A line inside a literal that runs over
+/// character literals left out; a literal keeps its quotes. A string literal may carry a `b` or
+/// `c` prefix, a raw one an `r`, `br` or `cr` prefix. A line inside a literal that runs over
 /// several lines is left empty. A lifetime is code.
 fn code_lines(source: &str) -> Vec<String> {
     let mut lines = vec![String::new()];
     let mut chars = source.chars().peekable();
     let mut previous = ' ';
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
     // A newline inside a comment or a literal still ends its line.
     let skip = |c: char, lines: &mut Vec<String>| {
         if c == '\n' {
@@ -843,7 +845,9 @@ fn code_lines(source: &str) -> Vec<String> {
                 }
                 lines.last_mut().expect("one line at least").push('"');
             }
-            'r' if !(previous.is_alphanumeric() || previous == '_') && {
+            // An `r` opens a raw string where it starts a word or follows a `b` or `c`: any other word
+            // directly before a quote is a reserved prefix, which does not compile.
+            'r' if (!in_word(previous) || matches!(previous, 'b' | 'c')) && {
                 let mut ahead = chars.clone();
                 while ahead.next_if_eq(&'#').is_some() {}
                 ahead.peek() == Some(&'"')
@@ -900,7 +904,7 @@ fn code_lines(source: &str) -> Vec<String> {
 
 /// The scan finds a call a rule forbids, names an allowance that nothing uses, and reads neither
 /// comments nor the text of literals: not a call there, nor a literal's line that starts with
-/// `fn `, nor a quote in a character literal.
+/// `fn `, nor a quote in a character literal, nor a quote in a raw string of any prefix.
 #[test]
 fn the_scan_finds_a_forbidden_call() {
     let source = r###"fn reader<'a>() {
@@ -912,6 +916,9 @@ fn inside() { child.slurp(&mut w) }";
 fn other() {
     // slurp in a comment
     let raw = r"slurp"; let more = r##"slurp "# slurp"##;
+    let bytes = br"\"; let more = br#"slurp " slurp"#;
+    let text = cr"\"; let more = cr#"slurp " slurp"#;
+    let plain = b"slurp \""; let text = c"slurp \""; let quote = b'"';
 }
 "###;
     assert_eq!(

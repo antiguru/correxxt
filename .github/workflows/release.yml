@@ -57,6 +57,10 @@ on:
       - src/correxxt/Cargo.toml
 
 env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
   DRY_RUN: ${{ github.event_name == 'pull_request' }}
   TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'dry-run' || github.ref_name) }}
   REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}

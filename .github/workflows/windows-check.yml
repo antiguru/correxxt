@@ -19,9 +19,19 @@ on:
 permissions:
   contents: read
 
+# One group per ref. Each run has its own runner and its own artifacts, and `cache: false` leaves no
+# shared cache, so nothing needs runs of different pull requests to queue behind each other. A
+# single global group let one pull request's pending run replace another's. Within a ref, a newer
+# pending run replaces an older pending one and a run in progress finishes.
 concurrency:
-  group: windows-cargo-check
+  group: windows-cargo-check-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
 
 jobs:
   # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
