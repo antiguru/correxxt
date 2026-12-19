@@ -236,6 +236,40 @@ rc> 0
 out> 48.4 [certificate is not trusted] TLS
 out> ERROR
 
+# records TLS still holds after a write that timed out: flush waits for
+# them, and close reports their failed write when the peer has gone
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c~lineOut("hi")
+c~writeTimeout = 0.3
+say (c~charOut(copies("x", 8000000)) > 0) c~description
+c~writeTimeout = 0.2
+say c~flush
+call syssleep 0.8
+parse value c~close with state ":"
+say state
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  line = s~lineIn
+  call syssleep 0.6
+  s~close
+  return line
+----
+rc> 0
+out> 1 NOTREADY:TIMEOUT
+out> NOTREADY:TIMEOUT
+out> ERROR
+out> hi
+
 # a megabyte, then the end of the output: the server reads it all, and the
 # bytes TLS holds are written before shutdownOutput and close return
 program

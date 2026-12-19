@@ -1265,23 +1265,26 @@ fn write_step(
             }
         } else {
             // Every byte is taken: what the transport holds of them goes too,
-            // after TLS's goodbye where the output ends
+            // then TLS's goodbye where the output ends
             // (`r[oosockets.tlssocket.held]`).
-            if matches!(written, Written::Close | Written::ShutdownOutput) && !pending.ended {
-                transport.end_output();
-                pending.ended = true;
-            }
+            let ends = matches!(written, Written::Close | Written::ShutdownOutput);
             match transport.flush() {
+                Ok(true) if ends && !pending.ended => {
+                    transport.end_output();
+                    pending.ended = true;
+                    continue;
+                }
                 Ok(true) => {
                     drop(state);
                     return finish_write(interp, receiver, connection, pending, written);
                 }
                 Ok(false) => Fault::Os(WOULD_BLOCK),
-                // A peer that has gone cannot take TLS's goodbye: the close
-                // ends as a plain one would, as no byte of the program's own
-                // is left (`r[oosockets.tlssocket.close]`).
+                // A peer that has gone cannot take TLS's goodbye: where
+                // nothing but the goodbye was left, the close ends as a plain
+                // one would (`r[oosockets.tlssocket.close]`).
                 Err(Fault::Os(errno))
                     if matches!(written, Written::Close)
+                        && pending.ended
                         && transport.is_tls()
                         && (errno == EPIPE || errno == ECONNRESET) =>
                 {
@@ -1759,8 +1762,18 @@ fn begin_flush(interp: &mut Interp, receiver: ObjRef, written: Written) -> Answe
         // A write under way sends what was kept: close does not wait for it.
         return close_lingering(interp, receiver, &connection);
     }
-    if matches!(written, Written::Flush) && connection.borrow().kept.is_empty() && !busy {
-        return Ok(Some(interp.text(b"READY:")));
+    if matches!(written, Written::Flush) && !busy {
+        let state = connection.borrow();
+        // What the transport holds is waited for as what was kept is
+        // (`r[oosockets.tlssocket.held]`).
+        let held = state
+            .transport
+            .as_ref()
+            .is_some_and(Transport::holds_output);
+        if state.kept.is_empty() && !held {
+            drop(state);
+            return Ok(Some(interp.text(b"READY:")));
+        }
     }
     let deadline = connection.borrow().write_timeout.deadline(interp);
     queue(
