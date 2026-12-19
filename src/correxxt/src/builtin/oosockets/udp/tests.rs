@@ -115,6 +115,8 @@ fn freebsd_refuses_disconnect() {
 fn a_send_without_room_gives_up_when_its_limit_is_over() {
     use super::{Room, Waited};
     use std::time::{Duration, Instant};
+    // Only differences between instants matter here, so any instant will do.
+    #[expect(clippy::disallowed_methods, reason = "the test makes its own instants")]
     let start = Instant::now();
     let limit = Some(Duration::from_millis(500));
     let deadline = start + Duration::from_millis(500);
