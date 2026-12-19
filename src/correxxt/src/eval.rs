@@ -227,7 +227,7 @@ impl Interp {
             ExprView::Message { .. } => {}
             // A comma list (`NodeKind::Logical`) has no value line of its
             // own -- each element is an expression of its own, whose `>>>`
-            // line `Op::ListTest` or `Op::ConditionJump` traces. No other
+            // line `Op::ListDecide` or `Op::ConditionJump` traces. No other
             // node kind has a value line.
             _ => {}
         }

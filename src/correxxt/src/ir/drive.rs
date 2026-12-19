@@ -412,7 +412,7 @@ enum RegionEnd {
     /// The construct this clause resolves inside itself answered this `Flow`,
     /// which the enclosing range settles.
     Flowed(Flow),
-    /// A value region ended at its [`Op::Answer`] or [`Op::ListTest`] with
+    /// A value region ended at its [`Op::Answer`] with
     /// its value in this register, which only [`Interp::run_value`] reads:
     /// anywhere else it is an op the driver has no arm for.
     Answered(u16),
@@ -499,7 +499,6 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::ClassAt { .. } => "ClassAt",
         Op::List { .. } => "List",
         Op::Answer { .. } => "Answer",
-        Op::ListTest { .. } => "ListTest",
         Op::ListDecide { .. } => "ListDecide",
         Op::GuardTest { .. } => "GuardTest",
     }
@@ -1909,7 +1908,7 @@ impl Interp {
                                 // decided, from the condition's value, and the header
                                 // clause's boundary. A loop that is over leaves its frame
                                 // here, as `Op::LoopNext` leaves it when its step is.
-                                Op::LoopTested { index, src } => {
+                                Op::LoopTested { index, src, list } => {
                                     debug_assert_names_the_clause(
                                         code,
                                         *index,
@@ -1921,7 +1920,8 @@ impl Interp {
                                         "op reads register {src} outside the region the chunk \
                              reserved"
                                     );
-                                    match self.loop_tested_op(code, source, chunk, registers, *src)
+                                    match self
+                                        .loop_tested_op(code, source, chunk, registers, *src, *list)
                                     {
                                         Ok(op_body) => break 'region op_body,
                                         Err(ended) => break 'cold ended,
@@ -1994,20 +1994,6 @@ impl Interp {
                                     ) {
                                         Ok(None) => {}
                                         Ok(Some(again)) => remaining = again.iter(),
-                                        Err(failure) => break 'cold Err(failure),
-                                    }
-                                }
-                                Op::ListTest { src, last } => {
-                                    debug_assert!(
-                                        chunk.holds_register(*src),
-                                        "op reads register {src} outside the region the chunk reserved"
-                                    );
-                                    match self.list_test_op(registers.get(*src), *last) {
-                                        Ok(None) => {}
-                                        Ok(Some(answer)) => {
-                                            registers.set(*src, answer);
-                                            break 'cold Ok(RegionEnd::Answered(*src));
-                                        }
                                         Err(failure) => break 'cold Err(failure),
                                     }
                                 }
@@ -2294,7 +2280,7 @@ impl Interp {
                     Ok(RegionEnd::At(next))
                 };
                 let ran = if debugging || self.activity.debug_stop_owed.is_some() {
-                    self.debug_pause_in_region(ran, code, index, clause, source, clause_pc)
+                    self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
                 } else {
                     ran
                 };
@@ -3017,9 +3003,10 @@ impl Interp {
         chunk: &Chunk,
         registers: RegFrame<'_>,
         src: u16,
+        list: bool,
     ) -> Result<u32, Result<RegionEnd, Failure>> {
         let value = registers.get(src);
-        match self.loop_tested(code, source, chunk, registers, value) {
+        match self.loop_tested(code, source, chunk, registers, value, list) {
             Ok(crate::run::FlatStep::Body(op_body)) => Ok(op_body),
             Ok(crate::run::FlatStep::Done(flow)) => {
                 self.activity.frames.pop();
@@ -3184,19 +3171,52 @@ impl Interp {
 
     /// The debug pause a clause region owes on its cold exit, ahead of the
     /// clause boundary as the pause comes ahead of the trap check. `=` answers
-    /// the region's own first op, and a failure the pause raises is the
-    /// clause's.
+    /// the region's own first op, or a loop test's `DO` clause, and a failure
+    /// the pause raises is the clause's.
     #[cold]
     #[inline(never)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's outcome, its clause and where it starts, and the chunk it is in"
+    )]
     fn debug_pause_in_region(
         &mut self,
         ran: Result<RegionEnd, Failure>,
         code: &Code<'_>,
+        chunk: &Chunk,
         index: usize,
         clause: &Instruction,
         source: Option<&ProgramSource>,
         clause_pc: u32,
     ) -> Result<RegionEnd, Failure> {
+        // **A loop's header test in its test region** pauses as the
+        // `DO`/`LOOP` clause on its first test, and not at all on a re-test:
+        // the `END` takes no pause, and an `ITERATE` took its own once the
+        // test had run (`Interp::escape_pause`). The `DO`'s own region,
+        // which hands its first test on, leaves the pause to the test's.
+        let mut again = clause_pc;
+        if matches!(
+            clause.kind,
+            InstructionKind::Do(_) | InstructionKind::Loop(_)
+        ) {
+            let test_at = |pc: u32| {
+                matches!(
+                    chunk.ops_in(pc, pc + 1).and_then(<[Op]>::first),
+                    Some(Op::LoopTest { index: at, .. }) if usize::cast_from(*at) == index
+                )
+            };
+            if test_at(clause_pc) {
+                if !self.activity.tested_by_do {
+                    return ran;
+                }
+                // `=` runs the whole `DO` clause again, as at its own pause.
+                again = op_at(chunk, index)?;
+            } else if let Ok(RegionEnd::At(next)) = &ran
+                && test_at(*next)
+            {
+                return ran;
+            }
+        }
         // A call of the `TRACE` function that turned interactive tracing on
         // in this clause owes the stop at once, but not to an assignment,
         // which the first stop follows (`r[env.debugging.start]`).
@@ -3213,7 +3233,7 @@ impl Interp {
             Ok(RegionEnd::Answered(_)) | Err(_) => return ran,
         };
         match self.debug_pause_after_clause(code, index, clause, source, flow) {
-            Ok(Pause::Again) => Ok(RegionEnd::At(clause_pc)),
+            Ok(Pause::Again) => Ok(RegionEnd::At(again)),
             Ok(Pause::Transfer(flow)) => Ok(RegionEnd::Flowed(flow)),
             // A `DO`/`LOOP` header owes no boundary of its own, but its traps
             // are checked after the header's pause as after any clause, so a
@@ -3232,31 +3252,6 @@ impl Interp {
             Ok(Pause::Go) => ran,
             Err(failure) => Err(failure),
         }
-    }
-
-    /// The value region of the slot rooted at `root`, run for the step
-    /// function of the clause at `index`, answering the slot's value.
-    ///
-    /// **One run of the driver's own region loop**, over the region's ops,
-    /// with the step function's clause: the same loop, not a second one. A call or send
-    /// inside it runs its callee on this Rust stack (`top` is false), so the
-    /// run is pinned. It runs no CATCH clause: a failure goes back to the step
-    /// function as its `Err`, and the clause that ran the step function is
-    /// where a CATCH clause meets it, once. It leaves the construct frames
-    /// and the temporaries as it found them, on both paths.
-    pub(crate) fn run_value(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        registers: RegFrame<'_>,
-        index: usize,
-        root: ExprId,
-        source: Option<&ProgramSource>,
-    ) -> Result<ObjRef, Failure> {
-        let Some(clause) = code.body.instructions.get(index) else {
-            return Err(Loud::chunk_map_too_short().into());
-        };
-        self.run_value_for(code, chunk, registers, clause, index, root, source)
     }
 
     /// The value chunk `chunk` ([`crate::ir::compile_value`]) of an
@@ -3287,7 +3282,7 @@ impl Interp {
         ran
     }
 
-    /// A value chunk run as [`Interp::run_value`] runs a region, in a
+    /// A value chunk run by [`Interp::run_value`], in a
     /// register frame of its own, **keeping what the chunk took**: the
     /// literals it interned, the copies its call sites pin and their holds
     /// stay with the chunk, for a caller that keeps the chunk to run again
@@ -3305,17 +3300,27 @@ impl Interp {
         };
         let arena = self.roots.activity().frames();
         let registers = arena.reserve(chunk.registers);
-        let ran = self.run_value_for(code, chunk, registers, clause, index, root, source);
+        let ran = self.run_value(code, chunk, registers, clause, index, root, source);
         arena.release(registers);
         ran
     }
 
-    /// [`Interp::run_value`] for the clause `clause` at `index`.
+    /// The value region of the slot rooted at `root`, run for the clause
+    /// `clause` at `index`, answering the slot's value: a value chunk's whole
+    /// stream ([`Interp::run_kept_value_chunk`]).
+    ///
+    /// **One run of the driver's own region loop**, over the region's ops,
+    /// with that clause: the same loop, not a second one. A call or send
+    /// inside it runs its callee on this Rust stack (`top` is false), so the
+    /// run is pinned. It runs no CATCH clause: a failure goes back to its
+    /// caller as its `Err`, and the clause that asked for the value is where
+    /// a CATCH clause meets it, once. It leaves the construct frames and the
+    /// temporaries as it found them, on both paths.
     #[expect(
         clippy::too_many_arguments,
-        reason = "run_value's own, plus the clause it has looked up"
+        reason = "the chunk and its registers, the region's root, and the clause it runs for"
     )]
-    fn run_value_for(
+    pub(crate) fn run_value(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
@@ -3413,9 +3418,12 @@ impl Interp {
         }
     }
 
-    /// One [`Op::ListDecide`]: [`Interp::list_test_op`]'s work on the item
-    /// in register `src`, which leaves the list's value there where the item
-    /// decides it, and answers whether it did.
+    /// One [`Op::ListDecide`]: the `>>>` line of the item in register `src`
+    /// and its test as a comma-list element (34.6 for a value that is not `0`
+    /// or `1`, whatever the keyword). Where the item decides the list, `0` at
+    /// a false item and `1` at a true last one, it leaves the list's value in
+    /// `src` and answers true; it answers false where the next item's ops
+    /// follow.
     #[inline(never)]
     fn list_decide_op(
         &mut self,
@@ -3423,10 +3431,12 @@ impl Interp {
         src: u16,
         last: bool,
     ) -> Result<bool, Failure> {
-        let Some(answer) = self.list_test_op(registers.get(src), last)? else {
+        let indent = self.activity.clause_state.current_value_indent;
+        let holds = self.logical_list_item(registers.get(src), indent)?;
+        if holds && !last {
             return Ok(false);
-        };
-        registers.set(src, answer);
+        }
+        registers.set(src, crate::eval::logical(holds));
         Ok(true)
     }
 
@@ -3458,26 +3468,15 @@ impl Interp {
         }
     }
 
-    /// One [`Op::ListTest`]: the item's `>>>` line and its test as a comma-list
-    /// element (34.6 for a value that is not `0` or `1`, whatever the
-    /// keyword), answering the region's value where the item decides the list
-    /// -- `0` at a false item, `1` at a true last one -- and `None` where the
-    /// next item's ops follow.
-    #[inline(never)]
-    fn list_test_op(&mut self, value: ObjRef, last: bool) -> Result<Option<ObjRef>, Failure> {
-        let indent = self.activity.clause_state.current_value_indent;
-        if !self.logical_list_item(value, indent)? {
-            return Ok(Some(crate::eval::logical(false)));
-        }
-        Ok(last.then(|| crate::eval::logical(true)))
-    }
-
     /// Runs the compiled `WHILE`/`UNTIL` condition `condition` of
     /// [`Chunk::conditions`] and answers its value, which it leaves in its
     /// register too. **The same ops, run the same way, as the region arms of
     /// the same names**: a condition holds nothing else, which `compile`
     /// checks as it emits one, and nothing here echoes, because a condition
-    /// is only run from here while `TRACE` shows no intermediates.
+    /// is kept here only where its clause echoes no values. A frame running
+    /// a chunk compiled before native code first switched the trace runs it
+    /// here under the setting switched to, which leaves out the lines
+    /// `r[native.threads.trace.deviation.166]` names.
     pub(crate) fn run_condition(
         &mut self,
         code: &Code<'_>,
@@ -3587,8 +3586,8 @@ impl Interp {
 
     /// [`Interp::flat_loop_step_top`] for a flow that escaped to a flat
     /// loop's frame, with the pause a `LEAVE` or an `ITERATE` owes once the
-    /// loop has taken it. `=` runs the
-    /// instruction again.
+    /// loop has taken it ([`Interp::escape_pause`]): here, or after the
+    /// loop's test region where the step goes on to it.
     #[inline(never)]
     fn flat_loop_step_escaped(
         &mut self,
@@ -3620,6 +3619,40 @@ impl Interp {
         let Some(index) = iterated else {
             return Ok(step);
         };
+        let pause = crate::run::EscapePause {
+            index,
+            is_leave,
+            boundary_done,
+            paused_clause,
+            indents,
+        };
+        // An `ITERATE` whose re-test is the loop's test region pauses once
+        // that region has run it, as one whose loop ran the test here does.
+        if let Some(flat) = self.activity.flat_top.as_deref_mut()
+            && flat.tests_in_region(&step)
+        {
+            flat.escape_pause = Some(Box::new(pause));
+            return Ok(step);
+        }
+        self.escape_pause(chunk, pause, step)
+    }
+
+    /// The pause a `LEAVE` or an `ITERATE` (`pause`) owes once its loop has
+    /// taken it and stepped to `step`, and the boundary that delivers what
+    /// the pause queued. `=` runs the instruction again.
+    pub(crate) fn escape_pause(
+        &mut self,
+        chunk: &Chunk,
+        pause: crate::run::EscapePause,
+        step: crate::run::FlatStep,
+    ) -> Result<crate::run::FlatStep, Failure> {
+        let crate::run::EscapePause {
+            index,
+            is_leave,
+            boundary_done,
+            paused_clause,
+            indents,
+        } = pause;
         if !matches!(
             step,
             crate::run::FlatStep::Body(_) | crate::run::FlatStep::Done(Flow::Goto(_))
@@ -4847,7 +4880,7 @@ impl Interp {
             return Err(Loud::chunk_map_too_short().into());
         };
         let ran = if debugging || self.activity.debug_stop_owed.is_some() {
-            self.debug_pause_in_region(ran, code, index, clause, source, clause_pc)
+            self.debug_pause_in_region(ran, code, chunk, index, clause, source, clause_pc)
         } else {
             ran
         };

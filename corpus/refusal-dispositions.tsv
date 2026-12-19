@@ -40,6 +40,7 @@ inverted_wait	LIMIT	Deviation 14
 jump_out_of_range	GUARD	compiler invariant: a jump stays inside its range (census d-guard)
 library_procedure_gone	GUARD	a held library is never released (refusal-sites.tsv: library_method_package_blame.rex, library_routine_package_blame.rex agree)
 library_source	GUARD	correxxt-lib pins each embedded library source by sha256, and every probe ran past the library bootstrap
+loop_condition_uncompiled	GUARD	compiler invariant: the compiler gives every WHILE or UNTIL condition either a header test region in the stream or an entry in the chunk's condition table, and the driver reads the table only for a loop of that same chunk with no test region
 loop_op_off_its_node	GUARD	compiler invariant: a DO/LOOP op names its own loop (census d-guard)
 metaclass_new_reused_class	DEVIATION	Deviation 32: a metaclass NEW answering a class Class~new did not build or a subclass already took, which the oracle rewires into the new subclass in place
 missing_body	GUARD	every body selector names a directive index the parser fills (refusal-sites.tsv: an instance reading a generated accessor agrees)

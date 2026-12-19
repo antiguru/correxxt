@@ -230,6 +230,11 @@ pub(crate) enum Step {
     /// [`Step::Tested`] being the condition's. A loop that ends here instead
     /// answers [`JUMP`] to where it settled, or leaves.
     Test { pc: u32 },
+    /// A comma-list item's `Op::ListDecide` at `pc` in a header test region,
+    /// through the host: the next item's steps follow where the item does
+    /// not decide the list, and the host answers [`JUMP`] to `target`, the
+    /// region's [`Step::Tested`], where it does.
+    Decide { pc: u32, target: u32 },
     /// The `Op::LoopTested` at `pc` that ends a header test region: the pass
     /// decided by the host, which closes the clause and carries on into the
     /// body, or answers [`JUMP`] to where a loop it ends settled, or leaves.
@@ -853,6 +858,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
             | Step::EndBranch { .. }
             | Step::Between { .. }
             | Step::Test { .. }
+            | Step::Decide { .. }
             | Step::Tested { .. } => None,
             Step::PushArg { src } => (src != OMITTED).then_some(src),
             Step::Builtin { args, .. } => (0..CARRIED_ARGS)
@@ -1009,8 +1015,18 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
                 labels.insert(pc, e.b.create_block());
             }
         }
+        // A list item that decides the list goes on at its region's
+        // `Step::Tested`, which only such an item makes a label of.
+        for step in &pass.steps {
+            if let Step::Decide { target, .. } = *step
+                && !labels.contains_key(&target)
+            {
+                labels.insert(target, e.b.create_block());
+            }
+        }
         for step in &pass.steps {
             if let Step::Branch { target, .. }
+            | Step::Decide { target, .. }
             | Step::Jump { target }
             | Step::InnerNext { body: target, .. } = *step
                 && !labels.contains_key(&target)
@@ -1036,12 +1052,16 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         // Whether the block being emitted into can still fall through.
         let mut live = true;
         for step in &pass.steps {
-            if let Step::Open { pc, .. }
-            | Step::EndBranch { pc }
-            | Step::Between { pc }
-            | Step::Test { pc }
-            | Step::InnerNext { pc, .. } = *step
-            {
+            let label = match *step {
+                Step::Open { pc, .. }
+                | Step::EndBranch { pc }
+                | Step::Between { pc }
+                | Step::Test { pc }
+                | Step::InnerNext { pc, .. } => Some(pc),
+                Step::Tested { pc } if labels.contains_key(&pc) => Some(pc),
+                _ => None,
+            };
+            if let Some(pc) = label {
                 let block = labels[&pc];
                 if live {
                     e.b.ins().jump(block, &[]);
@@ -1113,7 +1133,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
                     clause_pc = pc;
                     e.call_op(None, pc, Some((JUMP, dispatch)));
                 }
-                Step::Tested { pc } => {
+                Step::Decide { pc, .. } | Step::Tested { pc } => {
                     e.call_op(Some(clause_pc), pc, Some((JUMP, dispatch)));
                 }
                 Step::Compare {
