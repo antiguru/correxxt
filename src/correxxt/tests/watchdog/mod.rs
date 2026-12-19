@@ -54,14 +54,20 @@ pub fn run_bounded(path: &str, text: Vec<u8>, invocation: Invocation) -> Outcome
 
 /// [`run_bounded`] over durations of the caller's choosing, and with layer 1
 /// left to whatever `invocation` already says. The run hands its output over
-/// as it writes it, through sinks this replaces any of `invocation`'s with, so
-/// a run this side gives up on still comes back with what it printed so far.
+/// as it writes it, through sinks of this function's own, so a run this side
+/// gives up on still comes back with what it printed so far. An `invocation`
+/// that carries sinks is refused, since these would replace them.
 pub fn run_bounded_with(
     path: &str,
     text: Vec<u8>,
     invocation: Invocation,
     abandon: Duration,
 ) -> Outcome {
+    assert!(
+        !invocation.has_sinks(),
+        "run_bounded_with({path}): the invocation carries sinks, which the watchdog's own \
+         would replace; run it with run_program instead"
+    );
     let printed = Printed::default();
     let invocation = invocation.with_sinks(printed.sinks());
     let (sender, receiver) = mpsc::channel();
