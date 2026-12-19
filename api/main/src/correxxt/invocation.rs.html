@@ -305,209 +305,216 @@
 <a href=#305 id=305 data-nosnippet>305</a>        </span>}
 <a href=#306 id=306 data-nosnippet>306</a>    }
 <a href=#307 id=307 data-nosnippet>307</a>
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="doccomment">/// The same invocation, abandoned if the run is still executing clauses
-<a href=#309 id=309 data-nosnippet>309</a>    /// `deadline` after it starts.
-<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub fn </span>with_deadline(<span class="self">self</span>, deadline: Duration) -&gt; Invocation {
-<a href=#311 id=311 data-nosnippet>311</a>        Invocation {
-<a href=#312 id=312 data-nosnippet>312</a>            deadline: <span class="prelude-val">Some</span>(deadline),
-<a href=#313 id=313 data-nosnippet>313</a>            ..<span class="self">self
-<a href=#314 id=314 data-nosnippet>314</a>        </span>}
-<a href=#315 id=315 data-nosnippet>315</a>    }
-<a href=#316 id=316 data-nosnippet>316</a>
-<a href=#317 id=317 data-nosnippet>317</a>    <span class="doccomment">/// The same invocation, holding the heap to `bytes` of body
-<a href=#318 id=318 data-nosnippet>318</a>    /// (r[env.invocation.heap-limit]) whatever [`crate::HEAP_LIMIT_ENV`] says.
-<a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">pub fn </span>with_heap_limit(<span class="self">self</span>, bytes: usize) -&gt; Invocation {
-<a href=#320 id=320 data-nosnippet>320</a>        Invocation {
-<a href=#321 id=321 data-nosnippet>321</a>            heap_limit: <span class="prelude-val">Some</span>(bytes),
-<a href=#322 id=322 data-nosnippet>322</a>            ..<span class="self">self
-<a href=#323 id=323 data-nosnippet>323</a>        </span>}
-<a href=#324 id=324 data-nosnippet>324</a>    }
-<a href=#325 id=325 data-nosnippet>325</a>
-<a href=#326 id=326 data-nosnippet>326</a>    <span class="doccomment">/// The same invocation, carving register frames from blocks of
-<a href=#327 id=327 data-nosnippet>327</a>    /// `frame_block`. The size is validated when the `FrameBlock` is built.
-<a href=#328 id=328 data-nosnippet>328</a>    </span><span class="attr">#[doc(hidden)]
-<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="kw">pub fn </span>with_frame_block(<span class="self">self</span>, frame_block: FrameBlock) -&gt; Invocation {
-<a href=#330 id=330 data-nosnippet>330</a>        Invocation {
-<a href=#331 id=331 data-nosnippet>331</a>            frame_block,
-<a href=#332 id=332 data-nosnippet>332</a>            ..<span class="self">self
-<a href=#333 id=333 data-nosnippet>333</a>        </span>}
-<a href=#334 id=334 data-nosnippet>334</a>    }
-<a href=#335 id=335 data-nosnippet>335</a>
-<a href=#336 id=336 data-nosnippet>336</a>    <span class="doccomment">/// The same invocation, switching activities as `switch_mode` says rather
-<a href=#337 id=337 data-nosnippet>337</a>    /// than when the timer says.
-<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="attr">#[doc(hidden)]
-<a href=#339 id=339 data-nosnippet>339</a>    </span><span class="kw">pub fn </span>with_switch_mode(<span class="self">self</span>, switch_mode: SwitchMode) -&gt; Invocation {
-<a href=#340 id=340 data-nosnippet>340</a>        Invocation {
-<a href=#341 id=341 data-nosnippet>341</a>            switch_mode: <span class="prelude-val">Some</span>(switch_mode),
-<a href=#342 id=342 data-nosnippet>342</a>            ..<span class="self">self
-<a href=#343 id=343 data-nosnippet>343</a>        </span>}
-<a href=#344 id=344 data-nosnippet>344</a>    }
-<a href=#345 id=345 data-nosnippet>345</a>
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// The same invocation, with `.SYSCARGS` holding `words` from `index` on
-<a href=#347 id=347 data-nosnippet>347</a>    /// and the slots below it empty.
-<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="kw">pub fn </span>with_syscargs(<span class="self">self</span>, words: Vec&lt;Vec&lt;u8&gt;&gt;, index: usize) -&gt; Invocation {
-<a href=#349 id=349 data-nosnippet>349</a>        Invocation {
-<a href=#350 id=350 data-nosnippet>350</a>            words,
-<a href=#351 id=351 data-nosnippet>351</a>            words_base: <span class="prelude-val">Some</span>(index),
-<a href=#352 id=352 data-nosnippet>352</a>            ..<span class="self">self
-<a href=#353 id=353 data-nosnippet>353</a>        </span>}
-<a href=#354 id=354 data-nosnippet>354</a>    }
-<a href=#355 id=355 data-nosnippet>355</a>
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// The same invocation, with no `SYSCARGS` entry in `.local`.
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">pub fn </span>without_syscargs(<span class="self">self</span>) -&gt; Invocation {
-<a href=#358 id=358 data-nosnippet>358</a>        Invocation {
-<a href=#359 id=359 data-nosnippet>359</a>            words_base: <span class="prelude-val">None</span>,
-<a href=#360 id=360 data-nosnippet>360</a>            ..<span class="self">self
-<a href=#361 id=361 data-nosnippet>361</a>        </span>}
-<a href=#362 id=362 data-nosnippet>362</a>    }
-<a href=#363 id=363 data-nosnippet>363</a>
-<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// The same invocation, sending `.Package~defaultOptions('D', directive)`
-<a href=#365 id=365 data-nosnippet>365</a>    /// and then `('C', count)` before the program is installed.
-<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub fn </span>with_default_options(<span class="self">self</span>, directive: Vec&lt;u8&gt;, count: i64) -&gt; Invocation {
-<a href=#367 id=367 data-nosnippet>367</a>        Invocation {
-<a href=#368 id=368 data-nosnippet>368</a>            default_options: <span class="prelude-val">Some</span>((directive, count)),
-<a href=#369 id=369 data-nosnippet>369</a>            ..<span class="self">self
-<a href=#370 id=370 data-nosnippet>370</a>        </span>}
-<a href=#371 id=371 data-nosnippet>371</a>    }
-<a href=#372 id=372 data-nosnippet>372</a>
-<a href=#373 id=373 data-nosnippet>373</a>    <span class="doccomment">/// The argument string, if there is one, where `.input` reads from, how
-<a href=#374 id=374 data-nosnippet>374</a>    /// long the run may take, and the directory and environment it runs
-<a href=#375 id=375 data-nosnippet>375</a>    /// against -- each `None` when the process's own is to be taken.
-<a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>into_parts(<span class="self">self</span>) -&gt; InvocationParts {
-<a href=#377 id=377 data-nosnippet>377</a>        InvocationParts {
-<a href=#378 id=378 data-nosnippet>378</a>            argument: <span class="self">self</span>.argument,
-<a href=#379 id=379 data-nosnippet>379</a>            input: <span class="self">self</span>.input,
-<a href=#380 id=380 data-nosnippet>380</a>            deadline: <span class="self">self</span>.deadline,
-<a href=#381 id=381 data-nosnippet>381</a>            heap_limit: <span class="self">self</span>.heap_limit,
-<a href=#382 id=382 data-nosnippet>382</a>            directory: <span class="self">self</span>.directory,
-<a href=#383 id=383 data-nosnippet>383</a>            environment: <span class="self">self</span>.environment,
-<a href=#384 id=384 data-nosnippet>384</a>            standard_transient: <span class="self">self</span>.standard_transient,
-<a href=#385 id=385 data-nosnippet>385</a>            sinks: <span class="self">self</span>.sinks,
-<a href=#386 id=386 data-nosnippet>386</a>            words: <span class="self">self</span>.words,
-<a href=#387 id=387 data-nosnippet>387</a>            words_base: <span class="self">self</span>.words_base,
-<a href=#388 id=388 data-nosnippet>388</a>            default_options: <span class="self">self</span>.default_options,
-<a href=#389 id=389 data-nosnippet>389</a>            frame_block: <span class="self">self</span>.frame_block,
-<a href=#390 id=390 data-nosnippet>390</a>            switch_mode: <span class="self">self</span>.switch_mode,
-<a href=#391 id=391 data-nosnippet>391</a>            arguments: <span class="self">self</span>.arguments,
-<a href=#392 id=392 data-nosnippet>392</a>            start: <span class="self">self</span>.start,
-<a href=#393 id=393 data-nosnippet>393</a>            address: <span class="self">self</span>.address,
-<a href=#394 id=394 data-nosnippet>394</a>            exits: <span class="self">self</span>.exits,
-<a href=#395 id=395 data-nosnippet>395</a>            classic_thread: <span class="self">self</span>.classic_thread,
-<a href=#396 id=396 data-nosnippet>396</a>            hosted: <span class="self">self</span>.hosted,
-<a href=#397 id=397 data-nosnippet>397</a>        }
-<a href=#398 id=398 data-nosnippet>398</a>    }
-<a href=#399 id=399 data-nosnippet>399</a>}
-<a href=#400 id=400 data-nosnippet>400</a>
-<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// What [`Invocation::into_parts`] hands `run_program`, as named fields rather
-<a href=#402 id=402 data-nosnippet>402</a>/// than a tuple whose arity grows with every phase.
-<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>InvocationParts {
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) argument: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
-<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) input: ProgramInput,
-<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) deadline: <span class="prelude-ty">Option</span>&lt;Duration&gt;,
-<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) heap_limit: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) directory: <span class="prelude-ty">Option</span>&lt;std::path::PathBuf&gt;,
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) environment: <span class="prelude-ty">Option</span>&lt;Vec&lt;(Vec&lt;u8&gt;, Vec&lt;u8&gt;)&gt;&gt;,
-<a href=#410 id=410 data-nosnippet>410</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) standard_transient: [bool; <span class="number">3</span>],
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) sinks: <span class="prelude-ty">Option</span>&lt;Sinks&gt;,
-<a href=#412 id=412 data-nosnippet>412</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) words: Vec&lt;Vec&lt;u8&gt;&gt;,
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) words_base: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#414 id=414 data-nosnippet>414</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) default_options: <span class="prelude-ty">Option</span>&lt;(Vec&lt;u8&gt;, i64)&gt;,
-<a href=#415 id=415 data-nosnippet>415</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) arguments: <span class="prelude-ty">Option</span>&lt;Vec&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;&gt;&gt;,
-<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: StartType,
-<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) address: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
-<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) exits: Vec&lt;(std::ffi::c_int, Vec&lt;u8&gt;)&gt;,
-<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) classic_thread: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) hosted: bool,
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) frame_block: FrameBlock,
-<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) switch_mode: <span class="prelude-ty">Option</span>&lt;SwitchMode&gt;,
-<a href=#423 id=423 data-nosnippet>423</a>}
-<a href=#424 id=424 data-nosnippet>424</a>
-<a href=#425 id=425 data-nosnippet>425</a><span class="doccomment">/// The one argument string a list of command-line words becomes, or `None`
-<a href=#426 id=426 data-nosnippet>426</a>/// when the list is empty.
-<a href=#427 id=427 data-nosnippet>427</a></span><span class="kw">pub fn </span>join_command_line&lt;I, W&gt;(words: I) -&gt; Invocation
-<a href=#428 id=428 data-nosnippet>428</a><span class="kw">where
-<a href=#429 id=429 data-nosnippet>429</a>    </span>I: IntoIterator&lt;Item = W&gt;,
-<a href=#430 id=430 data-nosnippet>430</a>    W: AsRef&lt;[u8]&gt;,
-<a href=#431 id=431 data-nosnippet>431</a>{
-<a href=#432 id=432 data-nosnippet>432</a>    <span class="kw">let </span><span class="kw-2">mut </span>joined: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; = <span class="prelude-val">None</span>;
-<a href=#433 id=433 data-nosnippet>433</a>    <span class="kw">let </span><span class="kw-2">mut </span>kept: Vec&lt;Vec&lt;u8&gt;&gt; = Vec::new();
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">for </span>word <span class="kw">in </span>words {
-<a href=#435 id=435 data-nosnippet>435</a>        kept.push(word.as_ref().to_vec());
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">let </span>buffer = joined.get_or_insert_with(Vec::new);
-<a href=#437 id=437 data-nosnippet>437</a>        <span class="comment">// The blank goes in only when something is already accumulated, which
-<a href=#438 id=438 data-nosnippet>438</a>        // is what makes a leading empty word contribute neither text nor
-<a href=#439 id=439 data-nosnippet>439</a>        // separator. `buffer` having been created by `get_or_insert_with`
-<a href=#440 id=440 data-nosnippet>440</a>        // above is what keeps the *presence* of an argument independent of
-<a href=#441 id=441 data-nosnippet>441</a>        // whether any word had bytes in it.
-<a href=#442 id=442 data-nosnippet>442</a>        </span><span class="kw">if </span>!buffer.is_empty() {
-<a href=#443 id=443 data-nosnippet>443</a>            buffer.push(<span class="string">b' '</span>);
-<a href=#444 id=444 data-nosnippet>444</a>        }
-<a href=#445 id=445 data-nosnippet>445</a>        buffer.extend_from_slice(word.as_ref());
-<a href=#446 id=446 data-nosnippet>446</a>    }
-<a href=#447 id=447 data-nosnippet>447</a>    Invocation {
-<a href=#448 id=448 data-nosnippet>448</a>        argument: joined,
-<a href=#449 id=449 data-nosnippet>449</a>        words: kept,
-<a href=#450 id=450 data-nosnippet>450</a>        ..Invocation::none()
-<a href=#451 id=451 data-nosnippet>451</a>    }
-<a href=#452 id=452 data-nosnippet>452</a>}
-<a href=#453 id=453 data-nosnippet>453</a>
-<a href=#454 id=454 data-nosnippet>454</a><span class="attr">#[cfg(test)]
-<a href=#455 id=455 data-nosnippet>455</a></span><span class="kw">mod </span>tests {
-<a href=#456 id=456 data-nosnippet>456</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#457 id=457 data-nosnippet>457</a>
-<a href=#458 id=458 data-nosnippet>458</a>    <span class="doccomment">/// The module doc's own measured table, row for row.
-<a href=#459 id=459 data-nosnippet>459</a>    </span><span class="attr">#[test]
-<a href=#460 id=460 data-nosnippet>460</a>    </span><span class="kw">fn </span>command_line_words_join_the_way_the_oracle_joins_them() {
-<a href=#461 id=461 data-nosnippet>461</a>        <span class="kw">let </span>cases: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str], <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;)] = <span class="kw-2">&amp;</span>[
-<a href=#462 id=462 data-nosnippet>462</a>            (<span class="kw-2">&amp;</span>[], <span class="prelude-val">None</span>),
-<a href=#463 id=463 data-nosnippet>463</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b""</span>)),
-<a href=#464 id=464 data-nosnippet>464</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b""</span>)),
-<a href=#465 id=465 data-nosnippet>465</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x"</span>)),
-<a href=#466 id=466 data-nosnippet>466</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x"</span>, <span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b"x "</span>)),
-<a href=#467 id=467 data-nosnippet>467</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">""</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x"</span>)),
-<a href=#468 id=468 data-nosnippet>468</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x"</span>, <span class="string">""</span>, <span class="string">"y"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x  y"</span>)),
-<a href=#469 id=469 data-nosnippet>469</a>            (<span class="kw-2">&amp;</span>[<span class="string">" "</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"  x"</span>)),
-<a href=#470 id=470 data-nosnippet>470</a>            (<span class="kw-2">&amp;</span>[<span class="string">" x"</span>], <span class="prelude-val">Some</span>(<span class="string">b" x"</span>)),
-<a href=#471 id=471 data-nosnippet>471</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x "</span>], <span class="prelude-val">Some</span>(<span class="string">b"x "</span>)),
-<a href=#472 id=472 data-nosnippet>472</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a"</span>, <span class="string">"b"</span>, <span class="string">"c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a b c"</span>)),
-<a href=#473 id=473 data-nosnippet>473</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a b c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a b c"</span>)),
-<a href=#474 id=474 data-nosnippet>474</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a  b"</span>, <span class="string">"c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a  b c"</span>)),
-<a href=#475 id=475 data-nosnippet>475</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a,b,c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a,b,c"</span>)),
-<a href=#476 id=476 data-nosnippet>476</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x "</span>, <span class="string">"y"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x  y"</span>)),
-<a href=#477 id=477 data-nosnippet>477</a>        ];
-<a href=#478 id=478 data-nosnippet>478</a>        <span class="kw">for </span>(words, expected) <span class="kw">in </span>cases {
-<a href=#479 id=479 data-nosnippet>479</a>            <span class="kw">let </span>joined = join_command_line(<span class="kw-2">*</span>words).into_parts().argument;
-<a href=#480 id=480 data-nosnippet>480</a>            <span class="macro">assert_eq!</span>(
-<a href=#481 id=481 data-nosnippet>481</a>                joined.as_deref(),
-<a href=#482 id=482 data-nosnippet>482</a>                <span class="kw-2">*</span>expected,
-<a href=#483 id=483 data-nosnippet>483</a>                <span class="string">"joining {words:?} gave {:?}"</span>,
-<a href=#484 id=484 data-nosnippet>484</a>                joined.as_ref().map(|b| String::from_utf8_lossy(b))
-<a href=#485 id=485 data-nosnippet>485</a>            );
-<a href=#486 id=486 data-nosnippet>486</a>        }
-<a href=#487 id=487 data-nosnippet>487</a>    }
-<a href=#488 id=488 data-nosnippet>488</a>
-<a href=#489 id=489 data-nosnippet>489</a>    <span class="doccomment">/// The absent/empty split, on its own, because it is the one this type
-<a href=#490 id=490 data-nosnippet>490</a>    /// exists for and the table above could satisfy it by accident.
-<a href=#491 id=491 data-nosnippet>491</a>    </span><span class="attr">#[test]
-<a href=#492 id=492 data-nosnippet>492</a>    </span><span class="kw">fn </span>no_words_is_absent_and_one_empty_word_is_present() {
-<a href=#493 id=493 data-nosnippet>493</a>        <span class="macro">assert!</span>(
-<a href=#494 id=494 data-nosnippet>494</a>            join_command_line(Vec::&lt;<span class="kw-2">&amp;</span>str&gt;::new())
-<a href=#495 id=495 data-nosnippet>495</a>                .into_parts()
-<a href=#496 id=496 data-nosnippet>496</a>                .argument
-<a href=#497 id=497 data-nosnippet>497</a>                .is_none()
-<a href=#498 id=498 data-nosnippet>498</a>        );
-<a href=#499 id=499 data-nosnippet>499</a>        <span class="macro">assert_eq!</span>(
-<a href=#500 id=500 data-nosnippet>500</a>            join_command_line([<span class="string">""</span>]).into_parts().argument.as_deref(),
-<a href=#501 id=501 data-nosnippet>501</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..])
-<a href=#502 id=502 data-nosnippet>502</a>        );
-<a href=#503 id=503 data-nosnippet>503</a>        <span class="macro">assert!</span>(Invocation::none().into_parts().argument.is_none());
-<a href=#504 id=504 data-nosnippet>504</a>        <span class="macro">assert_eq!</span>(
-<a href=#505 id=505 data-nosnippet>505</a>            Invocation::with_argument(Vec::new())
-<a href=#506 id=506 data-nosnippet>506</a>                .into_parts()
-<a href=#507 id=507 data-nosnippet>507</a>                .argument
-<a href=#508 id=508 data-nosnippet>508</a>                .as_deref(),
-<a href=#509 id=509 data-nosnippet>509</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..])
-<a href=#510 id=510 data-nosnippet>510</a>        );
-<a href=#511 id=511 data-nosnippet>511</a>    }
-<a href=#512 id=512 data-nosnippet>512</a>}
+<a href=#308 id=308 data-nosnippet>308</a>    <span class="doccomment">/// Whether the run hands its buffered output to sinks: whether
+<a href=#309 id=309 data-nosnippet>309</a>    /// [`Invocation::with_sinks`] built this invocation.
+<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="attr">#[doc(hidden)]
+<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="kw">pub fn </span>has_sinks(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="self">self</span>.sinks.is_some()
+<a href=#313 id=313 data-nosnippet>313</a>    }
+<a href=#314 id=314 data-nosnippet>314</a>
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="doccomment">/// The same invocation, abandoned if the run is still executing clauses
+<a href=#316 id=316 data-nosnippet>316</a>    /// `deadline` after it starts.
+<a href=#317 id=317 data-nosnippet>317</a>    </span><span class="kw">pub fn </span>with_deadline(<span class="self">self</span>, deadline: Duration) -&gt; Invocation {
+<a href=#318 id=318 data-nosnippet>318</a>        Invocation {
+<a href=#319 id=319 data-nosnippet>319</a>            deadline: <span class="prelude-val">Some</span>(deadline),
+<a href=#320 id=320 data-nosnippet>320</a>            ..<span class="self">self
+<a href=#321 id=321 data-nosnippet>321</a>        </span>}
+<a href=#322 id=322 data-nosnippet>322</a>    }
+<a href=#323 id=323 data-nosnippet>323</a>
+<a href=#324 id=324 data-nosnippet>324</a>    <span class="doccomment">/// The same invocation, holding the heap to `bytes` of body
+<a href=#325 id=325 data-nosnippet>325</a>    /// (r[env.invocation.heap-limit]) whatever [`crate::HEAP_LIMIT_ENV`] says.
+<a href=#326 id=326 data-nosnippet>326</a>    </span><span class="kw">pub fn </span>with_heap_limit(<span class="self">self</span>, bytes: usize) -&gt; Invocation {
+<a href=#327 id=327 data-nosnippet>327</a>        Invocation {
+<a href=#328 id=328 data-nosnippet>328</a>            heap_limit: <span class="prelude-val">Some</span>(bytes),
+<a href=#329 id=329 data-nosnippet>329</a>            ..<span class="self">self
+<a href=#330 id=330 data-nosnippet>330</a>        </span>}
+<a href=#331 id=331 data-nosnippet>331</a>    }
+<a href=#332 id=332 data-nosnippet>332</a>
+<a href=#333 id=333 data-nosnippet>333</a>    <span class="doccomment">/// The same invocation, carving register frames from blocks of
+<a href=#334 id=334 data-nosnippet>334</a>    /// `frame_block`. The size is validated when the `FrameBlock` is built.
+<a href=#335 id=335 data-nosnippet>335</a>    </span><span class="attr">#[doc(hidden)]
+<a href=#336 id=336 data-nosnippet>336</a>    </span><span class="kw">pub fn </span>with_frame_block(<span class="self">self</span>, frame_block: FrameBlock) -&gt; Invocation {
+<a href=#337 id=337 data-nosnippet>337</a>        Invocation {
+<a href=#338 id=338 data-nosnippet>338</a>            frame_block,
+<a href=#339 id=339 data-nosnippet>339</a>            ..<span class="self">self
+<a href=#340 id=340 data-nosnippet>340</a>        </span>}
+<a href=#341 id=341 data-nosnippet>341</a>    }
+<a href=#342 id=342 data-nosnippet>342</a>
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="doccomment">/// The same invocation, switching activities as `switch_mode` says rather
+<a href=#344 id=344 data-nosnippet>344</a>    /// than when the timer says.
+<a href=#345 id=345 data-nosnippet>345</a>    </span><span class="attr">#[doc(hidden)]
+<a href=#346 id=346 data-nosnippet>346</a>    </span><span class="kw">pub fn </span>with_switch_mode(<span class="self">self</span>, switch_mode: SwitchMode) -&gt; Invocation {
+<a href=#347 id=347 data-nosnippet>347</a>        Invocation {
+<a href=#348 id=348 data-nosnippet>348</a>            switch_mode: <span class="prelude-val">Some</span>(switch_mode),
+<a href=#349 id=349 data-nosnippet>349</a>            ..<span class="self">self
+<a href=#350 id=350 data-nosnippet>350</a>        </span>}
+<a href=#351 id=351 data-nosnippet>351</a>    }
+<a href=#352 id=352 data-nosnippet>352</a>
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// The same invocation, with `.SYSCARGS` holding `words` from `index` on
+<a href=#354 id=354 data-nosnippet>354</a>    /// and the slots below it empty.
+<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">pub fn </span>with_syscargs(<span class="self">self</span>, words: Vec&lt;Vec&lt;u8&gt;&gt;, index: usize) -&gt; Invocation {
+<a href=#356 id=356 data-nosnippet>356</a>        Invocation {
+<a href=#357 id=357 data-nosnippet>357</a>            words,
+<a href=#358 id=358 data-nosnippet>358</a>            words_base: <span class="prelude-val">Some</span>(index),
+<a href=#359 id=359 data-nosnippet>359</a>            ..<span class="self">self
+<a href=#360 id=360 data-nosnippet>360</a>        </span>}
+<a href=#361 id=361 data-nosnippet>361</a>    }
+<a href=#362 id=362 data-nosnippet>362</a>
+<a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// The same invocation, with no `SYSCARGS` entry in `.local`.
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="kw">pub fn </span>without_syscargs(<span class="self">self</span>) -&gt; Invocation {
+<a href=#365 id=365 data-nosnippet>365</a>        Invocation {
+<a href=#366 id=366 data-nosnippet>366</a>            words_base: <span class="prelude-val">None</span>,
+<a href=#367 id=367 data-nosnippet>367</a>            ..<span class="self">self
+<a href=#368 id=368 data-nosnippet>368</a>        </span>}
+<a href=#369 id=369 data-nosnippet>369</a>    }
+<a href=#370 id=370 data-nosnippet>370</a>
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="doccomment">/// The same invocation, sending `.Package~defaultOptions('D', directive)`
+<a href=#372 id=372 data-nosnippet>372</a>    /// and then `('C', count)` before the program is installed.
+<a href=#373 id=373 data-nosnippet>373</a>    </span><span class="kw">pub fn </span>with_default_options(<span class="self">self</span>, directive: Vec&lt;u8&gt;, count: i64) -&gt; Invocation {
+<a href=#374 id=374 data-nosnippet>374</a>        Invocation {
+<a href=#375 id=375 data-nosnippet>375</a>            default_options: <span class="prelude-val">Some</span>((directive, count)),
+<a href=#376 id=376 data-nosnippet>376</a>            ..<span class="self">self
+<a href=#377 id=377 data-nosnippet>377</a>        </span>}
+<a href=#378 id=378 data-nosnippet>378</a>    }
+<a href=#379 id=379 data-nosnippet>379</a>
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="doccomment">/// The argument string, if there is one, where `.input` reads from, how
+<a href=#381 id=381 data-nosnippet>381</a>    /// long the run may take, and the directory and environment it runs
+<a href=#382 id=382 data-nosnippet>382</a>    /// against -- each `None` when the process's own is to be taken.
+<a href=#383 id=383 data-nosnippet>383</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>into_parts(<span class="self">self</span>) -&gt; InvocationParts {
+<a href=#384 id=384 data-nosnippet>384</a>        InvocationParts {
+<a href=#385 id=385 data-nosnippet>385</a>            argument: <span class="self">self</span>.argument,
+<a href=#386 id=386 data-nosnippet>386</a>            input: <span class="self">self</span>.input,
+<a href=#387 id=387 data-nosnippet>387</a>            deadline: <span class="self">self</span>.deadline,
+<a href=#388 id=388 data-nosnippet>388</a>            heap_limit: <span class="self">self</span>.heap_limit,
+<a href=#389 id=389 data-nosnippet>389</a>            directory: <span class="self">self</span>.directory,
+<a href=#390 id=390 data-nosnippet>390</a>            environment: <span class="self">self</span>.environment,
+<a href=#391 id=391 data-nosnippet>391</a>            standard_transient: <span class="self">self</span>.standard_transient,
+<a href=#392 id=392 data-nosnippet>392</a>            sinks: <span class="self">self</span>.sinks,
+<a href=#393 id=393 data-nosnippet>393</a>            words: <span class="self">self</span>.words,
+<a href=#394 id=394 data-nosnippet>394</a>            words_base: <span class="self">self</span>.words_base,
+<a href=#395 id=395 data-nosnippet>395</a>            default_options: <span class="self">self</span>.default_options,
+<a href=#396 id=396 data-nosnippet>396</a>            frame_block: <span class="self">self</span>.frame_block,
+<a href=#397 id=397 data-nosnippet>397</a>            switch_mode: <span class="self">self</span>.switch_mode,
+<a href=#398 id=398 data-nosnippet>398</a>            arguments: <span class="self">self</span>.arguments,
+<a href=#399 id=399 data-nosnippet>399</a>            start: <span class="self">self</span>.start,
+<a href=#400 id=400 data-nosnippet>400</a>            address: <span class="self">self</span>.address,
+<a href=#401 id=401 data-nosnippet>401</a>            exits: <span class="self">self</span>.exits,
+<a href=#402 id=402 data-nosnippet>402</a>            classic_thread: <span class="self">self</span>.classic_thread,
+<a href=#403 id=403 data-nosnippet>403</a>            hosted: <span class="self">self</span>.hosted,
+<a href=#404 id=404 data-nosnippet>404</a>        }
+<a href=#405 id=405 data-nosnippet>405</a>    }
+<a href=#406 id=406 data-nosnippet>406</a>}
+<a href=#407 id=407 data-nosnippet>407</a>
+<a href=#408 id=408 data-nosnippet>408</a><span class="doccomment">/// What [`Invocation::into_parts`] hands `run_program`, as named fields rather
+<a href=#409 id=409 data-nosnippet>409</a>/// than a tuple whose arity grows with every phase.
+<a href=#410 id=410 data-nosnippet>410</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>InvocationParts {
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) argument: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
+<a href=#412 id=412 data-nosnippet>412</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) input: ProgramInput,
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) deadline: <span class="prelude-ty">Option</span>&lt;Duration&gt;,
+<a href=#414 id=414 data-nosnippet>414</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) heap_limit: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#415 id=415 data-nosnippet>415</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) directory: <span class="prelude-ty">Option</span>&lt;std::path::PathBuf&gt;,
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) environment: <span class="prelude-ty">Option</span>&lt;Vec&lt;(Vec&lt;u8&gt;, Vec&lt;u8&gt;)&gt;&gt;,
+<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) standard_transient: [bool; <span class="number">3</span>],
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) sinks: <span class="prelude-ty">Option</span>&lt;Sinks&gt;,
+<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) words: Vec&lt;Vec&lt;u8&gt;&gt;,
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) words_base: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#421 id=421 data-nosnippet>421</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) default_options: <span class="prelude-ty">Option</span>&lt;(Vec&lt;u8&gt;, i64)&gt;,
+<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) arguments: <span class="prelude-ty">Option</span>&lt;Vec&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;&gt;&gt;,
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: StartType,
+<a href=#424 id=424 data-nosnippet>424</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) address: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
+<a href=#425 id=425 data-nosnippet>425</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) exits: Vec&lt;(std::ffi::c_int, Vec&lt;u8&gt;)&gt;,
+<a href=#426 id=426 data-nosnippet>426</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) classic_thread: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#427 id=427 data-nosnippet>427</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) hosted: bool,
+<a href=#428 id=428 data-nosnippet>428</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) frame_block: FrameBlock,
+<a href=#429 id=429 data-nosnippet>429</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) switch_mode: <span class="prelude-ty">Option</span>&lt;SwitchMode&gt;,
+<a href=#430 id=430 data-nosnippet>430</a>}
+<a href=#431 id=431 data-nosnippet>431</a>
+<a href=#432 id=432 data-nosnippet>432</a><span class="doccomment">/// The one argument string a list of command-line words becomes, or `None`
+<a href=#433 id=433 data-nosnippet>433</a>/// when the list is empty.
+<a href=#434 id=434 data-nosnippet>434</a></span><span class="kw">pub fn </span>join_command_line&lt;I, W&gt;(words: I) -&gt; Invocation
+<a href=#435 id=435 data-nosnippet>435</a><span class="kw">where
+<a href=#436 id=436 data-nosnippet>436</a>    </span>I: IntoIterator&lt;Item = W&gt;,
+<a href=#437 id=437 data-nosnippet>437</a>    W: AsRef&lt;[u8]&gt;,
+<a href=#438 id=438 data-nosnippet>438</a>{
+<a href=#439 id=439 data-nosnippet>439</a>    <span class="kw">let </span><span class="kw-2">mut </span>joined: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt; = <span class="prelude-val">None</span>;
+<a href=#440 id=440 data-nosnippet>440</a>    <span class="kw">let </span><span class="kw-2">mut </span>kept: Vec&lt;Vec&lt;u8&gt;&gt; = Vec::new();
+<a href=#441 id=441 data-nosnippet>441</a>    <span class="kw">for </span>word <span class="kw">in </span>words {
+<a href=#442 id=442 data-nosnippet>442</a>        kept.push(word.as_ref().to_vec());
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">let </span>buffer = joined.get_or_insert_with(Vec::new);
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="comment">// The blank goes in only when something is already accumulated, which
+<a href=#445 id=445 data-nosnippet>445</a>        // is what makes a leading empty word contribute neither text nor
+<a href=#446 id=446 data-nosnippet>446</a>        // separator. `buffer` having been created by `get_or_insert_with`
+<a href=#447 id=447 data-nosnippet>447</a>        // above is what keeps the *presence* of an argument independent of
+<a href=#448 id=448 data-nosnippet>448</a>        // whether any word had bytes in it.
+<a href=#449 id=449 data-nosnippet>449</a>        </span><span class="kw">if </span>!buffer.is_empty() {
+<a href=#450 id=450 data-nosnippet>450</a>            buffer.push(<span class="string">b' '</span>);
+<a href=#451 id=451 data-nosnippet>451</a>        }
+<a href=#452 id=452 data-nosnippet>452</a>        buffer.extend_from_slice(word.as_ref());
+<a href=#453 id=453 data-nosnippet>453</a>    }
+<a href=#454 id=454 data-nosnippet>454</a>    Invocation {
+<a href=#455 id=455 data-nosnippet>455</a>        argument: joined,
+<a href=#456 id=456 data-nosnippet>456</a>        words: kept,
+<a href=#457 id=457 data-nosnippet>457</a>        ..Invocation::none()
+<a href=#458 id=458 data-nosnippet>458</a>    }
+<a href=#459 id=459 data-nosnippet>459</a>}
+<a href=#460 id=460 data-nosnippet>460</a>
+<a href=#461 id=461 data-nosnippet>461</a><span class="attr">#[cfg(test)]
+<a href=#462 id=462 data-nosnippet>462</a></span><span class="kw">mod </span>tests {
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#464 id=464 data-nosnippet>464</a>
+<a href=#465 id=465 data-nosnippet>465</a>    <span class="doccomment">/// The module doc's own measured table, row for row.
+<a href=#466 id=466 data-nosnippet>466</a>    </span><span class="attr">#[test]
+<a href=#467 id=467 data-nosnippet>467</a>    </span><span class="kw">fn </span>command_line_words_join_the_way_the_oracle_joins_them() {
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="kw">let </span>cases: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str], <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;)] = <span class="kw-2">&amp;</span>[
+<a href=#469 id=469 data-nosnippet>469</a>            (<span class="kw-2">&amp;</span>[], <span class="prelude-val">None</span>),
+<a href=#470 id=470 data-nosnippet>470</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b""</span>)),
+<a href=#471 id=471 data-nosnippet>471</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b""</span>)),
+<a href=#472 id=472 data-nosnippet>472</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x"</span>)),
+<a href=#473 id=473 data-nosnippet>473</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x"</span>, <span class="string">""</span>], <span class="prelude-val">Some</span>(<span class="string">b"x "</span>)),
+<a href=#474 id=474 data-nosnippet>474</a>            (<span class="kw-2">&amp;</span>[<span class="string">""</span>, <span class="string">""</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x"</span>)),
+<a href=#475 id=475 data-nosnippet>475</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x"</span>, <span class="string">""</span>, <span class="string">"y"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x  y"</span>)),
+<a href=#476 id=476 data-nosnippet>476</a>            (<span class="kw-2">&amp;</span>[<span class="string">" "</span>, <span class="string">"x"</span>], <span class="prelude-val">Some</span>(<span class="string">b"  x"</span>)),
+<a href=#477 id=477 data-nosnippet>477</a>            (<span class="kw-2">&amp;</span>[<span class="string">" x"</span>], <span class="prelude-val">Some</span>(<span class="string">b" x"</span>)),
+<a href=#478 id=478 data-nosnippet>478</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x "</span>], <span class="prelude-val">Some</span>(<span class="string">b"x "</span>)),
+<a href=#479 id=479 data-nosnippet>479</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a"</span>, <span class="string">"b"</span>, <span class="string">"c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a b c"</span>)),
+<a href=#480 id=480 data-nosnippet>480</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a b c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a b c"</span>)),
+<a href=#481 id=481 data-nosnippet>481</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a  b"</span>, <span class="string">"c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a  b c"</span>)),
+<a href=#482 id=482 data-nosnippet>482</a>            (<span class="kw-2">&amp;</span>[<span class="string">"a,b,c"</span>], <span class="prelude-val">Some</span>(<span class="string">b"a,b,c"</span>)),
+<a href=#483 id=483 data-nosnippet>483</a>            (<span class="kw-2">&amp;</span>[<span class="string">"x "</span>, <span class="string">"y"</span>], <span class="prelude-val">Some</span>(<span class="string">b"x  y"</span>)),
+<a href=#484 id=484 data-nosnippet>484</a>        ];
+<a href=#485 id=485 data-nosnippet>485</a>        <span class="kw">for </span>(words, expected) <span class="kw">in </span>cases {
+<a href=#486 id=486 data-nosnippet>486</a>            <span class="kw">let </span>joined = join_command_line(<span class="kw-2">*</span>words).into_parts().argument;
+<a href=#487 id=487 data-nosnippet>487</a>            <span class="macro">assert_eq!</span>(
+<a href=#488 id=488 data-nosnippet>488</a>                joined.as_deref(),
+<a href=#489 id=489 data-nosnippet>489</a>                <span class="kw-2">*</span>expected,
+<a href=#490 id=490 data-nosnippet>490</a>                <span class="string">"joining {words:?} gave {:?}"</span>,
+<a href=#491 id=491 data-nosnippet>491</a>                joined.as_ref().map(|b| String::from_utf8_lossy(b))
+<a href=#492 id=492 data-nosnippet>492</a>            );
+<a href=#493 id=493 data-nosnippet>493</a>        }
+<a href=#494 id=494 data-nosnippet>494</a>    }
+<a href=#495 id=495 data-nosnippet>495</a>
+<a href=#496 id=496 data-nosnippet>496</a>    <span class="doccomment">/// The absent/empty split, on its own, because it is the one this type
+<a href=#497 id=497 data-nosnippet>497</a>    /// exists for and the table above could satisfy it by accident.
+<a href=#498 id=498 data-nosnippet>498</a>    </span><span class="attr">#[test]
+<a href=#499 id=499 data-nosnippet>499</a>    </span><span class="kw">fn </span>no_words_is_absent_and_one_empty_word_is_present() {
+<a href=#500 id=500 data-nosnippet>500</a>        <span class="macro">assert!</span>(
+<a href=#501 id=501 data-nosnippet>501</a>            join_command_line(Vec::&lt;<span class="kw-2">&amp;</span>str&gt;::new())
+<a href=#502 id=502 data-nosnippet>502</a>                .into_parts()
+<a href=#503 id=503 data-nosnippet>503</a>                .argument
+<a href=#504 id=504 data-nosnippet>504</a>                .is_none()
+<a href=#505 id=505 data-nosnippet>505</a>        );
+<a href=#506 id=506 data-nosnippet>506</a>        <span class="macro">assert_eq!</span>(
+<a href=#507 id=507 data-nosnippet>507</a>            join_command_line([<span class="string">""</span>]).into_parts().argument.as_deref(),
+<a href=#508 id=508 data-nosnippet>508</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..])
+<a href=#509 id=509 data-nosnippet>509</a>        );
+<a href=#510 id=510 data-nosnippet>510</a>        <span class="macro">assert!</span>(Invocation::none().into_parts().argument.is_none());
+<a href=#511 id=511 data-nosnippet>511</a>        <span class="macro">assert_eq!</span>(
+<a href=#512 id=512 data-nosnippet>512</a>            Invocation::with_argument(Vec::new())
+<a href=#513 id=513 data-nosnippet>513</a>                .into_parts()
+<a href=#514 id=514 data-nosnippet>514</a>                .argument
+<a href=#515 id=515 data-nosnippet>515</a>                .as_deref(),
+<a href=#516 id=516 data-nosnippet>516</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b""</span>[..])
+<a href=#517 id=517 data-nosnippet>517</a>        );
+<a href=#518 id=518 data-nosnippet>518</a>    }
+<a href=#519 id=519 data-nosnippet>519</a>}
 </code></pre></div></section></main></body></html>
