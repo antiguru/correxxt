@@ -72,7 +72,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("CHANGESTR", 8, 8, 0),
     ("CHARIN", 16, 3, 0),
     ("CHAROUT", 184, 1, 1),
-    ("CHARS", 26, 0, 1),
+    ("CHARS", 29, 0, 1),
     ("COMPARE", 132, 119, 12),
     ("CONDITION", 47, 0, 0),
     ("COPIES", 479, 447, 0),
@@ -86,7 +86,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("DIGITS", 20, 5, 0),
     ("DIRECTORY", 7, 3, 0),
     ("ERRORTEXT", 151, 140, 0),
-    ("FILESPEC", 76, 0, 0),
+    ("FILESPEC", 86, 0, 0),
     ("FORM", 3, 2, 0),
     ("FORMAT", 721, 710, 10),
     ("FUZZ", 0, 0, 0),
@@ -97,7 +97,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("LENGTH", 32, 32, 0),
     ("LINEIN", 9, 0, 0),
     ("LINEOUT", 27, 0, 0),
-    ("LINES", 53, 6, 0),
+    ("LINES", 58, 6, 0),
     ("LOWER", 5, 5, 0),
     ("MAX", 16, 16, 0),
     ("MIN", 12, 12, 0),
@@ -179,7 +179,7 @@ fn base_bif_yields_the_measured_counts() {
     let raises: usize = measured.iter().map(|r| r.3).sum();
     assert_eq!(
         (calls, rows, raises, calls - rows),
-        (6445, 5067, 189, 1378),
+        (6463, 5067, 189, 1396),
         "the totals moved.{}",
         provenance()
     );
@@ -196,8 +196,8 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         (DropReason::NotAClause, 0, 0),
         (DropReason::UnparsedCallShape, 0, 0),
         (DropReason::ExpectedRaise, 189, 195),
-        (DropReason::MessageSend, 107, 429),
-        (DropReason::UnsupportedStatement, 134, 508),
+        (DropReason::MessageSend, 113, 454),
+        (DropReason::UnsupportedStatement, 132, 501),
         (DropReason::NumericNotConstant, 9, 14),
         (DropReason::UnresolvedFixture, 121, 121),
         (DropReason::InFileRoutine, 3, 8),
@@ -240,7 +240,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         provenance()
     );
     let dropped: usize = measured.values().map(|v| v.1).sum();
-    assert_eq!(dropped, 1378, "the drop total moved.{}", provenance());
+    assert_eq!(dropped, 1396, "the drop total moved.{}", provenance());
 }
 
 /// A real lower bound on the rows side, so that conservation cannot be

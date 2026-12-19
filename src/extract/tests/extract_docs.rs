@@ -76,7 +76,7 @@ fn every_row_set_is_exactly_what_its_extractor_derives_today() {
              rows committed and no longer derived ({}): {vanished:#?}\n\
              If both lists are empty the header moved, which is policed the same way.\n\
              Regenerate with:\n  cargo run -p correxxt-extract --bin rexx-extract-docs -- \
-             --oodocs ../oodocs --interpreter ../interpreter --out corpus/docs\n\
+             --oodocs oodocs --interpreter third_party/ooRexx/interpreter --out corpus/docs\n\
              and read the diff -- a row that stops being derived is as red as one that appears.",
             appeared.len(),
             vanished.len()
