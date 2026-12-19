@@ -2017,11 +2017,11 @@ on 2026-12-11 (#1456).
 
 ## 212. DateTime's negative first weekday
 
-`DateTime`'s `setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as
-for any other number outside 0 to 7. ooRexx takes a negative whole number and
-starts the week on the day it names modulo 7, while it refuses 8 and over
-([rule](r:class.datetime.deviation.212)). Ruled by the owner on 2026-12-11
-(#1456).
+A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
+88.916` for a negative number, as for any other number outside 0 to 7. ooRexx
+takes a negative whole number and starts the week on the day it names modulo 7,
+while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
+the owner on 2026-12-11 (#1456).
 
 ## 213. An array read from a VariableReference
 
