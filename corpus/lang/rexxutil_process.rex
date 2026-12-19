@@ -20,7 +20,7 @@ stat = statFields('/proc/self/stat')
 say 'pid' (SysQueryProcess() = stat~pid) (SysQueryProcess('pid') = stat~pid) (SysQueryProcess('Pid'||'00'x||'x') = stat~pid)
 say 'ppid' (SysQueryProcess('PPID') = stat~ppid)
 parent = statFields('/proc/'stat~ppid'/stat')
-say 'pgid of the parent' (SysQueryProcess('pgid') = parent~group)
+say 'pgid' (SysQueryProcess('pgid') = stat~group)
 say 'pprio' (SysQueryProcess('PPRIO') = statFields('/proc/thread-self/stat')~nice)
 say translate(SysQueryProcess('PTIME'), '9999999999', '0123456789')
 parse value SysQueryProcess('pmem') with label size
