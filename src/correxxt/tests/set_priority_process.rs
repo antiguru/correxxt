@@ -5,7 +5,6 @@
 //! an in-process run can have the interpreter on that first thread.
 
 #![cfg(target_os = "linux")]
-#![expect(clippy::disallowed_methods, reason = "this harness runs a real process")]
 
 use std::path::Path;
 use std::process::{Command, Stdio};
