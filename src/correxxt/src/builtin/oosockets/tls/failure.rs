@@ -6,7 +6,7 @@ use rustls::{AlertDescription, Error};
 
 use super::config::certificate_words;
 use super::x509;
-use crate::builtin::oosockets::error::{NetError, Place};
+use crate::builtin::oosockets::error::{Kind, NetError, Place};
 
 /// A failure of TLS on a connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +87,7 @@ impl Failed {
             number: self.number,
             text: String::new(),
             place: Place::Tls,
+            kind: Kind::Other,
         }
     }
 }

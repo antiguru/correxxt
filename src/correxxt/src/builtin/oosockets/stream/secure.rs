@@ -21,7 +21,7 @@ use super::{
     Answered, Connection, Reading, Shared, Status, arg, check_count, connection, notready,
 };
 use crate::builtin::oosockets::certificate;
-use crate::builtin::oosockets::error::{self, Layer, NetError, Place, Subject};
+use crate::builtin::oosockets::error::{self, Kind, Layer, NetError, Place, Subject};
 use crate::builtin::oosockets::secured::{self, Secured, SharedFacts};
 use crate::builtin::oosockets::tls::config::{self, Client};
 use crate::builtin::oosockets::tls::settings::Settings;
@@ -117,6 +117,7 @@ pub(crate) fn not_a_name(subject: Subject<'_>) -> Failure {
         number: 0,
         text: String::new(),
         place: Place::Tls,
+        kind: Kind::Other,
     };
     error::raise(Layer::Tls, &error, subject)
 }
@@ -641,6 +642,7 @@ fn refused(words: &str) -> NetError {
         number: 0,
         text: String::new(),
         place: Place::Tls,
+        kind: Kind::Other,
     }
 }
 
