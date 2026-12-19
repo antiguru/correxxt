@@ -1,0 +1,20 @@
+[package]
+name = "correxxt-highlight"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Classifies the spans of a Rexx program for syntax highlighting, from correxxt's own scanner and parser"
+publish = false
+
+[lib]
+# `cdylib` is the module a page loads where the crate is built for
+# `wasm32-unknown-unknown`; `rlib` is everything else, the tests included.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+correxxt-parse.workspace = true
+
+[lints]
+workspace = true

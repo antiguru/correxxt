@@ -323,6 +323,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "correxxt-highlight"
+version = "0.1.0"
+dependencies = [
+ "correxxt-parse",
+]
+
+[[package]]
 name = "correxxt-inventory"
 version = "0.1.0"
 dependencies = [
