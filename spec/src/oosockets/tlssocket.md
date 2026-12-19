@@ -25,7 +25,9 @@ before anything is looked up: the certificate is verified for one host, and a
 list of hosts to try is a `TCPSocket`'s, which `startTLS` with the name the
 certificate has secures. Where the handshake fails, the socket is closed and
 `new` raises [the errors](r:oosockets.tlssocket.errors). A halt during the
-handshake closes the socket too.
+handshake closes the socket too. When a change to the system's trusted
+certificates made while the program runs is seen by a later handshake is not
+specified.
 
 ```rexx
 nl = "0a"x

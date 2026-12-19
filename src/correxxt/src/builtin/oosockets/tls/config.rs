@@ -10,7 +10,7 @@
 //! (`r[oosockets.index.trust.exact]`). A pin is checked after the
 //! verification, which it does not replace.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{ResolvesClientCert, WebPkiServerVerifier};
@@ -242,18 +242,35 @@ fn anchors(settings: &Settings) -> RootCertStore {
     roots
 }
 
-/// The system's verifier, made once for the process: making it loads the
-/// system's trusted certificates (`r[oosockets.index.trust.system]`).
+/// The system's verifier, one for the process once it is made: making it
+/// loads the system's trusted certificates (`r[oosockets.index.trust.system]`).
+/// A failure to make it is not kept, so that a later handshake tries again
+/// (`r[oosockets.tlssocket.new]`).
 fn system_verifier() -> Result<Arc<dyn ServerCertVerifier>, Error> {
-    static SYSTEM: OnceLock<Result<Arc<dyn ServerCertVerifier>, Error>> = OnceLock::new();
-    SYSTEM
-        .get_or_init(|| {
-            rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
-                let verifier: Arc<dyn ServerCertVerifier> = Arc::new(verifier);
-                verifier
-            })
+    static SYSTEM: Mutex<Option<Arc<dyn ServerCertVerifier>>> = Mutex::new(None);
+    system_verifier_by(&SYSTEM, || {
+        rustls_platform_verifier::Verifier::new(provider()).map(|verifier| {
+            let verifier: Arc<dyn ServerCertVerifier> = Arc::new(verifier);
+            verifier
         })
-        .clone()
+    })
+}
+
+/// The system's verifier kept in `slot`, made by `make` where none is kept.
+/// A verifier made is kept, a failure is not.
+fn system_verifier_by(
+    slot: &Mutex<Option<Arc<dyn ServerCertVerifier>>>,
+    make: impl FnOnce() -> Result<Arc<dyn ServerCertVerifier>, Error>,
+) -> Result<Arc<dyn ServerCertVerifier>, Error> {
+    // The lock is held while the verifier is made, so that handshakes that
+    // start together load the store once.
+    let mut kept = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(verifier) = kept.as_ref() {
+        return Ok(Arc::clone(verifier));
+    }
+    let verifier = make()?;
+    *kept = Some(Arc::clone(&verifier));
+    Ok(verifier)
 }
 
 /// The other end's certificate as a client's verification saw it, which a

@@ -366,3 +366,31 @@ fn another_failure_of_the_system_verifier_fails_the_client() {
     let made = ServerVerifier::with_system(Arc::new(Settings::default()), Some(broken));
     assert!(matches!(made, Err(Error::General(why)) if why == "the system's store is unreadable"));
 }
+
+/// The system's verifier is kept once made, and a failure to make it is not:
+/// the next handshake makes it again (`r[oosockets.tlssocket.new]`).
+#[test]
+fn a_failure_to_make_the_system_verifier_is_not_kept() {
+    let slot = Mutex::new(None);
+    let made = std::cell::Cell::new(0);
+    let failing = || {
+        made.set(made.get() + 1);
+        Err(Error::General("the store cannot be read".to_string()))
+    };
+    assert!(system_verifier_by(&slot, failing).is_err());
+    let mut roots = RootCertStore::empty();
+    roots.add_parsable_certificates(files::trusted(&fixture("ca.pem"), b"").unwrap());
+    let working = || {
+        made.set(made.get() + 1);
+        let verifier: Arc<dyn ServerCertVerifier> =
+            WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider())
+                .build()
+                .map_err(|error| Error::General(error.to_string()))?;
+        Ok(verifier)
+    };
+    let first = system_verifier_by(&slot, working).expect("made after a failure");
+    let again =
+        system_verifier_by(&slot, || panic!("the verifier is kept")).expect("the kept verifier");
+    assert!(Arc::ptr_eq(&first, &again));
+    assert_eq!(made.get(), 2);
+}
