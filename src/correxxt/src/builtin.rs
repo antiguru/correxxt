@@ -10,6 +10,8 @@ use crate::error::{Failure, Raised};
 use crate::value::Rendered;
 use crate::{Interp, Loud};
 
+/// The UTC calendar the C-shaped stamp routines read and build through.
+pub(crate) mod civil;
 /// Crate-visible because the eight base conversions are methods on `String`
 /// as well as builtins -- `B2X` and the rest of the eight -- and the cores
 /// here are what keep the two forms from coming to disagree about a grouping

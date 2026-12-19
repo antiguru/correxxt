@@ -125,6 +125,45 @@ why the selected revisions belong together. After updating the pins, follow
 [Setup](#setup) to verify the checkouts, regenerate the inventories and documentation
 fixtures, and compare the public interface.
 
+The pins live in several places, and a bump moves all of them in one commit.
+Commit the new `third_party/ooRexx` gitlink before running
+`scripts/setup-third-party.sh`, because its `git submodule update` resets an
+uncommitted gitlink. Build the oracle in the bump's own worktree, and link that
+`third_party/oracle`, `ootest` and `oodocs` into every follow-up worktree. The
+oracle build starts an `rxapi` daemon in the shared runtime directory, so stop it
+by PID once the build ends. After the bump merges, run setup again in each
+checkout that kept the old pins.
+
+* `scripts/setup-third-party.sh`: `OOTEST_REVISION` and `OODOCS_REVISION`.
+* `corpus/suite-revision.txt`, and the `OOTEST_REVISION` constant in
+  `src/correxxt/tests/bif_assertions.rs`, `keyword_assertions.rs`,
+  `src/extract/tests/extract_bif.rs` and `extract_keyword.rs`.
+* The `# ootest revision N` stamp of `corpus/suite-licences.txt`,
+  `corpus/suite-not-run.txt`, `corpus/keyword-groups.txt`,
+  `corpus/bif-exempt.txt` and `corpus/keyword-exempt.txt`.
+
+The regenerated sources pull further changes after them. A new error code needs a
+text in `src/inventory/messages/<major>.tsv`, a macro in
+`include/oorexxerrors.h` and the message count in `src/inventory/tests/errors.rs`;
+the concurrency fixtures cannot be derived until the texts exist. Regenerate
+`corpus/docs` with
+`cargo run -p correxxt-extract --bin rexx-extract-docs -- --oodocs oodocs --interpreter third_party/ooRexx/interpreter --out corpus/docs`,
+and update the count tables of `extract_bif.rs` and `extract_keyword.rs`. Build
+with `cargo build --workspace` before the tests, so `rexx` has its library and
+`rxapi` beside it.
+
+New and changed ooTest groups need rows of their own:
+
+* A new RexxUtil or extension group goes in `corpus/suite-rexxutil-groups.txt`.
+* A Windows-only test gets its derived `NotRun` row, and a group that tests a
+  feature correxxt does not implement yet gets an `Excluded` row naming the
+  issue that tracks the feature.
+* An `Unspecified` row names assertion lines by number, so check each one in a
+  changed group against the same text at its new line.
+* A group in the simulation gate gets its `corpus/sim-gate.tsv` rows, its
+  calibration and its grown oracle sets (see [Simulation](design/testing.md#simulation)).
+* The `classic_api` group counts follow the oracle's own counts for the group.
+
 When ooTest changes, regenerate the two concurrency fixtures. From the repository
 root, run the following commands one at a time under the [memory cap](../AGENTS.md).
 The override selects the directory to scan. In this mode the test prints both
@@ -156,6 +195,8 @@ results. Keep fixture allowances specific to the measured differences.
 
 Follow the [testing guide](design/testing.md) for focused checks. On the exact
 intended bump PR head, inspect the [Gate workflow](../.github/workflows/gate.yml).
+A push cancels the Gate run of the same branch, so collect fixes and push them
+together.
 Reuse an existing run for that SHA. Verify that **workspace in gate mode** ran
 with `REXX_CORPUS_GATE=1` and passed. A green decision job can leave the workspace
 job skipped. Report the three pins, tested SHA, run link, pass/fail/ignored
