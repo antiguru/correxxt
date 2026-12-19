@@ -6,8 +6,8 @@
 //! (`unshare -rn`) with a dummy interface and the neighbour `10.9.9.2` left
 //! unresolved, and a socket with a small `sendBufferSize` fills up on its fifth
 //! datagram. Where `unshare` or `ip` is missing, or the system refuses an
-//! unprivileged network namespace, the tests print that they were skipped and
-//! pass.
+//! unprivileged network namespace, the tests fail naming the reason; they do
+//! not skip (`docs/developing.md`).
 
 #![cfg(target_os = "linux")]
 
@@ -82,14 +82,10 @@ struct GivenUp {
 }
 
 /// Runs the program with `sendTimeout` `limit` on a socket that is connected
-/// where `connected` says so, and answers what the send raised. `None` where
-/// the test cannot run here.
-fn run(case: &str, limit: &str, connected: bool) -> Option<GivenUp> {
+/// where `connected` says so, and answers what the send raised.
+fn run(case: &str, limit: &str, connected: bool) -> GivenUp {
     if let Some(reason) = unavailable() {
-        eprintln!(
-            "*** SKIPPED -- {case} needs a network namespace and the `ip` command: {reason} ***"
-        );
-        return None;
+        panic!("{case} needs a network namespace and the `ip` command: {reason}");
     }
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("udp-send-timeout-{case}"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -128,11 +124,11 @@ fn run(case: &str, limit: &str, connected: bool) -> Option<GivenUp> {
     };
     drop(service);
     let _ = std::fs::remove_dir_all(&dir);
-    Some(GivenUp {
+    GivenUp {
         code: code.to_owned(),
         name: name.to_owned(),
         seconds: seconds.parse().expect("a number of seconds"),
-    })
+    }
 }
 
 /// The condition is `SYNTAX 48.3` and its error name `ETIMEDOUT`.
@@ -146,9 +142,7 @@ fn assert_timed_out(case: &str, given_up: &GivenUp) {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn an_unconnected_send_gives_up_after_the_limit() {
-    let Some(given_up) = run("unconnected", "0.5", false) else {
-        return;
-    };
+    let given_up = run("unconnected", "0.5", false);
     assert_timed_out("unconnected", &given_up);
     assert!(
         (0.5..10.0).contains(&given_up.seconds),
@@ -161,9 +155,7 @@ fn an_unconnected_send_gives_up_after_the_limit() {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn a_limit_of_zero_gives_up_at_once() {
-    let Some(given_up) = run("zero", "0", false) else {
-        return;
-    };
+    let given_up = run("zero", "0", false);
     assert_timed_out("zero", &given_up);
     assert!(
         given_up.seconds < 0.4,
@@ -176,9 +168,7 @@ fn a_limit_of_zero_gives_up_at_once() {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn a_connected_send_gives_up_after_the_limit() {
-    let Some(given_up) = run("connected", "0.5", true) else {
-        return;
-    };
+    let given_up = run("connected", "0.5", true);
     assert_timed_out("connected", &given_up);
     assert!(
         (0.5..10.0).contains(&given_up.seconds),
