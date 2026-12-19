@@ -802,31 +802,37 @@ const CYCLE_MICROS: i64 = 146_097 * MICROSECONDS_IN_DAY;
 const OFFSET_FIRST: i64 = -8_334_601_228_800 * MICROSECONDS;
 const OFFSET_LAST: i64 = 8_210_266_876_800 * MICROSECONDS - 1;
 
+/// `unix_micros` moved whole 400-year cycles into the years jiff reads,
+/// -9,999 to 9,999, where the zone answers as it does at `unix_micros`: past
+/// the zone's last transition (or before its first) either way. `None`
+/// outside [`OFFSET_FIRST`] to [`OFFSET_LAST`].
+fn within_jiff_years(unix_micros: i64) -> Option<i64> {
+    if !(OFFSET_FIRST..=OFFSET_LAST).contains(&unix_micros) {
+        return None;
+    }
+    let low = jiff::Timestamp::MIN.as_microsecond() + CYCLE_MICROS / 400;
+    let high = jiff::Timestamp::MAX.as_microsecond() - CYCLE_MICROS / 400;
+    let mut at = unix_micros;
+    if at > high {
+        at -= (at - high).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    if at < low {
+        at += (low - at).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    Some(at)
+}
+
 /// Microseconds the host's local zone is ahead of UTC at `utc_micros`,
 /// which is [`UNIX_BASE_TIME`]-based like every other reading here.
 ///
 /// `.File`'s timestamps read through this too: a file's stamp is encoded at
 /// the offset in force **at that stamp**, not at the offset in force now.
-/// jiff reads years -9,999 to 9,999; an instant past them is read 400 years
-/// at a time nearer, where the zone answers the same, since it is past the
-/// zone's last transition (or before its first) either way.
 pub(crate) fn local_offset_micros(utc_micros: i64) -> i64 {
-    let mut unix_micros = utc_micros - UNIX_BASE_TIME;
-    if !(OFFSET_FIRST..=OFFSET_LAST).contains(&unix_micros) {
-        return 0;
-    }
-    let low = jiff::Timestamp::MIN.as_microsecond() + CYCLE_MICROS / 400;
-    let high = jiff::Timestamp::MAX.as_microsecond() - CYCLE_MICROS / 400;
-    if unix_micros > high {
-        unix_micros -= (unix_micros - high).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
-    }
-    if unix_micros < low {
-        unix_micros += (low - unix_micros).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
-    }
-    match jiff::Timestamp::from_microsecond(unix_micros) {
-        Ok(at) => i64::from(host_zone().to_offset(at).seconds()) * MICROSECONDS,
-        Err(_) => 0,
-    }
+    within_jiff_years(utc_micros - UNIX_BASE_TIME)
+        .and_then(|at| jiff::Timestamp::from_microsecond(at).ok())
+        .map_or(0, |at| {
+            i64::from(host_zone().to_offset(at).seconds()) * MICROSECONDS
+        })
 }
 
 /// The seconds `zone` is ahead of UTC at `utc_micros`, as
