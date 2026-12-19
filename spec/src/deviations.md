@@ -2456,3 +2456,24 @@ such a host raises the same before it connects
 handshake with the name: with `""` it checks no name, so that a certificate
 made for another host is accepted, and another name is checked as a host name. Ruled by
 the owner on 2026-12-19 (#1245).
+
+## 252. Reads after a failed server handshake fail again at once
+
+After the handshake of a `TLSServerSocket`'s accepted socket has failed, every
+later read of the socket raises `NOTREADY` at once with the description
+`ERROR:TLS handshake failed:` and the failure's words, as the first did, and
+`chars` answers 0 ([rule](r:oosockets.tlsserversocket.deviation.252)). ooRexx
+r13934 fails only the first read: a later read waits out `readTimeout` and
+ends with `NOTREADY:TIMEOUT`, `chars` answers 1, and a read ends with
+`NOTREADY:EOF` only once the client has closed the connection. Ruled by the
+owner on 2026-12-19 (#1245).
+
+## 253. TLS records held after a write timed out
+
+Where a write of a `TLSSocket` has timed out with records that TLS has made
+and not written, `flush` waits for them and raises `NOTREADY` with
+`NOTREADY:TIMEOUT` if it cannot write them, and a `close` whose other end has
+gone before they were written reports `ERROR:ECONNRESET` and the system's
+words ([rule](r:oosockets.tlssocket.deviation.253)). ooRexx r13934 answers
+`READY:` from `flush` without writing them, and answers `READY:` from `close`
+and loses them. Ruled by the owner on 2026-12-19 (#1245).

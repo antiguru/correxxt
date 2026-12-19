@@ -1,7 +1,7 @@
 ---
 element: "TLSSocket"
 kind: class
-deviations: [251]
+deviations: [251, 253]
 ---
 
 # TLSSocket
@@ -313,7 +313,7 @@ TLS holds output of its own: the records it has made and not written, and
 before the handshake is made the bytes given to it. A write returns once they
 are written too, and `flush`, `close` and `shutdownOutput` wait for them, all
 within `writeTimeout`, and a socket is writable for `select` once they are
-written.
+written ([the deviation rule](r:oosockets.tlssocket.deviation.253)).
 
 r[oosockets.tlssocket.end]
 The stream ends where the other end says it closes the connection (TLS's
@@ -328,7 +328,7 @@ the socket's output is shut, after what was written ([the held
 rule](r:oosockets.tlssocket.held)). Where the other end has gone, a `close`
 that had written everything but TLS's closing message ends as a close without
 TLS does, and one that had more left fails as a write whose connection failed
-does. `abort` says nothing and resets the
+does ([the deviation rule](r:oosockets.tlssocket.deviation.253)). `abort` says nothing and resets the
 connection. A close that waits with `linger` takes a reset the other end
 answers TLS's closing message with as the other end's close.
 
@@ -458,4 +458,68 @@ show: procedure
 48.4 not a host name or address TLS
 UNKNOWN:
 48.4 not a host name or address TLS
+```
+
+r[oosockets.tlssocket.deviation.253]
+Where a write has timed out with records that TLS has made and not written,
+`flush` waits for them within `writeTimeout` and raises `NOTREADY` with the
+description `NOTREADY:TIMEOUT` if it cannot write them, and a `close` whose
+other end has gone before they were written fails as a write whose connection
+failed does, with `ERROR:ECONNRESET` and the system's words
+([the held rule](r:oosockets.tlssocket.held)). ooRexx's `flush` answers
+`READY:` without writing them, and its `close` answers `READY:` and loses them
+([Deviation 253](../deviations.md)).
+
+```rexx
+nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c~lineOut("hi")
+c~writeTimeout = 0.5
+say "charOut" (c~charOut(copies("x", 8000000)) > 0) c~description
+c~writeTimeout = 0.3
+say "flush" c~flush c~description
+call syssleep 1.5
+say "close" c~close~word(1) c~description~word(1)
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  line = s~lineIn
+  call syssleep 1
+  s~close
+  return "server read" line
+```
+
+```output
+charOut 1 NOTREADY:TIMEOUT
+flush NOTREADY:TIMEOUT NOTREADY:TIMEOUT
+close ERROR:ECONNRESET ERROR:ECONNRESET
+server read hi
 ```

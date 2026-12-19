@@ -1,6 +1,7 @@
 ---
 element: "TLSServerSocket"
 kind: class
+deviations: [252]
 ---
 
 # TLSServerSocket
@@ -124,6 +125,8 @@ failure's words](r:oosockets.tlssocket.failures). A method that asks what the
 handshake agreed on then raises `NOTREADY` and returns what it returns where
 no handshake was made. A handshake that runs out of time raises `NOTREADY`
 with the description `NOTREADY:TIMEOUT`, and a later call goes on with it.
+After a handshake has failed, every later read fails the same way at once
+([the deviation rule](r:oosockets.tlsserversocket.deviation.252)).
 
 ```rexx
 nl = "0a"x
@@ -241,3 +244,65 @@ bye
 bye
 ```
 
+## Deviations
+
+r[oosockets.tlsserversocket.deviation.252]
+After a handshake of [`accept`'s](r:oosockets.tlsserversocket.accept) has
+failed, every later read of the socket fails as the first did, at once: it
+raises `NOTREADY`, `state` stays `ERROR` and `description` stays `ERROR:TLS
+handshake failed:` with the failure's words, and `chars` answers 0. ooRexx
+fails only the first read. A later read waits out `readTimeout` and ends with
+`NOTREADY:TIMEOUT`, `chars` answers 1 where the client's bytes were not
+taken, and a read ends with `NOTREADY:EOF` only once the client has closed the
+connection ([Deviation 252](../deviations.md)).
+
+```rexx
+nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~lineOut("GET / HTTP/1.0")
+s = srv~accept
+s~readTimeout = 1
+do i = 1 to 3
+  call read s, i
+end
+say "chars" s~chars
+s~close; c~close; srv~close
+junk = .file~new("site.pem")~delete
+exit
+read: procedure
+  use arg s, i
+  signal on notready
+  line = s~lineIn
+notready:
+  say i s~state s~description~left(26)~strip
+  return
+::requires "oosockets.cls"
+```
+
+```output
+1 ERROR ERROR:TLS handshake failed
+2 ERROR ERROR:TLS handshake failed
+3 ERROR ERROR:TLS handshake failed
+chars 0
+```
