@@ -331,23 +331,6 @@ place of servers an interface does not have, and with a link-local address
 (`127.0.0.1`) where none of them has any; and 5 seconds and 2 rounds. They are
 read anew for each lookup begun and each reading of the attributes.
 
-r[oosockets.dns.servers.test]
-The environment variable `OOSOCKETS_TEST_DNS`, which is for the package's own
-tests, stands for the system's settings where it holds the seconds, the rounds,
-and then one or more addresses each followed by its port, separated by blanks
-(`"2 1 127.0.0.1 5353"`).
-
-```rexx
-call value "OOSOCKETS_TEST_DNS", "0.3 2 127.0.0.1 5353", "ENVIRONMENT"
-n = .Network
-say n~nameServers[1] n~nameServerTimeout n~nameServerAttempts
-::requires "oosockets.cls"
-```
-
-```output
-127.0.0.1 5353 0.3 2
-```
-
 r[oosockets.dns.nameservers.get]
 `nameServers` returns a new `Array` of the servers, each a string: its address
 as [the addresses rule](r:oosockets.index.addresses.shown) shows it, and,
@@ -396,8 +379,7 @@ r[oosockets.dns.nameservertimeout.set]
 `nameServerTimeout=` sets them, for every lookup begun from then on, to a
 number of seconds above 0, fractions allowed, or to `.nil`, the system's again.
 A number above 0 that is smaller than a nanosecond is a nanosecond.
-A negative number raises `88.925`, and 0 or anything that is not a number
-`88.917`.
+0, a negative number and anything that is not a number raise `88.917`.
 
 r[oosockets.dns.nameserverattempts]
 `nameServerAttempts` returns the rounds a lookup makes, a whole number, as set,
@@ -432,7 +414,7 @@ syntax: say condition("o")~code
 ```output
 0.50 5
 88.917
-88.925
+88.917
 88.917
 88.905
 88.907

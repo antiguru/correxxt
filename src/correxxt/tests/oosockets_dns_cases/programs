@@ -3,7 +3,7 @@
 # spec: oosockets.dns.nameservers.get oosockets.dns.nameservers.set
 # spec: oosockets.dns.nameservertimeout oosockets.dns.nameservertimeout.set
 # spec: oosockets.dns.nameserverattempts oosockets.dns.nameserverattempts.set oosockets.dns.servers
-# spec: oosockets.dns.servers.test oosockets.dns.record oosockets.dns.deviation.223
+# spec: oosockets.dns.record oosockets.dns.deviation.223
 # Network~lookup and its settings as a program sees them. Every program that
 # looks up asks a name server of its own on 127.0.0.1, a UDPSocket that
 # answers each question with the records it is given (.Dns below).
@@ -61,15 +61,17 @@ out> 88.917 Argument type must be the number of a type of records; found "0255".
 out> 88.925 Argument timeout must be zero or a positive number; found "-1".
 out> 88.917 Argument timeout must be .nil or a number of seconds; found "x".
 
-# the settings: as the tests' variable says them, as set, and .nil for the
-# variable's again; values that are not taken leave them as they were
+# the settings: as set, and .nil for the system's again; values that are not
+# taken leave them as they were
 program
-call value "OOSOCKETS_TEST_DNS", "0.3 2 127.0.0.1 5353 ::1 53", "ENVIRONMENT"
 n = .Network
+n~nameServers = .array~of("127.0.0.1 5353", "::1")
+n~nameServerTimeout = "0.3"
+n~nameServerAttempts = 2
 say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
 n~nameServers = .list~of("192.0.2.1 53", "2001:DB8::1  05353")
 n~nameServerTimeout = "0.50"
-n~nameServerAttempts = "05"
+n~nameServerAttempts = "07"
 say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
 a = n~nameServers; a[1] = "changed"
 say n~nameServers[1]
@@ -89,7 +91,9 @@ call try 'x = n~nameServerTimeout(1)'
 call try 'n~send("nameServers=", .array~of("192.0.2.1"), 2)'
 say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
 n~nameServers = .nil; n~nameServerTimeout = .nil; n~nameServerAttempts = .nil
-say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
+-- The system's settings are not the set ones: it has no timeout of 0.50, no
+-- 7 rounds, and no server by the documentation address.
+say (n~nameServers~makeString("L", ",") \== "192.0.2.1,2001:db8::1 5353") (n~nameServerTimeout \== "0.50") (n~nameServerAttempts \== 7)
 exit
 try:
   signal on syntax name bad
@@ -104,14 +108,14 @@ bad:
 ----
 rc> 0
 out> 127.0.0.1 5353,::1 | 0.3 | 2
-out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 5
+out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 7
 out> 192.0.2.1
 out> 88.917 Argument nameServers must be .nil or a collection of name servers; found 192.0.2.1.
 out> 88.917 Argument nameServers must not be an empty collection.
 out> 88.917 Argument nameServers item 2 must be an address, or an address and a port; found The NIL object.
 out> 88.917 Argument nameServers item 2 must be an address, or an address and a port; found ns.example.test.
 out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds above 0; found 0.
-out> 88.925 Argument nameServerTimeout must be zero or a positive number; found "-1".
+out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds above 0; found -1.
 out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds; found "x".
 out> 88.905 Argument nameServerAttempts must be a positive whole number; found "1.5".
 out> 88.905 Argument nameServerAttempts must be a positive whole number; found "x".
@@ -120,8 +124,8 @@ out> 88.907 Argument nameServerAttempts must be in the range 1 to 100; found "10
 out> 93.902 Too many arguments for method; the maximum is 0.
 out> 93.902 Too many arguments for method; the maximum is 0.
 out> 93.902 Too many arguments for method; the maximum is 1.
-out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 5
-out> 127.0.0.1 5353,::1 | 0.3 | 2
+out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 7
+out> 1 1 1
 
 # a record of each kind, with its own attributes and .nil for the others
 program

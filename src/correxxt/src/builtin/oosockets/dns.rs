@@ -85,10 +85,10 @@ fn not_a_name(name: &[u8]) -> Failure {
 }
 
 /// The servers, the wait for each and the rounds a lookup begun now goes
-/// by: each as set, else as the tests' variable or the system says
+/// by: each as set, else as the system says
 /// (`r[oosockets.dns.servers]`).
 fn effective(interp: &Interp) -> (Vec<SocketAddr>, std::time::Duration, u32) {
-    let standing = servers::standing(interp);
+    let standing = servers::system();
     let servers = interp.name_servers.clone().unwrap_or(standing.servers);
     let wait = interp
         .name_server_timeout
@@ -409,7 +409,7 @@ pub(crate) fn set_name_servers(
 }
 
 /// `nameServerTimeout`: the seconds each server is waited for, as set, else
-/// as the tests' variable or the system says
+/// as the system says
 /// (`r[oosockets.dns.nameservertimeout]`).
 pub(crate) fn name_server_timeout(
     interp: &mut Interp,
@@ -420,13 +420,13 @@ pub(crate) fn name_server_timeout(
     check_count(args, 0, 0)?;
     let text = match interp.name_server_timeout.as_ref() {
         Some((text, _)) => text.clone(),
-        None => servers::standing(interp).timeout.0,
+        None => servers::system().timeout.0,
     };
     Ok(Some(interp.text_built(text)))
 }
 
 /// `nameServerTimeout=`: a number of seconds above 0, or `.nil` for the
-/// system's again; not a number and 0 are 88.917, a negative number 88.925
+/// system's again; not a number, 0 and a negative number are 88.917
 /// (`r[oosockets.dns.nameservertimeout.set]`).
 pub(crate) fn set_name_server_timeout(
     interp: &mut Interp,
@@ -440,16 +440,16 @@ pub(crate) fn set_name_server_timeout(
         interp.name_server_timeout = None;
         return Ok(None);
     }
-    let limit = wait::seconds(interp, value, "nameServerTimeout")?;
     let text = interp.to_text(value).into_owned();
+    // 0 and below is 88.917 (`r[oosockets.dns.nameservertimeout.set]`); what is
+    // not a number is that of `wait::seconds`.
+    if Number::parse_bytes(&text).is_some_and(|n| n.signum() <= 0) {
+        let mut found = b"must be .nil or a number of seconds above 0; found ".to_vec();
+        found.extend_from_slice(&text);
+        return Err(Raised::syntax(88, 917, vec![b"nameServerTimeout".to_vec(), found]).into());
+    }
+    let limit = wait::seconds(interp, value, "nameServerTimeout")?;
     let wait = match limit {
-        Some(wait)
-            if wait.is_zero() && Number::parse_bytes(&text).is_some_and(|n| n.signum() == 0) =>
-        {
-            let mut found = b"must be .nil or a number of seconds above 0; found ".to_vec();
-            found.extend_from_slice(&text);
-            return Err(Raised::syntax(88, 917, vec![b"nameServerTimeout".to_vec(), found]).into());
-        }
         // A positive number below the clock's smallest step is that step.
         Some(wait) => wait.max(std::time::Duration::from_nanos(1)),
         None => std::time::Duration::MAX,
@@ -459,7 +459,7 @@ pub(crate) fn set_name_server_timeout(
 }
 
 /// `nameServerAttempts`: the rounds `lookup` makes, as set, else as the
-/// tests' variable or the system says (`r[oosockets.dns.nameserverattempts]`).
+/// system says (`r[oosockets.dns.nameserverattempts]`).
 pub(crate) fn name_server_attempts(
     interp: &mut Interp,
     _receiver: ObjRef,
@@ -469,7 +469,7 @@ pub(crate) fn name_server_attempts(
     check_count(args, 0, 0)?;
     let rounds = interp
         .name_server_attempts
-        .unwrap_or_else(|| servers::standing(interp).attempts);
+        .unwrap_or_else(|| servers::system().attempts);
     Ok(Some(number(interp, rounds)))
 }
 

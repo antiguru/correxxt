@@ -1,6 +1,6 @@
 use std::net::{IpAddr, SocketAddr};
 
-use super::{Settings, adapter_servers, resolv_conf, server_item, server_text, test_value};
+use super::{Settings, adapter_servers, resolv_conf, server_item, server_text};
 
 /// The cases [`settings_as_written`] reads.
 const SERVER_CASES: &str = "tests/oosockets_dns_cases/servers";
@@ -23,9 +23,8 @@ fn shown(settings: &Settings) -> String {
     )
 }
 
-/// **The system's settings are those of `resolv.conf`, the tests' those of
-/// their variable, and a server a program gives is an address and maybe a
-/// port** (`r[oosockets.dns.servers.system]`, `r[oosockets.dns.servers.test]`,
+/// **The system's settings are those of `resolv.conf`, and a server a program
+/// gives is an address and maybe a port** (`r[oosockets.dns.servers.system]`,
 /// `r[oosockets.dns.nameservers.set]`, `r[oosockets.dns.nameservers.get]`).
 #[test]
 fn settings_as_written() {
@@ -35,16 +34,6 @@ fn settings_as_written() {
             cases += 1;
             match case.directive.as_str() {
                 "resolv" => shown(&resolv_conf(case.input.as_bytes())),
-                "variable" => {
-                    let mut out = String::new();
-                    for line in case.input.lines() {
-                        match test_value(quoted(line).as_bytes()) {
-                            Some(settings) => out.push_str(&shown(&settings)),
-                            None => out.push_str("none\n"),
-                        }
-                    }
-                    out
-                }
                 "item" => {
                     let mut out = String::new();
                     for line in case.input.lines() {
