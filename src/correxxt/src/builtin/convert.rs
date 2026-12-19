@@ -939,7 +939,7 @@ fn character_class(name: &[u8]) -> Option<&'static [u8]> {
 /// One contribution to an `XRANGE` result.
 enum Piece {
     Class(&'static [u8]),
-    /// A run of `length` bytes from `start`, wrapping at `0xff`.
+    /// A run of `length` bytes (1..=256) from `start`, wrapping at `0xff`.
     Range(u8, usize),
 }
 
