@@ -1,0 +1,44 @@
+# Linux application parity benchmark
+
+Run from the root with Python 3.12+, curl, and util-linux's prlimit. Build Correxxt
+in the standard fat-LTO release configuration without the optional JIT, and use
+the pinned ooRexx release oracle from scripts/setup-third-party.sh. You can also
+supply separate frozen builds. Keep each executable with its own libraries: the
+runner searches its directory and the adjacent lib directory. The parser needs
+ooRexx's rxregexp.cls next to the oracle executable, and the Correxxt package
+from this checkout.
+
+    scratch=$(mktemp -d)
+    systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 \
+        python3 scripts/bench-parity.py \
+        --oracle third_party/oracle/bin/rexx --candidate target/release/rexx \
+        --inputs "$scratch/inputs" --output "$scratch/run" --fetch
+
+If the user systemd bus is unavailable, use scripts/rss-cap.sh 8388608 instead
+of the systemd-run prefix. Keep the cache and output outside the checkout.
+Platforms other than Linux are not supported: the runner records Linux wait4 CPU
+and peak RSS, and puts an additional 8 GiB address-space cap on each execution.
+
+Use a new output directory each time. Reuse the input cache and omit --fetch on
+later runs. The runner checks the pinned SHA-256 hashes even with cached files.
+The inputs are ooRexx documentation tooling and the utility classes grammar at
+SVN r13932, a pinned Rosetta Code word-frequency program, and a pinned
+rexx-parser archive. No external program or generated output belongs in Git.
+
+The four reported rows are unmodified REXXCPS, railroad-diagram SVG generation,
+word frequency on 64 copies of the same grammar, and rxcheck parsing the SVG
+generator. Use --case to select rows and --reps 2 for a smoke run with both
+orders. Runs alternate interpreter order and rotate workload order. Each
+process has a private working directory, temporary directory and API directory.
+The harness rejects nonzero exit, nonempty stderr, and unequal output after
+removing the REXXCPS version/rate lines and word-count elapsed time. It checks
+all 346 SVG filenames and bytes and requires the parser success message.
+
+Compare candidate/oracle process CPU below or above 1 separately for each row.
+The runs.jsonl file also records wall time, process peak RSS (KiB), and the
+reported REXXCPS score; the summary reports median paired CPU ratios and their
+ranges, not a pooled score. Process figures exclude helper processes and the
+totals are not end-to-end toolchain timing. Record the build revisions, settings,
+toolchain and host alongside the JSON results, and run on otherwise quiet
+hardware for comparisons. Do not commit a run: it can contain third-party files
+and output.
