@@ -91,7 +91,7 @@ pub fn encoded(text: &[u8]) -> Vec<u32> {
 /// in no span.
 pub fn highlight(text: &[u8]) -> Vec<Span> {
     let source = ProgramSource::new(text.to_vec(), SourceKind::Program);
-    let (scanned, _) = scan_to_error(&source);
+    let (scanned, error) = scan_to_error(&source);
     let mut spans: Vec<Span> = Vec::with_capacity(scanned.tokens.len());
     let mut last = 0;
     for token in &scanned.tokens {
@@ -104,7 +104,11 @@ pub fn highlight(text: &[u8]) -> Vec<Span> {
         }
         last = last.max(token.span.end);
     }
-    comments(text, last..text.len(), &mut spans);
+    // After a scanner error the rest is the failing clause and what follows
+    // it, which is left unclassed: only the clauses before the error show.
+    if error.is_none() {
+        comments(text, last..text.len(), &mut spans);
+    }
     if let Ok(program) = program_from(ProgramSource::new(text.to_vec(), SourceKind::Program)) {
         let mut marks = Vec::new();
         body_marks(&program.main, &mut marks);
@@ -146,23 +150,52 @@ fn token_class(token: &Token) -> Option<Class> {
     })
 }
 
-/// Each comment in `gap`, the text of `text` between two tokens, from its
-/// `/*` or `--` to the gap's last character that is not a blank.
+/// Each comment in `gap`, the text of `text` between two tokens: a `/*`
+/// comment to its matching `*/`, nested ones counted, and a `--` comment to
+/// its line's end, less trailing blanks.
 fn comments(text: &[u8], gap: Range<usize>, spans: &mut Vec<Span>) {
     let Some(bytes) = text.get(gap.clone()) else {
         return;
     };
-    let start = bytes
-        .windows(2)
-        .position(|pair| pair == b"/*" || pair == b"--");
-    let end = bytes.iter().rposition(|byte| !byte.is_ascii_whitespace());
-    if let (Some(start), Some(end)) = (start, end)
-        && start <= end
-    {
+    let mut at = 0;
+    while at + 1 < bytes.len() {
+        let rest = &bytes[at..];
+        let end = if rest.starts_with(b"/*") {
+            let mut depth = 0_usize;
+            let mut end = at;
+            while end < bytes.len() {
+                if bytes[end..].starts_with(b"/*") {
+                    depth += 1;
+                    end += 2;
+                } else if bytes[end..].starts_with(b"*/") {
+                    depth -= 1;
+                    end += 2;
+                    if depth == 0 {
+                        break;
+                    }
+                } else {
+                    end += 1;
+                }
+            }
+            end.min(bytes.len())
+        } else if rest.starts_with(b"--") {
+            let line_end = rest
+                .iter()
+                .position(|&byte| byte == b'\n')
+                .map_or(bytes.len(), |offset| at + offset);
+            at + bytes[at..line_end]
+                .iter()
+                .rposition(|byte| !byte.is_ascii_whitespace())
+                .map_or(0, |last| last + 1)
+        } else {
+            at += 1;
+            continue;
+        };
         spans.push(Span {
-            range: gap.start + start..gap.start + end + 1,
+            range: gap.start + at..gap.start + end,
             class: Class::Comment,
         });
+        at = end;
     }
 }
 
@@ -298,6 +331,30 @@ mod tests {
                 ("x", Class::Variable),
                 ("=", Class::Operator),
                 ("1", Class::Constant),
+            ]
+        );
+        // A comment past the error does not take in the code after it.
+        let before = vec![
+            ("x", Class::Variable),
+            ("=", Class::Operator),
+            ("1", Class::Constant),
+        ];
+        assert_eq!(classes("x = 1\ny = 'open\nsay 2 -- note\nsay 3\n"), before);
+        assert_eq!(classes("x = 1\ny = 'open\n/* c */ say 3\n"), before);
+    }
+
+    /// Each comment ends at its own end: two in one gap are two spans, a
+    /// nested one is one, and a line comment stops at its line's end.
+    #[test]
+    fn comments_end_where_they_end() {
+        assert_eq!(
+            classes("/* a */ /* b /* c */ d */ say 1 -- e  \n"),
+            vec![
+                ("/* a */", Class::Comment),
+                ("/* b /* c */ d */", Class::Comment),
+                ("say", Class::Keyword),
+                ("1", Class::Constant),
+                ("-- e", Class::Comment),
             ]
         );
     }
