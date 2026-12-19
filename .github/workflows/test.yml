@@ -401,7 +401,8 @@ jobs:
         run: cargo doc --locked --workspace --no-deps --lib --document-private-items
       - name: The C API reference builds without warnings
         # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
-        # in include/ with no documentation, fails the build.
+        # in include/ with no documentation, fails the build, as does a rule ID a header cites
+        # that is no rule of the specification.
         run: scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" check
 
   # Every publishable crate builds from its packaged tarball, as the release job publishes it:

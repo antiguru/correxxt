@@ -17,3 +17,7 @@ serde_json = "1"
 [[bin]]
 name = "mdbook-rexx-spec"
 path = "src/bin/mdbook-rexx-spec.rs"
+
+[[bin]]
+name = "capi-spec-links"
+path = "src/bin/capi-spec-links.rs"
