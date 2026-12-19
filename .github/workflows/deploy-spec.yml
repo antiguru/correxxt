@@ -46,6 +46,9 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # For the book's Rexx highlighter.
+          target: wasm32-unknown-unknown
       - name: Install mdBook
         run: |
           mkdir -p "$HOME/.local/bin"
@@ -76,6 +79,27 @@ jobs:
           rm -rf "$site/spec/$VERSION" "$site/api/$VERSION" "$site/capi/$VERSION"
       - name: Build the book
         run: mdbook build spec -d "$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
+      - name: The wasm-bindgen version the highlighter is built with
+        # As the `wasm` job of `test.yml` reads it: the tool refuses a module from another version.
+        id: bindgen
+        run: >-
+          echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
+          -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
+          | tee -a "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+      - name: Build the book's Rexx highlighter
+        # `spec/assets/rexx-highlight.js` loads the module and its glue from the book's root;
+        # without the release profile's debug information, which a page never needs.
+        run: |
+          cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown \
+            --config profile.release.debug=false --config profile.release.strip=true
+          wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight" \
+            target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
+          book="$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$book/rexx-highlight.wasm"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$book/rexx-highlight-glue.js"
       - name: Build the API documentation
         # Libraries only, and only of the crates that are published: the binaries' pages and
         # the `publish = false` tool crates (bench, oracle, extract, spec, upstream) add nothing
