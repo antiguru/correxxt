@@ -6,6 +6,10 @@
 # Usage: build-capi-docs.sh OUT VERSION
 #
 # Writes the HTML into OUT/html, naming VERSION as the version it documents.
+# Each r[rule.id] a header cites links to that rule in the specification of
+# the same VERSION, published beside the reference at ../../spec/VERSION/
+# (deploy-spec.yml); capi-spec-links, built here with cargo, writes the links,
+# and fails the build first if a header cites an ID that is no rule.
 # Uses the pinned Doxygen release below, downloading it into OUT/.doxygen on
 # Linux x86-64 when it is not there yet and checking its digest; elsewhere,
 # set DOXYGEN to a doxygen of that version. Run it from the repository root.
@@ -33,5 +37,10 @@ if [ -z "${DOXYGEN:-}" ]; then
   fi
 fi
 
+cargo build --locked --release --quiet -p correxxt-spec --bin capi-spec-links
+links=${CARGO_TARGET_DIR:-target}/release/capi-spec-links
+"$links" --check spec include/*.h include/platform/unix/*.h
+
 "$DOXYGEN" --version
-CAPI_OUT=$out CAPI_VERSION=$version "$DOXYGEN" docs/capi/Doxyfile
+CAPI_OUT=$out CAPI_VERSION=$version CAPI_SPEC_LINKS="$links spec ../../spec/$version/" \
+  "$DOXYGEN" docs/capi/Doxyfile

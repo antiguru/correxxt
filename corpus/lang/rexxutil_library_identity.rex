@@ -1,7 +1,7 @@
 /* One Routine object per internal package row, REXX and rexxutil alike:
-   every directive, loadExternalRoutine, findRoutine, findPublicRoutine and
-   imported-routine table naming the row answers it, and ::ANNOTATE ROUTINE
-   on any directive bound to it writes one table. */
+   loadExternalRoutine, findRoutine, findPublicRoutine and imported-routine
+   tables answer it, and a directive bound to the row has a copy of its own,
+   whose ::ANNOTATE ROUTINE writes a table of its own. */
 p = .context~package
 
 -- a row's object outlives every reference a program holds to it

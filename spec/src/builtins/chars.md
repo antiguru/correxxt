@@ -4,7 +4,6 @@ kind: builtin
 syntax: "CHARS([name])"
 ansi: "9.7.3"
 rexxref: "Functions > Built-in Functions > CHARS (Characters Remaining)"
-deviations: [54]
 ---
 
 # CHARS
@@ -102,21 +101,38 @@ return
 0 2
 ```
 
-## Deviations
+## Transient streams
 
-r[bif.chars.deviation.54]
-CHARS of the standard input, or of any other transient stream, answers
-whether characters wait to be read, 0 for none and a positive number
-otherwise, and consumes none. The positive number is not specified. When the
-input is empty, as it is for the examples of this book, the answer is 0.
-ooRexx answers 1 to some of these questions when the standard input is
-`/dev/null`, which holds no character. For an empty pipe, a pipe that holds
-data, and a file, it answers as this rule says.
+r[bif.chars.transient]
+On a [transient stream](r:bif.index.stream.transient), CHARS answers 1 when a
+character waits to be read and 0 when none does, and a character it finds
+stays for the next read. The standard input and a terminal are asked as they
+stand: with no character waiting, the answer is 0 at once. On a Unix-like
+system, any other transient stream, such as a
+[named pipe](r:bif.index.stream.transient.named), waits for a character, and
+answers 1 when one arrives and 0 when its input ends first. Whether it waits
+on other systems is not specified. A stream that opened a named pipe by its
+name holds it open for writing too, so its input does not end while the
+stream is open, and CHARS waits until a character comes. A HALT that a
+signal asks for ([the host's request](r:conc.halt.signal)) ends the wait:
+CHARS answers 0, the HALT is taken at the end of the clause that waited, and
+CHARS and LINES answer 0 without waiting until the next read of the stream.
+The examples of this book run with an empty standard input.
 
 ```rexx
+f = 'spec-chars-transient.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf ab) >' f '&'
+say chars(f) charin(f) chars(f) charin(f)
 say chars() chars('stdin')
+call stream f, 'c', 'close'
+address system 'rm -f' f
 ```
 
 ```output
+1 a 1 b
 0 0
 ```
+
+> **Note.** The program opens the named pipe by asking CHARS, and the command
+> writes to it only after a pause, so the first CHARS waits for `a`.

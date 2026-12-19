@@ -61,18 +61,11 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         "S_=1_write=1 READY 1 1",
     ),
     (
-        "charin-bounds",
-        62,
-        "charin-eof-notready",
-        "CI= ERROR 19 19",
-    ),
-    (
         "line-mark-after-write",
         57,
         "line-query",
         "Q_read_line=1 READY 19 8",
     ),
-    ("devnull-empty", 62, "charin-eof-notready", "CI= ERROR 1 1"),
     (
         "ctrlz-append-kept",
         60,
@@ -133,12 +126,6 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         48,
         "transient-no-seek",
         "CO_de=2 ERROR 1 1",
-    ),
-    (
-        "transient-counts",
-        54,
-        "transient-counts-read",
-        "CI_2=de READY 1 1",
     ),
     (
         "write-line-query",
@@ -851,23 +838,8 @@ fn oracle_rule(
         "LO" => words.len() > 2,
         _ => by_line,
     };
-    let read_past_the_end = matches!(words[0], "CI" | "LI")
-        && oracle.state == "ERROR"
-        && model.state == "NOTREADY"
-        && oracle.result == model.result
-        && same_positions;
-    if read_past_the_end {
-        return Some((62, "charin-eof-notready"));
-    }
     if scenario.transient {
-        let counted = scenario.ops[..at]
-            .iter()
-            .any(|op| matches!(op.as_str(), "CH" | "LN" | "LC"));
-        return match words[0] {
-            _ if !opened.contains("nobuffer") => Some((48, "transient-no-seek")),
-            "CI" | "LI" if counted => Some((54, "transient-counts-read")),
-            _ => None,
-        };
+        return (!opened.contains("nobuffer")).then_some((48, "transient-no-seek"));
     }
     let appending = opened.contains("append");
     let ctrlz = scenario.initial == "ctrlz";

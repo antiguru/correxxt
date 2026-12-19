@@ -53,7 +53,7 @@ e: say condition('o')~code
 ```
 
 r[util.sysqueryprocess.info]
-`info` is one of the words `PID`, `PPID`, `PPRIO`, `PTIME`, `PMEM` and
+`info` is one of the words `PID`, `PPID`, `PGID`, `PPRIO`, `PTIME`, `PMEM` and
 `PRCVDSIG`, in any mix of upper and lower case, and the whole of the string is
 the word. Any other string raises `SYNTAX 40.1`: the null string, a word with
 a blank before or after it, a part of a word such as `P`, a word with
@@ -122,6 +122,21 @@ say 'parent of the program:' (b.1 == ppid)
 1 1
 parent of a command is the program: 1
 parent of the program: 1
+```
+
+r[util.sysqueryprocess.pgid]
+`PGID` answers the number of the process group of the process that runs the
+program, not that of its parent. A program that leads a group of its own
+answers its own number. A command that ADDRESS runs belongs to the group of the
+program unless it changes that, so it answers the same number.
+
+```rexx
+address system "awk '{print $5}' /proc/$$/stat" with output stem g.
+say datatype(SysQueryProcess('PGID'), 'W') (SysQueryProcess('PGID') == g.1)
+```
+
+```output
+1 1
 ```
 
 r[util.sysqueryprocess.pprio]

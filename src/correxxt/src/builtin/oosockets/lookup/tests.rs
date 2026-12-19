@@ -275,6 +275,34 @@ fn a_failure_without_words_of_its_own_has_fixed_words() {
     assert_eq!(NetError::os(libc::ECONNREFUSED).what, "connection refused");
 }
 
+/// **The kind of a failure follows the error, not the system's name for
+/// it** (spec: oosockets.index.errors.kind).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_kind_of_a_failure_follows_the_error() {
+    use crate::builtin::oosockets::error::{Kind, NetError};
+
+    assert_eq!(NetError::timed_out().kind, Kind::Timeout);
+    assert_eq!(NetError::os(libc::ETIMEDOUT).kind, Kind::Timeout);
+    assert_eq!(NetError::os(libc::ECONNREFUSED).kind, Kind::Refused);
+    for errno in [
+        libc::ENETUNREACH,
+        libc::EHOSTUNREACH,
+        libc::ENETDOWN,
+        libc::EHOSTDOWN,
+    ] {
+        assert_eq!(NetError::os(errno).kind, Kind::Unreachable, "errno {errno}");
+    }
+    for errno in [libc::EACCES, libc::EPERM] {
+        assert_eq!(NetError::os(errno).kind, Kind::Permission, "errno {errno}");
+    }
+    assert_eq!(NetError::os(libc::EADDRINUSE).kind, Kind::Other);
+    assert_eq!(NetError::lookup(libc::EAI_NONAME).kind, Kind::Name);
+    assert_eq!(NetError::lookup(libc::EAI_MEMORY).kind, Kind::Name);
+    assert_eq!(NetError::too_many_lookups(64).kind, Kind::Name);
+    assert_eq!(NetError::os(libc::ENETUNREACH).what, "network unreachable");
+}
+
 /// **A failure of the system during a lookup is reported by its errno**, not
 /// as an unknown host.
 #[cfg(unix)]

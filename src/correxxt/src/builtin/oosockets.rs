@@ -25,6 +25,7 @@
 //! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
 //! - [`options`](oosockets::options): the socket options of every class.
 //! - [`select`](oosockets::select): waiting on several sockets at once.
+//! - [`handle`](oosockets::handle): the system's sockets of an object, for `handle` and `handles`.
 //!
 //! The datagram sockets:
 //!
@@ -35,6 +36,7 @@ pub(crate) mod address;
 pub(crate) mod connect;
 pub(crate) mod dns;
 pub(crate) mod error;
+pub(crate) mod handle;
 pub(crate) mod lookup;
 pub(crate) mod multicast;
 pub(crate) mod network;
@@ -45,3 +47,13 @@ pub(crate) mod stream;
 pub(crate) mod transport;
 pub(crate) mod udp;
 pub(crate) mod wait;
+
+/// The routine `oosockets_test_switches` (`r[oosockets.index.test-switches]`):
+/// 0, which leaves out the package's tests that need a test switch.
+pub(crate) fn test_switches(
+    interp: &mut crate::Interp,
+    args: &[Option<correxxt_core::ObjRef>],
+) -> Result<correxxt_core::ObjRef, crate::Failure> {
+    super::rxmath::check_arity(args, 0)?;
+    Ok(super::native_args::number(interp, 0))
+}

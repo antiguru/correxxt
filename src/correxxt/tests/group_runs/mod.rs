@@ -519,6 +519,18 @@ const WALL_CLOCK: &[&str] = &[
     "base/class/Alarm.testGroup TEST_BASE_ALARM",
 ];
 
+/// The rows whose outcome depends on the processor time of the whole
+/// process, which a run in this test binary shares with every other run and
+/// test on its other threads. `SysQueryProcess.testGroup` reads `PTIME`
+/// (:92-97), the process's kernel and user time, around a two-second sleep
+/// and asserts it grew by less than 1.5 seconds (:155-161): the other runs'
+/// work counts there, so the premise holds only in a process of its own, as
+/// the suite gate and the simulation gate run it. Neither run of these rows
+/// here is a check of this crate, so the group runs of this binary leave
+/// them out on both sides.
+const PROCESS_CPU_TIME: &[&str] =
+    &["base/rexxutil/SysQueryProcess.testGroup TEST_PTIME_IS_NOT_THE_CLOCK"];
+
 /// The rows that race their own end into a wait nothing can end. In
 /// `MutexSemaphore.testGroup`, the test method's last `guard off when step
 /// == 6` and `acquire(1)` (:135-137) race the replied method's `step = 6`
@@ -907,6 +919,14 @@ fn row_in_both_modes(
         .rsplit_once('/')
         .expect("a group below a directory");
     let one = &[test.to_string()];
+    if PROCESS_CPU_TIME.contains(&format!("{file} {test}").as_str()) {
+        let not_run = "not run: reads the processor time of the whole process".to_string();
+        return (
+            (not_run.clone(), String::new()),
+            (not_run, true),
+            Vec::new(),
+        );
+    }
     // The runner asserts that the oracle finishes within the deadline; a
     // test it outlasts is recorded as such.
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

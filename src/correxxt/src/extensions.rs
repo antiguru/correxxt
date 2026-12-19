@@ -134,7 +134,10 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "oosockets",
         opened: crate::builtin::rxsock_wait::prepare,
-        routines: &[],
+        routines: &[(
+            "oosockets_test_switches",
+            crate::builtin::oosockets::test_switches,
+        )],
         methods: &[
             (
                 "Network_canonicalName",
@@ -295,6 +298,14 @@ static LIBRARIES: &[RustLibrary] = &[
                 crate::builtin::oosockets::stream::set_write_timeout,
             ),
             (
+                "TCPSocket_handle",
+                crate::builtin::oosockets::stream::handle,
+            ),
+            (
+                "TCPSocket_handles",
+                crate::builtin::oosockets::stream::handles,
+            ),
+            (
                 "TCPSocket_secure",
                 crate::builtin::oosockets::stream::secure,
             ),
@@ -317,6 +328,14 @@ static LIBRARIES: &[RustLibrary] = &[
             (
                 "TCPServerSocket_accept",
                 crate::builtin::oosockets::server::accept,
+            ),
+            (
+                "TCPServerSocket_handle",
+                crate::builtin::oosockets::server::handle,
+            ),
+            (
+                "TCPServerSocket_handles",
+                crate::builtin::oosockets::server::handles,
             ),
             (
                 "TCPServerSocket_acceptTimeout",
@@ -535,6 +554,16 @@ static LIBRARIES: &[RustLibrary] = &[
                 "UDPSocket_setReceiveTimeout",
                 crate::builtin::oosockets::udp::set_receive_timeout,
             ),
+            (
+                "UDPSocket_sendTimeout",
+                crate::builtin::oosockets::udp::send_timeout,
+            ),
+            (
+                "UDPSocket_setSendTimeout",
+                crate::builtin::oosockets::udp::set_send_timeout,
+            ),
+            ("UDPSocket_handle", crate::builtin::oosockets::udp::handle),
+            ("UDPSocket_handles", crate::builtin::oosockets::udp::handles),
             (
                 "UDPSocket_broadcast",
                 crate::builtin::oosockets::options::udp_broadcast,

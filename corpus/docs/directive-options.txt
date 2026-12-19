@@ -33,7 +33,7 @@
 # module is `src/docs/directives.rs`. Re-derived and compared in both
 # directions by `tests/extract_docs.rs`.
 #
-# derived-at: oodocs/rexxref/en-US r13932
+# derived-at: oodocs/rexxref/en-US r14154
 
 ::ANNOTATE	ATTRIBUTE	subkeyword	both	DirectiveParser.cpp:2002 case SUBDIRECTIVE_ATTRIBUTE; dire.xml:79 indexterm
 ::ANNOTATE	CLASS	subkeyword	both	DirectiveParser.cpp:1921 case SUBDIRECTIVE_CLASS; dire.xml:81 indexterm
@@ -107,10 +107,10 @@
 ::OPTIONS	SYNTAX	value-of(NOTREADY)	parser-only	DirectiveParser.cpp:1230 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	SYNTAX	value-of(NOVALUE)	parser-only	DirectiveParser.cpp:1077 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	TRACE	subkeyword	both	DirectiveParser.cpp:1042 case SUBDIRECTIVE_TRACE; dire.xml:1027 <option>
-::REQUIRES	LIBRARY	subkeyword	both	DirectiveParser.cpp:2786 case SUBDIRECTIVE_LIBRARY; dire.xml:1055 indexterm
-::REQUIRES	NAMESPACE	subkeyword	both	DirectiveParser.cpp:2762 case SUBDIRECTIVE_NAMESPACE; dire.xml:1096 <option>
+::REQUIRES	LIBRARY	subkeyword	both	DirectiveParser.cpp:2790 case SUBDIRECTIVE_LIBRARY; dire.xml:1055 indexterm
+::REQUIRES	NAMESPACE	subkeyword	both	DirectiveParser.cpp:2766 case SUBDIRECTIVE_NAMESPACE; dire.xml:1096 <option>
 ::RESOURCE	END	subkeyword	parser-only	DirectiveParser.cpp:2251 comparison SUBDIRECTIVE_END; no <option> or subkeyword indexterm in dire.xml's resourced section
-::RESOURCE	LIBRARY	subkeyword	cross-reference	dire.xml:1151 indexterm; resourceDirective has no arm for it, handled by ::REQUIRES (DirectiveParser.cpp:2786)
+::RESOURCE	LIBRARY	subkeyword	cross-reference	dire.xml:1151 indexterm; resourceDirective has no arm for it, handled by ::REQUIRES (DirectiveParser.cpp:2790)
 ::ROUTINE	EXTERNAL	subkeyword	both	DirectiveParser.cpp:2563 case SUBDIRECTIVE_EXTERNAL; dire.xml:1244 indexterm
 ::ROUTINE	PRIVATE	subkeyword	both	DirectiveParser.cpp:2582 case SUBDIRECTIVE_PRIVATE; dire.xml:1242 indexterm
 ::ROUTINE	PUBLIC	subkeyword	both	DirectiveParser.cpp:2576 case SUBDIRECTIVE_PUBLIC; dire.xml:1243 indexterm

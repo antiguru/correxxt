@@ -3,7 +3,7 @@
 //! `corpus/docs/`.
 //! ```text
 //! cargo run -p correxxt-extract --bin rexx-extract-docs -- \
-//!     --oodocs ../oodocs --interpreter ../interpreter --out corpus/docs
+//!     --oodocs oodocs --interpreter third_party/ooRexx/interpreter --out corpus/docs
 //! ```
 
 use correxxt_extract::docs;

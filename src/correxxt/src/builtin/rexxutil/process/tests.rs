@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use rustix::termios::LocalModes;
 
-use super::{Usage, key_text, read_key};
+use super::{Key, Usage, key_text, read_key};
 
 /// A pseudo-terminal: its controlling side and the terminal a program reads.
 fn pseudo_terminal() -> (OwnedFd, OwnedFd) {
@@ -44,7 +44,7 @@ fn echoed(controller: &OwnedFd) -> Vec<u8> {
 /// with no line end, answering the key, the echo and the terminal's local
 /// modes after the read. A read still waiting after five seconds fails the
 /// test rather than hanging it.
-fn key_typed(typed: &[u8], echo: bool) -> (Option<u8>, Vec<u8>, LocalModes, LocalModes) {
+fn key_typed(typed: &[u8], echo: bool) -> (Key, Vec<u8>, LocalModes, LocalModes) {
     let (controller, terminal) = pseudo_terminal();
     let before = rustix::termios::tcgetattr(&terminal)
         .expect("terminal settings")
@@ -52,7 +52,7 @@ fn key_typed(typed: &[u8], echo: bool) -> (Option<u8>, Vec<u8>, LocalModes, Loca
     let (sender, receiver) = std::sync::mpsc::channel();
     let reader = terminal.try_clone().expect("a second handle");
     std::thread::spawn(move || {
-        let key = read_key(Some(reader.as_fd()), reader.as_fd(), echo);
+        let key = read_key(Some(reader.as_fd()), reader.as_fd(), echo, || false);
         let _ = sender.send(key);
     });
     // Typed once the reader has left canonical mode, so the echo is the one
@@ -91,7 +91,7 @@ fn set_by_the_program(modes: LocalModes) -> LocalModes {
 #[test]
 fn a_key_is_read_without_a_line_end_and_echoed() {
     let (key, echo, before, after) = key_typed(b"k", true);
-    assert_eq!(key, Some(b'k'));
+    assert_eq!(key, Key::Byte(b'k'));
     assert_eq!(echo, b"k");
     assert!(before.contains(LocalModes::ICANON | LocalModes::ECHO));
     assert_eq!(
@@ -104,7 +104,7 @@ fn a_key_is_read_without_a_line_end_and_echoed() {
 #[test]
 fn noecho_reads_one_key_and_echoes_nothing() {
     let (key, echo, before, after) = key_typed(b"qr", false);
-    assert_eq!(key, Some(b'q'));
+    assert_eq!(key, Key::Byte(b'q'));
     assert_eq!(echo, b"");
     assert_eq!(
         set_by_the_program(after),
@@ -115,9 +115,10 @@ fn noecho_reads_one_key_and_echoes_nothing() {
 
 #[test]
 fn a_key_is_its_c_string() {
-    assert_eq!(key_text(Some(b'a')), b"a");
-    assert_eq!(key_text(Some(0)), b"");
-    assert_eq!(key_text(None), b"\xFF");
+    assert_eq!(key_text(Key::Byte(b'a')), b"a");
+    assert_eq!(key_text(Key::Byte(0)), b"");
+    assert_eq!(key_text(Key::Ended), b"\xFF");
+    assert_eq!(key_text(Key::Halted), b"");
 }
 
 #[test]
@@ -148,19 +149,51 @@ fn this_process_has_a_usage() {
     assert!(usage.max_rss > 0);
 }
 
-/// A read that fails, from a descriptor open only for writing: no key, and
-/// the terminal's settings restored all the same.
+/// An input at its end, a pipe whose writer is gone: no key, and the
+/// terminal's settings restored all the same.
 #[test]
-fn a_failed_read_answers_none_and_restores_the_settings() {
+fn the_end_of_the_input_ends_the_wait_and_restores_the_settings() {
     let (_controller, terminal) = pseudo_terminal();
     let before = rustix::termios::tcgetattr(&terminal)
         .expect("terminal settings")
         .local_modes;
-    let (_reader, writer) = std::io::pipe().expect("a pipe");
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(writer);
     assert_eq!(
-        read_key(Some(terminal.as_fd()), writer.as_fd(), false),
-        None
+        read_key(Some(terminal.as_fd()), reader.as_fd(), false, || false),
+        Key::Ended
     );
+    let after = rustix::termios::tcgetattr(&terminal)
+        .expect("terminal settings")
+        .local_modes;
+    assert_eq!(
+        set_by_the_program(after),
+        set_by_the_program(before),
+        "the settings are restored"
+    );
+}
+
+/// A halt that arrives while the wait has no key ends it, and the terminal's
+/// settings are restored all the same. The wait is in its raw mode when the
+/// halt is found, which the test reads from the terminal itself.
+#[test]
+fn a_halt_ends_the_wait_and_restores_the_settings() {
+    let (_controller, terminal) = pseudo_terminal();
+    let before = rustix::termios::tcgetattr(&terminal)
+        .expect("terminal settings")
+        .local_modes;
+    let mut asked = 0;
+    let mut raw_while_waiting = false;
+    let key = read_key(Some(terminal.as_fd()), terminal.as_fd(), false, || {
+        asked += 1;
+        let modes = rustix::termios::tcgetattr(&terminal)
+            .expect("terminal settings")
+            .local_modes;
+        raw_while_waiting |= !modes.contains(LocalModes::ICANON | LocalModes::ECHO);
+        asked > 3
+    });
+    assert_eq!(key, Key::Halted);
+    assert!(raw_while_waiting, "the terminal was out of canonical mode");
     let after = rustix::termios::tcgetattr(&terminal)
         .expect("terminal settings")
         .local_modes;
@@ -205,4 +238,47 @@ fn sys_cls_runs_in_a_directory_whose_name_is_not_utf8() {
         })
         .collect();
     assert_eq!(answers, ["plain 1", "odd 1"], "{stdout:?}");
+}
+
+/// The niceness `proc(5)` reports (field 19 of `stat`) for the thread `task`
+/// of this process.
+#[cfg(target_os = "linux")]
+fn task_nice(task: u32) -> i64 {
+    let stat = std::fs::read(format!("/proc/self/task/{task}/stat")).expect("a task's stat");
+    let after_name = stat.iter().rposition(|byte| *byte == b')').expect("a name");
+    let text = std::str::from_utf8(&stat[after_name + 1..]).expect("text");
+    text.split_whitespace()
+        .nth(16)
+        .and_then(|field| field.parse().ok())
+        .expect("the nice field")
+}
+
+/// SysSetPriority changes every thread of the process, the process's first
+/// thread (which `/proc/self` and `ps` report) and a thread that is already
+/// running included, and a thread started afterwards starts with the change.
+/// A raise to 19 is always allowed, so the test needs no privilege.
+#[cfg(target_os = "linux")]
+#[test]
+fn set_process_nice_reaches_every_thread() {
+    use std::sync::mpsc;
+    let process = std::process::id();
+    let (idle_tx, idle) = mpsc::channel::<()>();
+    let (report, reported) = mpsc::channel();
+    let sleeper = std::thread::spawn(move || {
+        // `/proc/thread-self` links to `<process>/task/<thread>`.
+        let link = std::fs::read_link("/proc/thread-self").expect("thread-self");
+        let tid = link.file_name().and_then(|name| name.to_str());
+        report
+            .send(tid.and_then(|tid| tid.parse::<u32>().ok()))
+            .expect("the report");
+        let _ = idle.recv();
+    });
+    let sleeper_task = reported.recv().expect("a report").expect("a tid");
+    super::set_process_nice(19).expect("a raise to 19");
+    assert_eq!(task_nice(process), 19, "the first thread");
+    assert_eq!(task_nice(sleeper_task), 19, "a running thread");
+    let later = std::thread::spawn(|| rustix::process::getpriority_process(None));
+    assert_eq!(later.join().expect("the thread").expect("priority"), 19);
+    drop(idle_tx);
+    sleeper.join().expect("the sleeper");
 }

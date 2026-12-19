@@ -386,6 +386,80 @@ e: say arg(1) '=>' condition('o')~code
 ::frob => 99.916
 ```
 
+r[dir.routine.external.object]
+A library has one `Routine` object for each routine of its routine table, the
+one that [`loadExternalRoutine`](r:class.routine.loadexternalroutine) answers
+and that a package imports with `::REQUIRES library LIBRARY`. The first
+`::ROUTINE` directive that binds the routine, in any package, declares that
+object, and its package is the package of the directive. Every later
+`EXTERNAL` directive that binds the same routine, in that package or another,
+declares a `Routine` object of its own: it is not the shared one, it has the
+package of its own directive, and a call of its name runs it, so the frame of
+the call has it as its executable. It starts with a copy of the annotations
+that the shared object holds where the directive stands, so an annotation that
+a later `::ANNOTATE` writes to the first directive's routine is not in it, and
+the [`::ANNOTATE`](r:dir.annotate.read) of the later directive writes to its
+own. A directive that binds a routine of the `REXX` package or of `rexxutil`
+always declares an object of its own, since those routines belong to a package
+already: `loadExternalRoutine` answers the routine of that package, whose
+package is `REXX`.
+
+```rexx
+a = .package~new('spec-dir-routine-bind-a', .array~of( -
+  '::routine first external "LIBRARY rxmath RxCalcSqrt"', -
+  '::annotate routine first note "one"', -
+  '::routine second external "LIBRARY rxmath RxCalcSqrt"', -
+  '::annotate routine first later "two"', -
+  '::routine fs external "LIBRARY REXX Filespec"'))
+b = .package~new('spec-dir-routine-bind-b', .array~of( -
+  '::routine other external "LIBRARY rxmath RxCalcSqrt"', -
+  '::routine fs external "LIBRARY REXX Filespec"'))
+shared = .routine~loadExternalRoutine('x', 'LIBRARY rxmath RxCalcSqrt')
+f = a~findRoutine('FIRST')
+s = a~findRoutine('SECOND')
+o = b~findRoutine('OTHER')
+say (f == shared) (s == shared) (o == shared) (s == o)
+say shared~package~name f~package~name s~package~name o~package~name
+say f~annotation('NOTE') s~annotation('NOTE') o~annotation('NOTE')
+say f~annotation('LATER') s~annotation('LATER') o~annotation('LATER')
+say s~call(16) o~call(16) shared~call(16)
+x = a~findRoutine('FS')
+y = b~findRoutine('FS')
+z = .routine~loadExternalRoutine('x', 'LIBRARY REXX Filespec')
+say (x == z) (y == z) (x == y) x~package~name y~package~name z~package~name
+say x~call('N', '/a/b.c') y~call('N', '/a/b.c')
+```
+
+```output
+1 0 0 0
+spec-dir-routine-bind-a spec-dir-routine-bind-a spec-dir-routine-bind-a spec-dir-routine-bind-b
+one one one
+two The NIL object two
+4 4 4
+0 0 0 spec-dir-routine-bind-a spec-dir-routine-bind-b REXX
+b.c b.c
+```
+
+```rexx
+shared = .routine~loadExternalRoutine('x', 'LIBRARY rxmath RxCalcSqrt')
+me = .context~package
+signal on syntax name e1
+x = first('no number')
+e1: f = condition('o')~stackFrames~firstItem~executable
+say (f == shared) (f == me~findRoutine('FIRST')) (f == me~findRoutine('SECOND'))
+signal on syntax name e2
+x = second('no number')
+e2: f = condition('o')~stackFrames~firstItem~executable
+say (f == shared) (f == me~findRoutine('FIRST')) (f == me~findRoutine('SECOND'))
+::routine first external "LIBRARY rxmath RxCalcSqrt"
+::routine second external "LIBRARY rxmath RxCalcSqrt"
+```
+
+```output
+1 1 0
+0 0 1
+```
+
 r[dir.routine.external.traceback]
 When a call by name to a routine declared with `EXTERNAL "LIBRARY REXX ..."`
 raises an error in that routine, the error report's traceback names the

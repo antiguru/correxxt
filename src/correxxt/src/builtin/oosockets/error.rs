@@ -1,5 +1,5 @@
 //! The conditions a failure of the network raises: `SYNTAX` 48.3 for the
-//! plain classes and 48.4 for the TLS and DTLS ones, with the five items of
+//! plain classes and 48.4 for the TLS and DTLS ones, with the six items of
 //! `ADDITIONAL` (`r[oosockets.index.errors.syntax]`,
 //! `r[oosockets.index.errors.additional]`).
 
@@ -36,6 +36,33 @@ impl Place {
     }
 }
 
+/// The kind of a failure, the sixth item (`r[oosockets.index.errors.kind]`):
+/// the same on every system, whatever the system's own error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Timeout,
+    Refused,
+    Unreachable,
+    Name,
+    Closed,
+    Permission,
+    Other,
+}
+
+impl Kind {
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Timeout => "TIMEOUT",
+            Kind::Refused => "REFUSED",
+            Kind::Unreachable => "UNREACHABLE",
+            Kind::Name => "NAME",
+            Kind::Closed => "CLOSED",
+            Kind::Permission => "PERMISSION",
+            Kind::Other => "OTHER",
+        }
+    }
+}
+
 /// A failure, as the condition reports it: what failed, in words, and the
 /// error's name, number and text as the system (or, for [`Place::Dns`], the
 /// name server's answer code) has them. A failure the package finds itself,
@@ -47,6 +74,7 @@ pub(crate) struct NetError {
     pub(crate) number: i64,
     pub(crate) text: String,
     pub(crate) place: Place,
+    pub(crate) kind: Kind,
 }
 
 /// The lookup limit's error name: that of a failure that may be tried again.
@@ -64,6 +92,7 @@ impl NetError {
             number: 0,
             text: String::new(),
             place: Place::Socket,
+            kind: Kind::Timeout,
         }
     }
 
@@ -88,6 +117,7 @@ impl NetError {
             number: i64::from(errno),
             text,
             place: Place::Socket,
+            kind: kind_of_errno(errno),
         }
     }
 
@@ -103,6 +133,7 @@ impl NetError {
             number: i64::from(code),
             text,
             place: Place::Socket,
+            kind: Kind::Name,
         }
     }
 
@@ -163,6 +194,7 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
             error.number.to_string().into_bytes(),
             error.text.as_bytes().to_vec(),
             place.word().as_bytes().to_vec(),
+            error.kind.word().as_bytes().to_vec(),
         ],
     )
     .into()
@@ -195,6 +227,33 @@ fn gai_text(code: i32) -> String {
     }
 }
 
+/// The kind of the failure of a system call that set `errno`
+/// (`r[oosockets.index.errors.kind]`).
+#[cfg(unix)]
+fn kind_of_errno(errno: i32) -> Kind {
+    match errno {
+        libc::ETIMEDOUT => Kind::Timeout,
+        libc::ECONNREFUSED => Kind::Refused,
+        libc::ENETUNREACH | libc::EHOSTUNREACH | libc::ENETDOWN | libc::EHOSTDOWN => {
+            Kind::Unreachable
+        }
+        libc::EACCES | libc::EPERM => Kind::Permission,
+        _ => Kind::Other,
+    }
+}
+
+#[cfg(windows)]
+fn kind_of_errno(errno: i32) -> Kind {
+    use windows_sys::Win32::Networking::WinSock as wsa;
+    match errno {
+        wsa::WSAETIMEDOUT => Kind::Timeout,
+        wsa::WSAECONNREFUSED => Kind::Refused,
+        wsa::WSAENETUNREACH | wsa::WSAEHOSTUNREACH | wsa::WSAENETDOWN => Kind::Unreachable,
+        wsa::WSAEACCES => Kind::Permission,
+        _ => Kind::Other,
+    }
+}
+
 /// The package's words for the common failures of system calls; others are
 /// said in the system's text.
 #[cfg(unix)]
@@ -206,7 +265,7 @@ fn os_words(errno: i32) -> Option<&'static str> {
         libc::EADDRINUSE => "address already in use",
         libc::EADDRNOTAVAIL => "address not available",
         libc::EHOSTUNREACH => "no route to host",
-        libc::ENETUNREACH => "network is unreachable",
+        libc::ENETUNREACH => "network unreachable",
         libc::EACCES | libc::EPERM => "permission denied",
         libc::EPIPE => "broken pipe",
         libc::EINVAL => "invalid argument",
@@ -228,7 +287,7 @@ fn os_words(errno: i32) -> Option<&'static str> {
         wsa::WSAEADDRINUSE => "address already in use",
         wsa::WSAEADDRNOTAVAIL => "address not available",
         wsa::WSAEHOSTUNREACH => "no route to host",
-        wsa::WSAENETUNREACH => "network is unreachable",
+        wsa::WSAENETUNREACH => "network unreachable",
         wsa::WSAEACCES => "permission denied",
         wsa::WSAEINVAL => "invalid argument",
         wsa::WSAENOPROTOOPT => "option not supported",
