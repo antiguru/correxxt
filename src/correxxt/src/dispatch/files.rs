@@ -424,7 +424,8 @@ pub(super) fn make_dir(
 ///
 /// **The write check is on the file, not on its directory**, which is what file
 /// deletion asks (`class.file.delete`) -- unlike `unlink(2)`, whose permission
-/// lives on the parent.
+/// lives on the parent. A symbolic link is exempt from the check and is removed
+/// whatever it names, even when nothing is there.
 pub(super) fn delete_file(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -432,7 +433,8 @@ pub(super) fn delete_file(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let path = path_argument(interp, args)?;
-    if !reachable(&path, true) {
+    let is_link = std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_symlink());
+    if !is_link && !reachable(&path, true) {
         return flag(interp, false);
     }
     let gone = std::fs::remove_file(&path).is_ok();
