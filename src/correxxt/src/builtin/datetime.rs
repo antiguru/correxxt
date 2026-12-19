@@ -10,8 +10,6 @@
 //! time('E') immediately      0.000023   so that R did reset
 //! ```
 
-use chrono::{Offset, TimeZone};
-
 use correxxt_core::ObjRef;
 use correxxt_num::Number;
 
@@ -785,30 +783,49 @@ fn now_base_time(interp: &mut Interp) -> i64 {
     micros
 }
 
+/// The host's zone: the process's `TZ`, else the system's (`/etc/localtime`
+/// on Unix, the zone Windows is set to). A `TZ` that names no zone reads as
+/// the system's zone, as it did when this offset came from chrono; glibc's
+/// `localtime` reads such a `TZ` as UTC.
+fn host_zone() -> jiff::tz::TimeZone {
+    jiff::tz::TimeZone::try_system()
+        .or_else(|_| jiff::tz::TimeZone::try_system_with_tz_env(None))
+        .unwrap_or(jiff::tz::TimeZone::UTC)
+}
+
+/// Microseconds in 400 Gregorian years, after which the calendar, and so a
+/// zone's rule for the years past its last transition, repeats.
+const CYCLE_MICROS: i64 = 146_097 * MICROSECONDS_IN_DAY;
+/// The instants an offset is read for: -262,143-01-01 to the end of
+/// 262,142, the range chrono read when this offset came from it. Outside it
+/// the offset is 0, as it was.
+const OFFSET_FIRST: i64 = -8_334_601_228_800 * MICROSECONDS;
+const OFFSET_LAST: i64 = 8_210_266_876_800 * MICROSECONDS - 1;
+
 /// Microseconds the host's local zone is ahead of UTC at `utc_micros`,
 /// which is [`UNIX_BASE_TIME`]-based like every other reading here.
 ///
 /// `.File`'s timestamps read through this too: a file's stamp is encoded at
 /// the offset in force **at that stamp**, not at the offset in force now.
+/// jiff reads years -9,999 to 9,999; an instant past them is read 400 years
+/// at a time nearer, where the zone answers the same, since it is past the
+/// zone's last transition (or before its first) either way.
 pub(crate) fn local_offset_micros(utc_micros: i64) -> i64 {
-    let unix_micros = utc_micros - UNIX_BASE_TIME;
-    let secs = unix_micros.div_euclid(MICROSECONDS);
-    let nanos =
-        u32::try_from(unix_micros.rem_euclid(MICROSECONDS) * 1_000).expect("below a second");
-    match chrono::Local.timestamp_opt(secs, nanos) {
-        chrono::offset::LocalResult::Single(at) => {
-            i64::from(at.offset().fix().local_minus_utc()) * MICROSECONDS
-        }
-        // An instant the host's zone maps to zero or two local readings --
-        // the hour a DST jump skips, and the hour it repeats. `Ambiguous`
-        // carries both; the earlier is what `localtime` answers for a
-        // repeated hour, and `None` cannot arise from a real clock sample
-        // because a skipped hour never occurs. Neither is a reason to fail
-        // a `DATE` call, so both fall back to the zone's offset now.
-        chrono::offset::LocalResult::Ambiguous(earlier, _) => {
-            i64::from(earlier.offset().fix().local_minus_utc()) * MICROSECONDS
-        }
-        chrono::offset::LocalResult::None => 0,
+    let mut unix_micros = utc_micros - UNIX_BASE_TIME;
+    if !(OFFSET_FIRST..=OFFSET_LAST).contains(&unix_micros) {
+        return 0;
+    }
+    let low = jiff::Timestamp::MIN.as_microsecond() + CYCLE_MICROS / 400;
+    let high = jiff::Timestamp::MAX.as_microsecond() - CYCLE_MICROS / 400;
+    if unix_micros > high {
+        unix_micros -= (unix_micros - high).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    if unix_micros < low {
+        unix_micros += (low - unix_micros).div_euclid(CYCLE_MICROS) * CYCLE_MICROS + CYCLE_MICROS;
+    }
+    match jiff::Timestamp::from_microsecond(unix_micros) {
+        Ok(at) => i64::from(host_zone().to_offset(at).seconds()) * MICROSECONDS,
+        Err(_) => 0,
     }
 }
 
