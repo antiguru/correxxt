@@ -42,3 +42,13 @@ pub(crate) mod stream;
 pub(crate) mod transport;
 pub(crate) mod udp;
 pub(crate) mod wait;
+
+/// The routine `oosockets_test_switches` (`r[oosockets.index.test-switches]`):
+/// 0, as this build does not read the switches the package's tests set.
+pub(crate) fn test_switches(
+    interp: &mut crate::Interp,
+    args: &[Option<correxxt_core::ObjRef>],
+) -> Result<correxxt_core::ObjRef, crate::Failure> {
+    super::rxmath::check_arity(args, 0)?;
+    Ok(super::native_args::number(interp, 0))
+}

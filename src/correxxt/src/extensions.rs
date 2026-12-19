@@ -134,7 +134,10 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "oosockets",
         opened: crate::builtin::rxsock_wait::prepare,
-        routines: &[],
+        routines: &[(
+            "oosockets_test_switches",
+            crate::builtin::oosockets::test_switches,
+        )],
         methods: &[
             (
                 "Network_canonicalName",

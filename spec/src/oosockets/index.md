@@ -271,6 +271,29 @@ variable `OOSOCKETS_TEST_LOOKUP_DELAY`, which is for the package's own tests,
 holds up each lookup by its milliseconds; a question asked under another value
 of it is another question.
 
+r[oosockets.index.test-switches]
+The library `oosockets` has a routine `oosockets_test_switches`, which a
+program binds with `::ROUTINE ... EXTERNAL "LIBRARY oosockets
+oosockets_test_switches"`. It answers 0, telling the package's tests that this
+build does not read the switches they set, and raises `SYNTAX 88.922` when it
+is given an argument.
+
+```rexx
+say switches()
+signal on syntax
+say switches(1)
+exit
+syntax:
+  say condition('O')~code
+  exit
+::routine switches external "LIBRARY oosockets oosockets_test_switches"
+```
+
+```output
+0
+88.922
+```
+
 r[oosockets.index.lookups.limit]
 At most 64 lookups are under way at a time, given up or not. A lookup beyond
 them is refused at once with `SYNTAX 48.3`, whose `ADDITIONAL` names the
