@@ -879,10 +879,17 @@ jobs:
         run: >-
           cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
           --config profile.release.debug=false --config profile.release.strip=true
+      - name: The wasm-bindgen version the highlighter is built with
+        # The tool refuses a module from another version, so it is read from the build, where
+        # `src/highlight/Cargo.toml` pins it, and not written again here.
+        id: bindgen
+        run: >-
+          echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
+          -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
+          | tee -a "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          # The version `src/highlight/Cargo.toml` pins; the tool refuses a module from another.
-          tool: wasm-bindgen-cli@0.2.130
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
       - name: Generate the script glue
         run: >-
           wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight"

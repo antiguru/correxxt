@@ -18,7 +18,8 @@ correxxt-parse.workspace = true
 
 # The binding a page's script calls the module through, for the wasm32 build alone: native
 # builds never see it. Pinned exactly, since the `wasm-bindgen` tool that writes the script's
-# glue (the `wasm` job of `test.yml` and the spec's deploy) must be the same version.
+# glue must be the same version: the `wasm` job of `test.yml` and the spec's deploy install
+# the version they read from here, through `cargo tree`.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.130"
 
