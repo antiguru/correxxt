@@ -133,7 +133,7 @@ Public Attributes</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The functions of the context a system exit or a command handler receives, which a <span class="tt"><a class="el" href="oorexxapi_8h.html#a6d1e05819e027358e164b9d2c8031a11" title="The context struct RexxExitContext_ by its type name.">RexxExitContext</a></span> reaches through its <span class="tt">functions</span> field and its C++ methods. </p>
-<p>For a command handler, see r[native.handlers.context]. </p>
+<p>For a command handler, see <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a>. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="af1f76531446a1b2eb50f0178950d2be4" name="af1f76531446a1b2eb50f0178950d2be4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af1f76531446a1b2eb50f0178950d2be4">&#9670;&#160;</a></span>DropContextVariable</h2>
@@ -148,7 +148,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Drops the variable the name gives, in any case, of the Rexx code the handler was called for, a stem or compound name included. </p>
-<p>See r[native.handlers.context]. </p>
+<p>See <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a>. </p>
 
 </div>
 </div>
@@ -165,7 +165,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the value of the variable the name gives, in any case, of the Rexx code the handler was called for, a compound name included, or <span class="tt">NULLOBJECT</span> where it has none. </p>
-<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. See r[native.handlers.context]. </p>
+<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a>. </p>
 
 </div>
 </div>
@@ -182,7 +182,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Assigns the value to the variable the name gives, in any case, of the Rexx code the handler was called for, a stem or compound name included. </p>
-<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. See r[native.handlers.context]. </p>
+<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. See <a href="../../spec/main/native/handlers.html#r-native.handlers.context">native.handlers.context</a>. </p>
 
 </div>
 </div>
@@ -199,7 +199,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Throws the condition the name gives, with the RC, description and additional object where given, at the clause that issued the command or that the exit was called for, and does not return. </p>
-<p>From a command handler it leaves RC unset. Available from <span class="tt">EXIT_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See r[native.calls.throw.handler] and r[native.calls.throw.exit]. Only the thread that runs the call may call it. </p>
+<p>From a command handler it leaves RC unset. Available from <span class="tt">EXIT_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See <a href="../../spec/main/native/calls.html#r-native.calls.throw.handler">native.calls.throw.handler</a> and <a href="../../spec/main/native/calls.html#r-native.calls.throw.exit">native.calls.throw.exit</a>. Only the thread that runs the call may call it. </p>
 
 </div>
 </div>

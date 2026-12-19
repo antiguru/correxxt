@@ -121,7 +121,7 @@ Public Attributes</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The functions of an interpreter instance, which a <span class="tt"><a class="el" href="oorexxapi_8h.html#ac0c13063bdc55588ea45c5f2d0b1ebc2" title="The context struct RexxInstance_ by its type name.">RexxInstance</a></span> reaches through its <span class="tt">functions</span> field and its C++ methods. </p>
-<p>See r[native.threads.instance]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.instance">native.threads.instance</a>. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="afde5c36acc1e660b94344de3d4a20b16" name="afde5c36acc1e660b94344de3d4a20b16"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afde5c36acc1e660b94344de3d4a20b16">&#9670;&#160;</a></span>AddCommandEnvironment</h2>
@@ -136,7 +136,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Makes the handler, of type <span class="tt">DIRECT_COMMAND_ENVIRONMENT</span> or <span class="tt">REDIRECTING_COMMAND_ENVIRONMENT</span>, run the commands sent to the environment name, in any case, in place of the one it had. </p>
-<p>Any other type, a null name or a null handler registers nothing. See r[native.handlers.add]. </p>
+<p>Any other type, a null name or a null handler registers nothing. See <a href="../../spec/main/native/handlers.html#r-native.handlers.add">native.handlers.add</a>. </p>
 
 </div>
 </div>
@@ -153,7 +153,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores through the pointer a thread context for the calling thread, attached as an activity of its own or, in a native call, that call's, and answers <span class="tt">true</span>. </p>
-<p>Answers <span class="tt">false</span>, storing <span class="tt">NULL</span>, where the interpreter refuses. See r[native.threads.attach]. </p>
+<p>Answers <span class="tt">false</span>, storing <span class="tt">NULL</span>, where the interpreter refuses. See <a href="../../spec/main/native/threads.html#r-native.threads.attach">native.threads.attach</a>. </p>
 
 </div>
 </div>
@@ -170,7 +170,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Asks every activity of the interpreter that is running a message to halt, taking the HALT condition at its next clause. </p>
-<p>An attached thread running no message is not asked, and the next message it sends runs unhalted. It may be called from any thread, and does nothing once the interpreter has ended. See r[native.threads.halt]. </p>
+<p>An attached thread running no message is not asked, and the next message it sends runs unhalted. It may be called from any thread, and does nothing once the interpreter has ended. See <a href="../../spec/main/native/threads.html#r-native.threads.halt">native.threads.halt</a>. </p>
 
 </div>
 </div>
@@ -187,7 +187,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Holds the version of this table that the interpreter provides, <span class="tt">INSTANCE_INTERFACE_VERSION</span>. </p>
-<p>See r[native.header.versions]. </p>
+<p>See <a href="../../spec/main/native/header.html#r-native.header.versions">native.header.versions</a>. </p>
 
 </div>
 </div>
@@ -204,7 +204,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the version of the interpreter, <span class="tt">REXX_CURRENT_INTERPRETER_VERSION</span>, in the form <span class="tt">0x00xxyyzz</span>. </p>
-<p>See r[native.header.versions]. </p>
+<p>See <a href="../../spec/main/native/header.html#r-native.header.versions">native.header.versions</a>. </p>
 
 </div>
 </div>
@@ -221,7 +221,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the language level the interpreter implements, <span class="tt">REXX_CURRENT_LANGUAGE_LEVEL</span>, in the form <span class="tt">0x0000mmnn</span>. </p>
-<p>See r[native.header.versions]. </p>
+<p>See <a href="../../spec/main/native/header.html#r-native.header.versions">native.header.versions</a>. </p>
 
 </div>
 </div>
@@ -238,7 +238,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Turns the external trace of every activity of the interpreter that runs Rexx code on (<span class="tt">true</span>) or off (<span class="tt">false</span>). </p>
-<p>It may be called from any thread, and does nothing once the interpreter has ended. See r[native.threads.trace]. </p>
+<p>It may be called from any thread, and does nothing once the interpreter has ended. See <a href="../../spec/main/native/threads.html#r-native.threads.trace">native.threads.trace</a>. </p>
 
 </div>
 </div>
@@ -255,7 +255,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Adds the handler as <span class="tt">AddCommandEnvironment</span> does, but over the one in use under the name, which <span class="tt">.CommandHandler~deregister</span> uncovers again. </p>
-<p>Answers <span class="tt">true</span> where it was added, and <span class="tt">false</span> otherwise. See r[native.handlers.add]. </p>
+<p>Answers <span class="tt">true</span> where it was added, and <span class="tt">false</span> otherwise. See <a href="../../spec/main/native/handlers.html#r-native.handlers.add">native.handlers.add</a>. </p>
 
 </div>
 </div>
@@ -272,7 +272,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Ends the interpreter instance and returns once it has ended. </p>
-<p>It does nothing when called from a thread running a native call of that interpreter, or for an interpreter that no embedding program created. A thread still attached afterwards has each later callback refused. See r[native.threads.end.deviation.176]. </p>
+<p>It does nothing when called from a thread running a native call of that interpreter, or for an interpreter that no embedding program created. A thread still attached afterwards has each later callback refused. See <a href="../../spec/main/native/threads.html#r-native.threads.end.deviation.176">native.threads.end.deviation.176</a>. </p>
 
 </div>
 </div>

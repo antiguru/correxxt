@@ -168,7 +168,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Drops the caller's variable the name gives, in any case, a stem or compound name included. </p>
-<p>In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See r[native.calls.variables]. </p>
+<p>In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -202,7 +202,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the routine's arguments as an <span class="tt">Array</span>, an omitted argument an empty slot. </p>
-<p>Every call answers the same array. See r[native.calls.arglist]. </p>
+<p>Every call answers the same array. See <a href="../../spec/main/native/calls.html#r-native.calls.arglist">native.calls.arglist</a>. </p>
 
 </div>
 </div>
@@ -219,7 +219,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the caller's <span class="tt">NUMERIC DIGITS</span> setting. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -236,7 +236,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers 1 (true) where the caller's <span class="tt">NUMERIC FORM</span> is <span class="tt">ENGINEERING</span> and 0 (false) where it is <span class="tt">SCIENTIFIC</span>. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -253,7 +253,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the caller's <span class="tt">NUMERIC FUZZ</span> setting. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -270,7 +270,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the value of the caller's variable the name gives, in any case, a compound name included, or <span class="tt">NULLOBJECT</span> where it has none. </p>
-<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it answers <span class="tt">NULLOBJECT</span>. See r[native.calls.variables]. </p>
+<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it answers <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -304,7 +304,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the name the routine was called by, as the call wrote it, as a <span class="tt"><a class="el" href="rexx_8h.html#a581e376dc8d3b9132e29014c896b9e70" title="A pointer to a NUL-terminated string that is only read.">CSTRING</a></span> that stays valid at least until the routine returns. </p>
-<p>See r[native.calls.name]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.name">native.calls.name</a>. </p>
 
 </div>
 </div>
@@ -321,7 +321,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises <span class="tt">SYNTAX</span> error 40.1 naming the routine, which the caller gets once the routine returns. </p>
-<p>The routine goes on running. See r[native.calls.raise]. </p>
+<p>The routine goes on running. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -355,7 +355,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Assigns the value to the caller's variable the name gives, in any case, a stem or compound name included. </p>
-<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See r[native.calls.variables]. </p>
+<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -372,7 +372,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Throws the condition the name gives, with the RC, description and additional object where given, at the clause that called the routine, and does not return. </p>
-<p>Available from <span class="tt">CALL_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Available from <span class="tt">CALL_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See <a href="../../spec/main/native/calls.html#r-native.calls.throw">native.calls.throw</a> and <a href="../../spec/main/native/calls.html#r-native.calls.throw.arguments">native.calls.throw.arguments</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
 
 </div>
 </div>
@@ -389,7 +389,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the condition the name gives, with the description, additional object and result where given, as <span class="tt">RaiseCondition</span> does, but the call does not return. </p>
-<p>The result, where given, is what the routine answers; where none is given, a function call raises error 44.1. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>The result, where given, is what the routine answers; where none is given, a function call raises error 44.1. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.condition.syntax">native.calls.condition.syntax</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
 
 </div>
 </div>

@@ -619,7 +619,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Makes the handler, of type <span class="tt">DIRECT_COMMAND_ENVIRONMENT</span> or <span class="tt">REDIRECTING_COMMAND_ENVIRONMENT</span>, run the commands sent to the environment name, in any case, in place of the one it had. </p>
-<p>Any other type, a null name or a null handler registers nothing. See r[native.handlers.add]. </p>
+<p>Any other type, a null name or a null handler registers nothing. See <a href="../../spec/main/native/handlers.html#r-native.handlers.add">native.handlers.add</a>. </p>
 
 </div>
 </div>
@@ -762,7 +762,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Puts the object at the index after the highest one that holds an item and answers that index, or 0 where the append fails. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -799,7 +799,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Appends a string made of the given number of bytes at the address, as <span class="tt">ArrayAppend</span> does, and answers its index. </p>
-<p>A <span class="tt">NULL</span> address with a nonzero length appends nothing and answers 0. See r[native.threads.members]. </p>
+<p>A <span class="tt">NULL</span> address with a nonzero length appends nothing and answers 0. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -831,7 +831,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the item at the index of the array, counting from 1, or <span class="tt">NULLOBJECT</span> where it holds none there. </p>
-<p>An index of 0 answers <span class="tt">NULLOBJECT</span> and holds error 93.907, which the caller gets when the call returns. See r[native.threads.members]. </p>
+<p>An index of 0 answers <span class="tt">NULLOBJECT</span> and holds error 93.907, which the caller gets when the call returns. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1035,7 +1035,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores the object in the array at the index, counting from 1. </p>
-<p>An index of 0 stores nothing and holds error 93.907, which the caller gets when the call returns. See r[native.threads.members]. </p>
+<p>An index of 0 stores nothing and holds error 93.907, which the caller gets when the call returns. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1155,7 +1155,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Runs the routine with the items of the array as its arguments, or with none for a null array, and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>See r[native.calls.send.thrown]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -1183,7 +1183,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers 1 (true) where the call holds a condition, such as one a message it sent raised, and 0 (false) otherwise. </p>
-<p>See r[native.calls.send]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a>. </p>
 
 </div>
 </div>
@@ -1211,7 +1211,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Discards the condition the call holds, so that it is not raised in the caller when the call returns. </p>
-<p>See r[native.calls.send.cleared]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send.cleared">native.calls.send.cleared</a>. </p>
 
 </div>
 </div>
@@ -1271,7 +1271,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Fills the <span class="tt"><a class="el" href="structRexxCondition.html" title="The condition fields written by DecodeConditionInfo, with text in object handles.">RexxCondition</a></span> record from the condition object's entries, giving the description only where <span class="tt">IsString</span> counts it a string and the additional object only where it is exactly an <span class="tt">Array</span>. </p>
-<p>Its <span class="tt">code</span> is the error's major number times 1000 plus its minor number, and for <span class="tt">SYNTAX</span> its <span class="tt">rc</span> is the major number. See r[native.calls.deviation.173]. </p>
+<p>Its <span class="tt">code</span> is the error's major number times 1000 plus its minor number, and for <span class="tt">SYNTAX</span> its <span class="tt">rc</span> is the major number. See <a href="../../spec/main/native/calls.html#r-native.calls.deviation.173">native.calls.deviation.173</a>. </p>
 
 </div>
 </div>
@@ -1303,7 +1303,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the object the directory holds under the name, or <span class="tt">NULLOBJECT</span> where it has no entry there. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1340,7 +1340,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores the object in the directory under the name, replacing any entry it had there. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1372,7 +1372,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Removes the entry under the name from the directory and answers the object it held, or <span class="tt">NULLOBJECT</span> where it had none. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1460,7 +1460,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Drops the caller's variable the name gives, in any case, a stem or compound name included. </p>
-<p>In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See r[native.calls.variables]. </p>
+<p>In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -1492,7 +1492,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Removes the object the stem holds under the tail that the index spells as a decimal whole number. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1524,7 +1524,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Removes the object the stem holds under the tail, used as written. </p>
-<p>A null tail is the null string. See r[native.threads.members]. </p>
+<p>A null tail is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1556,7 +1556,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the class that the name, in any case, names in the package, as the built-in <span class="tt">findClass</span> method of a package finds it, or <span class="tt">NULLOBJECT</span> where it finds no class. </p>
-<p>An object that is not a <span class="tt">Package</span> answers <span class="tt">NULLOBJECT</span> and holds error 97.1. See r[native.threads.members]. </p>
+<p>An object that is not a <span class="tt">Package</span> answers <span class="tt">NULLOBJECT</span> and holds error 97.1. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1644,7 +1644,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a new <span class="tt">Directory</span> with an entry for each tail of the stem that holds an object, the tail as its index. </p>
-<p>The default is not in it. See r[native.threads.members]. </p>
+<p>The default is not in it. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1672,7 +1672,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the routine's arguments as an <span class="tt">Array</span>, an omitted argument an empty slot. </p>
-<p>Every call answers the same array. See r[native.calls.arglist]. </p>
+<p>Every call answers the same array. See <a href="../../spec/main/native/calls.html#r-native.calls.arglist">native.calls.arglist</a>. </p>
 
 </div>
 </div>
@@ -1700,7 +1700,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the condition object, a <span class="tt">Directory</span>, of the condition the call holds, or <span class="tt">NULLOBJECT</span> where it holds none. </p>
-<p>See r[native.calls.send]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a>. </p>
 
 </div>
 </div>
@@ -1728,7 +1728,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the caller's <span class="tt">NUMERIC DIGITS</span> setting. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -1756,7 +1756,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers 1 (true) where the caller's <span class="tt">NUMERIC FORM</span> is <span class="tt">ENGINEERING</span> and 0 (false) where it is <span class="tt">SCIENTIFIC</span>. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -1784,7 +1784,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the caller's <span class="tt">NUMERIC FUZZ</span> setting. </p>
-<p>See r[native.calls.numeric]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.numeric">native.calls.numeric</a>. </p>
 
 </div>
 </div>
@@ -1812,7 +1812,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the value of the caller's variable the name gives, in any case, a compound name included, or <span class="tt">NULLOBJECT</span> where it has none. </p>
-<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it answers <span class="tt">NULLOBJECT</span>. See r[native.calls.variables]. </p>
+<p>A constant symbol answers itself as a String (<span class="tt">.nil</span> gives the String <span class="tt">.NIL</span>), and a name that is no symbol answers <span class="tt">NULLOBJECT</span>. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it answers <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -1868,7 +1868,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the interpreter instance the thread context belongs to, the same for every activity of that interpreter. </p>
-<p>See r[native.threads.instance]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.instance">native.threads.instance</a>. </p>
 
 </div>
 </div>
@@ -1896,7 +1896,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the package of the method, as the method's own <span class="tt">package</span> method answers it. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1924,7 +1924,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a table of the classes that the package holds, public or not, by name, as the built-in <span class="tt">classes</span> method of a package answers it (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1952,7 +1952,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a table of the methods that the package defines outside any class, by name, as the built-in <span class="tt">definedMethods</span> method of a package answers it (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -1980,7 +1980,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a table of the public classes of the package, by name, as the built-in <span class="tt">publicClasses</span> method of a package answers it (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2008,7 +2008,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a table of the public routines of the package, by name, as the built-in <span class="tt">publicRoutines</span> method of a package answers it (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2036,7 +2036,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers a table of the routines that the package holds, public or not, by name, as the built-in <span class="tt">routines</span> method of a package answers it (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2064,7 +2064,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the name the routine was called by, as the call wrote it, as a <span class="tt"><a class="el" href="rexx_8h.html#a581e376dc8d3b9132e29014c896b9e70" title="A pointer to a NUL-terminated string that is only read.">CSTRING</a></span> that stays valid at least until the routine returns. </p>
-<p>See r[native.calls.name]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.name">native.calls.name</a>. </p>
 
 </div>
 </div>
@@ -2092,7 +2092,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the package of the routine, as the routine's own <span class="tt">package</span> method answers it. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2124,7 +2124,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the object the stem holds under the tail that the index spells as a decimal whole number, or <span class="tt">NULLOBJECT</span> where it holds none there. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2156,7 +2156,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the object the stem holds under the tail, used as written, or <span class="tt">NULLOBJECT</span> where it holds none there, even where the stem has a default. </p>
-<p>A null tail is the null string. See r[native.threads.members]. </p>
+<p>A null tail is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2184,7 +2184,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the stem's default value, or the stem's name where it has no default. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2216,7 +2216,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers whether the object has a method for the name, in any case, as the built-in <span class="tt">hasMethod</span> method decides (an override does not run). </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2308,7 +2308,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the version of the interpreter, <span class="tt">REXX_CURRENT_INTERPRETER_VERSION</span>, in the form <span class="tt">0x00xxyyzz</span>. </p>
-<p>See r[native.header.versions]. </p>
+<p>See <a href="../../spec/main/native/header.html#r-native.header.versions">native.header.versions</a>. </p>
 
 </div>
 </div>
@@ -2368,7 +2368,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises <span class="tt">SYNTAX</span> error 40.1 naming the routine, which the caller gets once the routine returns. </p>
-<p>The routine goes on running. See r[native.calls.raise]. </p>
+<p>The routine goes on running. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -2400,7 +2400,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers whether the object is an instance of the class, as the built-in <span class="tt">isInstanceOf</span> method decides (an override does not run), and <span class="tt">false</span> where the handle names no object. </p>
-<p>A handle that is not a class answers <span class="tt">false</span> and holds error 88.914, which the caller gets when the call returns. See r[native.threads.members]. </p>
+<p>A handle that is not a class answers <span class="tt">false</span> and holds error 88.914, which the caller gets when the call returns. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2432,7 +2432,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers whether the object is an instance of the class that the name names, found as <span class="tt">FindClass</span> finds it, and <span class="tt">false</span> where the name names no class. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -2460,7 +2460,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers 1 (true) where the object is an instance of String itself, and 0 (false) for any other object, an instance of a subclass of String included. </p>
-<p>See r[native.calls.isstring]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.isstring">native.calls.isstring</a>. </p>
 
 </div>
 </div>
@@ -2488,7 +2488,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the language level the interpreter implements, <span class="tt">REXX_CURRENT_LANGUAGE_LEVEL</span>, in the form <span class="tt">0x0000mmnn</span>. </p>
-<p>See r[native.header.versions]. </p>
+<p>See <a href="../../spec/main/native/header.html#r-native.header.versions">native.header.versions</a>. </p>
 
 </div>
 </div>
@@ -3183,7 +3183,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the condition the name gives, in any case, with the description, additional object and result, at the calling clause once the call has delivered its result. </p>
-<p>A <span class="tt">SYNTAX</span> name raises error 93.984 instead (r[native.calls.condition.syntax]), and a description, additional object or result handle the call does not hold raises 93.911. See r[native.calls.condition]. </p>
+<p>A <span class="tt">SYNTAX</span> name raises error 93.984 instead (<a href="../../spec/main/native/calls.html#r-native.calls.condition.syntax">native.calls.condition.syntax</a>), and a description, additional object or result handle the call does not hold raises 93.911. See <a href="../../spec/main/native/calls.html#r-native.calls.condition">native.calls.condition</a>. </p>
 
 </div>
 </div>
@@ -3211,7 +3211,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the condition the condition object, a <span class="tt">Directory</span>, describes, at the calling clause once the call returns, keeping the object's other entries in the condition object it gets. </p>
-<p>A null handle or one the call does not hold raises 93.911, an object that is not exactly a <span class="tt">Directory</span> raises 93.948, and one that describes no condition raises 93.983. See r[native.calls.condition-object] and r[native.calls.condition-object.checks]. </p>
+<p>A null handle or one the call does not hold raises 93.911, an object that is not exactly a <span class="tt">Directory</span> raises 93.948, and one that describes no condition raises 93.983. See <a href="../../spec/main/native/calls.html#r-native.calls.condition-object">native.calls.condition-object</a> and <a href="../../spec/main/native/calls.html#r-native.calls.condition-object.checks">native.calls.condition-object.checks</a>. </p>
 
 </div>
 </div>
@@ -3243,7 +3243,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the items of the array as its substitutions, in the caller once the call returns, replacing any condition the call holds. </p>
-<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See r[native.calls.raise]. </p>
+<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -3271,7 +3271,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with no substitutions, in the caller once the call returns, replacing any condition the call holds. </p>
-<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See r[native.calls.raise]. </p>
+<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -3303,7 +3303,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the object as its one substitution, in the caller once the call returns, replacing any condition the call holds. </p>
-<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See r[native.calls.raise]. </p>
+<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -3340,7 +3340,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the two objects as its substitutions, in the caller once the call returns, replacing any condition the call holds. </p>
-<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See r[native.calls.raise]. </p>
+<p>The call's result is not delivered. A number that names no error raises 98.941 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.raise">native.calls.raise</a>. </p>
 
 </div>
 </div>
@@ -3521,7 +3521,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sends the message named by the string, in any case, to the object with the items of the array as its arguments, an empty slot omitted, and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>A null array, or an object that is not an <span class="tt">Array</span>, sends nothing and answers <span class="tt">NULLOBJECT</span> with no condition. See r[native.calls.send] and r[native.calls.send.thrown]. </p>
+<p>A null array, or an object that is not an <span class="tt">Array</span>, sends nothing and answers <span class="tt">NULLOBJECT</span> with no condition. See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a> and <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -3553,7 +3553,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sends the message named by the string, in any case, to the object with no arguments and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>See r[native.calls.send] and r[native.calls.send.thrown]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a> and <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -3590,7 +3590,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sends the message named by the string, in any case, to the object with one argument, omitted where it is <span class="tt">NULLOBJECT</span>, and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>See r[native.calls.send] and r[native.calls.send.thrown]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a> and <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -3632,7 +3632,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sends the message named by the string, in any case, to the object with two arguments, each omitted where it is <span class="tt">NULLOBJECT</span>, and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>See r[native.calls.send] and r[native.calls.send.thrown]. </p>
+<p>See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a> and <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -3674,7 +3674,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sends the message named by the string, in any case, to the object with the items of the array as its arguments, an empty slot omitted, starting the method search at the scope class as <span class="tt">~name:scope</span> does, and answers its result, or <span class="tt">NULLOBJECT</span> where there is none or a condition was raised or thrown. </p>
-<p>A null name, or an argument array that is null or not an <span class="tt">Array</span>, sends nothing and answers <span class="tt">NULLOBJECT</span>. See r[native.calls.send] and r[native.calls.send.thrown]. </p>
+<p>A null name, or an argument array that is null or not an <span class="tt">Array</span>, sends nothing and answers <span class="tt">NULLOBJECT</span>. See <a href="../../spec/main/native/calls.html#r-native.calls.send">native.calls.send</a> and <a href="../../spec/main/native/calls.html#r-native.calls.send.thrown">native.calls.send.thrown</a>. </p>
 
 </div>
 </div>
@@ -3706,7 +3706,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Assigns the value to the caller's variable the name gives, in any case, a stem or compound name included. </p>
-<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See r[native.calls.variables]. </p>
+<p>A <span class="tt">NULLOBJECT</span> value assigns nothing. In a routine that no Rexx code called, such as one <span class="tt">CallRoutine</span> runs, it does nothing. See <a href="../../spec/main/native/calls.html#r-native.calls.variables">native.calls.variables</a>. </p>
 
 </div>
 </div>
@@ -3807,7 +3807,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores the object in the stem under the tail that the index spells as a decimal whole number. </p>
-<p>See r[native.threads.members]. </p>
+<p>See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -3844,7 +3844,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores the object in the stem under the tail, which is used as written and not upper-cased. </p>
-<p>A null tail is the null string. See r[native.threads.members]. </p>
+<p>A null tail is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -3881,7 +3881,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Adds the handler as <span class="tt">AddCommandEnvironment</span> does, but over the one in use under the name, which <span class="tt">.CommandHandler~deregister</span> uncovers again. </p>
-<p>Answers <span class="tt">true</span> where it was added, and <span class="tt">false</span> otherwise. See r[native.handlers.add]. </p>
+<p>Answers <span class="tt">true</span> where it was added, and <span class="tt">false</span> otherwise. See <a href="../../spec/main/native/handlers.html#r-native.handlers.add">native.handlers.add</a>. </p>
 
 </div>
 </div>
@@ -4005,7 +4005,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Answers the item the <span class="tt">StringTable</span> holds under the index the string gives, or <span class="tt">NULLOBJECT</span> where it holds none. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -4042,7 +4042,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Stores the object in the <span class="tt">StringTable</span> under the index the string gives, replacing any item there. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -4074,7 +4074,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Removes the entry under the index the string gives from the <span class="tt">StringTable</span> and answers its item, or <span class="tt">NULLOBJECT</span> where there is none. </p>
-<p>A null name is the null string. See r[native.threads.members]. </p>
+<p>A null name is the null string. See <a href="../../spec/main/native/threads.html#r-native.threads.members">native.threads.members</a>. </p>
 
 </div>
 </div>
@@ -4200,7 +4200,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Throws the condition the name gives, with the RC, description and additional object where given, at the clause that called the routine, and does not return. </p>
-<p>Available from <span class="tt">CALL_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Available from <span class="tt">CALL_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See <a href="../../spec/main/native/calls.html#r-native.calls.throw">native.calls.throw</a> and <a href="../../spec/main/native/calls.html#r-native.calls.throw.arguments">native.calls.throw.arguments</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
 
 </div>
 </div>
@@ -4242,7 +4242,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the condition the name gives, with the description, additional object and result where given, as <span class="tt">RaiseCondition</span> does, but the call does not return. </p>
-<p>The result, where given, is what the routine answers; where none is given, a function call raises error 44.1. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>The result, where given, is what the routine answers; where none is given, a function call raises error 44.1. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.condition.syntax">native.calls.condition.syntax</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
 
 </div>
 </div>
@@ -4399,7 +4399,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Throws the condition the condition object, a <span class="tt">Directory</span>, describes, as <span class="tt">Throw</span> does, but returns: the routine goes on and the condition is thrown when it returns. </p>
-<p>An object that fails the checks of <span class="tt">RaiseConditionObject</span> raises that error, not thrown. Available from <span class="tt">THREAD_INTERFACE_VERSION_5_3_0</span>. See r[native.calls.throw-object]. </p>
+<p>An object that fails the checks of <span class="tt">RaiseConditionObject</span> raises that error, not thrown. Available from <span class="tt">THREAD_INTERFACE_VERSION_5_3_0</span>. See <a href="../../spec/main/native/calls.html#r-native.calls.throw-object">native.calls.throw-object</a>. </p>
 
 </div>
 </div>
@@ -4622,7 +4622,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The call context's interface table, set by the interpreter. </p>
-<p>Most C++ methods of the context call a member of this table, not always the one of the same name. See r[native.header.context-methods]. </p>
+<p>Most C++ methods of the context call a member of this table, not always the one of the same name. See <a href="../../spec/main/native/header.html#r-native.header.context-methods">native.header.context-methods</a>. </p>
 
 </div>
 </div>
