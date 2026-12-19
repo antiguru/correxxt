@@ -118,5 +118,8 @@
       });
       return next;
     })
-    .catch(function () {});
+    .catch(function (error) {
+      // The blocks stay as they are; the console says why.
+      console.warn("Rexx highlighting stopped:", error);
+    });
 })();
