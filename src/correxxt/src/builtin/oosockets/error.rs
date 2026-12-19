@@ -44,6 +44,11 @@ pub(crate) enum Kind {
     Unreachable,
     Name,
     Closed,
+    /// The other end's certificate does not verify, or no certificate came
+    /// where one was required.
+    Certificate,
+    /// The other end's certificate is revoked.
+    Revoked,
     Permission,
     Other,
 }
@@ -56,6 +61,8 @@ impl Kind {
             Kind::Unreachable => "UNREACHABLE",
             Kind::Name => "NAME",
             Kind::Closed => "CLOSED",
+            Kind::Certificate => "CERTIFICATE",
+            Kind::Revoked => "REVOKED",
             Kind::Permission => "PERMISSION",
             Kind::Other => "OTHER",
         }
@@ -197,8 +204,8 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
 
 /// The `SYNTAX` 48.4 of a failure of the package's own that is about no
 /// host, such as a file `TLSOptions` cannot use: its first item `what`, no
-/// error name, number or text, and the place `TLS`
-/// (`r[oosockets.tlsoptions.files.errors]`).
+/// error name, number or text, the place `TLS` and the kind `OTHER`
+/// (`r[oosockets.tlsoptions.files.errors]`, `r[oosockets.index.errors.kind]`).
 pub(crate) fn raise_tls(what: Vec<u8>) -> Failure {
     Raised::syntax(
         48,
@@ -209,6 +216,7 @@ pub(crate) fn raise_tls(what: Vec<u8>) -> Failure {
             b"0".to_vec(),
             Vec::new(),
             Place::Tls.word().as_bytes().to_vec(),
+            Kind::Other.word().as_bytes().to_vec(),
         ],
     )
     .into()

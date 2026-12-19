@@ -208,6 +208,74 @@ UNKNOWN:
 handshake failed:
 ```
 
+r[oosockets.tlssocket.failures.kind]
+The kind of a failed handshake, the sixth item of `ADDITIONAL` ([the
+kinds](r:oosockets.index.errors.kind)), is `CERTIFICATE` for a certificate
+that does not verify and for a client that sent none where the server
+requires one, but `REVOKED` for `certificate is revoked`. It is `CLOSED` for
+the other end's close during the handshake, `TIMEOUT` for a handshake that
+runs out of time, and `OTHER` for any other failure, an alert from the other
+end included, whatever certificate the alert names. A refusal of the
+package's own, such as `data arrived before the TLS handshake` or a file that
+`TLSOptions` cannot use, is `OTHER` too.
+
+```rexx
+nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+do how over "a certificate", "a close"
+  do
+    s = .TLSSocket~new("localhost", srv~localPort, , 10)
+  catch c = syntax
+    parse value c~additional[1] with what " ("
+    parse var what what ":"
+    say how":" c~additional[6] "["what"]"
+  end
+end
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  catch syntax
+  end
+  s~close
+  s = srv~accept
+  s~readTimeout = 10
+  s~read
+  s~close
+```
+
+```output
+a certificate: CERTIFICATE [certificate is not trusted]
+a close: CLOSED [the peer closed the connection during the handshake]
+```
+
 ## What the handshake agreed on
 
 r[oosockets.tlssocket.secure]

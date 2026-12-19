@@ -558,7 +558,7 @@ try: procedure
   return
 syntax:
   c = condition("o")
-  say c~code c~additional[c~additional~last]
+  say c~code c~additional[min(5, c~additional~last)]
   return
 ::requires "oosockets.cls"
 ----
@@ -621,7 +621,7 @@ try: procedure
 syntax:
   c = condition("o")
   parse value c~additional[1] with what " ("
-  say c~code "["what"]" c~additional[c~additional~last]
+  say c~code "["what"]" c~additional[min(5, c~additional~last)]
   return
 ::requires "oosockets.cls"
 ----

@@ -220,8 +220,11 @@ timeout, the package's own or the system's; `REFUSED` for a connection to
 which nobody listens; `UNREACHABLE` where there is no route to the machine or
 to its network; `NAME` for every failure to look a name up, a refused lookup
 beyond the [limit](r:oosockets.index.lookups.limit) included; `CLOSED` for a
-use of a socket that is closed; `PERMISSION` where the system does not allow
-the call; and `OTHER` for any other failure.
+use of a socket that is closed; `CERTIFICATE` where TLS refuses the other
+end's certificate, or finds none where one is required
+([the failure kinds of TLS](r:oosockets.tlssocket.failures.kind)); `REVOKED`
+where the certificate refused is revoked; `PERMISSION` where the system does
+not allow the call; and `OTHER` for any other failure.
 
 ```rexx
 t = .TCPServerSocket~new(0, "127.0.0.1")

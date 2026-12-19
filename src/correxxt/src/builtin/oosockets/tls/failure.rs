@@ -16,6 +16,8 @@ pub(crate) struct Failed {
     /// The error's name, and its number (0 where it has none).
     pub(crate) name: String,
     pub(crate) number: i64,
+    /// The kind of the failure (`r[oosockets.index.errors.kind]`).
+    kind: Kind,
     /// The words are said after `handshake failed:` in the first item of
     /// `ADDITIONAL`; those of a certificate and of an ended connection are
     /// said alone.
@@ -29,10 +31,16 @@ impl Failed {
     pub(crate) fn of(error: &Error, server: bool, presented: Option<&[u8]>) -> Failed {
         if let Some(words) = certificate_words(error, server) {
             let (name, number) = certificate_name(words, presented);
+            let kind = if words == "certificate is revoked" {
+                Kind::Revoked
+            } else {
+                Kind::Certificate
+            };
             return Failed {
                 words: words.to_owned(),
                 name: name.to_owned(),
                 number,
+                kind,
                 prefixed: false,
             };
         }
@@ -55,6 +63,7 @@ impl Failed {
             words,
             name: "TLS".to_owned(),
             number: 0,
+            kind: Kind::Other,
             prefixed: true,
         }
     }
@@ -65,6 +74,7 @@ impl Failed {
             words: "the peer closed the connection during the handshake".to_owned(),
             name: "EOF".to_owned(),
             number: 0,
+            kind: Kind::Closed,
             prefixed: false,
         }
     }
@@ -87,7 +97,7 @@ impl Failed {
             number: self.number,
             text: String::new(),
             place: Place::Tls,
-            kind: Kind::Other,
+            kind: self.kind,
         }
     }
 }
@@ -135,6 +145,40 @@ fn alert_words(alert: AlertDescription) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The kind of each failure of a handshake (`r[oosockets.index.errors.kind]`).
+    #[test]
+    fn kinds_of_failures() {
+        use rustls::CertificateError;
+        let kind = |failed: Failed| failed.net_error().kind;
+        let certificate = |problem| Failed::of(&Error::InvalidCertificate(problem), false, None);
+        assert_eq!(
+            kind(certificate(CertificateError::Expired)),
+            Kind::Certificate
+        );
+        assert_eq!(
+            kind(certificate(CertificateError::UnknownIssuer)),
+            Kind::Certificate
+        );
+        assert_eq!(kind(certificate(CertificateError::Revoked)), Kind::Revoked);
+        assert_eq!(
+            kind(Failed::of(&Error::NoCertificatesPresented, true, None)),
+            Kind::Certificate
+        );
+        assert_eq!(kind(Failed::ended_in_handshake()), Kind::Closed);
+        assert_eq!(
+            kind(Failed::of(
+                &Error::AlertReceived(AlertDescription::BadCertificate),
+                true,
+                None
+            )),
+            Kind::Other
+        );
+        assert_eq!(
+            kind(Failed::of(&Error::NoApplicationProtocol, false, None)),
+            Kind::Other
+        );
+    }
 
     #[test]
     fn alert_names_in_words() {
