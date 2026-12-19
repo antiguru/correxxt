@@ -1213,6 +1213,67 @@ say .datetime~new(2026, 12, 9)~startOf('week')~standardDate
 20261204
 ```
 
+r[class.datetime.period.locale]
+A Unix host reports its first weekday as the first line of the output of the
+command `locale first_weekday`, and macOS as that of a query of the current
+calendar through `osascript`. The line is a whole number from 1, for Sunday, to
+7, for Saturday. The host does not report a first weekday where the command
+exits with a status other than 0, prints nothing, or prints a first line that
+is not such a number, and a line after the first changes nothing. A key and a
+value in one line, such as `first_weekday=3`, is not such a number. The
+program's standard error is the command's standard error, so that what the
+command writes there reaches it.
+
+> **Note.** The example runs a second program once for each row. Before each
+> run it writes a command named `locale` and one named `osascript`, which print
+> a line `noise` to standard error and then the row's output, and puts them first
+> on the search path. The second program prints its `Locale` week start, and the
+> example prints that, the number of lines the second program wrote to standard
+> error and whether the first is `noise`. The last five rows answer the default
+> Monday: the first line of the third is out of range, the fourth is a key and a
+> value, the fifth and the sixth are out of range and the seventh fails.
+
+```rexx
+dir = directory() || '/c4zqlocale'
+address system 'mkdir' dir
+call lineout dir'/child.rex', "say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate"
+call lineout dir'/child.rex'
+call value 'PATH', dir':'value('PATH', , 'ENVIRONMENT'), 'ENVIRONMENT'
+call try 'echo 3', 0
+call try 'echo 7; echo 3', 0
+call try 'echo 19971201; echo 3', 0
+call try 'echo first_weekday=3', 0
+call try 'echo 8', 0
+call try 'echo 0', 0
+call try 'echo 3', 1
+address system 'rm -r' dir
+exit
+try: procedure expose dir
+  use arg body, status
+  do name over .array~of('locale', 'osascript')
+    f = dir'/'name
+    call SysFileDelete f
+    call lineout f, 'echo noise >&2'
+    call lineout f, body
+    call lineout f, 'exit' status
+    call lineout f
+    address system 'chmod +x' f
+  end
+  address system 'rexx' dir'/child.rex' with output stem out. error stem err.
+  say out.1 err.0 (pos('noise', err.1) > 0)
+  return
+```
+
+```output
+20261208 1 1
+20261205 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+20261207 1 1
+```
+
 r[class.datetime.period.scope]
 The scope selects the class where it is the word `Class`, in any case, and
 otherwise the receiver, so `Cl` and the null string select the receiver. A
