@@ -74,9 +74,7 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     }
     let mut byte = [0u8];
     if waits {
-        // The halting signals are unblocked for the wait, so that one ends it.
-        let file = open.flushed();
-        return match crate::signal::unblocked(|| file.read(&mut byte)) {
+        return match open.flushed().read(&mut byte) {
             Ok(0) => false,
             Ok(_) => {
                 open.lookahead = Lookahead::Byte(byte[0]);
