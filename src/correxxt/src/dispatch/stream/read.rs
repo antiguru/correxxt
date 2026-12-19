@@ -4,7 +4,8 @@ use correxxt_cast::CastFrom;
 /// Up to `len` bytes: from `position` (1-based) of a persistent stream, or
 /// the next ones of a transient stream, which has no position and waits
 /// until `len` arrive or its input ends (rexxref funct.xml:1329-1335). A
-/// byte [`transient_has_data`] took comes first.
+/// byte [`transient_has_data`] took comes first, and a read of any length
+/// clears what an interrupted wait of it left.
 pub(super) fn read_at(
     open: &mut correxxt_core::OpenFile,
     position: u64,
@@ -16,11 +17,12 @@ pub(super) fn read_at(
     }
     let mut out = Vec::new();
     let mut len = len;
-    if len > 0
-        && let Some(byte) = open.pending.take()
-    {
-        out.push(byte);
-        len -= 1;
+    if len > 0 {
+        if let correxxt_core::Lookahead::Byte(byte) = open.lookahead {
+            out.push(byte);
+            len -= 1;
+        }
+        open.lookahead = correxxt_core::Lookahead::Nothing;
     }
     let mut chunk = [0; CHUNK];
     let file = open.flushed();
@@ -36,27 +38,57 @@ pub(super) fn read_at(
     Ok(out)
 }
 
-/// Whether data waits on a transient stream, found without reading it: the
-/// byte count `FIONREAD` reports for a pipe, FIFO or terminal (rexxref
-/// iostrms.xml:189-193) where it is above 0. A device that refuses
-/// `FIONREAD`, or whose count the host does not trust
-/// (`host::bytes_waiting`), is asked by a `poll`: one that finds nothing
-/// readable is 0, and otherwise
-/// one byte is read and kept for the next read, which returns it first; a
-/// read at the end of input finds none, and is 0. A state that cannot be
-/// learned answers 1.
+/// Whether data waits on a transient stream (rexxref iostrms.xml:189-193). A
+/// byte taken to learn it is kept in `lookahead`, which the next read returns
+/// first (`r[bif.chars.transient]`).
+///
+/// A terminal answers at once: from the byte count `FIONREAD` reports, where
+/// the host trusts it (`host::bytes_waiting`). Where it does not, a `poll`
+/// that finds nothing readable is 0, and otherwise one byte is read, and a
+/// read at the end of input finds none and is 0. A state that cannot be
+/// learned answers 1. Standard input does not come here: it is answered by
+/// `Interp::input_remaining`.
+///
+/// Any other transient stream, such as a pipe or FIFO, waits until a byte
+/// arrives or its input ends. A signal that interrupts the wait ends it with
+/// 0, as it ends a read with an error, and every later call answers 0 without
+/// waiting until the next read.
 #[cfg(unix)]
 pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
+    use correxxt_core::Lookahead;
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::io::Read;
     use std::os::fd::AsFd as _;
-    if open.pending.is_some() {
-        return true;
+    match open.lookahead {
+        Lookahead::Byte(_) => return true,
+        Lookahead::Interrupted => return false,
+        Lookahead::Nothing => {}
     }
+    let waits = !std::io::IsTerminal::is_terminal(open.file());
     // A trusted count answers without reading: a probe read would use up a
     // terminal's end of file, which the next read must still see.
-    if let Some(waiting) = crate::host::bytes_waiting(open.file().as_fd()) {
+    if let Some(waiting) = crate::host::bytes_waiting(open.file().as_fd())
+        && (waiting > 0 || !waits)
+    {
         return waiting > 0;
+    }
+    let mut byte = [0u8];
+    if waits {
+        // The halting signals are unblocked for the wait, so that one ends it.
+        let file = open.flushed();
+        return match crate::signal::unblocked(|| file.read(&mut byte)) {
+            Ok(0) => false,
+            Ok(_) => {
+                open.lookahead = Lookahead::Byte(byte[0]);
+                true
+            }
+            Err(error) => {
+                if error.kind() == std::io::ErrorKind::Interrupted {
+                    open.lookahead = Lookahead::Interrupted;
+                }
+                false
+            }
+        };
     }
     let zero = Timespec {
         tv_sec: 0,
@@ -68,11 +100,10 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
         Ok(_) => {}
         Err(_) => return true,
     }
-    let mut byte = [0u8];
     match open.flushed().read(&mut byte) {
         Ok(0) => false,
         Ok(_) => {
-            open.pending = Some(byte[0]);
+            open.lookahead = Lookahead::Byte(byte[0]);
             true
         }
         Err(_) => true,
@@ -118,5 +149,5 @@ pub(super) fn read_line_from(
 
 #[cfg(windows)]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
-    open.pending.is_some() || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
+    matches!(open.lookahead, correxxt_core::Lookahead::Byte(_)) || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
 }
