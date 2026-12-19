@@ -129,7 +129,7 @@ fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> O
 }
 
 /// `SysQueryProcess([selector])`: `PID` (the default), `PPID`, `PGID` (the
-/// **parent's** group, `getpgid(getppid())`), `PPRIO`, `PTIME`, `PMEM`,
+/// process group of this process, `getpgid(0)`), `PPRIO`, `PTIME`, `PMEM`,
 /// `PSWAPS` or `PRCVDSIG`, without regard to case; 40.1 for any other.
 pub(crate) fn query_process(
     interp: &mut Interp,
@@ -151,8 +151,7 @@ pub(crate) fn query_process(
         return Ok(answer(interp, pid));
     }
     if is(b"PGID") {
-        let group = rustix::process::getpgid(rustix::process::getppid())
-            .map_or(-1, |group| pid_number(Some(group)));
+        let group = rustix::process::getpgid(None).map_or(-1, |group| pid_number(Some(group)));
         return Ok(answer(interp, group));
     }
     if is(b"PPRIO") {
