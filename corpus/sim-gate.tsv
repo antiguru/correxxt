@@ -76,8 +76,8 @@ base/rexxutil/SysEventSem.testGroup	whole	0	70	0	36	67	-	-
 base/rexxutil/SysEventSem.testGroup	derived	0	70	14	20	36	-	-
 base/rexxutil/SysMutexSem.testGroup	whole	0	70	0	41	51	-	-
 base/rexxutil/SysMutexSem.testGroup	derived	0	70	14	20	25	-	-
-base/rexxutil/SysQueryProcess.testGroup	whole	0	70	0	0	0	-	-
-base/rexxutil/SysQueryProcess.testGroup	derived	0	70	14	0	0	-	-
+base/rexxutil/SysQueryProcess.testGroup	whole	0	70	0	283	310	-	-
+base/rexxutil/SysQueryProcess.testGroup	derived	0	70	14	21	46	-	-
 base/rexxutil/SysSleep.testGroup	whole	19	70	0	51	71	-	-
 base/rexxutil/SysSleep.testGroup	derived	19	70	14	50	56	-	-
 base/special.variables/RESULT_RC_SIGL.testGroup	whole	49	70	0	76	81	-	-
