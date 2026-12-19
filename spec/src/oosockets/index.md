@@ -274,9 +274,11 @@ of it is another question.
 r[oosockets.index.test-switches]
 The library `oosockets` has a routine `oosockets_test_switches`, which a
 program binds with `::ROUTINE ... EXTERNAL "LIBRARY oosockets
-oosockets_test_switches"`. It answers 0, telling the package's tests that this
-build does not read the switches they set, and raises `SYNTAX 88.922` when it
-is given an argument.
+oosockets_test_switches"`. It answers 0, which tells the package's tests to
+leave out the tests that need one of the switches they set. Of those switches,
+correxxt reads only `OOSOCKETS_TEST_LOOKUP_DELAY`
+([the join rule](r:oosockets.index.lookups.join)). The routine raises
+`SYNTAX 88.922` when it is given an argument.
 
 ```rexx
 say switches()

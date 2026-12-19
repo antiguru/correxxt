@@ -44,7 +44,7 @@ pub(crate) mod udp;
 pub(crate) mod wait;
 
 /// The routine `oosockets_test_switches` (`r[oosockets.index.test-switches]`):
-/// 0, as this build does not read the switches the package's tests set.
+/// 0, which leaves out the package's tests that need a test switch.
 pub(crate) fn test_switches(
     interp: &mut crate::Interp,
     args: &[Option<correxxt_core::ObjRef>],
