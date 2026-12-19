@@ -1,7 +1,7 @@
 ---
 element: "UDPSocket"
 kind: class
-deviations: [223, 233, 234]
+deviations: [223, 233, 234, 254]
 ---
 
 # UDPSocket
@@ -339,7 +339,8 @@ Where the peer has nothing on its port, the system may say so, and the next
 never told. A host and a port given to `send` on a connected socket raise
 `SYNTAX 88.938`. A connect that the system makes to the socket's own address
 and port is undone: it raises `SYNTAX 48.3` with `ECONNREFUSED`, as a refusal
-does, and the socket is not connected afterwards.
+does, and the socket is not connected afterwards, also when it had a peer
+before ([the deviation rule](r:oosockets.udpsocket.deviation.254)).
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -547,6 +548,32 @@ u~close
 
 ```output
 93.902
+```
+
+r[oosockets.udpsocket.deviation.254]
+A socket with a peer that is connected to its own address and port has no
+peer afterwards: `connected` returns `.false`, and a `send` without a host and
+port is a send on a socket that is not connected. ooRexx keeps `connected` at
+`.true` there, while the system has dropped the old peer, so that the example
+below prints `1` there and its next `send` raises `SYNTAX 48.3`
+([Deviation 254](../deviations.md)).
+
+```rexx
+a = .UDPSocket~new(0, "127.0.0.1")
+b = .UDPSocket~new(0, "127.0.0.1")
+a~connect("127.0.0.1", b~localPort)
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2]
+say a~connected
+a~close; b~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 ECONNREFUSED
+0
 ```
 
 r[oosockets.udpsocket.deviation.233]
