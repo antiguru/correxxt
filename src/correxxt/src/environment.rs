@@ -1299,21 +1299,16 @@ impl Interp {
                     routine,
                 } => {
                     let installed = crate::InstalledRoutine { program, directive };
-                    // A library-backed `::ROUTINE` is the one object its
-                    // library procedure has, shared by every directive naming
-                    // it.
+                    // The first `::ROUTINE` bound to a library procedure is the
+                    // one object that procedure has. A later directive's
+                    // routine, and any directive's bound to an internal
+                    // package's routine, is an object of its own like any other
+                    // directive's.
                     if let Some(code) = routine
-                        .then(|| self.library_routine_code(installed))
+                        .then(|| self.shared_library_routine_code(installed))
                         .flatten()
                     {
                         let object = self.library_routine_object(code);
-                        self.routine_objects.insert(installed, object);
-                        object
-                    } else if let Some(row) =
-                        routine.then(|| self.rexx_routine_row(installed)).flatten()
-                    {
-                        let index = crate::internal_routines::index_of(row);
-                        let object = self.internal_routine_object(index);
                         self.routine_objects.insert(installed, object);
                         object
                     } else {
@@ -1393,6 +1388,19 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
         self.roots.activity_mut().push_temp(array);
         array
+    }
+
+    /// [`Interp::routine_object`] for a directive that is known to have one.
+    ///
+    /// # Errors
+    /// What building the package's `.ROUTINES` table raised.
+    pub(crate) fn directive_routine_object(
+        &mut self,
+        installed: crate::InstalledRoutine,
+    ) -> Result<ObjRef, Failure> {
+        Ok(self
+            .routine_object(installed)?
+            .expect("a package's .ROUTINES table holds an object for each of its routines"))
     }
 
     /// The one `Routine` object standing for `installed`.

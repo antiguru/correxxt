@@ -107,3 +107,48 @@ fn freebsd_refuses_disconnect() {
     );
     assert_eq!(rendered(&outcome), "rc> 0\nout> 48.3 EOPNOTSUPP\nout> 1\n");
 }
+
+/// **A send that finds no room waits until `sendTimeout` is over, counted from
+/// the first time it found none, and then gives up** (spec:
+/// oosockets.udpsocket.sendtimeout).
+#[test]
+fn a_send_without_room_gives_up_when_its_limit_is_over() {
+    use super::{Room, Waited};
+    use std::time::{Duration, Instant};
+    // Only differences between instants matter here, so any instant will do.
+    #[expect(clippy::disallowed_methods, reason = "the test makes its own instants")]
+    let start = Instant::now();
+    let limit = Some(Duration::from_millis(500));
+    let deadline = start + Duration::from_millis(500);
+
+    // The first look finds no room: it waits until the limit is over.
+    let mut waited = Waited::default();
+    assert!(matches!(waited.room(start, limit), Room::Until(Some(at)) if at == deadline));
+    // A wait that ends early, with no room still, does not start the time over.
+    assert!(
+        matches!(waited.room(start + Duration::from_millis(200), limit), Room::Until(Some(at)) if at == deadline)
+    );
+    // Once the limit is over, it gives up.
+    assert!(matches!(waited.room(deadline, limit), Room::Expired));
+
+    // A wait that ended by its deadline gives up, whatever the clock says.
+    let mut waited = Waited::default();
+    assert!(matches!(waited.room(start, limit), Room::Until(Some(_))));
+    waited.expired = true;
+    assert!(matches!(waited.room(start, limit), Room::Expired));
+
+    // A limit of 0 gives up at the first look, without a wait.
+    let mut waited = Waited::default();
+    assert!(matches!(
+        waited.room(start, Some(Duration::ZERO)),
+        Room::Expired
+    ));
+
+    // No limit, or one no clock reaches, waits as long as it takes.
+    let mut waited = Waited::default();
+    assert!(matches!(waited.room(start, None), Room::Until(None)));
+    assert!(matches!(
+        waited.room(start, Some(Duration::MAX)),
+        Room::Until(None)
+    ));
+}

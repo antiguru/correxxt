@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 62, 74, 79, 80, 98, 100, 145, 167, 168, 171]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171]
 ---
 
 # STREAM
@@ -185,6 +185,43 @@ NOTREADY:EOF
 READY:
 ERROR: 1
 ERROR: 1
+```
+
+r[bif.stream.description.end]
+A read that finds nothing at the end of the data leaves the stream `NOTREADY`
+with the description `NOTREADY:EOF`: a `CHARIN` of nothing, and a `LINEIN` of a
+text stream or of a record stream.
+
+```rexx
+f = 'spec-stream-description-end.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+x = charin(f, 1, 2)
+say stream(f, 'd')
+x = charin(f, , 1)
+say stream(f, 'd')
+x = linein(f, 1)
+say stream(f, 'd')
+x = linein(f)
+say stream(f, 'd')
+call stream f, 'c', 'close'
+call stream f, 'c', 'open read binary reclength 1'
+x = linein(f) || linein(f)
+say x stream(f, 'd')
+x = linein(f)
+say '[' || x || ']' stream(f, 'd')
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+READY:
+NOTREADY:EOF
+READY:
+NOTREADY:EOF
+ab READY:
+[] NOTREADY:EOF
 ```
 
 ## Commands
@@ -1447,29 +1484,6 @@ READY:
 0 1 0
 0 1 1
 0 2
-```
-
-r[bif.stream.deviation.62]
-A read that finds nothing at the end of the data leaves the stream `NOTREADY`
-with the description `NOTREADY:EOF`. ooRexx leaves `ERROR:0` after a `CHARIN`
-of nothing.
-
-```rexx
-f = 'spec-stream-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-x = charin(f, 1, 2)
-say stream(f, 'd')
-x = charin(f, , 1)
-say stream(f, 'd')
-call charout f
-call sysfiledelete f
-```
-
-```output
-READY:
-NOTREADY:EOF
 ```
 
 r[bif.stream.deviation.74]

@@ -150,13 +150,23 @@ impl Interp {
         }
         debug_assert!(
             self.heap.get(copy).is_some()
-                && matches!(
-                    self.executable_sources.get(&copy),
+                && match self.executable_sources.get(&copy) {
                     Some(crate::ExecutableRecord {
                         source: crate::ExecutableSource::Loaded { code: held },
                         ..
-                    }) if *held == code
-                ),
+                    }) => *held == code,
+                    // The copy of a directive's own routine.
+                    Some(crate::ExecutableRecord {
+                        routine: Some((program, directive)),
+                        ..
+                    }) => {
+                        self.library_routine_code(crate::InstalledRoutine {
+                            program: *program,
+                            directive: *directive,
+                        }) == Some(code)
+                    }
+                    _ => false,
+                },
             "a call by name found a Routine copy that is gone or runs other code"
         );
         crate::RoutineObject::Given(copy)

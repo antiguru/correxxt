@@ -1,0 +1,3 @@
+# The oracle's outcomes of base/rexxutil/SysQueryProcess.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# count, status, digest of the compared descriptors, key.
+30	0	0ab82782928ec2db	pass, assertions 16, rc 0, last started TEST_SET_PRIORITY_WINDOWS, failing []

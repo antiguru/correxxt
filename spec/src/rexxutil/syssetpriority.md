@@ -171,13 +171,38 @@ say SysSetPriority(1, -19) SysQueryProcess('PPRIO')
 0 19
 ```
 
+r[util.syssetpriority.reported]
+The niceness that the system reports for the program, as `ps -o ni= -p` and
+`/proc/self/stat` show it, is the new one after the call. In the example the
+program reads it from `/proc/self/stat`, whose nineteenth field is the
+niceness once the program name, which may hold blanks and brackets, is
+skipped.
+
+```rexx
+base = SysQueryProcess('PPRIO')
+want = min(base + 2, 19)
+call SysSetPriority 1, -want
+say (niceOf() == want)
+exit
+niceOf: procedure
+  line = linein('/proc/self/stat')
+  call stream '/proc/self/stat', 'c', 'close'
+  parse value substr(line, lastpos(')', line) + 2) with . . . . . . . . . . . . . . . . nice .
+  return nice
+```
+
+```output
+1
+```
+
 ## Deviations
 
 r[util.syssetpriority.deviation.156]
 The call changes the priority of the
 process, whichever activity of the program makes it: the number that
 SysQueryProcess answers for `PPRIO` and the niceness of the commands that
-ADDRESS starts are the new ones in every activity. ooRexx changes the priority
+ADDRESS starts are the new ones in every activity, and so is the niceness that
+the system reports for the program. ooRexx changes the priority
 of the system thread that runs the calling activity: the activities that are
 running on other threads, and the commands that they start, keep the priority
 they had, and an activity started later has the new priority or the old one,
@@ -190,8 +215,15 @@ d = min(3, 19 - base)
 m = .t~new~start('q', base + d)
 say 'worker:' m~result
 say 'program:' (SysQueryProcess('PPRIO') - base == d)
+say 'reported:' (niceOf() - base == d)
 address system 'nice' with output stem c.
 say 'command:' (c.1 - base == d)
+exit
+niceOf: procedure
+  line = linein('/proc/self/stat')
+  call stream '/proc/self/stat', 'c', 'close'
+  parse value substr(line, lastpos(')', line) + 2) with . . . . . . . . . . . . . . . . nice .
+  return nice
 ::class t
 ::method q unguarded
   use arg delta
@@ -201,5 +233,6 @@ say 'command:' (c.1 - base == d)
 ```output
 worker: 0
 program: 1
+reported: 1
 command: 1
 ```

@@ -80,3 +80,5 @@
 93	985	Invalid variable name; found "&1".
 93	986	Method argument &1 must be an error number of the form nn.nnn; found "&2".
 93	987	Object variable &1 must be an instance of class &2.
+93	988	Method argument &1 must not contain a collection that contains itself.
+93	989	Method argument &1 must be &2; found "&3".

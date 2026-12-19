@@ -915,6 +915,21 @@ impl Interp {
         }
     }
 
+    /// The name and value of each annotation the table `site` names holds, in
+    /// the table's order, none for a site no directive has written.
+    pub(crate) fn annotation_pairs(&mut self, site: &Annotated) -> Vec<(Box<[u8]>, Box<[u8]>)> {
+        let Some(table) = self.annotations.get(site).copied() else {
+            return Vec::new();
+        };
+        crate::dispatch::hash::store_indexes(self, table)
+            .into_iter()
+            .filter_map(|index| {
+                let value = crate::dispatch::hash::store_item(self, table, index)?;
+                Some((self.to_text(index).into(), self.to_text(value).into()))
+            })
+            .collect()
+    }
+
     /// Gives `object` the annotation table `site` names, so that a send to it
     /// needs no way back to the directive that declared it.
     pub(crate) fn attach_annotations(&mut self, object: ObjRef, site: Annotated) {
@@ -1249,10 +1264,27 @@ impl Interp {
             Some(crate::ExecutableRecord {
                 routine: Some((program, directive)),
                 ..
-            }) => Ok(crate::run::Resolved::Routine(crate::InstalledRoutine {
-                program,
-                directive,
-            })),
+            }) => {
+                let installed = crate::InstalledRoutine { program, directive };
+                // A copy of the object a directive bound to library code or to
+                // an internal row is its own routine, which a call through it
+                // runs as the executable.
+                let copy = self.routine_objects.get(&installed) != Some(&object);
+                Ok(
+                    match (
+                        self.library_routine_code(installed),
+                        self.rexx_routine_row(installed),
+                    ) {
+                        (Some(code), _) if copy => {
+                            crate::run::Resolved::MergedLibraryRoutine(code, object)
+                        }
+                        (None, Some(row)) if copy => {
+                            crate::run::Resolved::MergedInternal(row, object)
+                        }
+                        _ => crate::run::Resolved::Routine(installed),
+                    },
+                )
+            }
             Some(crate::ExecutableRecord {
                 source: crate::ExecutableSource::Loaded { code },
                 installed: None,

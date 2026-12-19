@@ -1357,12 +1357,17 @@ impl Interp {
     /// temps.
     fn executable_at(&mut self, row: usize) -> Option<ObjRef> {
         let frame = &self.activity.native_handles[row];
-        let (method, scope, name, code) =
-            (frame.method, frame.scope, frame.name.clone(), frame.code);
+        let (method, scope, name, code, ran) = (
+            frame.method,
+            frame.scope,
+            frame.name.clone(),
+            frame.code,
+            frame.executable,
+        );
         let object = if method {
             self.method_executable(scope, &name).ok()?
         } else {
-            self.library_routine_object(code?)
+            self.routine_executable(ran, code)?
         };
         self.roots.activity_mut().push_temp(object);
         Some(object)
