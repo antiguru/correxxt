@@ -701,7 +701,8 @@ fn xrange_concatenates_ranges_and_wraps_at_the_top() {
     // A full rotated range is not the nonrotated byte alphabet.
     let rotated: Vec<u8> = (0x80..=0xff).chain(0..=0x7f).collect();
     assert_eq!(answer(b"XRANGE", &[b"\x80", b"\x7f"]), rotated);
-    let alphabet_then_digits: Vec<u8> = (0..=u8::MAX).chain(b"0123456789".iter().copied()).collect();
+    let alphabet_then_digits: Vec<u8> =
+        (0..=u8::MAX).chain(b"0123456789".iter().copied()).collect();
     assert_eq!(
         answer(b"XRANGE", &[b"\x00", b"\xff", b"digit"]),
         alphabet_then_digits

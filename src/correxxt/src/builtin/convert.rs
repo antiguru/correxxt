@@ -961,7 +961,7 @@ impl Piece {
                     let mut bytes = [0; 256];
                     let mut byte = 0u8;
                     loop {
-                        bytes[byte as usize] = byte;
+                        bytes[correxxt_cast::usize_from_u8(byte)] = byte;
                         if byte == u8::MAX {
                             break;
                         }
