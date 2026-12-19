@@ -857,7 +857,8 @@ jobs:
   # The highlighter a page of the specification would load (`src/highlight`), built as a page
   # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
   # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
-  # module are then loaded in Node and asked for one program's spans.
+  # module are then loaded in Node and asked for two programs' spans, and the book's script
+  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them.
   wasm:
     name: wasm highlighter
     runs-on: ubuntu-26.04
@@ -902,6 +903,13 @@ jobs:
           done
       - name: The glue and module answer a program's spans
         run: node scripts/check-highlight-glue.cjs "$RUNNER_TEMP/highlight"
+      - name: The book's script highlights a page's blocks
+        # With the files named as the spec's deploy names them.
+        run: |
+          mkdir "$RUNNER_TEMP/book"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$RUNNER_TEMP/book/rexx-highlight.wasm"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$RUNNER_TEMP/book/rexx-highlight-glue.js"
+          node scripts/check-highlight-page.cjs "$RUNNER_TEMP/book"
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that

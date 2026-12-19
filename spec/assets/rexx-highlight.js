@@ -1,9 +1,10 @@
 // Highlights the specification's Rexx examples as correxxt reads them. The
 // deploy builds correxxt's highlighter (`src/highlight`) for wasm32 and puts
-// it at the book's root as `rexx-highlight.wasm`; each `rexx` block is handed
-// to it, and its spans come back as highlight.js classes, so the theme colours
-// them. Where the module is absent, as under `mdbook serve`, or a block fails
-// in it, the block is left as it is.
+// it at the book's root as `rexx-highlight.wasm`, with the script glue
+// `wasm-bindgen` writes for it as `rexx-highlight-glue.js`; each `rexx` block
+// is handed to it, and its spans come back as highlight.js classes, so the
+// theme colours them. Where the module is absent, as under `mdbook serve`, or a
+// block fails in it, the block is left as it is.
 (function () {
   "use strict";
   if (typeof path_to_root === "undefined" || typeof WebAssembly === "undefined") {
@@ -25,7 +26,7 @@
     "hljs-title", // Label
     "hljs-meta", // Directive
   ];
-  var url = new URL("rexx-highlight.wasm", new URL(path_to_root || "./", window.location.href));
+  var root = new URL(path_to_root || "./", window.location.href);
 
   function escape(text) {
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -48,13 +49,10 @@
     return offsets;
   }
 
-  function highlight(exports, code) {
+  function highlight(bindgen, code) {
     var text = code.textContent;
-    var bytes = new TextEncoder().encode(text);
-    var at = exports.rexx_input(bytes.length);
-    new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
-    var count = exports.rexx_highlight();
-    var spans = new Uint32Array(exports.memory.buffer, exports.rexx_spans(), count * 3);
+    var spans = bindgen.rexx_highlight(new TextEncoder().encode(text));
+    var count = spans.length / 3;
     var offsets = utf16Offsets(text);
     var html = "";
     var last = 0;
@@ -74,27 +72,51 @@
     code.classList.add("hljs");
   }
 
-  fetch(url)
-    .then(function (response) {
-      return response.ok ? response.arrayBuffer() : null;
-    })
-    .then(function (buffer) {
-      return buffer ? WebAssembly.compile(buffer) : null;
-    })
-    .then(function (module) {
-      if (!module) {
+  function fetched(name, read) {
+    return fetch(new URL(name, root)).then(function (response) {
+      return response.ok ? read(response) : null;
+    });
+  }
+
+  Promise.all([
+    fetched("rexx-highlight-glue.js", function (response) {
+      return response.text();
+    }),
+    fetched("rexx-highlight.wasm", function (response) {
+      return response.arrayBuffer().then(function (buffer) {
+        return WebAssembly.compile(buffer);
+      });
+    }),
+  ])
+    .then(function (loaded) {
+      var glue = loaded[0];
+      var module = loaded[1];
+      if (!glue || !module) {
         return;
       }
-      var instance = new WebAssembly.Instance(module, {});
+      // The glue keeps one instance, so a fresh instance needs the glue run
+      // anew: it is a classic script that declares `wasm_bindgen`.
+      var make = new Function(glue + "\nreturn wasm_bindgen;");
+      function fresh() {
+        var bindgen = make();
+        return bindgen({ module_or_path: module }).then(function () {
+          return bindgen;
+        });
+      }
+      var next = fresh();
       blocks.forEach(function (code) {
-        try {
-          highlight(instance.exports, code);
-        } catch (error) {
-          // A program nested past the module's stack traps; the block stays,
-          // and the next one gets a fresh instance.
-          instance = new WebAssembly.Instance(module, {});
-        }
+        next = next.then(function (bindgen) {
+          try {
+            highlight(bindgen, code);
+            return bindgen;
+          } catch (error) {
+            // A program nested past the module's stack traps; the block stays,
+            // and the next one gets a fresh instance.
+            return fresh();
+          }
+        });
       });
+      return next;
     })
     .catch(function () {});
 })();
