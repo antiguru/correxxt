@@ -209,12 +209,12 @@
 <a href=#209 id=209 data-nosnippet>209</a>    <span class="kw">let </span>at = i64::try_from(seconds).ok().and_then(|seconds| {
 <a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span>zone = program_zone(interp);
 <a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let </span>offset = i64::from(zone.find_local_time_type(seconds).ok()<span class="question-mark">?</span>.ut_offset());
-<a href=#212 id=212 data-nosnippet>212</a>        chrono::DateTime::from_timestamp(seconds.checked_add(offset)<span class="question-mark">?</span>, <span class="number">0</span>)
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">crate</span>::builtin::civil::from_seconds(seconds.checked_add(offset)<span class="question-mark">?</span>)
 <a href=#213 id=213 data-nosnippet>213</a>    });
 <a href=#214 id=214 data-nosnippet>214</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(at) = at <span class="kw">else </span>{
 <a href=#215 id=215 data-nosnippet>215</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b""</span>)));
 <a href=#216 id=216 data-nosnippet>216</a>    };
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">let </span>rendered = at.format(<span class="string">"%a %b %e %H:%M:%S %Y"</span>).to_string();
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">let </span>rendered = at.ctime();
 <a href=#218 id=218 data-nosnippet>218</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(rendered.into_bytes())))
 <a href=#219 id=219 data-nosnippet>219</a>}
 <a href=#220 id=220 data-nosnippet>220</a>
