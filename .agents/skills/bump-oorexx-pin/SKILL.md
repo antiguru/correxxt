@@ -12,3 +12,12 @@ Observe the [repository instructions](../../../AGENTS.md) for clean-room work,
 pinned-source handling, and the memory cap. Run one Cargo command at a time.
 Compare each changed witness on correxxt and the pinned ooRexx oracle before
 classifying the result or asking the owner for a language ruling.
+
+Sort the differences the new oracle shows into behaviour ooRexx changed in the
+window, defects of correxxt the new tests found, and new features. Follow
+changed behaviour unless a Deviation or standing decision says otherwise, fix
+the defects, and exclude a group that tests a feature correxxt lacks under an
+issue. Give each cluster of differences its own worktree branched from the bump,
+with the bump's oracle, `ootest` and `oodocs` linked in, and bring its commits
+onto the bump branch. Read Deviations against the new oracle too: one that no
+longer differs is withdrawn, and a new or wider one needs the owner's ruling.
