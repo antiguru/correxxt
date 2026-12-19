@@ -728,7 +728,10 @@ directive makes it is the package of the program that holds the directive. For
 a routine made by `new` or `newFile` it is the package that `new` made, as
 [the context rule](r:class.method.new.context) says, which is named by the
 name argument or the file name, and is the same object every time. For
-`loadExternalRoutine` it is `.nil`. The method takes no argument.
+`loadExternalRoutine` it is `.nil` until a `::ROUTINE` directive binds the
+library routine, and the package of the first directive that did afterwards,
+as [the object rule](r:dir.routine.external.object) says. The method takes no
+argument.
 
 ```rexx
 me = .context~package
