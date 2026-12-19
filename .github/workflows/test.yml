@@ -867,7 +867,11 @@ jobs:
           target: wasm32-unknown-unknown
           cache-key: wasm
       - name: Build the highlighter for wasm32
-        run: cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
+        # Without the release profile's debug information, which a page never needs and which
+        # is most of the module otherwise.
+        run: >-
+          cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
+          --config profile.release.debug=false --config profile.release.strip=true
       - name: The module's size
         run: |
           module=target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
