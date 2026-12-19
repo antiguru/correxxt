@@ -139,7 +139,8 @@ pub(crate) enum Info {
 enum Starting {
     Client {
         client: Client,
-        name: ServerName<'static>,
+        /// `None` for a name that is no host name or address.
+        name: Option<ServerName<'static>>,
         off_baton: bool,
     },
     Server(Arc<rustls::ServerConfig>),
@@ -433,6 +434,11 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
             false,
         ));
     }
+    if let Starting::Client { name: None, .. } = starting {
+        // A name that is no host name or address starts no handshake
+        // (`r[oosockets.tlssocket.deviation.251]`).
+        return Err(Why::Refused("not a host name or address", true));
+    }
     let server = matches!(starting, Starting::Server(_));
     if !server {
         // A server says nothing before the client's first message: what has
@@ -461,9 +467,10 @@ fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
     let made = match starting {
         Starting::Client {
             client,
-            name,
+            name: Some(name),
             off_baton,
         } => Secured::client(socket, client, name, off_baton),
+        Starting::Client { name: None, .. } => return Err(Why::Closed),
         Starting::Server(config) => Secured::server(socket, config, early),
     };
     match made {
@@ -882,18 +889,12 @@ pub(crate) fn start_tls(
     check_count(args, 0, 2)?;
     let settings = client_settings(interp, arg(args, 1))?;
     let connection = connection(interp, receiver);
-    let (hosts, port) = connection.borrow().subject();
+    let (hosts, _) = connection.borrow().subject();
     let asked = match arg(args, 0) {
         Some(value) if value != ObjRef::NIL => interp.string_representation(value)?,
         _ => hosts.first().cloned().unwrap_or_default(),
     };
-    let subject = Subject {
-        hosts: &hosts,
-        port: port.as_deref(),
-    };
-    let Some(name) = server_name(&asked) else {
-        return Err(not_a_name(subject));
-    };
+    let name = server_name(&asked);
     let (client, off_baton) = client_config(&settings)?;
     let deadline = connection.borrow().read_timeout.deadline(interp);
     let starting = Starting::Client {

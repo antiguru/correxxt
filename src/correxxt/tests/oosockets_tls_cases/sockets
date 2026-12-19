@@ -353,6 +353,41 @@ out> close NOTREADY:EOF
 out> abort welcome
 out> abort ERROR:ECONNRESET connection reset by peer
 
+# a name that is no host name or address starts no handshake: startTLS
+# closes the socket, TLSSocket~new does not connect
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+do name over "", "a b"
+  c = .TCPSocket~new("127.0.0.1", srv~localPort)
+  s = srv~accept
+  say start(c, name) c~state c~description
+  s~close
+end
+signal on syntax
+t = .TLSSocket~new("127.1", srv~localPort, , 5)
+say "made"
+syntax:
+say refusal(condition("o"))
+srv~close
+exit
+start: procedure
+  use arg c, name
+  signal on syntax name refused
+  c~startTLS(name)
+  return "started"
+refused:
+  return refusal(condition("o"))
+refusal: procedure
+  use arg co
+  parse value co~additional[1] with what " ("
+  return co~code "["what"]" co~additional[5]
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.4 [not a host name or address] TLS UNKNOWN UNKNOWN:
+out> 48.4 [not a host name or address] TLS UNKNOWN UNKNOWN:
+out> 48.4 [not a host name or address] TLS
+
 # startTLS and startTLSServer on a plain connection, and what they refuse
 program
 d = "tests/oosockets_tls/"
@@ -361,7 +396,6 @@ reply = .Server~new~start("serve", srv)
 c = .TCPSocket~new("localhost", srv~localPort)
 c~readTimeout = 10
 say c~lineIn c~secure
-call try c, "startTLS", "a b"
 call try c, "startTLS", , "not options"
 call try c, "startTLS", 1, 2, 3
 say (c~startTLS(, .TLSOptions~new~trust(d"ca.pem")) == c) c~secure c~serverName
@@ -408,7 +442,6 @@ syntax:
 ----
 rc> 0
 out> 220 ready 0
-out> 48.4 [not a host name or address] READY
 out> 88.914 [options] READY
 out> 93.902 [2] READY
 out> 1 1 localhost

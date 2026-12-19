@@ -2445,3 +2445,14 @@ the other types RFC 1035 defines with names, that `Network~lookup` of the
 compression pointers the server sent, which mean nothing outside the server's
 message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
 2026-12-19 (#1245).
+
+## 251. A TLS name that is no host name is refused
+
+`startTLS` of the `oosockets.cls` package, given a name that is no host name
+or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
+address` before any handshake and closes the socket, and `TLSSocket~new` given
+such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
+handshake with the name: with `""` it checks no name, so that a certificate
+made for another host is accepted, and another name is checked as a host name. Ruled by
+the owner on 2026-12-19 (#1245).

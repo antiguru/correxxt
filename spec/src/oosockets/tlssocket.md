@@ -1,6 +1,7 @@
 ---
 element: "TLSSocket"
 kind: class
+deviations: [251]
 ---
 
 # TLSSocket
@@ -340,8 +341,9 @@ within `readTimeout`. `serverName` is the name the client asks for and
 verifies by ([the name rule](r:oosockets.tlssocket.name)); where it is omitted
 or `.nil`, it is the host the socket was connected to, as `string` shows it,
 or a `UnixSocket`'s path. A name that is no host name or address raises
-`SYNTAX 48.4` with `not a host name or address`, and the connection stays as
-it was. `options` are as `TLSSocket~new`'s. TLS that has already started on
+`SYNTAX 48.4` with `not a host name or address` and closes the socket
+([the deviation rule](r:oosockets.tlssocket.deviation.251)). `options` are as
+`TLSSocket~new`'s. TLS that has already started on
 the connection raises `SYNTAX 48.4` with `TLS has already started on this
 connection`, and a socket whose input has been shut raises it with `the input
 has been shut down`, the connection as it was. A failed handshake, or one a
@@ -416,3 +418,44 @@ exit
 UNKNOWN:
 ```
 
+## Deviations
+
+r[oosockets.tlssocket.deviation.251]
+A name that is no host name or address, such as `""` or `127.1`, is refused
+before any handshake: `startTLS` raises `SYNTAX 48.4` with `not a host name or
+address` and the place `TLS`, and closes the socket, as a failed `startTLS`
+does, and `TLSSocket~new` raises the same before it connects. ooRexx starts the
+handshake with such a name. With `""` it checks no name at all, so that a
+certificate made for any host is accepted; another name, such as `127.1`, is
+checked as a host name ([Deviation 251](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~readTimeout = 2
+signal on syntax name started
+c~startTLS("")
+started:
+call show condition("o")
+say c~description
+signal on syntax name made
+t = .TLSSocket~new("127.1", srv~localPort, , 2)
+made:
+call show condition("o")
+s~close
+srv~close
+exit
+show: procedure
+  use arg co
+  parse value co~additional[1] with what " ("
+  say co~code what co~additional[5]
+  return
+::requires "oosockets.cls"
+```
+
+```output
+48.4 not a host name or address TLS
+UNKNOWN:
+48.4 not a host name or address TLS
+```
