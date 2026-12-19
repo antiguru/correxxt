@@ -518,27 +518,18 @@ whole: procedure
   day = 0
   select
     when platform == 'WINDOWS' then do
-      address system 'powershell -NoProfile -Command "[int][cultureinfo]::CurrentCulture.DateTimeFormat.FirstDayOfWeek"' with output stem answer. error stem errors.
+      address system 'powershell -NoProfile -Command "[int][cultureinfo]::CurrentCulture.DateTimeFormat.FirstDayOfWeek"' with output stem answer.
       if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then do
         day = answer.1
         if day = 0 then day = 7
       end
     end
-    when platform == 'DARWIN' then do
-      command = "osascript -l JavaScript -e 'ObjC.import(" || '"Foundation"' || "); $.NSCalendar.currentCalendar.firstWeekday'"
-      address system command with output stem answer. error stem errors.
-      if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then day = (answer.1 + 5) // 7 + 1
-    end
     otherwise do
-      address system 'locale -k LC_TIME' with output stem answer. error stem errors.
-      if rc = 0 then do
-        do i = 1 to answer.0
-          parse var answer.i key '=' value
-          if key == 'week-1stday' then anchor = value
-          if key == 'first_weekday' then ordinal = value
-        end
-        if var('ANCHOR') & var('ORDINAL') then day = (date('B', anchor, 'S') + ordinal - 1) // 7 + 1
-      end
+      -- POSIX locale and macOS report 1 for Sunday, 2 for Monday and so on.
+      if platform == 'DARWIN' then command = "osascript -l JavaScript -e 'ObjC.import(" || '"Foundation"' || "); $.NSCalendar.currentCalendar.firstWeekday'"
+      else command = 'locale first_weekday'
+      address system command with output stem answer.
+      if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then if answer.1 >= 1 & answer.1 <= 7 then day = (answer.1 + 5) // 7 + 1
     end
   end
   if day < 1 | day > 7 then day = self~class~weekStarts['DEFAULT']
