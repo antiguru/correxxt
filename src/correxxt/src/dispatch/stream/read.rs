@@ -133,7 +133,7 @@ fn read_line_chunks<const SCRATCH: usize>(
                 return Ok(Some((line, as_position(at + u64::cast_from(end) + 1))));
             }
             None => {
-                line.extend_from_slice(&chunk);
+                line.extend_from_slice(chunk);
                 at += u64::cast_from(chunk.len());
             }
         }
