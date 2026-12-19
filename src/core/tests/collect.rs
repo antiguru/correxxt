@@ -379,3 +379,140 @@ fn a_collected_cell_is_refused() {
     roots.release_cells(&stats.freed_cells);
     roots.slot_value(slot);
 }
+
+fn spike_text(heap: &mut Heap, text: &[u8]) -> ObjRef {
+    heap.alloc(Body::Text {
+        bytes: Bytes::from_slice(text),
+        num: None,
+    })
+}
+
+#[test]
+fn incremental_mark_rescans_mutated_bodies_and_current_roots() {
+    let mut heap = Heap::new();
+    let mut roots = RootSet::new();
+    let parent = heap.alloc(Body::array(vec![None]));
+    let second_parent = heap.alloc(Body::array(vec![None]));
+    roots.add_global(".PARENT", parent);
+    roots.add_global(".SECOND", second_parent);
+    heap.begin_incremental_mark(&roots);
+    assert!(heap.incremental_mark_slice(&roots, &mut |_, _| {}, 2));
+    let a = spike_text(&mut heap, b"only reachable through the changed parent");
+    let b = spike_text(&mut heap, b"only reachable through the new root");
+    let c = spike_text(&mut heap, b"not reachable at all");
+    let d = spike_text(&mut heap, b"only reachable through the second parent");
+    let Some(Body::Array { slots, .. }) = heap.get_mut(parent).map(|o| &mut o.body) else {
+        panic!("parent is an array");
+    };
+    slots.set(0, Some(a));
+    let Some(Body::Array { slots, .. }) = heap.peek_mut(second_parent).map(|o| &mut o.body) else {
+        panic!("parent is an array");
+    };
+    slots.set(0, Some(d));
+    roots.add_global(".LATE", b);
+    let stats = heap.finish_incremental_mark(&roots, &mut |_, _| {});
+    assert!(
+        heap.get(a).is_some(),
+        "the write barrier preserves the first new child"
+    );
+    assert!(heap.get(b).is_some(), "the final root pass sees new roots");
+    assert!(heap.get(c).is_none(), "new garbage is not allocated black");
+    assert!(
+        heap.get(d).is_some(),
+        "peek_mut also dirties scanned bodies"
+    );
+    assert_eq!(stats.live, 5);
+}
+
+#[test]
+fn incremental_mark_refreshes_edges_outside_the_heap() {
+    let mut heap = Heap::new();
+    let mut roots = RootSet::new();
+    let class = heap.mint_class();
+    roots.add_global(".TYPE", class);
+    let (cell_slot, _) = referenced_cell(&mut heap, &mut roots, ObjRef::NIL);
+    heap.begin_incremental_mark(&roots);
+    assert!(heap.incremental_mark_slice(&roots, &mut |_, _| {}, 100));
+    let cell_value = spike_text(&mut heap, b"only reached through a rewritten cell");
+    let superclass = heap.alloc(Body::Class { owned: Vec::new() });
+    roots.set_slot_value(cell_slot, cell_value);
+    let stats = heap.finish_incremental_mark(&roots, &mut |source, out| {
+        if source == class {
+            out.push(superclass);
+        }
+    });
+    assert!(heap.get(cell_value).is_some());
+    assert!(heap.get(superclass).is_some());
+    assert!(stats.freed_cells.is_empty());
+    assert!(stats.freed_classes.is_empty());
+}
+
+#[test]
+fn incremental_mark_weak_fallback_clears_a_target_that_lost_its_root() {
+    for weak_is_initially_rooted in [true, false] {
+        let mut heap = Heap::new();
+        let mut roots = RootSet::new();
+        let target = spike_text(&mut heap, b"temporary strong reference");
+        let weak = heap.alloc(Body::WeakRef(target));
+        if weak_is_initially_rooted {
+            roots.add_global(".WEAK", weak);
+        }
+        let frame = roots.activity_mut().push_frame();
+        roots.activity_mut().push_temp(target);
+        heap.begin_incremental_mark(&roots);
+        assert!(heap.incremental_mark_slice(&roots, &mut |_, _| {}, 100));
+        roots.activity_mut().pop_frame(frame);
+        if !weak_is_initially_rooted {
+            roots.add_global(".WEAK", weak);
+        }
+        heap.finish_incremental_mark(&roots, &mut |_, _| {});
+        assert!(matches!(
+            heap.get(weak).map(|o| &o.body),
+            Some(Body::WeakRef(ObjRef::NIL))
+        ));
+        assert!(heap.get(target).is_none());
+    }
+}
+
+#[test]
+fn incremental_mark_uninit_fallback_reports_an_object_that_lost_its_root() {
+    let mut heap = Heap::new();
+    let mut roots = RootSet::new();
+    let finalizable = heap.alloc(Body::array(vec![None]));
+    assert!(heap.set_uninit(finalizable));
+    let frame = roots.activity_mut().push_frame();
+    roots.activity_mut().push_temp(finalizable);
+    heap.begin_incremental_mark(&roots);
+    assert!(heap.incremental_mark_slice(&roots, &mut |_, _| {}, 100));
+    roots.activity_mut().pop_frame(frame);
+    let stats = heap.finish_incremental_mark(&roots, &mut |_, _| {});
+    assert_eq!(stats.pending_uninit, vec![finalizable]);
+    assert!(heap.get(finalizable).is_some());
+}
+
+#[test]
+fn rewriting_a_wide_scanned_body_does_not_starve_the_original_mark_frontier() {
+    let mut heap = Heap::new();
+    let mut roots = RootSet::new();
+    let leaf = spike_text(&mut heap, b"initial child");
+    let parent = heap.alloc(Body::array(vec![Some(leaf); 32]));
+    roots.add_global(".HOT", parent);
+    heap.begin_incremental_mark(&roots);
+    assert!(!heap.incremental_mark_slice(&roots, &mut |_, _| {}, 2));
+    let mut latest = leaf;
+    let finished = (0..20).any(|_| {
+        latest = spike_text(&mut heap, b"replacement child");
+        let Some(Body::Array { slots, .. }) = heap.get_mut(parent).map(|o| &mut o.body) else {
+            panic!("parent is an array");
+        };
+        slots.set(0, Some(latest));
+        heap.incremental_mark_slice(&roots, &mut |_, _| {}, 2)
+    });
+    assert!(
+        finished,
+        "repeated writes must not reset the original frontier"
+    );
+    let stats = heap.finish_incremental_mark(&roots, &mut |_, _| {});
+    assert!(heap.get(latest).is_some());
+    assert_eq!(stats.live, 3);
+}

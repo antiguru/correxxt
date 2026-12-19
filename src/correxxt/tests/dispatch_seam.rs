@@ -64,72 +64,53 @@ fn code_occurrences(needle: &str) -> Vec<String> {
     found
 }
 
-/// Every collection in this crate goes through `Interp::collect_now`, which
-/// is where the root set is completed before `Heap::collect` (or
-/// `Heap::collect_with`, which also takes the class graph's references) is
-/// handed it.
+/// Both collection finishes use the same completed root set and cleanup.
 #[test]
-fn heap_collect_is_called_from_collect_now_alone() {
-    // Built rather than written literally, so this file's own text does not
-    // contribute to the count it takes.
+fn heap_collection_finishes_only_at_the_shared_safepoint() {
+    // Built rather than written literally, so this file does not count itself.
     let calls = [
-        format!("{}.{}(", "heap", "collect"),
-        format!("{}.{}_with(", "heap", "collect"),
+        (format!("{}.{}(", "heap", "collect"), 0),
+        (format!("{}.{}_with(", "heap", "collect"), 1),
+        (format!("{}.{}_incremental_mark(", "heap", "finish"), 1),
     ];
-
-    // Whitespace-collapsed, so a wrapped call is still one match. Comment
-    // lines go first, so that a comment cannot satisfy the assertion.
-    let mut sites = Vec::new();
-    for path in source_files() {
-        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let code: String = text
-            .lines()
-            .filter(|line| !line.trim_start().starts_with("//"))
-            .collect::<Vec<_>>()
-            .join(" ");
-        let collapsed: String = code.split_whitespace().collect::<Vec<_>>().join("");
-        for call in &calls {
-            for _ in collapsed.matches(call.as_str()) {
-                sites.push(path.display().to_string());
-            }
-        }
-    }
-    assert_eq!(
-        sites.len(),
-        1,
-        "every collection must go through `Interp::collect_now`, which is \
-         what completes the root set; {calls:?} appear in {sites:?}"
-    );
-    assert!(
-        sites[0].contains("lib.rs"),
-        "the one collection site is outside `lib.rs`, in {:?} -- if \
-         `collect_now` moved there too this assertion needs updating, and if \
-         it did not, the sweep is being bypassed",
-        sites[0]
-    );
-
-    // Inside `collect_now` and not merely somewhere in `lib.rs`, which is
-    // what makes this stronger than the file check above: the body is read
-    // from the signature to the first closing brace at the same indentation.
-    let lib = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("lib.rs"),
-    )
-    .expect("lib.rs is readable");
-    let signature = format!("    fn {}_{}(&mut self) {{", "collect", "now");
-    let start = lib
-        .find(&signature)
-        .unwrap_or_else(|| panic!("no function matching {signature:?}"));
+    let lib_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("lib.rs");
+    let lib = fs::read_to_string(&lib_path).expect("lib.rs is readable");
+    let signature = format!("    fn {}_{}_impl(", "collect", "now");
+    let start = lib.find(&signature).expect("collection implementation");
     let body = &lib[start..];
-    let end = body
-        .find("\n    }\n")
-        .expect("the function has a closing brace at its own indentation");
-    assert!(
-        calls.iter().any(|call| body[..end].contains(call.as_str())),
-        "the one `Heap::collect` call in this crate is in `lib.rs` but not \
-         inside `collect_now`, so it does not get the swept root set"
-    );
+    let end = body.find("\n    }\n").expect("function closing brace");
+    let collapse = |text: &str| {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .flat_map(str::chars)
+            .filter(|ch| !ch.is_whitespace())
+            .collect::<String>()
+    };
+    let body = collapse(&body[..end]);
+    let roots = body
+        .find("self.push_collection_roots()")
+        .expect("complete roots");
+    let sources: Vec<_> = source_files()
+        .into_iter()
+        .map(|path| {
+            let code = fs::read_to_string(&path).expect("source file is readable");
+            (path, collapse(&code))
+        })
+        .collect();
+    for (call, expected) in calls {
+        let total: usize = sources
+            .iter()
+            .map(|(_, text)| text.matches(&call).count())
+            .sum();
+        assert_eq!(total, expected, "wrong number of calls to {call}");
+        assert_eq!(
+            body[roots..].matches(&call).count(),
+            expected,
+            "{call} bypassed the root safepoint"
+        );
+    }
 }
 
 /// The whole site-one claim: one call to the seam, and one way to
