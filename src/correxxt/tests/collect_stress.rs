@@ -143,6 +143,15 @@ const COLLECTION_TIMED_PROGRAMS: &[&str] = &[
 /// writes stderr as its plain run does.
 const LIBRARY_REUSE_PROGRAMS: &[&str] = &["lang/library_load_retried.rex"];
 
+/// The programs whose stdout depends on the niceness an earlier run of this
+/// process left: SysSetPriority changes every thread of the process
+/// (`r[util.syssetpriority.deviation.156]`), and a niceness that was raised
+/// cannot be lowered again without privilege. `rexxutil_process.rex` raises
+/// its niceness only while it is below 19, so the stress run, which starts at
+/// the niceness the plain run left, may skip those lines. Each still exits and
+/// writes stderr as its plain run does.
+const NICENESS_PROGRAMS: &[&str] = &["lang/rexxutil_process.rex"];
+
 /// How many tests the subset is spread over. A program belongs to the shard
 /// its index in the list, modulo this count, names: the unit nextest runs in
 /// parallel is a test function.
@@ -237,6 +246,12 @@ fn the_l0_subset_names_every_listed_program() {
         assert!(
             subset.iter().any(|path| path == reused),
             "{reused} is not in the subset"
+        );
+    }
+    for niced in NICENESS_PROGRAMS {
+        assert!(
+            subset.iter().any(|path| path == niced),
+            "{niced} is not in the subset"
         );
     }
     for heavy in HEAVY_PROGRAMS {
@@ -334,7 +349,8 @@ fn check_l0_programs(what: &str, subset: &[String]) {
         total_collections += stress.collections;
 
         let stdout_open = COLLECTION_TIMED_PROGRAMS.contains(&rel_path.as_str())
-            || LIBRARY_REUSE_PROGRAMS.contains(&rel_path.as_str());
+            || LIBRARY_REUSE_PROGRAMS.contains(&rel_path.as_str())
+            || NICENESS_PROGRAMS.contains(&rel_path.as_str());
         if plain.exit_code != stress.exit_code
             || (plain.stdout != stress.stdout && !stdout_open)
             || plain.stderr != stress.stderr
