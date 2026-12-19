@@ -2489,7 +2489,7 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (30, 173, 0),
+        (32, 177, 0),
         "{}",
         outcome.stdout
     );
@@ -2544,7 +2544,7 @@ fn the_built_extension_groups_match_the_oracles_counts() {
         "orxncurses was not built: this host has no ncurses headers"
     );
     for (dir, group, packages, ran, assertions) in [
-        ("extensions/hostemu", "hostemu", &[][..], 16, 33),
+        ("extensions/hostemu", "hostemu", &[][..], 19, 47),
         (
             "extensions/platform/unix/ncurses",
             "ncurses",
