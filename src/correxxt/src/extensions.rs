@@ -656,6 +656,10 @@ static LIBRARIES: &[RustLibrary] = &[
                 crate::builtin::oosockets::tlsoptions::trusted,
             ),
             (
+                "TLSOptions_identity",
+                crate::builtin::oosockets::tlsoptions::identity,
+            ),
+            (
                 "TLSOptions_certificate",
                 crate::builtin::oosockets::tlsoptions::certificate,
             ),

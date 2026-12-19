@@ -224,6 +224,26 @@ issuer the server named
 ([the issuers rule](r:oosockets.tlsoptions.clientcertificate.issuers)); the
 first added where none has, or the server named none.
 
+r[oosockets.tlsoptions.identity]
+`identity` is a method of the package's own, a `PACKAGE` method of
+`TLSOptions`: code outside the package that sends it raises `SYNTAX 97.3`
+([the access rule](r:dir.method.access)), so that a program given a
+`TLSOptions` cannot read from it what `certificate` was given. What it returns
+to the package is not specified.
+
+```rexx
+signal on syntax
+o = .TLSOptions~new
+say o~identity
+syntax:
+say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+97.3
+```
+
 ## Clients' certificates
 
 r[oosockets.tlsoptions.clientcertificate]

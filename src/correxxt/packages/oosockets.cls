@@ -289,6 +289,8 @@
 ::method init unguarded external "LIBRARY oosockets TLSOptions_init"
 ::method trust unguarded external "LIBRARY oosockets TLSOptions_trust"
 ::method trusted unguarded external "LIBRARY oosockets TLSOptions_trusted"
+-- This end's certificates, for the package's own code only.
+::method identity package unguarded external "LIBRARY oosockets TLSOptions_identity"
 ::method certificate unguarded external "LIBRARY oosockets TLSOptions_certificate"
 ::method clientCertificate unguarded external "LIBRARY oosockets TLSOptions_clientCertificate"
 ::method "clientCertificate=" unguarded external "LIBRARY oosockets TLSOptions_setClientCertificate"

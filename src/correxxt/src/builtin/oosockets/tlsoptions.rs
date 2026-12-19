@@ -252,6 +252,26 @@ pub(crate) fn trusted(
     Ok(Some(string_array(interp, items)))
 }
 
+/// `identity`: the certificates this end presents, each its DER, in the
+/// order they were given. A method of the package's own, which code outside
+/// it cannot send (`r[oosockets.tlsoptions.identity]`).
+pub(crate) fn identity(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let settings = read(interp, receiver)?;
+    let items = settings
+        .own
+        .iter()
+        .filter_map(|own| own.chain.first())
+        .map(|der| der.as_ref().to_vec())
+        .collect();
+    Ok(Some(string_array(interp, items)))
+}
+
 // --- certificate -----------------------------------------------------------------
 
 /// 88.917 for a `names` argument that is not DNS names.
