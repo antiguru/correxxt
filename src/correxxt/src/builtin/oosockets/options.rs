@@ -189,6 +189,24 @@ const NOT_UNIX: [Name; 14] = [
     Name::UseLoopback,
 ];
 
+/// The names of connections that a datagram socket's `options` leaves out
+/// (`r[oosockets.options.datagram]`).
+const NOT_DATAGRAM: [Name; 7] = [
+    Name::NoDelay,
+    Name::KeepIdle,
+    Name::KeepIntvl,
+    Name::KeepCnt,
+    Name::KeepAlive,
+    Name::OobInline,
+    Name::Linger,
+];
+
+/// Whether `options` of a socket of `class` lists `name`
+/// (`r[oosockets.options.options]`).
+fn listed(class: Class, name: Name) -> bool {
+    role(class, name) != Role::Refused && !(class.datagram() && NOT_DATAGRAM.contains(&name))
+}
+
 /// What a name is for a class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Role {
@@ -951,7 +969,9 @@ fn table(interp: &mut Interp, values: Vec<(Name, Value)>) -> Answered {
 fn values(socket: &OptionSocket<'_>) -> Vec<(Name, Value)> {
     NAMES
         .iter()
-        .map(|&(_, name)| {
+        .map(|&(_, name)| name)
+        .filter(|&name| listed(socket.class, name))
+        .map(|name| {
             let value = match name {
                 Name::Error => None,
                 _ => read(socket, name).ok().flatten(),
@@ -1044,7 +1064,12 @@ fn class_options(interp: &mut Interp, args: &[Option<ObjRef>], class: Class) -> 
     check_count(args, 0, 0)?;
     let sockets = fresh_sockets(class);
     let mut kept = Kept::default();
-    let mut found: Vec<(Name, Value)> = NAMES.iter().map(|&(_, name)| (name, None)).collect();
+    let mut found: Vec<(Name, Value)> = NAMES
+        .iter()
+        .map(|&(_, name)| name)
+        .filter(|&name| listed(class, name))
+        .map(|name| (name, None))
+        .collect();
     for socket in &sockets {
         let view = OptionSocket {
             class,
