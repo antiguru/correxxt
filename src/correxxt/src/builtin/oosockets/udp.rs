@@ -47,7 +47,7 @@ use super::server;
 use super::stream::{Answered, boolean, check_count};
 use super::transport::{self, WOULD_BLOCK};
 use super::wait;
-use crate::builtin::rxsock_sys::{self, PollRequest};
+use crate::builtin::rxsock_sys::{self, PollRequest, SocketId};
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -196,6 +196,8 @@ pub(crate) struct Udp {
     pub(crate) multicast: Option<multicast::Settings>,
     peer: Option<Peer>,
     receive_timeout: (Option<Vec<u8>>, wait::Limit),
+    /// What `sendTimeout` was set to, as written, and as a limit.
+    send_timeout: (Option<Vec<u8>>, wait::Limit),
     staged: Option<Staged>,
     /// The member a receive looks at first.
     next: usize,
@@ -235,6 +237,7 @@ impl Udp {
             multicast: None,
             peer: None,
             receive_timeout: (None, None),
+            send_timeout: (None, None),
             staged: None,
             next: 0,
             receives: 0,
@@ -545,7 +548,10 @@ impl Udp {
             descriptors: self.members.iter().map(|member| &member.socket).collect(),
             hosts: Vec::new(),
             port: Some(self.port_text()),
-            timeouts: [options::millis(self.receive_timeout.1), 0],
+            timeouts: [
+                options::millis(self.receive_timeout.1),
+                options::millis(self.send_timeout.1),
+            ],
             kept,
         }
     }
@@ -1074,6 +1080,42 @@ pub(crate) enum Action {
     Join { interface: Vec<u8>, leave: bool },
 }
 
+/// How long a send has waited for room, which `sendTimeout` limits
+/// (`r[oosockets.udpsocket.sendtimeout]`).
+#[derive(Debug, Default)]
+pub(crate) struct Waited {
+    /// When the send first found no room.
+    since: Option<Instant>,
+    /// A wait for room ended by its deadline.
+    expired: bool,
+}
+
+/// What a send that found no room does next.
+enum Room {
+    /// Gives up: the time `sendTimeout` allows is over.
+    Expired,
+    /// Waits for room until the deadline, where there is one.
+    Until(Option<Instant>),
+}
+
+impl Waited {
+    /// What a send that finds no room does at `now`, given the `limit` of
+    /// `sendTimeout`. The time counts from the first time the send found
+    /// none, so that a wait that ends early does not start it over.
+    fn room(&mut self, now: Instant, limit: wait::Limit) -> Room {
+        let began = *self.since.get_or_insert(now);
+        // No limit, or one no clock reaches, waits as long as it takes.
+        let Some(deadline) = limit.and_then(|limit| began.checked_add(limit)) else {
+            return Room::Until(None);
+        };
+        if self.expired || now >= deadline {
+            Room::Expired
+        } else {
+            Room::Until(Some(deadline))
+        }
+    }
+}
+
 /// A send, a connect or a join while its host and port are looked up, and
 /// a send while it waits for room.
 #[derive(Debug)]
@@ -1084,6 +1126,8 @@ pub(crate) struct Resolving {
     pub(crate) address: Option<Address>,
     pub(crate) action: Action,
     pub(crate) deadline: Option<Instant>,
+    /// How long a send has waited for room.
+    pub(crate) waited: Waited,
 }
 
 impl Resolving {
@@ -1253,8 +1297,13 @@ fn wait_for_room(
     interp: &mut Interp,
     receiver: ObjRef,
     shared: &SharedUdp,
-    resolving: Resolving,
+    mut resolving: Resolving,
 ) -> Answered {
+    let limit = shared.borrow().send_timeout.1;
+    let deadline = match resolving.waited.room(interp.now(), limit) {
+        Room::Expired => return Err(resolving.fail(shared, &NetError::timed_out())),
+        Room::Until(deadline) => deadline,
+    };
     let polls: Vec<PollRequest> = shared
         .borrow()
         .members
@@ -1266,7 +1315,7 @@ fn wait_for_room(
         interp,
         wait::Wait {
             polls,
-            deadline: None,
+            deadline,
             mark,
             kept: receiver,
         },
@@ -1283,23 +1332,32 @@ fn room_resume(interp: &mut Interp, receiver: ObjRef) -> Answered {
     if ended.halted {
         return Ok(None);
     }
-    resolve_step(interp, receiver, *resolving)
+    let mut resolving = *resolving;
+    resolving.waited.expired = ended.timed_out;
+    resolve_step(interp, receiver, resolving)
 }
 
 /// Sends what waits for room on a connected socket.
 fn connected_room_resume(interp: &mut Interp, receiver: ObjRef) -> Answered {
     let (ended, held) = wait::take(interp)?;
-    let Ok(data) = held.downcast::<Vec<u8>>() else {
+    let Ok(held) = held.downcast::<(Vec<u8>, Waited)>() else {
         return Err(Loud::scheduler_inconsistency("a UDP send resumed with another wait").into());
     };
     if ended.halted {
         return Ok(None);
     }
-    send_connected(interp, receiver, *data)
+    let (data, mut waited) = *held;
+    waited.expired = ended.timed_out;
+    send_connected(interp, receiver, data, waited)
 }
 
 /// Sends `data` to the peer of the connected socket `receiver`.
-fn send_connected(interp: &mut Interp, receiver: ObjRef, data: Vec<u8>) -> Answered {
+fn send_connected(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    data: Vec<u8>,
+    mut waited: Waited,
+) -> Answered {
     let shared = udp(interp, receiver);
     let state = shared.borrow();
     if state.is_closed() {
@@ -1315,6 +1373,12 @@ fn send_connected(interp: &mut Interp, receiver: ObjRef, data: Vec<u8>) -> Answe
     match state.send_now(&data, None) {
         Ok(()) => Ok(None),
         Err(errno) if errno == WOULD_BLOCK => {
+            let deadline = match waited.room(interp.now(), state.send_timeout.1) {
+                Room::Expired => {
+                    return Err(peer_failure(&peer, &NetError::timed_out()));
+                }
+                Room::Until(deadline) => deadline,
+            };
             let polls = state.receive_polls(true);
             drop(state);
             let mark = crate::builtin::rxsock::mark_parked(&polls);
@@ -1322,11 +1386,11 @@ fn send_connected(interp: &mut Interp, receiver: ObjRef, data: Vec<u8>) -> Answe
                 interp,
                 wait::Wait {
                     polls,
-                    deadline: None,
+                    deadline,
                     mark,
                     kept: receiver,
                 },
-                Box::new(data),
+                Box::new((data, waited)),
                 connected_room_resume,
             )
         }
@@ -1375,7 +1439,7 @@ pub(crate) fn send(
             .into());
         }
         let data = address::text_argument(interp, args[0].unwrap_or(ObjRef::NIL))?;
-        return send_connected(interp, receiver, data);
+        return send_connected(interp, receiver, data, Waited::default());
     }
     check_count(args, 3, 3)?;
     let data = address::text_argument(interp, args[0].unwrap_or(ObjRef::NIL))?;
@@ -1397,6 +1461,7 @@ pub(crate) fn send(
             address: None,
             action: Action::Send(data),
             deadline,
+            waited: Waited::default(),
         },
     )
 }
@@ -1428,6 +1493,7 @@ pub(crate) fn connect(
             address: None,
             action: Action::Connect,
             deadline,
+            waited: Waited::default(),
         },
     )
 }
@@ -1807,6 +1873,41 @@ pub(crate) fn local_addresses(
     Ok(Some(array))
 }
 
+/// The system's sockets of `receiver`, in the order of its addresses: none
+/// once closed.
+fn socket_ids(interp: &Interp, receiver: ObjRef) -> Vec<SocketId> {
+    udp(interp, receiver)
+        .borrow()
+        .members
+        .iter()
+        .map(|member| transport::raw(&member.socket))
+        .collect()
+}
+
+/// `handle` (`r[oosockets.index.handles]`).
+pub(crate) fn handle(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::first(interp, &ids)
+}
+
+/// `handles` (`r[oosockets.index.handles]`).
+pub(crate) fn handles(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let ids = socket_ids(interp, receiver);
+    super::handle::all(interp, &ids)
+}
+
 /// `localPort`: 0 once closed.
 pub(crate) fn local_port(
     interp: &mut Interp,
@@ -1871,6 +1972,40 @@ pub(crate) fn set_receive_timeout(
         (Some(address::text_argument(interp, value)?), limit)
     };
     udp(interp, receiver).borrow_mut().receive_timeout = setting;
+    Ok(None)
+}
+
+/// `sendTimeout` (`r[oosockets.udpsocket.sendtimeout]`).
+pub(crate) fn send_timeout(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let text = udp(interp, receiver).borrow().send_timeout.0.clone();
+    Ok(Some(match text {
+        Some(text) => interp.text_built(text),
+        None => ObjRef::NIL,
+    }))
+}
+
+/// `sendTimeout=` (`r[oosockets.udpsocket.sendtimeout]`).
+pub(crate) fn set_send_timeout(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 1, 1)?;
+    let value = args[0].unwrap_or(ObjRef::NIL);
+    let setting = if value == ObjRef::NIL {
+        (None, None)
+    } else {
+        let limit = wait::seconds(interp, value, "sendTimeout")?;
+        (Some(address::text_argument(interp, value)?), limit)
+    };
+    udp(interp, receiver).borrow_mut().send_timeout = setting;
     Ok(None)
 }
 

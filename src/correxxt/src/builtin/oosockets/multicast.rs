@@ -328,6 +328,7 @@ fn group_call(
             address: None,
             action: Action::Join { interface, leave },
             deadline,
+            waited: udp::Waited::default(),
         },
     )
 }

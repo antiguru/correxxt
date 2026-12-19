@@ -892,8 +892,15 @@ fn write(socket: &mut OptionSocket<'_>, name: Name, text: &[u8]) -> Result<Value
             };
             return Err(set_through(name.text(), through));
         }
-        Name::SndTimeo if class.server() || class.datagram() => return Err(read_only(name)),
-        Name::SndTimeo => return Err(set_through(name.text(), "the writeTimeout attribute")),
+        Name::SndTimeo if class.server() => return Err(read_only(name)),
+        Name::SndTimeo => {
+            let through = if class.datagram() {
+                "the sendTimeout attribute"
+            } else {
+                "the writeTimeout attribute"
+            };
+            return Err(set_through(name.text(), through));
+        }
         Name::Linger if class.server() || class.datagram() => {
             return Err(refused(class, name.text(), "TCPSocket"));
         }

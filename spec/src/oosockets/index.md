@@ -302,6 +302,57 @@ them is refused at once with `SYNTAX 48.3`, whose `ADDITIONAL` names the
 refusal (`too many lookups under way (64)`) and whose error name is
 `EAI_AGAIN`, the name of a failure that may succeed later.
 
+## System sockets
+
+r[oosockets.index.handles]
+`handle` and `handles` of a `TCPSocket`, a `TCPServerSocket`, a `UDPSocket` and
+the classes derived from them answer the sockets of the system that the object
+holds, as whole numbers, the descriptors that a program hands to the system.
+`handles` returns a new `Array` at every call, with one number for each system
+socket: one for a connection, one for each item of `localAddresses` for a server
+or a `UDPSocket`, in the order of that array. `handle` returns the first number.
+A closed object holds none, so `handle` returns `.nil` and `handles` an empty
+array. A number stays the same while its socket is open, and no two open sockets
+have the same one; once a socket is closed, the system may give its number to
+another. The numbers themselves are the system's choice, and a program should
+not rely on any. A method that takes no argument raises `SYNTAX 93.902` when
+given one, as [the deviation rule](r:oosockets.tcpsocket.deviation.223) says.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+a = srv~accept
+u = .UDPSocket~new(0, "127.0.0.1")
+do s over srv, c, a, u
+  say s~class~id s~handle~datatype("W") (s~handles~items) (s~handles[1] == s~handle)
+end
+say (c~handle \== a~handle) (c~handle \== srv~handle) (a~handle \== srv~handle)
+say (srv~handles \== srv~handles)
+h = c~handle
+c~lineOut("x"); say a~lineIn
+say (h == c~handle)
+do s over srv, c, a, u
+  s~close
+  say s~handle s~handles~items
+end
+::requires "oosockets.cls"
+```
+
+```output
+TCPSERVERSOCKET 1 1 1
+TCPSOCKET 1 1 1
+TCPSOCKET 1 1 1
+UDPSOCKET 1 1 1
+1 1 1
+1
+x
+1
+The NIL object 0
+The NIL object 0
+The NIL object 0
+The NIL object 0
+```
+
 ## Timeouts, activities and HALT
 
 r[oosockets.index.timeouts.argument]

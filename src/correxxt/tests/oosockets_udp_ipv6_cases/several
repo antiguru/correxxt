@@ -1,6 +1,6 @@
 # spec: oosockets.udpsocket.several oosockets.udpsocket.receive.order
 # spec: oosockets.udpsocket.connect.name oosockets.udpsocket.localaddress
-# spec: oosockets.datagram.localaddress oosockets.options.datagram
+# spec: oosockets.datagram.localaddress oosockets.options.datagram oosockets.index.handles
 # A UDPSocket made with a name that has an IPv6 and an IPv4 address: one
 # socket on both, which takes turns between them and, connected, receives on
 # the peer's family alone. "localhost" is ::1 and 127.0.0.1.
@@ -87,3 +87,23 @@ u~close
 rc> 0
 out> 0
 out> :: 0
+
+# a socket on a name with several addresses holds a system socket for each, the first one's being handle
+program
+u = .UDPSocket~new(0, "localhost")
+s = .TCPServerSocket~new(0, "localhost")
+e = .TCPServerSocket~new(0)
+do o over u, s
+  h = o~handles
+  say o~class~id h~items o~localAddresses~items (h[1] == o~handle) (h[1] \== h[2])
+end
+say e~handles~items e~localAddresses~items (e~handles[1] == e~handle)
+u~close; s~close; e~close
+say u~handles~items s~handles~items e~handles~items (u~handle == .nil) (s~handle == .nil) (e~handle == .nil)
+::requires "oosockets.cls"
+----
+rc> 0
+out> UDPSOCKET 2 2 1 1
+out> TCPSERVERSOCKET 2 2 1 1
+out> 1 1 1
+out> 0 0 0 1 1 1

@@ -23,6 +23,7 @@
 //! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
 //! - [`options`](oosockets::options): the socket options of every class.
 //! - [`select`](oosockets::select): waiting on several sockets at once.
+//! - [`handle`](oosockets::handle): the system's sockets of an object, for `handle` and `handles`.
 //!
 //! The datagram sockets:
 //!
@@ -32,6 +33,7 @@
 pub(crate) mod address;
 pub(crate) mod connect;
 pub(crate) mod error;
+pub(crate) mod handle;
 pub(crate) mod lookup;
 pub(crate) mod multicast;
 pub(crate) mod network;

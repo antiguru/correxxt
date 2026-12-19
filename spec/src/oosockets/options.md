@@ -243,7 +243,8 @@ r[oosockets.options.datagram]
 A [`UDPSocket`](udpsocket.md) and a [`MulticastSocket`](multicastsocket.md)
 have the names a `TCPSocket` has, with these differences. `SO_RCVTIMEO` is
 `receiveTimeout` in milliseconds, and setting it raises `SYNTAX 88.937`;
-`SO_SNDTIMEO` is 0, and setting it raises `88.936`; `SO_LINGER` is `0 0`,
+`SO_SNDTIMEO` is `sendTimeout` in milliseconds, and setting it raises
+`88.937`; `SO_LINGER` is `0 0`,
 and setting it raises `88.938`, for there is no connection to linger on. `SO_REUSEADDR`
 and `SO_REUSEPORT` are 0, and 1 for a `MulticastSocket`, and cannot be set.
 `SO_BROADCAST` is the attribute `broadcast`, and `SO_RCVBUF` and `SO_SNDBUF`
