@@ -1,6 +1,8 @@
 use super::*;
 use correxxt_cast::CastFrom;
 
+use crate::lines::read_into;
+
 /// Up to `len` bytes: from `position` (1-based) of a persistent stream, or
 /// the next ones of a transient stream, which has no position and waits
 /// until `len` arrive or its input ends (rexxref funct.xml:1329-1335). A
@@ -88,11 +90,32 @@ pub(super) fn read_line_from(
     open: &mut correxxt_core::OpenFile,
     position: u64,
 ) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+    if open.transient {
+        read_line_chunks::<0>(open, position)
+    } else {
+        read_line_chunks::<CHUNK>(open, position)
+    }
+}
+
+/// A zero-sized scratch leaves transient streams on the one-byte path.
+/// Persistent streams fill their scratch in place; nothing is retained past
+/// this call, since another handle can change the bytes before the next read.
+fn read_line_chunks<const SCRATCH: usize>(
+    open: &mut correxxt_core::OpenFile,
+    position: u64,
+) -> std::io::Result<Option<(Vec<u8>, i64)>> {
     let mut line = Vec::new();
     let mut at = position;
-    let want = if open.transient { 1 } else { CHUNK };
+    let mut scratch = [0; SCRATCH];
     loop {
-        let chunk = read_at(open, at, want)?;
+        let transient;
+        let chunk = if SCRATCH == 0 {
+            transient = read_at(open, at, 1)?;
+            transient.as_slice()
+        } else {
+            let count = read_into(open.flushed(), at, &mut scratch)?;
+            &scratch[..count]
+        };
         if chunk.is_empty() {
             return Ok(if line.is_empty() {
                 None
@@ -109,7 +132,7 @@ pub(super) fn read_line_from(
                 return Ok(Some((line, as_position(at + u64::cast_from(end) + 1))));
             }
             None => {
-                line.extend_from_slice(&chunk);
+                line.extend_from_slice(chunk);
                 at += u64::cast_from(chunk.len());
             }
         }
