@@ -1069,55 +1069,52 @@ d~isLeapYear(1) => 93.902
 ```
 
 r[class.datetime.period]
-`startOf(period, shift, timeOption)` and `endOf(period, shift, timeOption)`
-return a DateTime at the start or end of the selected minute, hour, day,
-week, month, quarter, year, decade, century or millennium. The whole-number
-shift defaults to zero and counts periods. For startOf a day and for either boundary of a week or longer, Start takes
+`startOf(period, shift, timeOption, firstWeekday, scope)` and `endOf(period,
+shift, timeOption, firstWeekday, scope)` return a DateTime at the start or end
+of the selected minute, hour, day, week, month, quarter, year, decade, century
+or millennium. The whole-number shift defaults to zero and counts periods. For
+startOf a day and for either boundary of a week or longer, Start takes
 midnight, End takes the last microsecond of the day, and Respect keeps the
 receiver's time. The default is Start for `startOf` and End for `endOf`.
-`setStartOfWeek` changes the receiver's first weekday. A Class scope also
-sets the initial weekday for subsequently created instances. Monday is 1 and
-Sunday is 7, and 0 also names Sunday. A word names a day by its first three
-characters, which must be the first three letters of the day's English name in
-any case, so `mon`, `Monday` and `MONXYZ` each name Monday but ` mon` names no
-day, and an omitted weekday is Monday. Locale, in any case, selects the host's
-first weekday. Any other first weekday, a negative number included, raises
-`SYNTAX 88.916`
-([Deviation 212](r:class.datetime.deviation.212)).
-`setStartOfWeek` answers the first weekday it sets: a number as given, or the
-number of the named day or of the host's first weekday. A number is a weekday
-when it is whole at nine digits, and the whole number it rounds to is the
-weekday set, for new instances too where the scope is Class.
-Minute and hour boundaries ignore the time option. The end of a day is
-always its last microsecond. Where the option applies, an empty or invalid
-option raises 40.920. A derived DateTime takes the class default weekday.
-A scope that does not abbreviate Class selects the instance. These three
-methods accept trailing arguments.
+Minute and hour boundaries ignore the time option, the end of a day is always
+its last microsecond, and where the option applies an empty or invalid option
+raises 40.920.
 
 ```rexx
 d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
 say d~startOf('hour', 1)
 say d~endOf('quarter', -2)
-say d~setStartOfWeek('Thursday') d~startOf('week', , 'Respect')
+say d~startOf('week', , 'Respect', 'Thursday')
 say d~startOf('decade', , 'End') d~endOf('decade')
 ```
 
 ```output
 2026-12-08T14:00:00.000000
 2026-06-30T23:59:59.999999
-4 2026-12-03T13:47:26.123456
+2026-12-03T13:47:26.123456
 2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
 ```
+
+r[class.datetime.period.week]
+The first weekday and the scope are read for a week only, and for any other
+period they are ignored, whatever they hold. A week starts on the receiver's
+first weekday, which a new instance takes from its class and which is Monday
+until a Class scope changes it. Where the first weekday is given, the call sets
+it on the receiver before it finds the boundary, and the receiver keeps it for
+later calls, also where the call then raises for its time option or because the
+boundary lies outside the range. Where it is omitted, the receiver keeps the
+weekday it has. A DateTime that a call derives takes the class's first weekday,
+not the receiver's.
 
 ```rexx
 d = .datetime~new(2026,12,9,10,30,15,0,0)
 say d~startOf('day',,'End') d~startOf('day',,'Respect')
 say d~endOf('day',,'bad') d~startOf('hour',,'bad')
-say d~setStartOfWeek(4) d~startOf('week') d~startOf('day')~startOf('week')
+say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
 say d~addDays(0)~startOf('week')
-say d~setStartOfWeek('MONXYZ','bogus','extra') d~setStartOfWeek()
+say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
 say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~setStartOfWeek('Mo')")
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)")
   do
     interpret x
   catch syntax
@@ -1129,13 +1126,38 @@ end
 ```output
 2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
 2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
-4 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-03T00:00:00.000000 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
 2026-12-07T00:00:00.000000
-1 1
+2026-12-07T00:00:00.000000 2026-12-07T00:00:00.000000
 2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
 40.920
 40.920
 88.916
+97.2
+```
+
+r[class.datetime.period.weekday]
+A first weekday is a number from 0 to 7, where Monday is 1, Sunday is 7 and 0
+also names Sunday. It is a word that names a day by its first three
+characters, which must be the first three letters of the day's English name in
+any case, so `mon`, `Monday` and `MONXYZ` each name Monday but ` mon` names no
+day. `ISO`, in capitals, is Monday, and `Locale`, in any case, is the host's
+first weekday. A number is a weekday when it is whole at nine digits, and the
+whole number it rounds to is the weekday set. Any other first weekday, a
+negative number and the null string included, raises `SYNTAX 88.916`
+([Deviation 212](r:class.datetime.deviation.212)). The `NIL` object, or any
+other object that has no string methods, as first weekday or as scope raises
+`SYNTAX 97.1`. Where the host does not report a first weekday, `Locale` is the
+class's first weekday at that time, and the class keeps that answer for every
+later `Locale`.
+
+```rexx
+d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('week', , , 0) d~startOf('week', , , 'Fridays')
+```
+
+```output
+2026-12-06T00:00:00.000000 2026-12-04T00:00:00.000000
 ```
 
 > **Note.** The next example gives weekdays close to whole numbers, with the
@@ -1145,14 +1167,14 @@ end
 d = .datetime~new(2026, 12, 9)
 do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
     4.0000000004, 5.00000000000000000001, 4)
-  say d~setStartOfWeek(start) d~startOf('week')~standardDate d~endOf('week')~standardDate
+  say start d~startOf('week', , , start)~standardDate d~endOf('week', , , start)~standardDate
 end
-say d~setStartOfWeek(4, 'Class')
-say d~setStartOfWeek(1.000000001, 'Class')
+say d~startOf('week', , , 4, 'Class')~standardDate
+say d~startOf('week', , , 1.000000001, 'Class')~standardDate
 e = .datetime~new(2026, 12, 9)
 say e~startOf('week')~standardDate e~endOf('week')~standardDate
 do
-  d~setStartOfWeek(-1.5)
+  d~startOf('week', , , -1.5)
 catch syntax
   say condition('o')~code
 end
@@ -1166,21 +1188,75 @@ end
 4.0000000004 20261203 20261209
 5.00000000000000000001 20261204 20261210
 4 20261203 20261209
-4
-1.000000001
+20261203
+20261207
 20261207 20261213
 88.916
 ```
 
+> **Note.** The next example lets the host command that reports the first
+> weekday fail, by taking the search path away. `Locale` then takes the
+> class's first weekday, and keeps it for later calls.
+
 ```rexx
-d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-say d~setStartOfWeek(0) d~startOf('week')
-say d~setStartOfWeek('Fridays') d~startOf('week')
+ignore = .datetime~new~startOf('week', , , 3, 'Class')
+call value 'PATH', '/nonexistent', 'ENVIRONMENT'
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+ignore = .datetime~new~startOf('week', , , 5, 'Class')
+say .datetime~new(2026, 12, 9)~startOf('week', , , 'Locale')~standardDate
+say .datetime~new(2026, 12, 9)~startOf('week')~standardDate
 ```
 
 ```output
-0 2026-12-06T00:00:00.000000
-5 2026-12-04T00:00:00.000000
+20261209
+20261209
+20261204
+```
+
+r[class.datetime.period.scope]
+The scope selects the class where it is the word `Class`, in any case, and
+otherwise the receiver, so `Cl` and the null string select the receiver. A
+Class scope also sets the first weekday of the instances that the receiver's
+class creates afterwards, and no instance created before it changes. A class
+that inherits from `DateTime` has a first weekday of its own. `setStartOfWeek`
+is a private method of the class, so that a send from outside it raises
+`SYNTAX 97.2`. A fourth or fifth argument that follows a period other than a
+week, and any argument after the fifth, is accepted and ignored.
+
+> **Note.** The next example gives the scope. The first weekday of the
+> receiver and of the class are separate, and only the word Class, whole,
+> reaches the class.
+
+```rexx
+d = .datetime~new(2026, 12, 9)
+say d~startOf('week', , , 'Wed', 'Cl')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
+say d~endOf('week', , , 'Sat', 'cLASS')~standardDate .datetime~new(2026, 12, 9)~startOf('week')~standardDate
+say d~startOf('week', , , 'ISO')~standardDate d~startOf('week')~standardDate d~addDays(0)~startOf('week')~standardDate
+say d~startOf('day', , , 'bogus', .nil)~standardDate
+do x over .array~of('iso', .nil, ' mon', '')
+  do
+    d~startOf('week', , , x)
+  catch syntax
+    say condition('o')~code
+  end
+end
+do
+  d~startOf('week', , , 'Mon', .nil)
+catch syntax
+  say condition('o')~code
+end
+```
+
+```output
+20261209 20261207
+20261211 20261205
+20261207 20261207 20261205
+20261209
+88.916
+97.1
+88.916
+88.916
+97.1
 ```
 
 r[class.datetime.period.names]
@@ -1267,17 +1343,17 @@ say d~startOf('d') d~endOf('d')
 ```
 
 r[class.datetime.deviation.212]
-`setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as for any
-other number outside 0 to 7 ([Deviation 212](../deviations.md)). ooRexx takes
-a negative whole number, answers it, and starts the week on the day it names
-modulo 7, so -1 and -8 name Saturday, while it raises `SYNTAX 88.916` for 8
-and over.
+A first weekday that `startOf` or `endOf` is given raises `SYNTAX 88.916` for
+a negative number, as for any other number outside 0 to 7
+([Deviation 212](../deviations.md)). ooRexx takes a negative whole number and
+starts the week on the day it names modulo 7, so -1 and -8 name Saturday, while
+it raises `SYNTAX 88.916` for 8 and over.
 
 ```rexx
 d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
-call show 'd~setStartOfWeek(5)'
-call show 'd~setStartOfWeek(-1)'
-call show 'd~setStartOfWeek(8)'
+call show "d~startOf('week', , , 5)"
+call show "d~startOf('week', , , -1)"
+call show "d~startOf('week', , , 8)"
 say d~startOf('week')
 exit
 show:
@@ -1289,7 +1365,7 @@ failed: say '=>' condition('o')~code
 ```
 
 ```output
-5
+2026-12-04T00:00:00.000000
 => 88.916
 => 88.916
 2026-12-04T00:00:00.000000
