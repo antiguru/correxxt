@@ -3254,31 +3254,6 @@ impl Interp {
         }
     }
 
-    /// The value region of the slot rooted at `root`, run for the step
-    /// function of the clause at `index`, answering the slot's value.
-    ///
-    /// **One run of the driver's own region loop**, over the region's ops,
-    /// with the step function's clause: the same loop, not a second one. A call or send
-    /// inside it runs its callee on this Rust stack (`top` is false), so the
-    /// run is pinned. It runs no CATCH clause: a failure goes back to the step
-    /// function as its `Err`, and the clause that ran the step function is
-    /// where a CATCH clause meets it, once. It leaves the construct frames
-    /// and the temporaries as it found them, on both paths.
-    pub(crate) fn run_value(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        registers: RegFrame<'_>,
-        index: usize,
-        root: ExprId,
-        source: Option<&ProgramSource>,
-    ) -> Result<ObjRef, Failure> {
-        let Some(clause) = code.body.instructions.get(index) else {
-            return Err(Loud::chunk_map_too_short().into());
-        };
-        self.run_value_for(code, chunk, registers, clause, index, root, source)
-    }
-
     /// The value chunk `chunk` ([`crate::ir::compile_value`]) of an
     /// expression of `code`, run for the step function of the clause
     /// `clause` at `index` of the code that is running, which need not be
@@ -3307,7 +3282,7 @@ impl Interp {
         ran
     }
 
-    /// A value chunk run as [`Interp::run_value`] runs a region, in a
+    /// A value chunk run by [`Interp::run_value`], in a
     /// register frame of its own, **keeping what the chunk took**: the
     /// literals it interned, the copies its call sites pin and their holds
     /// stay with the chunk, for a caller that keeps the chunk to run again
@@ -3325,17 +3300,27 @@ impl Interp {
         };
         let arena = self.roots.activity().frames();
         let registers = arena.reserve(chunk.registers);
-        let ran = self.run_value_for(code, chunk, registers, clause, index, root, source);
+        let ran = self.run_value(code, chunk, registers, clause, index, root, source);
         arena.release(registers);
         ran
     }
 
-    /// [`Interp::run_value`] for the clause `clause` at `index`.
+    /// The value region of the slot rooted at `root`, run for the clause
+    /// `clause` at `index`, answering the slot's value: a value chunk's whole
+    /// stream ([`Interp::run_kept_value_chunk`]).
+    ///
+    /// **One run of the driver's own region loop**, over the region's ops,
+    /// with that clause: the same loop, not a second one. A call or send
+    /// inside it runs its callee on this Rust stack (`top` is false), so the
+    /// run is pinned. It runs no CATCH clause: a failure goes back to its
+    /// caller as its `Err`, and the clause that asked for the value is where
+    /// a CATCH clause meets it, once. It leaves the construct frames and the
+    /// temporaries as it found them, on both paths.
     #[expect(
         clippy::too_many_arguments,
-        reason = "run_value's own, plus the clause it has looked up"
+        reason = "the chunk and its registers, the region's root, and the clause it runs for"
     )]
-    fn run_value_for(
+    pub(crate) fn run_value(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
