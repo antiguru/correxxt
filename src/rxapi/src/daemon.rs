@@ -125,11 +125,9 @@ fn timestamp(time: &jiff::civil::DateTime) -> Timestamp {
     reason = "an item's timestamp is real local time"
 )]
 fn now() -> Timestamp {
-    // The process's `TZ`, else the system's zone, which is also what a `TZ`
-    // that names no zone reads as.
-    let zone = jiff::tz::TimeZone::try_system()
-        .or_else(|_| jiff::tz::TimeZone::try_system_with_tz_env(None))
-        .unwrap_or(jiff::tz::TimeZone::UTC);
+    // The process's `TZ`, else the system's zone; a `TZ` that names no zone
+    // reads as UTC, as glibc's `localtime` reads it.
+    let zone = jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC);
     timestamp(&zone.to_datetime(jiff::Timestamp::now()))
 }
 

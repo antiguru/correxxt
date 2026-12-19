@@ -784,13 +784,17 @@ fn now_base_time(interp: &mut Interp) -> i64 {
 }
 
 /// The host's zone: the process's `TZ`, else the system's (`/etc/localtime`
-/// on Unix, the zone Windows is set to). A `TZ` that names no zone reads as
-/// the system's zone, as it did when this offset came from chrono; glibc's
-/// `localtime` reads such a `TZ` as UTC.
+/// on Unix, the zone Windows is set to), as glibc's `localtime` reads it for
+/// ooRexx. A `TZ` that names no zone reads as UTC, as glibc reads it.
+///
+/// jiff keeps the zone it read for up to five minutes, so a change to the
+/// system's zone during a run shows within that time rather than at once. On
+/// Windows the zone Windows is set to is looked up by its IANA name in the
+/// database jiff bundles, a `TZ` holding an IANA name is honoured, and a
+/// Windows zone with no IANA name reads as UTC. The spec leaves the host's
+/// zone unspecified, so none of these is a Deviation.
 fn host_zone() -> jiff::tz::TimeZone {
-    jiff::tz::TimeZone::try_system()
-        .or_else(|_| jiff::tz::TimeZone::try_system_with_tz_env(None))
-        .unwrap_or(jiff::tz::TimeZone::UTC)
+    jiff::tz::TimeZone::try_system().unwrap_or(jiff::tz::TimeZone::UTC)
 }
 
 /// Microseconds in 400 Gregorian years, after which the calendar, and so a
