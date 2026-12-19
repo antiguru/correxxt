@@ -88,11 +88,35 @@ pub(super) fn read_line_from(
     open: &mut correxxt_core::OpenFile,
     position: u64,
 ) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+    if open.transient {
+        read_line_chunks::<0>(open, position)
+    } else {
+        read_line_chunks::<CHUNK>(open, position)
+    }
+}
+
+/// A zero-sized scratch leaves transient streams on the one-byte path.
+/// Persistent streams fill their scratch in place; nothing is retained past
+/// this call, since another handle can change the bytes before the next read.
+fn read_line_chunks<const SCRATCH: usize>(
+    open: &mut correxxt_core::OpenFile,
+    position: u64,
+) -> std::io::Result<Option<(Vec<u8>, i64)>> {
+    use std::io::{Seek, SeekFrom};
     let mut line = Vec::new();
     let mut at = position;
-    let want = if open.transient { 1 } else { CHUNK };
+    let mut scratch = [0; SCRATCH];
     loop {
-        let chunk = read_at(open, at, want)?;
+        let transient;
+        let chunk = if SCRATCH == 0 {
+            transient = read_at(open, at, 1)?;
+            transient.as_slice()
+        } else {
+            let file = open.flushed();
+            file.seek(SeekFrom::Start(at.saturating_sub(1)))?;
+            let count = fill_text_chunk(file, &mut scratch)?;
+            &scratch[..count]
+        };
         if chunk.is_empty() {
             return Ok(if line.is_empty() {
                 None
@@ -116,7 +140,62 @@ pub(super) fn read_line_from(
     }
 }
 
+/// The persistent text reader needs the count even on a short final chunk.
+/// Fill the same bounded window as read_to_end did before looking for a line
+/// end, retrying interrupted reads and treating only a zero read as EOF.
+fn fill_text_chunk(reader: &mut impl std::io::Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    use std::io::ErrorKind;
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match reader.read(&mut buffer[filled..]) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(filled)
+}
+
 #[cfg(windows)]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
     open.pending.is_some() || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind, Read};
+
+    use super::fill_text_chunk;
+
+    /// A real EOF (not a positive short read or EINTR) ends a partial window.
+    #[test]
+    fn a_text_chunk_fills_across_short_reads_and_interrupts() {
+        struct Scripted(usize);
+
+        impl Read for Scripted {
+            fn read(&mut self, dst: &mut [u8]) -> io::Result<usize> {
+                self.0 += 1;
+                match self.0 {
+                    1 | 3 => Err(ErrorKind::Interrupted.into()),
+                    2 => {
+                        dst[..2].copy_from_slice(b"ab");
+                        Ok(2)
+                    }
+                    4 => {
+                        dst[0] = b'c';
+                        Ok(1)
+                    }
+                    5 => Ok(0),
+                    _ => panic!("read after EOF"),
+                }
+            }
+        }
+
+        let mut reader = Scripted(0);
+        let mut chunk = [b'!'; 5];
+        assert_eq!(fill_text_chunk(&mut reader, &mut chunk).unwrap(), 3);
+        assert_eq!(&chunk, b"abc!!");
+        assert_eq!(reader.0, 5);
+    }
 }
