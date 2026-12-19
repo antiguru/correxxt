@@ -1300,7 +1300,9 @@ ooRexx resumes the body and runs the FINALLY at the end of the block.
 An empty line that follows a line that failed as it was read, such as
 `trace 1.5`, whose setting does not exist, or an expression that cannot be
 parsed, goes on to the next stop. ooRexx ends interactive tracing at that empty
-line.
+line, and it reports the error of a later clause as one of a line read at a
+stop, so that no trap takes it and the program ends with return code 0.
+Widened by the owner on 2026-12-18 to the error of a later clause (#1942).
 
 ## 153. A damaged compiled image is refused
 
