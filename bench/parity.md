@@ -25,9 +25,11 @@ The inputs are ooRexx documentation tooling and the utility classes grammar at
 SVN r13932, a pinned Rosetta Code word-frequency program, and a pinned
 rexx-parser archive. No external program or generated output belongs in Git.
 
-The four reported rows are unmodified REXXCPS, railroad-diagram SVG generation,
-word frequency on 64 copies of the same grammar, and rxcheck parsing the SVG
-generator. Use --case to select rows and --reps 2 for a smoke run with both
+The four rows are the repository's fixed-work REXXCPS, railroad-diagram SVG
+generation, word frequency on 64 copies of the same grammar, and rxcheck
+parsing the SVG generator. The REXXCPS fixture preserves the original
+1,000-clause body verbatim but replaces the calibration wrapper with a fixed
+iteration count. Use --case to select rows and --reps 2 for a smoke run with both
 orders. Runs alternate interpreter order and rotate workload order. Each
 process has a private working directory, temporary directory and API directory.
 The harness rejects nonzero exit, nonempty stderr, and unequal output after
