@@ -4,10 +4,12 @@ use correxxt_cast::CastTruncate;
 use std::os::fd::{AsFd, BorrowedFd, IntoRawFd as _};
 
 use correxxt_core::ObjRef;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 use rustix::termios::{LocalModes, OptionalActions, SpecialCodeIndex};
 
 use super::{answer, c_string, check_arity, int_argument, optional_text, required};
+use crate::command::HALT_POLL;
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -87,25 +89,54 @@ pub(crate) fn get_key(
     }
     interp.hand_over_output();
     let tty = std::fs::File::open("/dev/tty").ok();
-    let key = read_key(tty.as_ref().map(AsFd::as_fd), stdin.as_fd(), echo);
+    // The wait is made here, on the baton, in short polls: a signal's halt
+    // ends it as it ends the wait for a command (`r[util.sysgetkey.halt]`).
+    let key = read_key(tty.as_ref().map(AsFd::as_fd), stdin.as_fd(), echo, || {
+        interp.serve_signal_now();
+        let halted = interp.halt_owes_a_wait();
+        if halted {
+            interp.halt_ended_a_wait();
+        }
+        halted
+    });
     Ok(interp.text_built(key_text(key)))
 }
 
+/// What a wait for a key ended with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    /// A byte was read.
+    Byte(u8),
+    /// The input ended or the read failed.
+    Ended,
+    /// A halt ended the wait before a byte came.
+    Halted,
+}
+
 /// What `getkey` stores of the `getchar` answer `key`: the byte as a C
-/// string, so a NUL is the null string, and `EOF` truncated to `'FF'x`.
-fn key_text(key: Option<u8>) -> Vec<u8> {
+/// string, so a NUL is the null string, and `EOF` truncated to `'FF'x`. A
+/// wait that a halt ended answers the null string, as `SysSleep` answers
+/// its own errno there.
+fn key_text(key: Key) -> Vec<u8> {
     match key {
-        Some(0) => Vec::new(),
-        Some(byte) => vec![byte],
-        None => vec![0xFF],
+        Key::Byte(0) | Key::Halted => Vec::new(),
+        Key::Byte(byte) => vec![byte],
+        Key::Ended => vec![0xFF],
     }
 }
 
 /// Reads one byte from `input` with `tty`, where there is one, out of
 /// canonical mode and with echo off unless `echo`, then restores `tty`'s
-/// settings. `None` at end of input or on an error, interrupted reads
-/// included.
-fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> Option<u8> {
+/// settings, whichever way the wait ends. The wait polls `input` for at most
+/// [`HALT_POLL`] at a time and asks `halted` between polls, so a signal that
+/// interrupts a poll, or a halt that `halted` finds, ends it with
+/// [`Key::Halted`] and nothing read. `Ended` at end of input or on an error.
+fn read_key(
+    tty: Option<BorrowedFd<'_>>,
+    input: BorrowedFd<'_>,
+    echo: bool,
+    mut halted: impl FnMut() -> bool,
+) -> Key {
     let original = tty.and_then(|tty| rustix::termios::tcgetattr(tty).ok());
     if let (Some(tty), Some(original)) = (tty, &original) {
         let mut raw = original.clone();
@@ -117,10 +148,23 @@ fn read_key(tty: Option<BorrowedFd<'_>>, input: BorrowedFd<'_>, echo: bool) -> O
         raw.special_codes[SpecialCodeIndex::VTIME] = 0;
         let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, &raw);
     }
-    let mut byte = [0u8; 1];
-    let key = match rustix::io::read(input, &mut byte) {
-        Ok(1) => Some(byte[0]),
-        _ => None,
+    let timeout = Timespec::try_from(HALT_POLL).expect("a short wait is a timespec");
+    let key = loop {
+        if halted() {
+            break Key::Halted;
+        }
+        let mut polled = [PollFd::new(&input, PollFlags::IN)];
+        match poll(&mut polled, Some(&timeout)) {
+            Ok(0) | Err(Errno::INTR) => continue,
+            Ok(_) => {}
+            Err(_) => break Key::Ended,
+        }
+        let mut byte = [0u8; 1];
+        match rustix::io::read(input, &mut byte) {
+            Ok(1) => break Key::Byte(byte[0]),
+            Err(Errno::INTR) => {}
+            _ => break Key::Ended,
+        }
     };
     if let (Some(tty), Some(original)) = (tty, &original) {
         let _ = rustix::termios::tcsetattr(tty, OptionalActions::Now, original);

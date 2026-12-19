@@ -65,6 +65,10 @@ enum Launch {
     /// With the worktree's `build/lib` on the library path, so that the
     /// program can load an external native library.
     Library,
+    /// With standard input the terminal side of a pseudo-terminal, which is
+    /// the program's controlling terminal, and which nothing types on.
+    #[cfg(target_os = "linux")]
+    Terminal,
 }
 
 /// What the harness does once the program is ready, in order.
@@ -84,6 +88,25 @@ struct Ended {
     code: Option<i32>,
     stdout: String,
     stderr: String,
+}
+
+/// A pseudo-terminal: its controlling side and the terminal side.
+#[cfg(target_os = "linux")]
+fn pseudo_terminal() -> (std::os::fd::OwnedFd, std::os::fd::OwnedFd) {
+    use rustix::fs::{Mode, OFlags};
+    use rustix::pty::OpenptFlags;
+    let controller =
+        rustix::pty::openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a pseudo-terminal");
+    rustix::pty::grantpt(&controller).expect("grantpt");
+    rustix::pty::unlockpt(&controller).expect("unlockpt");
+    let name = rustix::pty::ptsname(&controller, Vec::new()).expect("ptsname");
+    let terminal = rustix::fs::open(
+        name.as_c_str(),
+        OFlags::RDWR | OFlags::NOCTTY,
+        Mode::empty(),
+    )
+    .expect("the terminal side");
+    (controller, terminal)
 }
 
 /// Sends the signal named `name` (`INT`, `TERM`, `HUP`) to process `pid`, or to its process
@@ -138,17 +161,36 @@ fn run_steps(
                 .expect("checkout-local build/lib missing: run python3 scripts/test_preflight.py");
             command.env("LD_LIBRARY_PATH", lib);
         }
+        #[cfg(target_os = "linux")]
+        Launch::Terminal => {
+            // `setsid -c` makes its standard input the controlling terminal.
+            command.args(["setsid", "-c"]);
+        }
         Launch::Plain | Launch::Reading | Launch::Sinks => {}
     }
     let reads = matches!(launch, Launch::Group | Launch::Reading);
-    let mut child = command
+    // The controlling side stays open until the run has ended.
+    #[cfg(target_os = "linux")]
+    let (_controller, terminal) = match launch {
+        Launch::Terminal => {
+            let (controller, terminal) = pseudo_terminal();
+            (Some(controller), Some(terminal))
+        }
+        _ => (None, None),
+    };
+    let spawning = command
         .arg(match launch {
             Launch::Sinks => env!("CARGO_BIN_EXE_sinks-run"),
             _ => env!("CARGO_BIN_EXE_rexx"),
         })
         .arg(&file)
         .current_dir(&dir)
-        .stdin(if reads { Stdio::piped() } else { Stdio::null() })
+        .stdin(if reads { Stdio::piped() } else { Stdio::null() });
+    #[cfg(target_os = "linux")]
+    if let Some(terminal) = terminal {
+        spawning.stdin(Stdio::from(terminal));
+    }
+    let mut child = spawning
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -1361,6 +1403,40 @@ fn monitor_halted(clause: &str) -> Ended {
              Error 4.1:  ⟨4.1¦HALT⟩\n"
         )),
     }
+}
+
+/// A halt while `SysGetKey` waits on a terminal ends the wait: the clause
+/// answers the null string and takes the halt, and the terminal's settings
+/// are those from before the call (`r[util.sysgetkey.halt]`).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_halt_ends_a_sysgetkey_on_a_terminal() {
+    let source = "signal on halt name interrupted\n\
+        before = settings()\n\
+        say 'ready'\n\
+        key = 'old'\n\
+        key = SysGetKey('NOECHO')\n\
+        say 'key' c2x(key)\n\
+        exit\n\
+        interrupted: say 'HALT' sigl '['key']' (settings() = before)\n\
+        exit\n\
+        settings: procedure\n\
+        address system 'stty -a </dev/tty' with output stem s.\n\
+        all = ''\n\
+        do i = 1 to s.0; all = all s.i; end\n\
+        return all\n";
+    halts(
+        "getkey",
+        source,
+        "ready\n",
+        "INT",
+        Launch::Terminal,
+        &Ended {
+            code: Some(0),
+            stdout: "ready\nHALT 5 [] 1\n".to_string(),
+            stderr: String::new(),
+        },
+    );
 }
 
 #[test]
