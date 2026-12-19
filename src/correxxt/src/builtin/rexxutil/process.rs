@@ -347,9 +347,10 @@ fn clock(seconds: u32, milliseconds: u32) -> String {
     )
 }
 
-/// `SysSetPriority([class], priority)`: `setpriority` of this thread's nice
-/// value to `-priority`, answering `0` or its errno. The class is checked as
-/// a whole number and otherwise ignored.
+/// `SysSetPriority([class], priority)`: sets the niceness of the process to
+/// `-priority`, answering `0` or the errno of the refusal, as
+/// [`set_process_nice`] says. The class is checked as a whole number and
+/// otherwise ignored.
 pub(crate) fn set_priority(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -364,11 +365,69 @@ pub(crate) fn set_priority(
     let nice = i32::try_from(priority)
         .expect("int_argument answers an int")
         .wrapping_neg();
-    let code = match rustix::process::setpriority_process(None, nice) {
+    let code = match set_process_nice(nice) {
         Ok(()) => 0,
         Err(errno) => errno.raw_os_error(),
     };
     Ok(answer(interp, i64::from(code)))
+}
+
+/// Sets the niceness of the whole process (Deviation 156), so that every
+/// activity and every command started afterwards has `nice`.
+///
+/// Where the system keeps the niceness per process, one call does it.
+#[cfg(not(target_os = "linux"))]
+fn set_process_nice(nice: i32) -> Result<(), Errno> {
+    rustix::process::setpriority_process(None, nice)
+}
+
+/// Sets the niceness of the whole process (Deviation 156), so that every
+/// activity and every command started afterwards has `nice`.
+///
+/// Linux keeps the niceness per thread, and a program's activities do not run
+/// on its first thread, so the call sets it on every thread. The calling
+/// thread goes first: when the system refuses it, nothing else changes and
+/// its errno is the answer. A thread that ends meanwhile is not a refusal. A
+/// thread that another one starts while the list is read inherits the
+/// niceness of its starter, which is either set already or not yet listed, so
+/// the list is read again until a pass finds no thread it has not set. Another
+/// thread that the system refuses, which has a lower niceness than the
+/// caller's and may not be raised by it, is set no further and its errno is
+/// the answer once the rest are done.
+#[cfg(target_os = "linux")]
+fn set_process_nice(nice: i32) -> Result<(), Errno> {
+    use std::collections::HashSet;
+    rustix::process::setpriority_process(None, nice)?;
+    let mut done = HashSet::new();
+    let mut refused = None;
+    loop {
+        let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
+            // Without `/proc` only the calling thread can be reached.
+            return Ok(());
+        };
+        let mut fresh = false;
+        for entry in tasks.flatten() {
+            let Some(thread) = entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.parse::<i32>().ok())
+                .and_then(rustix::process::Pid::from_raw)
+            else {
+                continue;
+            };
+            if !done.insert(thread) {
+                continue;
+            }
+            fresh = true;
+            match rustix::process::setpriority_process(Some(thread), nice) {
+                Ok(()) | Err(Errno::SRCH) => {}
+                Err(errno) => refused = refused.or(Some(errno)),
+            }
+        }
+        if !fresh {
+            return refused.map_or(Ok(()), Err);
+        }
+    }
 }
 
 /// `SysFork()`: refuses, as [`Loud::fork_child`] says.

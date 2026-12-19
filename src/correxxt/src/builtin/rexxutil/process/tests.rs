@@ -239,3 +239,46 @@ fn sys_cls_runs_in_a_directory_whose_name_is_not_utf8() {
         .collect();
     assert_eq!(answers, ["plain 1", "odd 1"], "{stdout:?}");
 }
+
+/// The niceness `proc(5)` reports (field 19 of `stat`) for the thread `task`
+/// of this process.
+#[cfg(target_os = "linux")]
+fn task_nice(task: u32) -> i64 {
+    let stat = std::fs::read(format!("/proc/self/task/{task}/stat")).expect("a task's stat");
+    let after_name = stat.iter().rposition(|byte| *byte == b')').expect("a name");
+    let text = std::str::from_utf8(&stat[after_name + 1..]).expect("text");
+    text.split_whitespace()
+        .nth(16)
+        .and_then(|field| field.parse().ok())
+        .expect("the nice field")
+}
+
+/// SysSetPriority changes every thread of the process, the process's first
+/// thread (which `/proc/self` and `ps` report) and a thread that is already
+/// running included, and a thread started afterwards starts with the change.
+/// A raise to 19 is always allowed, so the test needs no privilege.
+#[cfg(target_os = "linux")]
+#[test]
+fn set_process_nice_reaches_every_thread() {
+    use std::sync::mpsc;
+    let process = std::process::id();
+    let (idle_tx, idle) = mpsc::channel::<()>();
+    let (report, reported) = mpsc::channel();
+    let sleeper = std::thread::spawn(move || {
+        // `/proc/thread-self` links to `<process>/task/<thread>`.
+        let link = std::fs::read_link("/proc/thread-self").expect("thread-self");
+        let tid = link.file_name().and_then(|name| name.to_str());
+        report
+            .send(tid.and_then(|tid| tid.parse::<u32>().ok()))
+            .expect("the report");
+        let _ = idle.recv();
+    });
+    let sleeper_task = reported.recv().expect("a report").expect("a tid");
+    super::set_process_nice(19).expect("a raise to 19");
+    assert_eq!(task_nice(process), 19, "the first thread");
+    assert_eq!(task_nice(sleeper_task), 19, "a running thread");
+    let later = std::thread::spawn(|| rustix::process::getpriority_process(None));
+    assert_eq!(later.join().expect("the thread").expect("priority"), 19);
+    drop(idle_tx);
+    sleeper.join().expect("the sleeper");
+}
