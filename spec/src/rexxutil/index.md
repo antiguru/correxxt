@@ -638,7 +638,7 @@ say SysFileTree('c1zqidxnone/*', 's.') SysFileSearch('x', 'c1zqidxnone', 's.') S
 ```
 
 ```output
-13 2 2
+2 2 2
 2 2
 0 0
 17 21 0

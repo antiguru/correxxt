@@ -913,19 +913,22 @@ impl Interp {
                 .map(internal_begun);
         }
         if let Resolved::Routine(installed) = resolved {
+            // The routine the call ran is the directive's own object, which
+            // is not the one standing for the library code or the internal
+            // row unless the directive's routine is that shared object.
             if let Some(code) = self.library_routine_code(installed) {
+                let executable = match self.shared_library_routine_code(installed) {
+                    Some(_) => crate::RoutineObject::OfCode,
+                    None => crate::RoutineObject::Given(self.directive_routine_object(installed)?),
+                };
                 return self
-                    .run_library_routine(
-                        code,
-                        name,
-                        &arguments[from..],
-                        crate::RoutineObject::OfCode,
-                    )
+                    .run_library_routine(code, name, &arguments[from..], executable)
                     .map(library_begun);
             }
             if let Some(row) = self.rexx_routine_row(installed) {
+                let object = self.directive_routine_object(installed)?;
                 return self
-                    .run_internal_as(row, InternalName::Called(name), arguments, from)
+                    .run_internal_given(row, InternalName::Called(name), arguments, from, object)
                     .map(internal_begun);
             }
             if let Some(classic) = self.classic_routine_entry(installed) {

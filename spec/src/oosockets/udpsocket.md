@@ -190,6 +190,59 @@ The NIL object
 88.925
 ```
 
+r[oosockets.udpsocket.sendtimeout]
+`sendTimeout` limits each `send`'s wait for room in the system's buffer for what
+is sent, as [the timeout rule](r:oosockets.index.timeouts.argument) has it; it
+returns the value as it was set, `.nil` at first, and is the option
+`SO_SNDTIMEO` in milliseconds to the nearest, `0` for none. A value that is
+neither `.nil` nor a number raises `SYNTAX 88.917`, and a negative one `88.925`.
+The setting and the option are kept once the socket is closed. A send waits
+only while the buffer is full; where the time, counted from the moment it found
+no room, is over, the datagram is not sent and the send raises `SYNTAX 48.3` with
+`timed out` and the host and the port, and the error name `ETIMEDOUT`. A
+`sendTimeout` of 0 gives up at once, without waiting. The limit applies to a
+connected socket's `send` as well.
+
+```rexx
+u = .UDPSocket~new(0, "127.0.0.1")
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.4
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 0.0005
+say u~sendTimeout u~option("SO_SNDTIMEO")
+call try 'u~sendTimeout = -1'
+call try 'u~sendTimeout = "soon"'
+call try 'u~option("SO_SNDTIMEO", 100)'
+u~send("x", "127.0.0.1", u~localPort)
+say u~receive~data
+u~sendTimeout = .nil
+say u~sendTimeout u~option("SO_SNDTIMEO")
+u~sendTimeout = 3
+u~close
+say u~sendTimeout u~option("SO_SNDTIMEO")
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  say condition("o")~code
+  return
+::requires "oosockets.cls"
+```
+
+```output
+The NIL object 0
+0.4 400
+0.0005 1
+88.925
+88.917
+88.937
+x
+The NIL object 0
+3 3000
+```
+
 r[oosockets.udpsocket.peek]
 `peek` waits as `receive` does and returns the same `Datagram` the next
 `receive` returns, without taking it: the next `receive` or `peek` returns that
@@ -284,7 +337,9 @@ on `send(data)` sends to it, `receive` returns only what the peer sends, and
 Where the peer has nothing on its port, the system may say so, and the next
 `receive` or `send` raises `SYNTAX 48.3`; a socket that is not connected is
 never told. A host and a port given to `send` on a connected socket raise
-`SYNTAX 88.938`.
+`SYNTAX 88.938`. A connect that the system makes to the socket's own address
+and port is undone: it raises `SYNTAX 48.3` with `ECONNREFUSED`, as a refusal
+does, and the socket is not connected afterwards.
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -305,6 +360,20 @@ a~close; b~close
 1 127.0.0.1 1
 to the peer
 88.938
+```
+
+```rexx
+a = .UDPSocket~new(0, "127.0.0.1")
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2] a~connected
+a~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 ECONNREFUSED 0
 ```
 
 r[oosockets.udpsocket.connect.name]

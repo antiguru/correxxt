@@ -1891,6 +1891,10 @@ pub(super) fn chars(
     }
     if open.transient {
         let waiting = transient_has_data(open);
+        // The halt of a signal that ended the wait belongs to this clause.
+        if open.lookahead == correxxt_core::Lookahead::Interrupted {
+            interp.serve_signal_now();
+        }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
     let left = (as_position(size_of(open.flushed())) - (open.read_position - 1)).max(0);
@@ -1944,6 +1948,10 @@ pub(super) fn lines(
     }
     if open.transient {
         let waiting = transient_has_data(open);
+        // The halt of a signal that ended the wait belongs to this clause.
+        if open.lookahead == correxxt_core::Lookahead::Interrupted {
+            interp.serve_signal_now();
+        }
         return Ok(Some(interp.text(if waiting { b"1" } else { b"0" })));
     }
     let size = as_position(size_of(open.flushed()));

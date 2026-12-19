@@ -307,7 +307,7 @@ unreadable:
 -- the argument types and conversions follow r[class.datetime.sends.new].
 ::method init
   expose stamp zone weekStart
-  weekStart = .DateTime~weekStart
+  weekStart = self~class~weekStarts['DEFAULT']
   numeric digits 18
   count = arg()
   if count > 8 then raise syntax 93.902 array(8)
@@ -474,78 +474,91 @@ whole: procedure
   return self~daySeconds * 1000000 + self~microseconds
 
 -- r[class.datetime.period]
-::attribute weekStart class private get
-  expose weekStart
-  if \var('WEEKSTART') then weekStart = 1
-  return weekStart
-::attribute weekStart class private set
+-- The first weekdays of a class by key: DEFAULT for a new instance, ISO, and
+-- LOCALE once the host has been asked.
+::attribute weekStarts class private get
+  expose weekStarts
+  if \var('WEEKSTARTS') then do
+    weekStarts = .stringtable~new
+    weekStarts['DEFAULT'] = 1
+    weekStarts['ISO'] = 1
+  end
+  return weekStarts
+::attribute weekStarts class private set
 
-::method setStartOfWeek
+-- r[class.datetime.period]: only startOf and endOf send this, for a Week.
+::method setStartOfWeek private
   expose weekStart
-  use arg start = 1, scope = 'Instance'
-  upperStart = translate(start)
-  if upperStart == 'LOCALE' then first = .DateTime~localeWeekStart
-  else if datatype(start, 'W') then first = start
-  else first = wordpos(left(upperStart, 3), 'MON TUE WED THU FRI SAT SUN')
-  if first < 0 | first > 7 | (first = 0 & \datatype(start, 'W')) then
-    raise syntax 88.916 array(1, 'weekday name, number or Locale', start)
+  use strict arg start, scope = 'Instance'
+  days = .array~of('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN')
+  named = days~index(start~left(3)~upper)
+  select
+    when start~upper = 'LOCALE' then do
+      if \self~class~weekStarts~hasIndex('LOCALE') then self~class~weekStarts['LOCALE'] = self~fetchLocaleFirstDayOfWeek
+      first = self~class~weekStarts['LOCALE']
+    end
+    when start = 'ISO' then first = self~class~weekStarts['ISO']
+    when \named~isNil then first = named
+    when datatype(start, 'W') then first = start
+    otherwise first = -1
+  end
+  -- A name or LOCALE and ISO are always a weekday, a number only 0 to 7.
+  if first < 0 | first > 7 then
+    raise syntax 88.916 array(1, 'weekday name, number, ISO or Locale', start)
   weekStart = +first
-  if abbrev('CLASS', translate(scope), 1) then .DateTime~weekStart = weekStart
+  if abbrev('CLASS', translate(scope), 1) then self~class~weekStarts['DEFAULT'] = weekStart
   return first
 
-::method localeWeekStart class private
-  expose localeDay
-  if var('LOCALEDAY') then return localeDay
+-- The host's first weekday, or the class default where the host does not say.
+-- setStartOfWeek keeps the answer, default included, for later calls.
+::method fetchLocaleFirstDayOfWeek private
+  -- A failed host command is answered by the default, not traced.
+  trace off
   platform = translate(word(SysVersion(), 1))
+  day = 0
   select
     when platform == 'WINDOWS' then do
-      address system 'powershell -NoProfile -Command "[int][cultureinfo]::CurrentCulture.DateTimeFormat.FirstDayOfWeek"' with output stem answer. error stem errors.
-      if rc \= 0 | answer.0 = 0 then raise syntax 48.002
-      day = answer.1
-      if \datatype(day, 'W') then raise syntax 48.002
-      if day = 0 then day = 7
-    end
-    when platform == 'DARWIN' then do
-      command = "osascript -l JavaScript -e 'ObjC.import(" || '"Foundation"' || "); $.NSCalendar.currentCalendar.firstWeekday'"
-      address system command with output stem answer. error stem errors.
-      if rc \= 0 | answer.0 = 0 then raise syntax 48.002
-      if \datatype(answer.1, 'W') then raise syntax 48.002
-      day = (answer.1 + 5) // 7 + 1
+      address system 'powershell -NoProfile -Command "[int][cultureinfo]::CurrentCulture.DateTimeFormat.FirstDayOfWeek"' with output stem answer.
+      if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then do
+        day = answer.1
+        if day = 0 then day = 7
+      end
     end
     otherwise do
-      address system 'locale -k LC_TIME' with output stem answer. error stem errors.
-      if rc \= 0 then raise syntax 48.002
-      do i = 1 to answer.0
-        parse var answer.i key '=' value
-        if key == 'week-1stday' then anchor = value
-        if key == 'first_weekday' then ordinal = value
-      end
-      if \var('ANCHOR') | \var('ORDINAL') then raise syntax 48.002
-      day = (date('B', anchor, 'S') + ordinal - 1) // 7 + 1
+      -- POSIX locale and macOS report 1 for Sunday, 2 for Monday and so on.
+      if platform == 'DARWIN' then command = "osascript -l JavaScript -e 'ObjC.import(" || '"Foundation"' || "); $.NSCalendar.currentCalendar.firstWeekday'"
+      else command = 'locale first_weekday'
+      address system command with output stem answer.
+      if rc = 0 & answer.0 > 0 then if datatype(answer.1, 'W') then if answer.1 >= 1 & answer.1 <= 7 then day = (answer.1 + 5) // 7 + 1
     end
   end
-  if day < 1 | day > 7 then raise syntax 48.002
-  localeDay = day
+  if day < 1 | day > 7 then day = self~class~weekStarts['DEFAULT']
   return day
 
+-- Arguments 4 and 5 are the first weekday and its scope, read only for a Week.
 ::method startOf
   use arg period = '', shift = 0, timeOption = 'Start'
-  return self~periodBoundary(period, shift, timeOption, 0)
+  return self~periodBoundary(period, shift, timeOption, 0, arg(4, 'E'), arg(4), arg(5, 'E'), arg(5))
 
 ::method endOf
   use arg period = '', shift = 0, timeOption = 'End'
-  return self~periodBoundary(period, shift, timeOption, 1)
+  return self~periodBoundary(period, shift, timeOption, 1, arg(4, 'E'), arg(4), arg(5, 'E'), arg(5))
 
 ::method periodBoundary private
   expose stamp zone weekStart
-  use strict arg period, shift, timeOption, ending
+  use strict arg period, shift, timeOption, ending, hasStart, start, hasScope, scope
   numeric digits 18
   if \var('STAMP') then parse value 0 0 with stamp zone
-  if \var('WEEKSTART') then weekStart = .DateTime~weekStart
+  if \var('WEEKSTART') then weekStart = self~class~weekStarts['DEFAULT']
   unit = translate(period)
   if ending then operation = 'endOf'
   else operation = 'startOf'
+  -- r[class.datetime.period]: a first weekday is applied for a Week only. endOf
+  -- applies it before it checks the shift and startOf after, and the instance
+  -- keeps it whatever else the call raises.
+  if ending then call applyWeekStart
   if \datatype(shift, 'W') then raise syntax 88.903 array(operation'_shift', shift)
+  if \ending then call applyWeekStart
   daySize = 86400000000
   days = stamp % daySize
   limit = 3652059 * daySize
@@ -597,6 +610,18 @@ whole: procedure
   return self~class~new(count, self~offset)
 outside:
   raise syntax 88.917 array(2, 'period shift outside the DateTime range')
+
+applyWeekStart:
+  if hasStart & abbrev('WEEK', unit, 1) then do
+    -- Only the word Class, in any case, selects the class.
+    if hasScope then do
+      if scope~upper = 'CLASS' then scopeWord = 'Class'
+      else scopeWord = 'Instance'
+    end
+    else scopeWord = 'Instance'
+    self~setStartOfWeek(start, scopeWord)
+  end
+  return
 
 -- r[class.datetime.calendar]
 ::method weekDay

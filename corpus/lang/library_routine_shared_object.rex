@@ -1,6 +1,6 @@
--- A ::ROUTINE bound to a library procedure is the one Routine object that
--- procedure has, whichever directive names it and whatever GetRoutine answers,
--- and every ::ANNOTATE of those directives writes its one table, in order.
+-- The first ::ROUTINE bound to a library procedure is the one Routine object
+-- that procedure has. Every later directive bound to it has a copy of its own,
+-- which a call of its name runs, and whose ::ANNOTATE writes its own table.
 g0 = TestGetRoutine()
 say g0~annotation('k')
 r1 = .context~package~findRoutine('TESTGETROUTINE')

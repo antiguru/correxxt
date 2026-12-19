@@ -1,7 +1,7 @@
 /* A ::ROUTINE bound to an entry of the REXX package's routine table runs that
-   routine under the directive's name, its Routine reports the REXX package,
-   and loadExternalRoutine answers the entry, found without regard to case, or
-   .nil for a name the table does not have. */
+   routine under the directive's name, its Routine is a copy that reports the
+   directive's package, and loadExternalRoutine answers the entry, found
+   without regard to case, or .nil for a name the table does not have. */
 say 'fs' fs('N', '/a/b.c')
 signal on syntax name bad
 say fs('Z', 'x')

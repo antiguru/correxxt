@@ -179,6 +179,9 @@ jobs:
       - name: Install svn
         # The extractor tests ask the oodocs working copy for its revision.
         run: scripts/apt-install.sh subversion
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, and fails where it is refused.
+        run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
@@ -714,6 +717,11 @@ jobs:
         run: >-
           cargo nextest run --locked --workspace --profile standalone
           -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, and fails where it is refused. The pull-request
+        # filter above leaves it out.
+        if: github.event_name != 'pull_request'
+        run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
         run: cargo nextest run --locked --workspace --profile standalone

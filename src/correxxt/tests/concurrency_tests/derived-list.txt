@@ -17,6 +17,7 @@ base/class/EventSemaphore.testGroup TEST_POST_RESET semaphore class
 base/class/EventSemaphore.testGroup TEST_WAIT_TWO_ARGS semaphore class
 base/class/EventSemaphore.testGroup TEST_WAIT_NUMBER semaphore class
 base/class/EventSemaphore.testGroup TEST_WAIT_SIMPLE semaphore class
+base/class/EventSemaphore.testGroup TEST_WAIT_UNTIL_A_WHOLE_SECOND SysSleep,semaphore class
 base/class/EventSemaphore.testGroup TEST_WAIT_CONCURRENT GUARD,SysSleep,semaphore class,~start
 base/class/Message.testGroup TEST_START ~start
 base/class/Message.testGroup TEST_REPLY Message~reply
@@ -213,6 +214,7 @@ base/keyword/TRACE_TraceObject.testGroup TEST_TRACEOBJECT_COLLECTOR REPLY,SysSle
 base/keyword/TRACE_TraceObject.testGroup TEST_CALLER_STACK_FRAME_REPLY_START GUARD,REPLY,SysSleep,~start
 base/rexxutil/SysEventSem.testGroup TEST_POST_WAIT_RESET_CLOSE Sys*Sem
 base/rexxutil/SysMutexSem.testGroup TEST_CREATE_EMPTY_NAME Sys*Sem
+base/rexxutil/SysQueryProcess.testGroup TEST_PTIME_IS_NOT_THE_CLOCK SysSleep
 base/rexxutil/SysSleep.testGroup TEST_SLEEP_NO_ARG SysSleep
 base/rexxutil/SysSleep.testGroup TEST_SLEEP_TWO_ARGS SysSleep
 base/rexxutil/SysSleep.testGroup TEST_SLEEP_INVALID SysSleep

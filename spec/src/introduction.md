@@ -106,9 +106,9 @@ the mismatch on correxxt; when the example starts to pass, it reports that
 the marker is to be removed.
 
 An output marked `no-oracle` (combinable with the other markers) is an example
-the oracle crashes on, answers with an accident of memory, or answers
-differently depending on the host it runs on; the oracle gate does not run
-it. The line under it reads "Not run on the oracle."
+the oracle crashes on, answers with an accident of memory, answers
+differently depending on the host it runs on, or sets a switch that only
+correxxt reads; the oracle gate does not run it. The line under it reads "Not run on the oracle."
 
 An output marked `upstream=#N` is an example the oracle answers otherwise since
 an upstream change that open issue N is to follow. The oracle gate expects the

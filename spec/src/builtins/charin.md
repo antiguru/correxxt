@@ -4,7 +4,6 @@ kind: builtin
 syntax: "CHARIN([name] [, [start] [, length]])"
 ansi: "9.7.1"
 rexxref: "Functions > Built-in Functions > CHARIN (Character Input)"
-deviations: [62]
 ---
 
 # CHARIN
@@ -160,6 +159,24 @@ four [] 3
 > condition raised after the clause that made the call, which is when a
 > `CALL ON` trap runs.
 
+r[bif.charin.end.state]
+A CHARIN that reads no character because the data is at its end leaves the
+stream in the state `NOTREADY`, with the description `NOTREADY:EOF` (STREAM
+answers them with its `S` and `D` options).
+
+```rexx
+f = 'spec-charin-end-state.tmp'
+call sysfiledelete f
+call charout f, 'ab'
+call charout f
+say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
+call sysfiledelete f
+```
+
+```output
+ab [] NOTREADY NOTREADY:EOF
+```
+
 r[bif.charin.zero]
 When `length` is 0, CHARIN reads nothing and returns the null string. If
 `start` is given and names a character of the stream, it still sets the read
@@ -249,25 +266,4 @@ return
 notready STDIN
 notready STDIN
 [] [] []
-```
-
-## Deviations
-
-r[bif.charin.deviation.62]
-A CHARIN that reads no character because the data is at its end leaves the
-stream in the state `NOTREADY`, with the description `NOTREADY:EOF` (STREAM
-answers them with its `S` and `D` options). ooRexx leaves the state `ERROR`,
-with the description `ERROR:0`.
-
-```rexx
-f = 'spec-charin-dev62.tmp'
-call sysfiledelete f
-call charout f, 'ab'
-call charout f
-say charin(f, 1, 2) '['charin(f)']' stream(f, 's') stream(f, 'd')
-call sysfiledelete f
-```
-
-```output
-ab [] NOTREADY NOTREADY:EOF
 ```

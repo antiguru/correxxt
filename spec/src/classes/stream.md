@@ -2,7 +2,7 @@
 element: "Stream"
 kind: class
 rexxref: "Builtin Classes > Stream Classes > Stream Class; Builtin Classes > Stream Classes > Stream Class > new (Inherited Class Method); Builtin Classes > Stream Classes > Stream Class > arrayIn; Builtin Classes > Stream Classes > Stream Class > arrayOut; Builtin Classes > Stream Classes > Stream Class > charIn; Builtin Classes > Stream Classes > Stream Class > charOut; Builtin Classes > Stream Classes > Stream Class > chars; Builtin Classes > Stream Classes > Stream Class > close; Builtin Classes > Stream Classes > Stream Class > command; Builtin Classes > Stream Classes > Stream Class > description; Builtin Classes > Stream Classes > Stream Class > flush; Builtin Classes > Stream Classes > Stream Class > init; Builtin Classes > Stream Classes > Stream Class > lineIn; Builtin Classes > Stream Classes > Stream Class > lineOut; Builtin Classes > Stream Classes > Stream Class > lines; Builtin Classes > Stream Classes > Stream Class > makeArray; Builtin Classes > Stream Classes > Stream Class > open; Builtin Classes > Stream Classes > Stream Class > position; Builtin Classes > Stream Classes > Stream Class > qualify; Builtin Classes > Stream Classes > Stream Class > query; Builtin Classes > Stream Classes > Stream Class > say; Builtin Classes > Stream Classes > Stream Class > seek; Builtin Classes > Stream Classes > Stream Class > state; Builtin Classes > Stream Classes > Stream Class > string; Builtin Classes > Stream Classes > Stream Class > supplier; Builtin Classes > Stream Classes > Stream Class > uninit"
-deviations: [55, 58, 59, 62, 109, 135, 139, 140, 142, 183, 206]
+deviations: [55, 58, 59, 109, 135, 139, 140, 142, 183, 206]
 ---
 
 # Stream
@@ -585,8 +585,7 @@ raises](r:class.stream.notready), and what the methods send. The answers are
 strings. A method with no counterpart among the functions, or whose messages
 another rule states, has a rule of its own. The Deviations that the rules of
 the functions state hold for the methods that do the same:
-[49](r:bif.stream.deviation.49), [54](r:bif.lines.deviation.54),
-[56](r:bif.lineout.deviation.56), [57](r:bif.stream.deviation.57),
+[49](r:bif.stream.deviation.49), [56](r:bif.lineout.deviation.56), [57](r:bif.stream.deviation.57),
 [60](r:bif.lineout.deviation.60), [74](r:bif.stream.deviation.74),
 [79](r:bif.stream.deviation.79), [98](r:bif.stream.deviation.98),
 [99](r:bif.index.stream.notready.deviation.99) and
@@ -2070,8 +2069,8 @@ character is `C` they are the characters, a line end among them, one to an
 item. Any other argument, the null string and a number among them, raises
 `SYNTAX 93.915`. The stream is read as [LINEIN](r:bif.linein.result) and
 [CHARIN](r:bif.charin.result) read, and the read position is at the end
-afterwards: the state is `NOTREADY` (see [Deviation
-62](r:class.stream.deviation.62) for the characters). A stream that is at its
+afterwards: the state is `NOTREADY` ([the end of the
+characters](r:class.stream.arrayin.end)). A stream that is at its
 end, and one that cannot be read, give an empty array, and a stream that
 cannot be read is `ERROR`.
 
@@ -2125,6 +2124,29 @@ cats 21
 [1] 93.915
 [ L] 93.915
 0 ERROR ERROR:
+```
+
+r[class.stream.arrayin.end]
+A read that finds nothing at the end of the data leaves the stream `NOTREADY`
+with the description `NOTREADY:EOF`, [as for the
+functions](r:bif.stream.description.end), and that holds for the `charIn` that
+`arrayIn` sends to read the characters, at the end of them.
+
+```rexx
+f = 'spec-stream-arrayin-end-zq.tmp'
+call charout f, 'ab'
+call charout f
+s = .stream~new(f)
+say s~arrayin('chars')~items s~state s~description
+s~close
+say s~charin(, 2) s~state '[' || s~charin || ']' s~state s~description
+s~close
+call sysfiledelete f
+```
+
+```output
+2 NOTREADY NOTREADY:EOF
+ab READY [] NOTREADY NOTREADY:EOF
 ```
 
 r[class.stream.arrayin.sends]
@@ -2990,30 +3012,6 @@ NOTREADY raised
 READY: READY
 0 NOTREADY
 NOTREADY raised
-```
-
-r[class.stream.deviation.62]
-A read that finds nothing at the end of the data leaves the stream `NOTREADY`
-with the description `NOTREADY:EOF`, [as for the
-functions](r:bif.stream.deviation.62), and that holds for the `charIn` that
-`arrayIn` sends to read the characters, at the end of them. ooRexx leaves
-`ERROR:0` after a read of characters that finds none.
-
-```rexx
-f = 'spec-stream-dev62-zq.tmp'
-call charout f, 'ab'
-call charout f
-s = .stream~new(f)
-say s~arrayin('chars')~items s~state s~description
-s~close
-say s~charin(, 2) s~state '[' || s~charin || ']' s~state s~description
-s~close
-call sysfiledelete f
-```
-
-```output
-2 NOTREADY NOTREADY:EOF
-ab READY [] NOTREADY NOTREADY:EOF
 ```
 
 r[class.stream.deviation.109]

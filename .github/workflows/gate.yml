@@ -143,6 +143,9 @@ jobs:
       - name: Build the binaries
         # The API tests start `rxapi`, which `cargo test` does not build.
         run: cargo build --locked --workspace --bins
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, and fails where it is refused.
+        run: scripts/allow-network-namespaces.sh
       - name: Cargo test in gate mode
         # Standard error goes to the log as well, for the conformance summary: the differential
         # corpus writes each shard's report there.

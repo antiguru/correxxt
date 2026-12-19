@@ -2008,10 +2008,15 @@ struct Interp {
     ///
     /// The package is set in place on the first binding and copied on every
     /// later one, so an object a `loadExternal*` send answered earlier reports
-    /// the first binder's package from then on. A `::ROUTINE` directive
-    /// discards that copy and stores the shared routine, so a later routine
-    /// binder's own routine reports the first binder too.
+    /// the first binder's package from then on. A `::ROUTINE` directive that
+    /// binds a row later keeps its copy, which reports its own package
+    /// ([`Interp::library_routine_owners`]).
     library_codes: Vec<Option<ProgramId>>,
+    /// The `::ROUTINE` directive whose routine is the shared object of each
+    /// library routine row: the first directive that bound the row, since it
+    /// is the one whose binding finds no package on the shared code. Every
+    /// other directive bound to the row has a `Routine` object of its own.
+    library_routine_owners: FxHashMap<usize, InstalledRoutine>,
     /// Which [`Interp::library_codes`] row each procedure owns.
     library_code_rows: FxHashMap<LibraryCodeKey, usize>,
     /// The procedure each [`Interp::library_codes`] row is, by row.
@@ -2924,6 +2929,7 @@ impl Interp {
             library_externals: FxHashMap::default(),
             external_packages: FxHashMap::default(),
             library_codes: Vec::new(),
+            library_routine_owners: FxHashMap::default(),
             library_code_rows: FxHashMap::default(),
             library_code_keys: Vec::new(),
             library_code_routines: Vec::new(),
@@ -4122,6 +4128,7 @@ impl Interp {
             // Program identities, not objects.
             external_packages: _,
             library_codes: _,
+            library_routine_owners: _,
             library_code_rows: _,
             library_code_keys: _,
             library_code_routines: _,

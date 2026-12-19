@@ -247,9 +247,9 @@ command of another Rexx program starts shares that program's `SESSION` queue,
 as [the child rule](r:env.commands.rxqueue.child) states.
 The monitors that connect the streams to the program are [the
 bindings](r:env.objects.bindings) of the environment objects. With
-`/dev/null` as standard input, what CHARS and LINES answer is Deviation 54
-([for CHARS](r:bif.chars.deviation.54), [for
-LINES](r:bif.lines.deviation.54)).
+`/dev/null` as standard input, CHARS and LINES answer 0 at once, as they do for
+a standard input that holds no character ([for
+CHARS](r:bif.chars.transient), [for LINES](r:bif.lines.transient)).
 
 ```rexx
 say stream('STDIN', 'S') stream('STDOUT', 'S') stream('STDERR', 'S')
