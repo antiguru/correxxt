@@ -18,7 +18,8 @@ const blocks = programs.map((text) => ({
 
 globalThis.path_to_root = "";
 globalThis.window = { location: { href: "https://example.invalid/spec/page.html" } };
-globalThis.document = { querySelectorAll: () => blocks };
+// A script the page runs after loading has no `currentScript`.
+globalThis.document = { currentScript: null, querySelectorAll: () => blocks };
 globalThis.fetch = (url) => {
   const file = path.join(dir, path.basename(new URL(url).pathname));
   const ok = fs.existsSync(file);
