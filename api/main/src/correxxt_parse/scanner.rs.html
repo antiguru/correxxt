@@ -54,7 +54,7 @@
 <a href=#54 id=54 data-nosnippet>54</a>/// that error. The tokens stop before the failing clause's first token, so a
 <a href=#55 id=55 data-nosnippet>55</a>/// parse of them meets every earlier clause as a parse reading one clause at a
 <a href=#56 id=56 data-nosnippet>56</a>/// time does.
-<a href=#57 id=57 data-nosnippet>57</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>scan_to_error(source: <span class="kw-2">&amp;</span>ProgramSource) -&gt; (Scanned, <span class="prelude-ty">Option</span>&lt;ParseError&gt;) {
+<a href=#57 id=57 data-nosnippet>57</a></span><span class="kw">pub fn </span>scan_to_error(source: <span class="kw-2">&amp;</span>ProgramSource) -&gt; (Scanned, <span class="prelude-ty">Option</span>&lt;ParseError&gt;) {
 <a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">let </span>(symbols, keywords) = Keywords::shared();
 <a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">let </span><span class="kw-2">mut </span>scanner = Scanner::new(source, symbols);
 <a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">let </span>error = scanner.run().err().map(|error| {
