@@ -89,7 +89,6 @@ fn only_the_granted_module_may_say_unsafe() {
             "src/correxxt/src/jit.rs".to_string(),
             "src/correxxt/src/signal.rs".to_string(),
             "src/correxxt/src/signal_windows.rs".to_string(),
-            "src/highlight/src/wasm.rs".to_string(),
             "src/rxapi/src/descriptors.rs".to_string(),
             "src/rxapi/src/signals.rs".to_string(),
             "src/rxapi/src/transport/windows_handles.rs".to_string(),

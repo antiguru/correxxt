@@ -367,4 +367,3 @@ only, with the reason beside its `cfg`.
 | D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |
 | D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `correxxt/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |
 | D-U6 | `src/api/src/scan.rs` makes the one `sscanf(text, "0x%p", &pointer)` call that reads a `POINTERSTRING` argument | the host C library decides which spellings of a pointer read, as it does for ooRexx on that host |
-| D-U7 | `src/highlight/src/wasm.rs` names the three calls of the wasm highlighter with `#[unsafe(no_mangle)]`, and has no `unsafe` block | a page's script calls the module without a binding generator or a dependency for one |

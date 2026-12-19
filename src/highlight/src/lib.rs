@@ -10,8 +10,8 @@
 //! classes, and one the scanner stops on keeps those of the clauses before the
 //! error, so an example that is meant to fail still shows.
 //!
-//! Built for `wasm32-unknown-unknown`, the crate exports the calls in
-//! `wasm.rs` for a page's script.
+//! Built for `wasm32-unknown-unknown`, the crate exports [`encoded`] to a
+//! page's script through `wasm-bindgen`, in `wasm.rs`.
 
 use std::ops::Range;
 
@@ -20,8 +20,7 @@ use correxxt_parse::{
     TokenKind, program_from, scan_to_error,
 };
 
-// Built natively for its tests too, so the native checks compile it.
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 mod wasm;
 
 /// What a span of a program is, for its colour.
@@ -48,7 +47,7 @@ pub enum Class {
 }
 
 impl Class {
-    /// The number the wasm exports write for this class.
+    /// The number [`encoded`] writes for this class.
     pub fn number(self) -> u32 {
         match self {
             Class::Keyword => 0,
@@ -69,6 +68,23 @@ impl Class {
 pub struct Span {
     pub range: Range<usize>,
     pub class: Class,
+}
+
+/// [`highlight`]'s spans of `text` as a page's script reads them, three `u32`s
+/// each: the start and end byte of the span in the text, and its
+/// [`Class::number`]. A span past `u32::MAX` bytes is left out.
+#[must_use]
+pub fn encoded(text: &[u8]) -> Vec<u32> {
+    let mut out = Vec::new();
+    for span in highlight(text) {
+        if let (Ok(start), Ok(end)) = (
+            u32::try_from(span.range.start),
+            u32::try_from(span.range.end),
+        ) {
+            out.extend([start, end, span.class.number()]);
+        }
+    }
+    out
 }
 
 /// The classed spans of `text`, in order and apart. Blanks between tokens are
@@ -201,6 +217,12 @@ fn mark(tokens: &[Token], spans: &mut [Span], clause: &Range<usize>, class: Clas
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The three numbers of each span, as the page's script reads them.
+    #[test]
+    fn encoded_spans_are_start_end_and_class() {
+        assert_eq!(encoded(b"say 1"), vec![0, 3, 0, 4, 5, 2]);
+    }
 
     /// `text`'s spans as `(text, class)`, to read in a test.
     fn classes(text: &str) -> Vec<(&str, Class)> {

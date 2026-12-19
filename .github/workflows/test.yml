@@ -854,7 +854,9 @@ jobs:
         run: cargo test --locked -p correxxt --features jit --lib -- jit
 
   # The highlighter a page of the specification would load (`src/highlight`), built as a page
-  # loads it, for `wasm32-unknown-unknown`, with the module's size in the job's summary.
+  # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
+  # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
+  # module are then loaded in Node and asked for one program's spans.
   wasm:
     name: wasm highlighter
     runs-on: ubuntu-26.04
@@ -865,19 +867,33 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           target: wasm32-unknown-unknown
+          components: clippy
           cache-key: wasm
+      - name: Clippy for wasm32
+        # The binding module is compiled only for wasm32, so the workspace's clippy job never
+        # sees it.
+        run: cargo clippy --locked -p correxxt-highlight --target wasm32-unknown-unknown -- -D warnings
       - name: Build the highlighter for wasm32
         # Without the release profile's debug information, which a page never needs and which
         # is most of the module otherwise.
         run: >-
           cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
           --config profile.release.debug=false --config profile.release.strip=true
-      - name: The module's size
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          # The version `src/highlight/Cargo.toml` pins; the tool refuses a module from another.
+          tool: wasm-bindgen-cli@0.2.130
+      - name: Generate the script glue
+        run: >-
+          wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight"
+          target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
+      - name: Sizes
         run: |
-          module=target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
-          bytes=$(wc -c < "$module")
-          gzipped=$(gzip -9c "$module" | wc -c)
-          echo "correxxt_highlight.wasm: $bytes bytes, $gzipped gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in "$RUNNER_TEMP"/highlight/correxxt_highlight_bg.wasm "$RUNNER_TEMP"/highlight/correxxt_highlight.js; do
+            echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: The glue and module answer a program's spans
+        run: node scripts/check-highlight-glue.cjs "$RUNNER_TEMP/highlight"
 
   # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
   # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that
