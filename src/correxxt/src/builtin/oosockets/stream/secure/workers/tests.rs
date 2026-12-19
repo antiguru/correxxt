@@ -75,9 +75,13 @@ fn jobs_run_and_the_threads_end() {
         .collect();
     seen.sort_unstable();
     assert_eq!(seen, (0..2 * WORKERS).collect::<Vec<_>>());
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let deadline = crate::sync::now() + Duration::from_secs(10);
     while lock(&POOL).workers > 0 {
-        assert!(std::time::Instant::now() < deadline, "the threads end");
+        assert!(crate::sync::now() < deadline, "the threads end");
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a test waits in real time for the pool's threads to end"
+        )]
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(lock(&POOL).busy, 0);
