@@ -1408,6 +1408,7 @@ fn monitor_halted(clause: &str) -> Ended {
 /// A halt while `SysGetKey` waits on a terminal ends the wait: the clause
 /// answers the null string and takes the halt, and the terminal's settings
 /// are those from before the call (`r[util.sysgetkey.halt]`).
+// spec: util.sysgetkey.halt
 #[cfg(target_os = "linux")]
 #[test]
 fn a_halt_ends_a_sysgetkey_on_a_terminal() {
