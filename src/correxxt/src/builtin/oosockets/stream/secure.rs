@@ -493,12 +493,19 @@ fn lend(session: rustls::Connection) -> Option<(Lent, Arc<EndMark>)> {
         }
         let mut session = session;
         let processed = session.process_new_packets();
+        #[cfg(test)]
+        PROCESSED_OFF_BATON.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if let Some(slot) = slot.upgrade() {
             *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some((session, processed));
         }
     });
     workers::run(job).ok().map(|()| (lent, mark))
 }
+
+/// How many times a thread of the pool processed a lent session's messages.
+#[cfg(test)]
+pub(crate) static PROCESSED_OFF_BATON: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// Ends the wait for a lent session when dropped.
 struct Ending(Arc<EndMark>);

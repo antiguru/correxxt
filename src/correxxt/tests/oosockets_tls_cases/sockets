@@ -203,6 +203,39 @@ out> ERROR
 out> 48.4 [certificate is not trusted] X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS
 out> ERROR
 
+# with the defaults the system verifies, off the interpreter's thread: a
+# certificate that signs itself is not trusted
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"self.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+signal on syntax
+c = .TLSSocket~new("localhost", srv~localPort, , 10)
+say "connected"
+syntax:
+c = condition("o")
+parse value c~additional[1] with what " ("
+parse var what what ":"
+say c~code "["what"]" c~additional[5]
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  signal on notready
+  s~lineIn
+notready:
+  answer = s~state
+  s~close
+  return answer
+----
+rc> 0
+out> 48.4 [certificate is not trusted] TLS
+out> ERROR
+
 # a megabyte, then the end of the output: the server reads it all, and the
 # bytes TLS holds are written before shutdownOutput and close return
 program

@@ -50,6 +50,8 @@ fn stream_programs() {
 #[test]
 fn tls_programs() {
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let off_baton = &super::secure::PROCESSED_OFF_BATON;
+    let before = off_baton.load(std::sync::atomic::Ordering::SeqCst);
     let mut cases = 0;
     datadriven::walk("tests/oosockets_tls_cases/sockets", |file| {
         file.run(|case| {
@@ -68,6 +70,12 @@ fn tls_programs() {
         });
     });
     assert!(cases > 0, "tests/oosockets_tls_cases/sockets ran no case");
+    // The cases whose system verifies the server's certificate process its
+    // messages on a thread of the pool, not the interpreter's.
+    assert!(
+        off_baton.load(std::sync::atomic::Ordering::SeqCst) > before,
+        "no case processed a handshake off the baton"
+    );
 }
 
 /// **The Unix domain sockets, run as programs** (spec: oosockets.options.unix).
