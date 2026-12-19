@@ -178,8 +178,8 @@ Once the socket is closed, the options the package answers itself
 read as before, `SO_KEEPALIVE`, `TCP_NODELAY`, `SO_RCVBUF` and `SO_SNDBUF`
 read `0`, and `TCP_KEEPCNT`, `TCP_KEEPIDLE` and `TCP_KEEPINTVL` read what was
 set, or `.nil`. Any other option, and setting one of the system's, raises
-`SYNTAX 48.3` with `EBADF` and the option's name before `socket is closed`,
-for a server too. Setting an attribute of a closed server raises
+`SYNTAX 48.3` with `EBADF`, [the kind](r:oosockets.index.errors.kind)
+`CLOSED`, and the option's name before `socket is closed`, for a server too. Setting an attribute of a closed server raises
 `the server socket is closed`, as its other methods do
 ([the attributes](r:oosockets.options.attributes)).
 
@@ -190,18 +190,29 @@ c~keepAliveCount = 4
 c~close
 say c~option("SO_RCVBUF") c~option("TCP_KEEPCNT") c~option("SO_REUSEADDR")
 say c~option("TCP_KEEPIDLE") == .nil
-signal on syntax
-say c~option("SO_TYPE")
-syntax:
-say condition("o")~code condition("o")~additional[2]
+u = .UDPSocket~new(0, "127.0.0.1")
+u~close
 srv~close
+cases = .array~of("c~option('SO_TYPE')", "c~option('SO_RCVBUF', 4096)", -
+                  "u~option('SO_RCVBUF', 4096)", "srv~option('SO_RCVBUF', 4096)")
+do code over cases
+  do
+    interpret "x =" code
+    say "no failure"
+  catch e = syntax
+    say e~code e~additional[2] e~additional[6]
+  end
+end
 ::requires "oosockets.cls"
 ```
 
 ```output
 0 4 0
 1
-48.3 EBADF
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
+48.3 EBADF CLOSED
 ```
 
 ## options

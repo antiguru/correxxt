@@ -300,6 +300,7 @@ impl OptionSocket<'_> {
 fn closed_error() -> NetError {
     NetError {
         what: "socket is closed".to_owned(),
+        kind: error::Kind::Closed,
         ..NetError::os(transport::EBADF)
     }
 }
