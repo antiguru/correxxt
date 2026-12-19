@@ -324,7 +324,10 @@ count for `chars`, `available` and `select` as bytes that have come.
 r[oosockets.tlssocket.close]
 `close` and `shutdownOutput` tell the other end the connection closes before
 the socket's output is shut, after what was written ([the held
-rule](r:oosockets.tlssocket.held)). `abort` says nothing and resets the
+rule](r:oosockets.tlssocket.held)). Where the other end has gone, a `close`
+that had written everything but TLS's closing message ends as a close without
+TLS does, and one that had more left fails as a write whose connection failed
+does. `abort` says nothing and resets the
 connection. A close that waits with `linger` takes a reset the other end
 answers TLS's closing message with as the other end's close.
 
