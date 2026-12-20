@@ -8,3 +8,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # The Cranelift crates are pinned to one exact version and only build together, so a bump
+      # of one alone fails the JIT builds.
+      cranelift:
+        patterns:
+          - "cranelift-*"
