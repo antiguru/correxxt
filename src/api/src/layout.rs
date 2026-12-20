@@ -2425,30 +2425,35 @@ interface! {
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
         /// substitutions, as `RaiseException0` does, but the call does not return: the method's
         /// code after it does not run. Only the thread that runs the call may call it: from another
-        /// thread the process aborts.
+        /// thread it does nothing and returns, and the call raises 98.983 once it returns. See
+        /// r[native.threads.context.deviation.19].
         ThrowException0: { unwinds call(*mut RexxMethodContext_, usize) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
         /// its one substitution, as `RaiseException1` does, but the call does not return: the
         /// method's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException1: { unwinds call(*mut RexxMethodContext_, usize, RexxObjectPtr) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
         /// as its substitutions, as `RaiseException2` does, but the call does not return: the
         /// method's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException2: {
             unwinds call(*mut RexxMethodContext_, usize, RexxObjectPtr, RexxObjectPtr)
         },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
         /// items as its substitutions, as `RaiseException` does, but the call does not return: the
         /// method's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException: { unwinds call(*mut RexxMethodContext_, usize, RexxArrayObject) },
         /// Raises the condition the name gives, with the description, additional object and result
         /// where given, as `RaiseCondition` does, but the call does not return. The result, where
         /// given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
         /// name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
-        /// that runs the call may call it: from another thread the process aborts.
+        /// that runs the call may call it: from another thread it does nothing and returns, and the
+        /// call raises 98.983 once it returns. See r[native.threads.context.deviation.19].
         ThrowCondition: {
             unwinds call(
                 *mut RexxMethodContext_,
@@ -2462,7 +2467,8 @@ interface! {
         /// where given, at the clause that sent the message, and does not return. Available from
         /// `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
         /// r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-        /// call may call it: from another thread the process aborts.
+        /// call may call it: from another thread it does nothing and returns, and the call raises
+        /// 98.983 once it returns. See r[native.threads.context.deviation.19].
         Throw: {
             unwinds call(
                 *mut RexxMethodContext_,
@@ -2540,30 +2546,36 @@ interface! {
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
         /// substitutions, as `RaiseException0` does, but the call does not return: the routine's
         /// code after it does not run. Only the thread that runs the call may call it: from another
-        /// thread the process aborts.
+        /// thread it does nothing and returns, and the call raises 98.983 once it returns. See
+        /// r[native.threads.context.deviation.19].
         ThrowException0: { unwinds call(*mut RexxCallContext_, usize) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
         /// its one substitution, as `RaiseException1` does, but the call does not return: the
         /// routine's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException1: { unwinds call(*mut RexxCallContext_, usize, RexxObjectPtr) },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
         /// as its substitutions, as `RaiseException2` does, but the call does not return: the
         /// routine's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException2: {
             unwinds call(*mut RexxCallContext_, usize, RexxObjectPtr, RexxObjectPtr)
         },
         /// Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
         /// items as its substitutions, as `RaiseException` does, but the call does not return: the
         /// routine's code after it does not run. Only the thread that runs the call may call it:
-        /// from another thread the process aborts.
+        /// from another thread it does nothing and returns, and the call raises 98.983 once it
+        /// returns. See r[native.threads.context.deviation.19].
         ThrowException: { unwinds call(*mut RexxCallContext_, usize, RexxArrayObject) },
         /// Raises the condition the name gives, with the description, additional object and result
         /// where given, as `RaiseCondition` does, but the call does not return. The result, where
         /// given, is what the routine answers; where none is given, a function call raises error
         /// 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
-        /// Only the thread that runs the call may call it: from another thread the process aborts.
+        /// Only the thread that runs the call may call it: from another thread it does nothing and
+        /// returns, and the call raises 98.983 once it returns. See
+        /// r[native.threads.context.deviation.19].
         ThrowCondition: {
             unwinds call(
                 *mut RexxCallContext_,
@@ -2577,7 +2589,8 @@ interface! {
         /// where given, at the clause that called the routine, and does not return. Available from
         /// `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
         /// r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-        /// call may call it: from another thread the process aborts.
+        /// call may call it: from another thread it does nothing and returns, and the call raises
+        /// 98.983 once it returns. See r[native.threads.context.deviation.19].
         Throw: {
             unwinds call(
                 *mut RexxCallContext_,
