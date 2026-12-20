@@ -7,7 +7,8 @@
 //! unresolved, and a socket with a small `sendBufferSize` fills up on its fifth
 //! datagram. Where `unshare` or `ip` is missing, or the system refuses an
 //! unprivileged network namespace, the tests fail naming the reason; they do
-//! not skip (`docs/developing.md`).
+//! not skip (`docs/developing.md`). On the stable build, which does not ship
+//! the package, they pass without running (`r[oosockets.index.nightly]`).
 
 #![cfg(target_os = "linux")]
 
@@ -131,6 +132,13 @@ fn run(case: &str, limit: &str, connected: bool) -> GivenUp {
     }
 }
 
+/// Whether this build ships `oosockets.cls`, which a nightly build alone does
+/// (`r[oosockets.index.nightly]`): the tests pass on the stable build without
+/// running.
+fn shipped() -> bool {
+    correxxt::NIGHTLY
+}
+
 /// The condition is `SYNTAX 48.3` and its error name `ETIMEDOUT`.
 fn assert_timed_out(case: &str, given_up: &GivenUp) {
     assert_eq!(given_up.code, "48.3", "{case}");
@@ -142,6 +150,9 @@ fn assert_timed_out(case: &str, given_up: &GivenUp) {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn an_unconnected_send_gives_up_after_the_limit() {
+    if !shipped() {
+        return;
+    }
     let given_up = run("unconnected", "0.5", false);
     assert_timed_out("unconnected", &given_up);
     assert!(
@@ -155,6 +166,9 @@ fn an_unconnected_send_gives_up_after_the_limit() {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn a_limit_of_zero_gives_up_at_once() {
+    if !shipped() {
+        return;
+    }
     let given_up = run("zero", "0", false);
     assert_timed_out("zero", &given_up);
     assert!(
@@ -168,6 +182,9 @@ fn a_limit_of_zero_gives_up_at_once() {
 // spec: oosockets.udpsocket.sendtimeout
 #[test]
 fn a_connected_send_gives_up_after_the_limit() {
+    if !shipped() {
+        return;
+    }
     let given_up = run("connected", "0.5", true);
     assert_timed_out("connected", &given_up);
     assert!(

@@ -383,10 +383,10 @@ pub fn crate_bin(run: &Path) -> PathBuf {
 }
 
 /// The oracle's class files the crate side does not get: `oosockets.cls`,
-/// the package of the ooSockets extension, which this crate does not ship
-/// (#1245). Lent, it would run ooRexx's native library under this crate's
-/// C API; the `extensions/sockets` groups are Excluded rows of
-/// `corpus/suite-not-run.txt` instead.
+/// the package of the ooSockets extension, which a nightly build ships in a
+/// copy of its own and the stable build does not ship at all
+/// (`r[oosockets.index.nightly]`). Lent, it would be found ahead of the
+/// shipped copy and run ooRexx's native library under this crate's C API.
 pub const WITHHELD_CLASS_FILES: &[&str] = &["oosockets.cls"];
 
 /// Copies the oracle `bin`'s Rexx class files (`*.cls`) but
@@ -828,6 +828,27 @@ fn selected(groups: Vec<(String, String)>) -> Vec<(String, String)> {
     selection::selected(groups, std::env::var(GROUPS_ENV).ok().as_deref())
 }
 
+/// The directory of the ooSockets groups, each of which requires
+/// `oosockets.cls`.
+const OOSOCKETS_DIR: &str = "extensions/sockets";
+
+/// The groups of `groups` this build runs: all on a nightly build, and on the
+/// stable build all but the ooSockets groups, since that build does not ship
+/// the package (`r[oosockets.index.nightly]`). Each group left out is named on
+/// standard error.
+fn on_this_build(groups: Vec<(String, String)>, nightly: bool) -> Vec<(String, String)> {
+    let (kept, left): (Vec<_>, Vec<_>) = groups
+        .into_iter()
+        .partition(|(dir, _)| nightly || Path::new(dir) != Path::new(OOSOCKETS_DIR));
+    for (dir, group) in &left {
+        eprintln!(
+            "suite: {} is left out, as the stable build does not ship ooSockets",
+            group_path(dir, group)
+        );
+    }
+    kept
+}
+
 /// The per-test record's groups line for this run.
 fn groups_line() -> String {
     std::env::var(GROUPS_ENV).map_or_else(
@@ -1016,7 +1037,7 @@ fn l3_core_suite() {
     let revision = suite_revision();
     let (rows, malformed) = read_rows();
     assert!(malformed.is_empty(), "the row files: {malformed:#?}");
-    let groups = selected(discover_groups());
+    let groups = on_this_build(selected(discover_groups()), correxxt::NIGHTLY);
     let settings = CrateSettings::from_env();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(GROUPS_AT_ONCE)
@@ -1290,7 +1311,8 @@ mod judging {
 
     use super::suite_rows::{Owner, Row, WHOLE_GROUP};
     use super::{
-        CapKind, GroupRun, group_verdict, judge, oracle_denominator, per_test, renamed_out_by_rows,
+        CapKind, GroupRun, group_verdict, judge, on_this_build, oracle_denominator, per_test,
+        renamed_out_by_rows,
     };
 
     fn set(names: &[&str]) -> BTreeSet<String> {
@@ -1318,6 +1340,23 @@ mod judging {
             owner,
             reason: reason.to_string(),
         }
+    }
+
+    /// The stable build leaves out the ooSockets groups and keeps every other
+    /// group; a nightly build keeps them all (`r[oosockets.index.nightly]`).
+    #[test]
+    fn the_stable_build_leaves_out_the_oosockets_groups() {
+        let groups = || {
+            vec![
+                ("base/bif".to_string(), "ABS".to_string()),
+                ("extensions/sockets".to_string(), "TCPServerSocket".to_string()),
+                ("extensions/rxsock".to_string(), "rxsock".to_string()),
+            ]
+        };
+        assert_eq!(on_this_build(groups(), true), groups());
+        let mut stable = groups();
+        stable.remove(1);
+        assert_eq!(on_this_build(groups(), false), stable);
     }
 
     #[test]
