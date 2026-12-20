@@ -1,0 +1,390 @@
+# spec: oosockets.dns.lookup oosockets.dns.lookup.type oosockets.dns.lookup.name
+# spec: oosockets.dns.lookup.errors oosockets.dns.lookup.timeout
+# spec: oosockets.dns.nameservers.get oosockets.dns.nameservers.set
+# spec: oosockets.dns.nameservertimeout oosockets.dns.nameservertimeout.set
+# spec: oosockets.dns.nameserverattempts oosockets.dns.nameserverattempts.set oosockets.dns.servers
+# spec: oosockets.dns.record oosockets.dns.deviation.223
+# Network~lookup and its settings as a program sees them. Every program that
+# looks up asks a name server of its own on 127.0.0.1, a UDPSocket that
+# answers each question with the records it is given (.Dns below).
+
+# the arguments: counts, the name, the type and the timeout, each refused
+# before anything is asked
+program
+call try '.Network~lookup("example.test")'
+call try '.Network~lookup(, "A")'
+call try '.Network~lookup("example.test", "A", 1, 2)'
+call try '.Network~lookup("", "A")'
+call try '.Network~lookup("a..example.test", "A")'
+call try '.Network~lookup("a\999.example.test", "A")'
+call try '.Network~lookup("a\", "A")'
+call try '.Network~lookup("example.test", "SOA")'
+call try '.Network~lookup("example.test", "+5")'
+call try '.Network~lookup("example.test", "12.0")'
+call try '.Network~lookup("example.test", "")'
+call try '.Network~lookup("example.test", 0)'
+call try '.Network~lookup("example.test", 65536)'
+call try '.Network~lookup("example.test", 99999999999999999999)'
+call try '.Network~lookup("example.test", 41)'
+call try '.Network~lookup("example.test", "0255")'
+call try '.Network~lookup("example.test", "A", -1)'
+call try '.Network~lookup("example.test", "A", "x")'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad:
+  c = condition("o")
+  say c~code c~message
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 93.901 Too few arguments for method; the minimum is 2.
+out> 93.903 Missing argument 1 in method invocation.
+out> 93.902 Too many arguments for method; the maximum is 3.
+out> 88.908 Argument name must not be a null string.
+out> 88.917 Argument name must be a domain name; found "a..example.test".
+out> 88.917 Argument name must be a domain name; found "a\999.example.test".
+out> 88.917 Argument name must be a domain name; found "a\".
+out> 88.916 Argument type must be one of "A", "AAAA", "CNAME", "MX", "NS", "PTR", "SRV", "TXT" or a type's number; found "SOA".
+out> 88.916 Argument type must be one of "A", "AAAA", "CNAME", "MX", "NS", "PTR", "SRV", "TXT" or a type's number; found "+5".
+out> 88.916 Argument type must be one of "A", "AAAA", "CNAME", "MX", "NS", "PTR", "SRV", "TXT" or a type's number; found "12.0".
+out> 88.916 Argument type must be one of "A", "AAAA", "CNAME", "MX", "NS", "PTR", "SRV", "TXT" or a type's number; found "".
+out> 88.907 Argument type must be in the range 1 to 65535; found "0".
+out> 88.907 Argument type must be in the range 1 to 65535; found "65536".
+out> 88.907 Argument type must be in the range 1 to 65535; found "99999999999999999999".
+out> 88.917 Argument type must be the number of a type of records; found "41".
+out> 88.917 Argument type must be the number of a type of records; found "0255".
+out> 88.925 Argument timeout must be zero or a positive number; found "-1".
+out> 88.917 Argument timeout must be .nil or a number of seconds; found "x".
+
+# the settings: as set, and .nil for the system's again; values that are not
+# taken leave them as they were
+program
+n = .Network
+n~nameServers = .array~of("127.0.0.1 5353", "::1")
+n~nameServerTimeout = "0.3"
+n~nameServerAttempts = 2
+say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
+n~nameServers = .list~of("192.0.2.1 53", "2001:DB8::1  05353")
+n~nameServerTimeout = "0.50"
+n~nameServerAttempts = "07"
+say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
+a = n~nameServers; a[1] = "changed"
+say n~nameServers[1]
+call try 'n~nameServers = "192.0.2.1"'
+call try 'n~nameServers = .array~new'
+call try 'n~nameServers = .array~of("192.0.2.1", .nil)'
+call try 'n~nameServers = .array~of("192.0.2.1", "ns.example.test")'
+call try 'n~nameServerTimeout = 0'
+call try 'n~nameServerTimeout = -1'
+call try 'n~nameServerTimeout = "x"'
+call try 'n~nameServerAttempts = 1.5'
+call try 'n~nameServerAttempts = "x"'
+call try 'n~nameServerAttempts = 0'
+call try 'n~nameServerAttempts = 101'
+call try 'x = n~nameServers(1)'
+call try 'x = n~nameServerTimeout(1)'
+call try 'n~send("nameServers=", .array~of("192.0.2.1"), 2)'
+say n~nameServers~makeString("L", ",") "|" n~nameServerTimeout "|" n~nameServerAttempts
+n~nameServers = .nil; n~nameServerTimeout = .nil; n~nameServerAttempts = .nil
+-- The system's settings are not the set ones: it has no timeout of 0.50, no
+-- 7 rounds, and no server by the documentation address.
+say (n~nameServers~makeString("L", ",") \== "192.0.2.1,2001:db8::1 5353") (n~nameServerTimeout \== "0.50") (n~nameServerAttempts \== 7)
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad:
+  c = condition("o")
+  say c~code c~message
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 127.0.0.1 5353,::1 | 0.3 | 2
+out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 7
+out> 192.0.2.1
+out> 88.917 Argument nameServers must be .nil or a collection of name servers; found 192.0.2.1.
+out> 88.917 Argument nameServers must not be an empty collection.
+out> 88.917 Argument nameServers item 2 must be an address, or an address and a port; found The NIL object.
+out> 88.917 Argument nameServers item 2 must be an address, or an address and a port; found ns.example.test.
+out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds above 0; found 0.
+out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds above 0; found -1.
+out> 88.917 Argument nameServerTimeout must be .nil or a number of seconds; found "x".
+out> 88.905 Argument nameServerAttempts must be a positive whole number; found "1.5".
+out> 88.905 Argument nameServerAttempts must be a positive whole number; found "x".
+out> 88.907 Argument nameServerAttempts must be in the range 1 to 100; found "0".
+out> 88.907 Argument nameServerAttempts must be in the range 1 to 100; found "101".
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 1.
+out> 192.0.2.1,2001:db8::1 5353 | 0.50 | 7
+out> 1 1 1
+
+# a record of each kind, with its own attributes and .nil for the others
+program
+s = .Dns~new
+.Network~nameServers = .array~of("127.0.0.1" s~port)
+s~start("serve", 0, "C00C000F000100000E100009000A046D61696CC00C"x)
+x = .Network~lookup("example.test", "mx")[1]
+say x~class~id "|" x~name "|" x~type "|" x~ttl "|" x~data "|" x~string "|" x~makeString
+say x~preference x~host x~rdata~c2x
+say (x~address == .nil) (x~priority == .nil) (x~weight == .nil) (x~port == .nil) (x~strings == .nil) (x~text == .nil)
+s~start("serve", 0, "C00C0010000100000001000703616263016400"x)
+x = .Network~lookup("example.test", "TXT")[1]
+say x~type x~ttl x~data "|" x~strings~items x~strings[1] x~strings[2] x~strings[3]~length "|" x~text
+a = x~strings; a[1] = "changed"
+say x~strings[1] (x~host == .nil) (x~preference == .nil)
+s~start("serve", 0, "C00C0021000100000E10000C000A000513C403736970C00C"x)
+x = .Network~lookup("example.test", "SRV")[1]
+say x~priority x~weight x~port x~host "|" x~data
+s~start("serve", 0, "C00C0101000100000E100003010203"x)
+x = .Network~lookup("example.test", 257)[1]
+say x~type x~data x~rdata~c2x (x~host == .nil) (x~address == .nil) (x~text == .nil)
+s~start("serve", 0, "C00C001C000100000E10001000000000000000000000FFFF01020304"x)
+x = .Network~lookup("example.test", "AAAA")[1]
+say x~address x~data
+s~start("serve", 0, "")
+r = .Network~lookup("example.test", "A")
+say r~items r~class~id
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+::method port
+  expose u
+  return u~localPort
+-- answers one question with answer code `code` and `records`
+::method serve unguarded
+  expose u
+  use arg code, records
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  count = 0
+  if records \== "" then count = 1
+  reply = q~left(2) || "81"x || (128 + code)~d2c || "0001"x || count~d2c(2) || "00000000"x
+  u~send(reply || q~substr(13, pos - 8) || records, d~address, d~port)
+----
+rc> 0
+out> DNSRECORD | example.test | MX | 3600 | 10 mail.example.test | 10 mail.example.test | 10 mail.example.test
+out> 10 mail.example.test 000A046D61696C076578616D706C65047465737400
+out> 1 1 1 1 1 1
+out> TXT 1 "abc" "d" "" | 3 abc d 0 | abcd
+out> abc 1 1
+out> 10 5 5060 sip.example.test | 10 5 5060 sip.example.test
+out> TYPE257 \# 3 010203 010203 1 1 1
+out> ::ffff:1.2.3.4 ::ffff:1.2.3.4
+out> 0 Array
+
+# the errors: the answer codes with their names, an answer that cannot be
+# read, the lookup's own timeout; each about the name as it was given (the
+# server answers one question each time, so FORMERR, which is asked again,
+# is the asking's own test's)
+program
+s = .Dns~new
+.Network~nameServers = .array~of("127.0.0.1" s~port)
+.Network~nameServerAttempts = 1
+.Network~nameServerTimeout = 1
+do code over .array~of(2, 3, 4, 5, 6, 9, 11, 12, 15)
+  s~start("serve", code, "")
+  call try 'x = .Network~lookup("e\120ample.test.", "A")'
+end
+s~start("serve", 0, "C00C0001000100000E100003C00002"x)
+call try 'x = .Network~lookup("example.test", "A")'
+call time "R"
+call try 'x = .Network~lookup("example.test", "A", 0.2)'
+say time("E") >= 0.15
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad:
+  c = condition("o")
+  a = c~additional
+  say c~code "|" a[1] "|" a[2] "|" a[3] "|" a[4] "|" a[5]
+  return
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+::method port
+  expose u
+  return u~localPort
+::method serve unguarded
+  expose u
+  use arg code, records
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  count = 0
+  if records \== "" then count = 1
+  reply = q~left(2) || "81"x || (128 + code)~d2c || "0001"x || count~d2c(2) || "00000000"x
+  u~send(reply || q~substr(13, pos - 8) || records, d~address, d~port)
+----
+rc> 0
+out> 48.3 | the name server failed (e\120ample.test.) | SERVFAIL | 2 |  | DNS
+out> 48.3 | name not found (e\120ample.test.) | NXDOMAIN | 3 |  | DNS
+out> 48.3 | the name server does not take such questions (e\120ample.test.) | NOTIMP | 4 |  | DNS
+out> 48.3 | the name server refused the question (e\120ample.test.) | REFUSED | 5 |  | DNS
+out> 48.3 | the name server answered with error YXDOMAIN (e\120ample.test.) | YXDOMAIN | 6 |  | DNS
+out> 48.3 | the name server answered with error NOTAUTH (e\120ample.test.) | NOTAUTH | 9 |  | DNS
+out> 48.3 | the name server answered with error DSOTYPENI (e\120ample.test.) | DSOTYPENI | 11 |  | DNS
+out> 48.3 | the name server answered with error RCODE 12 (e\120ample.test.) | RCODE 12 | 12 |  | DNS
+out> 48.3 | the name server answered with error RCODE 15 (e\120ample.test.) | RCODE 15 | 15 |  | DNS
+out> 48.3 | the name server's answer could not be read (example.test) | BADANSWER | 0 |  | DNS
+out> 48.3 | timed out (example.test) | ETIMEDOUT | 0 |  | SOCKET
+out> 1
+
+# a socket's own error is about the server, its address and port: the
+# system reports the closed port to the connected socket (refused, or reset
+# where the system says so)
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+port = u~localPort
+u~close
+.Network~nameServers = .array~of("127.0.0.1" port)
+.Network~nameServerTimeout = 1
+.Network~nameServerAttempts = 1
+signal on syntax
+x = .Network~lookup("example.test", "A")
+syntax:
+  c = condition("o")
+  a = c~additional
+  tail = "(127.0.0.1, port" port")"
+  say c~code "|" (right(a[1], length(tail)) == tail) "|" a[5]
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.3 | 1 | SOCKET
+
+# a DNSRecord's methods take no argument
+program
+r = .DNSRecord~new
+call try 'x = .DNSRecord~new(1)'
+call try 'x = r~string(1)'
+call try 'x = r~makeString(1)'
+call try 'x = r~strings(1)'
+call try 'x = r~ttl(1)'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad:
+  c = condition("o")
+  say c~code c~message
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+out> 93.902 Too many arguments for method; the maximum is 0.
+
+# a halt ends a lookup's wait for a silent server at once, and HALT is raised
+# at the call
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+.Network~nameServers = .array~of("127.0.0.1" u~localPort)
+.Network~nameServerTimeout = 30
+m = .Asker~new~start("ask")
+call SysSleep 0.3
+t = time("e")
+m~halt
+m~wait
+say m~result
+say "at once:" (time("e") - t < 1)
+::class Asker
+::method ask
+  do
+    x = .Network~lookup("example.test", "A")
+  catch halt
+    return "HALT at" sigl
+  end
+  return "answered"
+::requires "oosockets.cls"
+----
+rc> 0
+out> HALT at 14
+out> at once: 1
+
+# a wait for each server longer than a clock holds is no limit: the answer
+# is taken
+program
+s = .Dns~new
+.Network~nameServers = .array~of("127.0.0.1" s~port)
+.Network~nameServerTimeout = "1e400"
+say .Network~nameServerTimeout
+s~start("serve", 0, "C00C0001000100000E100004C0000201"x)
+say .Network~lookup("example.test", "A")[1]~address
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+::method port
+  expose u
+  return u~localPort
+::method serve unguarded
+  expose u
+  use arg code, records
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  count = 0
+  if records \== "" then count = 1
+  reply = q~left(2) || "81"x || (128 + code)~d2c || "0001"x || count~d2c(2) || "00000000"x
+  u~send(reply || q~substr(13, pos - 8) || records, d~address, d~port)
+----
+rc> 0
+out> 1e400
+out> 192.0.2.1
+
+# a positive number of seconds too small for a clock is taken, and a zero of
+# any spelling is not
+program
+n = .Network
+n~nameServerTimeout = "0.0000000001"
+say n~nameServerTimeout
+n~nameServerTimeout = "1e-400"
+say n~nameServerTimeout
+call try "0.000"
+call try "0E5"
+exit
+try:
+  signal on syntax
+  n~nameServerTimeout = arg(1)
+  say "taken"
+  return
+syntax: say condition("o")~code
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0.0000000001
+out> 1e-400
+out> 88.917
+out> 88.917

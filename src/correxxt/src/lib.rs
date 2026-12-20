@@ -1587,6 +1587,16 @@ struct Interp {
     /// none of its own (`r[oosockets.network.lookuptimeout]`): the value as
     /// set, and the limit it reads as. `None` while it is `.nil`.
     pub(crate) lookup_timeout: Option<(Vec<u8>, Option<std::time::Duration>)>,
+    /// `oosockets`' `Network~nameServers`, the servers `Network~lookup` asks
+    /// (`r[oosockets.dns.nameservers]`), as set; `None` while they are the
+    /// system's.
+    pub(crate) name_servers: Option<Vec<std::net::SocketAddr>>,
+    /// `Network~nameServerTimeout` as set, and the wait it reads as; `None`
+    /// while it is the system's (`r[oosockets.dns.nameservertimeout]`).
+    pub(crate) name_server_timeout: Option<(Vec<u8>, std::time::Duration)>,
+    /// `Network~nameServerAttempts` as set; `None` while it is the system's
+    /// (`r[oosockets.dns.nameserverattempts]`).
+    pub(crate) name_server_attempts: Option<u32>,
     /// The clock reading `DATE` and `TIME` last took, and how many seconds the
     /// program's time zone was ahead of UTC then: the zone is read with the
     /// clock, so a `TZ` set later in the same clause does not move it.
@@ -2835,6 +2845,9 @@ impl Interp {
             external_trace: external_trace_of(&env),
             env,
             lookup_timeout: None,
+            name_servers: None,
+            name_server_timeout: None,
+            name_server_attempts: None,
             clock_zone: (0, 0),
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
@@ -4233,8 +4246,11 @@ impl Interp {
             // own environment, current directory and `SETLOCAL` snapshots are
             // not the collector's.
             env: _,
-            // Bytes and a duration.
+            // Bytes, durations, addresses and a count.
             lookup_timeout: _,
+            name_servers: _,
+            name_server_timeout: _,
+            name_server_attempts: _,
             clock_zone: _,
             zone_cache: _,
             library_search: _,

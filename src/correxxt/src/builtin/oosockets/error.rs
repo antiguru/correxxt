@@ -23,7 +23,6 @@ pub(crate) enum Place {
     Socket,
     Tls,
     /// An answer of a name server to `Network~lookup`.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
     Dns,
 }
 

@@ -370,12 +370,11 @@ samples/windows/wmi	TEST_OSINFO	NotRun	restrictOS line 42
 samples/windows/wmi	TEST_PROCESS	NotRun	restrictOS line 42
 samples/windows/wmi	TEST_SERVICES	NotRun	restrictOS line 42
 extensions/sockets/Certificates	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
-extensions/sockets/DNS	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/DTLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/Halt	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback
 extensions/sockets/Handles	*	Excluded	it tests native socket handles, which correxxt does not implement yet (#1954)
 extensions/sockets/HostNames	*	Excluded	it tests international host names, which correxxt does not implement yet (#1954), and TLS, which correxxt does not ship yet (#1245)
-extensions/sockets/Lookup	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/Lookup	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its tests of timeouts compare the message text of error 48.3, and ooRexx fails its test of too many lookups under way
 extensions/sockets/Online	*	Excluded	it tests online revocation checks over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)
 extensions/sockets/Options	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its test of abort during another activity's read expects the description Deviation 224 replaces, and its test of a UDPSocket's options compares the message text of error 88.938
 extensions/sockets/Revocation	*	Excluded	it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)

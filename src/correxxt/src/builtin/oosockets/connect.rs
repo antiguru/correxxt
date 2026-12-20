@@ -273,7 +273,7 @@ pub(crate) fn stream_socket(family: AddressFamily) -> Result<OwnedFd, i32> {
 
 /// `EINPROGRESS`, what a connection under way answers, and its Windows
 /// spelling.
-fn under_way(errno: i32) -> bool {
+pub(crate) fn under_way(errno: i32) -> bool {
     #[cfg(unix)]
     {
         errno == rustix::io::Errno::INPROGRESS.raw_os_error() || errno == transport::WOULD_BLOCK

@@ -21,7 +21,11 @@ type Answered = Result<Option<ObjRef>, Failure>;
 
 /// 93.902 past `most` arguments, 93.901 where fewer than `least` were
 /// passed, and 93.903 for a required one omitted.
-fn check_count(args: &[Option<ObjRef>], least: usize, most: usize) -> Result<(), Failure> {
+pub(crate) fn check_count(
+    args: &[Option<ObjRef>],
+    least: usize,
+    most: usize,
+) -> Result<(), Failure> {
     if args.len() > most {
         return Err(Raised::too_many_method_arguments(most).into());
     }
