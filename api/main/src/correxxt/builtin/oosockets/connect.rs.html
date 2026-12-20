@@ -273,7 +273,7 @@
 <a href=#273 id=273 data-nosnippet>273</a>
 <a href=#274 id=274 data-nosnippet>274</a><span class="doccomment">/// `EINPROGRESS`, what a connection under way answers, and its Windows
 <a href=#275 id=275 data-nosnippet>275</a>/// spelling.
-<a href=#276 id=276 data-nosnippet>276</a></span><span class="kw">fn </span>under_way(errno: i32) -&gt; bool {
+<a href=#276 id=276 data-nosnippet>276</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>under_way(errno: i32) -&gt; bool {
 <a href=#277 id=277 data-nosnippet>277</a>    <span class="attr">#[cfg(unix)]
 <a href=#278 id=278 data-nosnippet>278</a>    </span>{
 <a href=#279 id=279 data-nosnippet>279</a>        errno == rustix::io::Errno::INPROGRESS.raw_os_error() || errno == transport::WOULD_BLOCK
