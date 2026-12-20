@@ -159,9 +159,34 @@ static LIBRARIES: &[RustLibrary] = &[
                 "Network_localHostName",
                 crate::builtin::oosockets::network::local_host_name,
             ),
+            ("Network_lookup", crate::builtin::oosockets::dns::lookup),
             (
                 "Network_lookupTimeout",
                 crate::builtin::oosockets::network::lookup_timeout,
+            ),
+            (
+                "Network_nameServers",
+                crate::builtin::oosockets::dns::name_servers,
+            ),
+            (
+                "Network_setNameServers",
+                crate::builtin::oosockets::dns::set_name_servers,
+            ),
+            (
+                "Network_nameServerTimeout",
+                crate::builtin::oosockets::dns::name_server_timeout,
+            ),
+            (
+                "Network_setNameServerTimeout",
+                crate::builtin::oosockets::dns::set_name_server_timeout,
+            ),
+            (
+                "Network_nameServerAttempts",
+                crate::builtin::oosockets::dns::name_server_attempts,
+            ),
+            (
+                "Network_setNameServerAttempts",
+                crate::builtin::oosockets::dns::set_name_server_attempts,
             ),
             (
                 "Network_setLookupTimeout",

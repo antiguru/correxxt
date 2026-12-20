@@ -228,6 +228,7 @@
   - [smtpmsg and smtp](rxsock/smtp.md)
 - [The ooSockets package](oosockets/index.md)
   - [Network and NetworkInterface](oosockets/network.md)
+  - [Network~lookup and DNSRecord](oosockets/dns.md)
   - [TCPSocket](oosockets/tcpsocket.md)
   - [TCPServerSocket](oosockets/tcpserversocket.md)
   - [UnixSocket and UnixServerSocket](oosockets/unixsocket.md)

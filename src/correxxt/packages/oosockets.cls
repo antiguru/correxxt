@@ -12,7 +12,10 @@
    socket's state is the library's, kept with the object.
 
    A Datagram holds what a receive took: the library sets its object
-   variables, and a program can make one with new. */
+   variables, and a program can make one with new.
+
+   A DNSRecord is made by Network's lookup, which sets its object
+   variables; those that are not of the record's type stay .nil. */
 
 ::class Network public
 
@@ -24,6 +27,13 @@
 ::method interfaces class unguarded external "LIBRARY oosockets Network_interfaces"
 ::method lookupTimeout class unguarded external "LIBRARY oosockets Network_lookupTimeout"
 ::method "lookupTimeout=" class unguarded external "LIBRARY oosockets Network_setLookupTimeout"
+::method lookup class unguarded external "LIBRARY oosockets Network_lookup"
+::method nameServers class unguarded external "LIBRARY oosockets Network_nameServers"
+::method "nameServers=" class unguarded external "LIBRARY oosockets Network_setNameServers"
+::method nameServerTimeout class unguarded external "LIBRARY oosockets Network_nameServerTimeout"
+::method "nameServerTimeout=" class unguarded external "LIBRARY oosockets Network_setNameServerTimeout"
+::method nameServerAttempts class unguarded external "LIBRARY oosockets Network_nameServerAttempts"
+::method "nameServerAttempts=" class unguarded external "LIBRARY oosockets Network_setNameServerAttempts"
 ::method select class unguarded external "LIBRARY oosockets Network_select"
 
 
@@ -205,6 +215,45 @@
   expose localAddress
   use strict arg
   return localAddress
+
+::method string unguarded
+  expose data
+  use strict arg
+  return data
+
+::method makeString unguarded
+  expose data
+  use strict arg
+  return data
+
+
+::class DNSRecord public
+
+::method init unguarded
+  expose name type ttl data rdata address host preference priority weight port strings text
+  use strict arg
+  name = .nil; type = .nil; ttl = .nil; data = .nil; rdata = .nil
+  address = .nil; host = .nil; preference = .nil; priority = .nil
+  weight = .nil; port = .nil; strings = .nil; text = .nil
+
+::attribute name get unguarded
+::attribute type get unguarded
+::attribute ttl get unguarded
+::attribute data get unguarded
+::attribute rdata get unguarded
+::attribute address get unguarded
+::attribute host get unguarded
+::attribute preference get unguarded
+::attribute priority get unguarded
+::attribute weight get unguarded
+::attribute port get unguarded
+::attribute text get unguarded
+
+::method strings unguarded
+  expose strings
+  use strict arg
+  if strings == .nil then return .nil
+  return strings~copy
 
 ::method string unguarded
   expose data

@@ -1,4 +1,4 @@
-use super::{Address, ipv6_text};
+use super::{Address, ipv6_text, ipv6_text_rfc5952};
 
 /// The cases [`texts_are_addresses_or_names`] reads.
 const FORM_CASES: &str = "tests/oosockets_address_cases";
@@ -58,7 +58,8 @@ fn a_shown_address_parses_to_itself() {
 }
 
 /// **The longest run of zero groups is the one shortened**, the first of
-/// equal runs, and a run of one group is not.
+/// equal runs, and a run of one group is not; an IPv4-mapped or -compatible
+/// address ends in its IPv4 address.
 #[test]
 fn ipv6_text_shortens_the_longest_zero_run() {
     let cases = [
@@ -66,6 +67,8 @@ fn ipv6_text_shortens_the_longest_zero_run() {
         ("1:0:0:2:0:0:3:4", "1::2:0:0:3:4"),
         ("1:0:2:3:4:5:6:7", "1:0:2:3:4:5:6:7"),
         ("0:0:0:0:0:0:0:0", "::"),
+        ("::ffff:1.2.3.4", "::ffff:1.2.3.4"),
+        ("::1.2.3.4", "::1.2.3.4"),
     ];
     for (given, shown) in cases {
         let address: std::net::Ipv6Addr = given.parse().expect("an IPv6 address");
@@ -83,4 +86,26 @@ fn a_zone_names_its_interface() {
     assert_eq!(address.text(), "fe80::1%lo");
     let by_number = format!("FE80::1%{}", address.zone);
     assert_eq!(Address::parse(by_number.as_bytes()), Some(address));
+}
+
+/// **RFC 5952's form ends in an IPv4 address only for an IPv4-mapped
+/// address**; the IPv4-compatible range and every other address are in
+/// hexadecimal (`r[oosockets.dns.record.data]`).
+#[test]
+fn ipv6_text_rfc5952_dots_only_the_mapped_range() {
+    let cases = [
+        ("::ffff:1.2.3.4", "::ffff:1.2.3.4"),
+        ("::ffff:0:0", "::ffff:0.0.0.0"),
+        ("::1.2.3.4", "::102:304"),
+        ("::0.1.0.2", "::1:2"),
+        ("::2", "::2"),
+        ("::", "::"),
+        ("::1", "::1"),
+        ("1:0:0:2:0:0:0:3", "1:0:0:2::3"),
+        ("2001:db8::ffff:1.2.3.4", "2001:db8::ffff:102:304"),
+    ];
+    for (given, shown) in cases {
+        let address: std::net::Ipv6Addr = given.parse().expect("an IPv6 address");
+        assert_eq!(ipv6_text_rfc5952(&address), shown, "{given}");
+    }
 }
