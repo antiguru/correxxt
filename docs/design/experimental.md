@@ -171,12 +171,12 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   stable; tests carry no `cfg(feature = "nightly")`, which keeps the one-`cfg`-site rule. So the
   commands in `docs/developing.md` stay as they are and run the stable build, and a developer
   adds `--features nightly` to run the features themselves (my call).
-* In `test.yml`, only the job that builds the nextest archive passes `--features nightly`. The
+* In `test.yml`, the job that builds the nextest archive passes `--features nightly`. The
   shards, the spec-against-oracle job and the stress runs reuse that archive, so they run nightly
   too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, the
   BSF4ooRexx release build, and the other workflows) keeps the default build, so the stable build
-  is still compiled and tested on every pull request (my call). Five jobs build nightly where a
-  nightly-only package would otherwise lose a run or a check: the ooTest suite gate in `gate.yml`,
+  is still compiled and tested on every pull request (my call). These jobs also build nightly,
+  where a nightly-only package would otherwise lose a run or a check: the ooTest suite gate in `gate.yml`,
   the macOS standalone tests in `macos-nightly.yml`, the i686 check, the i686 test run, and
   `jit-eager` (below).
 * The stable refusal is a unit test of the parser with the stable channel passed explicitly. A
