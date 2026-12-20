@@ -120,11 +120,11 @@ dns-lookup = "4"
 # without the feature compiles none of it. The family is pinned to one release,
 # which needs Rust 1.97: the feature asks a newer toolchain than the
 # workspace's `rust-version`, which the default build keeps.
-cranelift-codegen = { version = "=0.137.3", optional = true }
-cranelift-frontend = { version = "=0.137.3", optional = true }
-cranelift-jit = { version = "=0.137.3", optional = true }
-cranelift-module = { version = "=0.137.3", optional = true }
-cranelift-native = { version = "=0.137.3", optional = true }
+cranelift-codegen = { version = "=0.138.2", optional = true }
+cranelift-frontend = { version = "=0.138.2", optional = true }
+cranelift-jit = { version = "=0.138.2", optional = true }
+cranelift-module = { version = "=0.138.2", optional = true }
+cranelift-native = { version = "=0.138.2", optional = true }
 
 [[bin]]
 name = "bounded-run"
