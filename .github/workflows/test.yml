@@ -726,16 +726,24 @@ jobs:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
+      # Nightly build, so the ooSockets tests (sizes, descriptors and lengths, which 32-bit hosts
+      # break) run on a 32-bit host; the stable build runs none of them
+      # (`docs/design/experimental.md`).
       # Keep unit tests and native ABI/integration coverage on PRs. Main and manual runs
       # retain the full standalone suite, including expensive architecture-independent stress tests.
       - name: Cargo nextest (pull request)
         if: github.event_name == 'pull_request'
         run: >-
-          cargo nextest run --locked --workspace --profile standalone
+          cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
           -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
+        # build. The pull-request filter above leaves it out.
+        if: github.event_name != 'pull_request'
+        run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
-        run: cargo nextest run --locked --workspace --profile standalone
+        run: cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
       - name: The jit feature compiles nothing on a 32-bit host
         # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
         # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.

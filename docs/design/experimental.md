@@ -217,9 +217,10 @@ the stable build ships neither. The first is ooSockets, `oosockets.cls` and the 
   The suite gate and the macOS standalone tests build nightly, since no other job runs the
   package's suite groups or its tests on macOS, so macOS runs the nightly build only: the stable
   path differs in the gate alone, and Linux and Windows cover the stable build. The i686 check
-  builds nightly, so the package's test targets compile on 32-bit, and `jit-eager` builds nightly,
-  so the chapter's examples run with every loop compiled. The other default-build jobs skip the
-  package's tests; MSRV, the i686 test run and `pinning` therefore run them on no build.
+  and the i686 test run build nightly, so the package's tests compile and run on 32-bit, where
+  size, descriptor and length conversions break, and `jit-eager` builds nightly, so the chapter's
+  examples run with every loop compiled. The other default-build jobs skip the package's tests;
+  MSRV and `pinning` therefore run them on no build.
 * **Stabilising.** A nightly-only package ships on the stable build once a decision in
   `decisions.md` removes its mark.
 
