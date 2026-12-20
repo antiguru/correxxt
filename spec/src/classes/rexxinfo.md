@@ -293,7 +293,7 @@ say .rexxinfo~languageLevel .rexxinfo~name~word(2)
 6.07 6.07
 ```
 
-> **Note.** [Deviation 96](../deviations.md) changes the banners of correxxt,
+> **Note.** Deviation 96 changes the banners of correxxt,
 > `rexx -v` and the version information of the C API, but not the answers of
 > `RexxInfo` or the string of `PARSE VERSION`, which are the ones the rules
 > above give.

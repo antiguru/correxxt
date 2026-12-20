@@ -1191,7 +1191,7 @@ An assignment through `unknown` that gives no value, by message or by a direct
 call, is refused as it is for a directory ([the Directory
 rule](r:class.directory.deviation.29)): correxxt ends the program with exit
 code 120, and ooRexx stores an unrelated leftover object for the message and
-removes the entry for the direct call. See [Deviation 29](../deviations.md).
+removes the entry for the direct call. See Deviation 29.
 
 ```rexx
 say 'before'
@@ -1209,8 +1209,8 @@ r[class.properties.deviation.33]
 and searches that `Properties` inherits from `Directory` follow [the Directory
 rule](r:class.directory.deviation.33). Which lines are written, and how often,
 is specified. ooRexx writes the lines in an order that its storage fixes, so
-its output can differ. See [Deviation
-33](../deviations.md#33-hash-iteration-order).
+its output can differ. See Deviation
+33.
 
 ```rexx
 p = .properties~new

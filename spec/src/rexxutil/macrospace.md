@@ -64,7 +64,7 @@ parent: [] [A]
 ```
 
 r[util.macrospace.deviation.86]
-The service prints its own messages ([Deviation 86](../deviations.md)), and the
+The service prints its own messages (Deviation 86), and the
 refusal of its directory is one of them. The service runs detached, in a
 session of its own, and is no child of the program that started it. The service keeps its files in a
 directory, which the environment variable `REXX_API_DIR` names where it is set and not empty. The directory has to belong to the user

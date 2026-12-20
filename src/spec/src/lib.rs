@@ -6,6 +6,7 @@
 
 mod front_matter;
 mod load;
+mod mention;
 mod page;
 mod render;
 
@@ -13,6 +14,10 @@ use std::path::PathBuf;
 
 pub use front_matter::{FrontMatter, Kind};
 pub use load::{load, prefix_for};
+pub use mention::{
+    Book, Citation, DEVIATIONS_PAGE, Entry, Mention, deviation_anchor, deviation_entries,
+    deviation_mentions, is_deviations_page,
+};
 pub use page::{Example, Page, Rule, RuleLink, deviation_number, parse_page};
 pub use render::render;
 

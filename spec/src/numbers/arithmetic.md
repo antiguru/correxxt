@@ -524,7 +524,7 @@ other operand does ([the digits rule](r:num.arithmetic.digits)): a trailing
 zero it shows is a digit like any other. The operation therefore gives what it
 gives for a literal with the same characters as that result, such as
 `999900000000` for `9999E8 + 0`, and not what it gives for another spelling of
-the same number, such as `9999E8` ([Deviation 174](../deviations.md)). ooRexx
+the same number, such as `9999E8` (Deviation 174). ooRexx
 keeps such a result as its significant digits and an exponent and carries that
 into the next operation, so where the zeros would take part, its answer
 differs: for the first and the third product below it answers
@@ -546,8 +546,8 @@ say d (999999999 * d) (999999999 * 999900000000) (999999999 * -(9999E8)),
 r[num.arithmetic.deviation.175]
 The digits that [the lost digits rule](r:num.arithmetic.lostdigits) counts in
 an operand that an earlier operation produced are those of the number it is
-written as, its trailing zeros included, as for any other operand ([Deviation
-175](../deviations.md)); [the comparison rule](r:num.comparison.deviation.175)
+written as, its trailing zeros included, as for any other operand (Deviation
+175); [the comparison rule](r:num.comparison.deviation.175)
 counts them the same way. A whole number made at a higher NUMERIC DIGITS and
 used at a lower one can therefore raise LOSTDIGITS. ooRexx counts the
 significant digits of the form it keeps, so `'1E3' + 0` made under NUMERIC

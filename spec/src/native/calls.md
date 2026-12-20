@@ -187,7 +187,7 @@ say fxIsString('abc') fxIsString(1.1) fxIsString(.string~new('x')),
 
 r[native.calls.deviation.173]
 `IsString` answers true for every instance of String, so equal strings get
-the same answer however they were made ([Deviation 173](../deviations.md)).
+the same answer however they were made (Deviation 173).
 ooRexx answers false for a number that an operator made and for some numbers
 written as literals, whose internal form is a number object rather than a
 string: `12`, `'12'` and `10000000000` among them, but not `3.5` or `'0'`.
@@ -1473,5 +1473,5 @@ an integer, a string of at most 7 bytes or `.nil`, names that value in any
 later call. A reference whose object has been collected since ends the program
 with exit code `120` and a message on the standard error that a handle names no
 live object. The API does not define such a use, and ooRexx may reach the
-object that took the collected one's place ([Deviation
-95](../deviations.md#95-a-native-handle-used-after-its-object-is-collected)).
+object that took the collected one's place (Deviation
+95).

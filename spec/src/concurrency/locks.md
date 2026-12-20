@@ -1230,7 +1230,7 @@ offStem: woke
 > **Note.** Two more deviations touch what activities do while they wait.
 > [Deviation 18](r:conc.activities.deviation.18) says that two activities
 > that busy-wait on each other inside nested constructs never end, where
-> ooRexx preempts both. [Deviation
-> 22](../deviations.md#22-one-schedule-for-racing-activities) says that
+> ooRexx preempts both. Deviation
+> 22 says that
 > correxxt gives racing activities one fixed order, which ooRexx may give
 > rarely or not at all.

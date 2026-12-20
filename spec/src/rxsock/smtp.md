@@ -411,8 +411,8 @@ EHLO name / MAIL FROM:<me@example.com> / DATA / From: <me@example.com> / Subject
 r[rxsock.smtp.deviation.216]
 `smtperrno` is the null string from `.smtp~new` until `connect` or `send` has
 had a reply to a command. ooRexx leaves it unset, so that it answers its own
-name, and prints `[SMTPERRNO]` in the example below ([Deviation
-216](../deviations.md)).
+name, and prints `[SMTPERRNO]` in the example below (Deviation
+216).
 
 ```rexx
 m = .smtp~new
@@ -429,7 +429,7 @@ r[rxsock.smtp.deviation.219]
 `connect` sends that name after `EHLO`, as the rxsock book says. ooRexx
 answers a `HostInfo` for `127.0.0.1`, sends its name, and takes an assignment,
 after which `connect` raises `SYNTAX 97.1`; it prints `0` and `done` in the
-example below ([Deviation 219](../deviations.md)).
+example below (Deviation 219).
 
 ```rexx
 m = .smtp~new
@@ -455,7 +455,7 @@ from its fifth character on, the text after the code and the character that
 follows it; for a reply of more than one line, what it holds is unspecified.
 ooRexx leaves it the null string after `connect` and sets it to an empty
 `Array` in `send`, whose string is the null string too, so that it prints
-`0 []` after both in the example below ([Deviation 220](../deviations.md)).
+`0 []` after both in the example below (Deviation 220).
 
 ```rexx
 srv = .Socket~new

@@ -717,7 +717,7 @@ An instance of a subclass of `List` that is given to `new` or `init` as the
 items or the indexes is sent `request` with `ARRAY`, as [the conversion
 rule](r:class.supplier.init.convert) says of any other object, so that an
 override is used and nothing else is sent. See
-[Deviation 118](../deviations.md). ooRexx sends the instance no `request` and
+Deviation 118. ooRexx sends the instance no `request` and
 uses the items it holds, so the example answers `a` on ooRexx. The `request`
 of the class `ml` answers one item.
 
@@ -844,7 +844,7 @@ o~supplier => 98.901
 r[class.supplier.deviation.138]
 After a second `init`, `allItems` and `allIndexes` collect the entries of the
 new arrays, not answer the arrays that a call before the `init` collected
-([Deviation 138](../deviations.md)). ooRexx answers the old arrays, so the
+(Deviation 138). ooRexx answers the old arrays, so the
 example is not run against it.
 
 ```rexx

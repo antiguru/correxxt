@@ -1095,7 +1095,7 @@ example answers `Array`. A directive is read before
 the program runs, so the program of the third example writes nothing. In the
 last example, correxxt answers `String` for both strings, where ooRexx marks
 every string as enhanced and answers `ODD`. See
-[Deviation 32](../deviations.md).
+Deviation 32.
 
 ```rexx
 say 'before'
@@ -1156,7 +1156,7 @@ String 0
 r[class.index.deviation.36]
 `objectName=` sent to a String of no subclass and no enhancement, a number
 included, ends the program with exit code 120, because such a string is
-value-based, as [Deviation 36](../deviations.md) says. ooRexx gives the name
+value-based, as Deviation 36 says. ooRexx gives the name
 to the string, and an equal string elsewhere can show it.
 [The message assignment rule](r:instr.message.deviation.36) states it for the
 instruction.

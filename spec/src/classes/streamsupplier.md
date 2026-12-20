@@ -461,7 +461,7 @@ r[class.streamsupplier.deviation.138]
 `init` sent again to a `StreamSupplier` drops the arrays that an earlier
 `allItems` or `allIndexes` collected, as it does for a
 [`Supplier`](r:class.supplier.deviation.138): the next call of either collects
-the lines that are left of the new stream ([Deviation 138](../deviations.md)).
+the lines that are left of the new stream (Deviation 138).
 ooRexx answers the arrays collected before the `init`, so the example is not
 run against it.
 

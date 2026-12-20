@@ -645,7 +645,7 @@ handlers took and for such a HALT alike, only where the host has a halt exit
 installed. With none, as here, it defers that condition, and such a HALT, to the next condition that a
 `CALL ON` trap takes in the same activation, and loses it when the activation
 ends first, so the first three examples print no `h2` line and the fourth
-prints no `halt` line ([Deviation 199](../deviations.md)).
+prints no `halt` line (Deviation 199).
 
 ```rexx
 call on user c1 name h1

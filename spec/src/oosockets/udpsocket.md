@@ -534,7 +534,7 @@ r[oosockets.udpsocket.deviation.223]
 A method of the package that takes no arguments raises `SYNTAX 93.902` when
 given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
 it. ooRexx ignores the argument for many of a `UDPSocket`'s, so that the
-example below prints `0` there ([Deviation 223](../deviations.md)).
+example below prints `0` there (Deviation 223).
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")
@@ -555,7 +555,7 @@ address the sender's datagram came to, as a socket made without an address
 does. ooRexx answers from the address the system chooses, so that on Linux,
 where every `127.x.y.z` address is the machine's, the client below, connected
 to `127.0.0.2`, receives nothing and the example prints `0.0.0.0 The NIL
-object` there ([Deviation 233](../deviations.md)).
+object` there (Deviation 233).
 
 ```rexx
 srv = .UDPSocket~new(0, "0.0.0.0")
@@ -579,7 +579,7 @@ A `peek` that raises an error the system reported leaves it for the next
 `receive`, which raises it again. ooRexx's `peek` uses the error up, so that
 in the example below, where the peer has nothing on its port, the `receive`
 after the `peek` waits out its timeout and returns `.nil` there
-([Deviation 234](../deviations.md)).
+(Deviation 234).
 
 ```rexx
 p = .UDPSocket~new(0, "127.0.0.1")

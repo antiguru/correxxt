@@ -751,7 +751,7 @@ A method of the package that takes no arguments, such as `close`, `flush`,
 `description` or `localAddress`, raises `SYNTAX 93.902` when given one, on
 every class of the package. ooRexx ignores the argument for many of them, so
 that the example below prints `READY:` there
-([Deviation 223](../deviations.md)).
+(Deviation 223).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -772,7 +772,7 @@ A read or a write that waits while another activity closes the socket, by
 `close`, a `close` that lingers, or `abort`, ends with `NOTREADY` and the
 description `NOTREADY:closed`. ooRexx's description
 there is `ERROR:EBADF socket is closed`, so that the example below prints that
-in place of `NOTREADY:closed` ([Deviation 224](../deviations.md)).
+in place of `NOTREADY:closed` (Deviation 224).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -802,7 +802,7 @@ NOTREADY:closed
 r[oosockets.tcpsocket.deviation.225]
 Setting `bufferOutput` to `.nil` raises `SYNTAX 88.917`. ooRexx raises
 `SYNTAX 97.1` there, so that the example below prints `97.1`
-([Deviation 225](../deviations.md)).
+(Deviation 225).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -821,7 +821,7 @@ c~close; srv~close
 r[oosockets.tcpsocket.deviation.227]
 `read` takes, besides the bytes already taken in, what has come since, as far
 as it goes without waiting. ooRexx answers only the bytes it had taken in, so
-that the example below prints `45` there ([Deviation 227](../deviations.md)).
+that the example below prints `45` there (Deviation 227).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

@@ -772,8 +772,8 @@ r[class.class.methods]
 `methods` answers a supplier whose indexes are method names in upper case and
 whose items are method objects, for the instance methods of the class. The
 supplier lists the names that exist when it is made, and a later change does not
-reach it. The order of its entries is not specified ([Deviation
-33](../deviations.md#33-hash-iteration-order)). Without an argument it lists the
+reach it. The order of its entries is not specified (Deviation
+33). Without an argument it lists the
 table of the class and the tables of every class behind it in its order, so a
 name that more than one of them holds is listed once for each. With a class that
 is in the order of the receiver, the class itself included, it lists the methods
@@ -2115,7 +2115,7 @@ before
 
 r[class.class.deviation.33]
 The order of the entries that `methods` yields is not specified and may differ
-from ooRexx's ([Deviation 33](../deviations.md#33-hash-iteration-order)); which
+from ooRexx's (Deviation 33); which
 entries are there, and how often, is specified.
 
 ```rexx

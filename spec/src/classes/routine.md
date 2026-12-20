@@ -1609,8 +1609,8 @@ Foo say "src"
 r[class.routine.deviation.118]
 A source that is an instance of a subclass of `List` is sent `request` with
 the argument `ARRAY`, as [the sends rule](r:class.routine.new.sends) states,
-and the lines are the items of the array that it answers ([Deviation
-118](../deviations.md)). ooRexx sends the instance no `request` and takes the
+and the lines are the items of the array that it answers (Deviation
+118). ooRexx sends the instance no `request` and takes the
 items it holds as the lines, so the first example writes `held` on ooRexx. The
 same holds for the argument of `callWith`, which is sent `request` with
 `ARRAY` as [the sends rule](r:class.routine.callwith.sends) says, so the
@@ -1650,7 +1650,7 @@ request ARRAY
 r[class.routine.deviation.111]
 A name that the manager replaces in the information of the first `requires`
 message chooses the file that is loaded, and the manager is sent no second
-message for it ([Deviation 111](../deviations.md)). ooRexx uses the new name
+message for it (Deviation 111). ooRexx uses the new name
 only to look for a package that is already loaded under it and for a macro of
 that name. Otherwise it sends the second message with the full name of the
 file that the load asked for, and loads that file: the example, whose manager replaces the name at the

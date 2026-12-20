@@ -1670,7 +1670,7 @@ A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label)),
 whether or not the clause is in a block with a CATCH clause that would take
 it: the error is raised where the condition is answered, not in the block, so
-the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). On r13934 the enclosing CATCH takes 16.1; the example prints `caught`, `fin`, and `after` and exits 0.
+the CATCH clause doesn't take it (Deviation 196). On r13934 the enclosing CATCH takes 16.1; the example prints `caught`, `fin`, and `after` and exits 0.
 
 ```rexx
 signal on novalue name nolab
@@ -1695,7 +1695,7 @@ clause owes](r:instr.catch.trace) run, ends the program, routine or method,
 once they have run, as an EXIT in a clause does. The handlers run as at any other time: their clauses
 are traced at their usual indentation, and the program pauses after each, so
 below the third line, `say "Q"`, is read at the pause after the handler's
-label ([Deviation 197](../deviations.md)). ooRexx runs the handler without
+label (Deviation 197). ooRexx runs the handler without
 pausing, and traces its clauses one level less deep, except where the block is
 in an internal routine, where it runs none; both end with the typed value.
 
@@ -1750,7 +1750,7 @@ h
 
 r[instr.catch.deviation.239]
 The answer of the `==` that a CATCH code that is not a string is sent is read
-as a truth value ([Deviation 239](../deviations.md)): `1`, `.true` and an
+as a truth value (Deviation 239): `1`, `.true` and an
 object that converts to `1` match, `0` does not, any other answer raises
 `SYNTAX 34.1`, and an `==` that answers nothing raises `SYNTAX 91.999`; the
 clauses of the block are offered either error. ooRexx matches only when the

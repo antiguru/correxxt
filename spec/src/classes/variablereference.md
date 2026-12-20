@@ -506,7 +506,7 @@ builtin function, the string value of a reference is the value of the variable,
 and `NOSTRING` is raised only when that value has no string. ooRexx uses the
 object name of the referenced value, its default name unless one was set, in
 most of these positions and raises `SYNTAX 88.909` for an argument of a method
-([Deviation 72](../deviations.md)). The example gives references as the needle
+(Deviation 72). The example gives references as the needle
 of `pos` and `changeStr` and joins them to strings; the variable holds `one` and
 `zero`.
 
@@ -530,7 +530,7 @@ r[class.variablereference.deviation.118]
 An instance of a subclass of `List` that is given to `unknown` as the array of
 arguments is sent `request` with `ARRAY`, as [the unknown
 rule](r:class.variablereference.unknown) says of any other object, so that an
-override is used. See [Deviation 118](../deviations.md). ooRexx sends the
+override is used. See Deviation 118. ooRexx sends the
 instance no `request` and uses the items it holds, so the example answers `b`
 on ooRexx. The `request` of the class `args` answers one item.
 

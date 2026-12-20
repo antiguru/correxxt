@@ -1086,7 +1086,7 @@ stores an unrelated leftover object at the entry. A direct call of
 argument array that holds no item, `d~unknown('A=', .array~new(3))`, is
 refused the same way; ooRexx removes the entry, as `setEntry` with the item
 omitted does. The assignment with a value is [the unknown
-rule](r:class.directory.unknown). See [Deviation 29](../deviations.md).
+rule](r:class.directory.unknown). See Deviation 29.
 
 ```rexx
 say 'before'
@@ -1117,8 +1117,8 @@ items in that order. The names that `setMethod` gave the directory come after
 the entries. Which entries are produced, and how often, is specified. The entry
 that a search acts on when an `==` that it sends changes the directory is not
 specified, and may be none of them. ooRexx lists the entries in an order that
-its storage fixes, so its answers can differ. See [Deviation
-33](../deviations.md#33-hash-iteration-order).
+its storage fixes, so its answers can differ. See Deviation
+33.
 
 ```rexx
 t = .directory~new
@@ -1285,8 +1285,8 @@ r[class.directory.deviation.118]
 An instance of a subclass of `List` that is given to `unknown` as the array of
 arguments is sent `request` with `ARRAY`, as [the unknown
 rule](r:class.directory.unknown) says of any other object, also when the
-arguments are otherwise ignored, so that an override is used. See [Deviation
-118](../deviations.md). ooRexx sends the instance no `request`, so the example
+arguments are otherwise ignored, so that an override is used. See Deviation
+118. ooRexx sends the instance no `request`, so the example
 prints only `held` on ooRexx. The `request` of the class `ml` answers one
 item.
 

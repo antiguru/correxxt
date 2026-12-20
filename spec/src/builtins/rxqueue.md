@@ -332,7 +332,7 @@ first second 0
 
 r[bif.rxqueue.no-service]
 When the service cannot be reached, because none runs and none can be
-started, or because its directory is refused ([Deviation 86](../deviations.md)),
+started, or because its directory is refused (Deviation 86),
 the functions that need it do nothing and say so: `Create` answers the null
 string, with or without a `queuename`, `Exist` answers `0`, and `Open` and
 `Delete` answer `1004`, the code for no service. The functions that do not
@@ -375,8 +375,8 @@ SESSION C4ZQRXQNS C4ZQRXQNS
 ## Deviations
 
 r[bif.rxqueue.session.deviation.241]
-The queue `SESSION` works without a service ([Deviation
-241](../deviations.md)): when the service cannot be reached, the queue is kept
+The queue `SESSION` works without a service (Deviation
+241): when the service cannot be reached, the queue is kept
 in the program's process. [QUEUE](r:instr.queue.fifo) and
 [PUSH](r:instr.push.lifo), and the `queue`, `push`, `lineOut` and `say`
 methods of a `.RexxQueue` on it, keep their lines, [QUEUED](queued.md) and
@@ -388,7 +388,7 @@ of a session queue in the environment variable `RXQUEUESESSION`, as one that a
 command of a program with a service does, uses that queue, which is in the
 service: with no service, a line put into it raises `SYNTAX 48.1`. The
 `lineIn` method on the empty queue is a wait that nothing can end, and is
-refused, exit code 120, as [Deviation 20](../deviations.md) says. ooRexx keeps the queue in its service
+refused, exit code 120, as Deviation 20 says. ooRexx keeps the queue in its service
 alone: with no service, QUEUE, PUSH and those methods raise `SYNTAX 48.1`,
 QUEUED answers `0`, and `lineIn` answers `.nil`. In the example a program is
 run with a service directory that the group can write to, which is refused,

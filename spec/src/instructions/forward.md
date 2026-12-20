@@ -621,7 +621,7 @@ forward to (a => 36.901
 r[instr.forward.deviation.118]
 The value of ARGUMENTS that is an instance of a subclass of `List` is sent
 the message `request` with the argument `ARRAY`, as for any other object that
-is not an array ([Deviation 118](../deviations.md)), so that an
+is not an array (Deviation 118), so that an
 override is used. ooRexx sends the instance no `request` and uses the items it
 holds, so the example answers 1 on ooRexx. The `request` of the class `ll`
 answers two items.

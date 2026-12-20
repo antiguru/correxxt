@@ -964,8 +964,8 @@ r[env.search.required.deviation.236]
 When the loads of one macro by [the required rule](r:env.search.required) in
 two activities overlap, so that each has looked for the package and waits for
 the macrospace before either has installed it, one package is installed, its
-prologue runs once, and both loads answer that package ([Deviation
-236](../deviations.md#236-a-macro-package-that-two-activities-load-at-once-is-installed-once)).
+prologue runs once, and both loads answer that package (Deviation
+236).
 ooRexx installs a package for each load, so that the loads answer different
 packages, and runs the prologue of one of them or of both. The tests of this
 rule need an API service that does not answer, so they run outside this page.
@@ -974,8 +974,8 @@ r[env.search.required.deviation.238]
 A load of a package that native code makes through the interface's
 `LoadPackage` or `LoadPackageFromData` while another activity runs the
 package's prologue answers the package at once, before the prologue has ended
-([Deviation
-238](../deviations.md#238-a-package-native-code-loads-is-answered-before-another-activitys-prologue-ends)).
+(Deviation
+238).
 ooRexx waits until the prologue has ended, as [the required
 rule](r:env.search.required) says of `new` and `loadPackage`. The tests of this
 rule need a native library that loads a package, so they run outside this page.

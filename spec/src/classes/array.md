@@ -1749,7 +1749,7 @@ by `makeString` and `toString` as the characters of that string, however the
 number was written or computed, as [the Object
 rule](r:class.object.deviation.107) says of every string. ooRexx writes bytes
 of its stored form instead when the answer is a whole-number literal or the
-result of arithmetic ([Deviation 107](../deviations.md)).
+result of arithmetic (Deviation 107).
 
 ```rexx
 say .array~of(.n3~new, 'x')~makeString('L', '-')

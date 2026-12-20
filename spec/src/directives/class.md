@@ -659,7 +659,7 @@ correxxt ends the program with exit code 120 while the directive is read, so
 that the program writes nothing, as
 [the chapter rule](r:class.index.deviation.32) states for `subclass`,
 `mixinclass` and the directive; ooRexx rewires the existing class in place and
-runs the program. See [Deviation 32](../deviations.md).
+runs the program. See Deviation 32.
 
 ```rexx
 say 'before'

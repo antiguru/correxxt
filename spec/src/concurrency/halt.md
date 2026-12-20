@@ -45,9 +45,9 @@ description, and an error that no call traps ends the message with `4.1`
 ([`hasError`](r:class.message.haserror)). A trap in the running call itself
 sees HALT with the description that `halt` was given. Which clause of the
 target is the first to see a HALT that is sent while the target runs is not
-specified ([Deviation
-22](../deviations.md#22-one-schedule-for-racing-activities)). [Deviation
-17](../deviations.md#17-halt-of-an-activity-with-a-nested-region) names a case
+specified (Deviation
+22). Deviation
+17 names a case
 in which correxxt takes such a HALT only when a nested region that runs
 beneath the activity has ended; no example here shows it.
 
@@ -562,11 +562,11 @@ is not halted by it. Each takes it at a clause boundary of the call it is
 running, as [the rule above](r:conc.halt.sent) says, with no description.
 On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: `kill` of the shell's parent, which is the
-interpreter. [Deviation 10](../deviations.md#10-signals-halt-and-wake) says
+interpreter. Deviation 10 says
 how the waits of the activities are treated. While one activity reads the
 default input stream, correxxt runs no other, so that a request made then
 can miss an activity that has not begun to run
-([Deviation 13](../deviations.md#13-reading-the-default-input-stream)).
+(Deviation 13).
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
@@ -1158,7 +1158,7 @@ answering 0, `SysWaitEventSem` and `SysRequestMutexSem` answering `0` with no
 limit and `121` with one ([the event rule](r:util.syseventsem.wait), [the
 mutex rule](r:util.sysmutexsem.request)), and `SysSleep` answering `4` ([the
 rule](r:util.syssleep.answer)), and the activity takes the HALT at once
-([Deviation 10](../deviations.md#10-signals-halt-and-wake)). The first such
+(Deviation 10). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then `-4`; for a command that a
@@ -1318,8 +1318,8 @@ the target raised while taking a line is dropped, and the HALT is the one
 taken. A redirected command that a method of the target runs is ended alone,
 and the HALT is taken at the clause that waits for the outer command once that
 command has ended. ooRexx raises `98.923` for the interrupted read of the
-command's output instead ([Deviation
-12](../deviations.md#12-reads-a-halt-does-not-end)).
+command's output instead (Deviation
+12).
 
 r[conc.halt.deviation.21]
 The program does not wait for an activity that an `UNINIT` method starts when
@@ -1328,16 +1328,16 @@ method starts, and the rest of a method that replies after `UNINIT` called it,
 are not waited for, and the lines of the example that they would write are not
 written. The first example relies on correxxt sending `UNINIT` at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
-often runs them, in an order that varies ([Deviation
-21](../deviations.md#21-activities-at-program-end)). The case is that of the
+often runs them, in an order that varies (Deviation
+21). The case is that of the
 interpreter's own end of the program, for which `UNINIT` is not specified
 ([the invocation rule](r:env.invocation.end)); [the rule
 above](r:conc.halt.uninit.started) holds for an `UNINIT` sent during the run.
 Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
-just before the refusal ([Deviation
-29](../deviations.md#29-an-entry-assignment-with-no-value)), and never
+just before the refusal (Deviation
+29), and never
 writes its line. A native call that an activity, the main program's included,
 is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's `RexxStart` returns meanwhile, and the
@@ -1397,7 +1397,7 @@ whatever their values, raises `SYNTAX 93.963`, the error for a method that is
 not supported, and leaves the object as it was: an alarm or ticker that is set
 stays set, and one that was cancelled stays cancelled, with its first time,
 interval, target and attachment
-([Deviation 162](../deviations.md#162-a-second-init-of-an-alarm-or-a-ticker)). A
+(Deviation 162). A
 wrong number of arguments raises the argument-count error first, as it does
 for the `init` that `new` sends.
 ooRexx sets the object up again without stopping the first setting, and
@@ -1497,8 +1497,8 @@ clause finish ([the CALL trap rule](r:cond.halt.call)) and calls its routine
 with that instruction's line in `SIGL`. ooRexx takes such a HALT one clause
 later: a SIGNAL trap sees the line of the clause's first instruction, after it
 ran, and a CALL trap calls its routine after the second
-([Deviation
-245](../deviations.md#245-a-halt-pending-as-a-catch-or-finally-clause-starts)).
+(Deviation
+245).
 In the example each program sends the signal with a command that then fails,
 so that the clause that issued it raises ERROR, which the block takes.
 
@@ -1603,8 +1603,8 @@ instruction's line in `SIGL`, a SAY included. ooRexx, where that first
 instruction is a SAY, raises the HALT while the SAY writes its line, where no
 trap for HALT is on, and what follows depends on timing: in some runs the
 program ends with Error 4.1 before the line is written, in others the HALT is
-lost ([Deviation
-246](../deviations.md#246-a-halt-pending-at-a-catch-after-an-interpret)).
+lost (Deviation
+246).
 In the example the text of the INTERPRET sends the signal with a command that
 then fails, so that the clause raises ERROR, which the block takes.
 

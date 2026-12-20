@@ -479,7 +479,7 @@ An assignment to the `address`, `port` or `family` attribute of an
 `InetAddress` that raises a condition leaves the attribute's value as it was.
 ooRexx keeps the refused value and then raises the condition: in the example
 below it prints `-1`, `http`, `AF_INET6` and the long name in place of the
-values that came before ([Deviation 215](../deviations.md)).
+values that came before (Deviation 215).
 
 ```rexx
 a = .InetAddress~new('127.0.0.1', 80)

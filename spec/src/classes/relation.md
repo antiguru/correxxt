@@ -1706,7 +1706,7 @@ or `hashCode`, beyond those it must compare, and how often, is not specified,
 and neither is the entry that a lookup or a search acts on when an `==` or
 `hashCode` that it sends changes the relation, which may be none of them.
 ooRexx lists the entries in an order that its storage fixes, so its answers can
-differ. See [Deviation 33](../deviations.md#33-hash-iteration-order).
+differ. See Deviation 33.
 
 ```rexx
 r = .relation~new
@@ -1784,7 +1784,7 @@ its argument, empties the relation, `items` answers 0 afterwards and the method
 answers `.nil`, and so `items` does when the `==` that `removeAll` sends empties
 it: the search ends. ooRexx's `items` answers -1 after `remove` and
 `removeItem`, and its `removeAll` goes on comparing with an object that is no
-stored index. See [Deviation 84](../deviations.md).
+stored index. See Deviation 84.
 
 ```rexx
 r = .relation~new
@@ -1843,8 +1843,8 @@ An instance of a subclass of `List` that `makeArray` answers to `union`,
 `difference`, `intersection`, `xor` or `subset` is sent `makeArray`, twice, so
 that the `makeArray` of the subclass is used, as [the list
 rule](r:class.collection.operand.list) says. ooRexx uses the items such an
-instance holds and sends it no `makeArray`. See [Deviation
-118](../deviations.md). In the example the subclass answers other items than it
+instance holds and sends it no `makeArray`. See Deviation
+118. In the example the subclass answers other items than it
 holds.
 
 ```rexx
