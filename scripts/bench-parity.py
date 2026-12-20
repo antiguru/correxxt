@@ -79,7 +79,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def prepare(cache, output, cases, fetch):
+def prepare(cache, output, cases, fetch, oracle=None):
     needed = set()
     if "svg" in cases or "parser" in cases:
         needed.add("ebnf2svg.rex")
@@ -129,26 +129,28 @@ def prepare(cache, output, cases, fetch):
         ).encode("ascii"))
     if "shipment-rollup" in cases:
         paths["shipment-rollup"] = ROOT / "bench/programs/shipment-rollup.rex"
-        paths["shipment-generator"] = ROOT / "bench/data-intensive/generate-shipments.py"
+        paths["shipment-generator"] = ROOT / "bench/data-intensive/generate-shipments.rex"
         directory = output / "shipment-data"
-        subprocess.check_output(
-            [sys.executable, paths["shipment-generator"], "--output", directory]
-        )
         paths["shipments"] = directory / "shipments.tbl"
-        paths["shipment-expected"] = directory / "expected.txt"
-        require(file_sha(paths["shipment-expected"]) == SHIPMENT_OUTPUT_SHA,
-                "shipment rollup: SQLite reference SHA-256 mismatch")
+        generate_fixture(oracle, [paths["shipment-generator"], "150000", paths["shipments"]], directory)
+        require(
+            file_sha(paths["shipments"]) == "e828cdf0cb3a911429ae52c512180eb55c7208e3dfd2026a47e86acdfd5d0eb9",
+            "shipment fixture SHA-256 mismatch",
+        )
     if "forum-rank" in cases:
         paths["forum-rank"] = ROOT / "bench/programs/forum-rank.rex"
-        paths["forum-generator"] = ROOT / "bench/data-intensive/generate-forum.py"
+        paths["forum-generator"] = ROOT / "bench/data-intensive/generate-forum.rex"
         directory = output / "forum-data"
-        subprocess.check_output(
-            [sys.executable, paths["forum-generator"], "--output", directory]
-        )
-        for name in ("people.tbl", "forums.tbl", "memberships.tbl", "posts.tbl", "expected.txt"):
-            paths[f"forum-{name}"] = directory / name
-        require(file_sha(paths["forum-expected.txt"]) == FORUM_OUTPUT_SHA,
-                "forum rank: SQLite reference SHA-256 mismatch")
+        generate_fixture(oracle, [paths["forum-generator"], "12000", "300", "240000", directory], directory)
+        for name, digest in {
+            "people.tbl": "d8968f1b42462da3feabebe4f9699b1461aa3d269120dd4921c69483c2f031af",
+            "forums.tbl": "c17b398f7e197b8f0ed068acfa2568b0d8181c7f8a14ad02d59ebdb05a90b12f",
+            "memberships.tbl": "c09a2a19b18b2a977e4ee44b786ce7f08ebcaf5dd489ad7b6c739de2cf4de938",
+            "posts.tbl": "2c8492b4191e1373dd664625250418a26a8e0c81bc9be24ced58cbeae92b1c3f",
+        }.items():
+            path = directory / name
+            require(file_sha(path) == digest, f"{path}: generated SHA-256 mismatch")
+            paths[f"forum-{name}"] = path
     for case in cases:
         if case in LOCAL_CASES:
             filename, _ = LOCAL_CASES[case]
@@ -235,7 +237,7 @@ def stop_api_daemons(api_dir, variable):
         time.sleep(0.05)
 
 
-def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+def run_environment(binary, run_dir):
     run_dir.mkdir(mode=0o700)
     (run_dir / "tmp").mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items()
@@ -248,6 +250,19 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         LD_LIBRARY_PATH=f"{binary.parent}:{binary.parent.parent / 'lib'}",
         PATH=f"{binary.parent}:{os.defpath}",
     )
+    return env
+
+
+def generate_fixture(oracle, args, run_dir):
+    require(oracle is not None, "generated fixtures need an ooRexx executable")
+    env = run_environment(oracle, run_dir)
+    status, _, _ = run_private(oracle, args, run_dir, env, 120, "oracle")
+    require(status == 0 and not (run_dir / "stderr").stat().st_size,
+            f"{run_dir}: fixture generation failed; see stdout and stderr")
+
+
+def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+    env = run_environment(binary, run_dir)
     if case == "cps":
         args = [paths["cps"]]
     elif case == "svg":
@@ -270,14 +285,7 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         env["PATH"] = f"{env['REXX_PATH']}:{env['PATH']}"
         args = [paths["parser"], paths["ebnf2svg.rex"]]
 
-    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
-    # Keep the Unix socket path short regardless of the output directory's depth.
-    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
-        env[variable] = api_dir
-        try:
-            returncode, usage, wall = run_measured(binary, args, run_dir, env, timeout)
-        finally:
-            stop_api_daemons(api_dir, variable)
+    returncode, usage, wall = run_private(binary, args, run_dir, env, timeout, arm)
     require(returncode == 0 and not (run_dir / "stderr").stat().st_size,
             f"{run_dir}: exit {returncode} or nonempty stderr")
     stdout = (run_dir / "stdout").read_bytes().replace(os.fsencode(run_dir), b"<RUN>")
@@ -295,6 +303,17 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         "cpu_s": usage.ru_utime + usage.ru_stime, "wall_s": wall,
         "peak_rss_kib": usage.ru_maxrss, "rexxcps": rate, "output_sha256": digest,
     }
+
+
+def run_private(binary, args, run_dir, env, timeout, arm):
+    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
+    # Keep the Unix socket path short regardless of the output directory's depth.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
+        env[variable] = api_dir
+        try:
+            return run_measured(binary, args, run_dir, env, timeout)
+        finally:
+            stop_api_daemons(api_dir, variable)
 
 
 def run_measured(binary, args, run_dir, env, timeout):
@@ -347,7 +366,7 @@ def main():
     }
     output = args.output.resolve()
     output.mkdir()
-    paths = prepare(args.inputs.resolve(), output, cases, args.fetch)
+    paths = prepare(args.inputs.resolve(), output, cases, args.fetch, binaries["oracle"])
     (output / "inputs.json").write_text(json.dumps(
         {name: file_sha(path) for name, path in paths.items()}, indent=2) + "\n")
     binaries_metadata = {}
