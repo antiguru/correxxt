@@ -709,6 +709,14 @@ static LIBRARIES: &[RustLibrary] = &[
                 crate::builtin::oosockets::tlsoptions::set_min_version,
             ),
             (
+                "TLSOptions_maxVersion",
+                crate::builtin::oosockets::tlsoptions::max_version,
+            ),
+            (
+                "TLSOptions_setMaxVersion",
+                crate::builtin::oosockets::tlsoptions::set_max_version,
+            ),
+            (
                 "TLSOptions_protocols",
                 crate::builtin::oosockets::tlsoptions::protocols,
             ),
@@ -720,6 +728,10 @@ static LIBRARIES: &[RustLibrary] = &[
             (
                 "TLSOptions_pins",
                 crate::builtin::oosockets::tlsoptions::pins,
+            ),
+            (
+                "TLSOptions_string",
+                crate::builtin::oosockets::tlsoptions::string,
             ),
             (
                 "Certificate_init",

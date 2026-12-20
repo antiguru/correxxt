@@ -1,6 +1,7 @@
 # spec: oosockets.tlsoptions.new oosockets.tlsoptions.trust oosockets.tlsoptions.trusted
 # spec: oosockets.tlsoptions.certificate oosockets.tlsoptions.certificate.names
 # spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
+# spec: oosockets.tlsoptions.maxversion oosockets.tlsoptions.versions oosockets.tlsoptions.string
 # spec: oosockets.tlsoptions.protocols oosockets.tlsoptions.pin oosockets.tlsoptions.pins
 # spec: oosockets.tlsoptions.files.errors oosockets.tlsoptions.copy
 # spec: oosockets.tlsoptions.opensslversion oosockets.certificate.new
@@ -87,6 +88,118 @@ out> 1.2
 out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found "1.30".
 out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found "1.1".
 out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found " 1.3".
+
+# maxVersion: "1.3" or "1.2"; neither end of the versions passes the other
+program
+o = .TLSOptions~new
+say o~maxVersion
+o~maxVersion = "1.2"; say o~minVersion o~maxVersion
+call try o, 'o~minVersion = "1.3"'
+call try o, 'o~minVersion = "junk"'
+o~maxVersion = 1.3; o~minVersion = "1.3"
+call try o, 'o~maxVersion = "TLSv1.2"'
+call try o, 'o~maxVersion = "1.4"'
+::requires "oosockets.cls"
+::routine try
+  use arg o, code
+  signal on syntax
+  interpret code
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message "|" o~minVersion o~maxVersion
+----
+rc> 0
+out> 1.3
+out> 1.2 1.2
+out> 88.917 Argument minVersion must not be above maxVersion (1.2); found 1.3. | 1.2 1.2
+out> 88.916 Argument minVersion must be one of "1.2", "1.3"; found "junk". | 1.2 1.2
+out> 88.917 Argument maxVersion must not be below minVersion (1.3); found 1.2. | 1.3 1.3
+out> 88.916 Argument maxVersion must be one of "1.2", "1.3"; found "1.4". | 1.3 1.3
+
+# a version as protocol says it: TLS or DTLS, maybe a v, in any case
+program
+o = .TLSOptions~new
+do v over "TLSv1.3", "tlsv1.2", "TLS1.3", "Dtls1.2", "dTlSv1.3", "TLSV1.2"
+  o~minVersion = "1.2"
+  o~maxVersion = v
+  o~minVersion = v
+  say v o~minVersion o~maxVersion
+end
+do v over "v1.3", "TLSv", "TLS 1.3", "TLSv1.3 ", "TLSvv1.3", "SSLv1.3", "TLSv1.1", "DTLSv13", ""
+  do
+    o~maxVersion = v
+    say v "no condition"
+  catch c = syntax
+    say "["v"]" c~code
+  end
+end
+::requires "oosockets.cls"
+----
+rc> 0
+out> TLSv1.3 1.3 1.3
+out> tlsv1.2 1.2 1.2
+out> TLS1.3 1.3 1.3
+out> Dtls1.2 1.2 1.2
+out> dTlSv1.3 1.3 1.3
+out> TLSV1.2 1.2 1.2
+out> [v1.3] 88.916
+out> [TLSv] 88.916
+out> [TLS 1.3] 88.916
+out> [TLSv1.3 ] 88.916
+out> [TLSvv1.3] 88.916
+out> [SSLv1.3] 88.916
+out> [TLSv1.1] 88.916
+out> [DTLSv13] 88.916
+out> [] 88.916
+
+# string: the settings in a line, without files or passwords
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new
+say o
+o~minVersion = "1.3"; say o~string
+o = .TLSOptions~new; o~maxVersion = "1.2"; say o~string
+o = .TLSOptions~new~trust(d"ca.pem"); say o~string
+o~trust(d"ca.pem"); say o~string
+o = .TLSOptions~new~certificate(d"server.pem"); say o~string
+o~certificate(d"server.pem"); say o~string
+o = .TLSOptions~new; o~clientCertificate = "Request"; say o~string
+o~clientCertificate = "none"; say o~string
+o = .TLSOptions~new~pin(copies("a", 64)); say o~string
+o~pin(copies("a", 64)); say o~string
+o = .TLSOptions~new; o~protocols = .array~of("h2"); say o~string
+o = .TLSOptions~new~trust(d"ca.pem")~certificate(d"server.pem")
+o~minVersion = "1.3"; o~clientCertificate = "require"
+o~protocols = .array~of("h2", "http/1.1"); o~pin(copies("a", 64))~pin(copies("b", 64))
+say o~string
+c = o~copy; c~maxVersion = "1.3"; c~minVersion = "1.2"; c~trust(d"ca.pem")
+say c~string
+say o~string
+signal on syntax
+say o~string(1)
+syntax:
+say condition("o")~code
+::requires "oosockets.cls"
+----
+rc> 0
+out> TLS 1.2-1.3, trust: system, stapling: request
+out> TLS 1.3, trust: system, stapling: request
+out> TLS 1.2, trust: system, stapling: request
+out> TLS 1.2-1.3, trust: 1 certificate, stapling: request
+out> TLS 1.2-1.3, trust: 2 certificates, stapling: request
+out> TLS 1.2-1.3, trust: system, own: 1 certificate, stapling: request
+out> TLS 1.2-1.3, trust: system, own: 2 certificates, stapling: request
+out> TLS 1.2-1.3, trust: system, client certificate: request, stapling: request
+out> TLS 1.2-1.3, trust: system, stapling: request
+out> TLS 1.2-1.3, trust: system, stapling: request, 1 pin
+out> TLS 1.2-1.3, trust: system, stapling: request, 2 pins
+out> TLS 1.2-1.3, trust: system, stapling: request, protocols: h2
+out> TLS 1.3, trust: 1 certificate, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
+out> TLS 1.2-1.3, trust: 2 certificates, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
+out> TLS 1.3, trust: 2 certificates, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
+out> 93.902
 
 # protocols: an Array of names of 1 to 255 bytes; a copy each time
 program

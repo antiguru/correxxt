@@ -1,7 +1,7 @@
 //! The settings of a TLS or DTLS connection, as a `TLSOptions` object holds
 //! them (`spec/src/oosockets/tlsoptions.md`): what is trusted, this end's own
 //! certificates, whether a server asks its clients for one, the pins, the
-//! application protocols and the oldest version taken.
+//! application protocols and the versions taken.
 //!
 //! The model belongs to no TLS library: [`super::config`] turns it into a
 //! `rustls` configuration, and the DTLS classes into their own.
@@ -39,26 +39,42 @@ impl ClientAuth {
     }
 }
 
-/// The oldest version of the protocol taken (`r[oosockets.tlsoptions.minversion]`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum MinVersion {
-    #[default]
+/// A version of TLS, the oldest taken or the newest spoken
+/// (`r[oosockets.tlsoptions.minversion]`, `r[oosockets.tlsoptions.maxversion]`).
+/// The order is the versions' own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Version {
     V1_2,
     V1_3,
 }
 
-impl MinVersion {
+impl Version {
     pub(crate) fn word(self) -> &'static str {
         match self {
-            MinVersion::V1_2 => "1.2",
-            MinVersion::V1_3 => "1.3",
+            Version::V1_2 => "1.2",
+            Version::V1_3 => "1.3",
         }
     }
 
-    pub(crate) fn from_word(word: &[u8]) -> Option<MinVersion> {
-        [MinVersion::V1_2, MinVersion::V1_3]
+    /// The version a word names: its number, `1.2` or `1.3`, alone or after
+    /// `TLS` or `DTLS` and maybe a `v`, as `protocol` says it, these letters
+    /// in any case (`r[oosockets.tlsoptions.versions]`).
+    pub(crate) fn from_word(word: &[u8]) -> Option<Version> {
+        let prefixed = |prefix: &[u8]| {
+            word.get(..prefix.len())
+                .filter(|head| head.eq_ignore_ascii_case(prefix))
+                .map(|_| &word[prefix.len()..])
+        };
+        let number = match prefixed(b"DTLS").or_else(|| prefixed(b"TLS")) {
+            Some(rest) => match rest.first() {
+                Some(b'v' | b'V') => &rest[1..],
+                _ => rest,
+            },
+            None => word,
+        };
+        [Version::V1_2, Version::V1_3]
             .into_iter()
-            .find(|version| version.word().as_bytes() == word)
+            .find(|version| version.word().as_bytes() == number)
     }
 }
 
@@ -122,7 +138,7 @@ pub(crate) fn name_matches(pattern: &[u8], host: &[u8]) -> bool {
 }
 
 /// The settings of a `TLSOptions` object.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct Settings {
     /// The certificates trusted explicitly, empty where the system decides.
     pub(crate) trusted: Vec<CertificateDer<'static>>,
@@ -133,7 +149,25 @@ pub(crate) struct Settings {
     pub(crate) pins: Vec<[u8; 32]>,
     /// The application protocols, the preferred first.
     pub(crate) protocols: Vec<Vec<u8>>,
-    pub(crate) min_version: MinVersion,
+    /// The oldest version taken and the newest spoken, the oldest never
+    /// the newer of the two.
+    pub(crate) min_version: Version,
+    pub(crate) max_version: Version,
+}
+
+impl Default for Settings {
+    /// The settings of `TLSOptions~new` (`r[oosockets.tlsoptions.new]`).
+    fn default() -> Settings {
+        Settings {
+            trusted: Vec::new(),
+            own: Vec::new(),
+            client_auth: ClientAuth::default(),
+            pins: Vec::new(),
+            protocols: Vec::new(),
+            min_version: Version::V1_2,
+            max_version: Version::V1_3,
+        }
+    }
 }
 
 impl Settings {

@@ -69,8 +69,6 @@ fn file_text(directive: &str, name: &str, password: &str) -> String {
 struct End {
     settings: Settings,
     host: String,
-    /// Whether the end takes TLS 1.2 only, which no setting makes.
-    only_1_2: bool,
 }
 
 fn end(words: &str) -> End {
@@ -114,7 +112,8 @@ fn end(words: &str) -> End {
                 settings.pins.push(x509::sha256(&identity[0]));
             }
             "auth" => settings.client_auth = ClientAuth::from_word(value.as_bytes()).unwrap(),
-            "min" => settings.min_version = MinVersion::from_word(value.as_bytes()).unwrap(),
+            "min" => settings.min_version = Version::from_word(value.as_bytes()).unwrap(),
+            "max" => settings.max_version = Version::from_word(value.as_bytes()).unwrap(),
             "alpn" => {
                 settings.protocols = value
                     .split(',')
@@ -122,7 +121,6 @@ fn end(words: &str) -> End {
                     .collect()
             }
             "host" => end.host = value.to_string(),
-            "only1.2" => end.only_1_2 = true,
             other => panic!("unknown setting {other:?}"),
         }
     }
@@ -167,40 +165,14 @@ fn handshake(input: &str) -> String {
     }
     let client_end = end(client_words);
     let server_end = end(server_words);
-    let (client_config, named) = if client_end.only_1_2 {
-        let verifier = ServerVerifier::new(Arc::new(client_end.settings.clone())).unwrap();
-        let config = ClientConfig::builder_with_provider(provider())
-            .with_protocol_versions(&[&rustls::version::TLS12])
-            .unwrap()
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(verifier))
-            .with_no_client_auth();
-        (Arc::new(config), NamedIssuers::default())
-    } else {
-        match client(&client_end.settings) {
-            Ok(client) => (client.config, client.named),
-            Err(error) => return format!("client configuration: {error}\n"),
-        }
+    let (client_config, named) = match client(&client_end.settings) {
+        Ok(client) => (client.config, client.named),
+        Err(error) => return format!("client configuration: {error}\n"),
     };
-    let server_config = if server_end.only_1_2 {
-        let settings = Arc::new(server_end.settings.clone());
-        let identities = Arc::new(ServerIdentities {
-            keys: certified(&settings).unwrap(),
-            settings,
-        });
-        Arc::new(
-            ServerConfig::builder_with_provider(provider())
-                .with_protocol_versions(&[&rustls::version::TLS12])
-                .unwrap()
-                .with_no_client_auth()
-                .with_cert_resolver(identities),
-        )
-    } else {
-        match server(&server_end.settings) {
-            Ok(config) => config,
-            Err(ServerError::Refused(refusal)) => return format!("refused: {refusal:?}\n"),
-            Err(ServerError::Tls(error)) => return format!("server configuration: {error}\n"),
-        }
+    let server_config = match server(&server_end.settings) {
+        Ok(config) => config,
+        Err(ServerError::Refused(refusal)) => return format!("refused: {refusal:?}\n"),
+        Err(ServerError::Tls(error)) => return format!("server configuration: {error}\n"),
     };
     let host = ServerName::try_from(client_end.host.clone()).unwrap();
     let mut client = Connection::from(ClientConnection::new(client_config, host).unwrap());

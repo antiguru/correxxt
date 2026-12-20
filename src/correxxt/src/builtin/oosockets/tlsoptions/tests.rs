@@ -73,10 +73,12 @@ fn copy_shares_the_lists() {
     assert_eq!(copy.settings().pins.len(), 1);
     let mut copy = copy.clone();
     copy.protocols.push(b"h2".to_vec());
-    copy.min_version = super::MinVersion::V1_3;
+    copy.min_version = super::Version::V1_3;
+    copy.max_version = super::Version::V1_2;
     copy.client_auth = super::ClientAuth::Require;
     let settings = original.settings();
     assert!(settings.protocols.is_empty());
-    assert_eq!(settings.min_version, super::MinVersion::V1_2);
+    assert_eq!(settings.min_version, super::Version::V1_2);
+    assert_eq!(settings.max_version, super::Version::V1_3);
     assert_eq!(settings.client_auth, super::ClientAuth::None);
 }

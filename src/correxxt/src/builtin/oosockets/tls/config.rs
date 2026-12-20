@@ -24,7 +24,7 @@ use rustls::{
 };
 use rustls_pki_types::{CertificateDer, ServerName, UnixTime};
 
-use super::settings::{ClientAuth, MinVersion, Settings, name_matches};
+use super::settings::{ClientAuth, Settings, Version, name_matches};
 use super::x509::{self, AltName};
 use crate::Failure;
 use crate::error::Raised;
@@ -35,14 +35,19 @@ pub(crate) fn provider() -> Arc<CryptoProvider> {
     Arc::clone(PROVIDER.get_or_init(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider())))
 }
 
-/// The versions of TLS taken from `oldest` on.
-fn versions(oldest: MinVersion) -> &'static [&'static SupportedProtocolVersion] {
-    static FROM_1_2: [&SupportedProtocolVersion; 2] =
+/// The versions of TLS from `oldest` to `newest`
+/// (`r[oosockets.tlsoptions.maxversion]`). None where `oldest` is the newer,
+/// which the settings never have.
+fn versions(oldest: Version, newest: Version) -> &'static [&'static SupportedProtocolVersion] {
+    static BOTH: [&SupportedProtocolVersion; 2] =
         [&rustls::version::TLS13, &rustls::version::TLS12];
-    static FROM_1_3: [&SupportedProtocolVersion; 1] = [&rustls::version::TLS13];
-    match oldest {
-        MinVersion::V1_2 => &FROM_1_2,
-        MinVersion::V1_3 => &FROM_1_3,
+    static ONLY_1_2: [&SupportedProtocolVersion; 1] = [&rustls::version::TLS12];
+    static ONLY_1_3: [&SupportedProtocolVersion; 1] = [&rustls::version::TLS13];
+    match (oldest, newest) {
+        (Version::V1_2, Version::V1_3) => &BOTH,
+        (Version::V1_2, Version::V1_2) => &ONLY_1_2,
+        (Version::V1_3, Version::V1_3) => &ONLY_1_3,
+        (Version::V1_3, Version::V1_2) => &[],
     }
 }
 
@@ -644,7 +649,7 @@ pub(crate) fn client(settings: &Settings) -> Result<Client, Error> {
         named: Arc::clone(&named),
     });
     let mut config = ClientConfig::builder_with_provider(provider())
-        .with_protocol_versions(versions(settings.min_version))?
+        .with_protocol_versions(versions(settings.min_version, settings.max_version))?
         .dangerous()
         .with_custom_certificate_verifier(verifier)
         .with_client_cert_resolver(identities);
@@ -682,7 +687,7 @@ pub(crate) fn server(settings: &Settings) -> Result<Arc<ServerConfig>, ServerErr
         settings: Arc::clone(&settings),
     });
     let builder = ServerConfig::builder_with_provider(provider())
-        .with_protocol_versions(versions(settings.min_version))
+        .with_protocol_versions(versions(settings.min_version, settings.max_version))
         .map_err(ServerError::Tls)?;
     let mut config = if settings.client_auth == ClientAuth::None {
         builder.with_no_client_auth().with_cert_resolver(identities)

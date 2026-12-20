@@ -631,6 +631,57 @@ out> 88.914 [options] TLSOptions
 out> 48.4 [timed out] TLS
 out> 48.4 [connection refused] SOCKET
 
+# the versions: maxVersion 1.2 on either end makes TLS 1.2, and ends without
+# a version in common both fail
+program
+d = "tests/oosockets_tls/"
+do case over "client 1.2", "server 1.2", "none in common"
+  co = .TLSOptions~new~trust(d"ca.pem")
+  so = .TLSOptions~new~certificate(d"server.pem")
+  select
+    when case == "client 1.2" then co~maxVersion = "1.2"
+    when case == "server 1.2" then so~maxVersion = "1.2"
+    otherwise
+      so~maxVersion = "1.2"
+      co~minVersion = "1.3"
+  end
+  srv = .TLSServerSocket~new(0, so, "127.0.0.1")
+  reply = .Server~new~start("serve", srv)
+  do
+    c = .TLSSocket~new("localhost", srv~localPort, co, 10)
+    c~lineOut("hello")
+    say case": client" c~protocol
+    c~close
+  catch e = syntax
+    parse value e~additional[1] with what " ("
+    say case": client" "["what"]" e~additional[6]
+  end
+  say case": server" reply~result
+  srv~close
+end
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  do
+    line = s~lineIn
+    answer = s~protocol line
+  catch notready
+    answer = s~description
+  end
+  s~close
+  return answer
+----
+rc> 0
+out> client 1.2: client TLSv1.2
+out> client 1.2: server TLSv1.2 hello
+out> server 1.2: client TLSv1.2
+out> server 1.2: server TLSv1.2 hello
+out> none in common: client [handshake failed: alert from the peer: protocol version] OTHER
+out> none in common: server ERROR:TLS handshake failed: no version or cipher in common
+
 # a peer that closes the connection with the client's first message unread,
 # which resets it, closes it during the handshake
 program

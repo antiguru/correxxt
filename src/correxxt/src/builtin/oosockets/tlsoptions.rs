@@ -14,7 +14,7 @@ use rustls_pki_types::CertificateDer;
 use super::error;
 use super::network::check_count;
 use super::tls::files::{self, FileError};
-use super::tls::settings::{ClientAuth, MinVersion, Own, Settings};
+use super::tls::settings::{ClientAuth, Own, Settings, Version};
 use super::tls::{config, x509};
 use crate::error::Raised;
 use crate::{Failure, Interp};
@@ -33,12 +33,29 @@ struct Lists {
 /// The native state of a `TLSOptions` object. A copy of the object shares
 /// `lists` with it and has the other settings of its own
 /// (`r[oosockets.tlsoptions.copy]`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Held {
     lists: Rc<RefCell<Lists>>,
     client_auth: ClientAuth,
     protocols: Vec<Vec<u8>>,
-    min_version: MinVersion,
+    /// The oldest version taken and the newest spoken; the oldest is never
+    /// the newer (`r[oosockets.tlsoptions.minversion]`).
+    min_version: Version,
+    max_version: Version,
+}
+
+impl Default for Held {
+    /// The settings of `new` (`r[oosockets.tlsoptions.new]`).
+    fn default() -> Held {
+        let settings = Settings::default();
+        Held {
+            lists: Rc::default(),
+            client_auth: settings.client_auth,
+            protocols: settings.protocols,
+            min_version: settings.min_version,
+            max_version: settings.max_version,
+        }
+    }
 }
 
 impl Held {
@@ -52,6 +69,7 @@ impl Held {
             pins: lists.pins.clone(),
             protocols: self.protocols.clone(),
             min_version: self.min_version,
+            max_version: self.max_version,
         }
     }
 }
@@ -189,8 +207,8 @@ fn array_items(interp: &mut Interp, value: ObjRef) -> Result<Option<Vec<Vec<u8>>
 // --- new ---------------------------------------------------------------------
 
 /// `init`: settings with nothing trusted explicitly, no certificate, no pin,
-/// no application protocol, `clientCertificate` `none` and `minVersion`
-/// `1.2` (`r[oosockets.tlsoptions.new]`).
+/// no application protocol, `clientCertificate` `none`, `minVersion` `1.2`
+/// and `maxVersion` `1.3` (`r[oosockets.tlsoptions.new]`).
 pub(crate) fn init(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -424,7 +442,49 @@ pub(crate) fn min_version(
     Ok(Some(interp.text(version.word().as_bytes())))
 }
 
-/// `minVersion=`: `1.2` or `1.3` as written, else 88.916
+/// `maxVersion`: `1.2` or `1.3` (`r[oosockets.tlsoptions.maxversion]`).
+pub(crate) fn max_version(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let version = read(interp, receiver)?.max_version;
+    Ok(Some(interp.text(version.word().as_bytes())))
+}
+
+/// The version the argument of the setter `name` names, else 88.916
+/// (`r[oosockets.tlsoptions.versions]`).
+fn version_argument(
+    interp: &mut Interp,
+    args: &[Option<ObjRef>],
+    name: &str,
+) -> Result<Version, Failure> {
+    let word = interp.string_representation(args[0].unwrap_or(ObjRef::NIL))?;
+    Version::from_word(&word).ok_or_else(|| {
+        Raised::syntax(
+            88,
+            916,
+            vec![name.as_bytes().to_vec(), b"\"1.2\", \"1.3\"".to_vec(), word],
+        )
+        .into()
+    })
+}
+
+/// 88.917 for the setter `name` given `found`, which would be `relation`
+/// the other end of the versions, the attribute `other` with `limit`
+/// (`r[oosockets.tlsoptions.minversion]`).
+fn crossed(name: &str, found: Version, relation: &str, other: &str, limit: Version) -> Failure {
+    let text = format!(
+        "must not be {relation} {other} ({}); found {}",
+        limit.word(),
+        found.word()
+    );
+    Raised::syntax(88, 917, vec![name.as_bytes().to_vec(), text.into_bytes()]).into()
+}
+
+/// `minVersion=`: a version, not above `maxVersion` (88.916, 88.917)
 /// (`r[oosockets.tlsoptions.minversion]`).
 pub(crate) fn set_min_version(
     interp: &mut Interp,
@@ -433,17 +493,42 @@ pub(crate) fn set_min_version(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 1, 1)?;
-    read(interp, receiver)?;
-    let word = interp.string_representation(args[0].unwrap_or(ObjRef::NIL))?;
-    let Some(version) = MinVersion::from_word(&word) else {
-        return Err(Raised::syntax(
-            88,
-            916,
-            vec![b"minVersion".to_vec(), b"\"1.2\", \"1.3\"".to_vec(), word],
-        )
-        .into());
-    };
+    let newest = read(interp, receiver)?.max_version;
+    let version = version_argument(interp, args, "minVersion")?;
+    if version > newest {
+        return Err(crossed(
+            "minVersion",
+            version,
+            "above",
+            "maxVersion",
+            newest,
+        ));
+    }
     change(interp, receiver, |held| held.min_version = version)?;
+    Ok(None)
+}
+
+/// `maxVersion=`: a version, not below `minVersion` (88.916, 88.917)
+/// (`r[oosockets.tlsoptions.maxversion]`).
+pub(crate) fn set_max_version(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 1, 1)?;
+    let oldest = read(interp, receiver)?.min_version;
+    let version = version_argument(interp, args, "maxVersion")?;
+    if version < oldest {
+        return Err(crossed(
+            "maxVersion",
+            version,
+            "below",
+            "minVersion",
+            oldest,
+        ));
+    }
+    change(interp, receiver, |held| held.max_version = version)?;
     Ok(None)
 }
 
@@ -547,6 +632,75 @@ pub(crate) fn pins(
         .map(|pin| x509::hex(pin).into_bytes())
         .collect();
     Ok(Some(string_array(interp, items)))
+}
+
+// --- string ----------------------------------------------------------------------
+
+/// `count` things, `one` or its plural with an `s`: `1 pin`, `2 pins`.
+fn counted(count: usize, one: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {one}s")
+    }
+}
+
+/// The settings in a line, as `string` says them
+/// (`r[oosockets.tlsoptions.string]`): the versions, what is trusted and the
+/// stapling always, then this end's certificates, the clients' certificate,
+/// the pins and the application protocols where they are set. No file and
+/// no password is in it.
+fn line(settings: &Settings) -> Vec<u8> {
+    let mut parts = vec![if settings.min_version == settings.max_version {
+        format!("TLS {}", settings.min_version.word())
+    } else {
+        format!(
+            "TLS {}-{}",
+            settings.min_version.word(),
+            settings.max_version.word()
+        )
+    }];
+    parts.push(if settings.trusted.is_empty() {
+        "trust: system".to_owned()
+    } else {
+        format!("trust: {}", counted(settings.trusted.len(), "certificate"))
+    });
+    if !settings.own.is_empty() {
+        parts.push(format!(
+            "own: {}",
+            counted(settings.own.len(), "certificate")
+        ));
+    }
+    if settings.client_auth != ClientAuth::None {
+        parts.push(format!(
+            "client certificate: {}",
+            settings.client_auth.word()
+        ));
+    }
+    // The package has no setting of stapling: the line says that setting's
+    // default.
+    parts.push("stapling: request".to_owned());
+    if !settings.pins.is_empty() {
+        parts.push(counted(settings.pins.len(), "pin"));
+    }
+    let mut line = parts.join(", ").into_bytes();
+    if !settings.protocols.is_empty() {
+        line.extend_from_slice(b", protocols: ");
+        line.extend_from_slice(&settings.protocols.join(&b' '));
+    }
+    line
+}
+
+/// `string`: the settings in a line (`r[oosockets.tlsoptions.string]`).
+pub(crate) fn string(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let settings = read(interp, receiver)?;
+    Ok(Some(interp.text_built(line(&settings))))
 }
 
 #[cfg(test)]

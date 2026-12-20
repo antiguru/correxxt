@@ -304,10 +304,13 @@
 ::method "clientCertificate=" unguarded external "LIBRARY oosockets TLSOptions_setClientCertificate"
 ::method minVersion unguarded external "LIBRARY oosockets TLSOptions_minVersion"
 ::method "minVersion=" unguarded external "LIBRARY oosockets TLSOptions_setMinVersion"
+::method maxVersion unguarded external "LIBRARY oosockets TLSOptions_maxVersion"
+::method "maxVersion=" unguarded external "LIBRARY oosockets TLSOptions_setMaxVersion"
 ::method protocols unguarded external "LIBRARY oosockets TLSOptions_protocols"
 ::method "protocols=" unguarded external "LIBRARY oosockets TLSOptions_setProtocols"
 ::method pin unguarded external "LIBRARY oosockets TLSOptions_pin"
 ::method pins unguarded external "LIBRARY oosockets TLSOptions_pins"
+::method string unguarded external "LIBRARY oosockets TLSOptions_string"
 
 ::method openSSLVersion class unguarded
   use strict arg

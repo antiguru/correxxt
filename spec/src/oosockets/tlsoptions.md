@@ -10,7 +10,7 @@ A `TLSOptions` of [the ooSockets package](index.md) holds the settings of a TLS
 or DTLS connection, for either end: which certificates are trusted, which
 certificates this end presents, whether a server asks its clients for one,
 which fingerprints a client pins, which application protocols this end speaks,
-and the oldest protocol version it takes. The socket classes read the settings
+and which versions of the protocol it takes. The socket classes read the settings
 when they make a connection; [the trust rules](r:oosockets.index.trust) say how
 the certificates are verified with them. No setting turns the verification off.
 
@@ -18,19 +18,19 @@ r[oosockets.tlsoptions.new]
 `new` returns a `TLSOptions` that trusts no certificate explicitly, so that the
 system decides ([the system rule](r:oosockets.index.trust.system)), has no
 certificate of its own, pins nothing, speaks no application protocol, has
-`clientCertificate` `none` and `minVersion` `1.2`. It takes no argument, and
-one raises `SYNTAX 93.902` ([the deviation
+`clientCertificate` `none`, `minVersion` `1.2` and `maxVersion` `1.3`. It
+takes no argument, and one raises `SYNTAX 93.902` ([the deviation
 rule](r:oosockets.tlsoptions.deviation.223)).
 
 ```rexx
 o = .TLSOptions~new
-say o~clientCertificate o~minVersion
+say o~clientCertificate o~minVersion o~maxVersion
 say o~trusted~items o~pins~items o~protocols~items
 ::requires "oosockets.cls"
 ```
 
 ```output
-none 1.2
+none 1.2 1.3
 0 0 0
 ```
 
@@ -38,9 +38,9 @@ r[oosockets.tlsoptions.copy]
 A copy of a `TLSOptions` (`copy`) shares with the original the certificates
 trusted, the certificates of its own and the pins: what `trust`,
 `certificate` or `pin` adds to either, before the copy was made or after, is
-held by both. The copy has its own `clientCertificate`, `minVersion` and
-`protocols`: assigning one of them in the copy does not change the original,
-nor the other way round.
+held by both. The copy has its own `clientCertificate`, `minVersion`,
+`maxVersion` and `protocols`: assigning one of them in the copy does not change
+the original, nor the other way round.
 
 ```rexx
 o = .TLSOptions~new
@@ -49,19 +49,20 @@ o~protocols = .array~of("h2")
 o~pin(copies("A", 64))
 c = o~copy
 c~minVersion = "1.2"
+c~maxVersion = "1.2"
 c~protocols = .array~of("h2", "http/1.1")
 c~clientCertificate = "require"
 c~pin(copies("B", 64))
 o~pin(copies("C", 64))
-say o~minVersion o~protocols~items o~clientCertificate o~pins~items
-say c~minVersion c~protocols~items c~clientCertificate c~pins~items
+say o~minVersion o~maxVersion o~protocols~items o~clientCertificate o~pins~items
+say c~minVersion c~maxVersion c~protocols~items c~clientCertificate c~pins~items
 say c~pins[2]
 ::requires "oosockets.cls"
 ```
 
 ```output
-1.3 1 none 3
-1.2 2 require 3
+1.3 1.3 1 none 3
+1.2 1.2 2 require 3
 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 ```
 
@@ -282,7 +283,7 @@ certificates it trusts, in their order.
 
 r[oosockets.tlsoptions.client]
 A client offers the protocols of `protocols`, and the versions from
-`minVersion` on; it verifies its server's certificate by [the trust
+`minVersion` to `maxVersion`; it verifies its server's certificate by [the trust
 rules](r:oosockets.index.trust) and then by its pins, and presents a
 certificate of its own only to a server that asks for one.
 
@@ -296,8 +297,11 @@ certificates but trust no certificate explicitly `88.938`.
 
 r[oosockets.tlsoptions.minversion]
 `minVersion` returns the oldest version of the protocol taken, `1.2` or `1.3`.
-Assigning it takes the string `1.2` or `1.3` as written, and anything else
-raises `SYNTAX 88.916`. Both ends take the versions from it on, up to 1.3.
+Assigning it takes [a version](r:oosockets.tlsoptions.versions); anything else
+raises `SYNTAX 88.916`, and a version newer than `maxVersion` raises `SYNTAX
+88.917`, both leaving the setting as it was. Both ends take the versions from
+`minVersion` to `maxVersion`, and a handshake with an end that takes none of
+them fails ([the failure rule](r:oosockets.tlssocket.failures)).
 
 ```rexx
 o = .TLSOptions~new
@@ -313,6 +317,62 @@ say condition("o")~code o~minVersion
 ```output
 1.3
 88.916 1.3
+```
+
+r[oosockets.tlsoptions.maxversion]
+`maxVersion` returns the newest version of the protocol spoken, `1.3` or
+`1.2`. Assigning it takes [a version](r:oosockets.tlsoptions.versions);
+anything else raises `SYNTAX 88.916`, and a version older than `minVersion`
+raises `SYNTAX 88.917`, both leaving the setting as it was. With `1.2`, a
+client speaks TLS 1.2 with a server that has TLS 1.3 too, and a server with a
+client that has it.
+
+```rexx
+o = .TLSOptions~new
+o~maxVersion = "1.2"
+say o~minVersion o~maxVersion
+signal on syntax
+o~minVersion = "1.3"
+syntax:
+c = condition("o")
+say c~code c~additional[2]
+say o~minVersion o~maxVersion
+::requires "oosockets.cls"
+```
+
+```output
+1.2 1.2
+88.917 must not be above maxVersion (1.2); found 1.3
+1.2 1.2
+```
+
+r[oosockets.tlsoptions.versions]
+A version is given as its number, `1.2` or `1.3`, alone or after `TLS` or
+`DTLS` and maybe a `v`, these letters in any case, so that what `protocol`
+returns ([the protocol rule](r:oosockets.tlssocket.protocol)) can be given
+back: `TLSv1.3`, `tls1.3` and `DTLSv1.3` are `1.3`. Nothing else is a
+version, blanks around it included, and `minVersion` and `maxVersion` return
+the number alone.
+
+```rexx
+o = .TLSOptions~new
+do v over "TLSv1.3", "tls1.2", "DTLSv1.3", "TLS 1.3", "v1.3"
+  do
+    o~maxVersion = v
+    say v "->" o~maxVersion
+  catch c = syntax
+    say v "->" c~code
+  end
+end
+::requires "oosockets.cls"
+```
+
+```output
+TLSv1.3 -> 1.3
+tls1.2 -> 1.2
+DTLSv1.3 -> 1.3
+TLS 1.3 -> 88.916
+v1.3 -> 88.916
 ```
 
 r[oosockets.tlsoptions.protocols]
@@ -373,6 +433,38 @@ say condition("o")~code o~pins~items
 ```output
 ABCD000000000000000000000000000000000000000000000000000000000000
 88.917 1
+```
+
+## The settings in a line
+
+r[oosockets.tlsoptions.string]
+`string` returns the settings in a line, for a message or a log, with no file
+name and no password in it. Its parts are separated by a comma and a blank, in
+this order: `TLS` and the versions, `1.2-1.3` from `minVersion` to
+`maxVersion`, or the one version where both are the same; `trust: system`
+where nothing is trusted explicitly, else `trust:` and the count of the
+certificates trusted; `own:` and the count of this end's certificates, where it
+has any; `client certificate:` and the `clientCertificate` setting, where it is
+not `none`; `stapling: request`; the count of the pins, where there are any;
+and `protocols:` and the application protocols separated by blanks, where there
+are any. A count is a number and `certificate` or `pin`, with an `s` after it
+for any count but one. It takes no argument; one raises `SYNTAX 93.902` ([the
+deviation rule](r:oosockets.tlsoptions.deviation.223)).
+
+```rexx
+o = .TLSOptions~new
+say o
+o~maxVersion = "1.2"
+o~clientCertificate = "require"
+o~protocols = .array~of("h2", "http/1.1")
+o~pin(copies("A", 64))~pin(copies("B", 64))
+say o
+::requires "oosockets.cls"
+```
+
+```output
+TLS 1.2-1.3, trust: system, stapling: request
+TLS 1.2, trust: system, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
 ```
 
 ## The TLS library
