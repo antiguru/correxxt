@@ -319,6 +319,8 @@ class DATETIME public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARA
   instance WEEKNUMBERDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance WEEKNUMBERYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance WEEKSINYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKSTART private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance WEEKSTART= private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
   instance YEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance YEARDAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class FROMBASEDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
