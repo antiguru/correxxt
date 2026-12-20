@@ -87,7 +87,7 @@ mod tests {
 
     /// **The package is there on a nightly build only**: on the stable build a
     /// `::REQUIRES` of it is 43.901, as for a file that does not exist
-    /// (`r[oosockets.index.nightly]`).
+    /// (spec: oosockets.index.nightly).
     #[test]
     fn requiring_the_package_fails_on_the_stable_build() {
         let (code, stdout, stderr) = run("say .TCPSocket~id\n::requires \"oosockets.cls\"\n");
@@ -104,7 +104,7 @@ mod tests {
 
     /// **The library is there on a nightly build only**: on the stable build a
     /// native bound from it is 98.903, as for a library that does not exist
-    /// (`r[oosockets.index.nightly]`).
+    /// (spec: oosockets.index.nightly).
     #[test]
     fn binding_a_native_fails_on_the_stable_build() {
         let (code, stdout, stderr) =

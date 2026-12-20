@@ -774,7 +774,7 @@ mod tests {
     use super::library_on;
 
     /// The `oosockets` library is there on the nightly channel only
-    /// (`r[oosockets.index.nightly]`).
+    /// (spec: oosockets.index.nightly).
     #[test]
     fn oosockets_is_a_library_on_the_nightly_channel_only() {
         let on = |nightly| library_on(b"oosockets", nightly).map(|library| library.name);

@@ -1343,7 +1343,7 @@ mod judging {
     }
 
     /// The stable build leaves out the ooSockets groups and keeps every other
-    /// group; a nightly build keeps them all (`r[oosockets.index.nightly]`).
+    /// group; a nightly build keeps them all (spec: oosockets.index.nightly).
     #[test]
     fn the_stable_build_leaves_out_the_oosockets_groups() {
         let groups = || {

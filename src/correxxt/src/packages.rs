@@ -90,7 +90,7 @@ mod tests {
     use super::lookup_on;
 
     /// `oosockets.cls` is found on the nightly channel only, under each name
-    /// a `::REQUIRES` may give it (`r[oosockets.index.nightly]`).
+    /// a `::REQUIRES` may give it (spec: oosockets.index.nightly).
     #[test]
     fn oosockets_is_shipped_on_the_nightly_channel_only() {
         for name in [&b"oosockets.cls"[..], b"oosockets", b"OOSockets.cls"] {

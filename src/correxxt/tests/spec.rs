@@ -1674,7 +1674,7 @@ fn an_experimental_pages_examples_run_on_nightly_only() {
 
 /// A page of the ooSockets chapter has its examples checked on a nightly build
 /// and left alone on a stable one, which does not ship the package
-/// (`r[oosockets.index.nightly]`): a right answer passes on both, a wrong one
+/// (spec: oosockets.index.nightly): a right answer passes on both, a wrong one
 /// fails on nightly only. The program fails on the stable build, so an example
 /// run there would fail whatever its output.
 #[test]
