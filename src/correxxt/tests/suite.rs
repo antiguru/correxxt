@@ -1349,7 +1349,10 @@ mod judging {
         let groups = || {
             vec![
                 ("base/bif".to_string(), "ABS".to_string()),
-                ("extensions/sockets".to_string(), "TCPServerSocket".to_string()),
+                (
+                    "extensions/sockets".to_string(),
+                    "TCPServerSocket".to_string(),
+                ),
                 ("extensions/rxsock".to_string(), "rxsock".to_string()),
             ]
         };

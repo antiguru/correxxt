@@ -107,9 +107,8 @@ mod tests {
     /// (`r[oosockets.index.nightly]`).
     #[test]
     fn binding_a_native_fails_on_the_stable_build() {
-        let (code, stdout, stderr) = run(
-            "say t()\n::routine t external \"LIBRARY oosockets oosockets_test_switches\"\n",
-        );
+        let (code, stdout, stderr) =
+            run("say t()\n::routine t external \"LIBRARY oosockets oosockets_test_switches\"\n");
         if crate::NIGHTLY {
             assert_eq!((code, &stdout[..]), (0, "0\n"), "{stderr}");
         } else {
