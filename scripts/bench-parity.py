@@ -23,11 +23,11 @@ PARSER_REF = "33cf252de3a7ca99b0dbe89a8fe2adb81c9c824b"
 CAP = 8 * 1024**3
 DEFAULT_CASES = ("cps", "svg", "wordcount", "parser")
 LOCAL_CASES = {
-    "grid-bfs": ("grid-bfs.rex", b"342 249408 48391080\n"),
-    "interpret": ("interpret.rex", b"540000\n"),
-    "listops": ("listops.rex", b"100000 1 100000 4800000\n"),
+    "grid-bfs": ("bench/parity/grid-bfs.rex", b"342 249408 48391080\n"),
+    "interpret": ("bench/programs/interpret.rex", b"540000\n"),
+    "listops": ("bench/programs/listops.rex", b"100000 1 100000 4800000\n"),
     "parse-delimiters": (
-        "parse-delimiters.rex",
+        "bench/parity/parse-delimiters.rex",
         b"[This is an awfully ][oring program]\n"
         b"[is an awfully ][oring program This]\n"
         b"[an awfully ][oring program This is]\n"
@@ -128,7 +128,7 @@ def prepare(cache, output, cases, fetch):
     for case in cases:
         if case in LOCAL_CASES:
             filename, _ = LOCAL_CASES[case]
-            paths[case] = ROOT / "bench/programs" / filename
+            paths[case] = ROOT / filename
     return paths
 
 
