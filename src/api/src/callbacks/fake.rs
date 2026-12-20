@@ -358,8 +358,8 @@ impl Surface for FakeHost {
         }
     }
 
-    fn new_buffer(&mut self, length: usize) -> ObjRef {
-        self.native(NativeState::zeroed(length))
+    fn new_buffer(&mut self, length: usize) -> Option<ObjRef> {
+        Some(self.native(NativeState::try_zeroed(length)?))
     }
 
     fn buffer_data(&mut self, buffer: ObjRef) -> Option<(POINTER, usize)> {

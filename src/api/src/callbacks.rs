@@ -73,8 +73,9 @@ pub trait Surface {
     /// [`Surface::new_raw_string`] made, that string's value.
     fn finish_string(&mut self, string: ObjRef, made: &[u8], length: usize);
 
-    /// A `Buffer` of `length` zero bytes.
-    fn new_buffer(&mut self, length: usize) -> ObjRef;
+    /// A `Buffer` of `length` zero bytes, or `None` where they can't be
+    /// allocated.
+    fn new_buffer(&mut self, length: usize) -> Option<ObjRef>;
 
     /// The address of a `Buffer`'s bytes and their length, or `None` for an
     /// object that is not one.
@@ -938,12 +939,17 @@ impl Activation<'_> {
             "RexxThreadInterface.NewBuffer",
             std::ptr::null_mut(),
             |cx| {
-                let buffer = cx
+                // `NULLOBJECT` where the bytes can't be allocated: the call
+                // fails and the program goes on.
+                match cx
                     .host
                     .surface()
                     .expect("checked by with_surface")
-                    .new_buffer(length);
-                cx.host.register_local(buffer)
+                    .new_buffer(length)
+                {
+                    Some(buffer) => cx.host.register_local(buffer),
+                    None => std::ptr::null_mut(),
+                }
             },
         )
     }

@@ -1300,7 +1300,7 @@ fn a_native_buffers_bytes_are_charged_and_held() {
     const N: usize = 1 << 20;
     let mut interp = Interp::new();
     let before = interp.heap.bytes_since();
-    let buffer = interp.new_buffer(N);
+    let buffer = interp.new_buffer(N).expect("a buffer");
     assert!(
         interp.heap.bytes_since() >= before + N,
         "the trigger's count rose by at least the buffer's size"
@@ -1496,4 +1496,20 @@ fn a_handle_names_its_object_after_a_call_only_once_the_object_was_lent() {
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     assert_eq!(Host::resolve(&mut interp, handle), Some(object));
     interp.pop_native_frame();
+}
+
+/// **A `Buffer` whose bytes can't be allocated fails the call** (`NewBuffer`
+/// answers `NULLOBJECT`) and leaves the program running: one past what the
+/// system can hold, and one past the heap limit.
+#[test]
+fn a_buffer_that_cant_be_allocated_fails_the_call() {
+    use correxxt_api::callbacks::Surface;
+    let mut interp = Interp::new();
+    assert_eq!(interp.new_buffer(usize::MAX), None);
+    interp.heap_limit = Some(1 << 20);
+    assert_eq!(interp.new_buffer(2 << 20), None);
+    assert!(
+        interp.new_buffer(16).is_some(),
+        "a small buffer still is made"
+    );
 }
