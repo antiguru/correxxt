@@ -8,6 +8,8 @@ pub(crate) struct Shipped {
     pub(crate) name: &'static str,
     /// The package's source, from `packages/`.
     pub(crate) source: &'static [u8],
+    /// Whether only a nightly build ships it (`r[oosockets.index.nightly]`).
+    nightly_only: bool,
 }
 
 impl Shipped {
@@ -30,39 +32,89 @@ static SHIPPED: &[Shipped] = &[
     Shipped {
         name: "rxregexp.cls",
         source: include_bytes!("../packages/rxregexp.cls"),
+        nightly_only: false,
     },
     Shipped {
         name: "socket.cls",
         source: include_bytes!("../packages/socket.cls"),
+        nightly_only: false,
     },
     Shipped {
         name: "streamsocket.cls",
         source: include_bytes!("../packages/streamsocket.cls"),
+        nightly_only: false,
     },
     Shipped {
         name: "mime.cls",
         source: include_bytes!("../packages/mime.cls"),
+        nightly_only: false,
     },
     Shipped {
         name: "smtp.cls",
         source: include_bytes!("../packages/smtp.cls"),
+        nightly_only: false,
     },
     Shipped {
         name: "oosockets.cls",
         source: include_bytes!("../packages/oosockets.cls"),
+        nightly_only: true,
     },
 ];
 
 /// The shipped package a `::REQUIRES` of `name` finds: its file name, or that
 /// name without the `.cls` the search appends, as written or in lower case,
-/// as the file search tries them.
+/// as the file search tries them. A package only a nightly build ships is
+/// found on that build alone.
 pub(crate) fn lookup(name: &[u8]) -> Option<&'static Shipped> {
+    lookup_on(name, crate::NIGHTLY)
+}
+
+/// [`lookup`] on the channel `nightly` names, so a test can check the stable
+/// build's answer on a nightly build.
+fn lookup_on(name: &[u8], nightly: bool) -> Option<&'static Shipped> {
     let lower = name.to_ascii_lowercase();
-    SHIPPED.iter().find(|package| {
+    let mut shipped = SHIPPED
+        .iter()
+        .filter(|package| nightly || !package.nightly_only);
+    shipped.find(|package| {
         let full = package.name.as_bytes();
         let bare = full.strip_suffix(b".cls").unwrap_or(full);
         [name, &lower[..]]
             .iter()
             .any(|candidate| *candidate == full || *candidate == bare)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lookup_on;
+
+    /// `oosockets.cls` is found on the nightly channel only, under each name
+    /// a `::REQUIRES` may give it (`r[oosockets.index.nightly]`).
+    #[test]
+    fn oosockets_is_shipped_on_the_nightly_channel_only() {
+        for name in [&b"oosockets.cls"[..], b"oosockets", b"OOSockets.cls"] {
+            let nightly = lookup_on(name, true).map(|package| package.name);
+            assert_eq!(nightly, Some("oosockets.cls"));
+            assert!(lookup_on(name, false).is_none());
+        }
+    }
+
+    /// The classic socket packages and `rxregexp.cls` are shipped on both
+    /// channels.
+    #[test]
+    fn the_other_packages_are_shipped_on_both_channels() {
+        for name in [
+            "rxregexp.cls",
+            "socket.cls",
+            "streamsocket.cls",
+            "mime.cls",
+            "smtp.cls",
+        ] {
+            for nightly in [false, true] {
+                let found = lookup_on(name.as_bytes(), nightly).map(|package| package.name);
+                assert_eq!(found, Some(name), "nightly: {nightly}");
+            }
+        }
+    }
 }
