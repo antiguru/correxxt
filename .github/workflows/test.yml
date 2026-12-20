@@ -665,7 +665,10 @@ jobs:
       - name: Put the 32-bit compiler wrappers first
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
       - name: Cargo check
-        run: cargo check --locked --workspace --all-targets
+        # Nightly, the superset of the stable build (only the gate differs), so that the
+        # ooSockets test targets, which the stable-build jobs skip at run time, compile on
+        # 32-bit too (`docs/design/experimental.md`).
+        run: cargo check --locked --workspace --all-targets --features correxxt/nightly
 
   # 32-bit x86: run tests with Rust's i686 Linux toolchain as the host, on a
   # checkout without the submodule. Run selected tests on PRs and the full standalone
@@ -730,11 +733,6 @@ jobs:
         run: >-
           cargo nextest run --locked --workspace --profile standalone
           -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
-      - name: Allow unprivileged network namespaces
-        # tests/udp_send_timeout.rs needs one, and fails where it is refused. The pull-request
-        # filter above leaves it out.
-        if: github.event_name != 'pull_request'
-        run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
         run: cargo nextest run --locked --workspace --profile standalone
@@ -967,11 +965,13 @@ jobs:
       - name: The build compiles every loop
         # The spec examples and the corpus pass without the JIT too: this fails if the cfg did
         # not reach the crate.
-        run: cargo test --locked -p correxxt --features jit --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
+        run: cargo test --locked -p correxxt --features jit,nightly --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
       - name: Spec examples and corpus, every loop compiled
         env:
           REXX_CORPUS_GATE: "1"
-        run: cargo test --locked -p correxxt --features jit --test spec --test corpus
+        # Nightly, so that the examples of nightly-only packages (ooSockets) run with every loop
+        # compiled too (`r[oosockets.index.nightly]`); the stable build differs only in the gate.
+        run: cargo test --locked -p correxxt --features jit,nightly --test spec --test corpus
 
   fmt:
     name: Cargo fmt

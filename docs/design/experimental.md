@@ -173,11 +173,11 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   adds `--features nightly` to run the features themselves (my call).
 * In `test.yml`, only the job that builds the nextest archive passes `--features nightly`. The
   shards, the spec-against-oracle job and the stress runs reuse that archive, so they run nightly
-  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, i686, the BSF4ooRexx release
-  build, and the other workflows) keeps the default build, so the stable build is still compiled
-  and tested on every pull request (my call). Two jobs of other workflows build nightly, because
-  they are the only runs of a nightly-only package's tests: the ooTest suite gate in `gate.yml`
-  and the macOS standalone tests in `macos-nightly.yml` (below).
+  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, the i686 test run, the
+  BSF4ooRexx release build, and the other workflows) keeps the default build, so the stable build
+  is still compiled and tested on every pull request (my call). Four jobs build nightly where a
+  nightly-only package would otherwise lose a run or a check: the ooTest suite gate in `gate.yml`,
+  the macOS standalone tests in `macos-nightly.yml`, the i686 check, and `jit-eager` (below).
 * The stable refusal is a unit test of the parser with the stable channel passed explicitly. A
   test of that kind fails without the gate only if it asserts the refusal's error, not just that
   parsing fails.
@@ -215,8 +215,11 @@ the stable build ships neither. The first is ooSockets, `oosockets.cls` and the 
   which runs the stable release build, check the stable build's answer.
 * **CI.** The archive of `test.yml` is nightly, so the package's tests run on every pull request.
   The suite gate and the macOS standalone tests build nightly, since no other job runs the
-  package's suite groups or its tests on macOS. The other default-build jobs skip the package's
-  tests; MSRV, i686 and `pinning` therefore run them on no build.
+  package's suite groups or its tests on macOS, so macOS runs the nightly build only: the stable
+  path differs in the gate alone, and Linux and Windows cover the stable build. The i686 check
+  builds nightly, so the package's test targets compile on 32-bit, and `jit-eager` builds nightly,
+  so the chapter's examples run with every loop compiled. The other default-build jobs skip the
+  package's tests; MSRV, the i686 test run and `pinning` therefore run them on no build.
 * **Stabilising.** A nightly-only package ships on the stable build once a decision in
   `decisions.md` removes its mark.
 

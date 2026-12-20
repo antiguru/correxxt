@@ -747,7 +747,11 @@ fn of<B: Copy>(
     row: &[u8],
     table: fn(&RustLibrary) -> &'static [(&'static str, B)],
 ) -> Option<B> {
-    let held = libraries(crate::NIGHTLY)
+    // Unfiltered: a library only exists to answer here once `library` handed
+    // out its table, and that lookup is the one place the channel decides
+    // (spec: oosockets.index.nightly).
+    let held = LIBRARIES
+        .iter()
         .find(|candidate| library.name() == Some(candidate.name.as_bytes()))?;
     table(held)
         .iter()

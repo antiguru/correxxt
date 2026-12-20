@@ -18,7 +18,7 @@ on these pages works on the machine itself, without a network.
 
 r[oosockets.index.nightly]
 Only a nightly build of correxxt ships the package and its native library,
-`oosockets`; the stable build, which releases are, has neither. There
+`oosockets`; the stable build, which releases ship, has neither. There
 `::requires "oosockets.cls"` loads a file of that name where the search finds
 one and otherwise raises 43.901, as for any file that does not exist, and a
 native bound from the library `oosockets` raises 98.903, as for any library

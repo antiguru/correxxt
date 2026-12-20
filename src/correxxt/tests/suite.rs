@@ -849,12 +849,17 @@ fn on_this_build(groups: Vec<(String, String)>, nightly: bool) -> Vec<(String, S
     kept
 }
 
-/// The per-test record's groups line for this run.
-fn groups_line() -> String {
-    std::env::var(GROUPS_ENV).map_or_else(
-        |_| suite_rows::ALL_GROUPS_LINE.to_string(),
-        |names| format!("# groups {names}"),
-    )
+/// The per-test record's groups line for a run with `names` in [`GROUPS_ENV`]
+/// on a build that is `nightly` or not. Only a run that left no group out
+/// writes [`suite_rows::ALL_GROUPS_LINE`], so that the stable build's record,
+/// which lacks the ooSockets groups ([`on_this_build`]), is not taken for a
+/// full run ([`suite_rows::full_run_record`]).
+fn groups_line(names: Option<&str>, nightly: bool) -> String {
+    match names {
+        Some(names) => format!("# groups {names}"),
+        None if nightly => suite_rows::ALL_GROUPS_LINE.to_string(),
+        None => format!("# groups all but {OOSOCKETS_DIR}"),
+    }
 }
 
 fn suite_gate() -> bool {
@@ -1086,7 +1091,12 @@ fn l3_core_suite() {
     .expect("cannot write the oracle-difference report");
     fs::write(
         beside(suite_rows::TESTS_FILE),
-        per_test(&revision, &groups_line(), &results, &rows),
+        per_test(
+            &revision,
+            &groups_line(std::env::var(GROUPS_ENV).ok().as_deref(), correxxt::NIGHTLY),
+            &results,
+            &rows,
+        ),
     )
     .expect("cannot write the per-test record");
     let mut verdicts =
@@ -1311,8 +1321,8 @@ mod judging {
 
     use super::suite_rows::{Owner, Row, WHOLE_GROUP};
     use super::{
-        CapKind, GroupRun, group_verdict, judge, on_this_build, oracle_denominator, per_test,
-        renamed_out_by_rows,
+        CapKind, GroupRun, group_verdict, groups_line, judge, on_this_build, oracle_denominator,
+        per_test, renamed_out_by_rows,
     };
 
     fn set(names: &[&str]) -> BTreeSet<String> {
@@ -1360,6 +1370,21 @@ mod judging {
         let mut stable = groups();
         stable.remove(1);
         assert_eq!(on_this_build(groups(), false), stable);
+    }
+
+    #[test]
+    fn the_stable_builds_record_is_not_a_full_run() {
+        use super::suite_rows::{ALL_GROUPS_LINE, full_run_record};
+        let record = |line: String| {
+            format!("# ootest revision 13178\n{line}\ngroup\ttest\trow\toracle\tcrate\n")
+        };
+        assert_eq!(groups_line(None, true), ALL_GROUPS_LINE);
+        assert_eq!(
+            full_run_record(&record(groups_line(None, true)), "13178"),
+            Ok(())
+        );
+        assert!(full_run_record(&record(groups_line(None, false)), "13178").is_err());
+        assert_eq!(groups_line(Some("a/b"), true), "# groups a/b");
     }
 
     #[test]

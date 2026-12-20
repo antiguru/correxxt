@@ -119,4 +119,37 @@ mod tests {
             );
         }
     }
+
+    /// **A file of that name beside the program is found on either build**: the
+    /// shipped package is looked up after every search route, so a user's own
+    /// `oosockets.cls` loads on the stable build, which refuses only the
+    /// shipped one (spec: oosockets.index.nightly). The file here defines a
+    /// class the shipped package lacks, so the answer names which was loaded.
+    #[test]
+    fn a_file_of_the_packages_name_beside_the_program_is_found() {
+        let dir =
+            std::env::temp_dir().join(format!("correxxt-own-oosockets-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("the directory");
+        std::fs::write(
+            dir.join("oosockets.cls"),
+            "::class OwnSocketsMarker public\n",
+        )
+        .expect("the user's package");
+        let _turn = super::lookup::tests::turn();
+        let outcome = crate::run_program(
+            dir.join("t.rex").to_str().expect("a path"),
+            b"say .OwnSocketsMarker~id\n::requires \"oosockets.cls\"\n".to_vec(),
+            crate::Invocation::none(),
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (
+                outcome.exit_code,
+                String::from_utf8_lossy(&outcome.stdout).into_owned()
+            ),
+            (0, "OWNSOCKETSMARKER\n".to_string()),
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+    }
 }
