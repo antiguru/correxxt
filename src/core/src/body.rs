@@ -672,32 +672,48 @@ pub struct BufferState {
 /// moves the bytes to new storage and keeps the old until the last of those
 /// calls ends ([`BufferBytes::release`]); a shrink keeps the storage.
 ///
+/// The contents are the first `length` bytes of `room`. The room past them is
+/// initialized too, where a native call may have written through the address
+/// [`BufferState::writable`] lent it; a length that grows into it keeps what
+/// was written there, as `SetMutableBufferLength` does.
+///
 /// Only the growth methods here may reallocate: the slice it dereferences to
 /// cannot, and [`BufferBytes::edit`] refuses to.
 #[derive(Debug)]
 pub struct BufferBytes {
-    bytes: Vec<u8>,
+    room: Vec<u8>,
+    length: usize,
     lent: usize,
-    retired: Vec<Vec<u8>>,
+    /// The storages growth moved the bytes out of while lent, boxed so that
+    /// the rare case keeps every buffer's state small.
+    #[expect(
+        clippy::box_collection,
+        reason = "a box is one word where a Vec is three, and NativeState's size is capped"
+    )]
+    retired: Option<Box<Vec<Vec<u8>>>>,
 }
 
 impl BufferBytes {
     pub fn capacity(&self) -> usize {
-        self.bytes.capacity()
+        self.room.capacity()
     }
 
     /// Room for `additional` bytes past the length.
     pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError> {
-        if self.bytes.capacity() - self.bytes.len() >= additional {
+        let needed = self.length.saturating_add(additional);
+        if self.room.capacity() >= needed {
             return Ok(());
         }
         if self.lent == 0 {
-            return self.bytes.try_reserve_exact(additional);
+            return self
+                .room
+                .try_reserve_exact(needed.saturating_sub(self.room.len()));
         }
         let mut moved = Vec::new();
-        moved.try_reserve_exact(self.bytes.len().saturating_add(additional))?;
-        moved.extend_from_slice(&self.bytes);
-        self.retired.push(std::mem::replace(&mut self.bytes, moved));
+        moved.try_reserve_exact(needed.max(self.room.len()))?;
+        moved.extend_from_slice(&self.room);
+        let old = std::mem::replace(&mut self.room, moved);
+        self.retired.get_or_insert_default().push(old);
         Ok(())
     }
 
@@ -709,44 +725,91 @@ impl BufferBytes {
         }
     }
 
+    /// Makes the room's first `length` bytes initialized, as zeros where
+    /// they were not yet, within the storage already reserved.
+    fn initialize_to(&mut self, length: usize) {
+        if self.room.len() < length {
+            self.room.resize(length, 0);
+        }
+    }
+
     pub fn extend_from_slice(&mut self, bytes: &[u8]) {
         self.reserve_exact(bytes.len());
-        self.bytes.extend_from_slice(bytes);
+        let end = self.length + bytes.len();
+        self.initialize_to(end);
+        self.room[self.length..end].copy_from_slice(bytes);
+        self.length = end;
     }
 
     pub fn resize(&mut self, length: usize, value: u8) {
-        self.reserve_exact(length.saturating_sub(self.bytes.len()));
-        self.bytes.resize(length, value);
+        self.reserve_exact(length.saturating_sub(self.length));
+        if length > self.length {
+            self.initialize_to(length);
+            self.room[self.length..length].fill(value);
+        }
+        self.length = length;
     }
 
     pub fn truncate(&mut self, length: usize) {
-        self.bytes.truncate(length);
+        self.length = self.length.min(length);
     }
 
     pub fn clear(&mut self) {
-        self.bytes.clear();
+        self.length = 0;
+    }
+
+    /// The length set to `length`, keeping the bytes the room holds up to
+    /// it, what a native call wrote past the old length included, and zeros
+    /// past the room.
+    pub fn set_length(&mut self, length: usize) {
+        if length > self.room.len() {
+            self.reserve_exact(length - self.length);
+            self.initialize_to(length);
+        }
+        self.length = length;
     }
 
     /// `Vec::shrink_to`, which keeps lent storage where it is.
     pub fn shrink_to(&mut self, capacity: usize) {
         if self.lent == 0 {
-            self.bytes.shrink_to(capacity);
+            self.room.truncate(self.length.max(capacity));
+            self.room.shrink_to(capacity);
         }
     }
 
     /// Runs `edit` over the bytes as a `Vec` that it may shorten or rewrite
-    /// but not grow past its capacity.
+    /// but not grow past its capacity. The room past the contents is given
+    /// up, so it reads as zeros where it is lent again.
     ///
     /// # Panics
     /// Where `edit` reallocated lent storage.
     pub fn edit<R>(&mut self, edit: impl FnOnce(&mut Vec<u8>) -> R) -> R {
-        let address = self.bytes.as_ptr();
-        let answer = edit(&mut self.bytes);
+        self.room.truncate(self.length);
+        let address = self.room.as_ptr();
+        let answer = edit(&mut self.room);
         assert!(
-            self.lent == 0 || std::ptr::eq(address, self.bytes.as_ptr()),
+            self.lent == 0 || std::ptr::eq(address, self.room.as_ptr()),
             "a buffer edit reallocated lent storage"
         );
+        self.length = self.room.len();
         answer
+    }
+
+    /// The address of the room and how much of it is writable: `wanted`
+    /// bytes, or where they can't be reserved, what the storage holds. All of
+    /// it is initialized, the bytes not yet written as zeros, so what a
+    /// native call writes there is kept.
+    pub fn writable(&mut self, wanted: usize) -> (*mut u8, usize) {
+        let room = if self
+            .try_reserve_exact(wanted.saturating_sub(self.length))
+            .is_ok()
+        {
+            wanted
+        } else {
+            self.room.capacity()
+        };
+        self.initialize_to(room);
+        (self.room.as_mut_ptr(), room)
     }
 
     /// One more native call holds the bytes' address.
@@ -759,29 +822,30 @@ impl BufferBytes {
     pub fn release(&mut self) {
         self.lent = self.lent.saturating_sub(1);
         if self.lent == 0 {
-            self.retired.clear();
+            self.retired = None;
         }
     }
 
     /// How many storages growth has moved the bytes out of while lent.
     pub fn retired(&self) -> usize {
-        self.retired.len()
+        self.retired.as_ref().map_or(0, |retired| retired.len())
     }
 }
 
 impl Clone for BufferBytes {
     /// A copy's bytes, which no call holds.
     fn clone(&self) -> BufferBytes {
-        BufferBytes::from(self.bytes.clone())
+        BufferBytes::from(self.to_vec())
     }
 }
 
 impl From<Vec<u8>> for BufferBytes {
     fn from(bytes: Vec<u8>) -> BufferBytes {
         BufferBytes {
-            bytes,
+            length: bytes.len(),
+            room: bytes,
             lent: 0,
-            retired: Vec::new(),
+            retired: None,
         }
     }
 }
@@ -790,13 +854,13 @@ impl std::ops::Deref for BufferBytes {
     type Target = [u8];
 
     fn deref(&self) -> &[u8] {
-        &self.bytes
+        &self.room[..self.length]
     }
 }
 
 impl std::ops::DerefMut for BufferBytes {
     fn deref_mut(&mut self) -> &mut [u8] {
-        &mut self.bytes
+        &mut self.room[..self.length]
     }
 }
 
@@ -827,19 +891,13 @@ impl BufferState {
 
     /// The bytes' address, writable up to the capacity answered with it.
     ///
-    /// A copy's `Vec` holds only its length, so the allocation is grown to
-    /// the capacity here; where that fails the capacity drops to what the
-    /// allocation holds.
+    /// A copy holds only its contents, so the room is grown to the capacity
+    /// here, and zeroed where nothing was written; where that fails the
+    /// capacity drops to what the storage holds.
     pub fn writable(&mut self) -> (*mut u8, usize) {
-        if self.bytes.capacity() < self.capacity
-            && self
-                .bytes
-                .try_reserve_exact(self.capacity.saturating_sub(self.bytes.len()))
-                .is_err()
-        {
-            self.capacity = self.bytes.capacity();
-        }
-        (self.bytes.as_mut_ptr(), self.capacity)
+        let (address, room) = self.bytes.writable(self.capacity);
+        self.capacity = room;
+        (address, room)
     }
 
     /// Zero empties the contents and takes the capacity back to `default_size`;

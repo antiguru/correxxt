@@ -385,7 +385,7 @@ impl Surface for FakeHost {
     fn set_mutable_buffer_length(&mut self, buffer: ObjRef, length: usize) -> Option<usize> {
         let state = self.state(buffer)?.buffer_mut()?;
         let length = length.min(state.capacity);
-        state.bytes.resize(length, 0);
+        state.bytes.set_length(length);
         Some(length)
     }
 

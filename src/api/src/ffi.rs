@@ -7442,6 +7442,34 @@ mod tests {
         assert_eq!(&contents.bytes[..], b"zzz");
     }
 
+    /// **A length set after bytes were written through the buffer's address
+    /// keeps them** (#1718): `SetMutableBufferLength` makes the bytes written
+    /// past the old length the contents, and the room nothing was written to
+    /// reads as NULs.
+    #[test]
+    fn a_length_set_after_a_write_keeps_the_written_bytes() {
+        let mut host = FakeHost::new();
+        let buffer = crate::callbacks::Surface::new_mutable_buffer(&mut host, 10);
+        let buffer = host.locals.register(buffer);
+        let (read, refused) = with_thread(&mut host, |thread, table| {
+            // SAFETY: `buffer` is registered, and the address is written and
+            // read only within the capacity of 10.
+            unsafe {
+                let data = (table.MutableBufferData)(thread, buffer.cast()).cast::<u8>();
+                std::ptr::copy_nonoverlapping(b"hello".as_ptr(), data, 5);
+                let set = (table.SetMutableBufferLength)(thread, buffer.cast(), 7);
+                let data = (table.MutableBufferData)(thread, buffer.cast()).cast::<u8>();
+                (set, std::slice::from_raw_parts(data, 7).to_vec())
+            }
+        });
+        assert_eq!(refused, None);
+        assert_eq!(read, (7, b"hello\0\0".to_vec()));
+        let buffer = host.locals.resolve(buffer).expect("registered");
+        let state = host.state(buffer).expect("a mutable buffer");
+        let contents = state.buffer().expect("a mutable buffer");
+        assert_eq!(&contents.bytes[..], b"hello\0\0");
+    }
+
     /// **Object memory is aligned as `malloc` aligns**, 16 bytes, at every
     /// size and across a growth, so an extension may keep any C object in
     /// it.

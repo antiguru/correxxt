@@ -294,9 +294,11 @@ impl Surface for Interp {
 
     fn set_mutable_buffer_length(&mut self, buffer: ObjRef, length: usize) -> Option<usize> {
         let state = self.buffer_mut(buffer)?;
-        // Capped at the capacity, and padded with NULs where it grows.
+        // Capped at the capacity. A length that grows keeps what the extension
+        // wrote past the old one through `MutableBufferData`, and is NULs
+        // where nothing was written.
         let length = length.min(state.capacity);
-        state.bytes.resize(length, 0);
+        state.bytes.set_length(length);
         Some(length)
     }
 

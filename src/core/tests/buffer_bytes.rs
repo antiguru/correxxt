@@ -96,3 +96,32 @@ fn an_edit_growing_lent_bytes_panics() {
     let mut bytes = lent(b"abc");
     bytes.edit(|bytes| bytes.extend_from_slice(&[0; 4096]));
 }
+
+/// **A length that grows back over bytes the room still holds keeps them**,
+/// and one past the room is NULs, as `SetMutableBufferLength` reads it.
+#[test]
+fn a_length_grown_over_the_room_keeps_its_bytes() {
+    let mut bytes = BufferBytes::from(b"hello".to_vec());
+    bytes.truncate(2);
+    assert_eq!(&bytes[..], b"he");
+    bytes.set_length(5);
+    assert_eq!(&bytes[..], b"hello");
+    bytes.set_length(7);
+    assert_eq!(&bytes[..], b"hello\0\0");
+}
+
+/// **A lent buffer's whole room is initialized**: its writable capacity reads
+/// as NULs past the contents before anything is written there.
+#[test]
+fn a_lent_room_reads_as_nuls() {
+    let mut state = BufferState {
+        bytes: Vec::with_capacity(8).into(),
+        capacity: 8,
+        default_size: 8,
+    };
+    state.bytes.extend_from_slice(b"ab");
+    let (_, capacity) = state.writable();
+    assert_eq!(capacity, 8);
+    state.bytes.set_length(capacity);
+    assert_eq!(&state.bytes[..], b"ab\0\0\0\0\0\0");
+}
