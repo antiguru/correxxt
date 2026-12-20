@@ -414,7 +414,8 @@ pub(crate) fn read_reply(
 
 /// The next record of the answer: `Some(Some(_))` where it is of `kind` and
 /// class IN, `Some(None)` where it is passed over, `None` where it cannot be
-/// read.
+/// read. The data of a name-holding type that is not its layout's does not
+/// make the record unreadable.
 fn read_record(reader: &mut Reader<'_>, kind: u16) -> Option<Option<Record>> {
     let owner = reader.name()?;
     let found = reader.u16()?;
@@ -431,7 +432,13 @@ fn read_record(reader: &mut Reader<'_>, kind: u16) -> Option<Option<Record>> {
         let rdata = full_rdata(&value, raw.to_vec());
         (value, rdata)
     } else if let Some(layout) = NameLayout::of(kind) {
-        (Value::Other, layout.expand(reader.message, start, length)?)
+        // Data that cannot be read as the layout's own is kept as it came,
+        // so that it is given in the generic form like an unknown type's and
+        // does not fail the answer (`r[oosockets.dns.record.rdata]`).
+        let rdata = layout
+            .expand(reader.message, start, length)
+            .unwrap_or_else(|| raw.to_vec());
+        (Value::Other, rdata)
     } else {
         (Value::Other, raw.to_vec())
     };
@@ -508,7 +515,7 @@ impl NameLayout {
 
     /// The `length` bytes of `message` at `start` with each name in full;
     /// `None` where they are not this layout's data, or do not end where it
-    /// does.
+    /// does (the caller keeps them as they came).
     fn expand(&self, message: &[u8], start: usize, length: usize) -> Option<Vec<u8>> {
         let end = start.checked_add(length)?;
         let mut data = Reader { message, at: start };

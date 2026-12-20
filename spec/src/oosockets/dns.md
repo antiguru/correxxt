@@ -503,9 +503,13 @@ types is written out in full, label by label, however the server compressed it,
 so that the bytes are the record's own whichever server sent them. So is each
 name in the data of the other types that RFC 1035 defines with names, `MD`,
 `MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO` (3, 4, 6, 7, 8, 9 and 14), whose
-`data` is the generic form of those bytes; a record of one of them whose data
-is not its type's, or whose names cannot be read, is an answer that cannot be
-read ([the deviation rule](r:oosockets.dns.deviation.250)).
+`data` is the generic form of those bytes ([the deviation
+rule](r:oosockets.dns.deviation.250)). A record of one of those seven types
+whose data cannot be read as its type's, because a name is cut short or a byte
+is missing or left over, keeps the bytes as the server sent them and gives them
+in the generic form, as the data of a type with no layout here is, and it does
+not make the answer unreadable. A record of one of the eight types whose data is
+not its type's is still an answer that cannot be read.
 
 ```rexx
 s = .Dns~new
@@ -516,6 +520,9 @@ say r~rdata~c2x
 s~start("answer", 0, "C00C0101000100000E1000050005697373"x)
 r = .Network~lookup("example.test", 257)[1]
 say r~type r~data (r~rdata == "0005697373"x)
+s~start("answer", 0, "C00C0006000100000E1000020102"x)
+r = .Network~lookup("example.test", 6)[1]
+say r~type r~data
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -540,6 +547,7 @@ say r~type r~data (r~rdata == "0005697373"x)
 MX 10 mail.example.test
 000A046D61696C076578616D706C65047465737400
 TYPE257 \# 5 0005697373 1
+TYPE6 \# 2 0102
 ```
 
 ## Deviations
@@ -698,7 +706,8 @@ syntax: say condition("o")~code
 
 r[oosockets.dns.deviation.250]
 The names in the data of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
-the other types RFC 1035 defines with names, are written out in full in its
+the other types RFC 1035 defines with names, where the data can be read as the
+type's, are written out in full in its
 `rdata` and `data`, as RFC 3597's section 4 says a reader of those types must
 take them. ooRexx leaves the pointers the server compressed them with, which
 mean nothing outside the server's message, so that the example below prints
