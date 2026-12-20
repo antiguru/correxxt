@@ -23,6 +23,7 @@ PARSER_REF = "33cf252de3a7ca99b0dbe89a8fe2adb81c9c824b"
 CAP = 8 * 1024**3
 DEFAULT_CASES = ("cps", "svg", "wordcount", "parser")
 LOCAL_CASES = {
+    "compound-update": ("bench/parity/compound-update.rex", b"300000 600000 900000\n"),
     "grid-bfs": ("bench/parity/grid-bfs.rex", b"342 249408 48391080\n"),
     "interpret": ("bench/programs/interpret.rex", b"540000\n"),
     "listops": ("bench/programs/listops.rex", b"100000 1 100000 4800000\n"),
