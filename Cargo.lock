@@ -285,7 +285,7 @@ dependencies = [
  "correxxt-cast",
  "correxxt-num",
  "criterion",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.1",
  "rustc-hash",
  "siphasher",
 ]
