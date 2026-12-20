@@ -12,7 +12,7 @@ description = "Source scanner, clause splitter and grammar for correxxt; produce
 correxxt-cast.workspace = true
 
 # A hasher with no per-process seed.
-rustc-hash = "2.1.2"
+rustc-hash = "2.1.5"
 
 # `convert.rs` consults `Number::parse` for number ACCEPTANCE, so that "is this
 # text a Rexx number" has exactly one implementation in the workspace. The C++

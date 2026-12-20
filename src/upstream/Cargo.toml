@@ -9,7 +9,7 @@ description = "Regenerates and checks the interface tables derived from the pinn
 
 [dependencies]
 # Reads the message catalogue.
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 [lints]
 workspace = true
