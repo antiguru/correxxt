@@ -180,12 +180,15 @@ counts as a major one, as Cargo reads it.
   [Windows checks](../.github/workflows/windows-check.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds
-  one of them only when a copy is on the search path: the ooSockets extension (`oosockets.cls`:
-  TCP and UDP sockets with TLS, DTLS and `select`), `json.cls`, `yaml.cls`,
+  one of them only when a copy is on the search path: `json.cls`, `yaml.cls`,
   `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`,
   `logicalwrapper.cls` and `ncurses.cls`. The `rxsock` function library and the
   `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls` and `rxregexp.cls`
   packages are included.
+- The ooSockets extension (`oosockets.cls`: sockets as objects) is included only
+  in a nightly build (`--features correxxt/nightly`). Releases do not include
+  it, as ooRexx's 5.3.0 release will not, so there `::requires` finds it only
+  when a copy is on the search path.
 
 See the [language specification](https://antiguru.github.io/correxxt/spec/main/)
 for the full reference and the [deviation list](../spec/src/deviations.md)

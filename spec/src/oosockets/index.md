@@ -16,9 +16,17 @@ on these pages works on the machine itself, without a network.
 
 ## Availability
 
+r[oosockets.index.nightly]
+Only a nightly build of correxxt ships the package and its native library,
+`oosockets`; the stable build, which releases are, has neither. There
+`::requires "oosockets.cls"` loads a file of that name where the search finds
+one and otherwise raises 43.901, as for any file that does not exist, and a
+native bound from the library `oosockets` raises 98.903, as for any library
+that cannot be loaded. The examples on these pages run on a nightly build.
+
 r[oosockets.index.available]
 The classes are not preloaded. A program makes them available with
-`::requires "oosockets.cls"`, which every installation provides; the package's
+`::requires "oosockets.cls"`, which a nightly build provides; the package's
 public classes are then found as any required package's are, and with a
 `namespace` on the directive also by that namespace's name. Before that, a name
 such as `.Network` is the string it spells.
