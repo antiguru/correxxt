@@ -188,6 +188,9 @@ enum Why {
     /// TLS cannot start on the connection, in these words; the socket is
     /// closed where `close` says.
     Refused(&'static str, bool),
+    /// TLS cannot start on a socket whose input is shut: the socket refuses,
+    /// and stays as it was (`r[oosockets.tlssocket.starttls]`).
+    InputShut,
 }
 
 /// Makes the handshake of `connection` for `TLSSocket~new`, until
@@ -427,7 +430,7 @@ fn step(
 /// has seen (`r[oosockets.tlssocket.starttls.before]`).
 fn start(state: &mut Connection, starting: Starting) -> Result<(), Why> {
     if state.input_shut {
-        return Err(Why::Refused("the input has been shut down", false));
+        return Err(Why::InputShut);
     }
     if state.tls.is_some() {
         return Err(Why::Refused(
@@ -597,7 +600,7 @@ fn failed(
         let status = match &why {
             Why::Fault(fault) => Status::fault(fault),
             Why::Timeout => Status::Timeout,
-            Why::Closed | Why::Refused(..) => Status::Closed,
+            Why::Closed | Why::Refused(..) | Why::InputShut => Status::Closed,
         };
         let empty = empty_answer(interp, info);
         return notready(interp, receiver, connection, status, empty);
@@ -607,19 +610,16 @@ fn failed(
         Why::Fault(Fault::Os(errno)) => NetError::os(errno),
         Why::Timeout => NetError::timed_out().in_tls(),
         Why::Closed => crate::builtin::oosockets::options::closed_error(),
-        Why::Refused(words, close) => {
-            if !close {
-                let (mut hosts, port) = connection.borrow().subject();
-                if let Some(host) = shake.host {
-                    hosts = vec![host];
-                }
-                let subject = Subject {
-                    hosts: &hosts,
-                    port: port.as_deref(),
-                };
-                return Err(error::raise(Layer::Tls, &refused(words), subject));
-            }
-            refused(words)
+        Why::Refused(words, true) => refused(words),
+        Why::Refused(words, false) => {
+            return Err(unclosed(connection, shake.host, &refused(words)));
+        }
+        Why::InputShut => {
+            let error = NetError {
+                place: Place::Socket,
+                ..refused("the input has been shut down")
+            };
+            return Err(unclosed(connection, shake.host, &error));
         }
     };
     close(connection);
@@ -632,6 +632,20 @@ fn failed(
         port: port.as_deref(),
     };
     Err(error::raise(Layer::Tls, &error, subject))
+}
+
+/// The `SYNTAX` condition of `error`, for a connection left open: the
+/// subject names `host` where `startTLS` was given one.
+fn unclosed(connection: &Shared, host: Option<Vec<u8>>, error: &NetError) -> Failure {
+    let (mut hosts, port) = connection.borrow().subject();
+    if let Some(host) = host {
+        hosts = vec![host];
+    }
+    let subject = Subject {
+        hosts: &hosts,
+        port: port.as_deref(),
+    };
+    error::raise(Layer::Tls, error, subject)
 }
 
 /// A refusal of the package's own to start TLS.

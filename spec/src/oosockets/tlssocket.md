@@ -126,8 +126,9 @@ r[oosockets.tlssocket.failures]
 What a failed handshake says, as the first item of `ADDITIONAL`, is the same
 on every system. A certificate that does not verify says [the certificate's
 words](r:oosockets.index.trust.words) alone. The other end's close of the
-connection before the handshake was made says `the peer closed the connection
-during the handshake`, with the name `EOF` and the number `0`. Any other
+connection before the handshake was made, or its reset of the connection then,
+says `the peer closed the connection during the handshake`, with the name `EOF`
+and the number `0`. Any other
 failure says `handshake failed:` and words for what failed: `no application
 protocol in common`, `alert from the peer:` with the alert's name in words,
 `the peer does not speak TLS`, `the peer broke the protocol`, `no version or
@@ -213,7 +214,7 @@ The kind of a failed handshake, the sixth item of `ADDITIONAL` ([the
 kinds](r:oosockets.index.errors.kind)), is `CERTIFICATE` for a certificate
 that does not verify and for a client that sent none where the server
 requires one, but `REVOKED` for `certificate is revoked`. It is `CLOSED` for
-the other end's close during the handshake, `TIMEOUT` for a handshake that
+the other end's close or reset during the handshake, `TIMEOUT` for a handshake that
 runs out of time, and `OTHER` for any other failure, an alert from the other
 end included, whatever certificate the alert names. A refusal of the
 package's own, such as `data arrived before the TLS handshake` or a file that
@@ -243,7 +244,7 @@ call charout "site.pem", pem
 call charout "site.pem"
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-do how over "a certificate", "a close"
+do how over "a certificate", "a close", "a close unread"
   do
     s = .TLSSocket~new("localhost", srv~localPort, , 10)
   catch c = syntax
@@ -269,11 +270,15 @@ exit
   s~readTimeout = 10
   s~read
   s~close
+  s = srv~accept
+  call syssleep 0.3
+  s~close
 ```
 
 ```output
 a certificate: CERTIFICATE [certificate is not trusted]
 a close: CLOSED [the peer closed the connection during the handshake]
+a close unread: CLOSED [the peer closed the connection during the handshake]
 ```
 
 ## What the handshake agreed on
@@ -414,7 +419,8 @@ or a `UnixSocket`'s path. A name that is no host name or address raises
 `TLSSocket~new`'s. TLS that has already started on
 the connection raises `SYNTAX 48.4` with `TLS has already started on this
 connection`, and a socket whose input has been shut raises it with `the input
-has been shut down`, the connection as it was. A failed handshake, or one a
+has been shut down` and the place `SOCKET`, as the socket refuses, the
+connection as it was. A failed handshake, or one a
 halt ends, closes the socket, and the failure names `serverName` and the port.
 More than two arguments raise `SYNTAX 93.902`. Whether bytes that
 `bufferOutput` kept and that were not written before `startTLS` go in clear or

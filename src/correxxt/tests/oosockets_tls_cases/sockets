@@ -496,7 +496,7 @@ rc> 0
 out> 220 ready
 out> 48.4 [data arrived before the TLS handshake] TLS
 out> UNKNOWN:
-out> 48.4 [the input has been shut down] TLS
+out> 48.4 [the input has been shut down] SOCKET
 out> READY
 
 # a server peeks to tell TLS from text in clear on one port
@@ -630,3 +630,31 @@ out> 88.938 [a collection of hosts] a TCPSocket and its startTLS with the name t
 out> 88.914 [options] TLSOptions
 out> 48.4 [timed out] TLS
 out> 48.4 [connection refused] SOCKET
+
+# a peer that closes the connection with the client's first message unread,
+# which resets it, closes it during the handshake
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+signal on syntax
+c = .TLSSocket~new("127.0.0.1", srv~localPort, , 10)
+say "made"
+exit
+syntax:
+e = condition("o")
+parse value e~additional[1] with what " ("
+say "["what"]" e~additional[2] e~additional[3] e~additional[5] e~additional[6]
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  call syssleep 0.3
+  s~close
+  return "closed"
+----
+rc> 0
+out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
+out> closed

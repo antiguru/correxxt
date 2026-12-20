@@ -25,7 +25,7 @@ use rustix::net::{RecvFlags, Shutdown};
 
 use super::tls::config::{self, NamedIssuers};
 use super::tls::failure::Failed;
-use super::transport::{Fault, WOULD_BLOCK};
+use super::transport::{ECONNRESET, Fault, WOULD_BLOCK};
 use crate::builtin::rxsock_sys;
 
 /// The most bytes of the session's own buffers, plaintext waiting to be
@@ -266,6 +266,21 @@ impl Secured {
         Fault::Tls(failed)
     }
 
+    /// The fault of a read or a write of the connection that failed with
+    /// `error`. A reset while the handshake is to be made is the other end's
+    /// close (`r[oosockets.tlssocket.failures]`).
+    fn os_fault(&mut self, error: &io::Error) -> Fault {
+        let errno = errno(error);
+        let handshaking = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.is_handshaking());
+        if errno == ECONNRESET && handshaking && self.failed.is_none() {
+            return self.fail_ended();
+        }
+        Fault::Os(errno)
+    }
+
     /// Writes out what the session has to send, without waiting: whether
     /// all of it went.
     pub(crate) fn put_out(&mut self) -> Result<bool, Fault> {
@@ -277,7 +292,7 @@ impl Secured {
                 Ok(0) => return Ok(false),
                 Ok(_) => {}
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(false),
-                Err(error) => return Err(Fault::Os(errno(&error))),
+                Err(error) => return Err(self.os_fault(&error)),
             }
         }
         Ok(true)
@@ -322,7 +337,7 @@ impl Secured {
             // The session holds as much plaintext as it takes: it is read
             // first.
             Err(error) if error.kind() == io::ErrorKind::Other => Ok(In::Nothing),
-            Err(error) => Err(Fault::Os(errno(&error))),
+            Err(error) => Err(self.os_fault(&error)),
         }
     }
 
@@ -444,7 +459,7 @@ impl Secured {
             {
                 Ok(None)
             }
-            Err(error) => Err(Fault::Os(errno(&error))),
+            Err(error) => Err(self.os_fault(&error)),
         }
     }
 
