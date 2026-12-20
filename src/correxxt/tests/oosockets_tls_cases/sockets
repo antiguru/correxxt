@@ -709,3 +709,51 @@ srv~close
 rc> 0
 out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
 out> closed
+
+# a peer that aborts the connection during the handshake resets it: the
+# failure is the socket's own, ECONNRESET, and a reset is a close by its kind
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+signal on syntax
+c = .TLSSocket~new("127.0.0.1", srv~localPort, , 10)
+say "made"
+exit
+syntax:
+e = condition("o")
+parse value e~additional[1] with what " ("
+say "["what"]" e~additional[2] e~additional[5] e~additional[6]
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  call syssleep 0.3
+  s~abort
+  return "aborted"
+----
+rc> 0
+out> [connection reset by peer] ECONNRESET SOCKET CLOSED
+out> aborted
+
+# a connection that cannot take output is closed by its kind too: startTLS
+# after shutdownOutput fails writing the first message
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~shutdownOutput
+signal on syntax
+c~startTLS("localhost")
+say "started"
+exit
+syntax:
+e = condition("o")
+say e~additional[2] e~additional[5] e~additional[6]
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> EPIPE SOCKET CLOSED

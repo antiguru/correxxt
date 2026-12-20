@@ -220,7 +220,10 @@ timeout, the package's own or the system's; `REFUSED` for a connection to
 which nobody listens; `UNREACHABLE` where there is no route to the machine or
 to its network; `NAME` for every failure to look a name up, a refused lookup
 beyond the [limit](r:oosockets.index.lookups.limit) included; `CLOSED` for a
-use of a socket that is closed; `CERTIFICATE` where TLS refuses the other
+use of a socket that is closed, and for a connection that is closed: the
+other end's close of it before a TLS handshake was made, its reset of it
+(`ECONNRESET`) and a write to one that cannot take output (`EPIPE`);
+`CERTIFICATE` where TLS refuses the other
 end's certificate, or finds none where one is required
 ([the failure kinds of TLS](r:oosockets.tlssocket.failures.kind)); `REVOKED`
 where the certificate refused is revoked; `PERMISSION` where the system does
@@ -233,11 +236,16 @@ port = s~localPort
 s~close
 u = .UDPSocket~new(0, "127.0.0.1")
 u~close
+r = .TCPServerSocket~new(0, "127.0.0.1")
+w = .TCPSocket~new("127.0.0.1", r~localPort)
+v = r~accept
+w~shutdownOutput
 cases = .array~of(".Network~resolve('kind-timeout.invalid', 0)", -
                   ".Network~resolve('no-such-host.invalid')", -
                   "u~receive", -
                   ".TCPSocket~new('127.0.0.1', port)", -
-                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')")
+                  ".TCPServerSocket~new(t~localPort, '127.0.0.1')", -
+                  "w~startTLS('localhost')")
 do code over cases
   do
     interpret "x =" code
@@ -246,7 +254,7 @@ do code over cases
     say c~additional[6]
   end
 end
-t~close
+t~close; v~close; w~close; r~close
 ::requires "oosockets.cls"
 ```
 
@@ -256,6 +264,7 @@ NAME
 CLOSED
 REFUSED
 OTHER
+CLOSED
 ```
 
 ## Certificates and trust

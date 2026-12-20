@@ -234,7 +234,10 @@ impl Transport {
     /// waiting.
     pub(crate) fn close(self) {
         match self {
-            Transport::Plain(plain) => close(plain.socket),
+            Transport::Plain(plain) => {
+                discard_unread(&plain.socket);
+                close(plain.socket)
+            }
             Transport::Tls(secured) => super::secured::close(*secured),
         }
     }
@@ -244,6 +247,25 @@ impl Transport {
         match self {
             Transport::Plain(plain) => plain.socket,
             Transport::Tls(secured) => secured.into_socket(),
+        }
+    }
+}
+
+/// The most bytes [`discard_unread`] takes in.
+const DISCARD_AT_MOST: usize = 1024 * 1024;
+
+/// Takes in and drops what has come and was not read, without waiting. A
+/// socket closed with bytes unread makes the system reset the connection,
+/// where the peer is to see the close as the end of the stream
+/// (`r[oosockets.index.errors.kind]`). What keeps coming after the bound is
+/// left, as a peer that never stops sending is not waited for.
+fn discard_unread(socket: &OwnedFd) {
+    let mut piece = [0u8; 16 * 1024];
+    let mut taken = 0;
+    while taken < DISCARD_AT_MOST {
+        match rustix::net::recv(socket, &mut piece, RecvFlags::empty()) {
+            Ok((0, _)) | Err(_) => return,
+            Ok((count, _)) => taken += count,
         }
     }
 }

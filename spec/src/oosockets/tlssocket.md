@@ -126,9 +126,11 @@ r[oosockets.tlssocket.failures]
 What a failed handshake says, as the first item of `ADDITIONAL`, is the same
 on every system. A certificate that does not verify says [the certificate's
 words](r:oosockets.index.trust.words) alone. The other end's close of the
-connection before the handshake was made, or its reset of the connection then,
-says `the peer closed the connection during the handshake`, with the name `EOF`
-and the number `0`. Any other
+connection before the handshake was made says `the peer closed the connection
+during the handshake`, with the name `EOF` and the number `0`. Its reset of the
+connection says `connection reset by peer`, with the name `ECONNRESET`, the
+system's number and the place `SOCKET`, as for any [system
+failure](r:oosockets.index.errors.additional). Any other
 failure says `handshake failed:` and words for what failed: `no application
 protocol in common`, `alert from the peer:` with the alert's name in words,
 `the peer does not speak TLS`, `the peer broke the protocol`, `no version or
@@ -244,7 +246,7 @@ call charout "site.pem", pem
 call charout "site.pem"
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-do how over "a certificate", "a close", "a close unread"
+do how over "a certificate", "a close", "a close unread", "a reset"
   do
     s = .TLSSocket~new("localhost", srv~localPort, , 10)
   catch c = syntax
@@ -273,12 +275,16 @@ exit
   s = srv~accept
   call syssleep 0.3
   s~close
+  s = srv~accept
+  call syssleep 0.3
+  s~abort
 ```
 
 ```output
 a certificate: CERTIFICATE [certificate is not trusted]
 a close: CLOSED [the peer closed the connection during the handshake]
 a close unread: CLOSED [the peer closed the connection during the handshake]
+a reset: CLOSED [connection reset by peer]
 ```
 
 ## What the handshake agreed on

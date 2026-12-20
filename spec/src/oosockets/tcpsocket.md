@@ -657,6 +657,30 @@ READY: READY:
 sent by close
 ```
 
+r[oosockets.tcpsocket.close.unread]
+`close` drops what had come and was not read, and the peer sees the end of the
+stream, `NOTREADY:EOF`, not a reset. Only `abort` resets the connection.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("never read")
+call syssleep 0.3
+say s~close
+call on notready name caught
+say "["c~read"]" c~description
+c~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+```
+
+```output
+READY:
+[] NOTREADY:EOF
+```
+
 r[oosockets.tcpsocket.close.others]
 `close` does not wait for a read or a write that waits in another activity: it
 closes the socket, and that read or write ends with `NOTREADY`

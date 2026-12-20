@@ -260,6 +260,9 @@ fn kind_of_errno(errno: i32) -> Kind {
             Kind::Unreachable
         }
         libc::EACCES | libc::EPERM => Kind::Permission,
+        // The connection is gone, the peer's reset of it and a write to one
+        // that cannot take output alike.
+        libc::ECONNRESET | libc::EPIPE => Kind::Closed,
         _ => Kind::Other,
     }
 }
@@ -272,6 +275,9 @@ fn kind_of_errno(errno: i32) -> Kind {
         wsa::WSAECONNREFUSED => Kind::Refused,
         wsa::WSAENETUNREACH | wsa::WSAEHOSTUNREACH | wsa::WSAENETDOWN => Kind::Unreachable,
         wsa::WSAEACCES => Kind::Permission,
+        // As on other systems; Windows reports a write that cannot go as an
+        // aborted connection.
+        wsa::WSAECONNRESET | wsa::WSAECONNABORTED => Kind::Closed,
         _ => Kind::Other,
     }
 }
