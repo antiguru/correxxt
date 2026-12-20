@@ -25,7 +25,7 @@ use rustix::net::{RecvFlags, Shutdown};
 
 use super::tls::config::{self, NamedIssuers};
 use super::tls::failure::Failed;
-use super::transport::{Fault, WOULD_BLOCK};
+use super::transport::{EIO, Fault, WOULD_BLOCK};
 use crate::builtin::rxsock_sys;
 
 /// The most bytes of the session's own buffers, plaintext waiting to be
@@ -145,9 +145,7 @@ enum In {
 
 /// The `errno` of an I/O error of the socket.
 fn errno(error: &io::Error) -> i32 {
-    error
-        .raw_os_error()
-        .unwrap_or_else(|| rustix::io::Errno::IO.raw_os_error())
+    error.raw_os_error().unwrap_or(EIO)
 }
 
 impl Secured {

@@ -42,6 +42,14 @@ pub(crate) const EPIPE: i32 = rustix::io::Errno::PIPE.raw_os_error();
 #[cfg(windows)]
 pub(crate) const EPIPE: i32 = windows_sys::Win32::Networking::WinSock::WSAECONNABORTED;
 
+/// `EIO`: what an I/O error that carries no system code answers. Winsock has
+/// no such code, so Windows answers `WSAEINVAL`, which the package names and
+/// files under the kind `OTHER`, as `EIO` is on other systems.
+#[cfg(unix)]
+pub(crate) const EIO: i32 = rustix::io::Errno::IO.raw_os_error();
+#[cfg(windows)]
+pub(crate) const EIO: i32 = windows_sys::Win32::Networking::WinSock::WSAEINVAL;
+
 /// The most a read takes from the transport at once.
 pub(crate) const READ_PIECE: usize = 256 * 1024;
 
