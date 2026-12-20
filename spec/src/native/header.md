@@ -130,7 +130,8 @@ r[native.header.queue-time]
 `RexxQueueTime` and the Unix `REXXDATETIME` each have a `uint16_t` member
 `hundredths` for the fraction of a second in hundredths. The time a queue pull
 writes into either counts the month from 0 and the year from 1900, as C's
-`struct tm` does.
+`struct tm` does. On Windows `RexxPullQueue` writes a `SYSTEMTIME` instead,
+which counts the month from 1 and holds the whole year.
 
 ## Constants
 
