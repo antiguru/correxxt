@@ -173,11 +173,12 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   adds `--features nightly` to run the features themselves (my call).
 * In `test.yml`, only the job that builds the nextest archive passes `--features nightly`. The
   shards, the spec-against-oracle job and the stress runs reuse that archive, so they run nightly
-  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, the i686 test run, the
+  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, the
   BSF4ooRexx release build, and the other workflows) keeps the default build, so the stable build
-  is still compiled and tested on every pull request (my call). Four jobs build nightly where a
+  is still compiled and tested on every pull request (my call). Five jobs build nightly where a
   nightly-only package would otherwise lose a run or a check: the ooTest suite gate in `gate.yml`,
-  the macOS standalone tests in `macos-nightly.yml`, the i686 check, and `jit-eager` (below).
+  the macOS standalone tests in `macos-nightly.yml`, the i686 check, the i686 test run, and
+  `jit-eager` (below).
 * The stable refusal is a unit test of the parser with the stable channel passed explicitly. A
   test of that kind fails without the gate only if it asserts the refusal's error, not just that
   parsing fails.
