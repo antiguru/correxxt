@@ -746,3 +746,58 @@ fn a_dates_result_survives_the_next_calls_allocations() {
     );
     assert_eq!(outcome.stdout, b"20070922 20070922\n");
 }
+
+/// An instant within jiff's years, a year in from either end, is read as it
+/// is; one outside them moves whole 400-year cycles into them; one past the
+/// years chrono held reads nothing, and its offset is 0.
+#[test]
+fn an_offset_is_read_within_jiff_s_years() {
+    let low = jiff::Timestamp::MIN.as_microsecond();
+    let high = jiff::Timestamp::MAX.as_microsecond();
+    let year = CYCLE_MICROS / 400;
+    let mut probes = vec![
+        OFFSET_FIRST,
+        OFFSET_LAST,
+        0,
+        low,
+        low + year - 1,
+        low + year,
+        low + year + 1,
+        high,
+        high - year - 1,
+        high - year,
+        high - year + 1,
+        low - 1,
+        high + 1,
+        low - CYCLE_MICROS,
+        high + CYCLE_MICROS,
+    ];
+    let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+    let span = OFFSET_LAST.abs_diff(OFFSET_FIRST);
+    for _ in 0..100_000 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        probes.push(
+            OFFSET_FIRST
+                .checked_add_unsigned(state % span)
+                .expect("below the span"),
+        );
+    }
+    for at in probes {
+        let moved = within_jiff_years(at).expect("within the years held");
+        assert!((low..=high).contains(&moved), "{at} moved to {moved}");
+        assert_eq!(
+            (moved - at).rem_euclid(CYCLE_MICROS),
+            0,
+            "{at} moved to {moved}"
+        );
+        if (low + year..=high - year).contains(&at) {
+            assert_eq!(moved, at);
+        }
+    }
+    assert_eq!(within_jiff_years(OFFSET_FIRST - 1), None);
+    assert_eq!(within_jiff_years(OFFSET_LAST + 1), None);
+    assert_eq!(local_offset_micros(UNIX_BASE_TIME + OFFSET_FIRST - 1), 0);
+    assert_eq!(local_offset_micros(UNIX_BASE_TIME + OFFSET_LAST + 1), 0);
+}
