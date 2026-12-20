@@ -132640,7 +132640,7 @@ done: c~close; srv~close
 <pre><code class="language-output">1 0.5 0.5
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="udpsocket"><a class="header" href="#udpsocket">UDPSocket</a></h1>
-<p class="deviations">Deviations: D223, D233, D234</p>
+<p class="deviations">Deviations: D223, D233, D234, D254</p>
 <p>A <code>UDPSocket</code> of <a href="oosockets/index.html">the ooSockets package</a> sends and receives
 datagrams: each <code>send</code> sends one, which arrives whole or not at all, and each
 <code>receive</code> answers the next one as a <a href="oosockets/datagram.html"><code>Datagram</code></a>, with the
@@ -132918,7 +132918,8 @@ Where the peer has nothing on its port, the system may say so, and the next
 never told. A host and a port given to <code>send</code> on a connected socket raise
 <code>SYNTAX 88.938</code>. A connect that the system makes to the socket's own address
 and port is undone: it raises <code>SYNTAX 48.3</code> with <code>ECONNREFUSED</code>, as a refusal
-does, and the socket is not connected afterwards.</p>
+does, and the socket is not connected afterwards, also when it had a peer
+before (<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.254">the deviation rule</a>).</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~connect("127.0.0.1", b~localPort)
@@ -133079,6 +133080,27 @@ u~close
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">93.902
+</code></pre>
+<div class="rule" id="r-oosockets.udpsocket.deviation.254"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.254">[oosockets.udpsocket.deviation.254]</a></div>
+<p>A socket with a peer that is connected to its own address and port has no
+peer afterwards: <code>connected</code> returns <code>.false</code>, and a <code>send</code> without a host and
+port is a send on a socket that is not connected. ooRexx keeps <code>connected</code> at
+<code>.true</code> there, while the system has dropped the old peer, so that the example
+below prints <code>1</code> there and its next <code>send</code> raises <code>SYNTAX 48.3</code>
+(<a href="oosockets/../deviations.html">Deviation 254</a>).</p>
+<pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
+b = .UDPSocket~new(0, "127.0.0.1")
+a~connect("127.0.0.1", b~localPort)
+signal on syntax
+a~connect("127.0.0.1", a~localPort)
+syntax:
+say condition("o")~code condition("o")~additional[2]
+say a~connected
+a~close; b~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED
+0
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.deviation.233"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233">[oosockets.udpsocket.deviation.233]</a></div>
 <p>A socket made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the machine's
@@ -152698,6 +152720,13 @@ each name written out in full, as RFC
 compression pointers the server sent, which mean nothing outside the server's
 message (<a href="oosockets/dns.html#r-oosockets.dns.deviation.250">rule</a>). Ruled by the owner on
 2026-12-19 (#1245).</p>
+<h2 id="254-a-udp-socket-connected-to-itself-loses-its-peer"><a class="header" href="#254-a-udp-socket-connected-to-itself-loses-its-peer">254. A UDP socket connected to itself loses its peer</a></h2>
+<p>A <code>UDPSocket</code> with a peer that is connected to its own address and port raises
+<code>SYNTAX 48.3</code> with <code>ECONNREFUSED</code>, as ooRexx does, and has no peer afterwards:
+<code>connected</code> returns <code>.false</code> (<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.254">rule</a>).
+ooRexx keeps <code>connected</code> at <code>.true</code>, although the system has dropped the old
+peer, so that its next <code>send</code> without a host and port raises <code>SYNTAX 48.3</code>.
+Ruled by the owner on 2026-12-19 (#1949).</p>
 
                     </main>
 

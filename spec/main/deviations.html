@@ -2074,6 +2074,13 @@ each name written out in full, as RFC
 compression pointers the server sent, which mean nothing outside the server's
 message (<a href="oosockets/dns.html#r-oosockets.dns.deviation.250">rule</a>). Ruled by the owner on
 2026-12-19 (#1245).</p>
+<h2 id="254-a-udp-socket-connected-to-itself-loses-its-peer"><a class="header" href="#254-a-udp-socket-connected-to-itself-loses-its-peer">254. A UDP socket connected to itself loses its peer</a></h2>
+<p>A <code>UDPSocket</code> with a peer that is connected to its own address and port raises
+<code>SYNTAX 48.3</code> with <code>ECONNREFUSED</code>, as ooRexx does, and has no peer afterwards:
+<code>connected</code> returns <code>.false</code> (<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.254">rule</a>).
+ooRexx keeps <code>connected</code> at <code>.true</code>, although the system has dropped the old
+peer, so that its next <code>send</code> without a host and port raises <code>SYNTAX 48.3</code>.
+Ruled by the owner on 2026-12-19 (#1949).</p>
 
                     </main>
 
