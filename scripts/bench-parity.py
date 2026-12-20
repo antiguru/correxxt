@@ -21,8 +21,26 @@ DOCS = "https://svn.code.sf.net/p/oorexx/code-0/docs/trunk"
 WORD_REF = "1d475861d7141ef2fafff293d9339f56e4b0f5db"
 PARSER_REF = "33cf252de3a7ca99b0dbe89a8fe2adb81c9c824b"
 CAP = 8 * 1024**3
-CASES = ("cps", "svg", "wordcount", "parser")
+DEFAULT_CASES = ("cps", "svg", "wordcount", "parser")
+LOCAL_CASES = {
+    "grid-bfs": ("grid-bfs.rex", b"342 249408 48391080\n"),
+    "interpret": ("interpret.rex", b"540000\n"),
+    "listops": ("listops.rex", b"100000 1 100000 4800000\n"),
+    "parse-delimiters": (
+        "parse-delimiters.rex",
+        b"[This is an awfully ][oring program]\n"
+        b"[is an awfully ][oring program This]\n"
+        b"[an awfully ][oring program This is]\n"
+        b"[awfully ][oring program This is an]\n",
+    ),
+}
+CASES = (*DEFAULT_CASES, "mqzos", *LOCAL_CASES)
 ASSETS = {
+    "mqzos.rexx": (
+        "https://raw.githubusercontent.com/ibm-messaging/mq-rexx-utils/"
+        "1f03bf758a8a281a564110f4611c3ca5691ebdec/mqzos.rexx",
+        "93fc765544b3422e49259bee9b17a21b8edf5efdf456b8cf354dffe59c89ed40",
+    ),
     "ebnf2svg.rex": (
         f"{DOCS}/tools/RailRoadDiagrams/ebnf2svg.rex?p=13932",
         "6951c267e904677ad9f94dcf8bea98e591262c8eb097c9cab0793ed8e696a76c",
@@ -41,6 +59,7 @@ ASSETS = {
         "7b6c0a8e0a78beed1eee6c7ecb52b3407120a1200741751e3766427b877ee8ae",
     ),
 }
+MQZOS_OUTPUT_SHA = "2507384ae6bdd5ed1dff1f1dd44de39666d9e7c0008cf0cf1bbc8e836ad44418"
 PARSER_SHA = "f981639bf52c0346e9ea3ebb9976643bb3a767a06e05cdabb2bbbb4f23c1023e"
 
 
@@ -68,6 +87,8 @@ def prepare(cache, output, cases, fetch):
         needed.add("wordcount.rex")
     if "parser" in cases:
         needed.add("parser.tgz")
+    if "mqzos" in cases:
+        needed.add("mqzos.rexx")
     paths = {}
     if fetch and needed:
         cache.mkdir(parents=True, exist_ok=True)
@@ -94,6 +115,20 @@ def prepare(cache, output, cases, fetch):
         require(file_sha(paths["parser"]) == PARSER_SHA, "rxcheck.rex: SHA-256 mismatch")
     if "cps" in cases:
         paths["cps"] = ROOT / "bench/rexxcps/rexxcps.rex"
+    if "mqzos" in cases:
+        paths["mqdefs"] = output / "mq-defs.in"
+        paths["mqdefs"].write_bytes((
+            " CSQM408I )MQBENCH header\n"
+            + "".join(
+                f" QUEUE(Q{i:06d})\n DESCR(Queue number {i:06d})\n"
+                " MAXDEPTH(1000)\n DEFPSIST(YES)\n CSQ9022I END\n"
+                for i in range(1, 4097)
+            )
+        ).encode("ascii"))
+    for case in cases:
+        if case in LOCAL_CASES:
+            filename, _ = LOCAL_CASES[case]
+            paths[case] = ROOT / "bench/programs" / filename
     return paths
 
 
@@ -120,6 +155,15 @@ def normalized_output(case, result, run_dir):
             f"{run_dir}: invalid word frequency result",
         )
         result = b"\n".join(lines[:-1]) + b"\n"
+    if case == "mqzos":
+        require(
+            result == b"Reading file: defs.in\noutput file: defs.out\n"
+            b"Found queue manager name:)MQBENCH\n",
+            f"{run_dir}: invalid mqzos result",
+        )
+    if case in LOCAL_CASES:
+        _, expected = LOCAL_CASES[case]
+        require(result == expected, f"{run_dir}: invalid {case} result")
     return result, None
 
 
@@ -183,6 +227,11 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         args = [paths["ebnf2svg.rex"], "--out", "svg", paths["utilityclasses.ebnf"]]
     elif case == "wordcount":
         args = [paths["wordcount.rex"], f"{paths['words']},10"]
+    elif case == "mqzos":
+        (run_dir / "defs.in").write_bytes(paths["mqdefs"].read_bytes())
+        args = [paths["mqzos.rexx"], "defs.in", "defs.out"]
+    elif case in LOCAL_CASES:
+        args = [paths[case]]
     else:
         (run_dir / "rxregexp.cls").write_bytes(regex_class.read_bytes())
         env["REXX_PATH"] = f"{run_dir}:{paths['parser'].parent}"
@@ -204,7 +253,12 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
     svg = sorted((run_dir / "svg").glob("*.svg"))
     if case == "svg":
         require(len(svg) == 346, f"{run_dir}: expected 346 SVG files, got {len(svg)}")
-    digest = sha(json.dumps([sha(stdout), [(p.name, file_sha(p)) for p in svg]]).encode())
+    outputs = [(p.name, file_sha(p)) for p in svg]
+    if case == "mqzos":
+        output_digest = file_sha(run_dir / "defs.out")
+        require(output_digest == MQZOS_OUTPUT_SHA, f"{run_dir}: unexpected normalized MQ file")
+        outputs.append(("defs.out", output_digest))
+    digest = sha(json.dumps([sha(stdout), outputs]).encode())
     return {
         "cpu_s": usage.ru_utime + usage.ru_stime, "wall_s": wall,
         "peak_rss_kib": usage.ru_maxrss, "rexxcps": rate, "output_sha256": digest,
@@ -243,7 +297,7 @@ def main():
     cli.add_argument("--inputs", type=Path, required=True, help="cache for the pinned downloads")
     cli.add_argument("--output", type=Path, required=True, help="new directory for raw results")
     cli.add_argument("--fetch", action="store_true", help="download missing inputs; otherwise offline")
-    cli.add_argument("--case", choices=CASES, action="append", help="repeatable; default is all four")
+    cli.add_argument("--case", choices=CASES, action="append", help="repeatable; default is the original four workloads")
     cli.add_argument("--reps", type=int, default=6)
     cli.add_argument("--timeout", type=int, default=120, help="seconds per process")
     args = cli.parse_args()
@@ -251,7 +305,7 @@ def main():
         cli.error("Linux, positive reps and a positive timeout are required")
     # Fail before starting an interpreter on kernels without Linux pidfds.
     os.close(os.pidfd_open(os.getpid()))
-    cases = tuple(dict.fromkeys(args.case or CASES))
+    cases = tuple(dict.fromkeys(args.case or DEFAULT_CASES))
     binaries = {"oracle": args.oracle.absolute(), "candidate": args.candidate.absolute()}
     for binary in binaries.values():
         require(binary.is_file() and os.access(binary, os.X_OK), f"Not executable: {binary}")
