@@ -36,6 +36,6 @@ workspace = true
 # The local zone, for the daemon's stamp: the zone Windows is set to, named in the IANA
 # database jiff bundles there.
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
-interprocess = "=2.4.5"
+interprocess = "=2.4.11"
 widestring = "1"
 windows-sys = { version = "0.61.2", features = ["Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
