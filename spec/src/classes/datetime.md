@@ -1114,7 +1114,7 @@ say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
 say d~addDays(0)~startOf('week')
 say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
 say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)")
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)","say d~weekStart","d~weekStart = 3")
   do
     interpret x
   catch syntax
@@ -1133,6 +1133,8 @@ end
 40.920
 40.920
 88.916
+97.2
+97.2
 97.2
 ```
 
@@ -1279,9 +1281,10 @@ The scope selects the class where it is the word `Class`, in any case, and
 otherwise the receiver, so `Cl` and the null string select the receiver. A
 Class scope also sets the first weekday of the instances that the receiver's
 class creates afterwards, and no instance created before it changes. A class
-that inherits from `DateTime` has a first weekday of its own. `setStartOfWeek`
-is a private method of the class, so that a send from outside it raises
-`SYNTAX 97.2`. A fourth or fifth argument that follows a period other than a
+that inherits from `DateTime` has a first weekday of its own. `setStartOfWeek`,
+and `weekStart` and `weekStart=`, which answer and set the receiver's first
+weekday, are private methods of the class, so that a send of any of them from
+outside it raises `SYNTAX 97.2`. A fourth or fifth argument that follows a period other than a
 week, and any argument after the fifth, is accepted and ignored.
 
 > **Note.** The next example gives the scope. The first weekday of the
