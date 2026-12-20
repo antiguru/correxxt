@@ -74,6 +74,11 @@ base/keyword/GUARD	TEST_H	-	passed	passed
 API/oo/METHOD	TEST_A	-	passed	blocked at load: no summary
 extensions/sockets/TCPSocket	TEST_A	Excluded	passed	excluded: not shipped (#1245)
 extensions/sockets/TCPSocket	TEST_B	Excluded	failed	excluded: not shipped (#1245)
+# judged base/class/Stream
+# judged API/oo/METHOD
+# judged base/keyword/GUARD
+# judged extensions/sockets/TCPSocket
+# complete 4
 TSV
 shard() {
     printf 'correxxt differential corpus report -- corpus/differential.txt -- shard %s of 2\n' "$1"
@@ -135,7 +140,7 @@ render --run-commit="$commit" --corpus-log 'corpus first.log' --suite-report 'su
 clean_stderr
 shows 'Strict differential reports cover 1 of 2 shards.'
 shows '| 2 | 1 | 1 |'
-shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD,base/keyword/GUARD,extensions/sockets/TCPSocket). These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD,base/keyword/GUARD,extensions/sockets/TCPSocket), the run complete over 4 groups. These are per-test outcomes as recorded by the suite gate.'
 shows '| Streams | correxxt | 4 | 1 | 1 | 1 | 1 | 0 | 1 | 0 |'
 shows '| Streams | ooRexx | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |'
 shows '| Native API | correxxt | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |'
@@ -154,6 +159,22 @@ sed $'s/$/\r/' 'corpus complete.log' > crlf.log
 render --run-commit "$commit" --corpus-log crlf.log
 clean_stderr
 shows 'Strict differential reports cover 2 of 2 shards.'
+
+# A record of every group is called that only with its completion lines: one valid row of a run
+# of every group, without them, is unverified.
+cat > 'one row.tsv' <<'TSV'
+# ootest revision 13624
+# groups all
+group	test	row	oracle	crate
+API/classic/CLASSIC	TEST_01_CREATE_QUEUE	-	passed	passed
+TSV
+render --run-commit "$commit" --suite-report 'one row.tsv'
+clean_stderr
+shows 'ooTest r13624, all groups, unverified: the record has no completion line. These are per-test outcomes as recorded by the suite gate.'
+{ cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# complete 1\n'; } > complete.tsv
+render --run-commit "$commit" --suite-report complete.tsv
+clean_stderr
+shows 'ooTest r13624, all groups, the run complete over 1 groups. These are per-test outcomes as recorded by the suite gate.'
 
 rejects 'observations require --run-commit' --corpus-log 'corpus first.log'
 rejects '--run-commit does not match the inventory commit' --run-commit "$pin"
@@ -179,6 +200,15 @@ rejects 'incomplete shard report' --run-commit "$commit" --corpus-log invalid.lo
 { cat 'corpus first.log'; shard 1 1 1 | sed '3s/.*/output from another process/'; } > invalid.log
 rejects 'malformed shard report' --run-commit "$commit" --corpus-log invalid.log
 rejects 'cannot read' --run-commit "$commit" --suite-report missing.tsv
+sed 's/# complete 4/# complete 5/' 'suite results.tsv' > invalid.tsv
+rejects 'does not count its judged groups' --run-commit "$commit" --suite-report invalid.tsv
+sed '/# complete 4/d' 'suite results.tsv' > invalid.tsv
+rejects 'judged lines but no completion line' --run-commit "$commit" --suite-report invalid.tsv
+{ cat 'suite results.tsv'; printf 'base/keyword/GUARD\tTEST_I\t-\tpassed\tpassed\n'; } > invalid.tsv
+rejects 'must end with its one completion line' --run-commit "$commit" --suite-report invalid.tsv
+sed '/# judged base\/keyword\/GUARD/d; s/# complete 4/# complete 3/' 'suite results.tsv' > invalid.tsv
+rejects 'has a row of a group it did not judge: base/keyword/GUARD' --run-commit "$commit" \
+    --suite-report invalid.tsv
 
 printf 'base/keyword/GUARD.testGroup TEST_Z\n' >> "$repo/src/correxxt/tests/concurrency_tests/derived-list.txt"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
