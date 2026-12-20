@@ -119,7 +119,7 @@ jobs:
       - name: Check the standalone inputs
         run: python3 scripts/test_preflight.py --standalone
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: nextest@0.9.150
       - name: Cargo nextest
