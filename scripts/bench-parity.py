@@ -34,7 +34,7 @@ LOCAL_CASES = {
         b"[awfully ][oring program This is an]\n",
     ),
 }
-CASES = (*DEFAULT_CASES, "mqzos", *LOCAL_CASES)
+CASES = (*DEFAULT_CASES, "mqzos", "shipment-rollup", "forum-rank", *LOCAL_CASES)
 ASSETS = {
     "mqzos.rexx": (
         "https://raw.githubusercontent.com/ibm-messaging/mq-rexx-utils/"
@@ -59,6 +59,8 @@ ASSETS = {
         "7b6c0a8e0a78beed1eee6c7ecb52b3407120a1200741751e3766427b877ee8ae",
     ),
 }
+FORUM_OUTPUT_SHA = "74f353396eeb845cf9ad518871f64274a258e72c6ee7409bed2ad1cd733f7e64"
+SHIPMENT_OUTPUT_SHA = "95748a5f9a4e93a0a8d2ae68a1b2fa4bda7496a003402e360b6aff1be97ceee5"
 MQZOS_OUTPUT_SHA = "2507384ae6bdd5ed1dff1f1dd44de39666d9e7c0008cf0cf1bbc8e836ad44418"
 PARSER_SHA = "f981639bf52c0346e9ea3ebb9976643bb3a767a06e05cdabb2bbbb4f23c1023e"
 
@@ -125,6 +127,28 @@ def prepare(cache, output, cases, fetch):
                 for i in range(1, 4097)
             )
         ).encode("ascii"))
+    if "shipment-rollup" in cases:
+        paths["shipment-rollup"] = ROOT / "bench/programs/shipment-rollup.rex"
+        paths["shipment-generator"] = ROOT / "bench/data-intensive/generate-shipments.py"
+        directory = output / "shipment-data"
+        subprocess.check_output(
+            [sys.executable, paths["shipment-generator"], "--output", directory]
+        )
+        paths["shipments"] = directory / "shipments.tbl"
+        paths["shipment-expected"] = directory / "expected.txt"
+        require(file_sha(paths["shipment-expected"]) == SHIPMENT_OUTPUT_SHA,
+                "shipment rollup: SQLite reference SHA-256 mismatch")
+    if "forum-rank" in cases:
+        paths["forum-rank"] = ROOT / "bench/programs/forum-rank.rex"
+        paths["forum-generator"] = ROOT / "bench/data-intensive/generate-forum.py"
+        directory = output / "forum-data"
+        subprocess.check_output(
+            [sys.executable, paths["forum-generator"], "--output", directory]
+        )
+        for name in ("people.tbl", "forums.tbl", "memberships.tbl", "posts.tbl", "expected.txt"):
+            paths[f"forum-{name}"] = directory / name
+        require(file_sha(paths["forum-expected.txt"]) == FORUM_OUTPUT_SHA,
+                "forum rank: SQLite reference SHA-256 mismatch")
     for case in cases:
         if case in LOCAL_CASES:
             filename, _ = LOCAL_CASES[case]
@@ -161,6 +185,10 @@ def normalized_output(case, result, run_dir):
             b"Found queue manager name:)MQBENCH\n",
             f"{run_dir}: invalid mqzos result",
         )
+    if case == "forum-rank":
+        require(sha(result) == FORUM_OUTPUT_SHA, f"{run_dir}: invalid forum ranking")
+    if case == "shipment-rollup":
+        require(sha(result) == SHIPMENT_OUTPUT_SHA, f"{run_dir}: invalid shipment rollup")
     if case in LOCAL_CASES:
         _, expected = LOCAL_CASES[case]
         require(result == expected, f"{run_dir}: invalid {case} result")
@@ -230,6 +258,10 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
     elif case == "mqzos":
         (run_dir / "defs.in").write_bytes(paths["mqdefs"].read_bytes())
         args = [paths["mqzos.rexx"], "defs.in", "defs.out"]
+    elif case == "shipment-rollup":
+        args = [paths[case], paths["shipments"]]
+    elif case == "forum-rank":
+        args = [paths[case], "32", "20", paths["forum-posts.tbl"].parent]
     elif case in LOCAL_CASES:
         args = [paths[case]]
     else:

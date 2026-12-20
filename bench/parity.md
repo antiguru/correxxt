@@ -48,6 +48,20 @@ normalizer at commit `1f03bf75` on 4,096 generated queue definitions. It adds
 file output and compound-variable work to the mix. Each run must match exact
 stdout and the expected output-file hash. Pass `--fetch` on first use.
 
+`shipment-rollup` streams 150,000 generated pipe-delimited shipment rows
+through a date filter, grouped counts, and fixed-point price aggregation.
+It is inspired by TPC-H Q1, not an official TPC benchmark. Generation is
+outside timing; exact stdout is checked against an independently verified
+SQLite reference hash. The interpreter does not use SQLite. Generate other
+sizes with `bench/data-intensive/generate-shipments.py --rows N --output DIR`.
+
+`forum-rank` scans a generated graph snapshot of 12,000 people, 300 forums
+and 240,000 posts. It ranks forums by distinct country membership, semijoins
+selected memberships to posts, and returns the top authors with stable ties.
+It is inspired by LDBC SNB BI, not an LDBC benchmark result. SQLite independently
+computes the expected report outside timing. See `bench/data-intensive/forum-rank.md`
+for the scale knobs and the duplicate-membership witness.
+
 The diagnostic rows below run checked-in programs and check exact
 stdout, without downloading new inputs:
 
