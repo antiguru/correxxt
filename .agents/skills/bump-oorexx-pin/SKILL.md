@@ -21,3 +21,7 @@ issue. Give each cluster of differences its own worktree branched from the bump,
 with the bump's oracle, `ootest` and `oodocs` linked in, and bring its commits
 onto the bump branch. Read Deviations against the new oracle too: one that no
 longer differs is withdrawn, and a new or wider one needs the owner's ruling.
+
+Post rulings the owner gave outside the PR on it, so that its reviewer sees
+them, and check in the CI logs that each new host-dependent test ran rather
+than skipped.

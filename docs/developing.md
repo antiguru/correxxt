@@ -193,6 +193,13 @@ codes or SIGL separately. Check the affected suite harness too. Preserve the
 oracle-checked coverage, and take unruled differences to the owner with both
 results. Keep fixture allowances specific to the measured differences.
 
+Post the owner's rulings on the bump PR as a comment, dated and marked as the owner's, when
+they were given elsewhere: the reviewer reads the PR, not the conversation the rulings came
+from. A test that skips where its host lacks something adds no coverage there, so check that
+each new host-dependent test ran on CI, by its duration or its output in the shard logs. A test
+that cannot run on a CI host fails naming the reason, as `tests/udp_send_timeout.rs` does, or
+is marked ignored with the reason.
+
 Follow the [testing guide](design/testing.md) for focused checks. On the exact
 intended bump PR head, inspect the [Gate workflow](../.github/workflows/gate.yml).
 A push cancels the Gate run of the same branch, so collect fixes and push them

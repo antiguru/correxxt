@@ -2480,3 +2480,12 @@ gone before they were written reports `ERROR:ECONNRESET` and the system's
 words ([rule](r:oosockets.tlssocket.deviation.253)). ooRexx r13934 answers
 `READY:` from `flush` without writing them, and answers `READY:` from `close`
 and loses them. Ruled by the owner on 2026-12-19 (#1245).
+
+## 254. A UDP socket connected to itself loses its peer
+
+A `UDPSocket` with a peer that is connected to its own address and port raises
+`SYNTAX 48.3` with `ECONNREFUSED`, as ooRexx does, and has no peer afterwards:
+`connected` returns `.false` ([rule](r:oosockets.udpsocket.deviation.254)).
+ooRexx keeps `connected` at `.true`, although the system has dropped the old
+peer, so that its next `send` without a host and port raises `SYNTAX 48.3`.
+Ruled by the owner on 2026-12-19 (#1949).
