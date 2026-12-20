@@ -88,6 +88,10 @@ jobs:
         run: |
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the glibc floor check
+        # The release workflow runs the check itself; its controls run here with the other script
+        # tests, through stand-ins for `readelf` and `find`.
+        run: bash scripts/check_glibc_floor_tests.sh
       - name: Check the simulation trace shrinker
         # The archive build leaves `bounded-run` beside `rexx`, where the shrinker looks for it.
         run: |
