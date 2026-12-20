@@ -1039,7 +1039,7 @@ fn a_lent_buffers_old_storage_lives_until_its_last_call_ends() {
     use correxxt_api::callbacks::Surface;
     use correxxt_core::ObjRef;
     let mut interp = Interp::new();
-    let buffer = interp.new_mutable_buffer(16);
+    let buffer = interp.new_mutable_buffer(16).expect("a buffer");
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     interp.mutable_buffer(buffer).expect("a buffer");
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
@@ -1071,7 +1071,7 @@ fn an_abandoned_calls_frame_holds_until_its_completion() {
     use correxxt_api::values::Host;
     use correxxt_core::ObjRef;
     let mut interp = Interp::new();
-    let buffer = interp.new_mutable_buffer(16);
+    let buffer = interp.new_mutable_buffer(16).expect("a buffer");
     let carried = ObjRef::small_int(7).expect("a small integer");
     interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
     interp.mutable_buffer(buffer).expect("a buffer");
@@ -1255,7 +1255,7 @@ fn unstarted_native_failure_releases_kept_objects_and_lent_storage() {
     use correxxt_core::ObjRef;
     for failed in [false, true] {
         let mut interp = Interp::new();
-        let buffer = interp.new_mutable_buffer(16);
+        let buffer = interp.new_mutable_buffer(16).expect("a buffer");
         let carried = ObjRef::small_int(7).expect("small integer");
         interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
         interp.mutable_buffer(buffer).expect("buffer");
@@ -1512,4 +1512,34 @@ fn a_buffer_that_cant_be_allocated_fails_the_call() {
         interp.new_buffer(16).is_some(),
         "a small buffer still is made"
     );
+}
+
+/// **A `MutableBuffer` whose room can't be reserved fails the call**:
+/// `NewMutableBuffer` answers `NULLOBJECT`, and `SetMutableBufferCapacity`
+/// answers `NULL` and leaves the buffer's room, length and bytes as they were.
+#[test]
+fn mutable_buffer_room_that_cant_be_reserved_fails_the_call() {
+    use correxxt_api::callbacks::Surface;
+    use correxxt_core::ObjRef;
+    let mut interp = Interp::new();
+    assert_eq!(interp.new_mutable_buffer(usize::MAX), None);
+    let buffer = interp.new_mutable_buffer(10).expect("a buffer");
+    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+    interp
+        .buffer_mut(buffer)
+        .expect("a buffer")
+        .bytes
+        .extend_from_slice(b"hello");
+    assert_eq!(interp.set_mutable_buffer_capacity(buffer, usize::MAX), None);
+    let (_, length, capacity) = interp.mutable_buffer(buffer).expect("a buffer");
+    assert_eq!((length, capacity), (5, 10));
+    assert_eq!(
+        &interp.buffer(buffer).expect("a buffer").bytes[..],
+        b"hello"
+    );
+    interp.heap_limit = Some(1 << 20);
+    assert_eq!(interp.new_mutable_buffer(2 << 20), None);
+    assert_eq!(interp.set_mutable_buffer_capacity(buffer, 2 << 20), None);
+    assert!(interp.set_mutable_buffer_capacity(buffer, 64).is_some());
+    interp.pop_native_frame();
 }

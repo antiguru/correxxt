@@ -261,19 +261,14 @@ impl Surface for Interp {
         Some((state.data_address()?, length))
     }
 
-    fn new_mutable_buffer(&mut self, capacity: usize) -> ObjRef {
-        let mut bytes = Vec::new();
+    fn new_mutable_buffer(&mut self, capacity: usize) -> Option<ObjRef> {
         // An allocation this large, or one past the heap limit
-        // (r[env.invocation.heap-limit.raise]), fails here as `new_buffer`
-        // fails; the empty buffer is what a failed reservation leaves.
-        let capacity = match self
-            .admit_bytes(capacity)
-            .ok()
-            .and_then(|()| bytes.try_reserve_exact(capacity).ok())
-        {
-            Some(()) => capacity,
-            None => 0,
-        };
+        // (r[env.invocation.heap-limit.raise]), fails the call, as
+        // `new_buffer`'s does: a buffer that reported room it doesn't have
+        // would let the extension write past it.
+        self.admit_bytes(capacity).ok()?;
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(capacity).ok()?;
         let buffer = self.native_state_instance(
             "MutableBuffer",
             NativeState::Buffer(BufferState {
@@ -283,7 +278,7 @@ impl Surface for Interp {
             }),
         );
         self.charge_growth(capacity);
-        buffer
+        Some(buffer)
     }
 
     fn mutable_buffer(&mut self, buffer: ObjRef) -> Option<(POINTER, usize, usize)> {
@@ -305,10 +300,13 @@ impl Surface for Interp {
     }
 
     fn set_mutable_buffer_capacity(&mut self, buffer: ObjRef, capacity: usize) -> Option<POINTER> {
+        // A capacity past the heap limit, or room that can't be reserved, fails
+        // the call and leaves the buffer as it was.
+        self.admit_bytes(capacity).ok()?;
         let state = self.lent_buffer(buffer)?;
         // The capacity change, which asks for room for the difference over the
         // length.
-        let grown = state.set_capacity(capacity).unwrap_or(0);
+        let grown = state.set_capacity(capacity).ok()?;
         let reserved = state.capacity;
         let address = state.writable().0.cast();
         let shrunk = reserved - state.capacity;

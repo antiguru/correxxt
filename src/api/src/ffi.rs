@@ -7420,7 +7420,8 @@ mod tests {
     #[test]
     fn a_copied_mutable_buffer_is_writable_to_its_capacity() {
         let mut host = FakeHost::new();
-        let original = crate::callbacks::Surface::new_mutable_buffer(&mut host, 64);
+        let original =
+            crate::callbacks::Surface::new_mutable_buffer(&mut host, 64).expect("a buffer");
         crate::callbacks::Surface::set_mutable_buffer_length(&mut host, original, 3);
         let copy = host.copy(original).expect("an object");
         let copy = host.locals.register(copy);
