@@ -2442,7 +2442,8 @@ derivations together take more than 10,000,000 iterations of their hash, raises
 
 The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
 the other types RFC 1035 defines with names, that `Network~lookup` of the
-`oosockets.cls` package returns hold each name written out in full, as RFC
+`oosockets.cls` package returns hold, where the data can be read as the type's,
+each name written out in full, as RFC
 3597's section 4 says a reader of those types must take them. ooRexx leaves the
 compression pointers the server sent, which mean nothing outside the server's
 message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
