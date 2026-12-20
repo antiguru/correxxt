@@ -199,28 +199,39 @@ C00C 000E 0001 0000003C 0007 03 616263 C00C 00
 ----
 example.test TYPE14 60 \# 19 03616263076578616D706C6504746573740000 | 03616263076578616D706C6504746573740000
 
-# a name of such a type that is cut short, a SOA without its numbers, and a
-# MB with a byte past its name are unreadable
+# data of such a type that cannot be read as its layout, a name cut short, a SOA
+# without its numbers, and a MB with a byte past its name, is the generic form
+# of the bytes as they came, and does not fail the answer
 reply kind=7
 1234 8180 0001 0001 0000 0000
 07 6578616D706C65 04 74657374 00 0007 0001
 C00C 0007 0001 0000003C 0003 03 6162
 ----
-unreadable
+example.test TYPE7 60 \# 3 036162 | 036162
 
 reply kind=6
 1234 8180 0001 0001 0000 0000
 07 6578616D706C65 04 74657374 00 0006 0001
 C00C 0006 0001 00000E10 0004 C00C C00C
 ----
-unreadable
+example.test TYPE6 3600 \# 4 C00CC00C | C00CC00C
 
 reply kind=7
 1234 8180 0001 0001 0000 0000
 07 6578616D706C65 04 74657374 00 0007 0001
 C00C 0007 0001 0000003C 0003 C00C FF
 ----
-unreadable
+example.test TYPE7 60 \# 3 C00CFF | C00CFF
+
+# one record's bad data does not fail the answer: the CNAME is passed over for
+# the type asked for and the SOA of two bytes is the generic form
+reply kind=6
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 0006 0001
+C00C 0005 0001 00000E10 0002 C00C
+C00C 0006 0001 00000E10 0002 0102
+----
+example.test TYPE6 3600 \# 2 0102 | 0102
 
 # a type by its number with no data
 reply kind=257

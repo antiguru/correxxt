@@ -1,9 +1,8 @@
-# spec: oosockets.dns.servers.system oosockets.dns.servers.test
+# spec: oosockets.dns.servers.system
 # spec: oosockets.dns.nameservers.set oosockets.dns.nameservers.get
 # The name servers and settings of Network~lookup.
 #
-# resolv: the text of /etc/resolv.conf, and the settings it says. variable:
-# each line a value of OOSOCKETS_TEST_DNS, and its settings, or "none".
+# resolv: the text of /etc/resolv.conf, and the settings it says.
 # item: each line an item of nameServers as a program gives it, and the
 # server as nameServers shows it, or "not a server".
 
@@ -44,28 +43,6 @@ servers 127.0.0.1; timeout 5; attempts 2
 resolv
 ----
 servers 127.0.0.1; timeout 5; attempts 2
-
-# the tests' variable: timeout, rounds, then addresses and ports
-variable
-"2 1 127.0.0.1 5353"
-"0.3 2 127.0.0.1 1053 ::1 2053"
-"  5 1   127.0.0.1 53  "
-"2 1"
-"2 1 127.0.0.1"
-"x 1 127.0.0.1 53"
-"2 x 127.0.0.1 53"
-"2 1 ns.example.test 53"
-"2 1 127.0.0.1 65536"
-----
-servers 127.0.0.1 5353; timeout 2; attempts 1
-servers 127.0.0.1 1053, ::1 2053; timeout 0.3; attempts 2
-servers 127.0.0.1; timeout 5; attempts 1
-none
-none
-none
-none
-none
-none
 
 # items: an address, then maybe blanks and a port in digits
 item

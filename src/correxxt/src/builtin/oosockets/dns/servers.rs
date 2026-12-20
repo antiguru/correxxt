@@ -1,12 +1,11 @@
 //! Which name servers `Network~lookup` asks, how long it waits for each and
 //! how many rounds it makes (`r[oosockets.dns.servers]`): those a program
-//! set, else those of the tests' variable, else the system's.
+//! set, else the system's.
 
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::time::Duration;
 
 use super::super::address::Address;
-use crate::Interp;
 
 /// The port of a name server where none is said.
 pub(crate) const DNS_PORT: u16 = 53;
@@ -19,15 +18,10 @@ const DEFAULT_ATTEMPTS: u32 = 2;
 const MOST_TIMEOUT: u64 = 30;
 const MOST_ATTEMPTS: u32 = 5;
 
-/// The variable of ooSockets' own tests: `timeout rounds address port
-/// [address port]...`, the servers and settings that stand for the
-/// system's.
-const TEST_VARIABLE: &[u8] = b"OOSOCKETS_TEST_DNS";
-
 /// A wait for each server: the seconds as written, and as a duration.
 pub(crate) type Timeout = (Vec<u8>, Duration);
 
-/// Servers and their settings, as the system or the tests' variable says.
+/// Servers and their settings, as the system says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Settings {
     pub(crate) servers: Vec<SocketAddr>,
@@ -159,47 +153,6 @@ pub(crate) fn adapter_servers(addresses: &[IpAddr], if_index: u32) -> Vec<Socket
             address => Some(SocketAddr::new(*address, DNS_PORT)),
         })
         .collect()
-}
-
-/// The settings the tests' variable says, where it is set and says them:
-/// `timeout rounds` and at least one `address port`
-/// (`r[oosockets.dns.servers.test]`).
-pub(crate) fn test_settings(interp: &Interp) -> Option<Settings> {
-    test_value(interp.env_get(TEST_VARIABLE)?)
-}
-
-/// The settings a value of the tests' variable says, where it says them.
-pub(crate) fn test_value(value: &[u8]) -> Option<Settings> {
-    let words: Vec<&[u8]> = value
-        .split(|byte| byte.is_ascii_whitespace())
-        .filter(|word| !word.is_empty())
-        .collect();
-    let [timeout, rounds, pairs @ ..] = words.as_slice() else {
-        return None;
-    };
-    if pairs.is_empty() || !pairs.len().is_multiple_of(2) {
-        return None;
-    }
-    let seconds: f64 = std::str::from_utf8(timeout).ok()?.parse().ok()?;
-    let wait = Duration::try_from_secs_f64(seconds).ok()?;
-    let attempts = u32::try_from(small_number(rounds)?).ok()?.max(1);
-    let mut servers = Vec::new();
-    for pair in pairs.chunks(2) {
-        let address = server_address(pair[0])?;
-        let port = u16::try_from(small_number(pair[1])?).ok()?;
-        servers.push(address.with_port(port));
-    }
-    Some(Settings {
-        servers,
-        timeout: (timeout.to_vec(), wait),
-        attempts,
-    })
-}
-
-/// The settings that stand for the system's: the tests' where their
-/// variable is set, else the system's.
-pub(crate) fn standing(interp: &Interp) -> Settings {
-    test_settings(interp).unwrap_or_else(system)
 }
 
 /// One item of `nameServers` as a program gives it

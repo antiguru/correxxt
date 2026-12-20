@@ -15,7 +15,7 @@ fn rendered(outcome: &crate::Outcome) -> String {
 }
 
 /// **`Network~lookup` and its settings, run as programs**: the arguments,
-/// the settings as set and as the tests' variable says them, the records a
+/// the settings as set, the records a
 /// lookup answers, and a halt ending its wait (spec: oosockets.dns.lookup
 /// oosockets.dns.nameservers oosockets.dns.record).
 #[test]
