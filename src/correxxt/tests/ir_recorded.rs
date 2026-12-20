@@ -919,6 +919,18 @@ fn run_case(case: &Case, sidecar: &support::sidecar::Sidecar) -> Outcome {
         .join(case.name.replace(['/', ':', ' '], "__"));
     let overrides = support::sidecar::resolved_environment(sidecar, &dir);
     let cwd = support::sidecar::prepare_run_directory(&dir, sidecar);
+    // A corpus program that changes the priority of the process runs by `rexx`
+    // in a process of its own, so that the cases this test runs beside and
+    // after it keep this process's priority. Its outcome counts no refused
+    // chunks, which a run here would: such a defect still ends the run loudly.
+    if case.corpus.is_some() && watchdog::changes_priority(&case.text) {
+        return watchdog::run_bounded_child(
+            Path::new(&case.path),
+            &cwd,
+            support::sidecar::child_environment(&overrides),
+            sidecar.stdin.as_deref().unwrap_or_default(),
+        );
+    }
     watchdog::run_bounded(
         &case.path,
         case.text.clone(),
@@ -1212,7 +1224,15 @@ fn sweep_shard(shard: usize) {
     let pairs = sweep_shard_of(&pairs, shard);
     // Work stealing spans the shard's populations rather than stalling on the
     // longest one's tail, then the results fold in the original order.
+    let niceness = watchdog::niceness();
     let reasons: Vec<Option<String>> = pairs.par_iter().map(|(_, case)| compare(case)).collect();
+    // The cases run beside each other, so one that changed this process's
+    // priority ([`run_case`]) would have slowed the others.
+    assert_eq!(
+        watchdog::niceness(),
+        niceness,
+        "a case of shard {shard} changed this process's priority"
+    );
 
     let mut divergences = Vec::new();
     let mut compared = 0usize;
