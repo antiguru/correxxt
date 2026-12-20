@@ -310,10 +310,13 @@ impl Surface for Interp {
         let reserved = state.capacity;
         let address = state.writable().0.cast();
         let shrunk = reserved - state.capacity;
+        let room = state.capacity;
         self.charge_growth(grown);
-        // A failed reservation drops the capacity to what the storage holds.
+        // A failed reservation drops the capacity to what the storage holds,
+        // which fails the call where that is less than was asked for: a copy's
+        // storage holds only its contents until it is lent.
         self.heap.release_body_bytes(shrunk);
-        Some(address)
+        (room >= capacity).then_some(address)
     }
 
     fn object_cself(&mut self, object: ObjRef, scope: Option<ObjRef>) -> Option<POINTER> {

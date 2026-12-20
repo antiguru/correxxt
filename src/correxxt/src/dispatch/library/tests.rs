@@ -1543,3 +1543,25 @@ fn mutable_buffer_room_that_cant_be_reserved_fails_the_call() {
     assert!(interp.set_mutable_buffer_capacity(buffer, 64).is_some());
     interp.pop_native_frame();
 }
+
+/// **Room the storage can't be grown to when the buffer is lent fails
+/// `SetMutableBufferCapacity`** even where the capacity asked for is no more
+/// than the buffer claims, as a copy's does before its storage is grown: the
+/// call answers `NULL` rather than an address with less room behind it.
+#[test]
+fn a_claimed_capacity_the_storage_cant_reach_fails_the_call() {
+    use correxxt_api::callbacks::Surface;
+    use correxxt_core::ObjRef;
+    let mut interp = Interp::new();
+    let buffer = interp.new_mutable_buffer(16).expect("a buffer");
+    // A capacity no storage can be grown to, held as the heap holds it.
+    let state = interp.buffer_mut(buffer).expect("a buffer");
+    let before = state.capacity;
+    state.capacity = usize::MAX;
+    interp.heap.rehold_body_bytes(before, usize::MAX);
+    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+    assert_eq!(interp.set_mutable_buffer_capacity(buffer, 32), None);
+    let (_, _, capacity) = interp.mutable_buffer(buffer).expect("a buffer");
+    assert!(capacity < 32, "the capacity fell to what the storage holds");
+    interp.pop_native_frame();
+}
