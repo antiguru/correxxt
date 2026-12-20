@@ -467,6 +467,7 @@ cannotRead:
   scope = 'all groups'
   if selected \== 'all' then scope = 'selected groups (' || escapeHtml(selected) || ')'
   if judged == .nil then scope = scope || ', unverified: the record has no completion line'
+  else if judged~items = 1 then scope = scope || ', the run complete over 1 group'
   else scope = scope || ', the run complete over' judged~items 'groups'
   say 'ooTest r' || revision || ', ' || scope || '. These are per-test outcomes as recorded by the suite gate.'
   say 'A test blocked at load never started. A started test can lack a final verdict.'

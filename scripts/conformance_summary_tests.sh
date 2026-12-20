@@ -174,7 +174,7 @@ shows 'ooTest r13624, all groups, unverified: the record has no completion line.
 { cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# complete 1\n'; } > complete.tsv
 render --run-commit "$commit" --suite-report complete.tsv
 clean_stderr
-shows 'ooTest r13624, all groups, the run complete over 1 groups. These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, all groups, the run complete over 1 group. These are per-test outcomes as recorded by the suite gate.'
 
 rejects 'observations require --run-commit' --corpus-log 'corpus first.log'
 rejects '--run-commit does not match the inventory commit' --run-commit "$pin"
