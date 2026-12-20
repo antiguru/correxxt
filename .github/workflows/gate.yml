@@ -210,11 +210,13 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: suite
+      # Nightly, as the ooSockets groups run only on a build that ships the package, and this job
+      # is their only run (`docs/design/experimental.md`, Nightly-only packages).
       - name: Build the binaries
         # Each group run starts `rxapi`, which `cargo test` does not build.
-        run: cargo build --locked --workspace --bins
+        run: cargo build --locked --workspace --bins --features correxxt/nightly
       - name: Run the suite gate
-        run: cargo test --locked -p correxxt --test suite -- --exact l3_core_suite
+        run: cargo test --locked -p correxxt --features nightly --test suite -- --exact l3_core_suite
       - name: List the groups that are not green
         # Each red group's reasons and both sides' failure detail, in the log, so that reading
         # them needs no artifact download.
@@ -223,7 +225,7 @@ jobs:
           awk -F '\t' '$2 != "green"' target/suite/verdicts.tsv
           cat target/suite/failures.txt
       - name: Check every differing test is fixed or has a row
-        run: cargo test --locked -p correxxt --test concurrency_tests -- every_differing_test_is_fixed_or_has_a_row
+        run: cargo test --locked -p correxxt --features nightly --test concurrency_tests -- every_differing_test_is_fixed_or_has_a_row
       - uses: actions/upload-artifact@v7
         if: always()
         with:

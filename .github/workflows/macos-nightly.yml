@@ -123,13 +123,15 @@ jobs:
         with:
           tool: nextest@0.9.150
       - name: Cargo nextest
+        # Nightly, as the Linux shards' archive is, so the ooSockets tests run on macOS, which no
+        # other job does (`docs/design/experimental.md`, Nightly-only packages).
         env:
           FILTER: ${{ inputs.filter }}
         run: |
           if [ -n "$FILTER" ]; then
-            cargo nextest run --locked --workspace --profile standalone --no-fail-fast -E "$FILTER"
+            cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone --no-fail-fast -E "$FILTER"
           else
-            cargo nextest run --locked --workspace --profile standalone --no-fail-fast
+            cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone --no-fail-fast
           fi
 
   # The `jit` feature's own tests on Apple silicon, where Cranelift emits AArch64 code; the `jit`

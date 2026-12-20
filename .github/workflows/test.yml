@@ -364,6 +364,19 @@ jobs:
           test "$status" -eq 231
           test ! -s "$RUNNER_TEMP/out"
           grep -q '25\.924' "$RUNNER_TEMP/err"
+      - name: Stable build does not ship ooSockets
+        # The shipped default build's package gate, checked end to end as the option's above:
+        # `::requires "oosockets.cls"` is 43.901, as for a file that does not exist
+        # (`r[oosockets.index.nightly]`).
+        run: |
+          prog="$RUNNER_TEMP/oosockets.rexx"
+          printf '%s\n' 'say .TCPSocket~id' '::requires "oosockets.cls"' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 213
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '43\.901' "$RUNNER_TEMP/err"
       - name: BSF4ooRexx test groups
         run: scripts/run-bsf4oorexx.sh
       - uses: actions/upload-artifact@v7
