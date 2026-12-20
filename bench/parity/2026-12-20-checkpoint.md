@@ -29,6 +29,20 @@ Nine pairs per row, matching outputs. One Callgrind capture per Correxxt binary 
 
 To reproduce, build and stage the two Correxxt executables with their corresponding libraries as described in the [runner guide](../parity.md). Run the standard four cases against the pinned ooRexx for the baseline. For the swap comparison, supply stock as `--oracle` and swap as `--candidate` and select only `--case cps --case compound-update --case wordcount --reps 9`; these cases do not depend on the engine-specific parser package. The runner's arm names are labels in that comparison: both executables are Correxxt. For guest instructions, run Callgrind on each Correxxt executable with the same checked-in `bench/parity/compound-update.rex`, under the memory cap.
 
-## Still open
+## Inline PARSE delimiter experiment: not ready to land
 
-The expanded holdout and inline PARSE delimiter trials do not have verified results in this checkpoint. In the PARSE candidate, inline text/tagged integers can project their bytes before falling back to heap/custom conversion, after the existing trace and operand-root steps. No optimization claim follows until it is measured with the REXXCPS patterns and a second dynamic-delimiter workload, checking traced output and custom coercion. Keep that trial independent of the compound buffer swap.
+On the same Correxxt revision and build profile, modify only `src/correxxt/src/parse_template/trigger.rs`. In `apply_trigger_value`, combine the String and Mixed match arms. After the existing operand root and trace-result emission, try `PieceSlot::new().handle_bytes(value)` (with the slot bound to a local); on success search those bytes directly with the existing case-sensitive or caseless cursor routine. On failure use the original required-string conversion, additional root for changed handles, and rendering. The literal pattern path is unchanged.
+
+| Workload | First pass, patch / stock CPU (range) | Reversed-order pass, patch / stock CPU (range) |
+| --- | ---: | ---: |
+| Fixed-work REXXCPS | 0.964× (0.772–1.126) | 0.968× (0.886–1.130) |
+| Dynamic delimiter diagnostic | 1.024× (0.764–1.769) | 0.989× (0.835–1.099) |
+| Shipment rollup, dynamic delimiters | 0.966× (0.880–1.241) | 1.040× (0.944–1.110) |
+
+Each pass is nine alternating pairs on the same core, with matching output; which executable ran first was reversed for the second pass. REXXCPS used less CPU in six of nine pairs in each pass. The similar medians are a lead, not a confirmed speedup: the ranges are wide, the focused delimiter loop was effectively flat, and the application holdout changed direction. The patch avoids a tagged-value conversion check followed by generic rendering, but still constructs a local byte slot and goes through the same cursor search, root, trace and result-piece paths. No instruction attribution was measured for this patch. Do not promote it on these timings.
+
+Reproduce with stock and patched Correxxt executables and their corresponding libraries. Use `--case cps --case parse-delimiters --case shipment-rollup --reps 9` and swap the executable arguments for the second pass. For shipment rollup, bind `separator = '|'` once and replace the six literal delimiters with `(separator)` in the `PARSE VAR` clause only. This is an adapted holdout, not a measurement of the unmodified workload or a comparison with ooRexx. The fixture bytes and the independently checked shipment checksum are unchanged.
+
+Additional checks matched stdout, stderr and exit status: the existing PARSE trigger, operand-changes-trace and rendering-condition corpus cases, plus dynamic tagged integer, NUL, caseless long-string and custom `MAKESTRING` delimiters. The custom delimiter set the next delimiter via an attribute before the template evaluated it, yielding `[A][B][C]` on both executables.
+
+The expanded holdout matrix against ooRexx remains unverified.
