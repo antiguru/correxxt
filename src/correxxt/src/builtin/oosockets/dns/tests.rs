@@ -20,6 +20,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 /// oosockets.dns.nameservers oosockets.dns.record).
 #[test]
 fn dns_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let mut cases = 0;
     datadriven::walk(PROGRAM_CASES, |file| {
         file.run(|case| {
