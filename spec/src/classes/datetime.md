@@ -1328,7 +1328,8 @@ A period is named by its name or an abbreviation that keeps its capitals:
 `MINute`, `Hour`, `Day`, `Week`, `MOnth`, `Quarter`, `Year`, `DEcade`,
 `Century` or `MILlennium`, in any case, for both methods ([Deviation
 211](r:class.datetime.deviation.211)). Any other period raises `SYNTAX 88.916`,
-and a shift that is not a whole number raises `SYNTAX 88.903`. A boundary
+and a shift that is not a whole number at nine digits, such as 1000000000 or
+more, raises `SYNTAX 88.903`. A boundary
 outside the range of a `DateTime` raises `SYNTAX 88.917`, and only then
 ([Deviation 210](r:class.datetime.deviation.210)).
 
@@ -1349,6 +1350,19 @@ failed: say '=>' condition('o')~code
 ```output
 => 88.916
 => 88.916
+=> 88.903
+```
+
+```rexx
+d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('minute', 999999999)
+signal on syntax name failed
+say d~startOf('minute', 1000000000)
+failed: say '=>' condition('o')~code
+```
+
+```output
+3928-04-06T21:09:00.000000
 => 88.903
 ```
 
