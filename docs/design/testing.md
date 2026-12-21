@@ -354,8 +354,11 @@ A crash or hang a target finds is filed as a defect, with its input from `fuzz/a
 `tests/spec.rs` loads every page under `spec/src` through `correxxt-spec` and checks that each rule
 (`r[id]`) has an example under it or a test citing it, that every citation names a rule, that
 every example's `rexx` block prints exactly its `output` block with the stated exit code on
-correxxt, and that the Deviations a page lists match its rules and the Deviation register. A test
-cites a rule with `spec:` and the rule ID inside a comment in a tracked `.rs` or `.rex` file. With
+correxxt, that the Deviations a page lists match its rules and the Deviation register, and that
+each `Deviation N` in a page's prose names an entry of the register, active outside the Deviations
+chapter. The book links each such mention to its entry, so a mention is not linked by hand; one
+inside a rule link names the Deviation that rule states. A test cites a rule with `spec:` and the
+rule ID inside a comment in a tracked `.rs` or `.rex` file. With
 `REXX_SPEC_ORACLE=1` the examples also run on ooRexx, except those under a Deviation rule.
 
 ## Environment switches

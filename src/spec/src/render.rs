@@ -4,22 +4,45 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
+use crate::mention::{DEVIATIONS_PAGE, entry_heading, is_deviations_page};
 use crate::page::{FenceLine, closes, fence_line};
-use crate::{Example, FrontMatter, is_rule_id, parse_page};
+use crate::{
+    Book, Example, FrontMatter, deviation_anchor, deviation_number, is_rule_id, parse_page,
+};
 
 /// Render `text`, the page at `here`, as Markdown for mdBook.
 ///
-/// `pages` maps each rule ID to its page; `here` and the map's paths are
-/// relative to the book's `src`. A page that does not parse is returned
-/// unchanged: the checker, not the renderer, enforces correctness.
-pub fn render(text: &str, pages: &BTreeMap<String, PathBuf>, here: &Path) -> String {
+/// `book` holds what the page needs of the others: each rule ID's page, the
+/// entries of the Deviations chapter and what cites each. `here` and the
+/// book's paths are relative to the book's `src`. A page that does not parse
+/// is returned unchanged: the checker, not the renderer, enforces
+/// correctness.
+///
+/// Every `Deviation N` in the page's prose that is not already inside a link
+/// becomes a link to its entry in the chapter, and so does each Deviation of
+/// the front matter's header and the marker of each rule that states one. In
+/// the chapter itself, each entry's heading gets the anchor `deviation-N`,
+/// which does not change when the title does, and the entry ends with the
+/// rules that state it and the pages and entries that cite it.
+pub fn render(text: &str, book: &Book, here: &Path) -> String {
     let Ok(page) = parse_page(here, text) else {
         return text.to_string();
     };
-    let body = strip_front_matter(text);
+    let pages = &book.rules;
+    let chapter = relative(here, Path::new(DEVIATIONS_PAGE));
+    let entry_link = |n: u32| {
+        book.entries
+            .contains_key(&n)
+            .then(|| format!("{chapter}#{}", deviation_anchor(n)))
+    };
+    let linked = link_mentions(text, &page.mentions, &entry_link);
+    let body = strip_front_matter(&linked);
+    let in_chapter = is_deviations_page(here);
+    // The chapter's entry whose citations are still to be written.
+    let mut open_entry: Option<u32> = None;
 
     let mut out = String::new();
-    let mut header = Some(header(&page.front));
+    let mut header = Some(header(&page.front, &entry_link));
     let mut fence: Option<usize> = None;
     // Whether the open fence is an `output` block.
     let mut in_output = false;
@@ -58,10 +81,24 @@ pub fn render(text: &str, pages: &BTreeMap<String, PathBuf>, here: &Path) -> Str
         {
             // The blank line ends the HTML block, so the rule's paragraph
             // under it is read as Markdown.
+            let deviation = deviation_number(id)
+                .and_then(|n| Some((n, entry_link(n)?)))
+                .map(|(n, href)| {
+                    format!(" <a class=\"deviation-link\" href=\"{href}\">Deviation {n}</a>")
+                })
+                .unwrap_or_default();
             let _ = write!(
                 out,
-                "<div class=\"rule\" id=\"r-{id}\"><a href=\"#r-{id}\">[{id}]</a></div>\n\n"
+                "<div class=\"rule\" id=\"r-{id}\"><a href=\"#r-{id}\">[{id}]</a>{deviation}</div>\n\n"
             );
+            seen_content = true;
+            continue;
+        }
+        if in_chapter && let Some((n, title)) = entry_heading(trimmed) {
+            if let Some(done) = open_entry.replace(n) {
+                out.push_str(&citations(book, done));
+            }
+            let _ = writeln!(out, "## {n}. {title} {{#{}}}", deviation_anchor(n));
             seen_content = true;
             continue;
         }
@@ -81,10 +118,85 @@ pub fn render(text: &str, pages: &BTreeMap<String, PathBuf>, here: &Path) -> Str
             }
         }
     }
+    if let Some(done) = open_entry {
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&citations(book, done));
+    }
     if let Some(h) = header {
         out.insert_str(0, &h);
     }
     out
+}
+
+/// `text` with each mention that is not inside brackets and whose entry
+/// `entry_link` knows made a link to that entry. The mention's own text, a
+/// line break included, is the link's text, so the page keeps its lines.
+fn link_mentions(
+    text: &str,
+    mentions: &[crate::Mention],
+    entry_link: &impl Fn(u32) -> Option<String>,
+) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for m in mentions.iter().filter(|m| !m.in_brackets) {
+        let (Some(href), Some(before), Some(mention)) = (
+            entry_link(m.number),
+            text.get(at..m.start),
+            text.get(m.start..m.end),
+        ) else {
+            continue;
+        };
+        let _ = write!(out, "{before}[{mention}]({href})");
+        at = m.end;
+    }
+    out.push_str(text.get(at..).unwrap_or(""));
+    out
+}
+
+/// The paragraph that ends Deviation `n`'s entry in the chapter: the rules
+/// that state it and the places that cite it. Empty when there are none.
+fn citations(book: &Book, n: u32) -> String {
+    let here = Path::new(DEVIATIONS_PAGE);
+    let stated: Vec<String> = book
+        .stated_by(n)
+        .map(|(id, path)| {
+            format!(
+                "<a href=\"{}#r-{id}\"><code>{id}</code></a>",
+                relative(here, path)
+            )
+        })
+        .collect();
+    let cited: Vec<String> = book
+        .cited
+        .get(&n)
+        .into_iter()
+        .flatten()
+        .map(|c| {
+            let anchor = c
+                .anchor
+                .as_ref()
+                .map(|a| format!("#{a}"))
+                .unwrap_or_default();
+            format!(
+                "<a href=\"{}{anchor}\">{}</a>",
+                relative(here, &c.path),
+                escape(&c.label)
+            )
+        })
+        .collect();
+    let mut parts = Vec::new();
+    if !stated.is_empty() {
+        parts.push(format!("Stated in {}.", stated.join(", ")));
+    }
+    if !cited.is_empty() {
+        parts.push(format!("Cited in {}.", cited.join(", ")));
+    }
+    if parts.is_empty() {
+        return String::new();
+    }
+    format!("\n<p class=\"deviation-uses\">{}</p>\n\n", parts.join(" "))
 }
 
 /// The line shown under an example's output: what a reader cannot see in the
@@ -128,7 +240,7 @@ fn strip_front_matter(text: &str) -> &str {
     text
 }
 
-fn header(front: &FrontMatter) -> String {
+fn header(front: &FrontMatter, entry_link: &impl Fn(u32) -> Option<String>) -> String {
     let mut h = String::new();
     if let Some(syntax) = &front.syntax {
         let _ = write!(h, "\n```\n{syntax}\n```\n");
@@ -144,7 +256,14 @@ fn header(front: &FrontMatter) -> String {
         let _ = write!(h, "\n<p class=\"references\">{}</p>\n", refs.join("; "));
     }
     if !front.deviations.is_empty() {
-        let list: Vec<String> = front.deviations.iter().map(|d| format!("D{d}")).collect();
+        let list: Vec<String> = front
+            .deviations
+            .iter()
+            .map(|&d| match entry_link(d) {
+                Some(href) => format!("<a href=\"{href}\">D{d}</a>"),
+                None => format!("D{d}"),
+            })
+            .collect();
         let _ = write!(
             h,
             "\n<p class=\"deviations\">Deviations: {}</p>\n",

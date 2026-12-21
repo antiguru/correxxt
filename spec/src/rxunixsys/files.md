@@ -413,6 +413,6 @@ The interpreter's own descriptors, such as those of the streams a program has
 open, are numbered 1000 or above. They are not the program's to close:
 `SysClose` answers `-1` with the error `9` for each, `SockClose` answers `-1`,
 and the interpreter goes on using them. ooRexx numbers its descriptors from 3,
-and a program can close them ([Deviation
-92](../deviations.md#92-the-interpreters-own-descriptors)). A test shows this in
+and a program can close them (Deviation
+92). A test shows this in
 a process of its own, since it tries to close every one of them.

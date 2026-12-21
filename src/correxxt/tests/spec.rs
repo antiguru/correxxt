@@ -373,6 +373,51 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
         }
     }
 
+    // 7: a `Deviation N` in prose names an entry of the register, which is active unless the
+    // mention is in the chapter itself; the book links it to that entry, so it is not linked by
+    // hand, and one that links a rule names the Deviation that rule states.
+    let chapter = spec_root.join("src").join(correxxt_spec::DEVIATIONS_PAGE);
+    for page in &pages {
+        for m in &page.mentions {
+            let n = m.number;
+            match table.get(&n) {
+                None => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!("`Deviation {n}` names no entry of the Deviations chapter"),
+                )),
+                Some(d) if !d.active && page.path != chapter => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!("`Deviation {n}` names a withdrawn Deviation"),
+                )),
+                Some(_) => {}
+            }
+            match m.link.as_deref().map(|l| (l, l.strip_prefix("r:"))) {
+                Some((_, Some(id))) => {
+                    let id = id.trim();
+                    let states = correxxt_spec::deviation_number(id);
+                    if states.is_some_and(|s| s != n) {
+                        problems.push(problem(
+                            &page.path,
+                            m.line,
+                            format!("`Deviation {n}` links `{id}`, a rule of another Deviation"),
+                        ));
+                    }
+                }
+                Some((target, None)) => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!(
+                        "`Deviation {n}` is linked to `{target}` by hand; write it without a \
+                         link, and the book links it to its entry"
+                    ),
+                )),
+                None => {}
+            }
+        }
+    }
+
     // 8: links resolve.
     for page in &pages {
         for link in &page.links {
@@ -1242,6 +1287,40 @@ fn deviations_match_rules_and_the_table() {
     );
     assert!(
         problems.iter().any(|p| p.message.contains("deviation.2")),
+        "{text}"
+    );
+}
+
+#[test]
+fn deviation_mentions_name_entries_and_are_not_linked_by_hand() {
+    let scratch = Scratch::new("mentions");
+    // Deviation 4 is active and 2 withdrawn; 999999 is not in the table. A
+    // mention in a code span or a code block is not prose.
+    let root = tree_with_front(
+        &scratch,
+        "deviations: [109]\n",
+        "# T\n\n\
+         T keeps Deviation 4 and Deviation\n2, not Deviation 999999, nor\n\
+         [Deviation 36](../deviations.md#36-strings-and-numbers-are-value-based); and\n\
+         [Deviation 109](r:bif.t.deviation.109) but not [Deviation 4](r:bif.t.deviation.109).\n\
+         `Deviation 999998` is code.\n\n\
+         ## Deviations\n\n\
+         r[bif.t.deviation.109]\nRule.\n\n```rexx\nsay 'Deviation 999997'\n```\n\n\
+         ```output\nDeviation 999997\n```\n",
+    );
+    let problems = check_fixture(&root);
+    let text = render(&problems);
+    let has = |line: usize, what: &str| {
+        problems
+            .iter()
+            .any(|p| p.line == line && p.message.contains(what))
+    };
+    assert_eq!(problems.len(), 4, "{text}");
+    assert!(has(9, "`Deviation 2` names a withdrawn"), "{text}");
+    assert!(has(10, "`Deviation 999999` names no entry"), "{text}");
+    assert!(has(11, "`Deviation 36` is linked to"), "{text}");
+    assert!(
+        has(12, "`Deviation 4` links `bif.t.deviation.109`"),
         "{text}"
     );
 }

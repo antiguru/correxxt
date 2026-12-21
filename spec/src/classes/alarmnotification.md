@@ -213,7 +213,7 @@ answered nothing: 91.999
 
 r[class.alarmnotification.deviation.119]
 A second `cancel` of an `Alarm` or a `Ticker` sends its target nothing
-([Deviation 119](../deviations.md)). ooRexx sends the target `cancel` once or
+(Deviation 119). ooRexx sends the target `cancel` once or
 twice for it, depending on timing, so the examples are not a test of the
 owning rule on ooRexx. The first sends `cancel` twice to a `Ticker` that is
 still five seconds away, the second to such an `Alarm`, and the implementation

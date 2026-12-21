@@ -2966,7 +2966,7 @@ A source that is an instance of a subclass of `List` is sent `request` with
 the argument `ARRAY`, as [the sends rule of `new`](r:class.package.new.sends)
 states for any other object that is not a string and not an array, and the
 lines are the items of the array that it answers; so is a source that
-`loadPackage` is given ([Deviation 118](../deviations.md)). ooRexx sends the
+`loadPackage` is given (Deviation 118). ooRexx sends the
 instance no `request` and takes the items it holds as the lines, so the
 example writes `held` on ooRexx.
 

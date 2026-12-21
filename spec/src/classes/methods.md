@@ -1785,7 +1785,7 @@ to the class, not to its superclasses or their mixin classes, and not
 `inherit` or `uninherit`. An object given a method by `setMethod` sees no
 later change to its class or to the classes behind it. A class object sees no
 change to its metaclass or to the classes behind it that is made after the
-class itself ([Deviation 110](../deviations.md)). The first example is the one
+class itself (Deviation 110). The first example is the one
 of the rule on changes, with a `define` sent to `K` itself and an instance `B`
 that is made after it: `A`, `B` and `S` answer alike after every change. The
 second example gives an object an own method with `setMethod` and another with

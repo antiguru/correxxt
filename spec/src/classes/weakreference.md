@@ -225,7 +225,7 @@ At which point of the program a reference to a dropped object starts to answer
 `.nil` is not specified. A forced collection can reclaim an object dropped
 just after it was made, so correxxt can clear the reference earlier than
 ooRexx, which keeps its most recent allocations alive through a forced
-collection ([Deviation 6](../deviations.md)). The difference is only the
+collection (Deviation 6). The difference is only the
 moment; a reference answers its object for as long as the program holds it,
 and answers `.nil` for good once it has cleared. The example allocates until
 the answer changes and prints what does not depend on the moment.
@@ -249,7 +249,7 @@ say (w~value == .nil)
 r[class.weakreference.deviation.36]
 A string or a number that is not an instance of a subclass is value-based, and
 whether equal values are one object is not specified, so when a reference to
-one answers `.nil` is not specified either ([Deviation 36](../deviations.md)).
+one answers `.nil` is not specified either (Deviation 36).
 A reference to a string answers it for as long as the program holds that
 string, which the example shows; whether an equal string held elsewhere keeps
 the reference alive is not specified.

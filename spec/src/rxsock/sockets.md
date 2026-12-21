@@ -626,7 +626,7 @@ variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and `-1` with the error `9` where not; the
 others answer `-1` with the error `9`. ooRexx leaves the call waiting after
 the close: in the example below it prints `0 0` and goes on waiting
-([Deviation 204](../deviations.md)).
+(Deviation 204).
 
 ```rexx
 a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
@@ -665,4 +665,4 @@ address that is outside the loopback range on the last interface alone. ooRexx
 never examines the last entry of the list, whatever its address family: where
 IPv6 is off and the only such address is on the last interface, it answers an
 address that no interface has
-([Deviation 217](../deviations.md#217-sockgethostid-examines-the-last-interface)).
+(Deviation 217).

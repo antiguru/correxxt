@@ -1498,7 +1498,7 @@ the CALL trap is `ON` again
 ([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
 for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
 a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
-condition ([Deviation 198](../deviations.md)). In the loop below,
+condition (Deviation 198). In the loop below,
 r13934 prints `r`, `caught 1 41.1`, `pass 2` and `end`. correxxt also
 calls the handler when the second iteration raises NOTREADY.
 

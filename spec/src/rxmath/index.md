@@ -90,7 +90,7 @@ system where the library had to be loaded and dropped. Each answers the null
 string and changes nothing: the functions are available without a call of
 either, and after any number of calls. `MathLoadFuncs` called with an argument,
 of any value, writes a banner on standard output before it answers. The banner
-names the library and is not specified ([Deviation 96](../deviations.md#96-version-and-library-banners)),
+names the library and is not specified (Deviation 96),
 and `MathLoadFuncs` called without one writes nothing. `MathLoadFuncs` takes at
 most one argument and `MathDropFuncs` none: more raise `SYNTAX 88.922`.
 

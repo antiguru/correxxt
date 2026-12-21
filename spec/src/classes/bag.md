@@ -1622,7 +1622,7 @@ members `uniqueIndexes` sends `hashCode` or `==`, are not specified, and
 neither is the member that a lookup or a search acts on when an `==` or
 `hashCode` that it sends changes the bag, which may be none of them. ooRexx
 lists the members in an order that its storage fixes, so its answers can
-differ. See [Deviation 33](../deviations.md#33-hash-iteration-order).
+differ. See Deviation 33.
 
 ```rexx
 b = .bag~new
@@ -1712,7 +1712,7 @@ a,c,b,z a,c,b,y
 
 r[class.bag.deviation.45]
 `hasItem(item, index)` with an index that is not equal to the item answers 0.
-ooRexx answers `.nil`. See [Deviation 45](../deviations.md).
+ooRexx answers `.nil`. See Deviation 45.
 
 ```rexx
 say .bag~of(1, 1, 1)~hasItem(1, 2) .bag~of('a')~hasItem('a', 'A')
@@ -1727,8 +1727,8 @@ When the `==` that `remove` or `removeItem` sends to its argument, or that
 `removeAll` or `allAt` sends, empties the bag, the search ends and `items`
 answers 0 afterwards; `remove` and `removeItem` answer `.nil`. ooRexx's `items`
 answers -1 after `remove` and `removeItem`, and its `removeAll` and `allAt` go
-on comparing with an object that is no stored member. See [Deviation
-84](../deviations.md).
+on comparing with an object that is no stored member. See Deviation
+84.
 
 ```rexx
 b = .bag~new

@@ -582,7 +582,7 @@ r[class.monitor.deviation.118]
 An instance of a subclass of `List` that is given to `unknown` as the array of
 arguments is sent `request` with `ARRAY`, as [the unknown
 rule](r:class.monitor.unknown) says of any other object, so that an override
-is used. See [Deviation 118](../deviations.md). ooRexx sends the instance no
+is used. See Deviation 118. ooRexx sends the instance no
 `request` and passes the items it holds, so the example answers `hello 2 a` on
 ooRexx. The `request` of the class `ml` answers one item.
 

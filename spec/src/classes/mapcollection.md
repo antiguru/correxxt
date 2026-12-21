@@ -591,7 +591,7 @@ s~putAll(.nonext~new) => 93.948
 
 r[class.mapcollection.deviation.33]
 A hash collection yields its entries in the order they were first put
-([Deviation 33](../deviations.md#33-hash-iteration-order)), and `putAll` stores
+(Deviation 33), and `putAll` stores
 the entries of a directory or another hash collection given as `source` in that
 order, as `makeArray` answers the indexes of one in that order. The entries
 stored, and how often, are specified. ooRexx yields them in an order that its

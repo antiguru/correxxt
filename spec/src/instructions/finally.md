@@ -848,7 +848,7 @@ when a RAISE with no RETURN raises it there, each keeps a level in its traceback
 for each internal routine and INTERPRET it leaves, whether or not the blocks it
 leaves there have a FINALLY clause: its position is the line of the RAISE, and
 its traceback starts there and shows each clause at the indentation of its block
-([Deviation 187](../deviations.md)). Where the error leaves a DO, LOOP or SELECT
+(Deviation 187). Where the error leaves a DO, LOOP or SELECT
 block with a FINALLY clause in those internal routines and INTERPRET text,
 ooRexx drops the levels below the level of the outermost such block, so that the
 position and the first line of the traceback are the clause of that level in the
@@ -984,7 +984,7 @@ r[instr.finally.deviation.188]
 A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does,
 so the FINALLY clause is traced when it starts, before its instructions
-([Deviation 188](../deviations.md)). ooRexx runs the clause in that case
+(Deviation 188). ooRexx runs the clause in that case
 without tracing the FINALLY clause itself after a typed RETURN or SIGNAL, and
 without tracing any of it after a typed EXIT. The standard output and exit
 code are the same on both.
@@ -1188,7 +1188,7 @@ When a pending CALL handler runs as a separate routine from a FINALLY clause
 and raises HALT or USER, an enclosing SIGNAL trap takes the new condition at
 once. Its SIGL names the clause that called the handler. When an already-queued
 handler runs between clauses and raises HALT, SIGL names the executable clause
-just completed, including when a SIGNAL label was reached through FINALLY. See [Deviation 209](../deviations.md).
+just completed, including when a SIGNAL label was reached through FINALLY. See Deviation 209.
 
 > **Note.** The NOTREADY call is first queued inside FINALLY. r13934 prints
 > the second cleanup marker and reports SIGL 9.

@@ -68,8 +68,8 @@ An option word `-u`, in either case, makes the program's standard output and
 standard error unbuffered: each write reaches its stream as it is made,
 partial lines too, as it does when the environment variable `REXX_UNBUFFERED`
 is set to anything but the empty string. Without either, a standard output that
-is not a terminal is buffered, as [Deviation
-40](../deviations.md#40-buffered-standard-output) says. `-u` takes [the place
+is not a terminal is buffered, as Deviation
+40 says. `-u` takes [the place
 of an option word in `.syscargs`](r:env.invocation.syscargs). ooRexx writes
 unbuffered output whatever the words say, and ignores `-u` as an option word
 it does not know.
@@ -662,8 +662,8 @@ its code runs ([Deviation 153](r:env.invocation.deviation.153)).
 r[env.invocation.deviation.96]
 The version banner that `-v` prints names correxxt, its version, the ooRexx
 version it follows and its licence, and none of ooRexx's product, copyright
-or licence lines ([Deviation
-96](../deviations.md#96-version-and-library-banners)). Its other two lines,
+or licence lines (Deviation
+96). Its other two lines,
 `Build date:` followed by the date of the build, and `Addressing mode:`
 followed by the width of an address in bits, are as ooRexx writes them.
 
@@ -672,16 +672,16 @@ The argument string of a program that `rexx -e` runs is made as [the
 arguments rule](r:env.invocation.arguments) makes it for a program in a file,
 so that the words `' '` and `x` after the text give the string of two blanks
 and `x`. ooRexx drops one leading blank of the string when it is longer than
-one character, and gives `' x'` ([Deviation
-141](../deviations.md#141-the-argument-string-of-a-program-that-rexx--e-runs)).
+one character, and gives `' x'` (Deviation
+141).
 
 r[env.invocation.deviation.41]
 An encoded image whose decoded bytes lack the tag of an image, as the base64
 of `say 'decoded'` does, is refused with the error `3.903` and the status
 253, as [the damaged-image rule](r:env.invocation.rexxc.damaged) refuses other
 damage. ooRexx translates the partly decoded bytes as source with
-unpredictable results ([Deviation
-41](../deviations.md#41-a-damaged-compiled-image)). The rule of
+unpredictable results (Deviation
+41). The rule of
 [`Method`](r:class.method.deviation.41) states the same for a program made by
 `new`.
 
@@ -701,5 +701,5 @@ refused with the error `3.905` and the status 253. For an encoded image that
 rule decides first: one cut inside a group of four is `3.905`, and one cut
 between groups is `3.903`. ooRexx runs an image that has bytes after its end,
 ignores some changed header bytes and crashes on others, and crashes on an
-image that ends too early ([Deviation
-153](../deviations.md#153-a-damaged-compiled-image-is-refused)).
+image that ends too early (Deviation
+153).

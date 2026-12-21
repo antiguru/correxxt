@@ -248,7 +248,7 @@ show: procedure
 r[rxsock.mime.deviation.218]
 `.mimemultipart~new` with a type makes a multipart of that type, as the rxsock
 book says. ooRexx takes no argument and raises `SYNTAX 93.902`, and prints
-that code in the example below ([Deviation 218](../deviations.md)).
+that code in the example below (Deviation 218).
 
 ```rexx
 signal on syntax

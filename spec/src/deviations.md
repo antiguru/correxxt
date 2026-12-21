@@ -22,6 +22,10 @@ the pull request that added it says so, with that pull request and the date it
 merged. An entry withdrawn or narrowed because ooRexx changed names the ooRexx
 revision and its upstream bugs in the parentheses instead.
 
+A Deviation named in this book links to its entry here, unless it links the
+rule that states it. Each entry ends with the rules that state it and the
+pages and other entries that cite it, as the book's build finds them.
+
 ## 0. Trace indentation
 
 correxxt indents trace lines, and the indentation a program reads back
@@ -79,8 +83,8 @@ correxxt gives one of the orders ooRexx can give.
 
 ## 8. Withdrawn
 
-The order in which output lists a hash collection is [Deviation
-33](#33-hash-iteration-order).
+The order in which output lists a hash collection is Deviation
+33.
 
 ## 9. MutableBuffer storage held by a native call
 
@@ -277,7 +281,7 @@ reads the object as its default string value, as ooRexx does since r13624
 
 ## 31. Withdrawn
 
-Replaced by [Deviation 36](#36-strings-and-numbers-are-value-based).
+Replaced by Deviation 36.
 
 ## 32. A NEW that answers another object
 
@@ -1574,7 +1578,7 @@ has begun, a wait of it for something only a stopped activity can give never
 ends. Where it waits for a guard lock that such an activity holds and no other
 message does, or for the completion of a message whose send such an activity
 runs, directly or through a chain of such waits, the wait is refused at once as
-[Deviation 14](#14-a-nested-wait-only-a-buried-activity-can-end) refuses an
+Deviation 14 refuses an
 inverted wait: the thread's send answers nothing, and the program, which runs
 on to its end, ends with exit code 120. Any other such wait, such as a `GUARD
 WHEN`, a semaphore's `wait` with no timeout, or a wait for a guard lock another
@@ -2277,8 +2281,8 @@ answers the package at once, before the prologue has ended
 ([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
 has ended. A call into the interface is a callback from native code, so such
 a wait would be made with native code from outside the interpreter present and
-could keep the activity that runs the prologue from running; [Deviation
-14](#14-a-nested-wait-only-a-buried-activity-can-end) does not refuse a wait
+could keep the activity that runs the prologue from running; Deviation
+14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
 on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
 revisit it.
@@ -2402,8 +2406,8 @@ on 2026-12-18 (#1883).
 
 A HALT that the host asks for while the last clause of the text of an
 INTERPRET runs, where that clause raises a condition that a CATCH clause
-takes, is taken at the start of the CATCH clause, as [Deviation
-245](#245-a-halt-pending-as-a-catch-or-finally-clause-starts) says, and a
+takes, is taken at the start of the CATCH clause, as Deviation
+245 says, and a
 `CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
 included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
 instruction is a SAY, raises the HALT while the SAY writes its line, where no

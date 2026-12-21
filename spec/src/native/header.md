@@ -532,5 +532,5 @@ position, and no macro is added. `RexxAddMacro` answers so
 before it looks for the file. A macrospace file that holds a macro of any
 other position loads as a file cut short just before that macro does, with the
 macros before it, so `RexxQueryMacro` answers only `RXMACRO_SEARCH_BEFORE` or
-`RXMACRO_SEARCH_AFTER` for a macro it finds ([Deviation
-185](../deviations.md#185-a-macros-search-position)).
+`RXMACRO_SEARCH_AFTER` for a macro it finds (Deviation
+185).

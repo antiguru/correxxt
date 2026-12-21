@@ -1355,7 +1355,7 @@ r[instr.trace.concurrent]
 Each activity traces with its own setting and its own indentation, and the
 lines of one activity reach the destination in the order that activity wrote
 them. How the lines of two activities that trace at the same time are
-interleaved is not specified, as [Deviation 7](../deviations.md) says.
+interleaved is not specified, as Deviation 7 says.
 
 ```rexx
 sink = .sink~new

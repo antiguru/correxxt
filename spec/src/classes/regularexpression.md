@@ -827,7 +827,7 @@ each `|` being a level. A pattern that nests deeper raises `SYNTAX 5`, which
 is no compile error of the pattern: `parse` leaves the expression and `!POS`
 as they were, and `new` makes no expression. ooRexx runs out of stack and
 crashes on such a pattern, and already on one of about 50000 groups
-([Deviation 88](../deviations.md#88-extension-calls-that-crash-oorexx)).
+(Deviation 88).
 
 ```rexx
 re = .RegularExpression~new('b')

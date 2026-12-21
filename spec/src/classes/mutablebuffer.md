@@ -1423,7 +1423,7 @@ aXbc |  t-request:STRING t-makeString n-request:STRING n-makeString
 r[class.mutablebuffer.deviation.4]
 Whether two calls of `string` or of `makeString` answer one string object or
 two is not specified, and shows only through `identityHash` and the identity
-collections ([Deviation 4](../deviations.md)). The characters are specified,
+collections (Deviation 4). The characters are specified,
 and a string taken from a buffer never follows the buffer's later changes.
 ooRexx answers a new string at each call of `makeString`, where correxxt
 answers the same one.
@@ -1445,7 +1445,7 @@ abc abcd
 r[class.mutablebuffer.deviation.9]
 A native routine that holds the address of the characters of a buffer keeps
 reading valid storage when the buffer grows, even across a collection
-([Deviation 9](../deviations.md)). In ooRexx a collection after the growth
+(Deviation 9). In ooRexx a collection after the growth
 reclaims the old storage, and the routine then reads garbage. A program in Rexx
 sees only that the characters survive the growth, which the example shows: the
 buffer grows several times and still holds what was appended before.

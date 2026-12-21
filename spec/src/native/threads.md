@@ -88,15 +88,15 @@ slice has the other activities run on another thread meanwhile; one that
 returns within the slice runs none. Once the blocked call has returned, its
 activity goes on only when the activity running on that thread has left every
 nested construct it entered, such as INTERPRET, a method that `run` runs or an
-`UNINIT` method that a collection runs ([Deviation
-235](../deviations.md#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run)).
+`UNINIT` method that a collection runs (Deviation
+235).
 ooRexx lets it go on at once. The tests of this rule need a call that blocks,
 so they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
-running when it arrived makes no progress in Rexx clauses ([Deviation
-178](../deviations.md#178-a-message-from-an-attached-thread-stops-the-activity-it-interrupts)).
+running when it arrived makes no progress in Rexx clauses (Deviation
+178).
 The message runs at that activity's next clause boundary, or during its wait or
 its call into a native library that is not built in, and the activity goes on
 only once the message has finished. A message that arrives while another runs is
@@ -128,8 +128,8 @@ this page.
 r[native.threads.attach.deviation.177]
 `DetachThread`, `HaltThread` and `SetThreadTrace` called through an attached
 thread's context from any other thread return at once and do nothing, and so
-does a second `DetachThread` from the thread that attached it ([Deviation
-177](../deviations.md#177-an-attached-threads-context-used-from-another-thread)).
+does a second `DetachThread` from the thread that attached it (Deviation
+177).
 The attachment stays as it was, and its next message runs, neither halted nor
 traced by the call. The call does not wait for a message the attached thread
 runs, so it returns even where that message waits for the calling thread.
@@ -216,8 +216,8 @@ r[native.threads.end.deviation.176]
 A thread that is still attached when the embedding calls `Terminate` can send
 no message afterwards: each send through its context is refused, answers the
 failure value of the member and runs nothing, and `DetachThread` from that
-thread returns ([Deviation
-176](../deviations.md#176-a-callback-after-the-embedding-ends-the-interpreter)).
+thread returns (Deviation
+176).
 ooRexx runs the message and answers its result. The example needs an
 embedding that calls `Terminate`, which the `rexx` command does not, so the
 tests of this rule run one instead.
@@ -267,7 +267,7 @@ start 1
 > gave it, and, while a native call runs on it, that call's. A callback made
 > through a call's context from another thread is [Deviation
 > 19](r:native.threads.context.deviation.19), and a context kept from one call and used in another is
-> [Deviation 24](../deviations.md); neither has an example, because ooRexx ends
+> Deviation 24; neither has an example, because ooRexx ends
 > the process or hangs on both. Ending the interpreter belongs to the program
 > that created it, which for a program run by `rexx` is `rexx` itself, so what
 > native code that asks for the end achieves is not specified.
@@ -410,8 +410,8 @@ When native code asks the interpreter to halt every activity, an activity
 that waits in `SysSleep`, for a `GUARD ... WHEN` condition, for the post of an
 `EventSemaphore`, for a `MutexSemaphore`, or in `SysWaitEventSem` or
 `SysRequestMutexSem` stops waiting and takes the HALT at once, as for [a HALT
-that a signal asks for](r:conc.halt.deviation.10) ([Deviation
-10](../deviations.md#10-signals-halt-and-wake)). So does the first such wait
+that a signal asks for](r:conc.halt.deviation.10) (Deviation
+10). So does the first such wait
 that the activity begins after the halt was asked for and before it takes the
 HALT, in the call it was running then. A `SysWaitEventSem` or
 `SysRequestMutexSem` that the halt ends answers `0` with no limit and `121`
@@ -684,8 +684,8 @@ this rule compare them outside this page.
 
 r[native.threads.trace.deviation.166]
 Code that was already running when native code first turned the external trace
-of the interpreter, or of one activity, on or off ([Deviation
-166](../deviations.md#166-trace-lines-of-code-already-running-when-native-code-first-switches-the-trace))
+of the interpreter, or of one activity, on or off (Deviation
+166)
 may leave out some of the lines the trace asks for, up to the end of its run.
 That code is each run of a program, method, `::ROUTINE` or internal routine
 that an activity had begun, a caller that waits for a call to return included.

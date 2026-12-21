@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::front_matter::{self, FrontMatter, Kind};
+use crate::mention::{Mention, deviation_mentions};
 use crate::{Problem, is_rule_id};
 
 /// A rule: the `r[ID]` line and the paragraph under it.
@@ -51,6 +52,8 @@ pub struct Page {
     pub rules: Vec<Rule>,
     pub examples: Vec<Example>,
     pub links: Vec<RuleLink>,
+    /// Every `Deviation N` in the page's prose.
+    pub mentions: Vec<Mention>,
 }
 
 struct Fence {
@@ -268,6 +271,7 @@ pub fn parse_page(path: &Path, text: &str) -> Result<Page, Vec<Problem>> {
             rules,
             examples,
             links,
+            mentions: deviation_mentions(text),
         }),
         _ => Err(problems),
     }
