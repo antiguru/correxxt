@@ -23,6 +23,7 @@ extensions/sockets/Certificates.testGroup TEST_REQUIRE_AND_A_CLIENT_WITHOUT_ONE 
 extensions/sockets/Certificates.testGroup TEST_PEERCERTIFICATE_AND_A_HANDSHAKE_THAT_FAILS -- native extension
 extensions/sockets/Certificates.testGroup TEST_REQUEST_AND_A_CLIENT_WITHOUT_ONE -- native extension
 extensions/sockets/Certificates.testGroup TEST_A_CLIENT_CERTIFICATE_THAT_IS_NOT_TRUSTED -- native extension
+extensions/sockets/Certificates.testGroup TEST_THE_OTHER_END_REFUSES_OUR_CERTIFICATE -- native extension
 extensions/sockets/Certificates.testGroup TEST_TRUSTING_THE_CLIENTS_OWN_CERTIFICATE -- native extension
 extensions/sockets/Certificates.testGroup TEST_A_SERVERS_CERTIFICATE_AS_A_CLIENTS -- native extension
 extensions/sockets/Certificates.testGroup TEST_TRUSTING_A_CLIENTS_OWN_CERTIFICATE_THAT_AN_AUTHORITY_ISSUED -- native extension
@@ -51,6 +52,7 @@ extensions/sockets/DNS.testGroup TEST_A_TYPE_BY_ITS_NUMBER -- native extension
 extensions/sockets/DNS.testGroup TEST_THE_NUMBER_OF_A_TYPE_WITH_A_NAME -- native extension
 extensions/sockets/DNS.testGroup TEST_RDATA_HAS_ITS_NAMES_IN_FULL -- native extension
 extensions/sockets/DNS.testGroup TEST_A_NUMBER_GETS_ONLY_ITS_TYPE -- native extension
+extensions/sockets/DNS.testGroup TEST_THE_NAMES_OF_A_TYPE_ASKED_FOR_BY_ITS_NUMBER -- native extension
 extensions/sockets/DNS.testGroup TEST_LABELS_ARE_WRITTEN_AS_ZONE_FILES_WRITE_THEM -- native extension
 extensions/sockets/DNS.testGroup TEST_NAMESERVERS_SET_ARE_ASKED -- native extension
 extensions/sockets/DNS.testGroup TEST_NAMESERVERS_COME_FIRST -- native extension
@@ -62,6 +64,8 @@ extensions/sockets/DNS.testGroup TEST_THE_NEXT_SERVER_AFTER_ONE_THAT_IS_SILENT -
 extensions/sockets/DNS.testGroup TEST_A_NAME_THAT_DOES_NOT_EXIST -- native extension
 extensions/sockets/DNS.testGroup TEST_EVERY_SERVER_FAILS -- native extension
 extensions/sockets/DNS.testGroup TEST_SERVFAIL -- native extension
+extensions/sockets/DNS.testGroup TEST_THE_NAME_OF_A_SERVICE_INSTANCE -- native extension
+extensions/sockets/DNS.testGroup TEST_THE_NAMES_OF_THE_ANSWER_CODES -- native extension
 extensions/sockets/DNS.testGroup TEST_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_THE_SERVERS_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_NAMESERVERTIMEOUT_AND_NAMESERVERATTEMPTS -- native extension
@@ -108,6 +112,7 @@ extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_WITH_SEVERAL_CERTIFICATES 
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_REQUIRE_AND_A_CLIENT_WITHOUT_ONE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE_THAT_IS_NOT_TRUSTED -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_THE_OTHER_END_REFUSES_OUR_CERTIFICATE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_PROTOCOL_AND_CIPHER_WAIT_FOR_THE_HANDSHAKE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_ACCEPTEDISSUERS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_PIN -- native extension
@@ -117,6 +122,7 @@ extensions/sockets/DTLSSocket.testGroup TEST_SNI_OVER_DTLS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_SEND_AFTER_CLOSE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_NAME_SERVES_ON_EVERY_ADDRESS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_EVERY_ADDRESS_SERVES_FROM_THE_ADDRESS_ITS_CLIENT_CAME_TO -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_EVERY_ADDRESS_OF_ONE_FAMILY_SERVES -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_EVERY_ADDRESS_SERVES_FROM_THERE_A_CLIENT_ELSEWHERE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_NAME_IS_READABLE_ON_ITS_LAST_ADDRESS -- native extension
 extensions/sockets/Halt.testGroup TEST_UDP_RECEIVE -- native extension
@@ -141,6 +147,8 @@ extensions/sockets/Handles.testGroup TEST_DETACH_REFUSES_WITH_BYTES_NOT_TAKEN --
 extensions/sockets/Handles.testGroup TEST_TLS_OVER_ADOPTED_SOCKETS -- native extension
 extensions/sockets/Handles.testGroup TEST_DTLS_OVER_ADOPTED_SOCKETS -- native extension
 extensions/sockets/HostNames.testGroup TEST_TLS -- native extension
+extensions/sockets/IsReachable.testGroup TEST_TWO_ACTIVITIES -- native extension
+extensions/sockets/IsReachable.testGroup TEST_HALT -- native extension
 extensions/sockets/Lookup.testGroup TEST_LOOKUPS_FROM_SEVERAL_ACTIVITIES -- native extension
 extensions/sockets/Lookup.testGroup TEST_A_CONNECTION_AFTER_A_SLOW_LOOKUP -- native extension
 extensions/sockets/Lookup.testGroup TEST_A_LIST_OF_HOSTS_IS_LOOKED_UP_AT_ONCE -- native extension
@@ -214,6 +222,13 @@ extensions/sockets/Options.testGroup TEST_TLS_ABORT -- native extension
 extensions/sockets/Options.testGroup TEST_BUFFER_SIZES -- native extension
 extensions/sockets/Options.testGroup TEST_OPTION_SO_ERROR -- native extension
 extensions/sockets/Options.testGroup TEST_TLS_OPTIONS -- native extension
+extensions/sockets/RawSocket.testGroup TEST_CONNECTED_HEARS_ONLY_ITS_PEER -- native extension
+extensions/sockets/RawSocket.testGroup TEST_UDP_PACKETS -- native extension
+extensions/sockets/RawSocket.testGroup TEST_PEEK_AVAILABLE_AND_SELECT_OF_UDP -- native extension
+extensions/sockets/RawSocket.testGroup TEST_CONNECTED_UDP_HEARS_ONLY_ITS_PEER -- native extension
+extensions/sockets/RawSocket.testGroup TEST_CLOSE_WAKES_A_RECEIVE_OF_UDP -- native extension
+extensions/sockets/RawSocket.testGroup TEST_CLOSE -- native extension
+extensions/sockets/RawSocket.testGroup TEST_CLOSE_WAKES_A_RECEIVE -- native extension
 extensions/sockets/Revocation.testGroup TEST_A_GOOD_CERTIFICATE -- native extension
 extensions/sockets/Revocation.testGroup TEST_A_REVOKED_CERTIFICATE -- native extension
 extensions/sockets/Revocation.testGroup TEST_A_REVOKED_INTERMEDIATE -- native extension
@@ -245,6 +260,7 @@ extensions/sockets/Revocation.testGroup TEST_A_NAME_HASH_OVER_THE_ISSUER_FIELD -
 extensions/sockets/Revocation.testGroup TEST_A_RESPONDER_REVOKED_BY_A_LIST -- native extension
 extensions/sockets/Revocation.testGroup TEST_A_LIST_READ_AGAIN -- native extension
 extensions/sockets/Revocation.testGroup TEST_A_CERTIFICATE_READ_AGAIN -- native extension
+extensions/sockets/Select.testGroup TEST_A_RESET_IS_STILL_SAID_BY_THE_READ -- native extension
 extensions/sockets/Select.testGroup TEST_THE_ORDER_GIVEN -- native extension
 extensions/sockets/Select.testGroup TEST_TIMEOUT_0_DOES_NOT_WAIT -- native extension
 extensions/sockets/Select.testGroup TEST_CLOSE_FROM_ANOTHER_ACTIVITY -- native extension
@@ -298,6 +314,10 @@ extensions/sockets/TCPSocket.testGroup TEST_WITHOUT_THROW_THE_NOTREADY_IS_LOST_I
 extensions/sockets/TCPSocket.testGroup TEST_SHUTDOWNOUTPUT_THEN_READ_THE_REPLY -- native extension
 extensions/sockets/TCPSocket.testGroup TEST_READ_AND_WRITE_FROM_TWO_ACTIVITIES -- native extension
 extensions/sockets/TCPSocket.testGroup TEST_CLOSE_WAKES_A_BLOCKED_READ -- native extension
+extensions/sockets/TCPSocket.testGroup TEST_A_READ_WHOSE_SOCKET_IS_CLOSED_HERE -- native extension
+extensions/sockets/TCPSocket.testGroup TEST_FAILURE -- native extension
+extensions/sockets/TCPSocket.testGroup TEST_READ_RETURNS_WHAT_HAS_ARRIVED_SINCE -- native extension
+extensions/sockets/TCPSocket.testGroup TEST_READ_THEN_THE_RESET_THAT_CAME_AFTER -- native extension
 extensions/sockets/TCPSocket.testGroup TEST_PEEK_WAITS_AND_TIMES_OUT -- native extension
 extensions/sockets/TCPSocket.testGroup TEST_PEEK_AT_THE_END_OF_THE_STREAM -- native extension
 extensions/sockets/TCPSocket.testGroup TEST_PEEK_AFTER_CLOSE_IS_NOTREADY -- native extension
@@ -344,6 +364,7 @@ extensions/sockets/TLSServerSocket.testGroup TEST_SNI_A_NAME_WITH_A_DOT_AT_THE_E
 extensions/sockets/TLSServerSocket.testGroup TEST_SNI_THE_FIRST_CERTIFICATE_OTHERWISE -- native extension
 extensions/sockets/TLSServerSocket.testGroup TEST_SNI_NAMES_GIVEN -- native extension
 extensions/sockets/TLSServerSocket.testGroup TEST_STARTTLSSERVER_WITH_ALPN_AND_SNI -- native extension
+extensions/sockets/TLSSocket.testGroup TEST_A_READ_WHOSE_SOCKET_IS_CLOSED_HERE -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_ECHO_TRUSTING_THE_CA -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_A_LOCAL_ADDRESS_AND_PORT -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_A_PLAIN_SOCKET_IS_NOT_SECURE -- native extension
@@ -396,6 +417,7 @@ extensions/sockets/UDPSocket.testGroup TEST_UNCONNECTED_SEND_TO_A_CLOSED_PORT_IS
 extensions/sockets/UDPSocket.testGroup TEST_CONNECT -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_CONNECTED_SEND_TAKES_ONLY_THE_DATA -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_CONNECTED_TO_A_CLOSED_PORT_IS_REFUSED -- native extension
+extensions/sockets/UDPSocket.testGroup TEST_PEEK_LEAVES_AN_ERROR -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_CONNECTING_TO_ITSELF_IS_REFUSED -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_PEEK_THEN_RECEIVE -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_PEEK_AN_EMPTY_DATAGRAM -- native extension
@@ -406,6 +428,7 @@ extensions/sockets/UDPSocket.testGroup TEST_A_NAME_RECEIVES_ON_EVERY_ADDRESS -- 
 extensions/sockets/UDPSocket.testGroup TEST_A_REPLY_LEAVES_FROM_THE_ADDRESS_ITS_DATAGRAM_CAME_TO -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_EVERY_ADDRESS_REPLIES_FROM_THE_ADDRESS_ITS_DATAGRAM_CAME_TO -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_EVERY_ADDRESS_REPLIES_FROM_THERE_TO_A_CLIENT_ELSEWHERE -- native extension
+extensions/sockets/UDPSocket.testGroup TEST_EVERY_ADDRESS_OF_ONE_FAMILY -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_EVERY_ADDRESS_MULTICAST_REPLIES_FROM_THERE_TO_A_CLIENT_ELSEWHERE -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_EVERY_ADDRESS_REMEMBERS_EACH_PEER -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_SEND_ON_A_NAME_TO_A_NEW_PEER -- native extension
@@ -426,6 +449,7 @@ extensions/sockets/UDPSocket.testGroup TEST_DISCONNECT_TAKES_NO_ARGUMENTS -- nat
 extensions/sockets/UDPSocket.testGroup TEST_RECEIVE_AFTER_CLOSE -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_BROADCAST -- native extension
+extensions/sockets/UDPSocket.testGroup TEST_BROADCAST_REACHES_IPV4_ON_EVERY_ADDRESS -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_BAD_BROADCAST_VALUE -- native extension
 extensions/sockets/UnixDatagramSocket.testGroup TEST_A_FULL_QUEUE_WAITS -- native extension
 extensions/sockets/UnixSocket.testGroup TEST_STARTTLS_OVER_A_UNIX_SOCKET -- native extension
