@@ -37,6 +37,9 @@ Dropped at r13346: answers `aa` rc 0 (SF #2083, r13268); POS's overrun is gone w
 
 ## 4. `NUMERIC DIGITS` above 1000, used in an arithmetic operation
 
+Dropped at r14230: answers `2` rc 0, 2 of 2 from fresh directories on an r14230 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`; nothing grows. As at r13346; the hazard rule below stands.
+
     numeric digits 1001
     say 1 + 1
 
@@ -1903,6 +1906,11 @@ end at r13346. This crate prints the four lines of the spec example
 `no-oracle` for this entry. Cause not investigated; no upstream ticket.
 
 ## 71. In-process `unset` after earlier in-process `unset` commands
+
+Dropped at r14230: no crash, 4 of 4 from fresh directories on an r14230 build under `memcap 2G`,
+`ulimit -v 1048576` and `timeout 20`; the four commands print their sets and unsets and the program ends at rc 0.
+The crash depended on the heap layout, so this records that the program no longer crashes, not that
+the defect is gone. The measurement at r13532 follows.
 
     e = 'ENVIRONMENT'
     address system
