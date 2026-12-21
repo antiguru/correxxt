@@ -166,28 +166,118 @@ pub(crate) fn reverse_name(address: IpAddr) -> Labels {
 
 /// A name as a record writes it (`r[oosockets.dns.record.names]`): its labels
 /// joined by dots, without the final dot, the root `.`; in a label a dot is
-/// `\.`, a backslash `\\`, and a byte that is not visible ASCII `\DDD`.
+/// `\.`, a backslash `\\`, and a byte that is not visible ASCII `\DDD`. The
+/// labels before a service's pair (`r[oosockets.dns.record.names.instance]`)
+/// are text: in them only a byte that is not UTF-8, or is of a character
+/// [`hidden`] holds, is `\DDD`.
 pub(crate) fn name_text(labels: &[Vec<u8>]) -> Vec<u8> {
     if labels.is_empty() {
         return b".".to_vec();
     }
+    let instance = instance_end(labels);
     let mut text = Vec::new();
     for (at, label) in labels.iter().enumerate() {
         if at > 0 {
             text.push(b'.');
         }
-        for &byte in label {
-            match byte {
-                b'.' | b'\\' => {
-                    text.push(b'\\');
-                    text.push(byte);
-                }
-                0x21..=0x7e => text.push(byte),
-                _ => text.extend_from_slice(format!("\\{byte:03}").as_bytes()),
+        if at < instance {
+            instance_label_text(label, &mut text);
+        } else {
+            for &byte in label {
+                label_byte_text(byte, &mut text);
             }
         }
     }
     text
+}
+
+/// A byte of a label as a name writes it: a dot and a backslash after a
+/// backslash, visible ASCII as it is, any other byte as `\DDD`.
+fn label_byte_text(byte: u8, text: &mut Vec<u8>) {
+    match byte {
+        b'.' | b'\\' => {
+            text.push(b'\\');
+            text.push(byte);
+        }
+        0x21..=0x7e => text.push(byte),
+        _ => text.extend_from_slice(format!("\\{byte:03}").as_bytes()),
+    }
+}
+
+/// The number of labels at the start of `labels` that come before the last
+/// pair of a service and its protocol, `_service._tcp` or `_service._udp`
+/// (RFC 6763), the protocol's label in any case and the service's longer than
+/// its underscore; 0 where there is no such pair.
+fn instance_end(labels: &[Vec<u8>]) -> usize {
+    (1..labels.len().saturating_sub(1))
+        .rev()
+        .find(|&at| {
+            let service = &labels[at];
+            let protocol = &labels[at + 1];
+            service.len() > 1
+                && service[0] == b'_'
+                && (protocol.eq_ignore_ascii_case(b"_tcp") || protocol.eq_ignore_ascii_case(b"_udp"))
+        })
+        .unwrap_or(0)
+}
+
+/// A label of a service instance's name as text: its UTF-8 as it is, but a
+/// dot and a backslash after a backslash, and as `\DDD` each byte that is not
+/// part of UTF-8 or is part of a [`hidden`] character.
+fn instance_label_text(label: &[u8], text: &mut Vec<u8>) {
+    for chunk in label.utf8_chunks() {
+        for character in chunk.valid().chars() {
+            let mut bytes = [0; 4];
+            let encoded = character.encode_utf8(&mut bytes).as_bytes();
+            match character {
+                '.' | '\\' => label_byte_text(encoded[0], text),
+                _ if hidden(character) => {
+                    for &byte in encoded {
+                        text.extend_from_slice(format!("\\{byte:03}").as_bytes());
+                    }
+                }
+                _ => text.extend_from_slice(encoded),
+            }
+        }
+        for &byte in chunk.invalid() {
+            text.extend_from_slice(format!("\\{byte:03}").as_bytes());
+        }
+    }
+}
+
+/// The characters a service instance's name writes as bytes, as they are not
+/// seen and could disguise the name: those of Unicode's general categories
+/// `Cc` (controls), `Cf` (formats), `Zl` and `Zp` (the line and paragraph
+/// separators), and the rest of the blocks of invisible operators
+/// (U+2060 to U+206F) and of tags (U+E0000 to U+E007F).
+fn hidden(character: char) -> bool {
+    const HIDDEN: [(u32, u32); 20] = [
+        (0x0000, 0x001F),
+        (0x007F, 0x009F),
+        (0x00AD, 0x00AD),
+        (0x0600, 0x0605),
+        (0x061C, 0x061C),
+        (0x06DD, 0x06DD),
+        (0x070F, 0x070F),
+        (0x0890, 0x0891),
+        (0x08E2, 0x08E2),
+        (0x180E, 0x180E),
+        (0x200B, 0x200F),
+        (0x2028, 0x202E),
+        (0x2060, 0x206F),
+        (0xFEFF, 0xFEFF),
+        (0xFFF9, 0xFFFB),
+        (0x110BD, 0x110BD),
+        (0x110CD, 0x110CD),
+        (0x13430, 0x1343F),
+        (0x1BCA0, 0x1BCA3),
+        (0x1D173, 0x1D17A),
+    ];
+    let point = u32::from(character);
+    (0xE0000..=0xE007F).contains(&point)
+        || HIDDEN
+            .iter()
+            .any(|&(first, last)| (first..=last).contains(&point))
 }
 
 /// A name in the wire's form, uncompressed: each label after its length, and
@@ -414,8 +504,7 @@ pub(crate) fn read_reply(
 
 /// The next record of the answer: `Some(Some(_))` where it is of `kind` and
 /// class IN, `Some(None)` where it is passed over, `None` where it cannot be
-/// read. The data of a name-holding type that is not its layout's does not
-/// make the record unreadable.
+/// read, the data of a name-holding type that is not its layout's included.
 fn read_record(reader: &mut Reader<'_>, kind: u16) -> Option<Option<Record>> {
     let owner = reader.name()?;
     let found = reader.u16()?;
@@ -431,14 +520,8 @@ fn read_record(reader: &mut Reader<'_>, kind: u16) -> Option<Option<Record>> {
         let value = value_of(reader.message, start, length, kind)?;
         let rdata = full_rdata(&value, raw.to_vec());
         (value, rdata)
-    } else if let Some(layout) = NameLayout::of(kind) {
-        // Data that cannot be read as the layout's own is kept as it came,
-        // so that it is given in the generic form like an unknown type's and
-        // does not fail the answer (`r[oosockets.dns.record.rdata]`).
-        let rdata = layout
-            .expand(reader.message, start, length)
-            .unwrap_or_else(|| raw.to_vec());
-        (Value::Other, rdata)
+    } else if let Some(layout) = name_layout(kind) {
+        (Value::Other, expand(layout, reader.message, start, length)?)
     } else {
         (Value::Other, raw.to_vec())
     };
@@ -488,44 +571,64 @@ fn value_of(message: &[u8], start: usize, length: usize, kind: u16) -> Option<Va
     (data.at == end).then_some(value)
 }
 
-/// The data of a type RFC 3597 section 4 names as holding compressible
-/// names, though it is none of the eight types with values: some names, then
-/// bytes that hold none (`r[oosockets.dns.record.rdata]`).
-struct NameLayout {
-    names: usize,
-    tail: usize,
+/// A part of the data of a type that holds names, up to its last name.
+#[derive(Clone, Copy, Debug)]
+enum Field {
+    /// A name, which the server may have compressed.
+    Name,
+    /// That many bytes.
+    Bytes(usize),
+    /// A length byte and that many bytes.
+    String,
 }
 
-impl NameLayout {
-    /// The layout of type `kind`, `None` where its data holds no name or is
-    /// of one of the eight types.
-    fn of(kind: u16) -> Option<NameLayout> {
-        let (names, tail) = match kind {
-            // MD, MF, MB, MG and MR: one name.
-            3 | 4 | 7..=9 => (1, 0),
-            // SOA: the primary server and the mailbox, then the serial,
-            // refresh, retry, expire and minimum as 32 bits each.
-            6 => (2, 20),
-            // MINFO: the mailbox of the list and of its errors.
-            14 => (2, 0),
-            _ => return None,
-        };
-        Some(NameLayout { names, tail })
-    }
+/// The layout of the data of type `kind` up to its last name, where RFC 3597
+/// section 4 names it as holding names a server may compress and it is none
+/// of the eight types with values (`r[oosockets.dns.record.rdata]`); `None`
+/// for any other type.
+fn name_layout(kind: u16) -> Option<&'static [Field]> {
+    use Field::{Bytes, Name, String};
+    Some(match kind {
+        // MD, MF, MB, MG and MR: a host or a mailbox; NXT: the next name,
+        // before the bitmap of types.
+        3 | 4 | 7..=9 | 30 => &[Name],
+        // SOA: the primary server and the mailbox, before the numbers;
+        // MINFO: the mailbox of the list and of its errors; RP: a mailbox
+        // and the name of its TXT record.
+        6 | 14 | 17 => &[Name, Name],
+        // AFSDB and RT: a 16-bit number and a host.
+        18 | 21 => &[Bytes(2), Name],
+        // SIG: the fixed fields and the signer's name, before the signature.
+        24 => &[Bytes(18), Name],
+        // PX: the preference and two domains.
+        26 => &[Bytes(2), Name, Name],
+        // NAPTR: order and preference, the flags, service and expression,
+        // and the replacement.
+        35 => &[Bytes(4), String, String, String, Name],
+        _ => return None,
+    })
+}
 
-    /// The `length` bytes of `message` at `start` with each name in full;
-    /// `None` where they are not this layout's data, or do not end where it
-    /// does (the caller keeps them as they came).
-    fn expand(&self, message: &[u8], start: usize, length: usize) -> Option<Vec<u8>> {
-        let end = start.checked_add(length)?;
-        let mut data = Reader { message, at: start };
-        let mut bytes = Vec::new();
-        for _ in 0..self.names {
-            name_bytes(&data.name()?, &mut bytes);
+/// The `length` bytes of `message` at `start`, laid out as `layout` and then
+/// any bytes, with each name in full; `None` where they end before the
+/// layout does.
+fn expand(layout: &[Field], message: &[u8], start: usize, length: usize) -> Option<Vec<u8>> {
+    let end = start.checked_add(length)?;
+    let mut data = Reader { message, at: start };
+    let mut bytes = Vec::new();
+    for field in layout {
+        match *field {
+            Field::Name => name_bytes(&data.name()?, &mut bytes),
+            Field::Bytes(count) => bytes.extend_from_slice(data.bytes(count)?),
+            Field::String => {
+                let size = data.u8()?;
+                bytes.push(size);
+                bytes.extend_from_slice(data.bytes(usize::from(size))?);
+            }
         }
-        bytes.extend_from_slice(data.bytes(self.tail)?);
-        (data.at == end).then_some(bytes)
     }
+    bytes.extend_from_slice(data.bytes(end.checked_sub(data.at)?)?);
+    Some(bytes)
 }
 
 /// A record's bytes as its own (`r[oosockets.dns.record.rdata]`): a name in
