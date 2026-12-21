@@ -95,7 +95,13 @@ fresh copy with its own API service.
   on standard error. The suite gate's CI job builds nightly. The crate side's `bin` gets every
   class file of ooRexx's `bin` but `oosockets.cls`, so the crate side runs its own copy of the
   package, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
-  row naming the issue.
+  row naming the issue: #1970 for DTLS and #1954 for the features of the r14152 pin. The row
+  covers the whole group, so a group with one such test is out of the gate with its other tests,
+  and a Deviation or Unspecified row for a test of it waits until the row goes, since the row check
+  refuses one in an excluded group; the row's reason then names the Deviation, as TLSSocket's does
+  for `TEST_THE_OPENSSL_VERSION` (Deviation 256). A group with no such test gates like any other.
+* The concurrency list holds no ooSockets test: `corpus/sim-gate.tsv` has no rows for the
+  `extensions/sockets` groups, and its table check requires rows for every group the list names.
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that
