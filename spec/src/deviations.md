@@ -2517,7 +2517,5 @@ into it unchanged: the year less 1900 and the month from 0, so an item queued
 in December 2026 reads as month 11 of year 126, and a program that adds 1900
 and 1 itself reads a wrong date from correxxt. Both write the weekday from 0
 for Sunday, the day of the month, the hour, minute and second, and 0
-milliseconds. When the pull fails, correxxt leaves the `SYSTEMTIME` as it was,
-where ooRexx overwrites it with values that mean nothing. The Unix
-`REXXDATETIME` and `RexxPullFromQueue` count as ooRexx does. Ruled by the owner
-on 2026-12-21 (#1721).
+milliseconds. The Unix `REXXDATETIME` and `RexxPullFromQueue` count as ooRexx
+does. Ruled by the owner on 2026-12-21 (#1721).
