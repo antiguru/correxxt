@@ -358,6 +358,19 @@ Every reader answers an error or nothing for input it does not take, so a panic 
 certificate, `tls_pem` as PEM text and as a trust or identity file, and `tls_pkcs12` as a
 keystore and an encrypted key, with the bytes before the first NUL as the password. They run the
 same way as `regexp`.
+The fixtures in `src/correxxt/tests/oosockets_tls` seed the TLS targets: pass the directory after
+the target's own corpus directory and raise `-max_len` to 4096, because the keystores are larger
+than 1024 bytes and libFuzzer truncates a longer seed. Seeded as they are, the files reach the
+`tls_der`, `tls_x509` and `tls_pem` readers, but `tls_pkcs12` reads the bytes before the first NUL
+as the password, so a keystore seed needs `test` and a NUL in front of it (the empty keystore
+needs only the NUL) to get past the MAC check into the decryption:
+
+```sh
+seeds=$(mktemp -d)
+for f in ../src/correxxt/tests/oosockets_tls/*.p12; do { printf 'test\0'; cat "$f"; } > "$seeds/$(basename "$f")"; done
+cargo +nightly fuzz run -s none tls_pkcs12 corpus/tls_pkcs12 "$seeds" -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
+```
+
 A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
 
 ## The specification checker
