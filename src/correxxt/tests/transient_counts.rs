@@ -252,3 +252,152 @@ fn a_halt_ends_the_wait_of_a_read() {
         );
     }
 }
+
+/// A SIGINT ends a LINEIN that waits for a line of a FIFO as a read that fails: LINEIN answers
+/// the null string, leaves `ERROR:4`, raises NOTREADY, and the HALT is taken at the end of that
+/// clause. The part of the line that had come is kept: CHARS and LINES count it, and the next
+/// LINEIN returns it with the rest of the line (Deviation 10).
+// spec: bif.linein.transient
+#[test]
+fn a_halt_ends_the_wait_of_a_line_and_keeps_its_part() {
+    halt_a_line_wait("transient-line-halt", "call on notready name nr", 1);
+}
+
+/// The same halted LINEIN with no NOTREADY trap: the HALT is still taken in the clause of the
+/// LINEIN, not after a later read.
+// spec: bif.linein.transient
+#[test]
+fn a_halt_ends_the_wait_of_a_line_with_no_notready_trap() {
+    halt_a_line_wait("transient-line-halt-untrapped", "nop", 0);
+}
+
+fn halt_a_line_wait(name: &str, trap: &str, raised: u32) {
+    let dir = fixture(
+        name,
+        &format!(
+            "f = 'f'\n\
+         n = 0\n\
+         {trap}\n\
+         signal on halt name h\n\
+         call lineout 'waiting', 'x'; call lineout 'waiting'\n\
+         c = 'unset'\n\
+         c = linein(f)\n\
+         say 'after' c\n\
+         exit\n\
+         h:\n\
+         say 'halted [' || c || ']' sigl stream(f, 'd') n chars(f) lines(f)\n\
+         call lineout 'halted', 'x'; call lineout 'halted'\n\
+         say 'next [' || linein(f) || ']' stream(f, 'd')\n\
+         call stream f, 'c', 'close'\n\
+         exit\n\
+         nr: n = n + 1; return\n"
+        ),
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    await_marker(&mut child, &dir, "waiting");
+    // The program holds the FIFO open for reading, so this open does not wait.
+    let mut fifo = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    fifo.write_all(b"ab").expect("the first data written");
+    std::thread::sleep(PAUSE);
+    let pid = i32::try_from(child.child().id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .expect("a pid");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    await_marker(&mut child, &dir, "halted");
+    fifo.write_all(b"c\n")
+        .expect("the rest of the line written");
+    drop(fifo);
+    let stdout = finished(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        stdout,
+        format!("halted [] 7 ERROR:4 Interrupted system call {raised} 1 1\nnext [abc] READY:\n")
+    );
+}
+
+/// The part of a line a halted LINEIN kept outlasts a second halted read: a CHARIN that takes it
+/// and then waits for more, which a second SIGINT ends, keeps it again, and the next LINEIN
+/// returns it with the rest of the line.
+// spec: bif.linein.transient
+#[test]
+fn a_kept_part_of_a_line_outlasts_a_second_halted_read() {
+    let dir = fixture(
+        "transient-line-halt-twice",
+        "f = 'f'\n\
+         signal on halt name h1\n\
+         call lineout 'waiting', 'x'; call lineout 'waiting'\n\
+         c = linein(f)\n\
+         exit\n\
+         h1:\n\
+         signal on halt name h2\n\
+         call lineout 'halted', 'x'; call lineout 'halted'\n\
+         d = 'unset'\n\
+         d = charin(f, , 5)\n\
+         exit\n\
+         h2:\n\
+         say 'second [' || d || ']' stream(f, 'd') chars(f)\n\
+         call lineout 'again', 'x'; call lineout 'again'\n\
+         say 'next [' || linein(f) || ']'\n\
+         call stream f, 'c', 'close'\n\
+         exit\n",
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    await_marker(&mut child, &dir, "waiting");
+    // The program holds the FIFO open for reading, so this open does not wait.
+    let mut fifo = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    fifo.write_all(b"ab").expect("the first data written");
+    std::thread::sleep(PAUSE);
+    let pid = i32::try_from(child.child().id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .expect("a pid");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("first SIGINT sent");
+    await_marker(&mut child, &dir, "halted");
+    std::thread::sleep(PAUSE);
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("second SIGINT sent");
+    await_marker(&mut child, &dir, "again");
+    fifo.write_all(b"cd\n")
+        .expect("the rest of the line written");
+    drop(fifo);
+    let stdout = finished(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        stdout,
+        "second [] ERROR:4 Interrupted system call 1\nnext [abcd]\n"
+    );
+}

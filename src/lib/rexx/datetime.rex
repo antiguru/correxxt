@@ -565,7 +565,12 @@ whole: procedure
   -- applies it before it checks the shift and startOf after, and the instance
   -- keeps it whatever else the call raises.
   if ending then call applyWeekStart
-  if \datatype(shift, 'W') then raise syntax 88.903 array(operation'_shift', shift)
+  -- The shift is a whole number at the default 9 digits, as ooRexx's
+  -- DateTime checks it (#1963).
+  numeric digits 9
+  whole = datatype(shift, 'W')
+  numeric digits 18
+  if \whole then raise syntax 88.903 array(operation'_shift', shift)
   if \ending then call applyWeekStart
   daySize = 86400000000
   days = stamp % daySize

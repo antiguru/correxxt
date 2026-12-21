@@ -188,10 +188,11 @@ impl FileConsole {
     fn advance(&mut self, taken: usize, line_ends: i64) {
         let from = self.open.read_position;
         self.open.read_position += memory_count(taken);
-        if let Some((mark, line)) = self.open.line_mark
+        if let Some((mark, line)) = self.open.line_mark()
             && mark == from
         {
-            self.open.line_mark = Some((self.open.read_position, line + line_ends));
+            self.open
+                .set_line_mark(Some((self.open.read_position, line + line_ends)));
             self.open.line_mark_digest = None;
         }
     }
@@ -294,7 +295,7 @@ impl FileConsole {
         }
         self.left_at.set(Some(offset));
         self.open.read_position = as_position(offset + 1);
-        self.open.line_mark = None;
+        self.open.set_line_mark(None);
         self.open.line_mark_digest = None;
         self.buffered.clear();
     }
