@@ -18,7 +18,6 @@ The first release of correxxt, a Rust implementation of the ooRexx language.
 - It keeps ooRexx's dynamic object model and replaces the execution model. It uses a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
 - `librexx` and `librexxapi` provide ooRexx's C API. Extensions built against the headers in `include/` load through the `librexx.so.4` and `librexxapi.so.4` names on Linux (`librexx.4.dylib` and `librexxapi.4.dylib` on macOS, `rexx.dll` and `rexxapi.dll` on Windows).
 - The `correxxt` crate embeds the interpreter in Rust programs.
-- The ooSockets package `oosockets.cls` is built in, with the `Network` and `NetworkInterface` classes, TCP and Unix stream sockets, UDP and multicast sockets with `Datagram`, DNS lookup with `Network~lookup` and `DNSRecord`, socket options and `Network~select`.
 
 ### Platforms
 
@@ -31,7 +30,7 @@ The first release of correxxt, a Rust implementation of the ooRexx language.
 
 - Read the user guide's section "Differences to check when moving from ooRexx", and the deviation list. The differences include hash collections iterating in insertion order, instances following later changes to their class, and one `.environment` per interpreter instance.
 - Check error codes and subcodes, not message text: the text can differ.
-- ooSockets' TLS and DTLS are not included. These ooRexx packages are not included either: `json.cls`, `yaml.cls`, `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`, `logicalwrapper.cls` and `ncurses.cls`. A program that requires one of them finds it only when a copy is on the search path.
+- These ooRexx packages are not included: the ooSockets extension (`oosockets.cls`, which only a nightly build with `--features correxxt/nightly` includes), `json.cls`, `yaml.cls`, `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`, `logicalwrapper.cls` and `ncurses.cls`. A program that requires one of them finds it only when a copy is on the search path.
 - Compiled images are not promised to work across releases. Keep the source.
 
 ### Compatibility from here
