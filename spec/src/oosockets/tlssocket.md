@@ -52,10 +52,10 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 say srv~string~word(2)
 reply = .Server~new~start("echo", srv)
-options = .TLSOptions~new~trust("site.pem")
+options = .TLSOptions~new~~trust("site.pem")
 c = .TLSSocket~new("localhost", srv~localPort, options, 10)
 say c~secure c~protocol c~serverName
 say c~peerCertificate~subject (c~peerCertificate == c~peerCertificate)
@@ -180,7 +180,7 @@ reply = .Server~new~start("serve", srv)
 s = .TCPSocket~new("127.0.0.1", srv~localPort)
 s~readTimeout = 10
 signal on syntax
-s~startTLS("other.example", .TLSOptions~new~trust("site.pem"))
+s~startTLS("other.example", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -198,7 +198,7 @@ exit
   s = srv~accept
   s~readTimeout = 10
   signal on syntax
-  s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   return "made"
 syntax:
   s~close
@@ -264,7 +264,7 @@ exit
   use arg srv
   s = srv~accept
   do
-    s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+    s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   catch syntax
   end
   s~close
@@ -354,9 +354,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("echo", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hello")
 say c~lineIn
 c~close
@@ -415,8 +415,8 @@ answers TLS's closing message with as the other end's close.
 
 r[oosockets.tlssocket.starttls]
 `startTLS([serverName] [, options])` makes a connected `TCPSocket` or
-`UnixSocket` TLS's client and returns the socket, once the handshake is made
-within `readTimeout`. `serverName` is the name the client asks for and
+`UnixSocket` TLS's client, once the handshake is made within `readTimeout`, and
+returns nothing. `serverName` is the name the client asks for and
 verifies by ([the name rule](r:oosockets.tlssocket.name)); where it is omitted
 or `.nil`, it is the host the socket was connected to, as `string` shows it,
 or a `UnixSocket`'s path. A name that is no host name or address raises
@@ -469,7 +469,7 @@ s~readTimeout = 10
 say s~lineIn
 call syssleep 0.2
 signal on syntax
-s~startTLS("localhost", .TLSOptions~new~trust("site.pem"))
+s~startTLS("localhost", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -572,9 +572,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hi")
 c~writeTimeout = 0.5
 say "charOut" (c~charOut(copies("x", 8000000)) > 0) c~description

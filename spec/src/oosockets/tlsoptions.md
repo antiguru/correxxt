@@ -35,12 +35,11 @@ none 1.2 1.3
 ```
 
 r[oosockets.tlsoptions.copy]
-A copy of a `TLSOptions` (`copy`) shares with the original the certificates
-trusted, the certificates of its own and the pins: what `trust`,
-`certificate` or `pin` adds to either, before the copy was made or after, is
-held by both. The copy has its own `clientCertificate`, `minVersion`,
-`maxVersion` and `protocols`: assigning one of them in the copy does not change
-the original, nor the other way round.
+A copy of a `TLSOptions` (`copy`) has the settings the original has when it
+is made, all of them its own: what `trust`, `certificate` or `pin` adds to
+either afterwards is not in the other, and assigning `clientCertificate`,
+`minVersion`, `maxVersion` or `protocols` in the copy does not change the
+original, nor the other way round.
 
 ```rexx
 o = .TLSOptions~new
@@ -61,8 +60,8 @@ say c~pins[2]
 ```
 
 ```output
-1.3 1.3 1 none 3
-1.2 1.2 2 require 3
+1.3 1.3 1 none 2
+1.2 1.2 2 require 2
 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 ```
 
@@ -70,8 +69,8 @@ BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 
 r[oosockets.tlsoptions.trust]
 `trust(file [, password])` adds the certificates of a file to those trusted
-explicitly, in the file's order, and returns the receiver, so that calls can be
-chained. Once any is trusted so, only those count, and the system's trusted
+explicitly, in the file's order, and returns nothing: a cascading message
+(`~~`) sets it where the options are made. Once any is trusted so, only those count, and the system's trusted
 certificates do not ([the explicit rule](r:oosockets.index.trust.explicit)). A
 client verifies its server's certificate with them; a server that asks its
 clients for a certificate verifies theirs with them. A certificate trusted
@@ -84,7 +83,7 @@ error](r:oosockets.tlsoptions.files.errors). Fewer than one argument raise
 ```rexx
 signal on syntax
 o = .TLSOptions~new
-say o~trust("no-such-file.pem") == o
+o~trust("no-such-file.pem")
 syntax:
 c = condition("o")
 say c~code c~additional[1]
@@ -117,7 +116,7 @@ pem = "-----BEGIN CERTIFICATE-----"nl ||,
   "-----END CERTIFICATE-----"nl
 call charout "ca.pem", pem
 call charout "ca.pem"
-o = .TLSOptions~new~trust("ca.pem")~trust("ca.pem")
+o = .TLSOptions~new~~trust("ca.pem")~~trust("ca.pem")
 t = o~trusted
 say t~items .Certificate~new(t[1])~subject
 ::requires "oosockets.cls"
@@ -171,7 +170,7 @@ specified. The condition's other items of `ADDITIONAL` are the null string,
 
 ```rexx
 signal on syntax
-o = .TLSOptions~new~certificate("")
+o = .TLSOptions~new~~certificate("")
 syntax:
 do item over condition("o")~additional
   say "["item"]"
@@ -193,8 +192,8 @@ end
 r[oosockets.tlsoptions.certificate]
 `certificate(file [, password [, names]])` adds a certificate this end
 presents, with its private key and the certificates that issued it, read from a
-file as [the files rule](r:oosockets.tlsoptions.files) says, and returns the
-receiver. A server needs one; a client presents one only to a server that asks.
+file as [the files rule](r:oosockets.tlsoptions.files) says, and returns
+nothing. A server needs one; a client presents one only to a server that asks.
 A file that cannot be used, or whose key is not that of its first certificate,
 raises [the files' error](r:oosockets.tlsoptions.files.errors), before `names`
 is checked. Fewer than one argument raise `SYNTAX 93.901`, more than three
@@ -407,7 +406,7 @@ h2,http/1.1
 
 r[oosockets.tlsoptions.pin]
 `pin(fingerprint)` pins the SHA-256 fingerprint of a certificate and returns
-the receiver: a client then takes only a server whose certificate, verified as
+nothing: a client then takes only a server whose certificate, verified as
 ever, has one of the fingerprints pinned, and fails the handshake with the
 words `certificate is not one of those pinned` otherwise. The fingerprint is
 64 hexadecimal digits in either case once any blanks, tabs and colons are
@@ -457,7 +456,7 @@ say o
 o~maxVersion = "1.2"
 o~clientCertificate = "require"
 o~protocols = .array~of("h2", "http/1.1")
-o~pin(copies("A", 64))~pin(copies("B", 64))
+o~~pin(copies("A", 64))~~pin(copies("B", 64))
 say o
 ::requires "oosockets.cls"
 ```
@@ -527,7 +526,7 @@ pem = ,
 call charout "legacy.pem", pem
 call charout "legacy.pem"
 signal on syntax
-o = .TLSOptions~new~certificate("legacy.pem", "test")
+o = .TLSOptions~new~~certificate("legacy.pem", "test")
 say "made"
 signal done
 syntax:
@@ -583,7 +582,7 @@ hex = ,
 call charout "costly.p12", x2c(hex)
 call charout "costly.p12"
 signal on syntax
-o = .TLSOptions~new~trust("costly.p12", "test")
+o = .TLSOptions~new~~trust("costly.p12", "test")
 say "made" o~trusted~items
 signal done
 syntax:

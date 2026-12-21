@@ -3,9 +3,7 @@
 //! nothing of them, a key or a password least of all, is a variable a
 //! program can reach.
 
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
@@ -21,21 +19,20 @@ use crate::{Failure, Interp};
 
 type Answered = Result<Option<ObjRef>, Failure>;
 
-/// The lists of a `TLSOptions` object's settings that its copies share
-/// with it (`r[oosockets.tlsoptions.copy]`).
-#[derive(Debug, Default)]
+/// The lists of a `TLSOptions` object's settings, of which a copy has its
+/// own (`r[oosockets.tlsoptions.copy]`).
+#[derive(Clone, Debug, Default)]
 struct Lists {
     trusted: Vec<CertificateDer<'static>>,
     own: Vec<Own>,
     pins: Vec<[u8; 32]>,
 }
 
-/// The native state of a `TLSOptions` object. A copy of the object shares
-/// `lists` with it and has the other settings of its own
-/// (`r[oosockets.tlsoptions.copy]`).
+/// The native state of a `TLSOptions` object. A copy of the object has
+/// all of it as its own (`r[oosockets.tlsoptions.copy]`).
 #[derive(Clone, Debug)]
 struct Held {
-    lists: Rc<RefCell<Lists>>,
+    lists: Lists,
     client_auth: ClientAuth,
     protocols: Vec<Vec<u8>>,
     /// The oldest version taken and the newest spoken; the oldest is never
@@ -49,7 +46,7 @@ impl Default for Held {
     fn default() -> Held {
         let settings = Settings::default();
         Held {
-            lists: Rc::default(),
+            lists: Lists::default(),
             client_auth: settings.client_auth,
             protocols: settings.protocols,
             min_version: settings.min_version,
@@ -61,7 +58,7 @@ impl Default for Held {
 impl Held {
     /// The settings as they are now.
     fn settings(&self) -> Settings {
-        let lists = self.lists.borrow();
+        let lists = &self.lists;
         Settings {
             trusted: lists.trusted.clone(),
             own: lists.own.clone(),
@@ -233,7 +230,7 @@ pub(crate) fn init(
 // --- trust ---------------------------------------------------------------------
 
 /// `trust(file [, password])`: trusts the certificates of a file
-/// (`r[oosockets.tlsoptions.trust]`), and answers the receiver.
+/// (`r[oosockets.tlsoptions.trust]`). It answers nothing.
 pub(crate) fn trust(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -247,9 +244,9 @@ pub(crate) fn trust(
     let certificates =
         files::trusted(&path(interp, &file), &password).map_err(|why| unusable(&file, &why))?;
     change(interp, receiver, |held| {
-        held.lists.borrow_mut().trusted.extend(certificates);
+        held.lists.trusted.extend(certificates);
     })?;
-    Ok(Some(receiver))
+    Ok(None)
 }
 
 /// `trusted`: the certificates trusted explicitly, each its DER
@@ -324,8 +321,8 @@ fn dns_name(name: &[u8]) -> bool {
 }
 
 /// `certificate(file [, password [, names]])`: adds a certificate this end
-/// presents, with its key (`r[oosockets.tlsoptions.certificate]`), and
-/// answers the receiver.
+/// presents, with its key (`r[oosockets.tlsoptions.certificate]`). It
+/// answers nothing.
 pub(crate) fn certificate(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -383,9 +380,9 @@ pub(crate) fn certificate(
     });
     let own = Own::new(identity.chain, identity.key, names);
     change(interp, receiver, |held| {
-        held.lists.borrow_mut().own.push(own)
+        held.lists.own.push(own)
     })?;
-    Ok(Some(receiver))
+    Ok(None)
 }
 
 // --- clientCertificate, minVersion ---------------------------------------------------
@@ -596,7 +593,7 @@ fn fingerprint(text: &[u8]) -> Option<[u8; 32]> {
 }
 
 /// `pin(fingerprint)`: pins a certificate's fingerprint. Anything else is
-/// 88.917 (`r[oosockets.tlsoptions.pin]`). Answers the receiver.
+/// 88.917 (`r[oosockets.tlsoptions.pin]`). It answers nothing.
 pub(crate) fn pin(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -612,9 +609,9 @@ pub(crate) fn pin(
         return Err(Raised::syntax(88, 917, vec![b"fingerprint".to_vec(), found]).into());
     };
     change(interp, receiver, |held| {
-        held.lists.borrow_mut().pins.push(pinned)
+        held.lists.pins.push(pinned)
     })?;
-    Ok(Some(receiver))
+    Ok(None)
 }
 
 /// `pins`: the fingerprints pinned, in upper case, a new `Array` each time
