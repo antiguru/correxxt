@@ -72619,7 +72619,7 @@ say d~startOf('week', , , 4) d~startOf('week') d~startOf('day')~startOf('week')
 say d~addDays(0)~startOf('week')
 say d~startOf('week', , , 'MONXYZ', 'bogus') d~startOf('week', , , )
 say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
-do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)")
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~startOf('week',,,'Mo')","d~setStartOfWeek(4)","say d~weekStart","d~weekStart = 3")
   do
     interpret x
   catch syntax
@@ -72636,6 +72636,8 @@ end
 40.920
 40.920
 88.916
+97.2
+97.2
 97.2
 </code></pre>
 <div class="rule" id="r-class.datetime.period.weekday"><a href="classes/datetime.html#r-class.datetime.period.weekday">[class.datetime.period.weekday]</a></div>
@@ -72766,9 +72768,10 @@ try: procedure expose dir
 otherwise the receiver, so <code>Cl</code> and the null string select the receiver. A
 Class scope also sets the first weekday of the instances that the receiver's
 class creates afterwards, and no instance created before it changes. A class
-that inherits from <code>DateTime</code> has a first weekday of its own. <code>setStartOfWeek</code>
-is a private method of the class, so that a send from outside it raises
-<code>SYNTAX 97.2</code>. A fourth or fifth argument that follows a period other than a
+that inherits from <code>DateTime</code> has a first weekday of its own. <code>setStartOfWeek</code>,
+and <code>weekStart</code> and <code>weekStart=</code>, which answer and set the receiver's first
+weekday, are private methods of the class, so that a send of any of them from
+outside it raises <code>SYNTAX 97.2</code>. A fourth or fifth argument that follows a period other than a
 week, and any argument after the fifth, is accepted and ignored.</p>
 <blockquote>
 <p><strong>Note.</strong> The next example gives the scope. The first weekday of the
@@ -114781,8 +114784,10 @@ fields, in this order, are:</p>
 method, call and exit context tables have from the interface versions
 <code>METHOD_INTERFACE_VERSION_5_3_0</code>, <code>CALL_INTERFACE_VERSION_5_3_0</code> and
 <code>EXIT_INTERFACE_VERSION_5_3_0</code> on. The call does not return: the code after it
-does not run and the routine or method delivers no result. The condition is
-thrown at the clause that called the routine or method, as
+does not run and the routine or method delivers no result. Made from a thread
+that does not run the call, it does nothing and returns, and the call raises
+error 98.983 once it returns (<a href="native/../deviations.html#deviation-19">Deviation 19</a>), as every throw member does. The
+condition is thrown at the clause that called the routine or method, as
 <a href="native/../instructions/throw.html#r-instr.throw.propagation">THROW</a> throws it where it runs: it goes from caller
 to caller until a CATCH clause or a SIGNAL ON trap takes it, a CALL ON trap
 never does, its condition object's <code>THROWN</code> entry is <code>1</code>, and one that nothing
@@ -133176,7 +133181,7 @@ peer afterwards: <code>connected</code> returns <code>.false</code>, and a <code
 port is a send on a socket that is not connected. ooRexx keeps <code>connected</code> at
 <code>.true</code> there, while the system has dropped the old peer, so that the example
 below prints <code>1</code> there and its next <code>send</code> raises <code>SYNTAX 48.3</code>
-(<a href="oosockets/../deviations.html">Deviation 254</a>).</p>
+(<a href="oosockets/../deviations.html#deviation-254">Deviation 254</a>).</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~connect("127.0.0.1", b~localPort)
@@ -133826,7 +133831,7 @@ It takes no argument; one raises <code>SYNTAX 93.902</code>.</p>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
 given one, as <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
 it. ooRexx ignores an argument of <code>TLSOptions~new</code>, so that the example below
-prints <code>made 1.2</code> there (<a href="oosockets/../deviations.html">Deviation 223</a>).</p>
+prints <code>made 1.2</code> there (<a href="oosockets/../deviations.html#deviation-223">Deviation 223</a>).</p>
 <pre><code class="language-rexx">signal on syntax
 o = .TLSOptions~new("1.3")
 say "made" o~minVersion
@@ -133842,7 +133847,7 @@ say condition("o")~code
 <code>DEK-Info</code> lines before its base64 name, cannot be read on any system: it
 raises <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">the files' error</a> with <code>cannot read the private key</code>, whatever the password. ooRexx refuses such a key on
 Windows only and reads it elsewhere, so that the example below prints <code>made</code>
-there (<a href="oosockets/../deviations.html">Deviation 248</a>).</p>
+there (<a href="oosockets/../deviations.html#deviation-248">Deviation 248</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -133886,7 +133891,7 @@ junk = .file~new("legacy.pem")~delete
 error</a> with <code>cannot read the PKCS#12 file</code>
 for a keystore, <code>cannot read the private key</code> for a key. ooRexx reads such a
 file, however long the derivations take, so that the example below prints
-<code>made 1</code> there (<a href="oosockets/../deviations.html">Deviation 249</a>). The keystore of the example
+<code>made 1</code> there (<a href="oosockets/../deviations.html#deviation-249">Deviation 249</a>). The keystore of the example
 holds one certificate and its derivations take 10,000,001 iterations.</p>
 <pre><code class="language-rexx">hex = ,
   "3082031b020103308202c706092a864886f70d010701a08202b8048202b43082" ||,
@@ -134533,7 +134538,7 @@ before any handshake: <code>startTLS</code> raises <code>SYNTAX 48.4</code> with
 does, and <code>TLSSocket~new</code> raises the same before it connects. ooRexx starts the
 handshake with such a name. With <code>""</code> it checks no name at all, so that a
 certificate made for any host is accepted; another name, such as <code>127.1</code>, is
-checked as a host name (<a href="oosockets/../deviations.html">Deviation 251</a>).</p>
+checked as a host name (<a href="oosockets/../deviations.html#deviation-251">Deviation 251</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -134569,7 +134574,7 @@ other end has gone before they were written fails as a write whose connection
 failed does, with <code>ERROR:ECONNRESET</code> and the system's words
 (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.held">the held rule</a>). ooRexx's <code>flush</code> answers
 <code>READY:</code> without writing them, and its <code>close</code> answers <code>READY:</code> and loses them
-(<a href="oosockets/../deviations.html">Deviation 253</a>).</p>
+(<a href="oosockets/../deviations.html#deviation-253">Deviation 253</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -134847,7 +134852,7 @@ raises <code>NOTREADY</code>, <code>state</code> stays <code>ERROR</code> and <c
 fails only the first read. A later read waits out <code>readTimeout</code> and ends with
 <code>NOTREADY:TIMEOUT</code>, <code>chars</code> answers 1 where the client's bytes were not
 taken, and a read ends with <code>NOTREADY:EOF</code> only once the client has closed the
-connection (<a href="oosockets/../deviations.html">Deviation 252</a>).</p>
+connection (<a href="oosockets/../deviations.html#deviation-252">Deviation 252</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -152506,7 +152511,7 @@ running no native call of the interpreter. It also refuses callbacks through
 an attached context after its thread detaches. <a href="native/threads.html#r-native.threads.context.deviation.19">The foreign-thread callback
 rule</a> specifies the result and when
 the thread must wait. ooRexx aborts the process in these cases.</p>
-<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.context.deviation.19"><code>native.threads.context.deviation.19</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.context.deviation.19"><code>native.threads.context.deviation.19</code></a>. Cited in <a href="native/calls.html">Native routines and methods</a>.</p>
 <h2 id="deviation-20"><a class="header" href="#deviation-20">20. A wait nothing can end</a></h2>
 <p>A wait that no other activity, timer or call can end, such as the result of
 a message never sent or a GUARD WHEN nothing can make true, is refused, exit

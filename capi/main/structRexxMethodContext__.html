@@ -4314,7 +4314,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Throws the condition the name gives, with the RC, description and additional object where given, at the clause that sent the message, and does not return. </p>
-<p>Available from <span class="tt">METHOD_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See <a href="../../spec/main/native/calls.html#r-native.calls.throw">native.calls.throw</a> and <a href="../../spec/main/native/calls.html#r-native.calls.throw.arguments">native.calls.throw.arguments</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Available from <span class="tt">METHOD_INTERFACE_VERSION_5_3_0</span>, so check <span class="tt">interfaceVersion</span> first. See <a href="../../spec/main/native/calls.html#r-native.calls.throw">native.calls.throw</a> and <a href="../../spec/main/native/calls.html#r-native.calls.throw.arguments">native.calls.throw.arguments</a>. Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>
@@ -4356,7 +4356,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the condition the name gives, with the description, additional object and result where given, as <span class="tt">RaiseCondition</span> does, but the call does not return. </p>
-<p>The result, where given, is what the method answers; where none is given it answers nothing. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.condition.syntax">native.calls.condition.syntax</a>. Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>The result, where given, is what the method answers; where none is given it answers nothing. A <span class="tt">SYNTAX</span> name raises error 93.984 instead. See <a href="../../spec/main/native/calls.html#r-native.calls.condition.syntax">native.calls.condition.syntax</a>. Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>
@@ -4388,7 +4388,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the array's items as its substitutions, as <span class="tt">RaiseException</span> does, but the call does not return: the method's code after it does not run. </p>
-<p>Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>
@@ -4416,7 +4416,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with no substitutions, as <span class="tt">RaiseException0</span> does, but the call does not return: the method's code after it does not run. </p>
-<p>Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>
@@ -4448,7 +4448,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the object as its one substitution, as <span class="tt">RaiseException1</span> does, but the call does not return: the method's code after it does not run. </p>
-<p>Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>
@@ -4485,7 +4485,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Raises the <span class="tt">SYNTAX</span> error the number gives (major * 1000 + minor), with the two objects as its substitutions, as <span class="tt">RaiseException2</span> does, but the call does not return: the method's code after it does not run. </p>
-<p>Only the thread that runs the call may call it: from another thread the process aborts. </p>
+<p>Only the thread that runs the call may call it: from another thread it does nothing and returns, and the call raises 98.983 once it returns. See <a href="../../spec/main/native/threads.html#r-native.threads.context.deviation.19">native.threads.context.deviation.19</a>. </p>
 
 </div>
 </div>

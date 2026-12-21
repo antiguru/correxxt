@@ -621,7 +621,7 @@ peer afterwards: <code>connected</code> returns <code>.false</code>, and a <code
 port is a send on a socket that is not connected. ooRexx keeps <code>connected</code> at
 <code>.true</code> there, while the system has dropped the old peer, so that the example
 below prints <code>1</code> there and its next <code>send</code> raises <code>SYNTAX 48.3</code>
-(<a href="../deviations.html">Deviation 254</a>).</p>
+(<a href="../deviations.html#deviation-254">Deviation 254</a>).</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~connect("127.0.0.1", b~localPort)

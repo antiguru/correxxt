@@ -400,7 +400,7 @@ raises <code>NOTREADY</code>, <code>state</code> stays <code>ERROR</code> and <c
 fails only the first read. A later read waits out <code>readTimeout</code> and ends with
 <code>NOTREADY:TIMEOUT</code>, <code>chars</code> answers 1 where the client's bytes were not
 taken, and a read ends with <code>NOTREADY:EOF</code> only once the client has closed the
-connection (<a href="../deviations.html">Deviation 252</a>).</p>
+connection (<a href="../deviations.html#deviation-252">Deviation 252</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,

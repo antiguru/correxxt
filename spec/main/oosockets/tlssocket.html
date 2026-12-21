@@ -619,7 +619,7 @@ before any handshake: <code>startTLS</code> raises <code>SYNTAX 48.4</code> with
 does, and <code>TLSSocket~new</code> raises the same before it connects. ooRexx starts the
 handshake with such a name. With <code>""</code> it checks no name at all, so that a
 certificate made for any host is accepted; another name, such as <code>127.1</code>, is
-checked as a host name (<a href="../deviations.html">Deviation 251</a>).</p>
+checked as a host name (<a href="../deviations.html#deviation-251">Deviation 251</a>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -655,7 +655,7 @@ other end has gone before they were written fails as a write whose connection
 failed does, with <code>ERROR:ECONNRESET</code> and the system's words
 (<a href="#r-oosockets.tlssocket.held">the held rule</a>). ooRexx's <code>flush</code> answers
 <code>READY:</code> without writing them, and its <code>close</code> answers <code>READY:</code> and loses them
-(<a href="../deviations.html">Deviation 253</a>).</p>
+(<a href="../deviations.html#deviation-253">Deviation 253</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,

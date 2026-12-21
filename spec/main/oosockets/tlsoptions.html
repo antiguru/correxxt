@@ -554,7 +554,7 @@ It takes no argument; one raises <code>SYNTAX 93.902</code>.</p>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
 given one, as <a href="tcpsocket.html#r-oosockets.tcpsocket.deviation.223">the TCPSocket rule</a> has
 it. ooRexx ignores an argument of <code>TLSOptions~new</code>, so that the example below
-prints <code>made 1.2</code> there (<a href="../deviations.html">Deviation 223</a>).</p>
+prints <code>made 1.2</code> there (<a href="../deviations.html#deviation-223">Deviation 223</a>).</p>
 <pre><code class="language-rexx">signal on syntax
 o = .TLSOptions~new("1.3")
 say "made" o~minVersion
@@ -570,7 +570,7 @@ say condition("o")~code
 <code>DEK-Info</code> lines before its base64 name, cannot be read on any system: it
 raises <a href="#r-oosockets.tlsoptions.files.errors">the files' error</a> with <code>cannot read the private key</code>, whatever the password. ooRexx refuses such a key on
 Windows only and reads it elsewhere, so that the example below prints <code>made</code>
-there (<a href="../deviations.html">Deviation 248</a>).</p>
+there (<a href="../deviations.html#deviation-248">Deviation 248</a>).</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -614,7 +614,7 @@ junk = .file~new("legacy.pem")~delete
 error</a> with <code>cannot read the PKCS#12 file</code>
 for a keystore, <code>cannot read the private key</code> for a key. ooRexx reads such a
 file, however long the derivations take, so that the example below prints
-<code>made 1</code> there (<a href="../deviations.html">Deviation 249</a>). The keystore of the example
+<code>made 1</code> there (<a href="../deviations.html#deviation-249">Deviation 249</a>). The keystore of the example
 holds one certificate and its derivations take 10,000,001 iterations.</p>
 <pre><code class="language-rexx">hex = ,
   "3082031b020103308202c706092a864886f70d010701a08202b8048202b43082" ||,
