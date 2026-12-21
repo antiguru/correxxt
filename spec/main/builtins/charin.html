@@ -390,6 +390,16 @@ return
 notready STDIN
 [] [] []
 </code></pre>
+<div class="rule" id="r-bif.charin.transient"><a href="#r-bif.charin.transient">[bif.charin.transient]</a></div>
+<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
+input, such as a <a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, CHARIN
+waits until the characters it asks for arrive or the input ends. A HALT that a
+signal asks for (<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait as a
+read that fails: CHARIN answers the null string, also when some of the
+characters had come, leaves the state <code>ERROR</code> with the system's reason for the
+interrupted read, and raises NOTREADY, and the HALT is taken at the end of the
+clause that waited. Another HALT does
+not end the wait, as <a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
 
                     </main>
 

@@ -138434,6 +138434,16 @@ return
 notready STDIN
 [] [] []
 </code></pre>
+<div class="rule" id="r-bif.charin.transient"><a href="builtins/charin.html#r-bif.charin.transient">[bif.charin.transient]</a></div>
+<p>On a <a href="builtins/index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
+input, such as a <a href="builtins/index.html#r-bif.index.stream.transient.named">named pipe</a>, CHARIN
+waits until the characters it asks for arrive or the input ends. A HALT that a
+signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait as a
+read that fails: CHARIN answers the null string, also when some of the
+characters had come, leaves the state <code>ERROR</code> with the system's reason for the
+interrupted read, and raises NOTREADY, and the HALT is taken at the end of the
+clause that waited. Another HALT does
+not end the wait, as <a href="builtins/chars.html#r-bif.chars.transient">CHARS</a> says.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="charout"><a class="header" href="#charout">CHAROUT</a></h1>
 <pre><code>CHAROUT([name] [, [string] [, start]])
 </code></pre>
@@ -138729,7 +138739,11 @@ stream is open, and CHARS waits until a character comes. A HALT that a
 signal asks for (<a href="builtins/../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait:
 CHARS answers 0, the HALT is taken at the end of the clause that waited, and
 CHARS and LINES answer 0 without waiting until the next read of the stream.
-The examples of this book run with an empty standard input.</p>
+A HALT that <code>RexxSetHalt</code> asks for does not end the wait: it is taken once
+the wait has ended, as for the <a href="builtins/../concurrency/halt.html#r-conc.halt.pending">other waits</a>. Nor can
+<a href="builtins/../concurrency/halt.html#r-conc.halt.sent"><code>halt</code></a> of a message end it, since no other activity runs a
+clause while the wait lasts (<a href="builtins/../deviations.html#deviation-16">Deviation 16</a>). The examples of this book run with
+an empty standard input.</p>
 <pre><code class="language-rexx">f = 'spec-chars-transient.tmp'
 address system 'rm -f' f '; mkfifo' f
 address system '(sleep 0.3; printf ab) &gt;' f '&amp;'
@@ -152545,7 +152559,7 @@ only while no such code is present.</p>
 WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.16">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>.</p>
+<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>. Cited in <a href="builtins/chars.html">CHARS</a>.</p>
 <h2 id="deviation-17"><a class="header" href="#deviation-17">17. HALT of an activity with a nested region</a></h2>
 <p>A HALT sent to an activity that has a nested region running beneath it is
 taken only when that region ends. ooRexx takes it at the activity's next
