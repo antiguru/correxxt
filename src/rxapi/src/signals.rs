@@ -29,7 +29,8 @@ pub(crate) fn hold() -> io::Result<Held> {
             libc::sigaddset(&raw mut set, signal);
         }
         // Blocked first, so that none arriving in between ends the process. The ignore is undone
-        // too: POSIX leaves open whether a blocked signal that is ignored stays pending.
+        // too: POSIX leaves open whether a blocked signal that is ignored stays pending. Linux
+        // keeps it, and macOS throws it away, which the daemon tests check there.
         let failed = libc::pthread_sigmask(libc::SIG_BLOCK, &raw const set, std::ptr::null_mut());
         if failed != 0 {
             return Err(io::Error::from_raw_os_error(failed));

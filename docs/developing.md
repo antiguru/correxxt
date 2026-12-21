@@ -271,6 +271,10 @@ namespace, and fails naming the reason where it cannot. Ubuntu refuses one while
 `kernel.apparmor_restrict_unprivileged_userns` is 1: `scripts/allow-network-namespaces.sh` sets
 it to 0, as the CI jobs that run the test do.
 
+On Linux, `tests/refused_position.rs` needs the target directory on a file system that refuses a
+position at 16 TiB, such as ext4, and fails naming the reason elsewhere, such as on XFS, btrfs or
+tmpfs.
+
 * Probe from a fresh empty directory, with absolute paths: the current directory is on the external
   routine search path, and a stray `.rex` there runs instead of a typo'd name.
 * Give each ooRexx run its own `XDG_RUNTIME_DIR`, so its `rxapi` daemon is private, and each
