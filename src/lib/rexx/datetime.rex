@@ -486,6 +486,14 @@ whole: procedure
   return weekStarts
 ::attribute weekStarts class private set
 
+-- r[class.datetime.period.scope]: the receiver's first weekday, private, as
+-- setStartOfWeek is.
+::attribute weekStart private get
+  expose weekStart
+  if \var('WEEKSTART') then weekStart = self~class~weekStarts['DEFAULT']
+  return weekStart
+::attribute weekStart private set
+
 -- r[class.datetime.period]: only startOf and endOf send this, for a Week.
 ::method setStartOfWeek private
   expose weekStart

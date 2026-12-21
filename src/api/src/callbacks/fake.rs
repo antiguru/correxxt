@@ -47,6 +47,9 @@ pub(crate) struct FakeHost {
     pub(crate) cself: Option<ObjRef>,
     /// The command handlers registered, by name as the extension spelled it.
     pub(crate) handlers: Vec<(Vec<u8>, crate::load::CommandHandler)>,
+    /// Whether the running activity has abandoned every native frame, which
+    /// [`Host::runs_frame`] then answers it no longer has.
+    pub(crate) abandons: bool,
 }
 
 /// A condition a [`FakeHost`] holds.
@@ -80,6 +83,7 @@ impl FakeHost {
             memory: Vec::new(),
             cself: None,
             handlers: Vec::new(),
+            abandons: false,
         }
     }
 
@@ -118,6 +122,10 @@ impl FakeHost {
 impl Host for FakeHost {
     fn is_method(&self) -> bool {
         true
+    }
+
+    fn runs_frame(&self, _frame: u64) -> bool {
+        !self.abandons
     }
 
     fn string_value(&mut self, object: ObjRef) -> Result<Option<ObjRef>, Raised> {

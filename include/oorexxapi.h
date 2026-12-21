@@ -1918,28 +1918,32 @@ typedef struct {
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the method's
      * code after it does not run. Only the thread that runs the call may call it: from another
-     * thread the process aborts.
+     * thread it does nothing and returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException0)(RexxMethodContext *, size_t);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, as `RaiseException1` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException1)(RexxMethodContext *, size_t, RexxObjectPtr);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
      * as its substitutions, as `RaiseException2` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException2)(RexxMethodContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
      * items as its substitutions, as `RaiseException` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException)(RexxMethodContext *, size_t, RexxArrayObject);
     /**
@@ -1947,7 +1951,8 @@ typedef struct {
      * where given, as `RaiseCondition` does, but the call does not return. The result, where
      * given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
      * name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
-     * that runs the call may call it: from another thread the process aborts.
+     * that runs the call may call it: from another thread it does nothing and returns, and the
+     * call raises 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowCondition)(RexxMethodContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
@@ -1955,7 +1960,8 @@ typedef struct {
      * where given, at the clause that sent the message, and does not return. Available from
      * `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
      * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-     * call may call it: from another thread the process aborts.
+     * call may call it: from another thread it does nothing and returns, and the call raises
+     * 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *Throw)(RexxMethodContext *, CSTRING, RexxObjectPtr, RexxStringObject, RexxObjectPtr);
 } MethodContextInterface;
@@ -2059,28 +2065,32 @@ typedef struct {
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the routine's
      * code after it does not run. Only the thread that runs the call may call it: from another
-     * thread the process aborts.
+     * thread it does nothing and returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException0)(RexxCallContext *, size_t);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, as `RaiseException1` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException1)(RexxCallContext *, size_t, RexxObjectPtr);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
      * as its substitutions, as `RaiseException2` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException2)(RexxCallContext *, size_t, RexxObjectPtr, RexxObjectPtr);
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
      * items as its substitutions, as `RaiseException` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowException)(RexxCallContext *, size_t, RexxArrayObject);
     /**
@@ -2088,7 +2098,9 @@ typedef struct {
      * where given, as `RaiseCondition` does, but the call does not return. The result, where
      * given, is what the routine answers; where none is given, a function call raises error
      * 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
-     * Only the thread that runs the call may call it: from another thread the process aborts.
+     * Only the thread that runs the call may call it: from another thread it does nothing and
+     * returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void (RexxEntry *ThrowCondition)(RexxCallContext *, CSTRING, RexxStringObject, RexxObjectPtr, RexxObjectPtr);
     /**
@@ -2096,7 +2108,8 @@ typedef struct {
      * where given, at the clause that called the routine, and does not return. Available from
      * `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
      * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-     * call may call it: from another thread the process aborts.
+     * call may call it: from another thread it does nothing and returns, and the call raises
+     * 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void (RexxEntry *Throw)(RexxCallContext *, CSTRING, RexxObjectPtr, RexxStringObject, RexxObjectPtr);
 } CallContextInterface;
@@ -3513,28 +3526,32 @@ struct RexxMethodContext_ {
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the method's
      * code after it does not run. Only the thread that runs the call may call it: from another
-     * thread the process aborts.
+     * thread it does nothing and returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void ThrowException0(size_t a1) { functions->ThrowException0(this, a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, as `RaiseException1` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException1(size_t a1, RexxObjectPtr a2) { functions->ThrowException1(this, a1, a2); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
      * as its substitutions, as `RaiseException2` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->ThrowException2(this, a1, a2, a3); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
      * items as its substitutions, as `RaiseException` does, but the call does not return: the
      * method's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException(size_t a1, RexxArrayObject a2) { functions->ThrowException(this, a1, a2); }
     /**
@@ -3542,7 +3559,8 @@ struct RexxMethodContext_ {
      * where given, as `RaiseCondition` does, but the call does not return. The result, where
      * given, is what the method answers; where none is given it answers nothing. A `SYNTAX`
      * name raises error 93.984 instead. See r[native.calls.condition.syntax]. Only the thread
-     * that runs the call may call it: from another thread the process aborts.
+     * that runs the call may call it: from another thread it does nothing and returns, and the
+     * call raises 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void ThrowCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->ThrowCondition(this, a1, a2, a3, a4); }
     /**
@@ -3550,7 +3568,8 @@ struct RexxMethodContext_ {
      * where given, at the clause that sent the message, and does not return. Available from
      * `METHOD_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
      * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-     * call may call it: from another thread the process aborts.
+     * call may call it: from another thread it does nothing and returns, and the call raises
+     * 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void Throw(CSTRING a1, RexxObjectPtr a2, RexxStringObject a3, RexxObjectPtr a4) { functions->Throw(this, a1, a2, a3, a4); }
     /**
@@ -4663,28 +4682,32 @@ struct RexxCallContext_ {
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with no
      * substitutions, as `RaiseException0` does, but the call does not return: the routine's
      * code after it does not run. Only the thread that runs the call may call it: from another
-     * thread the process aborts.
+     * thread it does nothing and returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void ThrowException0(size_t a1) { functions->ThrowException0(this, a1); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the object as
      * its one substitution, as `RaiseException1` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException1(size_t a1, RexxObjectPtr a2) { functions->ThrowException1(this, a1, a2); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the two objects
      * as its substitutions, as `RaiseException2` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException2(size_t a1, RexxObjectPtr a2, RexxObjectPtr a3) { functions->ThrowException2(this, a1, a2, a3); }
     /**
      * Raises the `SYNTAX` error the number gives (major * 1000 + minor), with the array's
      * items as its substitutions, as `RaiseException` does, but the call does not return: the
      * routine's code after it does not run. Only the thread that runs the call may call it:
-     * from another thread the process aborts.
+     * from another thread it does nothing and returns, and the call raises 98.983 once it
+     * returns. See r[native.threads.context.deviation.19].
      */
     void ThrowException(size_t a1, RexxArrayObject a2) { functions->ThrowException(this, a1, a2); }
     /**
@@ -4692,7 +4715,9 @@ struct RexxCallContext_ {
      * where given, as `RaiseCondition` does, but the call does not return. The result, where
      * given, is what the routine answers; where none is given, a function call raises error
      * 44.1. A `SYNTAX` name raises error 93.984 instead. See r[native.calls.condition.syntax].
-     * Only the thread that runs the call may call it: from another thread the process aborts.
+     * Only the thread that runs the call may call it: from another thread it does nothing and
+     * returns, and the call raises 98.983 once it returns. See
+     * r[native.threads.context.deviation.19].
      */
     void ThrowCondition(CSTRING a1, RexxStringObject a2, RexxObjectPtr a3, RexxObjectPtr a4) { functions->ThrowCondition(this, a1, a2, a3, a4); }
     /**
@@ -4700,7 +4725,8 @@ struct RexxCallContext_ {
      * where given, at the clause that called the routine, and does not return. Available from
      * `CALL_INTERFACE_VERSION_5_3_0`, so check `interfaceVersion` first. See
      * r[native.calls.throw] and r[native.calls.throw.arguments]. Only the thread that runs the
-     * call may call it: from another thread the process aborts.
+     * call may call it: from another thread it does nothing and returns, and the call raises
+     * 98.983 once it returns. See r[native.threads.context.deviation.19].
      */
     void Throw(CSTRING a1, RexxObjectPtr a2, RexxStringObject a3, RexxObjectPtr a4) { functions->Throw(this, a1, a2, a3, a4); }
     /**

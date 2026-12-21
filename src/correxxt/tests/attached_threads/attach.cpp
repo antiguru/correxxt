@@ -45,6 +45,11 @@
 //   through the call's own thread context, and joins it before it returns. It answers 1 where
 //   that send answered nothing, 0 where it answered something, or -1 where the thread did not
 //   start.
+// * `AtForeignThrow(member)` starts a thread that attaches to nothing and calls one throw member
+//   through the call's own context, and joins it before it returns: `ThrowException0`,
+//   `ThrowException1`, `ThrowException2`, `ThrowException`, `ThrowCondition` or `Throw` for
+//   `member` 0 to 5. It answers 1 where that member returned, or -1 where the thread did not
+//   start. The method `AtForeignThrowMethod(member)` does the same through its method context.
 // * `AtTickJoin(target)` starts a thread that attaches, sends `TICK` to `target` and detaches, and
 //   joins it before it returns: the message runs while the call blocks.
 // * `AtSend(target, name)` sends the message `name`, with no arguments.
@@ -880,6 +885,82 @@ RexxRoutine1(int, AtForeign, RexxObjectPtr, target)
     return (int)(intptr_t)nothing;
 }
 
+// What the thread `AtForeignThrow` starts is given: the call's context, of a routine or a
+// method, and which throw member it calls through it.
+struct ForeignThrow
+{
+    RexxCallContext *call;
+    RexxMethodContext *method;
+    int member;
+};
+
+// Calls throw member `member` through `context`, with arguments that would raise error 40.0, or
+// the condition `ALERT` for `ThrowCondition` and `Throw`.
+template <typename Context> static void throw_through(Context *context, int member)
+{
+    switch (member)
+    {
+    case 0:
+        context->ThrowException0(Rexx_Error_Incorrect_call);
+        break;
+    case 1:
+        context->ThrowException1(Rexx_Error_Incorrect_call, NULLOBJECT);
+        break;
+    case 2:
+        context->ThrowException2(Rexx_Error_Incorrect_call, NULLOBJECT, NULLOBJECT);
+        break;
+    case 3:
+        context->ThrowException(Rexx_Error_Incorrect_call, (RexxArrayObject)NULLOBJECT);
+        break;
+    case 4:
+        context->ThrowCondition("ALERT", NULLOBJECT, NULLOBJECT, NULLOBJECT);
+        break;
+    default:
+        context->Throw("ALERT", NULLOBJECT, NULLOBJECT, NULLOBJECT);
+        break;
+    }
+}
+
+static void *throw_through_the_call(void *argument)
+{
+    ForeignThrow *thrown = (ForeignThrow *)argument;
+    if (thrown->call != NULL)
+    {
+        throw_through(thrown->call, thrown->member);
+    }
+    else
+    {
+        throw_through(thrown->method, thrown->member);
+    }
+    return (void *)(intptr_t)1;
+}
+
+// Runs `thrown` on a thread of its own and joins it, answering 1 where the member returned, or
+// -1 where the thread did not start.
+static int join_foreign_throw(ForeignThrow *thrown)
+{
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, throw_through_the_call, thrown) != 0)
+    {
+        return -1;
+    }
+    void *returned = NULL;
+    pthread_join(thread, &returned);
+    return (int)(intptr_t)returned;
+}
+
+RexxRoutine1(int, AtForeignThrow, int, member)
+{
+    ForeignThrow thrown = {context, NULL, member};
+    return join_foreign_throw(&thrown);
+}
+
+RexxMethod1(int, AtForeignThrowMethod, int, member)
+{
+    ForeignThrow thrown = {NULL, context, member};
+    return join_foreign_throw(&thrown);
+}
+
 RexxRoutine0(int, AtJoin)
 {
     pthread_t thread;
@@ -1061,6 +1142,11 @@ RexxRoutine1(logical_t, AtHaltAfter, positive_wholenumber_t, milliseconds)
     return 1;
 }
 
+static RexxMethodEntry methods[] = {
+    REXX_METHOD(AtForeignThrowMethod, AtForeignThrowMethod),
+    REXX_LAST_METHOD()
+};
+
 static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtTicker, AtTicker),
     REXX_TYPED_ROUTINE(AtRaising, AtRaising),
@@ -1071,6 +1157,7 @@ static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(AtJoinString, AtJoinString),
     REXX_TYPED_ROUTINE(AtJoinCommand, AtJoinCommand),
     REXX_TYPED_ROUTINE(AtForeign, AtForeign),
+    REXX_TYPED_ROUTINE(AtForeignThrow, AtForeignThrow),
     REXX_TYPED_ROUTINE(AtIdle, AtIdle),
     REXX_TYPED_ROUTINE(AtSlow, AtSlow),
     REXX_TYPED_ROUTINE(AtCycles, AtCycles),
@@ -1121,7 +1208,7 @@ RexxPackageEntry attach_package_entry = {
     NULL,
     NULL,
     routines,
-    NULL
+    methods
 };
 
 OOREXX_GET_PACKAGE(attach);

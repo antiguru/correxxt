@@ -24,7 +24,7 @@ correxxt-api.workspace = true
 # The numeric conversions, each named for what it keeps.
 correxxt-cast.workspace = true
 # `malloc` and `free`, which `librexxapi`'s exports, owned here, use.
-libc = "0.2.186"
+libc = "0.2.192"
 
 [lints]
 workspace = true

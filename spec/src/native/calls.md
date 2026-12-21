@@ -1059,8 +1059,10 @@ A routine, a method or a handler may throw a condition with `Throw`, which the
 method, call and exit context tables have from the interface versions
 `METHOD_INTERFACE_VERSION_5_3_0`, `CALL_INTERFACE_VERSION_5_3_0` and
 `EXIT_INTERFACE_VERSION_5_3_0` on. The call does not return: the code after it
-does not run and the routine or method delivers no result. The condition is
-thrown at the clause that called the routine or method, as
+does not run and the routine or method delivers no result. Made from a thread
+that does not run the call, it does nothing and returns, and the call raises
+error 98.983 once it returns (Deviation 19), as every throw member does. The
+condition is thrown at the clause that called the routine or method, as
 [THROW](r:instr.throw.propagation) throws it where it runs: it goes from caller
 to caller until a CATCH clause or a SIGNAL ON trap takes it, a CALL ON trap
 never does, its condition object's `THROWN` entry is `1`, and one that nothing

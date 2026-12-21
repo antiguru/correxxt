@@ -12,7 +12,7 @@ description = "The native extension API boundary of correxxt: context tables, va
 correxxt-names.workspace = true
 
 # A hasher with no per-process seed.
-rustc-hash = "2.1.2"
+rustc-hash = "2.1.5"
 
 # `ObjRef` and its generation field, which is what `handles.rs` turns into an
 # opaque `RexxObjectPtr` and back (D5).
@@ -22,14 +22,14 @@ correxxt-core.workspace = true
 correxxt-cast.workspace = true
 
 # `dlopen`/`dlsym` provider for `load.rs`; `rustix` does not wrap either.
-libloading = "0.9.0"
+libloading = "0.9.1"
 
 # Read the CLI companion's identity without executing its library initializers.
 object = { version = "0.41.1", default-features = false, features = ["read", "std"] }
 
 # `free`, which releases a result block a classic handler allocated in place of the buffer it
 # was handed (`load.rs`).
-libc = "0.2.186"
+libc = "0.2.192"
 
 [dev-dependencies]
 # Reads `src/inventory/data/errors.tsv`, from which `include/oorexxerrors.h` is written.

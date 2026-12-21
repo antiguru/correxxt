@@ -637,6 +637,23 @@ fn a_send_through_a_joining_calls_context_from_its_thread_raises_98_983() {
     );
 }
 
+/// A thread a native call of an external library starts, attached to nothing, calls each throw
+/// member through that call's own context, a routine's and a method's, while the call joins it:
+/// the member returns to the thread having done nothing, where it once aborted the process, and
+/// the call raises 98.983 once it returns. The oracle aborts the process, so it is not asked.
+// spec: native.threads.context.deviation.19
+#[test]
+fn a_throw_through_a_joining_calls_context_from_its_thread_raises_98_983() {
+    let trapped = "trapped 98.983 trapped 98.983";
+    let expected: String = (0..6)
+        .map(|member| format!("{member} {trapped}\n"))
+        .collect();
+    assert_eq!(
+        run_ours("throw-foreign", "foreignthrow.rex"),
+        (expected, String::new(), 0)
+    );
+}
+
 /// A native call of a started activity starts a thread that attaches, makes a string through the
 /// context its attach answered and reads it back, and joins it: the thread attaches to an activity
 /// of its own, whether or not the main activity has made a native call (`joinstarted.rex`, where
