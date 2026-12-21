@@ -1003,16 +1003,17 @@ fn standard_of(interp: &Interp, receiver: ObjRef) -> Result<Option<StandardStrea
 }
 
 /// [`standard_of`] for an entry point that opens a stream nothing has opened
-/// (`StreamInfo::implicitOpen`): a standard stream then reads and writes its
-/// descriptor, is `READY`, and takes its name as written for its qualified
-/// name (`StreamInfo::openStd`). A `HANDLE:n` stream stays as it is.
+/// (`StreamInfo::implicitOpen`): a standard stream, `HANDLE:0`, `HANDLE:1`
+/// and `HANDLE:2` included, then reads and writes its descriptor, is `READY`,
+/// and takes its name as written for its qualified name
+/// (`StreamInfo::openStd`, `r[bif.stream.handle]`).
 fn standard_opened(
     interp: &mut Interp,
     receiver: ObjRef,
 ) -> Result<Option<StandardStream>, Failure> {
     let owned_alias = owned_stdout_alias(interp, receiver)?;
     let state = require_mut(interp, receiver)?;
-    if state.standard.is_some() && state.handle.is_none() && state.status == StreamStatus::Unknown {
+    if state.standard.is_some() && state.status == StreamStatus::Unknown {
         state.status = StreamStatus::Ready;
         state.qualified = state.name.as_slice().into();
         if owned_alias {
