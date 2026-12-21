@@ -140,6 +140,7 @@ fn run(name: usize, program: &str, oracle: bool) -> (i32, String, String) {
     )
 }
 
+// spec: rxunixsys.syssetsid.answer rxunixsys.syssetpgrp.answer
 #[test]
 fn rxunixsys_answers_as_the_oracle_does() {
     let record = std::env::var_os("RXUNIXSYS_RECORD").is_some();

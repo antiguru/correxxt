@@ -754,7 +754,7 @@ ERROR. ooRexx answers an unpredictable negative value, or 0
 
 The interpreter's own descriptors are numbered 1000 or above, and rxsock and
 SysClose calls answer EBADF for them. In ooRexx a program can close them
-([rule](r:rxunixsys.files.deviation.92)).
+([rule](r:rxunixsys.sysclose.deviation.92)).
 
 ## 93. rxqueue with no session
 
