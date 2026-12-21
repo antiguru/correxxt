@@ -21,8 +21,27 @@ DOCS = "https://svn.code.sf.net/p/oorexx/code-0/docs/trunk"
 WORD_REF = "1d475861d7141ef2fafff293d9339f56e4b0f5db"
 PARSER_REF = "33cf252de3a7ca99b0dbe89a8fe2adb81c9c824b"
 CAP = 8 * 1024**3
-CASES = ("cps", "svg", "wordcount", "parser")
+DEFAULT_CASES = ("cps", "svg", "wordcount", "parser")
+LOCAL_CASES = {
+    "compound-update": ("bench/parity/compound-update.rex", b"300000 600000 900000\n"),
+    "grid-bfs": ("bench/parity/grid-bfs.rex", b"342 249408 48391080\n"),
+    "interpret": ("bench/programs/interpret.rex", b"540000\n"),
+    "listops": ("bench/programs/listops.rex", b"100000 1 100000 4800000\n"),
+    "parse-delimiters": (
+        "bench/parity/parse-delimiters.rex",
+        b"[This is an awfully ][oring program]\n"
+        b"[is an awfully ][oring program This]\n"
+        b"[an awfully ][oring program This is]\n"
+        b"[awfully ][oring program This is an]\n",
+    ),
+}
+CASES = (*DEFAULT_CASES, "mqzos", "shipment-rollup", "forum-rank", *LOCAL_CASES)
 ASSETS = {
+    "mqzos.rexx": (
+        "https://raw.githubusercontent.com/ibm-messaging/mq-rexx-utils/"
+        "1f03bf758a8a281a564110f4611c3ca5691ebdec/mqzos.rexx",
+        "93fc765544b3422e49259bee9b17a21b8edf5efdf456b8cf354dffe59c89ed40",
+    ),
     "ebnf2svg.rex": (
         f"{DOCS}/tools/RailRoadDiagrams/ebnf2svg.rex?p=13932",
         "6951c267e904677ad9f94dcf8bea98e591262c8eb097c9cab0793ed8e696a76c",
@@ -41,6 +60,9 @@ ASSETS = {
         "7b6c0a8e0a78beed1eee6c7ecb52b3407120a1200741751e3766427b877ee8ae",
     ),
 }
+FORUM_OUTPUT_SHA = "74f353396eeb845cf9ad518871f64274a258e72c6ee7409bed2ad1cd733f7e64"
+SHIPMENT_OUTPUT_SHA = "95748a5f9a4e93a0a8d2ae68a1b2fa4bda7496a003402e360b6aff1be97ceee5"
+MQZOS_OUTPUT_SHA = "2507384ae6bdd5ed1dff1f1dd44de39666d9e7c0008cf0cf1bbc8e836ad44418"
 PARSER_SHA = "f981639bf52c0346e9ea3ebb9976643bb3a767a06e05cdabb2bbbb4f23c1023e"
 
 
@@ -58,7 +80,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def prepare(cache, output, cases, fetch):
+def prepare(cache, output, cases, fetch, oracle=None):
     needed = set()
     if "svg" in cases or "parser" in cases:
         needed.add("ebnf2svg.rex")
@@ -68,6 +90,8 @@ def prepare(cache, output, cases, fetch):
         needed.add("wordcount.rex")
     if "parser" in cases:
         needed.add("parser.tgz")
+    if "mqzos" in cases:
+        needed.add("mqzos.rexx")
     paths = {}
     if fetch and needed:
         cache.mkdir(parents=True, exist_ok=True)
@@ -94,6 +118,44 @@ def prepare(cache, output, cases, fetch):
         require(file_sha(paths["parser"]) == PARSER_SHA, "rxcheck.rex: SHA-256 mismatch")
     if "cps" in cases:
         paths["cps"] = ROOT / "bench/rexxcps/rexxcps.rex"
+    if "mqzos" in cases:
+        paths["mqdefs"] = output / "mq-defs.in"
+        paths["mqdefs"].write_bytes((
+            " CSQM408I )MQBENCH header\n"
+            + "".join(
+                f" QUEUE(Q{i:06d})\n DESCR(Queue number {i:06d})\n"
+                " MAXDEPTH(1000)\n DEFPSIST(YES)\n CSQ9022I END\n"
+                for i in range(1, 4097)
+            )
+        ).encode("ascii"))
+    if "shipment-rollup" in cases:
+        paths["shipment-rollup"] = ROOT / "bench/data-intensive/shipment-rollup.rex"
+        paths["shipment-generator"] = ROOT / "bench/data-intensive/generate-shipments.rex"
+        directory = output / "shipment-data"
+        paths["shipments"] = directory / "shipments.tbl"
+        generate_fixture(oracle, [paths["shipment-generator"], "150000", paths["shipments"]], directory)
+        require(
+            file_sha(paths["shipments"]) == "e828cdf0cb3a911429ae52c512180eb55c7208e3dfd2026a47e86acdfd5d0eb9",
+            "shipment fixture SHA-256 mismatch",
+        )
+    if "forum-rank" in cases:
+        paths["forum-rank"] = ROOT / "bench/data-intensive/forum-rank.rex"
+        paths["forum-generator"] = ROOT / "bench/data-intensive/generate-forum.rex"
+        directory = output / "forum-data"
+        generate_fixture(oracle, [paths["forum-generator"], "12000", "300", "240000", directory], directory)
+        for name, digest in {
+            "people.tbl": "d8968f1b42462da3feabebe4f9699b1461aa3d269120dd4921c69483c2f031af",
+            "forums.tbl": "c17b398f7e197b8f0ed068acfa2568b0d8181c7f8a14ad02d59ebdb05a90b12f",
+            "memberships.tbl": "c09a2a19b18b2a977e4ee44b786ce7f08ebcaf5dd489ad7b6c739de2cf4de938",
+            "posts.tbl": "2c8492b4191e1373dd664625250418a26a8e0c81bc9be24ced58cbeae92b1c3f",
+        }.items():
+            path = directory / name
+            require(file_sha(path) == digest, f"{path}: generated SHA-256 mismatch")
+            paths[f"forum-{name}"] = path
+    for case in cases:
+        if case in LOCAL_CASES:
+            filename, _ = LOCAL_CASES[case]
+            paths[case] = ROOT / filename
     return paths
 
 
@@ -120,6 +182,19 @@ def normalized_output(case, result, run_dir):
             f"{run_dir}: invalid word frequency result",
         )
         result = b"\n".join(lines[:-1]) + b"\n"
+    if case == "mqzos":
+        require(
+            result == b"Reading file: defs.in\noutput file: defs.out\n"
+            b"Found queue manager name:)MQBENCH\n",
+            f"{run_dir}: invalid mqzos result",
+        )
+    if case == "forum-rank":
+        require(sha(result) == FORUM_OUTPUT_SHA, f"{run_dir}: invalid forum ranking")
+    if case == "shipment-rollup":
+        require(sha(result) == SHIPMENT_OUTPUT_SHA, f"{run_dir}: invalid shipment rollup")
+    if case in LOCAL_CASES:
+        _, expected = LOCAL_CASES[case]
+        require(result == expected, f"{run_dir}: invalid {case} result")
     return result, None
 
 
@@ -163,7 +238,7 @@ def stop_api_daemons(api_dir, variable):
         time.sleep(0.05)
 
 
-def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+def run_environment(binary, run_dir):
     run_dir.mkdir(mode=0o700)
     (run_dir / "tmp").mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items()
@@ -176,6 +251,19 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         LD_LIBRARY_PATH=f"{binary.parent}:{binary.parent.parent / 'lib'}",
         PATH=f"{binary.parent}:{os.defpath}",
     )
+    return env
+
+
+def generate_fixture(oracle, args, run_dir):
+    require(oracle is not None, "generated fixtures need an ooRexx executable")
+    env = run_environment(oracle, run_dir)
+    status, _, _ = run_private(oracle, args, run_dir, env, 120, "oracle")
+    require(status == 0 and not (run_dir / "stderr").stat().st_size,
+            f"{run_dir}: fixture generation failed; see stdout and stderr")
+
+
+def run(binary, case, paths, run_dir, regex_class, timeout, arm):
+    env = run_environment(binary, run_dir)
     if case == "cps":
         args = [paths["cps"]]
     elif case == "svg":
@@ -183,20 +271,22 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
         args = [paths["ebnf2svg.rex"], "--out", "svg", paths["utilityclasses.ebnf"]]
     elif case == "wordcount":
         args = [paths["wordcount.rex"], f"{paths['words']},10"]
+    elif case == "mqzos":
+        (run_dir / "defs.in").write_bytes(paths["mqdefs"].read_bytes())
+        args = [paths["mqzos.rexx"], "defs.in", "defs.out"]
+    elif case == "shipment-rollup":
+        args = [paths[case], paths["shipments"]]
+    elif case == "forum-rank":
+        args = [paths[case], "32", "20", paths["forum-posts.tbl"].parent]
+    elif case in LOCAL_CASES:
+        args = [paths[case]]
     else:
         (run_dir / "rxregexp.cls").write_bytes(regex_class.read_bytes())
         env["REXX_PATH"] = f"{run_dir}:{paths['parser'].parent}"
         env["PATH"] = f"{env['REXX_PATH']}:{env['PATH']}"
         args = [paths["parser"], paths["ebnf2svg.rex"]]
 
-    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
-    # Keep the Unix socket path short regardless of the output directory's depth.
-    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
-        env[variable] = api_dir
-        try:
-            returncode, usage, wall = run_measured(binary, args, run_dir, env, timeout)
-        finally:
-            stop_api_daemons(api_dir, variable)
+    returncode, usage, wall = run_private(binary, args, run_dir, env, timeout, arm)
     require(returncode == 0 and not (run_dir / "stderr").stat().st_size,
             f"{run_dir}: exit {returncode} or nonempty stderr")
     stdout = (run_dir / "stdout").read_bytes().replace(os.fsencode(run_dir), b"<RUN>")
@@ -204,11 +294,27 @@ def run(binary, case, paths, run_dir, regex_class, timeout, arm):
     svg = sorted((run_dir / "svg").glob("*.svg"))
     if case == "svg":
         require(len(svg) == 346, f"{run_dir}: expected 346 SVG files, got {len(svg)}")
-    digest = sha(json.dumps([sha(stdout), [(p.name, file_sha(p)) for p in svg]]).encode())
+    outputs = [(p.name, file_sha(p)) for p in svg]
+    if case == "mqzos":
+        output_digest = file_sha(run_dir / "defs.out")
+        require(output_digest == MQZOS_OUTPUT_SHA, f"{run_dir}: unexpected normalized MQ file")
+        outputs.append(("defs.out", output_digest))
+    digest = sha(json.dumps([sha(stdout), outputs]).encode())
     return {
         "cpu_s": usage.ru_utime + usage.ru_stime, "wall_s": wall,
         "peak_rss_kib": usage.ru_maxrss, "rexxcps": rate, "output_sha256": digest,
     }
+
+
+def run_private(binary, args, run_dir, env, timeout, arm):
+    variable = "XDG_RUNTIME_DIR" if arm == "oracle" else "REXX_API_DIR"
+    # Keep the Unix socket path short regardless of the output directory's depth.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rexx-parity-") as api_dir:
+        env[variable] = api_dir
+        try:
+            return run_measured(binary, args, run_dir, env, timeout)
+        finally:
+            stop_api_daemons(api_dir, variable)
 
 
 def run_measured(binary, args, run_dir, env, timeout):
@@ -243,7 +349,7 @@ def main():
     cli.add_argument("--inputs", type=Path, required=True, help="cache for the pinned downloads")
     cli.add_argument("--output", type=Path, required=True, help="new directory for raw results")
     cli.add_argument("--fetch", action="store_true", help="download missing inputs; otherwise offline")
-    cli.add_argument("--case", choices=CASES, action="append", help="repeatable; default is all four")
+    cli.add_argument("--case", choices=CASES, action="append", help="repeatable; default is the original four workloads")
     cli.add_argument("--reps", type=int, default=6)
     cli.add_argument("--timeout", type=int, default=120, help="seconds per process")
     args = cli.parse_args()
@@ -251,7 +357,7 @@ def main():
         cli.error("Linux, positive reps and a positive timeout are required")
     # Fail before starting an interpreter on kernels without Linux pidfds.
     os.close(os.pidfd_open(os.getpid()))
-    cases = tuple(dict.fromkeys(args.case or CASES))
+    cases = tuple(dict.fromkeys(args.case or DEFAULT_CASES))
     binaries = {"oracle": args.oracle.absolute(), "candidate": args.candidate.absolute()}
     for binary in binaries.values():
         require(binary.is_file() and os.access(binary, os.X_OK), f"Not executable: {binary}")
@@ -261,7 +367,7 @@ def main():
     }
     output = args.output.resolve()
     output.mkdir()
-    paths = prepare(args.inputs.resolve(), output, cases, args.fetch)
+    paths = prepare(args.inputs.resolve(), output, cases, args.fetch, binaries["oracle"])
     (output / "inputs.json").write_text(json.dumps(
         {name: file_sha(path) for name, path in paths.items()}, indent=2) + "\n")
     binaries_metadata = {}
