@@ -2507,3 +2507,17 @@ the file after an open or a read, and one character past the position that an
 earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
 Ruled by the owner on 2026-12-21 (#1955).
+
+## 256. A queue time on Windows is a whole SYSTEMTIME
+
+On Windows, `RexxPullQueue` writes the time an item was queued as a
+`SYSTEMTIME` that holds the whole year and counts the month from 1 for January
+([rule](r:native.header.deviation.256)). ooRexx writes C's `struct tm` values
+into it unchanged: the year less 1900 and the month from 0, so an item queued
+in December 2026 reads as month 11 of year 126, and a program that adds 1900
+and 1 itself reads a wrong date from correxxt. Both write the weekday from 0
+for Sunday, the day of the month, the hour, minute and second, and 0
+milliseconds. When the pull fails, correxxt leaves the `SYSTEMTIME` as it was,
+where ooRexx overwrites it with values that mean nothing. The Unix
+`REXXDATETIME` and `RexxPullFromQueue` count as ooRexx does. Ruled by the owner
+on 2026-12-21 (#1721).

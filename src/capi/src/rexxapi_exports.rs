@@ -813,6 +813,7 @@ mod tests {
     /// An item queued on Thursday 17 December 2026 at 13:05:09 reads as that date in a
     /// `SYSTEMTIME`, though the stamp counts the month from 0 and the year from 1900.
     // spec: native.header.queue-time
+    // spec: native.header.deviation.256
     #[test]
     fn a_system_time_counts_the_month_from_1_and_the_whole_year() {
         let stamp = queue_time(Timestamp {
