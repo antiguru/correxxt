@@ -81,7 +81,8 @@ r[bif.charout.start]
 When `start` is given, it is the write position for this call: the first
 character of the stream is at 1. If it is more than one past the last
 character, the characters between the end of the data and `start` are
-`'00'x`.
+`'00'x`. A `start` that the system refuses for the file, such as one past the
+largest file its file system can hold, writes nothing (Deviation 255).
 
 ```rexx
 f = 'spec-charout-start.tmp'

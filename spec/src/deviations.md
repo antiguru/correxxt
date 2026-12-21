@@ -2493,3 +2493,17 @@ A `UDPSocket` with a peer that is connected to its own address and port raises
 ooRexx keeps `connected` at `.true`, although the system has dropped the old
 peer, so that its next `send` without a host and port raises `SYNTAX 48.3`.
 Ruled by the owner on 2026-12-19 (#1949).
+
+## 255. A position the system refuses moves nothing
+
+A `SEEK` by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, leaves both
+positions where they were and the state `ERROR` with the system's reason, and
+raises NOTREADY. A `CHAROUT` from such a `start` writes nothing and fails as a
+write does ([rule](r:bif.stream.deviation.255)). ooRexx answers and raises the
+same, but after the `SEEK` it answers -1 for the position, and the next
+`CHAROUT` lands where the stream's earlier operations leave it: at the end of
+the file after an open or a read, and one character past the position that an
+earlier `SEEK` set. After either refusal it can also leave the state
+`NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
+Ruled by the owner on 2026-12-21 (#1955).

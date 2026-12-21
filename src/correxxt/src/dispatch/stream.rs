@@ -1613,6 +1613,11 @@ pub(super) fn charout(
         if within_append_extent(extent, start) {
             return notready(interp, receiver, StreamStatus::NotReady, residual);
         }
+        // A start the system refuses writes nothing, as a failed write does,
+        // where holding the bytes would lose them at the flush (Deviation 255).
+        if let Some(errno) = refused_position(open, start) {
+            return notready(interp, receiver, StreamStatus::Error(errno), residual);
+        }
         open.write_position = start;
     }
     // A null string writes nothing, so it moves nothing either.
@@ -2278,7 +2283,8 @@ enum Seeked {
     Landed(u64),
     /// [`invalid_seek`]'s case.
     Invalid,
-    /// Counting lines failed with this errno.
+    /// Counting lines failed with this errno, or the system refused the
+    /// position with it (Deviation 255).
     Failed(i32),
 }
 
@@ -2294,6 +2300,27 @@ fn seek_answer(
         Seeked::Failed(errno) => {
             notready(interp, receiver, StreamStatus::Error(errno), b"0".to_vec())
         }
+    }
+}
+
+/// The errno with which the system refuses character `at` (1-based) as a
+/// position of `open`'s file, if it does: a file system refuses one past the
+/// largest file it can hold, as ext4 does a little under 16 TiB. A position
+/// within the data is always taken, so only one past the end is asked about.
+fn refused_position(open: &mut correxxt_core::OpenFile, at: i64) -> Option<i32> {
+    use std::io::{Seek, SeekFrom};
+    let offset = offset_of(at).saturating_sub(1);
+    if open.transient || offset <= open.size() {
+        return None;
+    }
+    let file = open.flushed();
+    let back = file.stream_position().ok()?;
+    match file.seek(SeekFrom::Start(offset)) {
+        Ok(_) => {
+            let _ = file.seek(SeekFrom::Start(back));
+            None
+        }
+        Err(error) => Some(error.raw_os_error().unwrap_or(0)),
     }
 }
 
@@ -2359,6 +2386,9 @@ fn seek_open(
         };
         if landed < 1 || (parsed.write && within_append_extent(extent, landed)) {
             return Seeked::Invalid;
+        }
+        if let Some(errno) = refused_position(open, landed) {
+            return Seeked::Failed(errno);
         }
         if parsed.read {
             open.read_position = landed;
