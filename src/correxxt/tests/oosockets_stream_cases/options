@@ -261,4 +261,4 @@ return
 rc> 0
 out> 1 1
 out> NOTREADY 1
-out> after 0 ERROR
+out> after 0 NOTREADY

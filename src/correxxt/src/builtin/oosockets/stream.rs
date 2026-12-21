@@ -60,7 +60,7 @@ pub(crate) enum Status {
     Eof,
     /// A read or write timeout ran out.
     Timeout,
-    /// A write on a socket this program closed.
+    /// A read or write on a socket this program closed.
     Closed,
     /// A failure: the error's name and words.
     Error(String),
@@ -94,14 +94,6 @@ impl Status {
         Status::Error(format!("{} {}", error.name, error.what))
     }
 
-    /// The failure of a call on a socket this program closed, as a call
-    /// that is not a read or a write reports it.
-    pub(crate) fn closed_error() -> Status {
-        Status::Error(format!(
-            "{} socket is closed",
-            NetError::os(super::transport::EBADF).name
-        ))
-    }
 }
 
 /// How the transport's end of input stands, as far as reads have found it.
@@ -970,8 +962,8 @@ fn take_at_end(connection: &mut Connection, want: Want) -> (Vec<u8>, bool) {
 fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
     let connection = connection(interp, receiver);
     if connection.borrow().is_closed() {
-        // A closed socket reads as an ended stream: what came before the
-        // close, then nothing (`r[oosockets.tcpsocket.close]`).
+        // A closed socket reads what came before the close, then nothing,
+        // with `NOTREADY:closed` (`r[oosockets.tcpsocket.close]`).
         let mut state = connection.borrow_mut();
         let (answer, raise) = if state.holding {
             // The bytes are the held read's until it ends, as `chars` counts
@@ -986,8 +978,9 @@ fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
         drop(state);
         let answer = interp.text_built(answer);
         if raise {
-            return notready(interp, receiver, &connection, Status::Eof, answer);
+            return notready(interp, receiver, &connection, Status::Closed, answer);
         }
+        connection.borrow_mut().status = Status::Ready;
         return Ok(Some(answer));
     }
     let deadline = connection.borrow().read_timeout.deadline(interp);
@@ -1184,13 +1177,6 @@ fn closed_write(
     };
     match written {
         Written::Flush | Written::Close => Ok(Some(answer)),
-        Written::ShutdownOutput => {
-            let closed = Status::Error(format!(
-                "{} socket is closed",
-                NetError::os(super::transport::EBADF).name
-            ));
-            notready(interp, receiver, connection, closed, answer)
-        }
         _ => notready(interp, receiver, connection, Status::Closed, answer),
     }
 }

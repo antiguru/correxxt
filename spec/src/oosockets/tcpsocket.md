@@ -598,10 +598,10 @@ return
 r[oosockets.tcpsocket.description]
 `description` returns the state the last read or write left: `READY:` where
 it succeeded; `NOTREADY:EOF` at the end of the stream; `NOTREADY:TIMEOUT`
-where a timeout ran out; `NOTREADY:closed` where `charOut`, `lineOut`, `say`
-or `shutdownInput` found the socket closed by this program, or where a read or
-write was waiting when another activity closed it (a read of a socket already
-closed gives `NOTREADY:EOF`, and `shutdownOutput` `ERROR:EBADF`);
+where a timeout ran out; `NOTREADY:closed` where a read, a write,
+`shutdownInput` or `shutdownOutput` found the socket closed by this program,
+at the end of its stream too, or where a read or write was waiting when
+another activity closed it;
 `ERROR:` then the error's name, a
 blank and what failed, where the connection failed; and `UNKNOWN:` once the
 socket is closed. `state` returns the word before the colon.
@@ -617,6 +617,7 @@ say s~description s~state
 s~close
 say s~description s~state
 say s~lineOut("x") s~description
+say "["s~lineIn"]" s~description
 srv~close
 exit
 caught: return
@@ -627,6 +628,7 @@ caught: return
 NOTREADY:EOF NOTREADY
 UNKNOWN: UNKNOWN
 1 NOTREADY:closed
+[] NOTREADY:closed
 ```
 
 ## Closing
@@ -638,7 +640,8 @@ raises `NOTREADY` and returns the description of the failure. Closing a closed
 socket returns `READY:` and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which `chars` and `available` count, and then the null string with
-`NOTREADY`. A write fails with `NOTREADY` (`NOTREADY:closed`).
+`NOTREADY` (`NOTREADY:closed`). A write fails with `NOTREADY`
+(`NOTREADY:closed`).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

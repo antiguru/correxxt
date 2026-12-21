@@ -303,7 +303,7 @@ r[oosockets.options.nodelay]
 `noDelay` is `TCP_NODELAY`: `.true` when small writes are sent at once rather
 than gathered, `.false` once the socket is closed. It is set to `0` or `1`
 exactly (`SYNTAX 88.927`). Setting it on a closed socket raises `NOTREADY`, as
-a write does, and the description is then `ERROR:EBADF socket is closed`.
+a write does, and the description is then `NOTREADY:closed`.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -327,7 +327,7 @@ caught: return
 ```output
 1
 88.927
-0 ERROR:EBADF socket is closed
+0 NOTREADY:closed
 ```
 
 r[oosockets.options.keepalive]

@@ -1231,7 +1231,7 @@ pub(crate) fn set_no_delay(
         Ok(()) => Ok(None),
         Err(sys) => {
             let status = match sys {
-                Sys::Os(errno) if errno == transport::EBADF => stream::Status::closed_error(),
+                Sys::Os(errno) if errno == transport::EBADF => stream::Status::Closed,
                 Sys::Os(errno) => stream::Status::os(errno),
                 Sys::Absent => stream::Status::os(enoprotoopt()),
             };

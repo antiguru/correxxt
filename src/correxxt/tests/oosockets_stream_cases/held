@@ -118,7 +118,7 @@ rc> 0
 out> 8 1 8 UNKNOWN
 out> one two 0
 out> []
-out> NOTREADY NOTREADY:EOF
+out> NOTREADY NOTREADY:closed
 
 # a hold in one activity makes a hold in another wait its turn
 program
