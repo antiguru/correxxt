@@ -540,9 +540,9 @@ out> 0 in clear
 out> bye
 
 # startTLSServer and startTLS answer nothing after a handshake that waited,
-# in a method a Message sends as well, whose activity the wait cannot leave
+# under an INTERPRET as well, whose activity the wait cannot leave
 program
-.message~new(.Server~new, "serve")~send
+interpret ".Server~new~serve"
 ::requires "oosockets.cls"
 ::class Server
 ::method serve
