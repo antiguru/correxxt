@@ -17,7 +17,26 @@ Other shape: word frequency uses the separate word-only path (89,525,241 inclusi
 
 No generic search rewrite or previous arena-copy test is implied. The shared narrow hypothesis is final, untraced target materialization with an ObjRef-only ABI: `take_piece` currently returns a three-word range+handle using a hidden stack return slot and the tested symbol has a 104-byte local stack frame plus six callee saves. Neither stack usage nor movement is evidence of a heap spill. Try a value-only final arm; leave non-final and traced arms and all lifetime, identity/number, exposure and trace refusal semantics unchanged. Nominal work: 2,520,002 CPS and 1,050,001 shipment calls are final (total minus observed non-final edge). If eliminating only three instructions each, the optimistic savings before new gating/dispatch cost are 0.041% CPS, 0.087% shipment; ten per call ≈0.137% and 0.291%; twenty per call ≈0.274% and 0.582%. None is a prediction from Callgrind; use the focused control and assembly before measuring or proposing a runtime PR. The better-only application guard should exclude word frequency as positive evidence on this path (it remains a guard against regressions).
 
-Reproduce from the profiling checkout’s parent directory: callgrind_annotate --inclusive=no --auto=no --threshold=100 --tree=calling seeded/CASE.cg shows each blank-separated function/file block. Sum each star (flat self) and the children (inclusive edges) within only blocks whose owner ends in `Interp>::take_piece`; the sum matches the parent call site exactly. For parent attribution use callgrind_annotate --inclusive=no --auto=no --threshold=1 --context=1000 seeded/CASE.cg src/src/correxxt/src/parse_template.rs src/src/correxxt/src/parse_template/walk.rs src/src/correxxt/src/parse_template/trigger.rs and inspect named call sites. Do not sum parent and child figures twice.
+Run from the root of the checkout used to build and profile Correxxt, with
+`cg` set to the absolute path of the selected Callgrind capture:
+
+```sh
+cg=/absolute/path/to/seeded/CASE.cg
+callgrind_annotate --inclusive=no --auto=no --threshold=100 --tree=calling "$cg"
+callgrind_annotate --inclusive=no --auto=no --threshold=1 --context=1000 "$cg" \
+    src/correxxt/src/parse_template.rs \
+    src/correxxt/src/parse_template/walk.rs \
+    src/correxxt/src/parse_template/trigger.rs
+```
+
+In the first report, sum the star (flat self) and children (inclusive edges)
+in each blank-separated function/file block whose owner ends in
+`Interp>::take_piece`. The sum matches the parent call site exactly. Use the
+second report to inspect the named parent call sites; do not count the same
+cost at both levels. Match the source names recorded in the capture: if it
+records absolute paths from this build, prefix each source argument above
+with `"$PWD/"`. For older captures with a different recorded prefix, use
+those recorded names and run from the directory where they resolve.
 
 For the full general walk, the `parse_begin → walk_entries` edge was 2,070,826,731 Ir (11.25%) on REXXCPS and 460,810,701 (12.76%) on shipment. Shipment's literal search was 57,217,161 (1.58%) inside its walk. REXXCPS also ran the separate `parse_var_words` path for 466,760,000 (2.54%). These are inclusive edge counts, unlike the flat helper bucket in the shared-cost profile. Assignment and roots remain necessary work, while the part of the aggregate piece cost shared by both applications is considerably smaller than the REXXCPS-only allocation component.
 

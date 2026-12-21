@@ -1,0 +1,312 @@
+diff --git a/src/correxxt/src/eval.rs b/src/correxxt/src/eval.rs
+index bccf085..6f5f14f 100644
+--- a/src/correxxt/src/eval.rs
++++ b/src/correxxt/src/eval.rs
+@@ -1657,6 +1657,52 @@ pub(crate) fn is_concatenation(op: Operator) -> bool {
+     matches!(op, Concatenate | Abuttal | Blank)
+ }
+ 
++/// The non-strict comparison family for which the guarded branch can use
++/// the same exact numeric answer as compare_values_body.
++pub(crate) fn can_branch_numeric(op: Operator) -> bool {
++    is_comparison(op) && !is_strict_compare(op)
++}
++
++impl Interp {
++    /// A comparison to an embedded canonical integer. Both admitted shapes
++    /// are values in their own right, not objects with a protocol to run.
++    #[inline]
++    pub(crate) fn numeric_branch(
++        &mut self,
++        op: Operator,
++        left: ObjRef,
++        right: i16,
++    ) -> Option<bool> {
++        let settings = &self.activation().settings;
++        let digits = settings.digits();
++        if settings.fuzz() != 0 || !within_digits(i64::from(right), digits) {
++            return None;
++        }
++        let cmp = compare_op(op);
++        match left.decode() {
++            Decoded::SmallInt(left) if within_digits(left, digits) => {
++                let right = i64::from(right);
++                Some(match cmp {
++                    CompareOp::Equal => left == right,
++                    CompareOp::NotEqual => left != right,
++                    CompareOp::Greater => left > right,
++                    CompareOp::Less => left < right,
++                    CompareOp::GreaterEqual => left >= right,
++                    CompareOp::LessEqual => left <= right,
++                    _ => return None,
++                })
++            }
++            Decoded::Text(_) => {
++                let QuickOperand::Scaled(left, _) = self.quick_operand(left) else {
++                    return None;
++                };
++                left.compare(Scaled::from_i64(i64::from(right))?, digits, cmp)
++            }
++            _ => None,
++        }
++    }
++}
++
+ /// Whether `op` is one of the operators [`Interp::compare_values`] compares
+ /// under, the numeric-or-string family and the strict one.
+ fn is_comparison(op: Operator) -> bool {
+diff --git a/src/correxxt/src/ir.rs b/src/correxxt/src/ir.rs
+index df849cc..1697234 100644
+--- a/src/correxxt/src/ir.rs
++++ b/src/correxxt/src/ir.rs
+@@ -275,6 +275,17 @@ pub(crate) enum Op {
+         hint: u16,
+         report: bool,
+     },
++    /// Prototype: a resolved simple (slot present) or compound load followed
++    /// by a quiet comparison to an embedded integer and a terminal branch.
++    /// The stock suffix follows; on refusal it receives the ordinary load.
++    CompareBranch {
++        symbol: SymbolId,
++        at: PlanSlot,
++        op: Operator,
++        amount: i16,
++        dst: u16,
++        report: bool,
++    },
+     /// Echoes the `>V>` line of the read in register `src`, and the `>C>` line
+     /// a compound read owes in front of it.
+     TraceRead {
+diff --git a/src/correxxt/src/ir/compile.rs b/src/correxxt/src/ir/compile.rs
+index 780f406..297b176 100644
+--- a/src/correxxt/src/ir/compile.rs
++++ b/src/correxxt/src/ir/compile.rs
+@@ -442,6 +442,11 @@ fn compile_attempt(
+         Some(value) if value == "report" => Some(true),
+         _ => None,
+     };
++    let compare_mode = match std::env::var_os("REXX_COMPARE_BRANCH_SPIKE").as_deref() {
++        Some(value) if value == "1" => Some(false),
++        Some(value) if value == "report" => Some(true),
++        _ => None,
++    };
+     let mut collecting = false;
+     let len = body.instructions.len();
+     let mut ops: Vec<Op> = Vec::with_capacity(len);
+@@ -860,6 +865,9 @@ fn compile_attempt(
+                         ConditionKeyword::If,
+                         &mut patch,
+                     )?;
++                    if let Some(report) = compare_mode {
++                        lower_compare_branch(&mut ops[usize::cast_from(at)..], &consts, symbols, report);
++                    }
+                     close_region(&mut ops, at)?;
+                     registers.release(mark);
+                     // Only when the false path lands on an `ELSE`: without one,
+@@ -1041,6 +1049,11 @@ fn compile_attempt(
+                                 ConditionKeyword::When,
+                                 &mut patch,
+                             )?;
++                            if let Some(report) = compare_mode {
++                                lower_compare_branch(
++                                    &mut ops[usize::cast_from(at)..], &consts, symbols, report,
++                                );
++                            }
+                             // Closed before `EnterWhen`, which opens the branch's
+                             // frame and is the branch's business rather than the
+                             // clause's.
+@@ -3609,6 +3622,67 @@ fn compile_slot<'a>(
+     Ok(())
+ }
+ 
++/// Compile a complete IF/WHEN of the form <slot-or-compound> <op> <small integer>.
++/// The final jump remains the branch patch point and the exact slow suffix.
++fn lower_compare_branch(
++    ops: &mut [Op],
++    consts: &Constants<'_>,
++    symbols: &SymbolTable,
++    report: bool,
++) {
++    let mut values = ops.iter().enumerate().filter(|(_, op)| {
++        !matches!(
++            op,
++            Op::Clause { .. }
++                | Op::TraceClause { .. }
++                | Op::TraceRead { .. }
++                | Op::TraceLiteral { .. }
++                | Op::TraceOperator { .. }
++        )
++    });
++    let Some((head, &Op::Load { symbol, read, at, dst })) = values.next() else {
++        return;
++    };
++    if !matches!((read, at.resolved()),
++        (SymbolRead::Simple, Some(_)) | (SymbolRead::Compound, None))
++    {
++        return;
++    }
++    let (constant, bytes) = match values.next() {
++        Some((_, &Op::Const { dst, konst })) => {
++            let Some(bytes) = consts.values.get(usize::cast_from(konst)) else {
++                return;
++            };
++            (dst, bytes.as_ref())
++        }
++        Some((_, &Op::LoadConstant { symbol, dst })) => (dst, symbols.name(symbol).as_bytes()),
++        _ => return,
++    };
++    let Some((_, &Op::Binary { op, lhs, rhs, dst: result, text: false, .. })) = values.next() else {
++        return;
++    };
++    let Some((_, &Op::ConditionJump { keyword: ConditionKeyword::If | ConditionKeyword::When, reg, .. })) =
++        values.next()
++    else {
++        return;
++    };
++    if values.next().is_some() || !crate::eval::can_branch_numeric(op)
++        || lhs != dst || rhs != constant || result != dst || reg != dst
++    {
++        return;
++    }
++    let Ok(text) = std::str::from_utf8(bytes) else {
++        return;
++    };
++    let Ok(amount) = text.parse::<i16>() else {
++        return;
++    };
++    if text != amount.to_string() {
++        return;
++    }
++    ops[head] = Op::CompareBranch { symbol, at, op, amount, dst, report };
++}
++
+ /// Recognise the entire RHS including its register dataflow. A shared load
+ /// exists only for the target's own symbol. Keep the suffix intact so any
+ /// declined shortcut resumes after the original (already performed) load.
+diff --git a/src/correxxt/src/ir/compile/invariants.rs b/src/correxxt/src/ir/compile/invariants.rs
+index 5ec0a8f..ac1cd3b 100644
+--- a/src/correxxt/src/ir/compile/invariants.rs
++++ b/src/correxxt/src/ir/compile/invariants.rs
+@@ -74,6 +74,13 @@ pub(super) fn assert_read_echoes_follow_their_load(ops: &[Op]) {
+                         if loaded == symbol
+                             && *read == crate::eval::SymbolRead::CompoundShared
+                             && dst == src
++                ) || matches!(
++                    before,
++                    Op::CompareBranch { symbol: loaded, at, dst, .. }
++                        if loaded == symbol && dst == src
++                            && matches!((*read, at.resolved()),
++                                (crate::eval::SymbolRead::Simple, Some(_))
++                                | (crate::eval::SymbolRead::Compound, None))
+                 )
+             });
+         assert!(
+@@ -326,6 +333,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
+                 | Op::TraceLiteral { .. }
+                 | Op::Load { .. }
+                 | Op::CompoundBump { .. }
++                | Op::CompareBranch { .. }
+                 | Op::TraceRead { .. }
+                 | Op::Arith { .. }
+                 | Op::Binary { .. }
+diff --git a/src/correxxt/src/ir/corpus_shape_tests.rs b/src/correxxt/src/ir/corpus_shape_tests.rs
+index faa707c..37d95f1 100644
+--- a/src/correxxt/src/ir/corpus_shape_tests.rs
++++ b/src/correxxt/src/ir/corpus_shape_tests.rs
+@@ -39,7 +39,7 @@ impl Root {
+         match op {
+             Op::Const { .. } => Some(Root::Const),
+             Op::LoadConstant { .. } => Some(Root::LoadConstant),
+-            Op::Load { .. } | Op::CompoundBump { .. } => Some(Root::Load),
++            Op::Load { .. } | Op::CompoundBump { .. } | Op::CompareBranch { .. } => Some(Root::Load),
+             Op::Arith { .. } => Some(Root::Arith),
+             Op::Binary { .. } => Some(Root::Binary),
+             Op::Prefix { .. } => Some(Root::Prefix),
+diff --git a/src/correxxt/src/ir/drive.rs b/src/correxxt/src/ir/drive.rs
+index 76a26ef..0280406 100644
+--- a/src/correxxt/src/ir/drive.rs
++++ b/src/correxxt/src/ir/drive.rs
+@@ -463,6 +463,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
+         Op::TraceLiteral { .. } => "TraceLiteral",
+         Op::Load { .. } => "Load",
+         Op::CompoundBump { .. } => "CompoundBump",
++        Op::CompareBranch { .. } => "CompareBranch",
+         Op::TraceRead { .. } => "TraceRead",
+         Op::Arith { .. } => "Arith",
+         Op::Binary { .. } => "Binary",
+@@ -935,6 +936,44 @@ impl Interp {
+                                     };
+                                     registers.set(*dst, value);
+                                 }
++                                Op::CompareBranch { symbol, at, op, amount, dst, report } => {
++                                    let value = if let Some(slot) = at.resolved() {
++                                        let (value, novalue) = self.read_slot(code, *symbol, slot);
++                                        if let Err(failure) = self.novalue_check(novalue, value) {
++                                            break 'cold Err(failure);
++                                        }
++                                        value
++                                    } else {
++                                        match self.read_symbol(
++                                            code, Some(chunk), SymbolRead::Compound, *symbol, None,
++                                        ) {
++                                            Ok(value) => value,
++                                            Err(failure) => break 'cold Err(failure),
++                                        }
++                                    };
++                                    let mode = self.trace_mode();
++                                    // Capture the target from the terminal, patched stock op.
++                                    // A declined guard resumes after the already completed load.
++                                    if !mode.intermediates && !mode.results && !mode.debug
++                                        && self.activity.pending_traps.is_empty()
++                                        && let Some(Op::ConditionJump { target, .. }) =
++                                            remaining.as_slice().last()
++                                        && let Some(holds) = self.numeric_branch(*op, value, *amount)
++                                    {
++                                        registers.set(*dst, crate::eval::logical(holds));
++                                        if *report {
++                                            eprintln!("compare-branch: fused");
++                                        }
++                                        if holds {
++                                            break 'region_loop;
++                                        }
++                                        break 'region *target;
++                                    }
++                                    if *report {
++                                        eprintln!("compare-branch: suffix");
++                                    }
++                                    registers.set(*dst, value);
++                                }
+                                 Op::CompoundBump { symbol, dst, amount, hint, report } => {
+                                     // Read exactly once, through the normal CompoundShared
+                                     // path. Tail coercion or a NOVALUE hook may run Rexx;
+diff --git a/src/correxxt/src/ir/golden.rs b/src/correxxt/src/ir/golden.rs
+index 2c202df..88daacb 100644
+--- a/src/correxxt/src/ir/golden.rs
++++ b/src/correxxt/src/ir/golden.rs
+@@ -299,6 +299,12 @@ pub(crate) fn render(chunk: &Chunk) -> String {
+                     "{index}: CompoundBump dst={dst} amount={amount} hint={hint}\n"
+                 ));
+             }
++            Op::CompareBranch { at, op, amount, dst, .. } => {
++                out.push_str(&format!(
++                    "{index}: CompareBranch at={} op={} amount={amount} dst={dst}\n",
++                    render_slot(*at), render_operator(*op),
++                ));
++            }
+             Op::TraceRead { read, src, .. } => {
+                 out.push_str(&format!("{index}: TraceRead read={read:?} src={src}\n"));
+             }
+diff --git a/src/correxxt/src/ir/valid.rs b/src/correxxt/src/ir/valid.rs
+index fd6726d..c6f9bd3 100644
+--- a/src/correxxt/src/ir/valid.rs
++++ b/src/correxxt/src/ir/valid.rs
+@@ -44,7 +44,8 @@ impl ValidOps {
+                 | Op::Const { dst, .. }
+                 | Op::LoadConstant { dst, .. }
+                 | Op::Load { dst, .. }
+-                | Op::CompoundBump { dst, .. } => inside(dst),
++                | Op::CompoundBump { dst, .. }
++                | Op::CompareBranch { dst, .. } => inside(dst),
+                 Op::CaseTest { case, src, dst, .. } => inside(case) && inside(src) && inside(dst),
+                 Op::Arith { lhs, rhs, dst, .. } | Op::Binary { lhs, rhs, dst, .. } => {
+                     inside(lhs) && inside(rhs) && inside(dst)

@@ -27,4 +27,16 @@ All are median paired process-CPU ratios within one patched binary, with alterna
 
 The 1M-iteration positive branch control (inline `1.1 < 2`) executed 1,242,239,277 → 1,115,240,228 guest instructions when enabling the new branch plan over bump-only (−10.22%; equal outputs). The whole-program test above, not this concentrated control, is the decision gate.
 
-Build the candidate by applying the original compound-clause patch then the incremental comparison patch on the exact base, with matching release `rexx` and `librexx.so`. Toggles: `REXX_COMPOUND_BUMP_SPIKE=1` and `REXX_COMPARE_BRANCH_SPIKE=1`; `report` logs hits and is not for timing. The benchmark runner sanitizes the environment, so the per-arm executable wrappers set these flags immediately before exec. Use the normal nine-pair cases `cps`, `wordcount`, and `shipment-rollup`.
+## Reproduction
+
+Use the [archived patches and build instructions](spikes/2026-12-21/README.md).
+Apply [compound-clause.patch](spikes/2026-12-21/compound-clause.patch) first and
+[compare-increment.patch](spikes/2026-12-21/compare-increment.patch) second in
+the same pinned worktree. Build the matching release `rexx` and `librexx.so`.
+The benchmark runner sanitizes the environment, so use per-arm executable
+wrappers that set `REXX_COMPOUND_BUMP_SPIKE=1` and
+`REXX_COMPARE_BRANCH_SPIKE=1` as needed just before exec. Use the nine-pair
+cases `cps`, `wordcount`, and `shipment-rollup`. For the instruction-count
+control, run [branch-loop.rex](spikes/2026-12-21/branch-loop.rex) with
+`1000000 literal` under Callgrind, comparing both flags on with only the
+compound flag on. Use `report` for hit counts, not timing.

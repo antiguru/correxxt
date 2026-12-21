@@ -1,0 +1,364 @@
+diff --git a/src/correxxt/src/ir.rs b/src/correxxt/src/ir.rs
+index 57f9cc6..37e6f82 100644
+--- a/src/correxxt/src/ir.rs
++++ b/src/correxxt/src/ir.rs
+@@ -966,6 +966,7 @@ pub(crate) struct Chunk {
+     /// per field, so opening a clause pays for one bounds check and one base
+     /// pointer.
+     openings: Box<[ClauseOpening]>,
++    regions: Option<Box<drive::region_prototype::Regions>>,
+     /// The literal values [`Op::Const`] loads, **one entry per distinct
+     /// literal** rather than one per occurrence.
+     consts: Vec<Box<[u8]>>,
+diff --git a/src/correxxt/src/ir/compile.rs b/src/correxxt/src/ir/compile.rs
+index 89db7bc..6a454c0 100644
+--- a/src/correxxt/src/ir/compile.rs
++++ b/src/correxxt/src/ir/compile.rs
+@@ -2426,7 +2426,9 @@ fn finish_chunk(
+         })
+         .max();
+     let registers = registers.high_water();
++    let regions = super::drive::region_prototype::Regions::build(&ops, body_end);
+     Ok(Chunk {
++        regions,
+         trace,
+         settled,
+         #[cfg(debug_assertions)]
+diff --git a/src/correxxt/src/ir/drive.rs b/src/correxxt/src/ir/drive.rs
+index e245270..cee8149 100644
+--- a/src/correxxt/src/ir/drive.rs
++++ b/src/correxxt/src/ir/drive.rs
+@@ -40,6 +40,8 @@ pub(crate) use super::counters::{
+     cold_parts, count_cold_part, counting, resume_counters, suspend_counters,
+ };
+ 
++pub(super) mod region_prototype;
++
+ /// What a body that runs off its own end answers.
+ const END_OF_BODY: Ended = Ended::Exited(None);
+ 
+@@ -5231,6 +5233,18 @@ impl Interp {
+                             "the innermost SELECT frame ended before op {pc}, which is not its own EndWhen"
+                         );
+                     }
++                    if TOP
++                        && !GRANTING
++                        && let Some(regions) = &chunk.regions
++                        && let Some(pair) = regions.at(pc)
++                        && let Some(next) = self.try_region_pair(
++                            code, chunk, pair, registers, source, stream.len(),
++                        )
++                    {
++                        regions.note_hit();
++                        pc = next;
++                        continue 'ops;
++                    }
+                     let op = &stream[usize::cast_from(pc)];
+                     match op {
+                         Op::Clause {
+diff --git a/src/correxxt/src/ir/drive/region_prototype.rs b/src/correxxt/src/ir/drive/region_prototype.rs
+new file mode 100644
+index 0000000..9c12d7d
+--- /dev/null
++++ b/src/correxxt/src/ir/drive/region_prototype.rs
+@@ -0,0 +1,300 @@
++//! Opt-in spike: run two adjacent local assignments as a guarded mini-region.
++//!
++//! This is not a different Rexx evaluator. The arithmetic uses the reference
++//! interpreter's exact small-integer helper; every other case goes back to the
++//! original program counter before the prototype changes anything. No temp
++//! can name heap storage, and no scheduler, callback or GC point is enclosed.
++
++use std::cell::Cell;
++
++use correxxt_core::{Decoded, VarSlot};
++use correxxt_parse::Operator;
++
++use super::*;
++
++#[derive(Clone, Copy)]
++enum Input {
++    Local(usize),
++    Const(u32),
++    Symbol(SymbolId),
++}
++
++#[derive(Clone, Copy)]
++enum Expr {
++    Copy(Input),
++    Arith(Operator, Input, Input),
++}
++
++#[derive(Clone, Copy)]
++struct Assignment {
++    index: u32,
++    end: u32,
++    slot: usize,
++    expr: Expr,
++}
++
++#[derive(Clone, Copy)]
++pub(super) struct Pair {
++    first: Assignment,
++    second: Assignment,
++}
++
++pub(in crate::ir) struct Regions {
++    pairs: Box<[Option<Pair>]>,
++    hits: Option<Cell<u64>>,
++}
++
++impl Drop for Regions {
++    fn drop(&mut self) {
++        if let Some(hits) = &self.hits
++            && hits.get() != 0
++        {
++            eprintln!("correxxt-region prototype: {} pairs", hits.get());
++        }
++    }
++}
++
++impl Regions {
++    /// Non-candidate PCs stay in the driver; do not call the runner merely to
++    /// discover an empty side-table entry.
++    #[inline(always)]
++    pub(super) fn at(&self, pc: u32) -> Option<&Pair> {
++        self.pairs.get(usize::cast_from(pc))?.as_ref()
++    }
++
++    #[inline(always)]
++    pub(super) fn note_hit(&self) {
++        if let Some(hits) = &self.hits {
++            hits.set(hits.get() + 1);
++        }
++    }
++
++    /// Seed a side table only for explicit prototype runs. Stock bytecode and
++    /// all external branch targets are unchanged. A pair may be started at its
++    /// own first clause only, so jumping to its second executes ordinary IR
++    /// (or a distinct pair that starts there).
++    pub(in crate::ir) fn build(ops: &[Op], body_end: u32) -> Option<Box<Self>> {
++        let mode = std::env::var_os("CORREXXT_REGION_SPIKE")?;
++        if mode != "1" && mode != "count" {
++            return None;
++        }
++        let ops = ops.get(..usize::cast_from(body_end))?;
++        let mut pairs = Vec::new();
++        for (pc, op) in ops.iter().enumerate() {
++            if !matches!(op, Op::Clause { .. }) {
++                continue;
++            }
++            let Some(first) = assignment(ops, pc) else {
++                continue;
++            };
++            let Some(second) = assignment(ops, usize::cast_from(first.end)) else {
++                continue;
++            };
++            if second.index != first.index + 1 {
++                continue;
++            }
++            pairs.resize(pc + 1, None);
++            pairs[pc] = Some(Pair { first, second });
++        }
++        (!pairs.is_empty()).then(|| {
++            Box::new(Self {
++                pairs: pairs.into_boxed_slice(),
++                hits: (mode == "count").then(|| Cell::new(0)),
++            })
++        })
++    }
++}
++
++fn input(op: &Op) -> Option<(u16, Input)> {
++    match *op {
++        Op::Const { dst, konst } => Some((dst, Input::Const(konst))),
++        // An unquoted decimal such as 1 is a constant symbol, not an Op::Const.
++        Op::LoadConstant { dst, symbol } => Some((dst, Input::Symbol(symbol))),
++        Op::Load {
++            read: SymbolRead::Simple,
++            dst,
++            at,
++            ..
++        } => Some((dst, Input::Local(at.resolved()?))),
++        _ => None,
++    }
++}
++
++fn target(op: &Op, index: u32, reg: u16) -> Option<usize> {
++    match *op {
++        Op::Store {
++            index: owner,
++            at,
++            src,
++            shared: false,
++        } if owner == index && src == reg => at.resolved(),
++        _ => None,
++    }
++}
++
++fn assignment(ops: &[Op], pc: usize) -> Option<Assignment> {
++    let Op::Clause { index, end } = *ops.get(pc)? else {
++        return None;
++    };
++    let mut inner = ops.get(pc + 1..usize::cast_from(end))?.iter().filter(|op| {
++        !matches!(
++            op,
++            Op::TraceClause { .. }
++                | Op::TraceLiteral { .. }
++                | Op::TraceRead { .. }
++                | Op::TraceOperator { .. }
++        )
++    });
++    let (left, a) = input(inner.next()?)?;
++    let next = inner.next()?;
++    if let Some(slot) = target(next, index, left) {
++        return inner.next().is_none().then_some(Assignment {
++            index,
++            end,
++            slot,
++            expr: Expr::Copy(a),
++        });
++    }
++    let (right, b) = input(next)?;
++    let Op::Arith {
++        op,
++        lhs,
++        rhs,
++        dst,
++        ..
++    } = *inner.next()?
++    else {
++        return None;
++    };
++    if lhs != left
++        || rhs != right
++        || left == right
++        || !matches!(op, Operator::Plus | Operator::Subtract | Operator::Multiply)
++    {
++        return None;
++    }
++    let slot = target(inner.next()?, index, dst)?;
++    inner.next().is_none().then_some(Assignment {
++        index,
++        end,
++        slot,
++        expr: Expr::Arith(op, a, b),
++    })
++}
++
++impl Interp {
++    /// Try both computations before touching the frame; if the second one
++    /// needs normal Rexx, the first is still redone at its original boundary.
++    /// The first result is forwarded directly to the second instead of
++    /// round-tripping through the local slot and the IR register file.
++    #[inline(never)]
++    pub(super) fn try_region_pair(
++        &mut self,
++        code: &Code<'_>,
++        chunk: &Chunk,
++        pair: &Pair,
++        registers: RegFrame<'_>,
++        source: Option<&ProgramSource>,
++        stop: usize,
++    ) -> Option<u32> {
++        let sink = self.trace_mode();
++        let activation = self.activation();
++        if source.is_none()
++            || usize::cast_from(pair.second.end) > stop
++            || self.clause_countdown <= 2
++            || self.trace_switchable
++            || sink.all
++            || sink.results
++            || sink.intermediates
++            || sink.debug
++            || !self.activity.pending_traps.is_empty()
++            || self.clause_exits
++            || self.activity.rerun_pending()
++            || self.activity.clause_line_override.is_some()
++            || self.activity.fragment_depth != 0
++            || !self.activity.value_buffer.is_empty()
++            || self.activity.procedure_permitted
++            || self.activity.region_procedure_permitted
++            || activation.first_instruction_pending
++            || activation.trace_entry.steps()
++            || activation.exposed.is_some()
++        {
++            return None;
++        }
++
++        let first_open = chunk.opening_at(usize::cast_from(pair.first.index));
++        let second_index = usize::cast_from(pair.second.index);
++        let second_open = chunk.opening_at(second_index);
++        if !first_open.tabled
++            || !second_open.tabled
++            || first_open.register_top != second_open.register_top
++        {
++            return None;
++        }
++        let second_clause = code.body.instructions.get(second_index)?;
++        let frame = activation.frame;
++        let slots = self.roots.top_window(frame)?.len();
++        if pair.first.slot >= slots || pair.second.slot >= slots {
++            return None;
++        }
++
++        let resolve = |operand: Input, carried: Option<(usize, ObjRef)>| {
++            let value = match operand {
++                Input::Local(slot) => {
++                    if let Some((known, value)) = carried
++                        && known == slot
++                    {
++                        value
++                    } else {
++                        (slot < slots).then_some(())?;
++                        self.roots.frame_slot(frame, slot)?
++                    }
++                }
++                Input::Const(index) => chunk.interned_konst(index),
++                Input::Symbol(symbol) => chunk.interned_symbol(symbol),
++            };
++            // Inline only, so omitted dead scratch registers cannot keep a
++            // different object alive across the next normal safepoint.
++            matches!(value.decode(), Decoded::Text(_) | Decoded::SmallInt(_)).then_some(value)
++        };
++        let eval = |expr: Expr, carried| match expr {
++            Expr::Copy(a) => resolve(a, carried),
++            Expr::Arith(op, a, b) => {
++                self.arith_small_int(op, resolve(a, carried)?, resolve(b, carried)?)
++            }
++        };
++
++        let first = eval(pair.first.expr, None)?;
++        let second = eval(pair.second.expr, Some((pair.first.slot, first)))?;
++
++        // Past this point nothing can fall back. The entry budget above
++        // proves neither clause reaches zero, so no poll or scheduler visit
++        // is displaced. The first clause's workspace/clock invalidation and
++        // location writes are subsumed by the second's; no observer can run
++        // between them. All earlier heap roots that normal opens would have
++        // cleared are cleared. The common floor keeps the enclosing
++        // construct's register prefix untouched.
++        self.clause_countdown -= 1;
++        let counted = self
++            .count_clause_against_deadline(true)
++            .expect("guard leaves a positive countdown at both clauses");
++        registers.clear_from(second_open.register_top);
++        let entry = self.enter_stepped_clause(
++            code,
++            second_index,
++            second_clause,
++            source,
++            (second_open.tabled, second_open.position),
++            counted,
++        );
++        let window = self
++            .roots
++            .top_window(frame)
++            .expect("no activity or frame switch in the two-clause region");
++        window[pair.first.slot] = VarSlot::of(Some(first));
++        window[pair.second.slot] = VarSlot::of(Some(second));
++        self.finish_plain_clause(entry);
++
++        Some(pair.second.end)
++    }
++}

@@ -2,6 +2,10 @@
 
 Base b36874ba58105d68cc8566fd442c17ca17a7e698, Linux x86-64, Rust 1.100.1, release fat-LTO and one CGU, JIT off unless noted. Policy: match the effective outputs and exits before scoring; keep explicit fallback, stock REXXCPS and unmodified applications as the relevance gate.
 
+The [exact prototype patches and build instructions](spikes/2026-12-21/README.md)
+are kept with these notes. Apply the compound and region patches in separate
+worktrees; neither is part of the production runtime.
+
 ## Marginal NOP clause
 
 Generate five Rexx scripts that all run `do n; x = x + 1; end; say x`, initialized with `x = 0`, inserting 0, 1, 2, 4 or 8 literal `nop` instructions immediately before the increment. All outputs were exactly `n`. This compares the same increment and loop control with additional clauses; it does not measure an arbitrary clause's removable work.

@@ -1,0 +1,262 @@
+diff --git a/src/correxxt/src/ir.rs b/src/correxxt/src/ir.rs
+index 57f9cc6..df849cc 100644
+--- a/src/correxxt/src/ir.rs
++++ b/src/correxxt/src/ir.rs
+@@ -265,6 +265,16 @@ pub(crate) enum Op {
+         at: PlanSlot,
+         dst: u16,
+     },
++    /// Prototype for a whole shared-compound assignment with a literal addend.
++    /// Where the shortcut declines, this is exactly the compound load: the
++    /// original remaining expression/trace/store ops immediately follow it.
++    CompoundBump {
++        symbol: SymbolId,
++        dst: u16,
++        amount: i16,
++        hint: u16,
++        report: bool,
++    },
+     /// Echoes the `>V>` line of the read in register `src`, and the `>C>` line
+     /// a compound read owes in front of it.
+     TraceRead {
+diff --git a/src/correxxt/src/ir/compile.rs b/src/correxxt/src/ir/compile.rs
+index 89db7bc..780f406 100644
+--- a/src/correxxt/src/ir/compile.rs
++++ b/src/correxxt/src/ir/compile.rs
+@@ -437,6 +437,11 @@ fn compile_attempt(
+ ) -> Result<Chunk, Attempt> {
+     #[cfg(test)]
+     count_compile_attempt();
++    let bump_mode = match std::env::var_os("REXX_COMPOUND_BUMP_SPIKE").as_deref() {
++        Some(value) if value == "1" => Some(false),
++        Some(value) if value == "report" => Some(true),
++        _ => None,
++    };
+     let mut collecting = false;
+     let len = body.instructions.len();
+     let mut ops: Vec<Op> = Vec::with_capacity(len);
+@@ -1140,6 +1145,14 @@ fn compile_attempt(
+                         *target,
+                         *value,
+                     );
++                    if shared && let Some(report) = bump_mode {
++                        lower_compound_bump(
++                            &mut ops[usize::cast_from(at)..],
++                            &consts,
++                            symbols,
++                            report,
++                        );
++                    }
+                     ops.push(Op::Store {
+                         index: instruction_index(index)?,
+                         at: write_slot(plan, &body.exprs, *target),
+@@ -3596,6 +3609,66 @@ fn compile_slot<'a>(
+     Ok(())
+ }
+ 
++/// Recognise the entire RHS including its register dataflow. A shared load
++/// exists only for the target's own symbol. Keep the suffix intact so any
++/// declined shortcut resumes after the original (already performed) load.
++fn lower_compound_bump(
++    ops: &mut [Op],
++    consts: &Constants<'_>,
++    symbols: &SymbolTable,
++    report: bool,
++) {
++    use correxxt_parse::Operator;
++    let mut values = ops.iter().enumerate().filter(|(_, op)| {
++        !matches!(
++            op,
++            Op::Clause { .. }
++                | Op::TraceClause { .. }
++                | Op::TraceRead { .. }
++                | Op::TraceLiteral { .. }
++                | Op::TraceOperator { .. }
++        )
++    });
++    let Some((load, &Op::Load { symbol, read: SymbolRead::CompoundShared, dst, .. })) =
++        values.next()
++    else {
++        return;
++    };
++    // Bare numerals are constant symbols; quoted numerals are Const.
++    // The normal loader canonicalizes both with interned_literal.
++    let (constant, bytes) = match values.next() {
++        Some((_, &Op::Const { dst, konst })) => {
++            let Some(bytes) = consts.values.get(usize::cast_from(konst)) else {
++                return;
++            };
++            (dst, bytes.as_ref())
++        }
++        Some((_, &Op::LoadConstant { symbol, dst })) => (dst, symbols.name(symbol).as_bytes()),
++        _ => return,
++    };
++    let Some((_, &Op::Arith { op: Operator::Plus, hint, lhs, rhs, dst: result })) =
++        values.next()
++    else {
++        return;
++    };
++    if values.next().is_some() || lhs != dst || rhs != constant || result != dst {
++        return;
++    }
++    let Ok(hint) = u16::try_from(hint) else {
++        return;
++    };
++    let Ok(text) = std::str::from_utf8(bytes) else {
++        return;
++    };
++    let Ok(amount) = text.parse::<i16>() else {
++        return;
++    };
++    if text != amount.to_string() {
++        return;
++    }
++    ops[load] = Op::CompoundBump { symbol, dst, amount, hint, report };
++}
++
+ /// Whether the write of `target = value` can use the tail key a read of the
+ /// same compound in `value` resolves, which is so where `value` calls
+ /// nothing: no function, no message, no environment symbol. Its operators
+diff --git a/src/correxxt/src/ir/compile/invariants.rs b/src/correxxt/src/ir/compile/invariants.rs
+index a10a533..5ec0a8f 100644
+--- a/src/correxxt/src/ir/compile/invariants.rs
++++ b/src/correxxt/src/ir/compile/invariants.rs
+@@ -68,6 +68,12 @@ pub(super) fn assert_read_echoes_follow_their_load(ops: &[Op]) {
+                         dst,
+                         ..
+                     } if loaded == symbol && kind == read && dst == src
++                ) || matches!(
++                    before,
++                    Op::CompoundBump { symbol: loaded, dst, .. }
++                        if loaded == symbol
++                            && *read == crate::eval::SymbolRead::CompoundShared
++                            && dst == src
+                 )
+             });
+         assert!(
+@@ -319,6 +325,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
+                 | Op::LoadConstant { .. }
+                 | Op::TraceLiteral { .. }
+                 | Op::Load { .. }
++                | Op::CompoundBump { .. }
+                 | Op::TraceRead { .. }
+                 | Op::Arith { .. }
+                 | Op::Binary { .. }
+diff --git a/src/correxxt/src/ir/corpus_shape_tests.rs b/src/correxxt/src/ir/corpus_shape_tests.rs
+index 63bf858..faa707c 100644
+--- a/src/correxxt/src/ir/corpus_shape_tests.rs
++++ b/src/correxxt/src/ir/corpus_shape_tests.rs
+@@ -39,7 +39,7 @@ impl Root {
+         match op {
+             Op::Const { .. } => Some(Root::Const),
+             Op::LoadConstant { .. } => Some(Root::LoadConstant),
+-            Op::Load { .. } => Some(Root::Load),
++            Op::Load { .. } | Op::CompoundBump { .. } => Some(Root::Load),
+             Op::Arith { .. } => Some(Root::Arith),
+             Op::Binary { .. } => Some(Root::Binary),
+             Op::Prefix { .. } => Some(Root::Prefix),
+diff --git a/src/correxxt/src/ir/drive.rs b/src/correxxt/src/ir/drive.rs
+index e245270..76a26ef 100644
+--- a/src/correxxt/src/ir/drive.rs
++++ b/src/correxxt/src/ir/drive.rs
+@@ -7,7 +7,7 @@ use std::rc::Rc;
+ use correxxt_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
+ use correxxt_parse::{
+     Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, Program, ProgramSource,
+-    SymbolId,
++    Operator, SymbolId,
+ };
+ 
+ use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
+@@ -462,6 +462,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
+         Op::LoadConstant { .. } => "LoadConstant",
+         Op::TraceLiteral { .. } => "TraceLiteral",
+         Op::Load { .. } => "Load",
++        Op::CompoundBump { .. } => "CompoundBump",
+         Op::TraceRead { .. } => "TraceRead",
+         Op::Arith { .. } => "Arith",
+         Op::Binary { .. } => "Binary",
+@@ -934,6 +935,53 @@ impl Interp {
+                                     };
+                                     registers.set(*dst, value);
+                                 }
++                                Op::CompoundBump { symbol, dst, amount, hint, report } => {
++                                    // Read exactly once, through the normal CompoundShared
++                                    // path. Tail coercion or a NOVALUE hook may run Rexx;
++                                    // inspect the mode and conditions *after* that read.
++                                    let value = match self.read_symbol(
++                                        code,
++                                        Some(chunk),
++                                        SymbolRead::CompoundShared,
++                                        *symbol,
++                                        None,
++                                    ) {
++                                        Ok(value) => value,
++                                        Err(failure) => break 'cold Err(failure),
++                                    };
++                                    let mode = self.trace_mode();
++                                    if !mode.intermediates && !mode.results && !mode.debug
++                                        && self.activity.pending_traps.is_empty()
++                                        && chunk.tries_small_int(u32::from(*hint))
++                                        && let Some(increment) = ObjRef::small_int(i64::from(*amount))
++                                        && let Some(sum) =
++                                            self.arith_small_int(Operator::Plus, value, increment)
++                                    {
++                                        // The tagged addend needs no root. The sum takes the
++                                        // same register/root and standard assignment as Store.
++                                        registers.set(*dst, sum);
++                                        let InstructionKind::Assignment { target, .. } =
++                                            &clause.kind
++                                        else {
++                                            break 'cold Err(Loud::store_op_off_its_node().into());
++                                        };
++                                        if let Err(failure) =
++                                            self.assign_evaluated(code, *target, sum, None, true)
++                                        {
++                                            break 'cold Err(failure);
++                                        }
++                                        if *report {
++                                            eprintln!("compound-bump: fused");
++                                        }
++                                        break 'region_loop;
++                                    }
++                                    if *report {
++                                        eprintln!("compound-bump: suffix");
++                                    }
++                                    // Resume right after Load, at its echo (if any), so
++                                    // user code run by the read is never replayed.
++                                    registers.set(*dst, value);
++                                }
+                                 // The `>V>` line one read owes, and the `>C>`
+                                 // line in front of it when the read is a
+                                 // compound. **Its own op**, because the load
+diff --git a/src/correxxt/src/ir/golden.rs b/src/correxxt/src/ir/golden.rs
+index 2e5c87e..2c202df 100644
+--- a/src/correxxt/src/ir/golden.rs
++++ b/src/correxxt/src/ir/golden.rs
+@@ -294,6 +294,11 @@ pub(crate) fn render(chunk: &Chunk) -> String {
+                     render_slot(*at)
+                 ));
+             }
++            Op::CompoundBump { dst, amount, hint, .. } => {
++                out.push_str(&format!(
++                    "{index}: CompoundBump dst={dst} amount={amount} hint={hint}\n"
++                ));
++            }
+             Op::TraceRead { read, src, .. } => {
+                 out.push_str(&format!("{index}: TraceRead read={read:?} src={src}\n"));
+             }
+diff --git a/src/correxxt/src/ir/valid.rs b/src/correxxt/src/ir/valid.rs
+index 40fe3cb..fd6726d 100644
+--- a/src/correxxt/src/ir/valid.rs
++++ b/src/correxxt/src/ir/valid.rs
+@@ -43,7 +43,8 @@ impl ValidOps {
+                 Op::CallArgs { dst, .. }
+                 | Op::Const { dst, .. }
+                 | Op::LoadConstant { dst, .. }
+-                | Op::Load { dst, .. } => inside(dst),
++                | Op::Load { dst, .. }
++                | Op::CompoundBump { dst, .. } => inside(dst),
+                 Op::CaseTest { case, src, dst, .. } => inside(case) && inside(src) && inside(dst),
+                 Op::Arith { lhs, rhs, dst, .. } | Op::Binary { lhs, rhs, dst, .. } => {
+                     inside(lhs) && inside(rhs) && inside(dst)
