@@ -266,11 +266,13 @@ extensions/platform/windows/ole/RexxProcess	TESTPROCESS	NotRun	platform windows
 extensions/platform/windows/ole/SpecialFolders	TEST_SHELL_NAMESPACE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_0MSSLEEP_WORKS	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_1MSSLEEP_GOOD_VALUE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_CONTROL_RETURN_VALUES	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_DAMAGED_BITMAP	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_DIALOG_TEMPLATE_SIZE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_LOCATE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_LONG_FONT_NAME	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_PACKAGELOAD	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_PROPERTY_SHEET_PAGES	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_GOOD_VALUE	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_WORKS	NotRun	platform windows
 extensions/platform/windows/oodialog/Basic	TEST_TBBUTTON_KEYWORDS	NotRun	platform windows
@@ -351,6 +353,10 @@ extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEGROUP_LONG
 extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_EMPTY_NAME	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_LONG_NAME	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_SHOWGROUP_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_LONG_STEM_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_QUERY	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_UNTERMINATED_STRING	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_VALUES	NotRun	platform windows
 regressions/bug2061_newline_misalignment	TEST_STDERR_NEWLINE	NotRun	restrictOS line 41
 regressions/bug2061_newline_misalignment	TEST_STDOUT_NEWLINE	NotRun	restrictOS line 41
 samples/windows/adsi	TEST_ADSI1	NotRun	restrictOS line 42
@@ -373,13 +379,16 @@ extensions/sockets/DTLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245
 extensions/sockets/Halt	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback
 extensions/sockets/Handles	*	Excluded	it tests native socket handles, which correxxt does not implement yet (#1954)
 extensions/sockets/HostNames	*	Excluded	it tests international host names, which correxxt does not implement yet (#1954), and TLS, which correxxt does not ship yet (#1245)
+extensions/sockets/IsReachable	*	Excluded	it tests Network~isReachable, which correxxt does not implement yet (#2027)
 extensions/sockets/Lookup	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its tests of timeouts compare the message text of errors 48.3 and 48.4, and ooRexx fails its test of too many lookups under way
 extensions/sockets/Online	*	Excluded	it tests online revocation checks over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)
 extensions/sockets/Options	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its test of abort during another activity's read expects the description Deviation 224 replaces, and its test of a UDPSocket's options compares the message text of error 88.938
+extensions/sockets/RawSocket	*	Excluded	it tests RawSocket, which correxxt does not implement yet (#2027)
 extensions/sockets/Revocation	*	Excluded	it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)
 extensions/sockets/Select	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245)
 extensions/sockets/TCPSocket	*	Excluded	its test TEST_DO_OVER reads a TCPSocket as a collection of lines, which correxxt does not implement yet (#1954)
 extensions/sockets/TLSSocket	*	Excluded	its test TEST_THE_OPENSSL_VERSION expects the version of OpenSSL, which waits for its Deviation rows, its test TEST_OPTIONS_STRING sets TLSOptions~onlineRevocation and ocspStapling, which correxxt does not implement yet (#1954), and TEST_EXPIRED, TEST_SELF_SIGNED and TEST_WRONG_HOST compare the message text of error 48.4
+extensions/sockets/URL	*	Excluded	it tests the URL class, which correxxt does not implement yet (#2027)
 extensions/sockets/UnixDatagramSocket	*	Excluded	it tests UnixDatagramSocket, which correxxt does not implement yet (#1954)
 extensions/sockets/UnixSocket	*	Excluded	its tests TEST_A_PAIR, TEST_A_PEER_THAT_HAS_ENDED, TEST_THE_PEERS_CREDENTIALS, TEST_ABSTRACT_NAMES and TEST_A_NULL_BYTE_ELSEWHERE test UnixSocket~pair, the peer's credentials and abstract socket names, which correxxt does not implement yet (#1954)
 extensions/sockets/Urgent	*	Excluded	it tests urgent data, which correxxt does not implement yet (#1954)
