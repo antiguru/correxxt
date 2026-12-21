@@ -325,7 +325,9 @@ a directory that does not exist, cannot be opened, and the stream is then not
 open: its state is `UNKNOWN`. With no option the stream is opened for reading
 and writing, and the `OPEN` of a file that does not allow both fails, where a
 read alone would open it. A file that does not exist is created by `OPEN`,
-unless it is opened for reading only. What follows `OPEN` is a list of
+unless it is opened for reading only. Opened for reading only, it creates
+nothing and opens whatever is there by the name but a directory, a named pipe
+(a FIFO) and a character device among them. What follows `OPEN` is a list of
 options, [the next rules](r:bif.stream.open.mode) give them. The words
 `SHARED`, `SHAREREAD`, `SHAREWRITE` and `NOBUFFER` are accepted, and what they
 do is not specified; so are their shortenings as far as `SHARER`, `SHAREW` and
@@ -369,6 +371,22 @@ ERROR:2
 3
 UNKNOWN UNKNOWN
 93.0
+```
+
+```rexx
+f = 'spec-stream-open-fifo.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf "one\n") >' f '&'
+say stream('/dev/null', 'c', 'open read') stream('/dev/null', 'c', 'query streamtype') chars('/dev/null')
+say stream(f, 'c', 'open read') linein(f)
+say stream(f, 'c', 'close') stream('/dev/null', 'c', 'close')
+address system 'rm -f' f
+```
+
+```output
+READY: TRANSIENT 0
+READY: one
+READY: READY:
 ```
 
 > **Note.** The numbers are those of a Unix-like system: 2 for a file that
