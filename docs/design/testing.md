@@ -350,6 +350,14 @@ the first match starts, or when a pass pops more automaton states than four time
 length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of
 one pass over twice the subject plus one byte. The same function runs over a generated set of patterns
 in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
+The four `tls_` targets feed their input to the readers of the `oosockets` package's TLS layer
+through `correxxt::exercise_der`, `exercise_x509`, `exercise_pem` and `exercise_pkcs12`
+(`src/correxxt/src/builtin/oosockets/tls/exercise.rs`, `#[doc(hidden)]` like `exercise_regexp`).
+Every reader answers an error or nothing for input it does not take, so a panic is the finding.
+`tls_der` walks every value of the input and decodes its primitives, `tls_x509` reads it as a
+certificate, `tls_pem` as PEM text and as a trust or identity file, and `tls_pkcs12` as a
+keystore and an encrypted key, with the bytes before the first NUL as the password. They run the
+same way as `regexp`.
 A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
 
 ## The specification checker
