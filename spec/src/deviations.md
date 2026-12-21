@@ -758,12 +758,11 @@ rxqueue run outside a Rexx program, with the session queue as its queue,
 prints an error and exits 9. ooRexx exits 0 and the lines go to a queue no
 later process reaches.
 
-## 94. A null TRANSLATE input table
+## 94. Withdrawn
 
-A `tablei` given as the null string is a table with no characters, however
-the null string was produced. ooRexx takes a null string from some builtins
-as an omitted `tablei`. The [TRANSLATE page](r:bif.translate.deviation.94)
-states it.
+A `tablei` given as the null string is an empty table on correxxt and on
+ooRexx r14230, however the null string was produced. See the [rule for
+TRANSLATE](r:bif.translate.tablei.empty.produced). Withdrawn on 2026-12-21.
 
 ## 95. A native handle used after its object is collected
 
