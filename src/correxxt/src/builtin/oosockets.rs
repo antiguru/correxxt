@@ -20,6 +20,7 @@
 //!
 //! - [`transport`](oosockets::transport): the way a connection's bytes go, which TLS replaces in
 //!   place.
+//! - [`secured`](oosockets::secured): a connection's bytes through a TLS session.
 //! - [`stream`]: `TCPSocket` and `UnixSocket` as streams.
 //! - [`connect`](oosockets::connect): making a connection.
 //! - [`server`](oosockets::server): `TCPServerSocket` and `UnixServerSocket`.
@@ -31,8 +32,16 @@
 //!
 //! - [`udp`](oosockets::udp): `UDPSocket`, and the `Datagram` objects a receive answers.
 //! - [`multicast`](oosockets::multicast): `MulticastSocket`'s groups and settings.
+//!
+//! TLS:
+//!
+//! - [`tls`](oosockets::tls): certificates, keys and the settings the TLS and DTLS classes
+//!   share, and their `rustls` configurations.
+//! - [`tlsoptions`](oosockets::tlsoptions): the `TLSOptions` class.
+//! - [`certificate`](oosockets::certificate): the `Certificate` class.
 
 pub(crate) mod address;
+pub(crate) mod certificate;
 pub(crate) mod connect;
 pub(crate) mod dns;
 pub(crate) mod error;
@@ -41,9 +50,12 @@ pub(crate) mod lookup;
 pub(crate) mod multicast;
 pub(crate) mod network;
 pub(crate) mod options;
+pub(crate) mod secured;
 pub(crate) mod select;
 pub(crate) mod server;
 pub(crate) mod stream;
+pub(crate) mod tls;
+pub(crate) mod tlsoptions;
 pub(crate) mod transport;
 pub(crate) mod udp;
 pub(crate) mod wait;

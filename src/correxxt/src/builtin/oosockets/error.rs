@@ -13,7 +13,6 @@ pub(crate) enum Layer {
     Socket,
     /// 48.4: every error of a TLS or DTLS class and of `startTLS`, also one
     /// of the socket underneath.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
     Tls,
 }
 
@@ -45,6 +44,11 @@ pub(crate) enum Kind {
     Unreachable,
     Name,
     Closed,
+    /// The other end's certificate does not verify, or no certificate came
+    /// where one was required.
+    Certificate,
+    /// The other end's certificate is revoked.
+    Revoked,
     Permission,
     Other,
 }
@@ -57,6 +61,8 @@ impl Kind {
             Kind::Unreachable => "UNREACHABLE",
             Kind::Name => "NAME",
             Kind::Closed => "CLOSED",
+            Kind::Certificate => "CERTIFICATE",
+            Kind::Revoked => "REVOKED",
             Kind::Permission => "PERMISSION",
             Kind::Other => "OTHER",
         }
@@ -137,13 +143,10 @@ impl NetError {
         }
     }
 
-    /// The same failure raised by a TLS or DTLS class: its place `TLS`
-    /// where it was the socket's.
-    #[expect(dead_code, reason = "the socket classes' natives use it")]
+    /// The same failure found by TLS: an expired timeout of a handshake
+    /// (`r[oosockets.tlssocket.errors]`).
     pub(crate) fn in_tls(mut self) -> NetError {
-        if self.place == Place::Socket {
-            self.place = Place::Tls;
-        }
+        self.place = Place::Tls;
         self
     }
 }
@@ -171,7 +174,9 @@ impl Subject<'_> {
 
 /// The `SYNTAX` condition `error` raises for `subject`: code 48.3 or 48.4 by
 /// `layer`, its first item what failed and the subject, then the error's
-/// name, number, text and place (`r[oosockets.index.errors.additional]`).
+/// name, number, text and place (`r[oosockets.index.errors.additional]`). A
+/// failure of the socket underneath a TLS class keeps its place `SOCKET`
+/// (`r[oosockets.tlssocket.errors]`).
 pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Failure {
     let mut first = error.what.as_bytes().to_vec();
     first.extend_from_slice(b" (");
@@ -181,10 +186,7 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
         Layer::Socket => 3,
         Layer::Tls => 4,
     };
-    let place = match (layer, error.place) {
-        (Layer::Tls, Place::Socket) => Place::Tls,
-        (_, place) => place,
-    };
+    let place = error.place;
     Raised::syntax(
         48,
         sub,
@@ -195,6 +197,26 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
             error.text.as_bytes().to_vec(),
             place.word().as_bytes().to_vec(),
             error.kind.word().as_bytes().to_vec(),
+        ],
+    )
+    .into()
+}
+
+/// The `SYNTAX` 48.4 of a failure of the package's own that is about no
+/// host, such as a file `TLSOptions` cannot use: its first item `what`, no
+/// error name, number or text, the place `TLS` and the kind `OTHER`
+/// (`r[oosockets.tlsoptions.files.errors]`, `r[oosockets.index.errors.kind]`).
+pub(crate) fn raise_tls(what: Vec<u8>) -> Failure {
+    Raised::syntax(
+        48,
+        4,
+        vec![
+            what,
+            Vec::new(),
+            b"0".to_vec(),
+            Vec::new(),
+            Place::Tls.word().as_bytes().to_vec(),
+            Kind::Other.word().as_bytes().to_vec(),
         ],
     )
     .into()
@@ -238,6 +260,9 @@ fn kind_of_errno(errno: i32) -> Kind {
             Kind::Unreachable
         }
         libc::EACCES | libc::EPERM => Kind::Permission,
+        // The connection is gone, the peer's reset of it and a write to one
+        // that cannot take output alike.
+        libc::ECONNRESET | libc::EPIPE => Kind::Closed,
         _ => Kind::Other,
     }
 }
@@ -250,6 +275,9 @@ fn kind_of_errno(errno: i32) -> Kind {
         wsa::WSAECONNREFUSED => Kind::Refused,
         wsa::WSAENETUNREACH | wsa::WSAEHOSTUNREACH | wsa::WSAENETDOWN => Kind::Unreachable,
         wsa::WSAEACCES => Kind::Permission,
+        // As on other systems; Windows reports a write that cannot go as an
+        // aborted connection.
+        wsa::WSAECONNRESET | wsa::WSAECONNABORTED => Kind::Closed,
         _ => Kind::Other,
     }
 }

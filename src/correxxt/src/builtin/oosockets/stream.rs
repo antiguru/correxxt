@@ -20,18 +20,20 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
 
 use super::address::{self, Address};
 use super::error::{Layer, NetError};
 use super::options::{self, OptionSocket};
+use super::secured::SharedFacts;
 use super::select::{self, Mode, Readiness, Selectable};
-use super::transport::{READ_PIECE, Transport, WOULD_BLOCK};
+use super::transport::{ECONNRESET, EPIPE, Fault, READ_PIECE, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark, Ended, Limit};
 use crate::builtin::rxsock_sys::{PollRequest, SocketId};
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
+
+pub(crate) mod secure;
 
 pub(crate) type Answered = Result<Option<ObjRef>, Failure>;
 
@@ -78,6 +80,14 @@ impl Status {
         }
     }
 
+    /// The failure `fault` of a call, as a description shows it.
+    pub(crate) fn fault(fault: &Fault) -> Status {
+        match fault {
+            Fault::Os(errno) => Status::os(*errno),
+            Fault::Tls(failed) => Status::Error(failed.description()),
+        }
+    }
+
     /// The failure of a call that set `errno`, as a description shows it.
     pub(crate) fn os(errno: i32) -> Status {
         let error = NetError::os(errno);
@@ -95,12 +105,12 @@ impl Status {
 }
 
 /// How the transport's end of input stands, as far as reads have found it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum End {
     /// The peer closed its end.
     Eof,
-    /// The connection failed with this `errno`.
-    Failed(i32),
+    /// The connection failed.
+    Failed(Fault),
 }
 
 /// A timeout attribute: the text it was set to, and the limit it is.
@@ -221,6 +231,19 @@ pub(crate) struct Connection {
     /// What the socket keeps of its options (`linger`, the keep-alive
     /// numbers).
     option_state: options::Kept,
+    /// The unread bytes from the first on that a `peek` has answered, or
+    /// that had come when it answered: those TLS may start after
+    /// (`r[oosockets.tlssocket.starttls.before]`).
+    peeked: usize,
+    /// What TLS agreed on, once TLS has started on the connection
+    /// (`r[oosockets.tlssocket.secure]`).
+    pub(crate) tls: Option<SharedFacts>,
+    /// The code the failures of the socket's options raise: 48.4 for a
+    /// socket of a TLS class (`r[oosockets.tlssocket.errors]`).
+    pub(crate) layer: Layer,
+    /// The other end's certificates have been made `Certificate` objects,
+    /// kept in the socket's pool.
+    certificates_made: bool,
 }
 
 /// The mark of a read waiting for its descriptor.
@@ -261,6 +284,10 @@ impl Connection {
             readables: Vec::new(),
             holding: false,
             option_state: options::Kept::default(),
+            peeked: 0,
+            tls: None,
+            layer: Layer::Socket,
+            certificates_made: false,
         }
     }
 
@@ -295,6 +322,10 @@ impl Connection {
             readables: Vec::new(),
             holding: false,
             option_state: options::Kept::default(),
+            peeked: 0,
+            tls: None,
+            layer: Layer::Socket,
+            certificates_made: false,
         }
     }
 
@@ -330,7 +361,7 @@ impl Connection {
         };
         OptionSocket {
             class,
-            layer: Layer::Socket,
+            layer: self.layer,
             descriptors: self
                 .transport
                 .as_ref()
@@ -369,6 +400,7 @@ impl Connection {
 
     /// Drops the first `count` unread bytes.
     fn consume(&mut self, count: usize) {
+        self.peeked = self.peeked.saturating_sub(count);
         self.start += count;
         if self.start == self.input.len() {
             self.input.clear();
@@ -406,9 +438,9 @@ impl Connection {
                         self.start = 0;
                     }
                 }
-                Err(WOULD_BLOCK) => return if took { Os::Took } else { Os::Nothing },
-                Err(errno) => {
-                    self.end = Some(End::Failed(errno));
+                Err(Fault::Os(WOULD_BLOCK)) => return if took { Os::Took } else { Os::Nothing },
+                Err(fault) => {
+                    self.end = Some(End::Failed(fault));
                     return Os::Ended;
                 }
             }
@@ -433,8 +465,8 @@ impl Connection {
     }
 
     fn status_after_end(&self) -> Status {
-        match self.end {
-            Some(End::Failed(errno)) => Status::os(errno),
+        match &self.end {
+            Some(End::Failed(fault)) => Status::fault(fault),
             _ => Status::Eof,
         }
     }
@@ -691,6 +723,8 @@ struct Pending {
     /// The call has waited: a read that has sends no kept bytes
     /// (`r[oosockets.tcpsocket.bufferoutput]`).
     waited: bool,
+    /// A write that ends the output has had the transport say so.
+    ended: bool,
 }
 
 impl Pending {
@@ -704,6 +738,7 @@ impl Pending {
             own: 0,
             flushing: false,
             waited: false,
+            ended: false,
         }
     }
 
@@ -875,6 +910,10 @@ fn leave(connection: &Shared, pending: &mut Pending) {
 
 /// What `want` takes from the unread bytes, where they hold it.
 fn take(connection: &mut Connection, want: Want) -> Option<Vec<u8>> {
+    if let Want::Peek(_) = want {
+        // What has come is seen by the peek, all of it, whatever it answers.
+        connection.peeked = connection.unread().len();
+    }
     let unread = connection.unread();
     let (answer, used) = match want {
         Want::Line => {
@@ -1059,13 +1098,13 @@ fn read_step(
                         continue;
                     }
                 }
-                Err(WOULD_BLOCK) => {}
-                Err(errno) => {
+                Err(Fault::Os(WOULD_BLOCK)) => {}
+                Err(fault) => {
                     pending.sending.clear();
                     pending.sent = 0;
                     leave(connection, &mut pending);
                     let empty = interp.text(b"");
-                    return notready(interp, receiver, connection, Status::os(errno), empty);
+                    return notready(interp, receiver, connection, Status::fault(&fault), empty);
                 }
             }
         }
@@ -1213,31 +1252,59 @@ fn write_step(
             );
         }
         state.drain();
-        if pending.sent >= pending.sending.len() {
-            drop(state);
-            return finish_write(interp, receiver, connection, pending, written);
-        }
         let Some(transport) = state.transport.as_mut() else {
             continue;
         };
-        match transport.send(&pending.sending[pending.sent..]) {
-            Ok(count) => {
-                pending.sent += count;
-                continue;
+        let moved = if pending.sent < pending.sending.len() {
+            match transport.send(&pending.sending[pending.sent..]) {
+                Ok(count) => {
+                    pending.sent += count;
+                    continue;
+                }
+                Err(fault) => fault,
             }
-            Err(WOULD_BLOCK) => {}
-            Err(errno) => {
-                drop(state);
-                leave(connection, &mut pending);
-                return failed_write(
-                    interp,
-                    receiver,
-                    connection,
-                    &pending,
-                    written,
-                    Status::os(errno),
-                );
+        } else {
+            // Every byte is taken: what the transport holds of them goes too,
+            // then TLS's goodbye where the output ends
+            // (`r[oosockets.tlssocket.held]`).
+            let ends = matches!(written, Written::Close | Written::ShutdownOutput);
+            match transport.flush() {
+                Ok(true) if ends && !pending.ended => {
+                    transport.end_output();
+                    pending.ended = true;
+                    continue;
+                }
+                Ok(true) => {
+                    drop(state);
+                    return finish_write(interp, receiver, connection, pending, written);
+                }
+                Ok(false) => Fault::Os(WOULD_BLOCK),
+                // A peer that has gone cannot take TLS's goodbye: where
+                // nothing but the goodbye was left, the close ends as a plain
+                // one would (`r[oosockets.tlssocket.close]`).
+                Err(Fault::Os(errno))
+                    if matches!(written, Written::Close)
+                        && pending.ended
+                        && transport.is_tls()
+                        && (errno == EPIPE || errno == ECONNRESET) =>
+                {
+                    drop(state);
+                    return finish_write(interp, receiver, connection, pending, written);
+                }
+                Err(fault) => fault,
             }
+        };
+        if moved != Fault::Os(WOULD_BLOCK) {
+            drop(state);
+            leave(connection, &mut pending);
+            return failed_write(
+                interp,
+                receiver,
+                connection,
+                &pending,
+                written,
+                Status::fault(&moved),
+            );
         }
         drop(state);
         if pending.timed_out(interp) {
@@ -1297,9 +1364,9 @@ fn finish_write(
                     ready(connection);
                     Ok(Some(interp.text(b"0")))
                 }
-                Some(Err(errno)) => {
+                Some(Err(fault)) => {
                     let one = interp.text(b"1");
-                    notready(interp, receiver, connection, Status::os(errno), one)
+                    notready(interp, receiver, connection, Status::fault(&fault), one)
                 }
                 None => closed_write(interp, receiver, connection, written, 0),
             }
@@ -1327,9 +1394,13 @@ fn close_lingering(interp: &mut Interp, receiver: ObjRef, connection: &Shared) -
         return Ok(Some(interp.text(b"READY:")));
     };
     drop(state);
-    if let Err(errno) = transport.shutdown_output() {
+    // A close that does not wait for a write under way says goodbye as far
+    // as that goes without waiting.
+    transport.end_output();
+    let _ = transport.flush();
+    if let Err(fault) = transport.shutdown_output() {
         transport.close();
-        return linger_failed(interp, receiver, connection, &Status::os(errno));
+        return linger_failed(interp, receiver, connection, &Status::fault(&fault));
     }
     let deadline = interp.now().checked_add(time);
     linger_step(
@@ -1376,10 +1447,16 @@ fn linger_step(
                 break;
             }
             Ok(_) => {}
-            Err(WOULD_BLOCK) => break,
-            Err(errno) => {
+            Err(Fault::Os(WOULD_BLOCK)) => break,
+            // A peer that closes without reading TLS's goodbye answers it with
+            // a reset, which is its close here (`r[oosockets.tlssocket.close]`).
+            Err(Fault::Os(errno)) if errno == ECONNRESET && lingering.transport.is_tls() => {
                 lingering.transport.close();
-                return linger_failed(interp, receiver, connection, &Status::os(errno));
+                return Ok(Some(interp.text(b"READY:")));
+            }
+            Err(fault) => {
+                lingering.transport.close();
+                return linger_failed(interp, receiver, connection, &Status::fault(&fault));
             }
         }
     }
@@ -1470,9 +1547,14 @@ impl Selectable for Member {
             if state.writes.busy {
                 return Readiness::Later;
             }
+            // Output the transport holds goes first: a write waits for it
+            // (`r[oosockets.tlssocket.held]`).
+            let held = state.transport.as_mut().is_some_and(|transport| {
+                transport.holds_output() && !matches!(transport.flush(), Ok(true) | Err(_))
+            });
             return Readiness::Waits {
                 polls: vec![(id, write_interest)],
-                decides: true,
+                decides: !held,
             };
         }
         if state.input_shut {
@@ -1680,8 +1762,18 @@ fn begin_flush(interp: &mut Interp, receiver: ObjRef, written: Written) -> Answe
         // A write under way sends what was kept: close does not wait for it.
         return close_lingering(interp, receiver, &connection);
     }
-    if matches!(written, Written::Flush) && connection.borrow().kept.is_empty() && !busy {
-        return Ok(Some(interp.text(b"READY:")));
+    if matches!(written, Written::Flush) && !busy {
+        let state = connection.borrow();
+        // What the transport holds is waited for as what was kept is
+        // (`r[oosockets.tlssocket.held]`).
+        let held = state
+            .transport
+            .as_ref()
+            .is_some_and(Transport::holds_output);
+        if state.kept.is_empty() && !held {
+            drop(state);
+            return Ok(Some(interp.text(b"READY:")));
+        }
     }
     let deadline = connection.borrow().write_timeout.deadline(interp);
     queue(
@@ -2256,53 +2348,6 @@ pub(crate) fn set_write_timeout(
 }
 
 // --- What a socket without TLS answers -----------------------------------------------
-
-/// `secure`: `.false` on a connection without TLS
-/// (`r[oosockets.tcpsocket.plain]`).
-pub(crate) fn secure(
-    interp: &mut Interp,
-    _receiver: ObjRef,
-    _scope: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Answered {
-    check_count(args, 0, 0)?;
-    Ok(Some(boolean(interp, false)))
-}
-
-/// `protocol`, `cipher`, `applicationProtocol` and `serverName`: the null
-/// string without TLS.
-pub(crate) fn no_tls_text(
-    interp: &mut Interp,
-    _receiver: ObjRef,
-    _scope: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Answered {
-    check_count(args, 0, 0)?;
-    Ok(Some(interp.text(b"")))
-}
-
-/// `peerCertificate`: `.nil` without TLS.
-pub(crate) fn no_certificate(
-    _interp: &mut Interp,
-    _receiver: ObjRef,
-    _scope: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Answered {
-    check_count(args, 0, 0)?;
-    Ok(Some(ObjRef::NIL))
-}
-
-/// `peerCertificates` and `acceptedIssuers`: a new empty `Array` without
-/// TLS.
-pub(crate) fn no_certificates(
-    interp: &mut Interp,
-    _receiver: ObjRef,
-    _scope: ObjRef,
-    args: &[Option<ObjRef>],
-) -> Answered {
-    check_count(args, 0, 0)?;
-    Ok(Some(interp.new_array(&[])))
-}
 
 #[cfg(test)]
 mod tests;
