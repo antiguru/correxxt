@@ -1,4 +1,4 @@
-//! Prints the compiled op stream of a program: `rexx-ir FILE [TRACE-SETTING]`.
+//! Prints a compiled op stream or a diagnostic primitive-loop graph.
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -9,10 +9,16 @@ const DEFAULT_SETTING: &[u8] = b"n";
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let Some(path) = args.next() else {
-        eprintln!("usage: rexx-ir FILE [TRACE-SETTING]");
+        eprintln!("usage: rexx-ir FILE [TRACE-SETTING | --primitive-loops]");
         return ExitCode::from(2);
     };
-    let setting = match args.next() {
+    let mode = args.next();
+    let primitive = mode.as_deref() == Some(std::ffi::OsStr::new("--primitive-loops"));
+    if primitive && args.next().is_some() {
+        eprintln!("usage: rexx-ir FILE --primitive-loops");
+        return ExitCode::from(2);
+    }
+    let setting = match mode {
         Some(word) => word.into_encoded_bytes(),
         None => DEFAULT_SETTING.to_vec(),
     };
@@ -31,7 +37,13 @@ fn main() -> ExitCode {
     // anything.
     let rendered = std::thread::Builder::new()
         .stack_size(correxxt::INTERPRETER_STACK_BYTES)
-        .spawn(move || correxxt::render_ir(text, &setting))
+        .spawn(move || {
+            if primitive {
+                correxxt::render_primitive_loops(text)
+            } else {
+                correxxt::render_ir(text, &setting)
+            }
+        })
         .expect("spawning the compiler thread")
         .join();
 
