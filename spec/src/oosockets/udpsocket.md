@@ -19,7 +19,8 @@ r[oosockets.udpsocket.new]
 `new([port] [, address])` makes a socket on the port, omitted or 0 for one the
 system chooses, and returns it. Without an address, or with the null string,
 the socket is on every address of the machine, IPv6 and IPv4 alike; with an
-address, on that one; with a name, on every address of the name, all on the
+address, on that one, `0.0.0.0` being every address of IPv4 and `::` every
+address of IPv6 alone; with a name, on every address of the name, all on the
 same port, as [`TCPServerSocket~new`](r:oosockets.tcpserversocket.new) has it:
 an address of the name that is not the machine's, or of a family the machine
 does not have, is left out unless no address is left, and where one address
@@ -42,6 +43,20 @@ u~close
 ```output
 127.0.0.1 1
 48.3 EADDRINUSE
+```
+
+```rexx
+u = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~send("x", "127.0.0.1", u~localPort)
+d = u~receive
+say u~localAddress d~localAddress d~address
+u~close; c~close
+::requires "oosockets.cls"
+```
+
+```output
+0.0.0.0 127.0.0.1 127.0.0.1
 ```
 
 r[oosockets.udpsocket.several]
@@ -248,7 +263,8 @@ r[oosockets.udpsocket.peek]
 `receive` returns, without taking it: the next `receive` or `peek` returns that
 datagram again. Where the system reported an error that `receive` would raise,
 `peek` raises it and leaves it: the next `receive` or `peek` raises it again
-([the deviation rule](r:oosockets.udpsocket.deviation.234)).
+([the deviation rule](r:oosockets.udpsocket.deviation.234)). An error left so is
+the peer's: `connect` and `disconnect` drop it.
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -264,6 +280,31 @@ a~close; b~close
 ```output
 abc abc abc
 The NIL object
+```
+
+```rexx
+p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.3
+do
+  say u~peek
+catch c = syntax
+  say c~code c~additional[2] u~readable(0)
+end
+u~connect("127.0.0.1", port)
+say u~readable(0) u~receive
+u~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 ECONNREFUSED 1
+0 The NIL object
 ```
 
 r[oosockets.udpsocket.peek.activities]

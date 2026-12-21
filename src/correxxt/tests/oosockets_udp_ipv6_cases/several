@@ -107,3 +107,28 @@ out> UDPSOCKET 2 2 1 1
 out> TCPSERVERSOCKET 2 2 1 1
 out> 1 1 1
 out> 0 0 0 1 1 1
+
+# made on "::" it is on every address of IPv6 alone: a datagram to IPv4 does
+# not reach it, and one to ::1 says where it came to; made without an address
+# it takes both
+program
+u = .UDPSocket~new(0, "::")
+s4 = .UDPSocket~new(0, "127.0.0.1")
+s6 = .UDPSocket~new(0, "::1")
+s4~send("four", "127.0.0.1", u~localPort)
+s6~send("six", "::1", u~localPort)
+u~receiveTimeout = 0.5
+d = u~receive
+say u~localAddress d~data d~localAddress
+say u~receive
+w = .UDPSocket~new(0)
+s4~send("four", "127.0.0.1", w~localPort)
+d = w~receive
+say d~data d~localAddress
+u~close; w~close; s4~close; s6~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> :: six ::1
+out> The NIL object
+out> four 127.0.0.1

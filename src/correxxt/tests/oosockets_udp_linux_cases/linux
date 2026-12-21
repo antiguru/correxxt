@@ -27,7 +27,7 @@ out> question 127.0.0.2
 out> answer 127.0.0.2
 
 # a socket made with 0.0.0.0 answers from the address the question was sent
-# to as well, while its datagrams show 0.0.0.0 as where they came to
+# to as well, and its datagrams show that address as where they came to
 program
 srv = .UDPSocket~new(0, "0.0.0.0")
 c = .UDPSocket~new(0, "127.0.0.1")
@@ -43,7 +43,7 @@ srv~close; c~close
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> question 0.0.0.0
+out> question 127.0.0.2
 out> answer 127.0.0.2
 
 # an answer to a question sent to a broadcast address leaves from the
@@ -73,7 +73,7 @@ end
 rc> 0
 out> question 127.255.255.255
 out> answer 127.0.0.1
-out> question 0.0.0.0
+out> question 127.255.255.255
 out> answer 127.0.0.1
 
 # a peek leaves an error the system reported for the next receive: a socket
@@ -109,8 +109,8 @@ out> The NIL object
 
 # a socket receives the datagrams of the groups it joined, not those of a
 # group another socket on its port joined, which Linux gives every IPv4
-# socket of the port; a socket made with an address says the datagram came
-# to that address
+# socket of the port; one made with 0.0.0.0 says the datagram came to the
+# group's address
 program
 a = .MulticastSocket~new(0, "0.0.0.0")
 b = .MulticastSocket~new(a~localPort, "0.0.0.0")
@@ -130,7 +130,7 @@ a~close; b~close; s~close
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> to 11 0.0.0.0
+out> to 11 239.255.42.11
 out> The NIL object
 out> 0
 out> to 12
