@@ -67,6 +67,9 @@ for the scale knobs and the duplicate-membership witness.
 The diagnostic rows below run checked-in programs and check exact
 stdout, without downloading new inputs:
 
+- `compound-update`: update three stem entries through repeated matching reads
+  and writes. The tails are a negative integer, short text containing a period,
+  and 96 bytes of text. Compare with word frequency before generalizing the result.
 - `grid-bfs`: original grid pathfinding on deterministic walls; exercises
   arrays, queues, and branches. The output records the shortest distance,
   number of visited cells, and distance checksum over twelve passes.
