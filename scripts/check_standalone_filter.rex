@@ -17,6 +17,15 @@
    and a test name, separated by one space. A binary with no tests has no line, so an entry naming
    a whole binary without tests is reported as missing.
 
+   The comment block right above `[profile.standalone]` gives each binary of the filter its tier,
+   one line per binary and tier: `# BINARY: TIER: what it needs (N tests)`. The counts of a
+   binary's lines must add up to its entries that name a test of it, or, where the filter takes
+   the whole binary, to its tests in the list; so that the comments cannot drift from the
+   filter, every binary the filter names needs such a line, every such line a count, and every
+   binary such a line names an entry. A line is a tier line where the words before its first
+   `: ` are a binary of the filter or of the list; any other (`every binary:`, `source:`) is
+   prose and is not checked.
+
    The check gates CI, so it fails closed: it answers 0 only once it has checked a nonzero count
    of entries and found each of them. */
 signal on syntax name failed
@@ -28,7 +37,8 @@ if args~items \= 1 then do
   exit 2
 end
 found = entries(defaultFilter(args[1], profile))
-missing = unresolved(found, suites(.input))
+listed = suites(.input)
+missing = unresolved(found, listed)
 if missing~items > 0 then do
   .stderr~say('The' profile 'filter names tests that are not in the list:')
   do entry over missing
@@ -41,6 +51,14 @@ if missing~items > 0 then do
   exit 1
 end
 if found~items = 0 then call fail 'the' profile 'filter has no entry to check'
+wrong = miscounted(tiers(args[1], profile, binaries(found, listed)), found, listed)
+if wrong~items > 0 then do
+  .stderr~say('The tier comments of the' profile 'filter do not match it:')
+  do line over wrong
+    .stderr~say('  'line)
+  end
+  exit 1
+end
 say 'All' found~items 'entries of the' profile 'filter name a test of the list'
 exit 0
 
@@ -228,3 +246,90 @@ failed:
     if \ok then missing~append(entry)
   end
   return missing
+
+/* The binary ids the filter's entries `found` or the list `listed` name, as a set. */
+::routine binaries
+  use strict arg found, listed
+  named = .set~new
+  do entry over found
+    if entry[1] \== .nil then named~put(entry[1])
+  end
+  do binary over listed~allIndexes
+    named~put(binary)
+  end
+  return named
+
+/* The tier lines of the comment block right above `[profile.NAME]` in the TOML file `path`,
+   those whose words before the first `: ` are one of the binary ids `named`: a table of binary
+   id to the sum of the counts its lines state. A tier line that states no count is refused. */
+::routine tiers
+  use strict arg path, name, named
+  stream = .stream~new(path)
+  if stream~open('read') \= 'READY:' then call fail 'cannot read' path
+  lines = stream~arrayIn
+  stream~close
+  header = '[profile.'name']'
+  at = 0
+  do i = 1 to lines~items
+    if lines[i]~strip == header then do
+      at = i
+      leave
+    end
+  end
+  if at = 0 then call fail path 'has no' header 'table'
+  first = at
+  do while first > 1
+    if \lines[first - 1]~strip~startsWith('#') then leave
+    first -= 1
+  end
+  stated = .table~new
+  do i = first to at - 1
+    parse value lines[i]~strip~substr(2)~strip with binary ': ' rest
+    if rest == '' | \named~hasIndex(binary) then iterate
+    count = counts(rest)
+    if count == .nil then call fail 'the tier line of' binary 'states no count:' lines[i]~strip
+    if \stated~hasIndex(binary) then stated[binary] = 0
+    stated[binary] += count
+  end
+  return stated
+
+/* The sum of the `(N test)` and `(N tests)` counts in `text`, or .nil where it holds none. */
+::routine counts
+  use strict arg text
+  sum = .nil
+  at = 1
+  do forever
+    at = text~pos('(', at)
+    if at = 0 then leave
+    parse value text~substr(at + 1) with number ' ' word ')'
+    at += 1
+    if \datatype(number, 'W') | (word \== 'test' & word \== 'tests') then iterate
+    if sum == .nil then sum = 0
+    sum += number
+  end
+  return sum
+
+/* What the tier counts `stated` get wrong against the filter's entries `found` and the test
+   list `listed`: one line for each binary whose count differs, whose entry has no tier line, or
+   whose tier line names no entry. */
+::routine miscounted
+  use strict arg stated, found, listed
+  actual = .table~new
+  do entry over found
+    binary = entry[1]
+    test = entry[2]
+    if binary == .nil then iterate
+    if \actual~hasIndex(binary) then actual[binary] = 0
+    if test \== .nil then actual[binary] += 1
+    else if listed~hasIndex(binary) then actual[binary] += listed[binary]~items
+  end
+  wrong = .array~new
+  do binary over actual~allIndexes~sort
+    if \stated~hasIndex(binary) then wrong~append('binary' binary': no tier line')
+    else if stated[binary] \= actual[binary] then
+      wrong~append('binary' binary': the tier lines count' stated[binary]', the filter holds' actual[binary])
+  end
+  do binary over stated~allIndexes~sort
+    if \actual~hasIndex(binary) then wrong~append('binary' binary': a tier line, but no entry names it')
+  end
+  return wrong
