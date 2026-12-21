@@ -1,4 +1,4 @@
-count 139
+count 141
 /* Every PARSE template trigger kind, and the movement rules that separate
    the ones that look like variants of each other.
 
@@ -9,7 +9,9 @@ count 139
    it exactly the n bytes ending at the match position. An engine that treats
    them as one operation with a shared slice rule prints A2's middle field as
    `cdefghij` (the `-2` answer) or A1's as `cd` (the `<2` answer). Same
-   movement, unrelated assignment.
+   movement, unrelated assignment. `<n` also returns the match position to
+   where the previous break started, so A2's third field is `efghij`; an
+   engine that leaves the position `n` back prints `cdefghij` there.
 
    backward: `=n`, `+n` and `-n` share one rule -- forward of the current
    position gives [current, new), and ANYTHING ELSE, equal included, gives
