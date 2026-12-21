@@ -851,8 +851,8 @@ is the answer: the buffer takes the characters that the string method would
 answer for its characters as its new text, and the method answers the buffer
 itself, not a new string. A call that raises an error leaves the buffer as it
 was. The size grows as [the size rule](r:class.mutablebuffer.size) says. A
-`tablei` of `translate` that is the null string is the exception: [the next
-rule](r:class.mutablebuffer.translate.null) says what the buffer does with it.
+`tablei` of `translate` that is the null string is an [empty
+table](r:class.mutablebuffer.translate.null).
 
 ```rexx
 t = 'Alpha beta  GAMMA delta'
@@ -908,16 +908,14 @@ lower('x') => 93.924 <Alpha beta  GAMMA delta> 1
 ```
 
 r[class.mutablebuffer.translate.null]
-`translate` with a `tablei` that is the null string reads it as if `tablei` were
-omitted, so that every character of the buffer is looked up in [the default
-table](r:bif.translate.tablei.default): a character is replaced by the character
-of `tableo` at the position of its byte value plus one, or by the pad when
-`tableo` has no character there. This holds however the null string was made,
-and `pad`, `start` and `length` work as they do for any other table. The
-`translate` of `String` leaves its string as it was for the same arguments ([the
-empty table rule](r:bif.translate.tablei.empty)), so the two answer differently;
-the last line of the example shows it. The buffer is changed and answered as
-[the changing rule](r:class.mutablebuffer.changing) says.
+`translate` with a `tablei` that is the null string takes it as an [empty
+table](r:bif.translate.tablei.empty): no character of the buffer is found in
+it, so the buffer keeps its text, for every `tableo`, `pad`, `start` and
+`length` that pass their checks. Only an omitted `tablei` is [the default
+table](r:bif.translate.tablei.default). This holds however the null string was
+made, and the buffer is changed and answered as [the changing
+rule](r:class.mutablebuffer.changing) says. The last line of the example shows
+the same call on a string.
 
 ```rexx
 call chg "translate('xy', '')"
@@ -942,13 +940,13 @@ bad: say arg(1) '=>' condition('o')~code '<' || b~string || '>'
 ```
 
 ```output
-translate('xy', '') => <          > 1
-translate('xy', '', '*') => <**********> 1
-translate('xy', left('abc', 0), '*') => <**********> 1
+translate('xy', '') => <Alpha beta> 1
+translate('xy', '', '*') => <Alpha beta> 1
+translate('xy', left('abc', 0), '*') => <Alpha beta> 1
 translate(xrange(), '') => <Alpha beta> 1
-translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') => <Zlpha beta> 1
-translate(, '', '*', 3) => <Al********> 1
-translate('xy', '', '*', 3, 4) => <Al****beta> 1
+translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') => <Alpha beta> 1
+translate(, '', '*', 3) => <Alpha beta> 1
+translate('xy', '', '*', 3, 4) => <Alpha beta> 1
 translate('xy', '', '*', 30) => <Alpha beta> 1
 translate('xy', '', 'ab') => 93.922 <Alpha beta>
 <Alpha beta>
