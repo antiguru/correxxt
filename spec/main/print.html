@@ -148018,7 +148018,9 @@ Closing the stream leaves descriptor <code>n</code> open. An open with <code>APP
 open as it is. An explicit open takes the mode its options name, whatever the
 descriptor was opened with, so <code>open('read')</code> on a descriptor open only for
 writing answers <code>READY:</code> and its reads then fail; an implicit open takes the
-descriptor's own mode. Nothing exists by such a name: <code>QUERY EXISTS</code> answers
+descriptor's own mode. What opens a file implicitly opens such a stream too,
+<code>CHARS</code>, <code>LINES</code> and a read of nothing included, and leaves it <code>READY:</code>.
+Nothing exists by such a name: <code>QUERY EXISTS</code> answers
 the null string, open or not. Once the stream is open, <code>qualify</code> answers the
 name as written; before, it answers the name resolved as a file's, and <code>QUERY SIZE</code> and <code>QUERY DATETIME</code> answer for a file of that name, as for any other
 stream. Once opened, <code>QUERY SIZE</code> answers the byte count of the descriptor's
@@ -148046,6 +148048,16 @@ call sysfiledelete f
 0 [] READY: HANDLE:H
 READY:
 first
+</code></pre>
+<pre><code class="language-rexx">say stream('HANDLE:2', 'd')
+say chars('HANDLE:2') stream('HANDLE:2', 'd')
+say stream('HANDLE:2', 'c', 'close') stream('HANDLE:2', 'd')
+say charin('HANDLE:2', , 0)'|' stream('HANDLE:2', 'd')
+</code></pre>
+<pre><code class="language-output">UNKNOWN:
+0 READY:
+READY: UNKNOWN:
+| READY:
 </code></pre>
 <h2 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.49"><a href="builtins/stream.html#r-bif.stream.deviation.49">[bif.stream.deviation.49]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-49">Deviation 49</a></div>
