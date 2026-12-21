@@ -1492,12 +1492,22 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         return Ok(None);
     };
     let at = open.read_position;
-    match read_line_from(open, offset_of(at)).unwrap_or(None) {
-        Some((text, next)) => {
+    let transient = open.transient;
+    match read_line_from(open, offset_of(at)) {
+        Ok(Some((text, next))) => {
             open.read_position = next;
             Ok(Some(text))
         }
-        None => {
+        // A HALT that a signal asks for ends the wait of a transient stream as
+        // a read that fails, taken at the end of this clause; the part of the
+        // line read so far waits for the next read (`r[bif.linein.transient]`).
+        Err(error) if transient && error.kind() == std::io::ErrorKind::Interrupted => {
+            interp.serve_signal_now();
+            let errno = error.raw_os_error().unwrap_or(0);
+            notready(interp, receiver, StreamStatus::Error(errno), Vec::new())?;
+            Ok(None)
+        }
+        Ok(None) | Err(_) => {
             notready(interp, receiver, StreamStatus::NotReady, Vec::new())?;
             Ok(None)
         }

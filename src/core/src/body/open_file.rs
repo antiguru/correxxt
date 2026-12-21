@@ -23,7 +23,16 @@ pub enum Lookahead {
     /// A wait for data was interrupted: the counts answer 0 without waiting
     /// until the next read.
     Interrupted,
+    /// Bytes that a read took and did not answer wait for the next read, which
+    /// returns them first: the part of a line that a LINEIN had read when a
+    /// signal ended its wait. [`OpenFile::keep_unread`] holds them.
+    Unread,
 }
+
+/// The bytes of the streams whose lookahead is [`Lookahead::Unread`], by
+/// descriptor. They are kept outside the stream's state, which has no room
+/// for them (the size assertion on `StreamState`), and are rare.
+static UNREAD: std::sync::Mutex<Vec<(u64, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
 
 /// The descriptor an open stream holds, with the logical positions one
 /// descriptor serves. The character positions are 1-based "next byte", . A SEEK
@@ -257,11 +266,78 @@ impl OpenFile {
 }
 
 /// Writes what is held, except while a panic unwinds: a crash loses held
-/// writes.
+/// writes. Bytes kept unread are dropped with the stream.
 impl Drop for OpenFile {
     fn drop(&mut self) {
+        if self.lookahead == Lookahead::Unread {
+            let key = self.unread_key();
+            unread_table().retain(|(held, _)| *held != key);
+        }
         if !std::thread::panicking() {
             let _ = self.flush();
         }
+    }
+}
+
+/// The table of unread bytes, whatever a panic left it.
+fn unread_table() -> std::sync::MutexGuard<'static, Vec<(u64, Vec<u8>)>> {
+    UNREAD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl OpenFile {
+    /// The descriptor that keys this stream's unread bytes.
+    fn unread_key(&self) -> u64 {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd as _;
+            u64::from(self.file.as_raw_fd().cast_unsigned())
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle as _;
+            u64::cast_from(self.file.as_raw_handle().addr())
+        }
+    }
+
+    /// Keeps `bytes` for the next read, ahead of any it already keeps.
+    pub fn keep_unread(&mut self, bytes: Vec<u8>) {
+        if bytes.is_empty() {
+            return;
+        }
+        let key = self.unread_key();
+        let mut table = unread_table();
+        if self.lookahead == Lookahead::Unread
+            && let Some((_, held)) = table.iter_mut().find(|(owner, _)| *owner == key)
+        {
+            held.splice(0..0, bytes);
+            return;
+        }
+        table.retain(|(owner, _)| *owner != key);
+        table.push((key, bytes));
+        self.lookahead = Lookahead::Unread;
+    }
+
+    /// Up to `len` of the bytes kept for the next read, which they no longer
+    /// wait for.
+    pub fn take_unread(&mut self, len: usize) -> Vec<u8> {
+        if self.lookahead != Lookahead::Unread {
+            return Vec::new();
+        }
+        let key = self.unread_key();
+        let mut table = unread_table();
+        let Some(at) = table.iter().position(|(owner, _)| *owner == key) else {
+            self.lookahead = Lookahead::Nothing;
+            return Vec::new();
+        };
+        let held = &mut table[at].1;
+        let take = len.min(held.len());
+        let taken: Vec<u8> = held.drain(..take).collect();
+        if held.is_empty() {
+            table.swap_remove(at);
+            self.lookahead = Lookahead::Nothing;
+        }
+        taken
     }
 }

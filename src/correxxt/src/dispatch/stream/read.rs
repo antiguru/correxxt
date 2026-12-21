@@ -17,8 +17,8 @@ pub(super) fn read_at(
     if !open.transient {
         return read_from(open.flushed(), position, len);
     }
-    let mut out = Vec::new();
-    let mut len = len;
+    let mut out = open.take_unread(len);
+    let mut len = len - out.len();
     if len > 0 {
         if let correxxt_core::Lookahead::Byte(byte) = open.lookahead {
             out.push(byte);
@@ -62,7 +62,7 @@ pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     use std::io::Read;
     use std::os::fd::AsFd as _;
     match open.lookahead {
-        Lookahead::Byte(_) => return true,
+        Lookahead::Byte(_) | Lookahead::Unread => return true,
         Lookahead::Interrupted => return false,
         Lookahead::Nothing => {}
     }
@@ -139,7 +139,15 @@ fn read_line_chunks<const SCRATCH: usize>(
     loop {
         let transient;
         let chunk = if SCRATCH == 0 {
-            transient = read_at(open, at, 1)?;
+            // A signal that ends the wait keeps the part of the line read so
+            // far for the next read (`r[bif.linein.transient]`).
+            transient = match read_at(open, at, 1) {
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                    open.keep_unread(line);
+                    return Err(error);
+                }
+                read => read?,
+            };
             transient.as_slice()
         } else {
             let count = read_into(open.flushed(), at, &mut scratch)?;
@@ -173,6 +181,8 @@ fn read_line_chunks<const SCRATCH: usize>(
 /// a pipe for a Unix-like system only.
 #[cfg(windows)]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
-    matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))
-        || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
+    matches!(
+        open.lookahead,
+        correxxt_core::Lookahead::Byte(_) | correxxt_core::Lookahead::Unread
+    ) || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
 }

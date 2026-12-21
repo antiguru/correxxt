@@ -1158,7 +1158,10 @@ answering 0, `SysWaitEventSem` and `SysRequestMutexSem` answering `0` with no
 limit and `121` with one ([the event rule](r:util.syseventsem.wait), [the
 mutex rule](r:util.sysmutexsem.request)), and `SysSleep` answering `4` ([the
 rule](r:util.syssleep.answer)), and the activity takes the HALT at once
-(Deviation 10). The first such
+(Deviation 10). It ends the wait of LINEIN for a line of a named pipe or
+another transient stream too: LINEIN fails as an interrupted read and keeps
+the part of the line that had come for the next read ([the
+rule](r:bif.linein.transient)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then `-4`; for a command that a
@@ -1172,7 +1175,9 @@ not ended. A `halt` of a message ends no wait
 ([the rule](r:conc.halt.pending)). ooRexx ends some of these waits for a
 signal, and only on the activity that the `rexx` command began the program on:
 there the wait in `SysSleep`, the wait with no limit in `SysWaitEventSem` or
-`SysRequestMutexSem`, and the wait for a command end at once. It ends no wait
+`SysRequestMutexSem`, and the wait for a command end at once; its LINEIN on a
+named pipe goes on waiting until a line end or the end of the input comes. It
+ends no wait
 of an activity that a message started, no wait of that activity for a
 `GUARD ... WHEN` condition, a post or a `MutexSemaphore`, and no wait that
 begins after the signal came. Such an activity goes on waiting until its
