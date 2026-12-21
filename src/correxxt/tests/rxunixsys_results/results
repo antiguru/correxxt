@@ -618,3 +618,27 @@ rc 0
 0
 -10
 [stderr]
+
+# SysSetsid in a process that does not lead its group: a new session and group, both numbered
+# as the process, then a refusal with EPERM once it leads them.
+program
+sid = SysSetsid()
+say (sid == SysGetpid()) (SysGetsid(0) == SysGetpid()) (SysGetpgrp() == SysGetpid())
+say SysSetsid() SysGeterrno()
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+1 1 1
+-1 1
+[stderr]
+
+# SysSetpgrp in a process that does not lead its session: a group of its own, in the same session.
+program
+say SysSetpgrp() (SysGetpgrp() == SysGetpid()) (SysGetsid(0) \== SysGetpid())
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+0 1 1
+[stderr]

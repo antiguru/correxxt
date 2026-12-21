@@ -377,7 +377,7 @@ fn access_with(interp: &mut Interp, args: &[Option<ObjRef>], effective: bool) ->
     check_arity(args, 2)?;
     let name = path(interp, args, 1)?;
     let requested = unsigned(int(interp, args, 2)?);
-    // r[rxunixsys.files.euidaccess]: SysEuidaccess reads only bits 1, 2 and 4
+    // r[rxunixsys.syseuidaccess.mode]: SysEuidaccess reads only bits 1, 2 and 4
     // of its mode; SysAccess passes the mode on and so refuses other bits.
     let mode = crate::host::access_mode(if effective { requested & 7 } else { requested });
     let flags = if effective {

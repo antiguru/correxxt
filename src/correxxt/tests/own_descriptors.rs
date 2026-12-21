@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 /// -1, and the stream goes on: the line written after the attempts reaches
 /// the file. The oracle's descriptors are numbered from 3, so it has none
 /// there for the program to try.
-// spec: rxunixsys.files.deviation.92
+// spec: rxunixsys.sysclose.deviation.92
 #[test]
 fn the_interpreters_own_descriptors_are_not_the_programs_to_close() {
     let dir = std::env::temp_dir().join(format!("rexx-own-descriptors-{}", std::process::id()));
