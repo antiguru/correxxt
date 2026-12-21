@@ -72811,7 +72811,8 @@ end
 <code>MINute</code>, <code>Hour</code>, <code>Day</code>, <code>Week</code>, <code>MOnth</code>, <code>Quarter</code>, <code>Year</code>, <code>DEcade</code>,
 <code>Century</code> or <code>MILlennium</code>, in any case, for both methods (<a href="classes/datetime.html#r-class.datetime.deviation.211">Deviation
 211</a>). Any other period raises <code>SYNTAX 88.916</code>,
-and a shift that is not a whole number raises <code>SYNTAX 88.903</code>. A boundary
+and a shift that is not a whole number at nine digits, such as 1000000000 or
+more, raises <code>SYNTAX 88.903</code>. A boundary
 outside the range of a <code>DateTime</code> raises <code>SYNTAX 88.917</code>, and only then
 (<a href="classes/datetime.html#r-class.datetime.deviation.210">Deviation 210</a>).</p>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
@@ -72828,6 +72829,15 @@ failed: say '=&gt;' condition('o')~code
 </code></pre>
 <pre><code class="language-output">=&gt; 88.916
 =&gt; 88.916
+=&gt; 88.903
+</code></pre>
+<pre><code class="language-rexx">d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
+say d~startOf('minute', 999999999)
+signal on syntax name failed
+say d~startOf('minute', 1000000000)
+failed: say '=&gt;' condition('o')~code
+</code></pre>
+<pre><code class="language-output">3928-04-06T21:09:00.000000
 =&gt; 88.903
 </code></pre>
 <div class="rule" id="r-class.datetime.deviation.210"><a href="classes/datetime.html#r-class.datetime.deviation.210">[class.datetime.deviation.210]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-210">Deviation 210</a></div>
