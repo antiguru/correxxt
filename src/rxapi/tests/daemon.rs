@@ -7,6 +7,7 @@ use std::io::{PipeReader, PipeWriter};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -20,6 +21,7 @@ use correxxt_rxapi::message::wire::{self, PROTOCOL_VERSION};
 use correxxt_rxapi::message::{FIFO, NO_WAIT, Registry, Reply, Request, Timestamp, WAIT};
 use correxxt_rxapi::transport::unix::{Unix, lock_path, prepare_dir, socket_path};
 use correxxt_rxapi::transport::{CancelToken, Transport, TransportError};
+use nix::sys::signal::{SigSet, SigmaskHow, Signal, sigprocmask};
 #[cfg(target_os = "linux")]
 use rustix::fs::{OFlags, fcntl_setfl};
 #[cfg(target_os = "linux")]
@@ -350,10 +352,8 @@ fn a_killed_daemon_gives_clean_errors_and_the_next_connect_restarts() {
 
 /// A daemon that is a child of this test, killed outright if the test ends without it having
 /// stopped.
-#[cfg(target_os = "linux")]
 struct OwnDaemon(Child);
 
-#[cfg(target_os = "linux")]
 impl Drop for OwnDaemon {
     fn drop(&mut self) {
         let _ = self.0.kill();
@@ -376,6 +376,72 @@ fn holds_sigterm(pid: u32) -> bool {
     };
     let sigterm = 1_u64 << (libc::SIGTERM - 1);
     mask("SigBlk") & sigterm != 0
+}
+
+/// How a client that starts the daemon may leave it `SIGTERM`: blocked, or ignored. Both survive
+/// an `exec`.
+#[derive(Clone, Copy, Debug)]
+enum Holding {
+    Blocked,
+    Ignored,
+}
+
+impl Holding {
+    /// A command that runs the daemon, in this process's place, with the signal held this way.
+    fn daemon(self, dir: &Path) -> Command {
+        let mut command = match self {
+            // No shell sets a signal mask, so this test binary sets it and runs the daemon.
+            Holding::Blocked => {
+                let mut command = Command::new(std::env::current_exe().expect("the test binary"));
+                command.args([
+                    "--exact",
+                    "child_runs_the_daemon_with_sigterm_blocked",
+                    "--ignored",
+                    "--nocapture",
+                ]);
+                command.env(CHILD_DIR, dir);
+                command
+            }
+            // An empty trap ignores the signal, and `exec` keeps it ignored.
+            Holding::Ignored => {
+                let mut command = Command::new("sh");
+                command.args(["-c", r#"trap '' TERM; exec "$0""#, DAEMON]);
+                command
+            }
+        };
+        command
+            .env("REXX_API_DIR", dir)
+            .env("REXX_API_IDLE_MS", "600000")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null());
+        command
+    }
+}
+
+#[test]
+#[ignore = "the starter of tests that run the daemon with SIGTERM blocked"]
+fn child_runs_the_daemon_with_sigterm_blocked() {
+    std::env::var_os(CHILD_DIR).expect("run by a parent test");
+    sigprocmask(
+        SigmaskHow::SIG_BLOCK,
+        Some(&SigSet::from(Signal::SIGTERM)),
+        None,
+    )
+    .expect("the signal is blocked");
+    let error = Command::new(DAEMON).exec();
+    panic!("the daemon does not start: {error}");
+}
+
+/// Whether `pid` runs the daemon, and not whatever started it, as `ps` names its program.
+fn runs_the_daemon(pid: u32) -> bool {
+    Command::new("ps")
+        .args(["-o", "comm=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|out| {
+            out.status.success()
+                && Path::new(String::from_utf8_lossy(&out.stdout).trim()).file_name()
+                    == Path::new(DAEMON).file_name()
+        })
 }
 
 /// Fills the pipe that `input` writes to, all but `room` bytes at the end of its last page, and
@@ -407,36 +473,33 @@ fn fill_leaving(output: &mut PipeReader, input: &mut PipeWriter, room: usize) ->
 
 /// A daemon a client started can hold `SIGTERM` blocked or ignored, because both survive an
 /// `exec`: the signal then stopped nothing. It stops the daemon cleanly, with its socket removed,
-/// whichever of the two it was started with. GNU `env` sets the signal's disposition, and the
-/// daemon's environment and signal masks are read from `/proc`. The signal is sent once the
-/// daemon holds it, so the test does not depend on when the daemon takes it over.
-#[cfg(target_os = "linux")]
+/// whichever of the two it was started with. On Linux the signal is sent once `/proc` shows the
+/// daemon holding it, so the test does not depend on when the daemon takes it over; elsewhere it
+/// relies on the daemon taking it over before it makes its socket, which
+/// `sigterm_sent_as_the_socket_appears_stops_the_daemon` checks on Linux.
+///
+/// With the signal ignored, the daemon's reset of its disposition to the default is what keeps
+/// it pending where an ignored signal is thrown away though blocked. Linux keeps it pending, so
+/// only another platform tests that reset.
 #[test]
 fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
-    for how in ["--block-signal=TERM", "--ignore-signal=TERM"] {
+    for how in [Holding::Blocked, Holding::Ignored] {
         let service = ServiceDir::new();
-        let child = Command::new("env")
-            .args([how, DAEMON])
-            .env("REXX_API_DIR", &service.dir)
-            .env("REXX_API_IDLE_MS", "600000")
-            .stdin(Stdio::null())
+        let child = how
+            .daemon(&service.dir)
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
             .spawn()
-            .expect("env starts the daemon");
+            .expect("the daemon starts");
         let pid = child.id();
         let mut daemon = OwnDaemon(child);
         let socket = socket_path(&service.dir, PROTOCOL_VERSION);
         eventually("the daemon listens", || socket.exists());
-        let environment = std::fs::read(format!("/proc/{pid}/environ")).expect("its environment");
-        let own_dir = format!("REXX_API_DIR={}", service.dir.display());
         assert!(
-            environment
-                .split(|byte| *byte == 0)
-                .any(|entry| entry == own_dir.as_bytes()),
+            runs_the_daemon(pid),
             "pid {pid} is not the daemon this test started"
         );
-        eventually(&format!("the daemon holds the signal ({how})"), || {
+        #[cfg(target_os = "linux")]
+        eventually(&format!("the daemon holds the signal ({how:?})"), || {
             holds_sigterm(pid)
         });
 
@@ -448,15 +511,15 @@ fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
         assert!(status.success());
 
         let mut ended = None;
-        eventually(&format!("the daemon stops ({how})"), || {
+        eventually(&format!("the daemon stops ({how:?})"), || {
             ended = daemon.0.try_wait().expect("the daemon can be waited for");
             ended.is_some()
         });
         assert!(
             ended.is_some_and(|status| status.success()),
-            "{how}: {ended:?}"
+            "{how:?}: {ended:?}"
         );
-        assert!(!socket.exists(), "{how}: the socket is removed");
+        assert!(!socket.exists(), "{how:?}: the socket is removed");
     }
 }
 
@@ -465,17 +528,12 @@ fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
 /// socket, and the directory stays gone. The daemon starts with the signal blocked, so that one
 /// arriving between the socket's bind and the daemon taking the signal over waits for it instead
 /// of ending the process outright.
-#[cfg(target_os = "linux")]
 #[test]
 fn sigterm_stops_a_daemon_whose_directory_is_gone() {
     let service = ServiceDir::new();
-    let child = Command::new("env")
-        .args(["--block-signal=TERM", DAEMON])
-        .env("REXX_API_DIR", &service.dir)
-        .env("REXX_API_IDLE_MS", "600000")
-        .stdin(Stdio::null())
+    let child = Holding::Blocked
+        .daemon(&service.dir)
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
         .spawn()
         .expect("the daemon starts");
     let pid = child.id();

@@ -29,6 +29,11 @@ rustix = { version = "1.1.6", features = ["fs", "net", "process"] }
 [target.'cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["socket", "user"] }
 
+# `tests/daemon.rs` starts the daemon with `SIGTERM` blocked, as a client may, through a mask a
+# shell cannot set.
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.32.0", default-features = false, features = ["signal"] }
+
 [lints]
 workspace = true
 
