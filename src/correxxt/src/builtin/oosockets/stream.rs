@@ -1041,7 +1041,7 @@ fn read_step(
         let mut state = connection.borrow_mut();
         if state.is_closed() {
             // Closed while the read waited (`r[oosockets.tcpsocket.close.others]`,
-            // `r[oosockets.tcpsocket.deviation.224]`).
+            // `r[oosockets.tcpsocket.close.others.description]`).
             drop(state);
             let empty = interp.text(b"");
             return notready(interp, receiver, connection, Status::Closed, empty);
@@ -1259,7 +1259,7 @@ fn write_step(
             // Closed while the write waited: it fails as cut short, with the
             // count of its own bytes not written (`r[oosockets.tcpsocket.charout]`)
             // or the description (`r[oosockets.tcpsocket.close.others]`,
-            // `r[oosockets.tcpsocket.deviation.224]`).
+            // `r[oosockets.tcpsocket.close.others.description]`).
             drop(state);
             return failed_write(
                 interp,

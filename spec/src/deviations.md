@@ -2120,15 +2120,13 @@ which then do what they do without it
 ([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
 2026-12-15 (#1245).
 
-## 224. A close from another activity leaves NOTREADY:closed
+## 224. Withdrawn
 
-A read or a write of a `TCPSocket` of the `oosockets.cls` package that waits
-while another activity closes the socket, by `close`, a `close` that lingers or
-`abort`, ends with `NOTREADY`, the description
-`NOTREADY:closed`, which the ooSockets book gives for a socket this program
-closed. ooRexx raises `NOTREADY` with the description `ERROR:EBADF socket is
-closed` there ([rule](r:oosockets.tcpsocket.deviation.224)). Ruled by the
-owner on 2026-12-15 (#1245).
+A read or a write of a `TCPSocket` that waits while another activity closes
+the socket ends with the description `NOTREADY:closed` on correxxt and on
+ooRexx r14230. See the [rule for
+TCPSocket](r:oosockets.tcpsocket.close.others.description). Withdrawn on
+2026-12-21.
 
 ## 225. bufferOutput takes no .nil
 
@@ -2200,25 +2198,17 @@ ooRexx writes them as hexadecimal groups (`::ffff:102:304`)
 ([rule](r:oosockets.dns.deviation.232)). Ruled by the owner on 2026-12-16
 (#1245).
 
-## 233. A socket on 0.0.0.0 answers from where the question came
+## 233. Withdrawn
 
-A `UDPSocket` of the `oosockets.cls` package made with the address `0.0.0.0`
-or `::` sends a datagram to one of its recent senders from the machine's
-address that sender's datagram came to, as a socket made without an address
-does, while the datagrams it receives keep `0.0.0.0` or `::` as their
-`localAddress`. ooRexx sends from the address the system chooses, so that a
-sender that waits for the answer from where it sent the question never gets it
-([rule](r:oosockets.udpsocket.deviation.233)). Ruled by the owner on
-2026-12-16 (#1245).
+A `UDPSocket` made with `0.0.0.0` or `::` answers a sender from the address
+its datagram came to on correxxt and on ooRexx r14230. See the [rule for
+UDPSocket](r:oosockets.udpsocket.send.from.every). Withdrawn on 2026-12-21.
 
-## 234. A UDP peek leaves a reported error
+## 234. Withdrawn
 
-`peek` of a `UDPSocket` of the `oosockets.cls` package raises an error the
-system reported for the socket, such as a refused connection, and leaves it,
-so that the next `receive` raises it as well and clears it. ooRexx's `peek`
-uses the error up, and the next `receive` waits for a datagram
-([rule](r:oosockets.udpsocket.deviation.234)). Ruled by the owner on
-2026-12-16 (#1245).
+A `UDPSocket`'s `peek` leaves an error the system reported for the next
+`receive` on correxxt and on ooRexx r14230. See the [rule for
+UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
 
 ## 235. A blocked native call returns after a nested construct it let run
 
@@ -2441,16 +2431,12 @@ derivations together take more than 10,000,000 iterations of their hash, raises
 ([rule](r:oosockets.tlsoptions.deviation.249)). Ruled by the owner on
 2026-12-18 (#1245).
 
-## 250. Names in SOA data are written out
+## 250. Withdrawn
 
-The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
-the other types RFC 1035 defines with names, that `Network~lookup` of the
-`oosockets.cls` package returns hold, where the data can be read as the type's,
-each name written out in full, as RFC
-3597's section 4 says a reader of those types must take them. ooRexx leaves the
-compression pointers the server sent, which mean nothing outside the server's
-message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
-2026-12-19 (#1245).
+The names in the data of an `SOA` record and the other types RFC 1035 defines
+with names are written out in full on correxxt and on ooRexx r14230. See the
+[rule for DNSRecord](r:oosockets.dns.record.rdata.names). Withdrawn on
+2026-12-21.
 
 ## 251. A TLS name that is no host name is refused
 
