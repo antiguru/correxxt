@@ -167,10 +167,13 @@ counts as a major one, as Cargo reads it.
   [Nesting](../spec/src/expressions/index.md#nesting)
 - The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
   x86, macOS 15 on Apple silicon, and Windows x64. They are not tested to the
-  same depth: Linux x86-64 runs the whole suite on every pull request, 32-bit
-  x86 runs part of it there and all of it on `main`, macOS runs it nightly,
-  and Windows runs the API libraries' tests and smoke runs of the
-  interpreter. correxxt may build elsewhere, but nothing checks it there.
+  same depth: Linux x86-64 runs the project's whole test suite on every pull
+  request, 32-bit x86 runs part of it there and all of it on `main`, macOS
+  runs it nightly, and Windows runs the API libraries' tests and smoke runs of
+  the interpreter. The comparison with ooRexx itself, which runs the ooTest
+  suite and the corpus under both interpreters, runs nightly on Linux x86-64
+  only, and its results are in the
+  [conformance summary](https://antiguru.github.io/correxxt/conformance/). correxxt may build elsewhere, but nothing checks it there.
   Host-specific routines vary by platform. The Linux release archives and the
   Debian package are built on Ubuntu 24.04 and checked to need glibc 2.39 at
   most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems,
