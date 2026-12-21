@@ -139,6 +139,20 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "Deviation 36: TEST_COPY_IMAGE_OBJECT_VARIABLES sets OBJECTNAME of .true, a String, which is refused",
     ),
     (
+        "base/class/Stream.testGroup",
+        "whole",
+        "normal",
+        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
+    ),
+    (
+        "base/class/Stream.testGroup",
+        "whole",
+        "every",
+        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
+    ),
+    (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "normal",
