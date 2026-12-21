@@ -89,7 +89,13 @@ done:
 ::method init
   expose stream_name
   use strict arg name
-  if name~isA(.File) then text = name~absolutePath
+  /* An absolutePath answer that is a String is kept as a String, as a name
+     given as one is; one that request answers is kept as it is
+     (r[class.stream.string]). */
+  if name~isA(.File) then do
+    text = name~absolutePath
+    if text~isInstanceOf:.Object(.string) then text = text~makeString:.string
+  end
   else if name~isInstanceOf:.Object(.string) then text = name~makeString:.string
   else text = name~request('STRING')
   if \text~isInstanceOf:.Object(.string) then raise syntax 93.938 array (1)
