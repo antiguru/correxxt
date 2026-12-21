@@ -42,6 +42,23 @@ The harness rejects nonzero exit, nonempty stderr, and unequal output after
 removing the REXXCPS version/rate lines and word-count elapsed time. It checks
 all 346 SVG filenames and bytes and requires the parser success message.
 
+Optional rows, selected explicitly with `--case`, leave the default
+four-workload comparison unchanged. `mqzos` runs IBM's unmodified CSQUTIL
+normalizer at commit `1f03bf75` on 4,096 generated queue definitions. It adds
+file output and compound-variable work to the mix. Each run must match exact
+stdout and the expected output-file hash. Pass `--fetch` on first use.
+
+The diagnostic rows below run checked-in programs and check exact
+stdout, without downloading new inputs:
+
+- `grid-bfs`: original grid pathfinding on deterministic walls; exercises
+  arrays, queues, and branches. The output records the shortest distance,
+  number of visited cells, and distance checksum over twelve passes.
+- `interpret`: compile and run 20,000 short fragments with a heap string.
+- `listops`: rotate, insert, remove and traverse a list with 100,000 live items.
+- `parse-delimiters`: check both fields for all four variable-delimiter shapes
+  used by REXXCPS. The existing mixed `parse.rex` remains a separate benchmark.
+
 Compare candidate/oracle process CPU below or above 1 separately for each row.
 The runs.jsonl file also records wall time, process peak RSS (KiB), and the
 reported REXXCPS score; the summary reports median paired CPU ratios and their
