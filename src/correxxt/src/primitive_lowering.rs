@@ -18,6 +18,9 @@ use correxxt_parse::{
 
 use crate::plan::Plan;
 
+#[cfg(feature = "primitive-bridge")]
+pub(crate) mod bridge;
+
 const BOUND: i64 = 999_999_999;
 
 #[derive(Clone, Copy)]
@@ -191,10 +194,19 @@ impl Kernel {
     }
 }
 
+#[cfg(feature = "primitive-bridge")]
+struct ArithmeticSite {
+    instruction: usize,
+    compute: BlockId,
+    commit: BlockId,
+}
+
 struct Lowered {
     program: Program,
     locals: BTreeMap<SymbolId, (Slot, u32)>,
     host_reentry: Option<BlockId>,
+    #[cfg(feature = "primitive-bridge")]
+    arithmetic: Vec<ArithmeticSite>,
 }
 
 impl Lowered {
@@ -216,16 +228,14 @@ impl Lowered {
 
     fn site(
         &mut self,
-        body: &CodeBody,
-        source: &ProgramSource,
+        plan: &Plan,
         instruction: usize,
         exclude: Option<SymbolId>,
     ) -> Result<SiteId, &'static str> {
-        let source_instruction = body
-            .instructions
+        let &line = plan
+            .lines
             .get(instruction)
-            .ok_or("no successor clause")?;
-        let line = source.line_of(source_instruction.clause_span.start);
+            .ok_or("no canonical source line")?;
         let resume_locals = self
             .locals
             .iter()
@@ -288,7 +298,6 @@ impl Lowered {
 
 fn lower(
     body: &CodeBody,
-    source: &ProgramSource,
     index: usize,
     kernel: &Kernel,
     plan: &Plan,
@@ -296,6 +305,8 @@ fn lower(
     let mut ir = Lowered {
         locals: BTreeMap::new(),
         host_reentry: None,
+        #[cfg(feature = "primitive-bridge")]
+        arithmetic: Vec::new(),
         program: Program {
             slots: vec![],
             inputs: vec![],
@@ -319,15 +330,15 @@ fn lower(
         }
     }
     let control = ir.locals[&kernel.control].0;
-    let init = ir.site(body, source, index, Some(kernel.control))?;
+    let init = ir.site(plan, index, Some(kernel.control))?;
     let sites = kernel
         .assignments
         .iter()
-        .map(|stmt| ir.site(body, source, stmt.instruction, None))
+        .map(|stmt| ir.site(plan, stmt.instruction, None))
         .collect::<Result<Vec<_>, _>>()?;
-    let latch = ir.site(body, source, kernel.end, None)?;
+    let latch = ir.site(plan, kernel.end, None)?;
     let exit = if kernel.end + 1 < body.instructions.len() {
-        let site = ir.site(body, source, kernel.end + 1, None)?;
+        let site = ir.site(plan, kernel.end + 1, None)?;
         let block = ir.block(None, vec![], Terminator::Resume { site });
         ir.host_reentry = Some(block);
         block
@@ -382,7 +393,14 @@ fn lower(
                 // Compute only no-fault private temps before the checkpoint.
                 // A future host integration would have to discard/revalidate
                 // them if an actual poll invalidated any operand assumption.
-                ir.guarded(result, site, vec![op], commit)
+                let compute = ir.guarded(result, site, vec![op], commit);
+                #[cfg(feature = "primitive-bridge")]
+                ir.arithmetic.push(ArithmeticSite {
+                    instruction: stmt.instruction,
+                    compute,
+                    commit,
+                });
+                compute
             }
         };
     }
@@ -439,7 +457,7 @@ pub(crate) fn dump(
                 continue;
             }
         };
-        let ir = match lower(body, source, index, &kernel, plan) {
+        let ir = match lower(body, index, &kernel, plan) {
             Ok(ir) => ir,
             Err(reason) => {
                 let _ = writeln!(out, "rejected: {reason}");

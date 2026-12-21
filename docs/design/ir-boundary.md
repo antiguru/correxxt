@@ -113,3 +113,30 @@ counts, disabled-path overhead and paired native CPU on a real non-synthetic
 workload that uses the same shape. The standalone integer VM's measured win
 over its raw VM does not satisfy that gate. No release or default-on
 decision is part of this stack.
+
+## First executor bridge (prototype)
+
+Build `correxxt` and `correxxt-capi` together with the non-default
+`correxxt/primitive-bridge` feature. The process environment also must set
+`CORREXXT_PRIMITIVE_BRIDGE=1` (or `count` to log committed and declined
+source-instruction IDs). Ordinary builds do not carry the field or dispatch
+hook; a feature-enabled build with no opt-in does not compile side plans.
+
+This is not a VM loop executor. The compiler verifies the same typed graph
+used by the dump for an accepted loop, then decodes a single arithmetic
+compute/commit pair: the verified graph's arguments and Move destination map
+to existing canonical frame slots. The host still executes every
+`LoopRun`/`LoopNext`, opens each clause, counts deadlines, clears dead
+registers and owns locations, trace, conditions and roots. The pure attempt
+runs **after** opening that same clause, using live guards and a fresh
+unaliased frame window. The only successful effect is committing one
+nine-digit exact integer to its already-resolved local. All operands and
+the result are inline; omitted scratch register writes cannot drop a heap
+root. No values or slot references are carried across a poll or other host
+boundary.
+
+A refusal before the write simply runs the original ops within the
+already-open clause. It needs no Resume descriptor, cannot replay an earlier
+clause and does not open a second checkpoint. The separate diagnostic graph
+does not itself control any runtime transfer; scheduler/callback arbitration
+and complete host snapshots would be a different layer.

@@ -966,6 +966,9 @@ pub(crate) struct Chunk {
     /// per field, so opening a clause pays for one bounds check and one base
     /// pointer.
     openings: Box<[ClauseOpening]>,
+    #[cfg(feature = "primitive-bridge")]
+    bridge: Option<Box<crate::primitive_lowering::bridge::Bridge>>,
+
     /// The literal values [`Op::Const`] loads, **one entry per distinct
     /// literal** rather than one per occurrence.
     consts: Vec<Box<[u8]>>,

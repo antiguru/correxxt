@@ -5270,6 +5270,18 @@ impl Interp {
                             let entry = opened.entry;
                             let from = opened.from;
                             let end = region_end;
+                            #[cfg(feature = "primitive-bridge")]
+                            if TOP
+                                && from == pc + 1
+                                && !stale
+                                && !debugging
+                                && let Some(bridge) = &chunk.bridge
+                                && bridge.try_clause(self, index)
+                            {
+                                self.finish_plain_clause(entry);
+                                pc = end;
+                                continue 'ops;
+                            }
                             match self.clause_region(
                                 code, chunk, registers, source, clause_pc, index, clause, stale,
                                 debugging, entry, end, from, &mut None, TOP,

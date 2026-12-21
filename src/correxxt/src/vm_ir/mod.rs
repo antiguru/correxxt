@@ -117,6 +117,23 @@ pub enum Op {
 }
 
 impl Op {
+    /// Evaluate only an integer arithmetic leaf under a caller's exact
+    /// operand domain. This is not a graph executor or host-continuation
+    /// transfer; the caller still decides whether and how to commit.
+    #[cfg(feature = "primitive-bridge")]
+    pub(crate) fn checked_i64(
+        self,
+        mut read: impl FnMut(Arg) -> Option<i64>,
+    ) -> Option<(Slot, i64)> {
+        let (dst, value) = match self {
+            Self::Add { dst, lhs, rhs } => (dst, read(lhs)?.checked_add(read(rhs)?)?),
+            Self::Sub { dst, lhs, rhs } => (dst, read(lhs)?.checked_sub(read(rhs)?)?),
+            Self::Mul { dst, lhs, rhs } => (dst, read(lhs)?.checked_mul(read(rhs)?)?),
+            _ => return None,
+        };
+        Some((dst, value))
+    }
+
     fn destination(self) -> Slot {
         match self {
             Self::Move { dst, .. }

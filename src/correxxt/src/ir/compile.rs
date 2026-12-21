@@ -2302,7 +2302,9 @@ fn compile_attempt(
     }
 
     let openings = clause_openings(body, plan, &register_tops);
-    Ok(finish_chunk(
+    #[cfg(feature = "primitive-bridge")]
+    let bridge = crate::primitive_lowering::bridge::Bridge::build(body, symbols, plan, &ops, &op_of);
+    let chunk = finish_chunk(
         Finished {
             trace,
             settled,
@@ -2325,7 +2327,14 @@ fn compile_attempt(
         &body.exprs,
         Some(body),
         end,
-    )?)
+    )?;
+    #[cfg(feature = "primitive-bridge")]
+    let chunk = {
+        let mut chunk = chunk;
+        chunk.bridge = bridge;
+        chunk
+    };
+    Ok(chunk)
 }
 
 /// What one compile has emitted, which [`finish_chunk`] checks and turns into
@@ -2427,6 +2436,8 @@ fn finish_chunk(
         .max();
     let registers = registers.high_water();
     Ok(Chunk {
+        #[cfg(feature = "primitive-bridge")]
+        bridge: None,
         trace,
         settled,
         #[cfg(debug_assertions)]

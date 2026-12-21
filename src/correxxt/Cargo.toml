@@ -208,6 +208,8 @@ assets = [
 ]
 
 [features]
+# Diagnostic one-clause executor; also requires CORREXXT_PRIMITIVE_BRIDGE=1.
+primitive-bridge = []
 # The nightly channel, which accepts `::OPTIONS EXPERIMENTAL` (`docs/design/experimental.md`).
 nightly = ["correxxt-parse/nightly"]
 # The pinned-park counter, `src/pinning.rs`.
