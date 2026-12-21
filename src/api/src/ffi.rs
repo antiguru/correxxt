@@ -2533,16 +2533,54 @@ fn unwind() -> ! {
     std::panic::resume_unwind(Box::new(Thrown))
 }
 
-/// Runs a `Throw` member's `record`, then [`unwind`]s.
+/// Runs a `Throw` member's `record`, then [`unwind`]s where it answered
+/// true.
 ///
 /// # Panics
 /// Never: a panic in `record` is a defect, and the process aborts here, as an
 /// `extern "C"` slot's does, rather than unwind it through the extension.
-fn throw_after(record: impl FnOnce()) -> ! {
-    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(record)).is_err() {
-        std::process::abort();
+fn throw_after(record: impl FnOnce() -> bool) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(record)) {
+        Ok(true) => unwind(),
+        Ok(false) => {}
+        Err(_) => std::process::abort(),
     }
-    unwind()
+}
+
+/// A `Throw` member's body: `record` through the activation `context`
+/// addresses ([`activation_of`]), then out of the extension by [`unwind`],
+/// whose boundary is the call running on this thread. Where the context's
+/// call runs elsewhere the member returns instead, having given that call
+/// 98.983 (`r[native.threads.context.deviation.19]`): this thread may run no
+/// call at all, or another call that is not the one to end. A context whose
+/// own call runs on this thread, though its activity abandoned it, still
+/// unwinds to that call's boundary.
+///
+/// # Safety
+/// As [`activation_of`].
+unsafe fn throw_through<'a, C: CallLinked>(context: *mut C, record: impl FnOnce(Reached<'a>)) {
+    throw_after(|| {
+        // SAFETY: as the caller guarantees.
+        if let Some(activation) = unsafe { activation_of(context) } {
+            record(activation);
+            return true;
+        }
+        // SAFETY: as the caller guarantees.
+        unsafe { own_call_here(context) }
+    });
+}
+
+/// Whether `context`'s own call is the one in flight on this thread.
+///
+/// # Safety
+/// As [`addressed`].
+unsafe fn own_call_here<C: CallLinked>(context: *mut C) -> bool {
+    // SAFETY: as `addressed`, which reads the same owner.
+    let own = unsafe { owner_of::<C, Activation<'static>>(context) };
+    let calling = CALLING.get();
+    // SAFETY: a non-null `CALLING` is a call in flight on this thread.
+    unsafe { calling.as_ref() }
+        .is_some_and(|calling| std::ptr::eq(calling.activation, own.cast_const()))
 }
 
 /// Runs `load`, a member's whole body that may run package hooks, and
@@ -2570,12 +2608,8 @@ fn loading<R>(load: impl FnOnce() -> R) -> R {
 /// # Safety
 /// As [`activation_of`].
 unsafe extern "C-unwind" fn throw_exception0<C: CallLinked>(context: *mut C, number: usize) {
-    // SAFETY: as `activation_of`.
-    throw_after(|| {
-        if let Some(activation) = unsafe { activation_of(context) } {
-            activation.raise_syntax(number);
-        }
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe { throw_through(context, |activation| activation.raise_syntax(number)) };
 }
 
 /// `ThrowException1`: [`raise_exception1`], then out of the extension.
@@ -2587,12 +2621,12 @@ unsafe extern "C-unwind" fn throw_exception1<C: CallLinked>(
     number: usize,
     first: RexxObjectPtr,
 ) {
-    // SAFETY: as `activation_of`.
-    throw_after(|| {
-        if let Some(activation) = unsafe { activation_of(context) } {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        throw_through(context, |activation| {
             activation.raise_with(C::THROW[1], number, &[first]);
-        }
-    })
+        });
+    }
 }
 
 /// `ThrowException2`: [`raise_exception2`], then out of the extension.
@@ -2605,12 +2639,12 @@ unsafe extern "C-unwind" fn throw_exception2<C: CallLinked>(
     first: RexxObjectPtr,
     second: RexxObjectPtr,
 ) {
-    throw_after(|| {
-        // SAFETY: as `activation_of`.
-        if let Some(activation) = unsafe { activation_of(context) } {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        throw_through(context, |activation| {
             activation.raise_with(C::THROW[2], number, &[first, second]);
-        }
-    })
+        });
+    }
 }
 
 /// `ThrowException`: [`raise_exception`], then out of the extension.
@@ -2622,12 +2656,12 @@ unsafe extern "C-unwind" fn throw_exception<C: CallLinked>(
     number: usize,
     substitutions: RexxArrayObject,
 ) {
-    throw_after(|| {
-        // SAFETY: as `activation_of`.
-        if let Some(activation) = unsafe { activation_of(context) } {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        throw_through(context, |activation| {
             activation.raise_with_array(number, substitutions.cast());
-        }
-    })
+        });
+    }
 }
 
 /// `ThrowCondition`: [`raise_condition`], then out of the extension.
@@ -2641,15 +2675,13 @@ unsafe extern "C-unwind" fn throw_condition<C: CallLinked>(
     additional: RexxObjectPtr,
     result: RexxObjectPtr,
 ) {
-    throw_after(|| {
-        // SAFETY: as `activation_of`.
-        let Some(activation) = (unsafe { activation_of(context) }) else {
-            return;
-        };
-        // SAFETY: the caller guarantees the terminator.
-        let name = unsafe { name_of(name) }.unwrap_or_default();
-        activation.raise_condition(name, description.cast(), additional, result);
-    })
+    // SAFETY: as the caller guarantees, the terminator included.
+    unsafe {
+        throw_through(context, |activation| {
+            let name = name_of(name).unwrap_or_default();
+            activation.raise_condition(name, description.cast(), additional, result);
+        });
+    }
 }
 
 /// `Throw`: the condition thrown where the native code was called, or the
@@ -2665,15 +2697,13 @@ unsafe extern "C-unwind" fn throw<C: CallLinked>(
     description: RexxStringObject,
     additional: RexxObjectPtr,
 ) {
-    throw_after(|| {
-        // SAFETY: as `activation_of`.
-        let Some(activation) = (unsafe { activation_of(context) }) else {
-            return;
-        };
-        // SAFETY: the caller guarantees the terminator.
-        let name = unsafe { name_of(name) };
-        activation.throw(C::THROW_SLOT, name, rc, description.cast(), additional);
-    })
+    // SAFETY: as the caller guarantees, the terminator included.
+    unsafe {
+        throw_through(context, |activation| {
+            let name = name_of(name);
+            activation.throw(C::THROW_SLOT, name, rc, description.cast(), additional);
+        });
+    }
 }
 
 /// # Safety
@@ -8325,6 +8355,34 @@ mod tests {
         let _ = activation.whole_number(6);
         assert_eq!((baton.takes.get(), baton.releases.get()), (1, 1));
         assert!(baton.held.get());
+    }
+
+    /// A `Throw` member called from its own call's thread, after that call's
+    /// activity abandoned it, still leaves the extension by unwinding to the
+    /// call's boundary, rather than return into the code a throw skips, and
+    /// leaves the call 98.983 to raise.
+    #[test]
+    fn a_throw_on_an_abandoned_calls_own_thread_unwinds() {
+        let mut host = FakeHost::new();
+        host.abandons = true;
+        let baton = CountedBaton::default();
+        let mut strings = CStringPool::new();
+        let activation = values::Activation::new(Conversion {
+            host: values::HostRef::guarded(&mut host, &baton),
+            strings: &mut strings,
+        });
+        activation.set_frame(1);
+        let thrown = ThreadContext::new().enter(&activation, |contexts| {
+            let context = contexts.method().as_ptr();
+            std::panic::catch_unwind(|| {
+                // SAFETY: `context` is the one this `Contexts` built, and its
+                // call is in flight on this thread.
+                unsafe { ((*(*context).functions).ThrowException0)(context, 40_001) };
+            })
+        });
+        let payload = thrown.expect_err("the member unwound");
+        assert!(payload.is::<super::Thrown>());
+        assert_eq!(activation.pending(), Some(super::INVALID_THREAD));
     }
 
     /// A baton that, when taken, records whether its call's conversion
