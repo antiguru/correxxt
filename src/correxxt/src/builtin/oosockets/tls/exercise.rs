@@ -56,7 +56,7 @@ pub fn exercise_x509(bytes: &[u8]) {
 
 /// Reads `bytes` as PEM text and as base64, and as the file `TLSOptions`
 /// reads, as trust and as identity. Every PEM block that decodes encodes
-/// back, through [`x509::pem`], to a block that decodes to the same bytes.
+/// back, through `x509::pem`, to a block that decodes to the same bytes.
 pub fn exercise_pem(bytes: &[u8]) {
     for block in x509::pem_blocks(bytes) {
         if let Some(der) = &block.bytes {
