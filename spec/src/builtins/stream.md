@@ -1317,7 +1317,9 @@ Closing the stream leaves descriptor `n` open. An open with `APPEND`,
 open as it is. An explicit open takes the mode its options name, whatever the
 descriptor was opened with, so `open('read')` on a descriptor open only for
 writing answers `READY:` and its reads then fail; an implicit open takes the
-descriptor's own mode. Nothing exists by such a name: `QUERY EXISTS` answers
+descriptor's own mode. What opens a file implicitly opens such a stream too,
+`CHARS`, `LINES` and a read of nothing included, and leaves it `READY:`.
+Nothing exists by such a name: `QUERY EXISTS` answers
 the null string, open or not. Once the stream is open, `qualify` answers the
 name as written; before, it answers the name resolved as a file's, and `QUERY
 SIZE` and `QUERY DATETIME` answer for a file of that name, as for any other
@@ -1350,6 +1352,20 @@ append 93.0
 0 [] READY: HANDLE:H
 READY:
 first
+```
+
+```rexx
+say stream('HANDLE:2', 'd')
+say chars('HANDLE:2') stream('HANDLE:2', 'd')
+say stream('HANDLE:2', 'c', 'close') stream('HANDLE:2', 'd')
+say charin('HANDLE:2', , 0)'|' stream('HANDLE:2', 'd')
+```
+
+```output
+UNKNOWN:
+0 READY:
+READY: UNKNOWN:
+| READY:
 ```
 
 ## Deviations
