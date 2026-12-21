@@ -507,7 +507,7 @@ address` and the place `TLS`, and closes the socket, as a failed `startTLS`
 does, and `TLSSocket~new` raises the same before it connects. ooRexx starts the
 handshake with such a name. With `""` it checks no name at all, so that a
 certificate made for any host is accepted; another name, such as `127.1`, is
-checked as a host name ([Deviation 251](../deviations.md)).
+checked as a host name (Deviation 251).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -548,7 +548,7 @@ other end has gone before they were written fails as a write whose connection
 failed does, with `ERROR:ECONNRESET` and the system's words
 ([the held rule](r:oosockets.tlssocket.held)). ooRexx's `flush` answers
 `READY:` without writing them, and its `close` answers `READY:` and loses them
-([Deviation 253](../deviations.md)).
+(Deviation 253).
 
 ```rexx
 nl = "0a"x
