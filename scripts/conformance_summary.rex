@@ -391,6 +391,7 @@ cannotRead:
   tab = '09'x
   call checkRevision lines, revision, source
   selected = metadata(lines, '# groups ', source)
+  raw = lines
   lines = dataLines(lines)
   if lines~items = 0 then call fail source 'has no per-test header'
   if lines[1] \== .array~of('group', 'test', 'row', 'oracle', 'crate')~makeString('L', tab) then
@@ -422,15 +423,52 @@ cannotRead:
     end
   end
   if seen~items = 0 then call fail source 'has no test results'
-  return .array~of(selected, counts, valid)
+  return .array~of(selected, counts, valid, completion(raw, seen, source))
+
+/* The groups the record's completion lines say the run judged, or .nil for a record without
+   them, which the summary then calls unverified. The suite gate writes a `# judged` line for each
+   group it judged and a last line `# complete N` with their count once it has judged them all,
+   so a record cut short, or rows from elsewhere, are told apart from a whole run. */
+::routine completion
+  use strict arg lines, seen, source
+  judged = .table~new
+  complete = .array~new
+  last = ''
+  do line over lines
+    if \blank(line) then last = line
+    if line~startsWith('# judged ') then do
+      group = substr(line, length('# judged ') + 1)
+      if group == '' | judged~hasIndex(group) then
+        call fail source 'has a malformed or repeated judged line:' line
+      judged[group] = .true
+    end
+    if line~startsWith('# complete ') then complete~append(substr(line, length('# complete ') + 1))
+  end
+  if complete~items = 0 then do
+    if judged~items > 0 then call fail source 'has judged lines but no completion line'
+    return .nil
+  end
+  if complete~items > 1 | \last~startsWith('# complete ') then
+    call fail source 'must end with its one completion line'
+  if \decimal(complete[1]) | complete[1] <> judged~items then
+    call fail source 'has a completion line that does not count its judged groups'
+  do identity over seen~allIndexes
+    parse var identity group '09'x .
+    if \judged~hasIndex(group) then call fail source 'has a row of a group it did not judge:' group
+  end
+  return judged
 
 ::routine printSuite
   use strict arg suite, revision
   selected = suite[1]
   counts = suite[2]
   valid = suite[3]
+  judged = suite[4]
   scope = 'all groups'
   if selected \== 'all' then scope = 'selected groups (' || escapeHtml(selected) || ')'
+  if judged == .nil then scope = scope || ', unverified: the record has no completion line'
+  else if judged~items = 1 then scope = scope || ', the run complete over 1 group'
+  else scope = scope || ', the run complete over' judged~items 'groups'
   say 'ooTest r' || revision || ', ' || scope || '. These are per-test outcomes as recorded by the suite gate.'
   say 'A test blocked at load never started. A started test can lack a final verdict.'
   say 'An excluded test is outside the gate on that engine, for the reason its group''s row records.'

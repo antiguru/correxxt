@@ -985,7 +985,11 @@ pub fn group_verdict(oracle: &GroupRun, ours: &GroupRun, rows: &[&Row]) -> (&'st
 }
 
 /// Every test either side started or blocked, or the group expects or rows,
-/// with its row's owner and each side's verdict.
+/// with its row's owner and each side's verdict. A `# judged` line names each
+/// group of `results`, and a last line `# complete N` counts them: the
+/// conformance summary (`scripts/conformance_summary.rex`) calls a record
+/// without them unverified, since nothing else tells a whole run from one cut
+/// short.
 pub fn per_test(
     revision: &str,
     groups_line: &str,
@@ -1025,6 +1029,10 @@ pub fn per_test(
             );
         }
     }
+    for (oracle, _) in results {
+        let _ = writeln!(report, "# judged {}", oracle.group);
+    }
+    let _ = writeln!(report, "# complete {}", results.len());
     report
 }
 
@@ -1459,7 +1467,11 @@ mod judging {
         let lines: Vec<&str> = record.lines().skip(3).collect();
         assert_eq!(
             lines,
-            ["base/x/G\tTEST_A\tExcluded\tpassed\texcluded: not shipped, #1245"]
+            [
+                "base/x/G\tTEST_A\tExcluded\tpassed\texcluded: not shipped, #1245",
+                "# judged base/x/G",
+                "# complete 1"
+            ]
         );
     }
 

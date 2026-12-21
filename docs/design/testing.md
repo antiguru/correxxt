@@ -138,7 +138,10 @@ writes its strict shard reports to stderr. Save that stream for
 of shards describe only that subset. For `--suite-report`, use the
 `tests.tsv` written by `REXX_SUITE_GATE=1` beside the suite table. Set
 `REXX_SUITE_TABLE` to a fresh path if you need to keep several runs. A
-restricted suite run is reported as selected groups.
+restricted suite run is reported as selected groups. The record ends with a
+`# judged` line for each group the run judged and a last line `# complete N`
+that counts them. A record without them is reported as unverified, and one
+whose completion lines disagree with its rows stops the renderer.
 
 ```sh
 rexx scripts/conformance_summary.rex \
