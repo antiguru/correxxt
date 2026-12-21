@@ -1,0 +1,762 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>TLSSocket - The correxxt Language Specification</title>
+
+
+        <!-- Custom HTML head -->
+        
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded "><a href="../introduction.html"><strong aria-hidden="true">1.</strong> Introduction</a></li><li class="chapter-item expanded "><a href="../conventions.html"><strong aria-hidden="true">2.</strong> Conventions</a></li><li class="chapter-item expanded "><a href="../lexical/index.html"><strong aria-hidden="true">3.</strong> Lexical structure</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../lexical/characters.html"><strong aria-hidden="true">3.1.</strong> Characters</a></li><li class="chapter-item expanded "><a href="../lexical/comments.html"><strong aria-hidden="true">3.2.</strong> Comments</a></li><li class="chapter-item expanded "><a href="../lexical/literals.html"><strong aria-hidden="true">3.3.</strong> Literals</a></li><li class="chapter-item expanded "><a href="../lexical/symbols.html"><strong aria-hidden="true">3.4.</strong> Symbols</a></li><li class="chapter-item expanded "><a href="../lexical/operators.html"><strong aria-hidden="true">3.5.</strong> Operators and special characters</a></li><li class="chapter-item expanded "><a href="../lexical/clauses.html"><strong aria-hidden="true">3.6.</strong> Clauses</a></li></ol></li><li class="chapter-item expanded "><a href="../numbers/index.html"><strong aria-hidden="true">4.</strong> Numbers</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../numbers/formats.html"><strong aria-hidden="true">4.1.</strong> Formats</a></li><li class="chapter-item expanded "><a href="../numbers/limits.html"><strong aria-hidden="true">4.2.</strong> Limits</a></li><li class="chapter-item expanded "><a href="../numbers/arithmetic.html"><strong aria-hidden="true">4.3.</strong> Arithmetic</a></li><li class="chapter-item expanded "><a href="../numbers/settings.html"><strong aria-hidden="true">4.4.</strong> Settings</a></li><li class="chapter-item expanded "><a href="../numbers/comparison.html"><strong aria-hidden="true">4.5.</strong> Comparison</a></li></ol></li><li class="chapter-item expanded "><a href="../expressions/index.html"><strong aria-hidden="true">5.</strong> Expressions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../expressions/terms.html"><strong aria-hidden="true">5.1.</strong> Terms</a></li><li class="chapter-item expanded "><a href="../expressions/variables.html"><strong aria-hidden="true">5.2.</strong> Variables</a></li><li class="chapter-item expanded "><a href="../expressions/concatenation.html"><strong aria-hidden="true">5.3.</strong> Concatenation</a></li><li class="chapter-item expanded "><a href="../expressions/arithmetic.html"><strong aria-hidden="true">5.4.</strong> Arithmetic operators</a></li><li class="chapter-item expanded "><a href="../expressions/comparison.html"><strong aria-hidden="true">5.5.</strong> Comparison operators</a></li><li class="chapter-item expanded "><a href="../expressions/logical.html"><strong aria-hidden="true">5.6.</strong> Logical operators</a></li><li class="chapter-item expanded "><a href="../expressions/messages.html"><strong aria-hidden="true">5.7.</strong> Message operators</a></li></ol></li><li class="chapter-item expanded "><a href="../instructions/index.html"><strong aria-hidden="true">6.</strong> Instructions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../instructions/address.html"><strong aria-hidden="true">6.1.</strong> ADDRESS</a></li><li class="chapter-item expanded "><a href="../instructions/arg.html"><strong aria-hidden="true">6.2.</strong> ARG</a></li><li class="chapter-item expanded "><a href="../instructions/assignment.html"><strong aria-hidden="true">6.3.</strong> Assignments</a></li><li class="chapter-item expanded "><a href="../instructions/call.html"><strong aria-hidden="true">6.4.</strong> CALL</a></li><li class="chapter-item expanded "><a href="../instructions/catch.html"><strong aria-hidden="true">6.5.</strong> CATCH</a></li><li class="chapter-item expanded "><a href="../instructions/command.html"><strong aria-hidden="true">6.6.</strong> Commands</a></li><li class="chapter-item expanded "><a href="../instructions/do.html"><strong aria-hidden="true">6.7.</strong> DO</a></li><li class="chapter-item expanded "><a href="../instructions/drop.html"><strong aria-hidden="true">6.8.</strong> DROP</a></li><li class="chapter-item expanded "><a href="../instructions/exit.html"><strong aria-hidden="true">6.9.</strong> EXIT</a></li><li class="chapter-item expanded "><a href="../instructions/expose.html"><strong aria-hidden="true">6.10.</strong> EXPOSE</a></li><li class="chapter-item expanded "><a href="../instructions/finally.html"><strong aria-hidden="true">6.11.</strong> FINALLY</a></li><li class="chapter-item expanded "><a href="../instructions/forward.html"><strong aria-hidden="true">6.12.</strong> FORWARD</a></li><li class="chapter-item expanded "><a href="../instructions/guard.html"><strong aria-hidden="true">6.13.</strong> GUARD</a></li><li class="chapter-item expanded "><a href="../instructions/if.html"><strong aria-hidden="true">6.14.</strong> IF</a></li><li class="chapter-item expanded "><a href="../instructions/interpret.html"><strong aria-hidden="true">6.15.</strong> INTERPRET</a></li><li class="chapter-item expanded "><a href="../instructions/iterate.html"><strong aria-hidden="true">6.16.</strong> ITERATE</a></li><li class="chapter-item expanded "><a href="../instructions/leave.html"><strong aria-hidden="true">6.17.</strong> LEAVE</a></li><li class="chapter-item expanded "><a href="../instructions/loop.html"><strong aria-hidden="true">6.18.</strong> LOOP</a></li><li class="chapter-item expanded "><a href="../instructions/message.html"><strong aria-hidden="true">6.19.</strong> Message instructions</a></li><li class="chapter-item expanded "><a href="../instructions/nop.html"><strong aria-hidden="true">6.20.</strong> NOP</a></li><li class="chapter-item expanded "><a href="../instructions/numeric.html"><strong aria-hidden="true">6.21.</strong> NUMERIC</a></li><li class="chapter-item expanded "><a href="../instructions/options.html"><strong aria-hidden="true">6.22.</strong> OPTIONS</a></li><li class="chapter-item expanded "><a href="../instructions/parse.html"><strong aria-hidden="true">6.23.</strong> PARSE</a></li><li class="chapter-item expanded "><a href="../instructions/procedure.html"><strong aria-hidden="true">6.24.</strong> PROCEDURE</a></li><li class="chapter-item expanded "><a href="../instructions/pull.html"><strong aria-hidden="true">6.25.</strong> PULL</a></li><li class="chapter-item expanded "><a href="../instructions/push.html"><strong aria-hidden="true">6.26.</strong> PUSH</a></li><li class="chapter-item expanded "><a href="../instructions/queue.html"><strong aria-hidden="true">6.27.</strong> QUEUE</a></li><li class="chapter-item expanded "><a href="../instructions/raise.html"><strong aria-hidden="true">6.28.</strong> RAISE</a></li><li class="chapter-item expanded "><a href="../instructions/reply.html"><strong aria-hidden="true">6.29.</strong> REPLY</a></li><li class="chapter-item expanded "><a href="../instructions/return.html"><strong aria-hidden="true">6.30.</strong> RETURN</a></li><li class="chapter-item expanded "><a href="../instructions/say.html"><strong aria-hidden="true">6.31.</strong> SAY</a></li><li class="chapter-item expanded "><a href="../instructions/select.html"><strong aria-hidden="true">6.32.</strong> SELECT</a></li><li class="chapter-item expanded "><a href="../instructions/signal.html"><strong aria-hidden="true">6.33.</strong> SIGNAL</a></li><li class="chapter-item expanded "><a href="../instructions/throw.html"><strong aria-hidden="true">6.34.</strong> THROW</a></li><li class="chapter-item expanded "><a href="../instructions/trace.html"><strong aria-hidden="true">6.35.</strong> TRACE</a></li><li class="chapter-item expanded "><a href="../instructions/use.html"><strong aria-hidden="true">6.36.</strong> USE</a></li></ol></li><li class="chapter-item expanded "><a href="../parsing/index.html"><strong aria-hidden="true">7.</strong> Parsing</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../parsing/templates.html"><strong aria-hidden="true">7.1.</strong> Templates</a></li><li class="chapter-item expanded "><a href="../parsing/patterns.html"><strong aria-hidden="true">7.2.</strong> Patterns</a></li><li class="chapter-item expanded "><a href="../parsing/multiple.html"><strong aria-hidden="true">7.3.</strong> Several strings and case</a></li></ol></li><li class="chapter-item expanded "><a href="../directives/index.html"><strong aria-hidden="true">8.</strong> Directives</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../directives/class.html"><strong aria-hidden="true">8.1.</strong> ::CLASS</a></li><li class="chapter-item expanded "><a href="../directives/method.html"><strong aria-hidden="true">8.2.</strong> ::METHOD</a></li><li class="chapter-item expanded "><a href="../directives/attribute.html"><strong aria-hidden="true">8.3.</strong> ::ATTRIBUTE</a></li><li class="chapter-item expanded "><a href="../directives/constant.html"><strong aria-hidden="true">8.4.</strong> ::CONSTANT</a></li><li class="chapter-item expanded "><a href="../directives/routine.html"><strong aria-hidden="true">8.5.</strong> ::ROUTINE</a></li><li class="chapter-item expanded "><a href="../directives/requires.html"><strong aria-hidden="true">8.6.</strong> ::REQUIRES</a></li><li class="chapter-item expanded "><a href="../directives/options.html"><strong aria-hidden="true">8.7.</strong> ::OPTIONS</a></li><li class="chapter-item expanded "><a href="../directives/resource.html"><strong aria-hidden="true">8.8.</strong> ::RESOURCE</a></li><li class="chapter-item expanded "><a href="../directives/annotate.html"><strong aria-hidden="true">8.9.</strong> ::ANNOTATE</a></li></ol></li><li class="chapter-item expanded "><a href="../conditions/index.html"><strong aria-hidden="true">9.</strong> Conditions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../conditions/traps.html"><strong aria-hidden="true">9.1.</strong> Condition traps</a></li><li class="chapter-item expanded "><a href="../conditions/information.html"><strong aria-hidden="true">9.2.</strong> Condition information</a></li><li class="chapter-item expanded "><a href="../conditions/syntax.html"><strong aria-hidden="true">9.3.</strong> SYNTAX</a></li><li class="chapter-item expanded "><a href="../conditions/error.html"><strong aria-hidden="true">9.4.</strong> ERROR and FAILURE</a></li><li class="chapter-item expanded "><a href="../conditions/halt.html"><strong aria-hidden="true">9.5.</strong> HALT</a></li><li class="chapter-item expanded "><a href="../conditions/novalue.html"><strong aria-hidden="true">9.6.</strong> NOVALUE</a></li><li class="chapter-item expanded "><a href="../conditions/nostring.html"><strong aria-hidden="true">9.7.</strong> NOSTRING</a></li><li class="chapter-item expanded "><a href="../conditions/nomethod.html"><strong aria-hidden="true">9.8.</strong> NOMETHOD</a></li><li class="chapter-item expanded "><a href="../conditions/notready.html"><strong aria-hidden="true">9.9.</strong> NOTREADY</a></li><li class="chapter-item expanded "><a href="../conditions/lostdigits.html"><strong aria-hidden="true">9.10.</strong> LOSTDIGITS</a></li><li class="chapter-item expanded "><a href="../conditions/user.html"><strong aria-hidden="true">9.11.</strong> USER conditions</a></li><li class="chapter-item expanded "><a href="../conditions/errors.html"><strong aria-hidden="true">9.12.</strong> Error numbers</a></li></ol></li><li class="chapter-item expanded "><a href="../classes/index.html"><strong aria-hidden="true">10.</strong> Classes</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../classes/methods.html"><strong aria-hidden="true">10.1.</strong> Method search</a></li><li class="chapter-item expanded "><a href="../classes/object.html"><strong aria-hidden="true">10.2.</strong> Object</a></li><li class="chapter-item expanded "><a href="../classes/class.html"><strong aria-hidden="true">10.3.</strong> Class</a></li><li class="chapter-item expanded "><a href="../classes/string.html"><strong aria-hidden="true">10.4.</strong> String</a></li><li class="chapter-item expanded "><a href="../classes/method.html"><strong aria-hidden="true">10.5.</strong> Method</a></li><li class="chapter-item expanded "><a href="../classes/routine.html"><strong aria-hidden="true">10.6.</strong> Routine</a></li><li class="chapter-item expanded "><a href="../classes/package.html"><strong aria-hidden="true">10.7.</strong> Package</a></li><li class="chapter-item expanded "><a href="../classes/message.html"><strong aria-hidden="true">10.8.</strong> Message</a></li><li class="chapter-item expanded "><a href="../classes/messagenotification.html"><strong aria-hidden="true">10.9.</strong> MessageNotification</a></li><li class="chapter-item expanded "><a href="../classes/alarmnotification.html"><strong aria-hidden="true">10.10.</strong> AlarmNotification</a></li><li class="chapter-item expanded "><a href="../classes/collection.html"><strong aria-hidden="true">10.11.</strong> Collection</a></li><li class="chapter-item expanded "><a href="../classes/mapcollection.html"><strong aria-hidden="true">10.12.</strong> MapCollection</a></li><li class="chapter-item expanded "><a href="../classes/orderedcollection.html"><strong aria-hidden="true">10.13.</strong> OrderedCollection</a></li><li class="chapter-item expanded "><a href="../classes/setcollection.html"><strong aria-hidden="true">10.14.</strong> SetCollection</a></li><li class="chapter-item expanded "><a href="../classes/array.html"><strong aria-hidden="true">10.15.</strong> Array</a></li><li class="chapter-item expanded "><a href="../classes/list.html"><strong aria-hidden="true">10.16.</strong> List</a></li><li class="chapter-item expanded "><a href="../classes/queue.html"><strong aria-hidden="true">10.17.</strong> Queue</a></li><li class="chapter-item expanded "><a href="../classes/circularqueue.html"><strong aria-hidden="true">10.18.</strong> CircularQueue</a></li><li class="chapter-item expanded "><a href="../classes/directory.html"><strong aria-hidden="true">10.19.</strong> Directory</a></li><li class="chapter-item expanded "><a href="../classes/stringtable.html"><strong aria-hidden="true">10.20.</strong> StringTable</a></li><li class="chapter-item expanded "><a href="../classes/properties.html"><strong aria-hidden="true">10.21.</strong> Properties</a></li><li class="chapter-item expanded "><a href="../classes/table.html"><strong aria-hidden="true">10.22.</strong> Table</a></li><li class="chapter-item expanded "><a href="../classes/identitytable.html"><strong aria-hidden="true">10.23.</strong> IdentityTable</a></li><li class="chapter-item expanded "><a href="../classes/relation.html"><strong aria-hidden="true">10.24.</strong> Relation</a></li><li class="chapter-item expanded "><a href="../classes/bag.html"><strong aria-hidden="true">10.25.</strong> Bag</a></li><li class="chapter-item expanded "><a href="../classes/set.html"><strong aria-hidden="true">10.26.</strong> Set</a></li><li class="chapter-item expanded "><a href="../classes/stem.html"><strong aria-hidden="true">10.27.</strong> Stem</a></li><li class="chapter-item expanded "><a href="../classes/datetime.html"><strong aria-hidden="true">10.28.</strong> DateTime</a></li><li class="chapter-item expanded "><a href="../classes/timespan.html"><strong aria-hidden="true">10.29.</strong> TimeSpan</a></li><li class="chapter-item expanded "><a href="../classes/comparable.html"><strong aria-hidden="true">10.30.</strong> Comparable</a></li><li class="chapter-item expanded "><a href="../classes/orderable.html"><strong aria-hidden="true">10.31.</strong> Orderable</a></li><li class="chapter-item expanded "><a href="../classes/comparators.html"><strong aria-hidden="true">10.32.</strong> Comparators</a></li><li class="chapter-item expanded "><a href="../classes/mutablebuffer.html"><strong aria-hidden="true">10.33.</strong> MutableBuffer</a></li><li class="chapter-item expanded "><a href="../classes/buffer.html"><strong aria-hidden="true">10.34.</strong> Buffer</a></li><li class="chapter-item expanded "><a href="../classes/pointer.html"><strong aria-hidden="true">10.35.</strong> Pointer</a></li><li class="chapter-item expanded "><a href="../classes/weakreference.html"><strong aria-hidden="true">10.36.</strong> WeakReference</a></li><li class="chapter-item expanded "><a href="../classes/variablereference.html"><strong aria-hidden="true">10.37.</strong> VariableReference</a></li><li class="chapter-item expanded "><a href="../classes/file.html"><strong aria-hidden="true">10.38.</strong> File</a></li><li class="chapter-item expanded "><a href="../classes/rexxcontext.html"><strong aria-hidden="true">10.39.</strong> RexxContext</a></li><li class="chapter-item expanded "><a href="../classes/stackframe.html"><strong aria-hidden="true">10.40.</strong> StackFrame</a></li><li class="chapter-item expanded "><a href="../classes/rexxinfo.html"><strong aria-hidden="true">10.41.</strong> RexxInfo</a></li><li class="chapter-item expanded "><a href="../classes/traceobject.html"><strong aria-hidden="true">10.42.</strong> TraceObject</a></li><li class="chapter-item expanded "><a href="../classes/validate.html"><strong aria-hidden="true">10.43.</strong> Validate</a></li><li class="chapter-item expanded "><a href="../classes/singleton.html"><strong aria-hidden="true">10.44.</strong> Singleton</a></li><li class="chapter-item expanded "><a href="../classes/alarm.html"><strong aria-hidden="true">10.45.</strong> Alarm</a></li><li class="chapter-item expanded "><a href="../classes/ticker.html"><strong aria-hidden="true">10.46.</strong> Ticker</a></li><li class="chapter-item expanded "><a href="../classes/monitor.html"><strong aria-hidden="true">10.47.</strong> Monitor</a></li><li class="chapter-item expanded "><a href="../classes/eventsemaphore.html"><strong aria-hidden="true">10.48.</strong> EventSemaphore</a></li><li class="chapter-item expanded "><a href="../classes/mutexsemaphore.html"><strong aria-hidden="true">10.49.</strong> MutexSemaphore</a></li><li class="chapter-item expanded "><a href="../classes/commandhandler.html"><strong aria-hidden="true">10.50.</strong> CommandHandler</a></li><li class="chapter-item expanded "><a href="../classes/nativecommandhandler.html"><strong aria-hidden="true">10.51.</strong> NativeCommandHandler</a></li><li class="chapter-item expanded "><a href="../classes/commandcontext.html"><strong aria-hidden="true">10.52.</strong> CommandContext</a></li><li class="chapter-item expanded "><a href="../classes/commandinput.html"><strong aria-hidden="true">10.53.</strong> CommandInput</a></li><li class="chapter-item expanded "><a href="../classes/commandoutput.html"><strong aria-hidden="true">10.54.</strong> CommandOutput</a></li><li class="chapter-item expanded "><a href="../classes/rexxqueue.html"><strong aria-hidden="true">10.55.</strong> RexxQueue</a></li><li class="chapter-item expanded "><a href="../classes/supplier.html"><strong aria-hidden="true">10.56.</strong> Supplier</a></li><li class="chapter-item expanded "><a href="../classes/streamsupplier.html"><strong aria-hidden="true">10.57.</strong> StreamSupplier</a></li><li class="chapter-item expanded "><a href="../classes/regularexpression.html"><strong aria-hidden="true">10.58.</strong> RegularExpression</a></li><li class="chapter-item expanded "><a href="../classes/stream.html"><strong aria-hidden="true">10.59.</strong> Stream</a></li><li class="chapter-item expanded "><a href="../classes/inputstream.html"><strong aria-hidden="true">10.60.</strong> InputStream</a></li><li class="chapter-item expanded "><a href="../classes/outputstream.html"><strong aria-hidden="true">10.61.</strong> OutputStream</a></li><li class="chapter-item expanded "><a href="../classes/inputoutputstream.html"><strong aria-hidden="true">10.62.</strong> InputOutputStream</a></li></ol></li><li class="chapter-item expanded "><a href="../environment/index.html"><strong aria-hidden="true">11.</strong> Environment</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../environment/objects.html"><strong aria-hidden="true">11.1.</strong> Environment objects</a></li><li class="chapter-item expanded "><a href="../environment/invocation.html"><strong aria-hidden="true">11.2.</strong> Invocation</a></li><li class="chapter-item expanded "><a href="../environment/search.html"><strong aria-hidden="true">11.3.</strong> Search</a></li><li class="chapter-item expanded "><a href="../environment/commands.html"><strong aria-hidden="true">11.4.</strong> Command environments</a></li><li class="chapter-item expanded "><a href="../environment/security.html"><strong aria-hidden="true">11.5.</strong> Security manager</a></li><li class="chapter-item expanded "><a href="../environment/debugging.html"><strong aria-hidden="true">11.6.</strong> Debugging</a></li></ol></li><li class="chapter-item expanded "><a href="../concurrency/index.html"><strong aria-hidden="true">12.</strong> Concurrency</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../concurrency/activities.html"><strong aria-hidden="true">12.1.</strong> Activities</a></li><li class="chapter-item expanded "><a href="../concurrency/locks.html"><strong aria-hidden="true">12.2.</strong> Locks</a></li><li class="chapter-item expanded "><a href="../concurrency/halt.html"><strong aria-hidden="true">12.3.</strong> Halt and program end</a></li></ol></li><li class="chapter-item expanded "><a href="../native/index.html"><strong aria-hidden="true">13.</strong> Native libraries</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../native/loading.html"><strong aria-hidden="true">13.1.</strong> Loading</a></li><li class="chapter-item expanded "><a href="../native/calls.html"><strong aria-hidden="true">13.2.</strong> Native routines and methods</a></li><li class="chapter-item expanded "><a href="../native/threads.html"><strong aria-hidden="true">13.3.</strong> Threads and halting</a></li><li class="chapter-item expanded "><a href="../native/handlers.html"><strong aria-hidden="true">13.4.</strong> Command handlers</a></li><li class="chapter-item expanded "><a href="../native/header.html"><strong aria-hidden="true">13.5.</strong> The header files</a></li></ol></li><li class="chapter-item expanded "><a href="../rexxutil/index.html"><strong aria-hidden="true">14.</strong> RexxUtil</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rexxutil/sysfiledelete.html"><strong aria-hidden="true">14.1.</strong> SysFileDelete</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfileexists.html"><strong aria-hidden="true">14.2.</strong> SysFileExists</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfile.html"><strong aria-hidden="true">14.3.</strong> SysIsFile</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfiledirectory.html"><strong aria-hidden="true">14.4.</strong> SysIsFileDirectory</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfilelink.html"><strong aria-hidden="true">14.5.</strong> SysIsFileLink</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysmkdir.html"><strong aria-hidden="true">14.6.</strong> SysMkDir</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysrmdir.html"><strong aria-hidden="true">14.7.</strong> SysRmDir</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilecopy.html"><strong aria-hidden="true">14.8.</strong> SysFileCopy</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilemove.html"><strong aria-hidden="true">14.9.</strong> SysFileMove</a></li><li class="chapter-item expanded "><a href="../rexxutil/systempfilename.html"><strong aria-hidden="true">14.10.</strong> SysTempFileName</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssearchpath.html"><strong aria-hidden="true">14.11.</strong> SysSearchPath</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfiletree.html"><strong aria-hidden="true">14.12.</strong> SysFileTree</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilesearch.html"><strong aria-hidden="true">14.13.</strong> SysFileSearch</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetfiledatetime.html"><strong aria-hidden="true">14.14.</strong> SysGetFileDateTime</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssetfiledatetime.html"><strong aria-hidden="true">14.15.</strong> SysSetFileDateTime</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysdumpvariables.html"><strong aria-hidden="true">14.16.</strong> SysDumpVariables</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemcopy.html"><strong aria-hidden="true">14.17.</strong> SysStemCopy</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemdelete.html"><strong aria-hidden="true">14.18.</strong> SysStemDelete</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssteminsert.html"><strong aria-hidden="true">14.19.</strong> SysStemInsert</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemsort.html"><strong aria-hidden="true">14.20.</strong> SysStemSort</a></li><li class="chapter-item expanded "><a href="../rexxutil/macrospace.html"><strong aria-hidden="true">14.21.</strong> The macrospace</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysaddrexxmacro.html"><strong aria-hidden="true">14.22.</strong> SysAddRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysdroprexxmacro.html"><strong aria-hidden="true">14.23.</strong> SysDropRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysqueryrexxmacro.html"><strong aria-hidden="true">14.24.</strong> SysQueryRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysreorderrexxmacro.html"><strong aria-hidden="true">14.25.</strong> SysReorderRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysclearrexxmacrospace.html"><strong aria-hidden="true">14.26.</strong> SysClearRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssaverexxmacrospace.html"><strong aria-hidden="true">14.27.</strong> SysSaveRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysloadrexxmacrospace.html"><strong aria-hidden="true">14.28.</strong> SysLoadRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/syscreatepipe.html"><strong aria-hidden="true">14.29.</strong> SysCreatePipe</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfork.html"><strong aria-hidden="true">14.30.</strong> SysFork</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysqueryprocess.html"><strong aria-hidden="true">14.31.</strong> SysQueryProcess</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssetpriority.html"><strong aria-hidden="true">14.32.</strong> SysSetPriority</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssleep.html"><strong aria-hidden="true">14.33.</strong> SysSleep</a></li><li class="chapter-item expanded "><a href="../rexxutil/syswait.html"><strong aria-hidden="true">14.34.</strong> SysWait</a></li><li class="chapter-item expanded "><a href="../rexxutil/syseventsem.html"><strong aria-hidden="true">14.35.</strong> Event semaphore functions</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysmutexsem.html"><strong aria-hidden="true">14.36.</strong> Mutex semaphore functions</a></li><li class="chapter-item expanded "><a href="../rexxutil/syscls.html"><strong aria-hidden="true">14.37.</strong> SysCls</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysformatmessage.html"><strong aria-hidden="true">14.38.</strong> SysFormatMessage</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgeterrortext.html"><strong aria-hidden="true">14.39.</strong> SysGetErrorText</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetkey.html"><strong aria-hidden="true">14.40.</strong> SysGetKey</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetmessage.html"><strong aria-hidden="true">14.41.</strong> SysGetMessage</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetmessagex.html"><strong aria-hidden="true">14.42.</strong> SysGetMessageX</a></li><li class="chapter-item expanded "><a href="../rexxutil/syslinver.html"><strong aria-hidden="true">14.43.</strong> SysLinVer</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysutilversion.html"><strong aria-hidden="true">14.44.</strong> SysUtilVersion</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysversion.html"><strong aria-hidden="true">14.45.</strong> SysVersion</a></li><li class="chapter-item expanded "><a href="../rexxutil/windows.html"><strong aria-hidden="true">14.46.</strong> Windows-only functions</a></li></ol></li><li class="chapter-item expanded "><a href="../rxmath/index.html"><strong aria-hidden="true">15.</strong> The rxmath library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxmath/trigonometry.html"><strong aria-hidden="true">15.1.</strong> The trigonometric functions</a></li></ol></li><li class="chapter-item expanded "><a href="../rxunixsys/index.html"><strong aria-hidden="true">16.</strong> The rxunixsys library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxunixsys/files.html"><strong aria-hidden="true">16.1.</strong> Files and directories</a></li><li class="chapter-item expanded "><a href="../rxunixsys/system.html"><strong aria-hidden="true">16.2.</strong> Processes, the system and file attributes</a></li><li class="chapter-item expanded "><a href="../rxunixsys/databases.html"><strong aria-hidden="true">16.3.</strong> Users, groups and services</a></li></ol></li><li class="chapter-item expanded "><a href="../rxsock/index.html"><strong aria-hidden="true">17.</strong> The rxsock library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxsock/sockets.html"><strong aria-hidden="true">17.1.</strong> Sockets</a></li><li class="chapter-item expanded "><a href="../rxsock/socket.html"><strong aria-hidden="true">17.2.</strong> Socket, InetAddress and HostInfo</a></li><li class="chapter-item expanded "><a href="../rxsock/streamsocket.html"><strong aria-hidden="true">17.3.</strong> StreamSocket</a></li><li class="chapter-item expanded "><a href="../rxsock/mime.html"><strong aria-hidden="true">17.4.</strong> mimepart and mimemultipart</a></li><li class="chapter-item expanded "><a href="../rxsock/smtp.html"><strong aria-hidden="true">17.5.</strong> smtpmsg and smtp</a></li></ol></li><li class="chapter-item expanded "><a href="../oosockets/index.html"><strong aria-hidden="true">18.</strong> The ooSockets package</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../oosockets/network.html"><strong aria-hidden="true">18.1.</strong> Network and NetworkInterface</a></li><li class="chapter-item expanded "><a href="../oosockets/dns.html"><strong aria-hidden="true">18.2.</strong> Network~lookup and DNSRecord</a></li><li class="chapter-item expanded "><a href="../oosockets/tcpsocket.html"><strong aria-hidden="true">18.3.</strong> TCPSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/tcpserversocket.html"><strong aria-hidden="true">18.4.</strong> TCPServerSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/unixsocket.html"><strong aria-hidden="true">18.5.</strong> UnixSocket and UnixServerSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/options.html"><strong aria-hidden="true">18.6.</strong> Socket options</a></li><li class="chapter-item expanded "><a href="../oosockets/udpsocket.html"><strong aria-hidden="true">18.7.</strong> UDPSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/multicastsocket.html"><strong aria-hidden="true">18.8.</strong> MulticastSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/datagram.html"><strong aria-hidden="true">18.9.</strong> Datagram</a></li><li class="chapter-item expanded "><a href="../oosockets/tlsoptions.html"><strong aria-hidden="true">18.10.</strong> TLSOptions</a></li><li class="chapter-item expanded "><a href="../oosockets/certificate.html"><strong aria-hidden="true">18.11.</strong> Certificate</a></li><li class="chapter-item expanded "><a href="../oosockets/tlssocket.html" class="active"><strong aria-hidden="true">18.12.</strong> TLSSocket</a></li><li class="chapter-item expanded "><a href="../oosockets/tlsserversocket.html"><strong aria-hidden="true">18.13.</strong> TLSServerSocket</a></li></ol></li><li class="chapter-item expanded "><a href="../builtins/index.html"><strong aria-hidden="true">19.</strong> Built-in functions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../builtins/abbrev.html"><strong aria-hidden="true">19.1.</strong> ABBREV</a></li><li class="chapter-item expanded "><a href="../builtins/abs.html"><strong aria-hidden="true">19.2.</strong> ABS</a></li><li class="chapter-item expanded "><a href="../builtins/address.html"><strong aria-hidden="true">19.3.</strong> ADDRESS</a></li><li class="chapter-item expanded "><a href="../builtins/arg.html"><strong aria-hidden="true">19.4.</strong> ARG</a></li><li class="chapter-item expanded "><a href="../builtins/b2x.html"><strong aria-hidden="true">19.5.</strong> B2X</a></li><li class="chapter-item expanded "><a href="../builtins/beep.html"><strong aria-hidden="true">19.6.</strong> BEEP</a></li><li class="chapter-item expanded "><a href="../builtins/bitand.html"><strong aria-hidden="true">19.7.</strong> BITAND</a></li><li class="chapter-item expanded "><a href="../builtins/bitor.html"><strong aria-hidden="true">19.8.</strong> BITOR</a></li><li class="chapter-item expanded "><a href="../builtins/bitxor.html"><strong aria-hidden="true">19.9.</strong> BITXOR</a></li><li class="chapter-item expanded "><a href="../builtins/c2d.html"><strong aria-hidden="true">19.10.</strong> C2D</a></li><li class="chapter-item expanded "><a href="../builtins/c2x.html"><strong aria-hidden="true">19.11.</strong> C2X</a></li><li class="chapter-item expanded "><a href="../builtins/center.html"><strong aria-hidden="true">19.12.</strong> CENTER</a></li><li class="chapter-item expanded "><a href="../builtins/changestr.html"><strong aria-hidden="true">19.13.</strong> CHANGESTR</a></li><li class="chapter-item expanded "><a href="../builtins/charin.html"><strong aria-hidden="true">19.14.</strong> CHARIN</a></li><li class="chapter-item expanded "><a href="../builtins/charout.html"><strong aria-hidden="true">19.15.</strong> CHAROUT</a></li><li class="chapter-item expanded "><a href="../builtins/chars.html"><strong aria-hidden="true">19.16.</strong> CHARS</a></li><li class="chapter-item expanded "><a href="../builtins/compare.html"><strong aria-hidden="true">19.17.</strong> COMPARE</a></li><li class="chapter-item expanded "><a href="../builtins/condition.html"><strong aria-hidden="true">19.18.</strong> CONDITION</a></li><li class="chapter-item expanded "><a href="../builtins/copies.html"><strong aria-hidden="true">19.19.</strong> COPIES</a></li><li class="chapter-item expanded "><a href="../builtins/countstr.html"><strong aria-hidden="true">19.20.</strong> COUNTSTR</a></li><li class="chapter-item expanded "><a href="../builtins/d2c.html"><strong aria-hidden="true">19.21.</strong> D2C</a></li><li class="chapter-item expanded "><a href="../builtins/d2x.html"><strong aria-hidden="true">19.22.</strong> D2X</a></li><li class="chapter-item expanded "><a href="../builtins/datatype.html"><strong aria-hidden="true">19.23.</strong> DATATYPE</a></li><li class="chapter-item expanded "><a href="../builtins/date.html"><strong aria-hidden="true">19.24.</strong> DATE</a></li><li class="chapter-item expanded "><a href="../builtins/delstr.html"><strong aria-hidden="true">19.25.</strong> DELSTR</a></li><li class="chapter-item expanded "><a href="../builtins/delword.html"><strong aria-hidden="true">19.26.</strong> DELWORD</a></li><li class="chapter-item expanded "><a href="../builtins/digits.html"><strong aria-hidden="true">19.27.</strong> DIGITS</a></li><li class="chapter-item expanded "><a href="../builtins/directory.html"><strong aria-hidden="true">19.28.</strong> DIRECTORY</a></li><li class="chapter-item expanded "><a href="../builtins/endlocal.html"><strong aria-hidden="true">19.29.</strong> ENDLOCAL</a></li><li class="chapter-item expanded "><a href="../builtins/errortext.html"><strong aria-hidden="true">19.30.</strong> ERRORTEXT</a></li><li class="chapter-item expanded "><a href="../builtins/filespec.html"><strong aria-hidden="true">19.31.</strong> FILESPEC</a></li><li class="chapter-item expanded "><a href="../builtins/form.html"><strong aria-hidden="true">19.32.</strong> FORM</a></li><li class="chapter-item expanded "><a href="../builtins/format.html"><strong aria-hidden="true">19.33.</strong> FORMAT</a></li><li class="chapter-item expanded "><a href="../builtins/fuzz.html"><strong aria-hidden="true">19.34.</strong> FUZZ</a></li><li class="chapter-item expanded "><a href="../builtins/gc.html"><strong aria-hidden="true">19.35.</strong> GC</a></li><li class="chapter-item expanded "><a href="../builtins/insert.html"><strong aria-hidden="true">19.36.</strong> INSERT</a></li><li class="chapter-item expanded "><a href="../builtins/lastpos.html"><strong aria-hidden="true">19.37.</strong> LASTPOS</a></li><li class="chapter-item expanded "><a href="../builtins/left.html"><strong aria-hidden="true">19.38.</strong> LEFT</a></li><li class="chapter-item expanded "><a href="../builtins/length.html"><strong aria-hidden="true">19.39.</strong> LENGTH</a></li><li class="chapter-item expanded "><a href="../builtins/linein.html"><strong aria-hidden="true">19.40.</strong> LINEIN</a></li><li class="chapter-item expanded "><a href="../builtins/lineout.html"><strong aria-hidden="true">19.41.</strong> LINEOUT</a></li><li class="chapter-item expanded "><a href="../builtins/lines.html"><strong aria-hidden="true">19.42.</strong> LINES</a></li><li class="chapter-item expanded "><a href="../builtins/lower.html"><strong aria-hidden="true">19.43.</strong> LOWER</a></li><li class="chapter-item expanded "><a href="../builtins/max.html"><strong aria-hidden="true">19.44.</strong> MAX</a></li><li class="chapter-item expanded "><a href="../builtins/min.html"><strong aria-hidden="true">19.45.</strong> MIN</a></li><li class="chapter-item expanded "><a href="../builtins/overlay.html"><strong aria-hidden="true">19.46.</strong> OVERLAY</a></li><li class="chapter-item expanded "><a href="../builtins/pos.html"><strong aria-hidden="true">19.47.</strong> POS</a></li><li class="chapter-item expanded "><a href="../builtins/qualify.html"><strong aria-hidden="true">19.48.</strong> QUALIFY</a></li><li class="chapter-item expanded "><a href="../builtins/queued.html"><strong aria-hidden="true">19.49.</strong> QUEUED</a></li><li class="chapter-item expanded "><a href="../builtins/random.html"><strong aria-hidden="true">19.50.</strong> RANDOM</a></li><li class="chapter-item expanded "><a href="../builtins/reverse.html"><strong aria-hidden="true">19.51.</strong> REVERSE</a></li><li class="chapter-item expanded "><a href="../builtins/right.html"><strong aria-hidden="true">19.52.</strong> RIGHT</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncadd.html"><strong aria-hidden="true">19.53.</strong> RXFUNCADD</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncdrop.html"><strong aria-hidden="true">19.54.</strong> RXFUNCDROP</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncquery.html"><strong aria-hidden="true">19.55.</strong> RXFUNCQUERY</a></li><li class="chapter-item expanded "><a href="../builtins/rxqueue.html"><strong aria-hidden="true">19.56.</strong> RXQUEUE</a></li><li class="chapter-item expanded "><a href="../builtins/setlocal.html"><strong aria-hidden="true">19.57.</strong> SETLOCAL</a></li><li class="chapter-item expanded "><a href="../builtins/sign.html"><strong aria-hidden="true">19.58.</strong> SIGN</a></li><li class="chapter-item expanded "><a href="../builtins/sourceline.html"><strong aria-hidden="true">19.59.</strong> SOURCELINE</a></li><li class="chapter-item expanded "><a href="../builtins/space.html"><strong aria-hidden="true">19.60.</strong> SPACE</a></li><li class="chapter-item expanded "><a href="../builtins/stream.html"><strong aria-hidden="true">19.61.</strong> STREAM</a></li><li class="chapter-item expanded "><a href="../builtins/strip.html"><strong aria-hidden="true">19.62.</strong> STRIP</a></li><li class="chapter-item expanded "><a href="../builtins/substr.html"><strong aria-hidden="true">19.63.</strong> SUBSTR</a></li><li class="chapter-item expanded "><a href="../builtins/subword.html"><strong aria-hidden="true">19.64.</strong> SUBWORD</a></li><li class="chapter-item expanded "><a href="../builtins/symbol.html"><strong aria-hidden="true">19.65.</strong> SYMBOL</a></li><li class="chapter-item expanded "><a href="../builtins/time.html"><strong aria-hidden="true">19.66.</strong> TIME</a></li><li class="chapter-item expanded "><a href="../builtins/trace.html"><strong aria-hidden="true">19.67.</strong> TRACE</a></li><li class="chapter-item expanded "><a href="../builtins/translate.html"><strong aria-hidden="true">19.68.</strong> TRANSLATE</a></li><li class="chapter-item expanded "><a href="../builtins/trunc.html"><strong aria-hidden="true">19.69.</strong> TRUNC</a></li><li class="chapter-item expanded "><a href="../builtins/upper.html"><strong aria-hidden="true">19.70.</strong> UPPER</a></li><li class="chapter-item expanded "><a href="../builtins/userid.html"><strong aria-hidden="true">19.71.</strong> USERID</a></li><li class="chapter-item expanded "><a href="../builtins/value.html"><strong aria-hidden="true">19.72.</strong> VALUE</a></li><li class="chapter-item expanded "><a href="../builtins/var.html"><strong aria-hidden="true">19.73.</strong> VAR</a></li><li class="chapter-item expanded "><a href="../builtins/verify.html"><strong aria-hidden="true">19.74.</strong> VERIFY</a></li><li class="chapter-item expanded "><a href="../builtins/word.html"><strong aria-hidden="true">19.75.</strong> WORD</a></li><li class="chapter-item expanded "><a href="../builtins/wordindex.html"><strong aria-hidden="true">19.76.</strong> WORDINDEX</a></li><li class="chapter-item expanded "><a href="../builtins/wordlength.html"><strong aria-hidden="true">19.77.</strong> WORDLENGTH</a></li><li class="chapter-item expanded "><a href="../builtins/wordpos.html"><strong aria-hidden="true">19.78.</strong> WORDPOS</a></li><li class="chapter-item expanded "><a href="../builtins/words.html"><strong aria-hidden="true">19.79.</strong> WORDS</a></li><li class="chapter-item expanded "><a href="../builtins/x2b.html"><strong aria-hidden="true">19.80.</strong> X2B</a></li><li class="chapter-item expanded "><a href="../builtins/x2c.html"><strong aria-hidden="true">19.81.</strong> X2C</a></li><li class="chapter-item expanded "><a href="../builtins/x2d.html"><strong aria-hidden="true">19.82.</strong> X2D</a></li><li class="chapter-item expanded "><a href="../builtins/xrange.html"><strong aria-hidden="true">19.83.</strong> XRANGE</a></li></ol></li><li class="chapter-item expanded "><a href="../experimental/index.html"><strong aria-hidden="true">20.</strong> Experimental language features</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../experimental/unicode-literals.html"><strong aria-hidden="true">20.1.</strong> UNICODE_LITERALS</a></li></ol></li><li class="chapter-item expanded "><a href="../deviations.html"><strong aria-hidden="true">21.</strong> Deviations</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="tlssocket"><a class="header" href="#tlssocket">TLSSocket</a></h1>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-251">D251</a>, <a href="../deviations.html#deviation-253">D253</a></p>
+<p>A <code>TLSSocket</code> of <a href="index.html">the ooSockets package</a> is a
+<a href="tcpsocket.html"><code>TCPSocket</code></a> whose bytes go through TLS: it reads, writes,
+waits and closes as a <code>TCPSocket</code> does, and its TLS methods answer what the
+handshake agreed on. A plain <code>TCPSocket</code> or <code>UnixSocket</code> becomes the same with
+<code>startTLS</code> or <code>startTLSServer</code>. The examples trust a server's certificate made
+for <code>localhost</code> and <code>127.0.0.1</code>, which they write to a file first.</p>
+<div class="rule" id="r-oosockets.tlssocket.new"><a href="#r-oosockets.tlssocket.new">[oosockets.tlssocket.new]</a></div>
+<p><code>new(host, port [, options] [, connectTimeout] [, localAddress] [, localPort])</code>
+connects as <a href="tcpsocket.html#r-oosockets.tcpsocket.new"><code>TCPSocket~new</code></a> does and then makes
+the TLS handshake as the client, within what is left of <code>connectTimeout</code>, or
+without a limit where it is omitted. <code>options</code> is a
+<a href="tlsoptions.html"><code>TLSOptions</code></a>, and where it is omitted or <code>.nil</code> the defaults
+of <code>TLSOptions~new</code> are used, so that the system decides whether the server's
+certificate is trusted. Options that are not a <code>TLSOptions</code> raise
+<code>SYNTAX 88.914</code>, and a host that is a collection raises <code>SYNTAX 88.938</code>, both
+before anything is looked up: the certificate is verified for one host, and a
+list of hosts to try is a <code>TCPSocket</code>'s, which <code>startTLS</code> with the name the
+certificate has secures. Where the handshake fails, the socket is closed and
+<code>new</code> raises <a href="#r-oosockets.tlssocket.errors">the errors</a>. A halt during the
+handshake closes the socket too. When a change to the system's trusted
+certificates made while the program runs is seen by a later handshake is not
+specified.</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+say srv~string~word(2)
+reply = .Server~new~start("echo", srv)
+options = .TLSOptions~new~trust("site.pem")
+c = .TLSSocket~new("localhost", srv~localPort, options, 10)
+say c~secure c~protocol c~serverName
+say c~peerCertificate~subject (c~peerCertificate == c~peerCertificate)
+c~lineOut("hello")
+say c~lineIn
+c~close
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+::requires "oosockets.cls"
+::class Server
+::method echo
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  line = s~lineIn
+  s~lineOut(line)
+  answer = s~class~id s~secure s~protocol s~serverName s~applicationProtocol"."
+  s~close
+  return answer
+</code></pre>
+<pre><code class="language-output">TLSServerSocket
+1 TLSv1.3 localhost
+CN=localhost 1
+hello
+TLSSOCKET 1 TLSv1.3 localhost .
+</code></pre>
+<div class="rule" id="r-oosockets.tlssocket.name"><a href="#r-oosockets.tlssocket.name">[oosockets.tlssocket.name]</a></div>
+<p>A client asks for the host it was given, without a dot at its end, and
+verifies the server's certificate for it (<a href="index.html#r-oosockets.index.trust">the trust
+rules</a>): a host name is sent to the server as the
+name the client asks for, and an address is verified as an address and sends
+no name.</p>
+<div class="rule" id="r-oosockets.tlssocket.errors"><a href="#r-oosockets.tlssocket.errors">[oosockets.tlssocket.errors]</a></div>
+<p>Every failure of a <code>TLSSocket</code>, of <code>startTLS</code> and <code>startTLSServer</code>, and of a
+socket's options once TLS has started on it raises <code>SYNTAX 48.4</code>
+(<a href="index.html#r-oosockets.index.errors.codes">the codes</a>). A failure of the socket
+underneath, such as a connection refused, a host not found or a socket closed,
+keeps the system's name and number for it and the place <code>SOCKET</code>. A handshake
+that runs out of time is <code>timed out</code> with the name <code>ETIMEDOUT</code> and the place
+<code>TLS</code>, and a failure of the handshake itself has the place <code>TLS</code>
+(<a href="#r-oosockets.tlssocket.failures">the failure rule</a>).</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+port = srv~localPort
+srv~close
+signal on syntax
+s = .TLSSocket~new("127.0.0.1", port, , 5)
+syntax:
+c = condition("o")
+say c~code c~additional[2] c~additional[5]
+parse value c~additional[1] with what " ("
+say what
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.4 ECONNREFUSED SOCKET
+connection refused
+</code></pre>
+<div class="rule" id="r-oosockets.tlssocket.failures"><a href="#r-oosockets.tlssocket.failures">[oosockets.tlssocket.failures]</a></div>
+<p>What a failed handshake says, as the first item of <code>ADDITIONAL</code>, is the same
+on every system. A certificate that does not verify says <a href="index.html#r-oosockets.index.trust.words">the certificate's
+words</a> alone. The other end's close of the
+connection before the handshake was made says <code>the peer closed the connection during the handshake</code>, with the name <code>EOF</code> and the number <code>0</code>. Its reset of the
+connection says <code>connection reset by peer</code>, with the name <code>ECONNRESET</code>, the
+system's number and the place <code>SOCKET</code>, as for any <a href="index.html#r-oosockets.index.errors.additional">system
+failure</a>. Any other
+failure says <code>handshake failed:</code> and words for what failed: <code>no application protocol in common</code>, <code>alert from the peer:</code> with the alert's name in words,
+<code>the peer does not speak TLS</code>, <code>the peer broke the protocol</code>, <code>no version or cipher in common</code>, or <code>the protocol failed</code>, with the name <code>TLS</code> and the
+number <code>0</code>. The fourth item's text, and words after a colon that follow those
+(<a href="index.html#r-oosockets.index.errors.what">the words rule</a>), are not specified. A socket
+whose handshake failed shows <code>ERROR:TLS handshake failed:</code> and the same words
+in its <code>description</code>.</p>
+<div class="rule" id="r-oosockets.tlssocket.failures.names"><a href="#r-oosockets.tlssocket.failures.names">[oosockets.tlssocket.failures.names]</a></div>
+<p>The name and number of a certificate that does not verify are
+<code>X509_V_ERR_CERT_HAS_EXPIRED</code> and <code>10</code> for <code>certificate has expired</code>,
+<code>X509_V_ERR_CERT_NOT_YET_VALID</code> and <code>9</code> for <code>certificate is not valid yet</code>,
+<code>X509_V_ERR_HOSTNAME_MISMATCH</code> and <code>62</code> for <code>certificate does not match the host name</code>, <code>X509_V_ERR_INVALID_PURPOSE</code> and <code>26</code> for one not for a TLS
+server or client, <code>X509_V_ERR_CERT_REVOKED</code> and <code>23</code> for <code>certificate is revoked</code>, and <code>X509_V_ERR_APPLICATION_VERIFICATION</code> and <code>50</code> for <code>certificate is not one of those pinned</code>. A certificate that is not trusted has
+<code>X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT</code> and <code>18</code> where it signs itself, and
+<code>X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY</code> and <code>20</code> otherwise. Any other
+has <code>TLS</code> and <code>0</code>.</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+s = .TCPSocket~new("127.0.0.1", srv~localPort)
+s~readTimeout = 10
+signal on syntax
+s~startTLS("other.example", .TLSOptions~new~trust("site.pem"))
+syntax:
+c = condition("o")
+parse value c~additional[1] with what " ("
+parse var what what ":"
+say c~code "["what"]" c~additional[2] c~additional[3] c~additional[5]
+say s~description
+say reply~result~left(17)
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  signal on syntax
+  s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  return "made"
+syntax:
+  s~close
+  return condition("o")~additional[1]
+</code></pre>
+<pre><code class="language-output">48.4 [certificate does not match the host name] X509_V_ERR_HOSTNAME_MISMATCH 62 TLS
+UNKNOWN:
+handshake failed:
+</code></pre>
+<div class="rule" id="r-oosockets.tlssocket.failures.kind"><a href="#r-oosockets.tlssocket.failures.kind">[oosockets.tlssocket.failures.kind]</a></div>
+<p>The kind of a failed handshake, the sixth item of <code>ADDITIONAL</code> (<a href="index.html#r-oosockets.index.errors.kind">the
+kinds</a>), is <code>CERTIFICATE</code> for a certificate
+that does not verify and for a client that sent none where the server
+requires one, but <code>REVOKED</code> for <code>certificate is revoked</code>. It is <code>CLOSED</code> for
+the other end's close or reset during the handshake, <code>TIMEOUT</code> for a handshake that
+runs out of time, and <code>OTHER</code> for any other failure, an alert from the other
+end included, whatever certificate the alert names. A refusal of the
+package's own, such as <code>data arrived before the TLS handshake</code> or a file that
+<code>TLSOptions</code> cannot use, is <code>OTHER</code> too.</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+do how over "a certificate", "a close", "a close unread", "a reset"
+  do
+    s = .TLSSocket~new("localhost", srv~localPort, , 10)
+  catch c = syntax
+    parse value c~additional[1] with what " ("
+    parse var what what ":"
+    say how":" c~additional[6] "["what"]"
+  end
+end
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  catch syntax
+  end
+  s~close
+  s = srv~accept
+  s~readTimeout = 10
+  s~read
+  s~close
+  s = srv~accept
+  call syssleep 0.3
+  s~close
+  s = srv~accept
+  call syssleep 0.3
+  s~abort
+</code></pre>
+<pre><code class="language-output">a certificate: CERTIFICATE [certificate is not trusted]
+a close: CLOSED [the peer closed the connection during the handshake]
+a close unread: CLOSED [the peer closed the connection during the handshake]
+a reset: CLOSED [connection reset by peer]
+</code></pre>
+<h2 id="what-the-handshake-agreed-on"><a class="header" href="#what-the-handshake-agreed-on">What the handshake agreed on</a></h2>
+<div class="rule" id="r-oosockets.tlssocket.secure"><a href="#r-oosockets.tlssocket.secure">[oosockets.tlssocket.secure]</a></div>
+<p><code>secure</code> returns <code>.true</code> once TLS has started on the connection: for a
+<code>TLSSocket</code>, for a socket a <code>TLSServerSocket</code> accepted before its handshake is
+made, and after <code>startTLS</code> or <code>startTLSServer</code>. It returns <code>.false</code> for a
+connection without TLS (<a href="tcpsocket.html#r-oosockets.tcpsocket.plain">the plain rule</a>).</p>
+<div class="rule" id="r-oosockets.tlssocket.protocol"><a href="#r-oosockets.tlssocket.protocol">[oosockets.tlssocket.protocol]</a></div>
+<p><code>protocol</code> returns the version the handshake agreed on, <code>TLSv1.3</code> or
+<code>TLSv1.2</code>, and <code>cipher</code> the cipher suite's name as IANA registers it, such as
+<code>TLS_AES_256_GCM_SHA384</code>. Both return the null string where no handshake was
+made.</p>
+<div class="rule" id="r-oosockets.tlssocket.alpn"><a href="#r-oosockets.tlssocket.alpn">[oosockets.tlssocket.alpn]</a></div>
+<p><code>applicationProtocol</code> returns the application protocol the two ends agreed
+on (<a href="tlsoptions.html#r-oosockets.tlsoptions.protocols"><code>TLSOptions~protocols</code></a>), the null
+string where either offered none. Where both offer some and none is in common,
+the handshake fails with <code>no application protocol in common</code>.</p>
+<div class="rule" id="r-oosockets.tlssocket.servername"><a href="#r-oosockets.tlssocket.servername">[oosockets.tlssocket.servername]</a></div>
+<p><code>serverName</code> returns the name the client asked for, without a dot at its end:
+on the client, the name it was given, and the null string for an address; on
+the server, the name as the client wrote it, its case kept, and the null
+string where the client asked for none.</p>
+<div class="rule" id="r-oosockets.tlssocket.peercertificate"><a href="#r-oosockets.tlssocket.peercertificate">[oosockets.tlssocket.peercertificate]</a></div>
+<p><code>peerCertificate</code> returns the other end's certificate as a
+<a href="certificate.html"><code>Certificate</code></a>, the same object each time, or <code>.nil</code> where
+the other end presented none or no handshake was made. <code>peerCertificates</code>
+returns a new array of the certificates the other end sent, its own first,
+each the same object each time; it is empty where <code>peerCertificate</code> is
+<code>.nil</code>.</p>
+<div class="rule" id="r-oosockets.tlssocket.acceptedissuers"><a href="#r-oosockets.tlssocket.acceptedissuers">[oosockets.tlssocket.acceptedissuers]</a></div>
+<p><code>acceptedIssuers</code> returns, on a client, a new array of the names of the
+authorities a server that asks for a client's certificate named, each as a
+<code>Certificate</code>'s <code>subject</code> shows a name. It is empty on a server, and where
+the server asked for no certificate or named none.</p>
+<div class="rule" id="r-oosockets.tlssocket.after"><a href="#r-oosockets.tlssocket.after">[oosockets.tlssocket.after]</a></div>
+<p>What the handshake agreed on is kept once the socket is closed: <code>secure</code>,
+<code>protocol</code>, <code>cipher</code>, <code>applicationProtocol</code>, <code>serverName</code>, <code>peerCertificate</code>,
+<code>peerCertificates</code> and <code>acceptedIssuers</code> answer as before.</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+reply = .Server~new~start("echo", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c~lineOut("hello")
+say c~lineIn
+c~close
+say c~secure c~protocol c~serverName c~peerCertificate~subject c~state
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+::requires "oosockets.cls"
+::class Server
+::method echo
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  s~lineOut(s~lineIn)
+  signal on notready
+  s~lineIn
+notready:
+  answer = s~description
+  s~close
+  return answer
+</code></pre>
+<pre><code class="language-output">hello
+1 TLSv1.3 localhost CN=localhost UNKNOWN
+NOTREADY:EOF
+</code></pre>
+<h2 id="the-stream"><a class="header" href="#the-stream">The stream</a></h2>
+<div class="rule" id="r-oosockets.tlssocket.held"><a href="#r-oosockets.tlssocket.held">[oosockets.tlssocket.held]</a></div>
+<p>TLS holds output of its own: the records it has made and not written, and
+before the handshake is made the bytes given to it. A write returns once they
+are written too, and <code>flush</code>, <code>close</code> and <code>shutdownOutput</code> wait for them, all
+within <code>writeTimeout</code>, and a socket is writable for <code>select</code> once they are
+written (<a href="#r-oosockets.tlssocket.deviation.253">the deviation rule</a>).</p>
+<div class="rule" id="r-oosockets.tlssocket.end"><a href="#r-oosockets.tlssocket.end">[oosockets.tlssocket.end]</a></div>
+<p>The stream ends where the other end says it closes the connection (TLS's
+<code>close_notify</code>) and also where it closes the connection without saying so,
+once the handshake is made: the read raises <code>NOTREADY</code> and the socket's
+<code>description</code> is <code>NOTREADY:EOF</code>. Bytes TLS has taken in and not handed over
+count for <code>chars</code>, <code>available</code> and <code>select</code> as bytes that have come.</p>
+<div class="rule" id="r-oosockets.tlssocket.close"><a href="#r-oosockets.tlssocket.close">[oosockets.tlssocket.close]</a></div>
+<p><code>close</code> and <code>shutdownOutput</code> tell the other end the connection closes before
+the socket's output is shut, after what was written (<a href="#r-oosockets.tlssocket.held">the held
+rule</a>). Where the other end has gone, a <code>close</code>
+that had written everything but TLS's closing message ends as a close without
+TLS does, and one that had more left fails as a write whose connection failed
+does (<a href="#r-oosockets.tlssocket.deviation.253">the deviation rule</a>). <code>abort</code> says nothing and resets the
+connection. A close that waits with <code>linger</code> takes a reset the other end
+answers TLS's closing message with as the other end's close.</p>
+<h2 id="starttls"><a class="header" href="#starttls">startTLS</a></h2>
+<div class="rule" id="r-oosockets.tlssocket.starttls"><a href="#r-oosockets.tlssocket.starttls">[oosockets.tlssocket.starttls]</a></div>
+<p><code>startTLS([serverName] [, options])</code> makes a connected <code>TCPSocket</code> or
+<code>UnixSocket</code> TLS's client and returns the socket, once the handshake is made
+within <code>readTimeout</code>. <code>serverName</code> is the name the client asks for and
+verifies by (<a href="#r-oosockets.tlssocket.name">the name rule</a>); where it is omitted
+or <code>.nil</code>, it is the host the socket was connected to, as <code>string</code> shows it,
+or a <code>UnixSocket</code>'s path. A name that is no host name or address raises
+<code>SYNTAX 48.4</code> with <code>not a host name or address</code> and closes the socket
+(<a href="#r-oosockets.tlssocket.deviation.251">the deviation rule</a>). <code>options</code> are as
+<code>TLSSocket~new</code>'s. TLS that has already started on
+the connection raises <code>SYNTAX 48.4</code> with <code>TLS has already started on this connection</code>, and a socket whose input has been shut raises it with <code>the input has been shut down</code> and the place <code>SOCKET</code>, as the socket refuses, the
+connection as it was. A failed handshake, or one a
+halt ends, closes the socket, and the failure names <code>serverName</code> and the port.
+More than two arguments raise <code>SYNTAX 93.902</code>. Whether bytes that
+<code>bufferOutput</code> kept and that were not written before <code>startTLS</code> go in clear or
+through TLS is not specified.</p>
+<div class="rule" id="r-oosockets.tlssocket.starttls.before"><a href="#r-oosockets.tlssocket.starttls.before">[oosockets.tlssocket.starttls.before]</a></div>
+<p>Bytes that came before the handshake and that no <code>peek</code> answered are refused:
+<code>startTLS</code> and <code>startTLSServer</code> raise <code>SYNTAX 48.4</code> with <code>data arrived before the TLS handshake</code>, and close the socket, as they could be read as if TLS had
+protected them. Bytes a <code>peek</code> answered, or that had come when it answered,
+are the other end's first TLS message: <code>startTLSServer</code> gives them to the
+handshake (<a href="tlsserversocket.html#r-oosockets.tlsserversocket.starttlsserver"><code>startTLSServer</code></a>).</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+s = .TCPSocket~new("127.0.0.1", srv~localPort)
+s~readTimeout = 10
+say s~lineIn
+call syssleep 0.2
+signal on syntax
+s~startTLS("localhost", .TLSOptions~new~trust("site.pem"))
+syntax:
+c = condition("o")
+parse value c~additional[1] with what " ("
+say c~code what
+say s~description
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~charOut("220 ready" || "0d0a"x || "INJECTED" || "0d0a"x)
+  s~readTimeout = 5
+  do
+    s~read
+  catch notready
+  end
+  s~close
+</code></pre>
+<pre><code class="language-output">220 ready
+48.4 data arrived before the TLS handshake
+UNKNOWN:
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-oosockets.tlssocket.deviation.251"><a href="#r-oosockets.tlssocket.deviation.251">[oosockets.tlssocket.deviation.251]</a> <a class="deviation-link" href="../deviations.html#deviation-251">Deviation 251</a></div>
+<p>A name that is no host name or address, such as <code>""</code> or <code>127.1</code>, is refused
+before any handshake: <code>startTLS</code> raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> and the place <code>TLS</code>, and closes the socket, as a failed <code>startTLS</code>
+does, and <code>TLSSocket~new</code> raises the same before it connects. ooRexx starts the
+handshake with such a name. With <code>""</code> it checks no name at all, so that a
+certificate made for any host is accepted; another name, such as <code>127.1</code>, is
+checked as a host name (<a href="../deviations.html">Deviation 251</a>).</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~readTimeout = 2
+signal on syntax name started
+c~startTLS("")
+started:
+call show condition("o")
+say c~description
+signal on syntax name made
+t = .TLSSocket~new("127.1", srv~localPort, , 2)
+made:
+call show condition("o")
+s~close
+srv~close
+exit
+show: procedure
+  use arg co
+  parse value co~additional[1] with what " ("
+  say co~code what co~additional[5]
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.4 not a host name or address TLS
+UNKNOWN:
+48.4 not a host name or address TLS
+</code></pre>
+<div class="rule" id="r-oosockets.tlssocket.deviation.253"><a href="#r-oosockets.tlssocket.deviation.253">[oosockets.tlssocket.deviation.253]</a> <a class="deviation-link" href="../deviations.html#deviation-253">Deviation 253</a></div>
+<p>Where a write has timed out with records that TLS has made and not written,
+<code>flush</code> waits for them within <code>writeTimeout</code> and raises <code>NOTREADY</code> with the
+description <code>NOTREADY:TIMEOUT</code> if it cannot write them, and a <code>close</code> whose
+other end has gone before they were written fails as a write whose connection
+failed does, with <code>ERROR:ECONNRESET</code> and the system's words
+(<a href="#r-oosockets.tlssocket.held">the held rule</a>). ooRexx's <code>flush</code> answers
+<code>READY:</code> without writing them, and its <code>close</code> answers <code>READY:</code> and loses them
+(<a href="../deviations.html">Deviation 253</a>).</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c~lineOut("hi")
+c~writeTimeout = 0.5
+say "charOut" (c~charOut(copies("x", 8000000)) &gt; 0) c~description
+c~writeTimeout = 0.3
+say "flush" c~flush c~description
+call syssleep 1.5
+say "close" c~close~word(1) c~description~word(1)
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  line = s~lineIn
+  call syssleep 1
+  s~close
+  return "server read" line
+</code></pre>
+<pre><code class="language-output">charOut 1 NOTREADY:TIMEOUT
+flush NOTREADY:TIMEOUT NOTREADY:TIMEOUT
+close ERROR:ECONNRESET ERROR:ECONNRESET
+server read hi
+</code></pre>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../oosockets/certificate.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../oosockets/tlsserversocket.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../oosockets/certificate.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../oosockets/tlsserversocket.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../assets/version-picker.js"></script>
+        <script src="../assets/rexx-highlight.js"></script>
+
+
+    </div>
+    </body>
+</html>
