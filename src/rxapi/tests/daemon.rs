@@ -479,8 +479,8 @@ fn fill_leaving(output: &mut PipeReader, input: &mut PipeWriter, room: usize) ->
 /// `sigterm_sent_as_the_socket_appears_stops_the_daemon` checks on Linux.
 ///
 /// With the signal ignored, the daemon's reset of its disposition to the default is what keeps
-/// it pending where an ignored signal is thrown away though blocked. Linux keeps it pending, so
-/// only another platform tests that reset.
+/// it pending where an ignored signal is thrown away though blocked, as macOS does. Linux keeps
+/// it pending, so there only the block is tested.
 #[test]
 fn sigterm_stops_a_daemon_that_started_with_it_blocked_or_ignored() {
     for how in [Holding::Blocked, Holding::Ignored] {
