@@ -264,6 +264,7 @@ use trace::ChunkTrace;
 // (`plan.rs`, beside `plan_for`) is the cache that makes compiling a body once
 // rather than once per entry.
 mod ir;
+mod primitive_lowering;
 
 // Native code for hot flat loops, behind the `jit` feature.
 #[cfg(feature = "jit")]
@@ -5042,6 +5043,20 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
             Err(ir::Refused::Body(width)) => out.push_str(&format!("(refused: {width:?})\n")),
             Err(ir::Refused::Operand) => out.push_str("(refused: Operand)\n"),
         }
+    }
+    Ok(out)
+}
+
+/// A verified diagnostic projection of the narrow primitive loop subset.
+/// This does not install or execute an experimental tier.
+#[doc(hidden)]
+pub fn render_primitive_loops(text: Vec<u8>) -> Result<String, String> {
+    let program = correxxt_parse::parse_program(text).map_err(|error| format!("{error:?}"))?;
+    let mut out = String::from("Primitive loops: diagnostic only; not executable Rexx IR.\n");
+    for (body, what, kind) in ir_bodies(&program) {
+        out.push_str(&format!("=== {what} ===\n"));
+        let plan = plan::Plan::build(body, &program.symbols, Some(&program.source), kind);
+        primitive_lowering::dump(&mut out, body, &program.symbols, &program.source, &plan)?;
     }
     Ok(out)
 }
