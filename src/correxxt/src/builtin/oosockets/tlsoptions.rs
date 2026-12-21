@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
-use rustls_pki_types::CertificateDer;
+use rustls_pki_types::{CertificateDer, CertificateRevocationListDer};
 
 use super::error;
 use super::network::check_count;
@@ -26,6 +26,8 @@ struct Lists {
     trusted: Vec<CertificateDer<'static>>,
     own: Vec<Own>,
     pins: Vec<[u8; 32]>,
+    /// The revocation lists of each `revocationList`, in the order given.
+    revocation: Vec<Vec<CertificateRevocationListDer<'static>>>,
 }
 
 /// The native state of a `TLSOptions` object. A copy of the object has
@@ -64,6 +66,8 @@ impl Held {
             own: lists.own.clone(),
             client_auth: self.client_auth,
             pins: lists.pins.clone(),
+            revocation_lists: lists.revocation.iter().flatten().cloned().collect(),
+            revocation_sources: lists.revocation.len(),
             protocols: self.protocols.clone(),
             min_version: self.min_version,
             max_version: self.max_version,
@@ -246,6 +250,24 @@ pub(crate) fn trust(
     change(interp, receiver, |held| {
         held.lists.trusted.extend(certificates);
     })?;
+    Ok(None)
+}
+
+/// `revocationList(file)`: adds the revocation lists of a file, which the
+/// verifiers check the other end's certificates against
+/// (`r[oosockets.tlsoptions.revocationlist]`). It answers nothing.
+pub(crate) fn revocation_list(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 1, 1)?;
+    read(interp, receiver)?;
+    let file = interp.string_representation(args[0].unwrap_or(ObjRef::NIL))?;
+    let lists =
+        files::revocation_lists(&path(interp, &file)).map_err(|why| unusable(&file, &why))?;
+    change(interp, receiver, |held| held.lists.revocation.push(lists))?;
     Ok(None)
 }
 
@@ -641,7 +663,8 @@ fn counted(count: usize, one: &str) -> String {
 /// The settings in a line, as `string` says them
 /// (`r[oosockets.tlsoptions.string]`): the versions, what is trusted and the
 /// stapling always, then this end's certificates, the clients' certificate,
-/// the pins and the application protocols where they are set. No file and
+/// the revocation lists, the pins and the application protocols where they
+/// are set. No file and
 /// no password is in it.
 fn line(settings: &Settings) -> Vec<u8> {
     let mut parts = vec![if settings.min_version == settings.max_version {
@@ -669,6 +692,10 @@ fn line(settings: &Settings) -> Vec<u8> {
             "client certificate: {}",
             settings.client_auth.word()
         ));
+    }
+
+    if settings.revocation_sources > 0 {
+        parts.push(counted(settings.revocation_sources, "revocation list"));
     }
     // The package has no setting of stapling: the line says that setting's
     // default.

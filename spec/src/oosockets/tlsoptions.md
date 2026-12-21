@@ -17,7 +17,8 @@ the certificates are verified with them. No setting turns the verification off.
 r[oosockets.tlsoptions.new]
 `new` returns a `TLSOptions` that trusts no certificate explicitly, so that the
 system decides ([the system rule](r:oosockets.index.trust.system)), has no
-certificate of its own, pins nothing, speaks no application protocol, has
+certificate of its own, pins nothing, has no revocation list, speaks no
+application protocol, has
 `clientCertificate` `none`, `minVersion` `1.2` and `maxVersion` `1.3`. It
 takes no argument, and one raises `SYNTAX 93.902` ([the deviation
 rule](r:oosockets.tlsoptions.deviation.223)).
@@ -36,8 +37,8 @@ none 1.2 1.3
 
 r[oosockets.tlsoptions.copy]
 A copy of a `TLSOptions` (`copy`) has the settings the original has when it
-is made, all of them its own: what `trust`, `certificate` or `pin` adds to
-either afterwards is not in the other, and assigning `clientCertificate`,
+is made, all of them its own: what `trust`, `certificate`, `pin` or
+`revocationList` adds to either afterwards is not in the other, and assigning `clientCertificate`,
 `minVersion`, `maxVersion` or `protocols` in the copy does not change the
 original, nor the other way round.
 
@@ -162,7 +163,10 @@ name as it was given, a colon and what is wrong, as what failed: `no such file
 or directory`, `permission denied`, `not a certificate file (PEM, DER or
 PKCS#12)`, `no certificate in the file`, `no private key in the file`, `cannot
 read the private key`, `the private key is not the certificate's`, `wrong
-password for the PKCS#12 file`, `cannot read the PKCS#12 file`; where more
+password for the PKCS#12 file`, `cannot read the PKCS#12 file`, and for
+[`revocationList`](r:oosockets.tlsoptions.revocationlist) `no revocation list
+in the file`, `a delta revocation list is not taken`, `an indirect revocation
+list is not taken`, `cannot read the revocation list`; where more
 can be said, it follows after a colon, and the words after that colon are not
 specified. The condition's other items of `ADDITIONAL` are the null string,
 `0`, the null string, `TLS` and the [kind](r:oosockets.index.errors.kind)
@@ -434,6 +438,67 @@ ABCD000000000000000000000000000000000000000000000000000000000000
 88.917 1
 ```
 
+## Revocation lists
+
+r[oosockets.tlsoptions.revocationlist]
+`revocationList(file)` adds the revocation lists of a file to those the
+verification checks the other end's certificates against, and returns nothing.
+The file is PEM text, whose every `X509 CRL` block is a list, or the DER bytes
+of one list; a relative file name is taken from the current directory. Each
+list must be a complete one: a delta list, and an indirect list, which names
+certificates its issuer did not issue, are refused. A file that holds no list,
+or a list that cannot be read or is refused, raises [the files'
+error](r:oosockets.tlsoptions.files.errors), and none of the file's lists is
+added. Fewer than one argument raise `SYNTAX 93.901`, more than one `93.902`.
+
+```rexx
+nl = "0a"x
+crl = "-----BEGIN X509 CRL-----"nl ||,
+  "MIGxMFkCAQEwCgYIKoZIzj0EAwIwGDEWMBQGA1UEAwwNZXhhbXBsZSBsaXN0cxcN"nl ||,
+  "MjYwMTAxMDAwMDAwWhgPMjEyNjExMjcxNDU4MjVaoA4wDDAKBgNVHRQEAwIBEDAK"nl ||,
+  "BggqhkjOPQQDAgNIADBFAiEAt9mDULJbsoWM3n6/OCocz1uXEII05MGSeLOMmznw"nl ||,
+  "HTECICARqZk19bZJDHYNDgjqIPYPal922j/dudfb/O9/RViZ"nl ||,
+  "-----END X509 CRL-----"nl
+call charout "lists.pem", crl
+call charout "lists.pem"
+o = .TLSOptions~new~~revocationList("lists.pem")
+say o
+signal on syntax
+o~revocationList("no-such-file.crl")
+syntax:
+say condition("o")~code condition("o")~additional[1]
+::requires "oosockets.cls"
+```
+
+```output
+TLS 1.2-1.3, trust: system, 1 revocation list, stapling: request
+48.4 cannot use no-such-file.crl: no such file or directory
+```
+
+r[oosockets.tlsoptions.revocationlist.check]
+The lists are checked where certificates are [trusted
+explicitly](r:oosockets.index.trust.explicit): a client checks its server's
+chain against them, and a server that asks its clients for a certificate
+checks a client's. A certificate of the chain that a list of its issuer
+names is revoked: the handshake fails with the words `certificate is revoked`
+and the [kind](r:oosockets.index.errors.kind) `REVOKED`. A list of the
+issuer whose signature the issuer's key does not verify fails the handshake
+with the words `revocation list is not valid` and the kind `CERTIFICATE`. A
+certificate whose issuer has no list given is not revoked, and a list is used
+whatever its dates say. Where the system decides what is trusted ([the
+system rule](r:oosockets.index.trust.system)), and for a certificate taken as
+[the other end's itself](r:oosockets.index.trust.exact), the lists are not
+checked.
+
+> ooRexx's ooSockets documents more of revocation lists than this page
+> specifies, and correxxt does not implement it (#1954): delta and indirect
+> lists, with the certificates of an indirect list's issuers in the file;
+> `RevocationList` objects, which `revocationList` also takes, and
+> `revocationLists`, which returns them; a file read again when it changes; the
+> refusal of a list that has expired, or whose issuer's certificate is at hand
+> and does not verify its signature; the five items that `ADDITIONAL` adds for
+> a certificate a list revokes; and the words of these failures.
+
 ## The settings in a line
 
 r[oosockets.tlsoptions.string]
@@ -444,9 +509,11 @@ this order: `TLS` and the versions, `1.2-1.3` from `minVersion` to
 where nothing is trusted explicitly, else `trust:` and the count of the
 certificates trusted; `own:` and the count of this end's certificates, where it
 has any; `client certificate:` and the `clientCertificate` setting, where it is
-not `none`; `stapling: request`; the count of the pins, where there are any;
+not `none`; the count of the calls of `revocationList`, where there are any;
+`stapling: request`; the count of the pins, where there are any;
 and `protocols:` and the application protocols separated by blanks, where there
-are any. A count is a number and `certificate` or `pin`, with an `s` after it
+are any. A count is a number and `certificate`, `revocation list` or `pin`,
+with an `s` after it
 for any count but one. It takes no argument; one raises `SYNTAX 93.902` ([the
 deviation rule](r:oosockets.tlsoptions.deviation.223)).
 

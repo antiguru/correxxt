@@ -116,6 +116,10 @@ dns-lookup = "4"
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 # The certificate, key and name types `rustls` takes.
 rustls-pki-types = { version = "1.16.0", features = ["std"] }
+# The reading of the revocation lists `TLSOptions~revocationList` gives the
+# verifiers (`r[oosockets.tlsoptions.revocationlist]`). Already in the graph
+# through `rustls`.
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["alloc"] }
 # The system's own verification of a server's certificate where a program
 # trusts nothing explicitly (`r[oosockets.index.trust.system]`): the system's
 # verifier on Windows and macOS, the system's certificate store elsewhere.

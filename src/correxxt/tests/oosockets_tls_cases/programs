@@ -1,3 +1,4 @@
+# spec: oosockets.tlsoptions.revocationlist
 # spec: oosockets.tlsoptions.new oosockets.tlsoptions.trust oosockets.tlsoptions.trusted
 # spec: oosockets.tlsoptions.certificate oosockets.tlsoptions.certificate.names
 # spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
@@ -567,3 +568,48 @@ out> BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD
 out> no condition
 out> 97.1 Method "SUBJECT=" not found in object "a CERTIFICATE".
 out> 97.1 Method "MAKESTRING" not found in object "a CERTIFICATE".
+
+# revocationList: the lists of PEM text or DER, counted once a call, and the
+# files it refuses; it answers nothing, and a copy has the lists given before
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new
+drop result
+o~revocationList(d"revca.crl")
+say var("result") o
+o~~revocationList(d"revca.der.crl")
+c = o~copy
+o~~revocationList(d"revca.crl")
+say o
+say c
+do f over "nothing.crl", "revca.pem", "revdelta.crl", "self.pem"
+  do
+    .TLSOptions~new~~revocationList(d || f)
+    say "taken" f
+  catch e = syntax
+    a = e~additional
+    say e~code a[1] "|" a[2] a[3] a[5] a[6]
+  end
+end
+call try '.TLSOptions~new~revocationList'
+call try '.TLSOptions~new~revocationList(1, 2)'
+::requires "oosockets.cls"
+::routine try
+  signal on syntax
+  interpret arg(1)
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 0 TLS 1.2-1.3, trust: system, 1 revocation list, stapling: request
+out> TLS 1.2-1.3, trust: system, 3 revocation lists, stapling: request
+out> TLS 1.2-1.3, trust: system, 2 revocation lists, stapling: request
+out> 48.4 cannot use tests/oosockets_tls/nothing.crl: no such file or directory |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/revca.pem: no revocation list in the file |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/revdelta.crl: a delta revocation list is not taken |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/self.pem: no revocation list in the file |  0 TLS OTHER
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> 93.902 Too many arguments for method; the maximum is 1.

@@ -1,3 +1,4 @@
+# spec: oosockets.tlsoptions.revocationlist.check
 # spec: oosockets.tlssocket.new oosockets.tlssocket.name oosockets.tlssocket.errors
 # spec: oosockets.tlssocket.failures oosockets.tlssocket.failures.names
 # spec: oosockets.tlssocket.secure oosockets.tlssocket.protocol oosockets.tlssocket.alpn
@@ -575,6 +576,76 @@ rc> 0
 out> 16
 out> 0 1
 out> over TLS 0
+
+# a revocation list: a client refuses a server's certificate the list
+# revokes, and a server a client's; a certificate the list does not name, and
+# a list given without its use, change nothing
+program
+d = "tests/oosockets_tls/"
+do f over "revoked", "unrevoked"
+  do listed over .true, .false
+    srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d || f".pem"), "127.0.0.1")
+    reply = .Peer~new~start("serve", srv)
+    o = .TLSOptions~new~~trust(d"revca.pem")
+    if listed then o~revocationList(d"revca.crl")
+    say "server" f listed":" .Peer~new~connect(srv~localPort, o) "/" reply~result
+    srv~close
+  end
+end
+do f over "revokedclient", "unrevokedclient"
+  o = .TLSOptions~new~~certificate(d"server.pem")~~trust(d"revca.pem")~~revocationList(d"revca.der.crl")
+  o~clientCertificate = "require"
+  srv = .TLSServerSocket~new(0, o, "127.0.0.1")
+  reply = .Peer~new~start("serve", srv)
+  c = .TLSOptions~new~~trust(d"ca.pem")~~certificate(d || f".pem")
+  say "client" f":" .Peer~new~connect(srv~localPort, c) "/" reply~result
+  srv~close
+end
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"unrevoked.pem"), "127.0.0.1")
+reply = .Peer~new~start("serve", srv)
+o = .TLSOptions~new~~trust(d"revca.pem")~~revocationList(d"revbadsig.der.crl")
+say "bad signature:" .Peer~new~connect(srv~localPort, o) "/" reply~result
+srv~close
+::requires "oosockets.cls"
+::class Peer
+::method connect
+  use arg port, options
+  s = .nil
+  do
+    s = .TLSSocket~new("localhost", port, options, 10)
+    s~readTimeout = 10
+    s~lineOut("hi")
+    return s~lineIn
+  catch c = syntax
+    a = c~additional
+    return a[1]~left(a[1]~pos(" (") - 1) a[6]
+  catch notready
+    return s~description
+  finally
+    if s \== .nil then s~close
+  end
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~readTimeout = 10
+    line = s~lineIn
+    s~lineOut(line)
+    return "served" line
+  catch notready
+    return s~description
+  finally
+    s~close
+  end
+----
+rc> 0
+out> server revoked 1: certificate is revoked REVOKED / ERROR:TLS handshake failed: alert from the peer: certificate revoked
+out> server revoked 0: hi / served hi
+out> server unrevoked 1: hi / served hi
+out> server unrevoked 0: hi / served hi
+out> client revokedclient: ERROR:TLS handshake failed: alert from the peer: certificate revoked / ERROR:TLS handshake failed: certificate is revoked
+out> client unrevokedclient: hi / served hi
+out> bad signature: revocation list is not valid CERTIFICATE / ERROR:TLS handshake failed: alert from the peer: handshake failure
 
 # a TLSServerSocket: its string, the options it refuses, and a port in use
 program

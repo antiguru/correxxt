@@ -732,6 +732,10 @@ static LIBRARIES: &[RustLibrary] = &[
             ),
             ("TLSOptions_pin", crate::builtin::oosockets::tlsoptions::pin),
             (
+                "TLSOptions_revocationList",
+                crate::builtin::oosockets::tlsoptions::revocation_list,
+            ),
+            (
                 "TLSOptions_pins",
                 crate::builtin::oosockets::tlsoptions::pins,
             ),

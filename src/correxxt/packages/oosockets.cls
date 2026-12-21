@@ -310,6 +310,7 @@
 ::method "protocols=" unguarded external "LIBRARY oosockets TLSOptions_setProtocols"
 ::method pin unguarded external "LIBRARY oosockets TLSOptions_pin"
 ::method pins unguarded external "LIBRARY oosockets TLSOptions_pins"
+::method revocationList unguarded external "LIBRARY oosockets TLSOptions_revocationList"
 ::method string unguarded external "LIBRARY oosockets TLSOptions_string"
 
 ::method openSSLVersion class unguarded
