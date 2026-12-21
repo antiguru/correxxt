@@ -1936,6 +1936,31 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
     );
 }
 
+/// `RexxSetHalt` naming `RexxStart`'s thread, from another thread, while the program waits in
+/// CHARS on a named pipe that a writer feeds a second later: the wait is not ended, so CHARS
+/// answers 1 once the character arrives, and the HALT is taken after that clause. Standard output
+/// is the oracle's, measured with the same driver built against it.
+// spec: bif.chars.transient
+#[test]
+fn a_halt_from_rexx_set_halt_does_not_end_a_wait_on_a_pipe() {
+    let output = run_driver(
+        "latehalt",
+        &[(
+            "late.rex",
+            "address system 'rm -f f; mkfifo f; (sleep 1.5; printf x) > f &'\n\
+             signal on halt\nc = 'unset'\nc = chars('f')\n\
+             say 'after' c\nreturn 'not halted'\n\
+             halt: return 'halted' c charin('f')\n",
+        )],
+        &["late.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nrc=0 result=halted 1 x\n"
+    );
+}
+
 /// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
 /// not write it while another runs it), run once for each of `files`: what a program says can
 /// reach standard output after the driver's line for the next program. The runs' standard

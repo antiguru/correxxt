@@ -183,3 +183,59 @@ fn a_halt_ends_the_wait_of_a_count() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(stdout, "halted 0 5\nagain 0 0 0\nread x 1 y\n");
 }
+
+/// A SIGINT ends a CHARIN that waits on a FIFO: CHARIN answers the null string and the HALT is
+/// taken at the end of that clause, as ooRexx takes it. A later read finds what was written
+/// after.
+// spec: bif.charin.transient
+#[test]
+fn a_halt_ends_the_wait_of_a_read() {
+    let dir = fixture(
+        "transient-read-halt",
+        "f = 'f'\n\
+         signal on halt name h\n\
+         call lineout 'waiting', 'x'; call lineout 'waiting'\n\
+         c = 'unset'\n\
+         c = charin(f)\n\
+         say 'after' c\n\
+         exit\n\
+         h:\n\
+         say 'halted [' || c || ']' sigl\n\
+         call lineout 'halted', 'x'; call lineout 'halted'\n\
+         say 'read' charin(f)\n\
+         call stream f, 'c', 'close'\n",
+    );
+    let made = Command::new("mkfifo")
+        .arg(dir.join("f"))
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo failed");
+    let mut child = Owned::new(
+        Command::new(env!("CARGO_BIN_EXE_rexx"))
+            .arg("p.rex")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("rexx starts"),
+    );
+    await_marker(&mut child, &dir, "waiting");
+    std::thread::sleep(PAUSE);
+    let pid = i32::try_from(child.child().id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .expect("a pid");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    await_marker(&mut child, &dir, "halted");
+    // The program holds the FIFO open for reading, so this open does not wait.
+    let mut fifo = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    fifo.write_all(b"z").expect("the data written");
+    drop(fifo);
+    let stdout = finished(child);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(stdout, "halted [] 5\nread z\n");
+}

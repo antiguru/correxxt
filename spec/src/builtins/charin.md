@@ -267,3 +267,12 @@ notready STDIN
 notready STDIN
 [] [] []
 ```
+
+r[bif.charin.transient]
+On a [transient stream](r:bif.index.stream.transient) that is not the standard
+input, such as a [named pipe](r:bif.index.stream.transient.named), CHARIN
+waits until the characters it asks for arrive or the input ends. A HALT that a
+signal asks for ([the host's request](r:conc.halt.signal)) ends the wait: CHARIN
+answers the characters that came before it, the null string when none did,
+and the HALT is taken at the end of the clause that waited. Another HALT does
+not end the wait, as [CHARS](r:bif.chars.transient) says.

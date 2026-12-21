@@ -30,7 +30,13 @@ pub(super) fn read_at(
     let file = open.flushed();
     while len > 0 {
         let wanted = len.min(chunk.len());
-        let read = file.read(&mut chunk[..wanted])?;
+        // A signal that interrupts the wait keeps what came before it.
+        let read = match file.read(&mut chunk[..wanted]) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted && !out.is_empty() => {
+                break;
+            }
+            read => read?,
+        };
         if read == 0 {
             break;
         }
