@@ -250,6 +250,10 @@ static LIBRARIES: &[RustLibrary] = &[
                 "TCPSocket_description",
                 crate::builtin::oosockets::stream::description,
             ),
+            (
+                "TCPSocket_failure",
+                crate::builtin::oosockets::stream::failure,
+            ),
             ("TCPSocket_state", crate::builtin::oosockets::stream::state),
             (
                 "TCPSocket_string",

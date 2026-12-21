@@ -631,6 +631,56 @@ UNKNOWN: UNKNOWN
 [] NOTREADY:closed
 ```
 
+r[oosockets.tcpsocket.failure]
+`failure` returns why the last read, write or `close` that raised `NOTREADY`
+could not go on, as a new `Array` of the six items a `SYNTAX` condition's
+`ADDITIONAL` has ([the items rule](r:oosockets.index.errors.additional)),
+about the host and port the socket's `string` shows; it returns `.nil` where
+none has raised `NOTREADY`. A read or write that succeeds afterwards does not
+change it, and neither does `close`. At the end of the stream the name is
+`EOF`, and on a socket this program closed `EBADF`, both with the number `0`,
+no text and the kind `CLOSED`; after a timeout the name is `ETIMEDOUT` and the
+kind `TIMEOUT`; where the connection failed, the items are its failure's,
+those of TLS included ([the failures rule](r:oosockets.tlssocket.failures)).
+It takes no argument; one raises `SYNTAX 93.902`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say (c~failure == .nil)
+c~readTimeout = 0.2
+call on notready name caught
+c~lineIn
+call show
+s~lineOut("hi")
+say c~lineIn c~description
+call show
+s~close
+c~lineIn
+call show
+c~close
+c~lineIn
+call show
+srv~close
+exit
+caught: return
+show:
+  f = c~failure
+  say f~items f[2] f[3] "["f[4]"]" f[5] f[6]
+  return
+::requires "oosockets.cls"
+```
+
+```output
+1
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+hi READY:
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+6 EOF 0 [] SOCKET CLOSED
+6 EBADF 0 [] SOCKET CLOSED
+```
+
 ## Closing
 
 r[oosockets.tcpsocket.close]

@@ -1,5 +1,5 @@
 # spec: oosockets.tcpsocket.private oosockets.tcpsocket.chars oosockets.tcpsocket.available
-# spec: oosockets.tcpsocket.close oosockets.tcpsocket.description
+# spec: oosockets.tcpsocket.close oosockets.tcpsocket.description oosockets.tcpsocket.failure
 # A subclass holds the read gate through the private enterRead and
 # leaveRead; what came before a close stays readable.
 
@@ -180,3 +180,30 @@ out> [] NOTREADY:closed
 out> 1 NOTREADY:closed
 out> 1 NOTREADY:closed
 out> 1 NOTREADY:closed
+
+# failure: a reset's own name and kind, the socket's host and port in the
+# first item, a new Array each time, and a write's failure too
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("y")
+call SysSleep 0.2
+s~abort
+call SysSleep 0.2
+call on notready name caught
+c~lineIn
+f = c~failure
+say f[1]~startsWith("connection reset by peer (127.0.0.1, port" srv~localPort")") f[2] f[5] f[6]
+say (f == c~failure) (c~failure~class == .Array)
+c~close
+say c~charOut("x") c~failure[2]
+srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 ECONNRESET SOCKET CLOSED
+out> 0 1
+out> 1 EBADF

@@ -57,6 +57,7 @@
 ::method available unguarded external "LIBRARY oosockets TCPSocket_available"
 ::method readable unguarded external "LIBRARY oosockets TCPSocket_readable"
 ::method description unguarded external "LIBRARY oosockets TCPSocket_description"
+::method failure unguarded external "LIBRARY oosockets TCPSocket_failure"
 ::method state unguarded external "LIBRARY oosockets TCPSocket_state"
 ::method string unguarded external "LIBRARY oosockets TCPSocket_string"
 ::method localAddress unguarded external "LIBRARY oosockets TCPSocket_localAddress"
