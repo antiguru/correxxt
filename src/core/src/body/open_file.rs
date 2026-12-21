@@ -23,16 +23,7 @@ pub enum Lookahead {
     /// A wait for data was interrupted: the counts answer 0 without waiting
     /// until the next read.
     Interrupted,
-    /// Bytes that a read took and did not answer wait for the next read, which
-    /// returns them first: the part of a line that a LINEIN had read when a
-    /// signal ended its wait. [`OpenFile::keep_unread`] holds them.
-    Unread,
 }
-
-/// The bytes of the streams whose lookahead is [`Lookahead::Unread`], by
-/// descriptor. They are kept outside the stream's state, which has no room
-/// for them (the size assertion on `StreamState`), and are rare.
-static UNREAD: std::sync::Mutex<Vec<(u64, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
 
 /// The descriptor an open stream holds, with the logical positions one
 /// descriptor serves. The character positions are 1-based "next byte", . A SEEK
@@ -60,10 +51,21 @@ pub struct OpenFile {
     /// read.
     pub lookahead: Lookahead,
     pub transient: bool,
+    /// Bytes that a read took and did not answer, which the next read of a
+    /// transient stream returns first, ahead of the byte in `lookahead`: the
+    /// part of a line that a LINEIN had read when a signal ended its wait.
+    /// [`OpenFile::keep_unread`] keeps them. They are rare, and a thin
+    /// pointer keeps the stream's state at its size (the size assertion on
+    /// `StreamState`).
+    #[allow(clippy::box_collection, reason = "a thin pointer, for the size")]
+    unread: Option<Box<Vec<u8>>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
-    /// always what a count from the start would answer.
-    pub line_mark: Option<(i64, i64)>,
+    /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
+    /// in the position marks it as not held; the two numbers share the room
+    /// that an `Option` of the pair would take with its tag.
+    line_mark_at: i64,
+    line_mark_line: i64,
     /// The stream's line count and the file's size when it was counted, which
     /// [`OpenFile::NO_TOTAL`] in the size marks as not counted. Any write drops
     /// it; a count that finds the file another size drops it too, which is how
@@ -82,6 +84,18 @@ pub struct OpenFile {
 
 impl OpenFile {
     const NO_TOTAL: u64 = u64::MAX;
+    const NO_MARK: i64 = i64::MIN;
+
+    /// The line mark: a character position and the line it lies in, if one
+    /// is held.
+    pub fn line_mark(&self) -> Option<(i64, i64)> {
+        (self.line_mark_at != Self::NO_MARK).then_some((self.line_mark_at, self.line_mark_line))
+    }
+
+    /// Holds `mark` as the line mark, or drops it for `None`.
+    pub fn set_line_mark(&mut self, mark: Option<(i64, i64)>) {
+        (self.line_mark_at, self.line_mark_line) = mark.unwrap_or((Self::NO_MARK, 0));
+    }
 
     /// The stream's line count, if one is held.
     pub fn line_total(&self) -> Option<u64> {
@@ -124,7 +138,9 @@ impl OpenFile {
             write_position,
             lookahead: Lookahead::Nothing,
             transient,
-            line_mark: None,
+            unread: None,
+            line_mark_at: Self::NO_MARK,
+            line_mark_line: 0,
             line_total: 0,
             line_total_size: Self::NO_TOTAL,
             line_mark_digest: None,
@@ -266,77 +282,42 @@ impl OpenFile {
 }
 
 /// Writes what is held, except while a panic unwinds: a crash loses held
-/// writes. Bytes kept unread are dropped with the stream.
+/// writes.
 impl Drop for OpenFile {
     fn drop(&mut self) {
-        if self.lookahead == Lookahead::Unread {
-            let key = self.unread_key();
-            unread_table().retain(|(held, _)| *held != key);
-        }
         if !std::thread::panicking() {
             let _ = self.flush();
         }
     }
 }
 
-/// The table of unread bytes, whatever a panic left it.
-fn unread_table() -> std::sync::MutexGuard<'static, Vec<(u64, Vec<u8>)>> {
-    UNREAD
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 impl OpenFile {
-    /// The descriptor that keys this stream's unread bytes.
-    fn unread_key(&self) -> u64 {
-        #[cfg(unix)]
-        {
-            use std::os::fd::AsRawFd as _;
-            u64::from(self.file.as_raw_fd().cast_unsigned())
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::io::AsRawHandle as _;
-            u64::cast_from(self.file.as_raw_handle().addr())
-        }
-    }
-
-    /// Keeps `bytes` for the next read, ahead of any it already keeps.
-    pub fn keep_unread(&mut self, bytes: Vec<u8>) {
+    /// Keeps `bytes` for the next read, ahead of any it already keeps and of a
+    /// byte a look for data took, which comes after them.
+    pub fn keep_unread(&mut self, mut bytes: Vec<u8>) {
         if bytes.is_empty() {
             return;
         }
-        let key = self.unread_key();
-        let mut table = unread_table();
-        if self.lookahead == Lookahead::Unread
-            && let Some((_, held)) = table.iter_mut().find(|(owner, _)| *owner == key)
-        {
-            held.splice(0..0, bytes);
-            return;
+        if let Some(held) = self.unread.take() {
+            bytes.extend_from_slice(&held);
         }
-        table.retain(|(owner, _)| *owner != key);
-        table.push((key, bytes));
-        self.lookahead = Lookahead::Unread;
+        self.unread = Some(Box::new(bytes));
+    }
+
+    /// Whether bytes are kept for the next read.
+    pub fn has_unread(&self) -> bool {
+        self.unread.is_some()
     }
 
     /// Up to `len` of the bytes kept for the next read, which they no longer
     /// wait for.
     pub fn take_unread(&mut self, len: usize) -> Vec<u8> {
-        if self.lookahead != Lookahead::Unread {
-            return Vec::new();
-        }
-        let key = self.unread_key();
-        let mut table = unread_table();
-        let Some(at) = table.iter().position(|(owner, _)| *owner == key) else {
-            self.lookahead = Lookahead::Nothing;
+        let Some(held) = &mut self.unread else {
             return Vec::new();
         };
-        let held = &mut table[at].1;
-        let take = len.min(held.len());
-        let taken: Vec<u8> = held.drain(..take).collect();
+        let taken: Vec<u8> = held.drain(..len.min(held.len())).collect();
         if held.is_empty() {
-            table.swap_remove(at);
-            self.lookahead = Lookahead::Nothing;
+            self.unread = None;
         }
         taken
     }

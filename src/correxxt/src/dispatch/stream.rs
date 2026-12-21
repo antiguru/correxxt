@@ -1874,8 +1874,8 @@ fn landing(open: &correxxt_core::OpenFile, append: bool, position: i64) -> i64 {
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
     open.drop_line_total();
     open.line_total_digest = None;
-    if open.line_mark.is_some_and(|(mark, _)| at <= mark) {
-        open.line_mark = None;
+    if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_line_mark(None);
         open.line_mark_digest = None;
     }
     open.write(offset_of(at).saturating_sub(1), bytes)
