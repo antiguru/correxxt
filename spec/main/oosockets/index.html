@@ -183,9 +183,16 @@ holds the class that looks up names and lists the interfaces, and <a href="dns.h
 page</a> its method that asks the name servers for records. Every example
 on these pages works on the machine itself, without a network.</p>
 <h2 id="availability"><a class="header" href="#availability">Availability</a></h2>
+<div class="rule" id="r-oosockets.index.nightly"><a href="#r-oosockets.index.nightly">[oosockets.index.nightly]</a></div>
+<p>Only a nightly build of correxxt ships the package and its native library,
+<code>oosockets</code>; the stable build, which releases ship, has neither. There
+<code>::requires "oosockets.cls"</code> loads a file of that name where the search finds
+one and otherwise raises 43.901, as for any file that does not exist, and a
+native bound from the library <code>oosockets</code> raises 98.903, as for any library
+that cannot be loaded. The examples on these pages run on a nightly build.</p>
 <div class="rule" id="r-oosockets.index.available"><a href="#r-oosockets.index.available">[oosockets.index.available]</a></div>
 <p>The classes are not preloaded. A program makes them available with
-<code>::requires "oosockets.cls"</code>, which every installation provides; the package's
+<code>::requires "oosockets.cls"</code>, which a nightly build provides; the package's
 public classes are then found as any required package's are, and with a
 <code>namespace</code> on the directive also by that namespace's name. Before that, a name
 such as <code>.Network</code> is the string it spells.</p>
