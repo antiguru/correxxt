@@ -556,7 +556,7 @@ peer afterwards: `connected` returns `.false`, and a `send` without a host and
 port is a send on a socket that is not connected. ooRexx keeps `connected` at
 `.true` there, while the system has dropped the old peer, so that the example
 below prints `1` there and its next `send` raises `SYNTAX 48.3`
-([Deviation 254](../deviations.md)).
+(Deviation 254).
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
