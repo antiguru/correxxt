@@ -41,6 +41,9 @@ parser has its own nesting limit, past which it raises 11.1.
 
 ## The IR and executor
 
+See the [proposed Rexx IR / VM IR boundary](ir-boundary.md) for the separate
+low-level tier and its staged implementation. The executor below is unchanged.
+
 There is one engine. A code body compiles lazily, on first entry, into a `Chunk`: an immutable
 stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
 setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
