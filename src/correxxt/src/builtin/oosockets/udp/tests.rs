@@ -13,6 +13,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 
 /// Runs every case of `dir` as a program.
 fn programs(dir: &str) {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk(dir, |file| {
@@ -71,6 +74,9 @@ fn ipv6_missing() -> Option<String> {
 /// than passing it untried.
 #[test]
 fn udp_ipv6_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     if let Some(missing) = ipv6_missing() {
         panic!(
             "this host cannot run the IPv6 cases of tests/oosockets_udp_ipv6_cases: {missing}; \

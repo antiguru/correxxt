@@ -19,6 +19,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 /// (spec: oosockets.network.canonicalname oosockets.network.localaddresses).
 #[test]
 fn network_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk(NETWORK_CASES, |file| {

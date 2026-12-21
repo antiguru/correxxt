@@ -21,6 +21,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 /// oosockets.tcpsocket.new.attempts).
 #[test]
 fn stream_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk(STREAM_CASES, |file| {
@@ -46,6 +49,9 @@ fn stream_programs() {
 #[cfg(unix)]
 #[test]
 fn unix_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk("tests/oosockets_unix_cases", |file| {
@@ -72,6 +78,9 @@ fn unix_programs() {
 #[cfg(unix)]
 #[test]
 fn an_unclosed_unix_server_removes_its_file_at_the_end() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let path = std::env::temp_dir().join(format!("correxxt-unclosed-{}.sock", std::process::id()));
     let _ = std::fs::remove_file(&path);

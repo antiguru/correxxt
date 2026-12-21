@@ -90,11 +90,12 @@ fresh copy with its own API service.
   `excluded: REASON`. The group is red only when correxxt passes it, so the row goes once its
   cause is gone; the row check fails a row of a group that does not exist, one that names no
   issue, and any other row of an excluded group.
-* The `extensions/sockets` groups are excluded: correxxt does not ship ooSockets (#1245), and
-  ooRexx's ooSockets hosted by correxxt's C API fails in them (#1683). The crate side's `bin` gets
-  every class file of ooRexx's `bin` but `oosockets.cls`, so the crate side does not load
-  ooRexx's ooSockets. The rows go when correxxt ships ooSockets, or when #1683 is fixed and the
-  crate side gets `oosockets.cls` again.
+* The `extensions/sockets` groups run on a nightly build only: the stable build does not ship
+  ooSockets (`r[oosockets.index.nightly]`), so the suite gate leaves them out there and names each
+  on standard error. The suite gate's CI job builds nightly. The crate side's `bin` gets every
+  class file of ooRexx's `bin` but `oosockets.cls`, so the crate side runs its own copy of the
+  package, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
+  row naming the issue.
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that

@@ -41,6 +41,9 @@ pub(crate) fn keep_across_wait(
 /// native's fresh `Array` comes back whole.
 #[test]
 fn a_kept_object_survives_the_wait() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let program = br#"
 m = .Keeper~new~start("keep")

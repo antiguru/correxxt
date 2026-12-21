@@ -1325,11 +1325,20 @@ fn in_experimental_chapter(page: &correxxt_spec::Page) -> bool {
         .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "experimental"))
 }
 
+/// Whether `page` is in the ooSockets chapter, `spec/src/oosockets/`.
+fn in_oosockets_chapter(page: &correxxt_spec::Page) -> bool {
+    page.path
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "oosockets"))
+}
+
 /// Whether the examples of `page` run on this build: those of the experimental
 /// chapter run on a nightly build only, since the stable build refuses the
-/// features (`docs/design/experimental.md`).
+/// features, and so do those of the ooSockets chapter, since the stable build
+/// does not ship the package (`docs/design/experimental.md`,
+/// `r[oosockets.index.nightly]`).
 fn runs_on_this_build(page: &correxxt_spec::Page) -> bool {
-    correxxt::NIGHTLY || !in_experimental_chapter(page)
+    correxxt::NIGHTLY || !(in_experimental_chapter(page) || in_oosockets_chapter(page))
 }
 
 /// Whether `example` is marked `no-oracle`, is on a page of the experimental
@@ -1614,18 +1623,24 @@ fn an_experimental_page_is_exempt_from_the_oracle() {
 /// A specification tree holding the introduction and one page of the
 /// experimental chapter, `body` after front matter.
 fn tree_with_experimental_page(scratch: &Scratch, body: &str) -> PathBuf {
+    tree_with_page_in(scratch, "experimental", body)
+}
+
+/// A specification tree holding the introduction and one page of the chapter
+/// `chapter`, `body` after front matter.
+fn tree_with_page_in(scratch: &Scratch, chapter: &str, body: &str) -> PathBuf {
     let root = scratch.0.join("spec");
     write(&root.join("withdrawn.txt"), "");
     write(
         &root.join("src/SUMMARY.md"),
-        "# Summary\n\n- [Intro](introduction.md)\n- [T](experimental/t.md)\n",
+        &format!("# Summary\n\n- [Intro](introduction.md)\n- [T]({chapter}/t.md)\n"),
     );
     write(
         &root.join("src/introduction.md"),
         "---\nelement: \"Introduction\"\nkind: chapter\n---\n\n# Introduction\n",
     );
     write(
-        &root.join("src/experimental/t.md"),
+        &root.join(format!("src/{chapter}/t.md")),
         &format!("---\nelement: T\nkind: concept\n---\n\n{body}"),
     );
     root
@@ -1647,6 +1662,30 @@ fn an_experimental_pages_examples_run_on_nightly_only() {
         check_fixture(&tree_with_experimental_page(&scratch, &body))
     };
     let right = check_page("\n41");
+    assert!(right.is_empty(), "{}", render(&right));
+    let wrong = check_page("\nx");
+    assert_eq!(
+        wrong.len(),
+        usize::from(correxxt::NIGHTLY),
+        "{}",
+        render(&wrong)
+    );
+}
+
+/// A page of the ooSockets chapter has its examples checked on a nightly build
+/// and left alone on a stable one, which does not ship the package
+/// (spec: oosockets.index.nightly): a right answer passes on both, a wrong one
+/// fails on nightly only. The program fails on the stable build, so an example
+/// run there would fail whatever its output.
+#[test]
+fn an_oosockets_pages_examples_run_on_nightly_only() {
+    let check_page = |output: &str| {
+        let scratch = Scratch::new("oosockets-page");
+        let body = page_with_example("say .TCPSocket~id\n::requires \"oosockets.cls\"", output)
+            .replace("bif.t.one", "oosockets.t.one");
+        check_fixture(&tree_with_page_in(&scratch, "oosockets", &body))
+    };
+    let right = check_page("\nTCPSOCKET");
     assert!(right.is_empty(), "{}", render(&right));
     let wrong = check_page("\nx");
     assert_eq!(

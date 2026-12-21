@@ -257,6 +257,11 @@ says: a checkout deep enough to put its socket path past the limit gets no API s
 `tests_reach_only_private_services` in `tests/rxapi.rs` fails naming the path; move the
 checkout to a shorter path.
 
+The ooSockets tests run on a nightly build only, as the stable build does not ship the package:
+add `--features correxxt/nightly` (`--features nightly` with `-p correxxt`) to run them. Without
+it they pass without running, the spec's ooSockets examples are not run, and the suite gate
+leaves out the `extensions/sockets` groups.
+
 The ooSockets datagram tests need a host where `localhost` resolves to both `::1` and
 `127.0.0.1`, and on Linux also where `127.0.0.2` is a local address and IPv4 multicast works on
 the loopback interface `lo`, as on a stock Linux system. Without them those tests fail, printing
