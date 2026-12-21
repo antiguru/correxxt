@@ -28,6 +28,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 /// oosockets.certificate.fingerprintof oosockets.certificate.string).
 #[test]
 fn tls_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let mut cases = 0;
     datadriven::walk(TLS_CASES, |file| {
         file.run(|case| {
