@@ -265,13 +265,10 @@ pub fn by_test(rows: &[Row]) -> BTreeMap<(String, String), &Row> {
         .collect()
 }
 
-/// The `extensions/` directories of packages that are not ooRexx's native
-/// extensions: pure-Rexx packages, and `oosockets.cls` with its natives, which
-/// correxxt implements itself (`r[oosockets.index.nightly]`).
+/// The `extensions/` directories of pure-Rexx packages.
 pub const REXX_EXTENSION_DIRS: &[&str] = &[
     "extensions/dateparser/",
     "extensions/json/",
-    "extensions/sockets/",
     "extensions/yaml/",
 ];
 
