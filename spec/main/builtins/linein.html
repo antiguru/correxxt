@@ -429,6 +429,17 @@ return
 <pre><code class="language-output">notready STDIN
 [] []
 </code></pre>
+<div class="rule" id="r-bif.linein.transient"><a href="#r-bif.linein.transient">[bif.linein.transient]</a></div>
+<p>On a <a href="index.html#r-bif.index.stream.transient">transient stream</a> that is not the standard
+input, such as a <a href="index.html#r-bif.index.stream.transient.named">named pipe</a>, LINEIN
+waits until a line end arrives or the input ends. A HALT that a signal asks for
+(<a href="../concurrency/halt.html#r-conc.halt.signal">the host's request</a>) ends the wait as a read that fails:
+LINEIN answers the null string, leaves the state <code>ERROR</code> with the system's
+reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
+the end of the clause that waited. The part of the line that had come is kept
+for the next read of the stream, which returns it first, and CHARS and LINES
+count it (<a href="../deviations.html#deviation-10">Deviation 10</a>). Another HALT does not end the wait, as
+<a href="chars.html#r-bif.chars.transient">CHARS</a> says.</p>
 
                     </main>
 

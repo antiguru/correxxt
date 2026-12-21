@@ -122,7 +122,7 @@
 <a href=#122 id=122 data-nosnippet>122</a>    {
 <a href=#123 id=123 data-nosnippet>123</a>        open.drop_line_total();
 <a href=#124 id=124 data-nosnippet>124</a>        open.line_total_digest = <span class="prelude-val">None</span>;
-<a href=#125 id=125 data-nosnippet>125</a>        open.line_mark = <span class="prelude-val">None</span>;
+<a href=#125 id=125 data-nosnippet>125</a>        open.set_line_mark(<span class="prelude-val">None</span>);
 <a href=#126 id=126 data-nosnippet>126</a>        open.line_mark_digest = <span class="prelude-val">None</span>;
 <a href=#127 id=127 data-nosnippet>127</a>    }
 <a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(total) = open.line_total() {
@@ -156,7 +156,7 @@
 <a href=#156 id=156 data-nosnippet>156</a><span class="doccomment">/// Debug builds: whether the bytes the line mark was counted over are as
 <a href=#157 id=157 data-nosnippet>157</a>/// they were.
 <a href=#158 id=158 data-nosnippet>158</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>mark_intact(open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile) -&gt; bool {
-<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">match </span>(open.line_mark, open.line_mark_digest) {
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">match </span>(open.line_mark(), open.line_mark_digest) {
 <a href=#160 id=160 data-nosnippet>160</a>        (<span class="prelude-val">Some</span>((mark, <span class="kw">_</span>)), <span class="prelude-val">Some</span>(digest)) =&gt; digest_before(open.flushed(), mark) == <span class="prelude-val">Some</span>(digest),
 <a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
 <a href=#162 id=162 data-nosnippet>162</a>    }
@@ -178,7 +178,7 @@
 <a href=#178 id=178 data-nosnippet>178</a>    line: i64,
 <a href=#179 id=179 data-nosnippet>179</a>    trusted: bool,
 <a href=#180 id=180 data-nosnippet>180</a>) {
-<a href=#181 id=181 data-nosnippet>181</a>    open.line_mark = <span class="prelude-val">Some</span>((position, line));
+<a href=#181 id=181 data-nosnippet>181</a>    open.set_line_mark(<span class="prelude-val">Some</span>((position, line)));
 <a href=#182 id=182 data-nosnippet>182</a>    open.line_mark_digest = <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) &amp;&amp; trusted {
 <a href=#183 id=183 data-nosnippet>183</a>        digest_before(open.flushed(), position)
 <a href=#184 id=184 data-nosnippet>184</a>    } <span class="kw">else </span>{
@@ -224,7 +224,7 @@
 <a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">return </span>(line, as_position(record_length) * (target - <span class="number">1</span>) + <span class="number">1</span>);
 <a href=#225 id=225 data-nosnippet>225</a>    }
 <a href=#226 id=226 data-nosnippet>226</a>    <span class="comment">// Line ends are passed from the mark when it lies on an earlier line.
-<a href=#227 id=227 data-nosnippet>227</a>    </span><span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark {
+<a href=#227 id=227 data-nosnippet>227</a>    </span><span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
 <a href=#228 id=228 data-nosnippet>228</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark_line &lt; target =&gt; {
 <a href=#229 id=229 data-nosnippet>229</a>            (mark, u64::try_from(mark_line).unwrap_or(<span class="number">1</span>))
 <a href=#230 id=230 data-nosnippet>230</a>        }
@@ -286,7 +286,7 @@
 <a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>((position.max(<span class="number">1</span>) - <span class="number">1</span>) / as_position(record_length) + <span class="number">1</span>);
 <a href=#287 id=287 data-nosnippet>287</a>    }
 <a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">let </span>position = position.clamp(<span class="number">1</span>, as_position(size_of(open.flushed())) + <span class="number">1</span>);
-<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark {
+<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">let </span>(from, from_line) = <span class="kw">match </span>open.line_mark() {
 <a href=#290 id=290 data-nosnippet>290</a>        <span class="prelude-val">Some</span>((mark, mark_line)) <span class="kw">if </span>mark &lt;= position =&gt; (mark, mark_line),
 <a href=#291 id=291 data-nosnippet>291</a>        <span class="kw">_ </span>=&gt; (<span class="number">1</span>, <span class="number">1</span>),
 <a href=#292 id=292 data-nosnippet>292</a>    };
