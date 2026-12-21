@@ -1,7 +1,7 @@
 ---
 element: "TLSOptions"
 kind: class
-deviations: [223, 248, 249]
+deviations: [223, 248, 249, 256]
 ---
 
 # TLSOptions
@@ -470,8 +470,11 @@ TLS 1.2, trust: system, client certificate: require, stapling: request, 2 pins, 
 ## The TLS library
 
 r[oosockets.tlsoptions.opensslversion]
-The class method `openSSLVersion` returns `.nil`: the package uses no OpenSSL.
-It takes no argument; one raises `SYNTAX 93.902`.
+The class method `openSSLVersion` returns `.nil`: correxxt has no OpenSSL, and
+its TLS is its own ([the deviation rule](r:oosockets.tlsoptions.deviation.256)).
+It takes no argument; one raises `SYNTAX 93.902`. A text of the package that
+names the TLS library names correxxt's TLS, never OpenSSL; its wording is
+unspecified, as [the text of an error](r:conv.error.text) is.
 
 ## Deviations
 
@@ -493,6 +496,22 @@ say condition("o")~code
 
 ```output
 93.902
+```
+
+r[oosockets.tlsoptions.deviation.256]
+`openSSLVersion` returns `.nil` on every system, and a text of the package that
+names the TLS library names correxxt's TLS instead. ooRexx returns the version
+string of the OpenSSL it loaded, which starts with `OpenSSL `, and returns
+`.nil` only on Windows without it, so that the example below prints `0` there
+(Deviation 256).
+
+```rexx
+say .TLSOptions~openSSLVersion == .nil
+::requires "oosockets.cls"
+```
+
+```output
+1
 ```
 
 r[oosockets.tlsoptions.deviation.248]
