@@ -97554,7 +97554,10 @@ in a READY
 and with the blanks it had. It takes no argument: one raises <code>SYNTAX 93.902</code>.
 So <code>say</code> and the joining operators show the name. The name is not the
 <code>objectName</code> of the instance, which stays what <a href="classes/index.html#r-class.index.objectname">the object
-rule</a> says.</p>
+rule</a> says. A name given as an instance of a
+subclass of <code>String</code>, and one that the <code>absolutePath</code> of a <code>File</code> answers as
+such an instance, is answered as a <code>String</code>. One that <code>request</code> answers is
+answered as it is, an instance of the subclass included.</p>
 <pre><code class="language-rexx">f = 'spec-stream-string-zq.tmp'
 s = .stream~new('./' || f)
 say s~string '|' s '|' s~objectName
@@ -97569,6 +97572,24 @@ bad: say condition('o')~code
 name:./spec-stream-string-zq.tmp
 ./spec-stream-string-zq.tmp mine
 93.902
+</code></pre>
+<pre><code class="language-rexx">s = .stream~new(.sub~new('spec-stream-string-sub.tmp'))
+say s~string~class~id s~string
+s = .stream~new(.asks_sub~new)
+say s~string~class~id s~string
+s = .stream~new(.sub_file~new('spec-stream-string-file.tmp'))
+say s~string~class~id s~string
+::class sub subclass string
+::class asks_sub
+::method request
+  return .sub~new('spec-stream-string-req.tmp')
+::class sub_file subclass file
+::method absolutePath
+  return .sub~new('spec-stream-string-abs.tmp')
+</code></pre>
+<pre><code class="language-output">String spec-stream-string-sub.tmp
+SUB spec-stream-string-req.tmp
+String spec-stream-string-abs.tmp
 </code></pre>
 <div class="rule" id="r-class.stream.qualify"><a href="classes/stream.html#r-class.stream.qualify">[class.stream.qualify]</a></div>
 <p><code>qualify</code> answers the full name of the stream as
