@@ -1287,9 +1287,16 @@ pub(super) fn charin(
     }
     // A read that fails reports its errno: measured, `EBADF` on a stream
     // opened write-only is `ERROR:9`.
+    let transient = open.transient;
     let read = match read_at(open, offset_of(at), wanted) {
         Ok(read) => read,
         Err(error) => {
+            // A HALT that a signal asks for ends the wait of a transient
+            // stream as a failed read, and is taken at the end of this
+            // clause (`r[bif.charin.transient]`).
+            if transient && error.kind() == std::io::ErrorKind::Interrupted {
+                interp.serve_signal_now();
+            }
             let errno = error.raw_os_error().unwrap_or(0);
             return notready(interp, receiver, StreamStatus::Error(errno), Vec::new());
         }

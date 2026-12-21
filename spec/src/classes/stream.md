@@ -430,7 +430,10 @@ r[class.stream.string]
 and with the blanks it had. It takes no argument: one raises `SYNTAX 93.902`.
 So `say` and the joining operators show the name. The name is not the
 `objectName` of the instance, which stays what [the object
-rule](r:class.index.objectname) says.
+rule](r:class.index.objectname) says. A name given as an instance of a
+subclass of `String`, and one that the `absolutePath` of a `File` answers as
+such an instance, is answered as a `String`. One that `request` answers is
+answered as it is, an instance of the subclass included.
 
 ```rexx
 f = 'spec-stream-string-zq.tmp'
@@ -449,6 +452,28 @@ bad: say condition('o')~code
 name:./spec-stream-string-zq.tmp
 ./spec-stream-string-zq.tmp mine
 93.902
+```
+
+```rexx
+s = .stream~new(.sub~new('spec-stream-string-sub.tmp'))
+say s~string~class~id s~string
+s = .stream~new(.asks_sub~new)
+say s~string~class~id s~string
+s = .stream~new(.sub_file~new('spec-stream-string-file.tmp'))
+say s~string~class~id s~string
+::class sub subclass string
+::class asks_sub
+::method request
+  return .sub~new('spec-stream-string-req.tmp')
+::class sub_file subclass file
+::method absolutePath
+  return .sub~new('spec-stream-string-abs.tmp')
+```
+
+```output
+String spec-stream-string-sub.tmp
+SUB spec-stream-string-req.tmp
+String spec-stream-string-abs.tmp
 ```
 
 r[class.stream.qualify]
