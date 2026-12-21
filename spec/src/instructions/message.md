@@ -332,8 +332,8 @@ o~x =
 
 r[instr.message.deviation.36]
 A message assignment of `objectName=` to a string is refused and ends the
-program with exit code 120, because a string is value-based, as [Deviation
-36](../deviations.md) says. ooRexx accepts the assignment and gives the
+program with exit code 120, because a string is value-based, as Deviation
+36 says. ooRexx accepts the assignment and gives the
 name to the string.
 
 ```rexx

@@ -373,6 +373,51 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
         }
     }
 
+    // 7: a `Deviation N` in prose names an entry of the register, which is active unless the
+    // mention is in the chapter itself; the book links it to that entry, so it is not linked by
+    // hand, and one that links a rule names the Deviation that rule states.
+    let chapter = spec_root.join("src").join(correxxt_spec::DEVIATIONS_PAGE);
+    for page in &pages {
+        for m in &page.mentions {
+            let n = m.number;
+            match table.get(&n) {
+                None => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!("`Deviation {n}` names no entry of the Deviations chapter"),
+                )),
+                Some(d) if !d.active && page.path != chapter => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!("`Deviation {n}` names a withdrawn Deviation"),
+                )),
+                Some(_) => {}
+            }
+            match m.link.as_deref().map(|l| (l, l.strip_prefix("r:"))) {
+                Some((_, Some(id))) => {
+                    let id = id.trim();
+                    let states = correxxt_spec::deviation_number(id);
+                    if states.is_some_and(|s| s != n) {
+                        problems.push(problem(
+                            &page.path,
+                            m.line,
+                            format!("`Deviation {n}` links `{id}`, a rule of another Deviation"),
+                        ));
+                    }
+                }
+                Some((target, None)) => problems.push(problem(
+                    &page.path,
+                    m.line,
+                    format!(
+                        "`Deviation {n}` is linked to `{target}` by hand; write it without a \
+                         link, and the book links it to its entry"
+                    ),
+                )),
+                None => {}
+            }
+        }
+    }
+
     // 8: links resolve.
     for page in &pages {
         for link in &page.links {
@@ -597,11 +642,16 @@ fn run_example(
 ) -> Option<String> {
     private_service();
     let name = format!("{}:{}", page.path.display(), example.line);
-    let invocation = correxxt::Invocation::none()
-        .with_directory(directory.to_path_buf())
-        .with_environment(environment_with_tools())
-        .with_input(correxxt::ProgramInput::Bytes(Vec::new()));
-    let outcome = watchdog::run_bounded(&name, example.program.clone().into_bytes(), invocation);
+    let text = example.program.clone().into_bytes();
+    let outcome = if watchdog::changes_priority(&text) {
+        run_in_a_child(&text, example.line, directory)
+    } else {
+        let invocation = correxxt::Invocation::none()
+            .with_directory(directory.to_path_buf())
+            .with_environment(environment_with_tools())
+            .with_input(correxxt::ProgramInput::Bytes(Vec::new()));
+        watchdog::run_bounded(&name, text, invocation)
+    };
     if let Some(report) =
         watchdog::unfinished(&outcome, &format!("example under `{}`", example.rule))
     {
@@ -644,6 +694,18 @@ fn run_example(
         ));
     }
     Some(message)
+}
+
+/// An example that changes the priority of the process ([`watchdog::changes_priority`]), run
+/// as [`run_example`] runs the others but by `rexx` in a process of its own, from a file named for
+/// its `line` in `directory` that is removed afterwards: in this process every example run after
+/// it would run at the priority it set, which this process cannot raise again.
+fn run_in_a_child(text: &[u8], line: usize, directory: &Path) -> correxxt::Outcome {
+    let program = directory.join(format!("priority-example-{line}.rex"));
+    fs::write(&program, text).expect("the example's program is writable");
+    let outcome = watchdog::run_bounded_child(&program, directory, environment_with_tools(), b"");
+    fs::remove_file(&program).expect("the example's program is removable");
+    outcome
 }
 
 /// The directory of this process's private API service: the one `private_service`
@@ -1082,6 +1144,26 @@ fn an_example_reading_stdin_ends() {
     assert!(problems.is_empty(), "{}", render(&problems));
 }
 
+/// An example that calls SysSetPriority runs in a process of its own: it sets the greatest
+/// niceness there is, and this process, which runs every later example of the check, keeps the
+/// one it had.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_example_changing_the_priority_leaves_this_process_alone() {
+    let niceness = || rustix::process::getpriority_process(None).expect("this process's niceness");
+    let before = niceness();
+    assert_ne!(
+        before, 19,
+        "this process already has the niceness the example sets"
+    );
+    let problems = check_example(
+        "call SysSetPriority 1, -19\nsay SysQueryProcess('PPRIO')",
+        "\n19",
+    );
+    assert!(problems.is_empty(), "{}", render(&problems));
+    assert_eq!(niceness(), before);
+}
+
 #[test]
 fn an_example_printing_nothing_has_an_empty_output_block() {
     let problems = check_example("nop", "");
@@ -1246,6 +1328,40 @@ fn deviations_match_rules_and_the_table() {
     );
 }
 
+#[test]
+fn deviation_mentions_name_entries_and_are_not_linked_by_hand() {
+    let scratch = Scratch::new("mentions");
+    // Deviation 4 is active and 2 withdrawn; 999999 is not in the table. A
+    // mention in a code span or a code block is not prose.
+    let root = tree_with_front(
+        &scratch,
+        "deviations: [109]\n",
+        "# T\n\n\
+         T keeps Deviation 4 and Deviation\n2, not Deviation 999999, nor\n\
+         [Deviation 36](../deviations.md#36-strings-and-numbers-are-value-based); and\n\
+         [Deviation 109](r:bif.t.deviation.109) but not [Deviation 4](r:bif.t.deviation.109).\n\
+         `Deviation 999998` is code.\n\n\
+         ## Deviations\n\n\
+         r[bif.t.deviation.109]\nRule.\n\n```rexx\nsay 'Deviation 999997'\n```\n\n\
+         ```output\nDeviation 999997\n```\n",
+    );
+    let problems = check_fixture(&root);
+    let text = render(&problems);
+    let has = |line: usize, what: &str| {
+        problems
+            .iter()
+            .any(|p| p.line == line && p.message.contains(what))
+    };
+    assert_eq!(problems.len(), 4, "{text}");
+    assert!(has(9, "`Deviation 2` names a withdrawn"), "{text}");
+    assert!(has(10, "`Deviation 999999` names no entry"), "{text}");
+    assert!(has(11, "`Deviation 36` is linked to"), "{text}");
+    assert!(
+        has(12, "`Deviation 4` links `bif.t.deviation.109`"),
+        "{text}"
+    );
+}
+
 /// The active Deviations that still lack a spec rule, a model and a witness, while #1566 adds
 /// their checks. Remove a number once its check lands; no number may be added.
 const AWAITING_CHECKS: &[u32] = &[17, 22, 23, 24];
@@ -1325,11 +1441,20 @@ fn in_experimental_chapter(page: &correxxt_spec::Page) -> bool {
         .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "experimental"))
 }
 
+/// Whether `page` is in the ooSockets chapter, `spec/src/oosockets/`.
+fn in_oosockets_chapter(page: &correxxt_spec::Page) -> bool {
+    page.path
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "oosockets"))
+}
+
 /// Whether the examples of `page` run on this build: those of the experimental
 /// chapter run on a nightly build only, since the stable build refuses the
-/// features (`docs/design/experimental.md`).
+/// features, and so do those of the ooSockets chapter, since the stable build
+/// does not ship the package (`docs/design/experimental.md`,
+/// `r[oosockets.index.nightly]`).
 fn runs_on_this_build(page: &correxxt_spec::Page) -> bool {
-    correxxt::NIGHTLY || !in_experimental_chapter(page)
+    correxxt::NIGHTLY || !(in_experimental_chapter(page) || in_oosockets_chapter(page))
 }
 
 /// Whether `example` is marked `no-oracle`, is on a page of the experimental
@@ -1614,18 +1739,24 @@ fn an_experimental_page_is_exempt_from_the_oracle() {
 /// A specification tree holding the introduction and one page of the
 /// experimental chapter, `body` after front matter.
 fn tree_with_experimental_page(scratch: &Scratch, body: &str) -> PathBuf {
+    tree_with_page_in(scratch, "experimental", body)
+}
+
+/// A specification tree holding the introduction and one page of the chapter
+/// `chapter`, `body` after front matter.
+fn tree_with_page_in(scratch: &Scratch, chapter: &str, body: &str) -> PathBuf {
     let root = scratch.0.join("spec");
     write(&root.join("withdrawn.txt"), "");
     write(
         &root.join("src/SUMMARY.md"),
-        "# Summary\n\n- [Intro](introduction.md)\n- [T](experimental/t.md)\n",
+        &format!("# Summary\n\n- [Intro](introduction.md)\n- [T]({chapter}/t.md)\n"),
     );
     write(
         &root.join("src/introduction.md"),
         "---\nelement: \"Introduction\"\nkind: chapter\n---\n\n# Introduction\n",
     );
     write(
-        &root.join("src/experimental/t.md"),
+        &root.join(format!("src/{chapter}/t.md")),
         &format!("---\nelement: T\nkind: concept\n---\n\n{body}"),
     );
     root
@@ -1647,6 +1778,30 @@ fn an_experimental_pages_examples_run_on_nightly_only() {
         check_fixture(&tree_with_experimental_page(&scratch, &body))
     };
     let right = check_page("\n41");
+    assert!(right.is_empty(), "{}", render(&right));
+    let wrong = check_page("\nx");
+    assert_eq!(
+        wrong.len(),
+        usize::from(correxxt::NIGHTLY),
+        "{}",
+        render(&wrong)
+    );
+}
+
+/// A page of the ooSockets chapter has its examples checked on a nightly build
+/// and left alone on a stable one, which does not ship the package
+/// (spec: oosockets.index.nightly): a right answer passes on both, a wrong one
+/// fails on nightly only. The program fails on the stable build, so an example
+/// run there would fail whatever its output.
+#[test]
+fn an_oosockets_pages_examples_run_on_nightly_only() {
+    let check_page = |output: &str| {
+        let scratch = Scratch::new("oosockets-page");
+        let body = page_with_example("say .TCPSocket~id\n::requires \"oosockets.cls\"", output)
+            .replace("bif.t.one", "oosockets.t.one");
+        check_fixture(&tree_with_page_in(&scratch, "oosockets", &body))
+    };
+    let right = check_page("\nTCPSOCKET");
     assert!(right.is_empty(), "{}", render(&right));
     let wrong = check_page("\nx");
     assert_eq!(

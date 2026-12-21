@@ -1034,8 +1034,8 @@ differ. Which tails are produced, and how often, is specified. A native
 routine that walks the variables with `RXSHV_NEXTV` is given a stem's tails in
 that order, and [`SysDumpVariables`](../rexxutil/sysdumpvariables.md) writes
 the lines of a stem's tails in that order. [The DO OVER
-rule](r:instr.do.deviation.1) says the same of a loop. See [Deviation
-1](../deviations.md).
+rule](r:instr.do.deviation.1) says the same of a loop. See Deviation
+1.
 
 ```rexx
 s = .stem~new
@@ -1067,7 +1067,7 @@ The `UNKNOWN` method that a subclass of `Stem` declares runs for a message
 that the subclass does not understand, in place of [the unknown
 rule](r:class.stem.unknown) of the class. ooRexx forwards such a message to
 the default of the stem and raises `SYNTAX 97.1` when that does not understand
-it. See [Deviation 68](../deviations.md).
+it. See Deviation 68.
 
 ```rexx
 s = .talker~new('N.')
@@ -1088,7 +1088,7 @@ When a stem's default has its own `STRING` method, the stem's `STRING`
 sends it to the default. SAY uses that answer when it falls back to the
 stem's `STRING`. ooRexx uses the default's name in both cases. An unset
 compound variable reads the default object itself, so SAY sends that
-object's `STRING` on both interpreters. See [Deviation 81](../deviations.md).
+object's `STRING` on both interpreters. See Deviation 81.
 
 ```rexx
 sample. = .example~new
@@ -1137,7 +1137,7 @@ r[class.stem.deviation.118]
 An instance of a subclass of `List` that is given to `unknown` as the array of
 arguments is sent `request` with `ARRAY`, as [the unknown
 rule](r:class.stem.unknown) says of any other object, so that an override is
-used. See [Deviation 118](../deviations.md). ooRexx sends the instance no
+used. See Deviation 118. ooRexx sends the instance no
 `request` and uses the items it holds, so the example answers `c` on ooRexx. The
 `request` of the class `ll` answers two items.
 

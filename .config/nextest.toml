@@ -131,21 +131,24 @@ retries = 1
 # the filter, because a filterset takes no comments. The set comes from the measured run of the
 # archive with and without each tree (D0 of #388), not from reading test bodies. An entry added
 # only to turn the standalone run green needs a tier and a reason in this list; the build job
-# checks that every name below still exists (`scripts/check_standalone_filter.rex`).
+# checks that every name below still exists and that each binary's counts here add up to its
+# entries, or to its tests where the filter takes the whole binary
+# (`scripts/check_standalone_filter.rex`).
 #
 # A test that needs `third_party/` fails loudly when it is absent. The filter keeps it out of this
 # profile; no test skips itself for lack of a tree. Tests gated by an environment variable
 # (REXX_CORPUS_GATE and the like) pass vacuously without it and stay in the profile.
 #
 # correxxt-api::invoke: oracle (15 tests), source (1 test): binary: oracle-built extension libraries (build/lib) and the api/ header of the submodule
-# correxxt-parse::samples: source: binary: samples/ programs of the submodule
-# correxxt-parse::variants: source: binary: samples/ programs of the submodule
-# correxxt::classic_api: oracle+source: every test but those that run a driver this repository owns, linked against the staged librexx and librexxapi: testbinaries/, extensions/ and samples/ sources of the submodule, built into test extensions; a few also run the oracle
-# correxxt::rexx_command: oracle: binary: runs the oracle binary and copies its librxmath.so
+# correxxt-parse::samples: source: binary: samples/ programs of the submodule (1 test)
+# correxxt-parse::variants: source: binary: samples/ programs of the submodule (1 test)
+# correxxt::classic_api: oracle+source: every test but those that run a driver this repository owns, linked against the staged librexx and librexxapi: testbinaries/, extensions/ and samples/ sources of the submodule, built into test extensions; a few also run the oracle (35 tests)
+# correxxt::rexx_command: oracle: binary: runs the oracle binary and copies its librxmath.so (10 tests)
 # every binary: oracle: runs the oracle (the arity identity test compiled into about 40 binaries)
-# correxxt-capi::exports, correxxt-capi-rxapi::exports: oracle: compare the exported names with the oracle's librexx.so.4 and librexxapi.so.4 (fail loudly without them)
+# correxxt-capi::exports: oracle: compares the exported names with the oracle's librexx.so.4 (fails loudly without it) (1 test)
+# correxxt-capi-rxapi::exports: oracle: compares the exported names with the oracle's librexxapi.so.4 (fails loudly without it) (1 test)
 # correxxt: source: reads the builtin function sources of the submodule (interpreter/expression) (1 test)
-# correxxt: oracle: loads extension libraries through build/lib (51 tests)
+# correxxt: oracle: loads extension libraries through build/lib (53 tests)
 # correxxt-api::context: oracle: loads oracle-built extension libraries through build/lib (10 tests)
 # correxxt-api::abi_dump: source: compiles a dump program against the api/ headers of the submodule (2 tests)
 # correxxt-api::names_diff: source: diffs the names the api/ headers of the submodule declare with include/ (1 test)
@@ -167,7 +170,7 @@ retries = 1
 # correxxt::introspection_arity: oracle: runs or reads the oracle build (third_party/oracle) (17 tests)
 # correxxt::introspection_scopes: oracle+source: needs the oracle binary and files of the submodule (1 test)
 # correxxt::library_routine_memory: oracle: runs or reads the oracle build (third_party/oracle) (3 tests)
-# correxxt::licensed_divergences: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
+# correxxt::licensed_divergences: oracle: runs or reads the oracle build (third_party/oracle) (3 tests)
 # correxxt::method_bodies: oracle: runs or reads the oracle build (third_party/oracle) (17 tests)
 # correxxt::numeric_model: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
 # correxxt::package_requires: oracle: runs or reads the oracle build (third_party/oracle) (4 tests)

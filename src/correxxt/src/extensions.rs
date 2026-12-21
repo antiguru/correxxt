@@ -33,6 +33,8 @@ pub(crate) struct RustLibrary {
     /// What loading the library prepares in the process, before any of its
     /// rows runs.
     opened: fn(),
+    /// Whether only a nightly build has it (`r[oosockets.index.nightly]`).
+    nightly_only: bool,
 }
 
 impl RustLibrary {
@@ -50,6 +52,7 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "rxmath",
         opened: || {},
+        nightly_only: false,
         routines: &[
             ("MathLoadFuncs", crate::builtin::rxmath::load_funcs),
             ("MathDropFuncs", crate::builtin::rxmath::drop_funcs),
@@ -75,6 +78,7 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "rxregexp",
         opened: || {},
+        nightly_only: false,
         routines: &[],
         methods: &[
             ("RegExp_Init", crate::dispatch::regexp_methods::init),
@@ -91,6 +95,7 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "rxsock",
         opened: crate::builtin::rxsock_wait::prepare,
+        nightly_only: false,
         routines: &[
             ("SockDropFuncs", crate::builtin::rxsock::drop_funcs),
             (
@@ -134,6 +139,7 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "oosockets",
         opened: crate::builtin::rxsock_wait::prepare,
+        nightly_only: true,
         routines: &[(
             "oosockets_test_switches",
             crate::builtin::oosockets::test_switches,
@@ -307,19 +313,51 @@ static LIBRARIES: &[RustLibrary] = &[
             ),
             (
                 "TCPSocket_secure",
-                crate::builtin::oosockets::stream::secure,
+                crate::builtin::oosockets::stream::secure::secure,
             ),
             (
-                "TCPSocket_noTlsText",
-                crate::builtin::oosockets::stream::no_tls_text,
+                "TCPSocket_protocol",
+                crate::builtin::oosockets::stream::secure::protocol,
             ),
             (
-                "TCPSocket_noCertificate",
-                crate::builtin::oosockets::stream::no_certificate,
+                "TCPSocket_cipher",
+                crate::builtin::oosockets::stream::secure::cipher,
             ),
             (
-                "TCPSocket_noCertificates",
-                crate::builtin::oosockets::stream::no_certificates,
+                "TCPSocket_applicationProtocol",
+                crate::builtin::oosockets::stream::secure::application_protocol,
+            ),
+            (
+                "TCPSocket_serverName",
+                crate::builtin::oosockets::stream::secure::server_name_method,
+            ),
+            (
+                "TCPSocket_peerCertificate",
+                crate::builtin::oosockets::stream::secure::peer_certificate,
+            ),
+            (
+                "TCPSocket_peerCertificates",
+                crate::builtin::oosockets::stream::secure::peer_certificates,
+            ),
+            (
+                "TCPSocket_acceptedIssuers",
+                crate::builtin::oosockets::stream::secure::accepted_issuers,
+            ),
+            (
+                "TCPSocket_startTLS",
+                crate::builtin::oosockets::stream::secure::start_tls,
+            ),
+            (
+                "TCPSocket_startTLSServer",
+                crate::builtin::oosockets::stream::secure::start_tls_server,
+            ),
+            (
+                "TLSSocket_init",
+                crate::builtin::oosockets::connect::tls_init,
+            ),
+            (
+                "TLSServerSocket_init",
+                crate::builtin::oosockets::server::tls_init,
             ),
             (
                 "TCPServerSocket_init",
@@ -640,6 +678,75 @@ static LIBRARIES: &[RustLibrary] = &[
                 "MulticastSocket_classOptions",
                 crate::builtin::oosockets::options::multicast_class_options,
             ),
+            (
+                "TLSOptions_init",
+                crate::builtin::oosockets::tlsoptions::init,
+            ),
+            (
+                "TLSOptions_trust",
+                crate::builtin::oosockets::tlsoptions::trust,
+            ),
+            (
+                "TLSOptions_trusted",
+                crate::builtin::oosockets::tlsoptions::trusted,
+            ),
+            (
+                "TLSOptions_identity",
+                crate::builtin::oosockets::tlsoptions::identity,
+            ),
+            (
+                "TLSOptions_certificate",
+                crate::builtin::oosockets::tlsoptions::certificate,
+            ),
+            (
+                "TLSOptions_clientCertificate",
+                crate::builtin::oosockets::tlsoptions::client_certificate,
+            ),
+            (
+                "TLSOptions_setClientCertificate",
+                crate::builtin::oosockets::tlsoptions::set_client_certificate,
+            ),
+            (
+                "TLSOptions_minVersion",
+                crate::builtin::oosockets::tlsoptions::min_version,
+            ),
+            (
+                "TLSOptions_setMinVersion",
+                crate::builtin::oosockets::tlsoptions::set_min_version,
+            ),
+            (
+                "TLSOptions_maxVersion",
+                crate::builtin::oosockets::tlsoptions::max_version,
+            ),
+            (
+                "TLSOptions_setMaxVersion",
+                crate::builtin::oosockets::tlsoptions::set_max_version,
+            ),
+            (
+                "TLSOptions_protocols",
+                crate::builtin::oosockets::tlsoptions::protocols,
+            ),
+            (
+                "TLSOptions_setProtocols",
+                crate::builtin::oosockets::tlsoptions::set_protocols,
+            ),
+            ("TLSOptions_pin", crate::builtin::oosockets::tlsoptions::pin),
+            (
+                "TLSOptions_pins",
+                crate::builtin::oosockets::tlsoptions::pins,
+            ),
+            (
+                "TLSOptions_string",
+                crate::builtin::oosockets::tlsoptions::string,
+            ),
+            (
+                "Certificate_init",
+                crate::builtin::oosockets::certificate::init,
+            ),
+            (
+                "Certificate_fingerprintOf",
+                crate::builtin::oosockets::certificate::fingerprint_of,
+            ),
             // A native only this crate's tests bind, for a wait that keeps
             // an object (`crate::builtin::oosockets::wait::tests`).
             #[cfg(test)]
@@ -654,6 +761,7 @@ static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "rxunixsys",
         opened: || {},
+        nightly_only: false,
         // The table order. `SysCrypt` is not provided (Rulings).
         routines: &[
             ("SysSignal", crate::builtin::rxunixsys::signal),
@@ -713,12 +821,24 @@ static LIBRARIES: &[RustLibrary] = &[
     },
 ];
 
+/// The libraries this build has: a library only a nightly build has is
+/// absent on the stable build, whose `nightly` is false.
+fn libraries(nightly: bool) -> impl Iterator<Item = &'static RustLibrary> {
+    LIBRARIES
+        .iter()
+        .filter(move |library| nightly || !library.nightly_only)
+}
+
 /// The library `name` names, or `None` for a name this crate leaves to the
 /// shared-library search.
 pub(crate) fn library(name: &[u8]) -> Option<&'static RustLibrary> {
-    LIBRARIES
-        .iter()
-        .find(|library| library.name.as_bytes() == name)
+    library_on(name, crate::NIGHTLY)
+}
+
+/// [`library`] on the channel `nightly` names, so a test can check the stable
+/// build's answer on a nightly build.
+fn library_on(name: &[u8], nightly: bool) -> Option<&'static RustLibrary> {
+    libraries(nightly).find(|library| library.name.as_bytes() == name)
 }
 
 /// The body of a row of `library`, a library [`RustLibrary::open`] answered,
@@ -728,6 +848,9 @@ fn of<B: Copy>(
     row: &[u8],
     table: fn(&RustLibrary) -> &'static [(&'static str, B)],
 ) -> Option<B> {
+    // Unfiltered: a library only exists to answer here once `library` handed
+    // out its table, and that lookup is the one place the channel decides
+    // (spec: oosockets.index.nightly).
     let held = LIBRARIES
         .iter()
         .find(|candidate| library.name() == Some(candidate.name.as_bytes()))?;
@@ -749,4 +872,39 @@ pub(crate) fn routine_body(
 /// The body of `library`'s method row named `row`, as [`routine_body`].
 pub(crate) fn method_body(library: &correxxt_api::load::Library, row: &[u8]) -> Option<MethodBody> {
     of(library, row, |held| held.methods)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::library_on;
+
+    /// The `oosockets` library is there on the nightly channel only
+    /// (spec: oosockets.index.nightly).
+    #[test]
+    fn oosockets_is_a_library_on_the_nightly_channel_only() {
+        let on = |nightly| library_on(b"oosockets", nightly).map(|library| library.name);
+        if cfg!(any(unix, windows)) {
+            assert_eq!(on(true), Some("oosockets"));
+        }
+        assert_eq!(on(false), None);
+    }
+
+    /// The other libraries, the classic socket libraries among them, are there
+    /// on both channels.
+    #[test]
+    fn the_other_libraries_are_there_on_both_channels() {
+        let mut names = vec!["rxmath", "rxregexp"];
+        if cfg!(any(unix, windows)) {
+            names.push("rxsock");
+        }
+        if cfg!(unix) {
+            names.push("rxunixsys");
+        }
+        for name in names {
+            for nightly in [false, true] {
+                let found = library_on(name.as_bytes(), nightly).map(|library| library.name);
+                assert_eq!(found, Some(name), "nightly: {nightly}");
+            }
+        }
+    }
 }

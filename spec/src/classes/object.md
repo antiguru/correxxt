@@ -773,8 +773,8 @@ r[class.object.instancemethods]
 `instanceMethods` answers a supplier whose indexes are method names in upper
 case and whose items are method objects. It lists names that exist when it is
 sent, and a later change to a class or to the receiver does not reach the
-supplier. The order of its entries is not specified ([Deviation
-33](../deviations.md#33-hash-iteration-order)). Without an argument it lists
+supplier. The order of its entries is not specified (Deviation
+33). Without an argument it lists
 every method of the receiver's own methods and of every class of its order, so a
 name that more than one of them holds is listed once for each. With a class that
 is in the order of the receiver as its argument, it lists the methods of that
@@ -1995,7 +1995,7 @@ from string
 r[class.object.deviation.4]
 Whether two equal strings or numbers that were built separately are one object
 is not specified, and shows only through `identityHash` and the identity
-collections ([Deviation 4](../deviations.md)). The `hashCode` of equal strings
+collections (Deviation 4). The `hashCode` of equal strings
 is equal, and so is any value comparison; ooRexx often answers a new object
 where correxxt answers the existing one.
 
@@ -2090,8 +2090,8 @@ An instance method of a class that the interpreter's library writes in Rexx,
 and that uses its object's state, raises `SYNTAX 98.907` before it does
 anything else, at the clause that sent the message, where `define`,
 `setMethod`, `enhanced` or `run` gave it to an object that is not an instance
-of the class or of a subclass, and it runs there ([Deviation
-206](../deviations.md)); on an instance of the class or of a subclass it runs
+of the class or of a subclass, and it runs there (Deviation
+206); on an instance of the class or of a subclass it runs
 in the class's scope, as [the scope rule](r:class.object.library-scope) says.
 A method uses its object's state where it reads or writes one of the object's
 variables, as an attribute and a method that exposes a variable do, or where
@@ -2362,7 +2362,7 @@ String 0
 
 r[class.object.deviation.33]
 The order of the entries that `instanceMethods` yields is not specified and may
-differ from ooRexx's ([Deviation 33](../deviations.md#33-hash-iteration-order));
+differ from ooRexx's (Deviation 33);
 which names are listed, and how often, is specified.
 
 ```rexx
@@ -2434,7 +2434,7 @@ was written or computed. `request('ARRAY')` sent to a number literal such as
 is stored as a whole number, as a whole-number literal or the result of
 arithmetic is; equal literals of a program share one stored value, so a quoted
 `'12'` behaves the same way when the literal `12` was used before it
-([Deviation 107](../deviations.md)).
+(Deviation 107).
 
 ```rexx
 say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
@@ -2581,7 +2581,7 @@ the array the message `request` with the argument `ARRAY`, as
 [the sends rule of `sendWith`](r:class.object.sendwith.sends) and
 [that of `startWith`](r:class.object.startwith.sends) say for any other
 object, so that an override is used
-([Deviation 118](../deviations.md)). ooRexx sends the instance
+(Deviation 118). ooRexx sends the instance
 no `request` and uses the items it holds, so the example answers 1 on ooRexx.
 The `request` of the class `ll` answers two items.
 

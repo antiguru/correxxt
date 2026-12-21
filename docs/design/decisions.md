@@ -198,6 +198,17 @@ page records why they are the way they are.
   follows ooRexx's form. A feature that changes what valid text means keeps its opt-in after it is
   stabilised, since making it the default would change programs that never opted in.
   `docs/design/experimental.md` has the design and `spec/src/experimental/` the rules.
+* **ooSockets ships on the nightly channel only** (2026-12-20, owner). A nightly build ships
+  `oosockets.cls` and its native library `oosockets`; the stable build, which releases ship, has
+  neither, so `::REQUIRES "oosockets.cls"` there is 43.901 unless a file of that name is on the
+  search path, and a native bound from `oosockets` is 98.903. ooRexx is moving ooSockets to its
+  incubator, and its 5.3.0 release will not ship it. The stable build matches ooRexx's releases,
+  so this needs no Deviation. The classic socket libraries, `rxsock` and `rxunixsys`, and their
+  packages (`socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls`) stay on both builds. The
+  entry is checked again at the first pin bump after the move: if the pinned revision then has
+  no `oosockets.cls`, nightly carries correxxt's copy as an incubator package.
+  `docs/design/experimental.md` (Nightly-only packages) has the design and
+  `r[oosockets.index.nightly]` the rule.
 
 ## Performance
 

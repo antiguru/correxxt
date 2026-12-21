@@ -208,6 +208,10 @@ fn every_l0_shard_has_a_test() {
         let call = format!("\n    run_l0_heavy({heavy});\n");
         assert_eq!(source.matches(&call).count(), 1, "heavy {heavy}");
     }
+    for priority in 0..PRIORITY_PROGRAMS.len() {
+        let call = format!("\n    run_l0_priority({priority});\n");
+        assert_eq!(source.matches(&call).count(), 1, "priority {priority}");
+    }
 }
 
 /// The whole-set checks of the subset: it names programs, and every program
@@ -245,6 +249,21 @@ fn the_l0_subset_names_every_listed_program() {
             "{heavy} is in the heavy list but not in the subset"
         );
     }
+    let corpus_dir = corpus_dir();
+    let changing: Vec<&str> = subset
+        .iter()
+        .map(String::as_str)
+        .filter(|path| {
+            let path = corpus_dir.join(path);
+            let text =
+                fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+            watchdog::changes_priority(&text)
+        })
+        .collect();
+    assert_eq!(
+        changing, PRIORITY_PROGRAMS,
+        "the programs of the subset that change the priority of the process"
+    );
     for none in NO_ALLOCATION_PROGRAMS {
         assert!(
             subset.iter().any(|path| path == none),
@@ -264,10 +283,19 @@ const HEAVY_PROGRAMS: &[&str] = &[
     "lang/call_site_routine_copy_lifetime.rex",
 ];
 
+/// The programs that change the priority of the process
+/// ([`watchdog::changes_priority`]), in the subset's order. Each is a test of
+/// its own, as a heavy program is, whose plain run is made by `rexx` in a
+/// process of its own and whose run under the stress mode, which only this
+/// process can make, is the last thing the test does: no other program runs
+/// at the priority it sets. They are not in any shard.
+const PRIORITY_PROGRAMS: &[&str] = &["lang/rexxutil_process.rex"];
+
 fn run_l0_shard(shard: usize) {
     let subset: Vec<String> = subset()
         .into_iter()
         .filter(|path| !HEAVY_PROGRAMS.contains(&path.as_str()))
+        .filter(|path| !PRIORITY_PROGRAMS.contains(&path.as_str()))
         .enumerate()
         .filter(|(index, _)| index % SHARDS == shard)
         .map(|(_, path)| path)
@@ -284,15 +312,28 @@ fn run_l0_heavy(program: usize) {
     check_l0_programs(&program, std::slice::from_ref(&program));
 }
 
+fn run_l0_priority(program: usize) {
+    let program = PRIORITY_PROGRAMS[program].to_string();
+    assert!(
+        subset().contains(&program),
+        "{program} is not in the subset"
+    );
+    check_l0_programs(&program, std::slice::from_ref(&program));
+}
+
 fn check_l0_programs(what: &str, subset: &[String]) {
     let corpus_dir = corpus_dir();
+    let niceness = watchdog::niceness();
 
     let mut total_collections: u64 = 0;
     let mut mismatches = Vec::new();
     let mut zero_collection_programs = Vec::new();
 
     for rel_path in subset {
-        let abs = corpus_dir.join(rel_path);
+        // Canonical, as the path `rexx` reports a program under, so that a
+        // plain run made by `rexx` and the run here name the same one.
+        let abs = fs::canonicalize(corpus_dir.join(rel_path))
+            .unwrap_or_else(|e| panic!("cannot resolve {rel_path}: {e}"));
         let text = fs::read(&abs).unwrap_or_else(|e| panic!("cannot read {}: {e}", abs.display()));
         let path_str = abs
             .to_str()
@@ -308,14 +349,39 @@ fn check_l0_programs(what: &str, subset: &[String]) {
         let overrides = resolved_environment(&sidecar, &dir);
         let stdin = sidecar.stdin.as_deref();
         let cwd = prepare_run_directory(&dir, &sidecar);
-        let plain = watchdog::finished(
-            run_program(
-                path_str,
-                text.clone(),
-                support::sidecar::invocation(&cwd, &overrides, stdin)
-                    .with_deadline(support::oracle::RUN_DEADLINE),
-            ),
-            rel_path,
+        assert_eq!(
+            watchdog::niceness(),
+            niceness,
+            "a run before {rel_path}'s changed this process's priority, which {rel_path} would \
+             inherit"
+        );
+        let changes_priority = watchdog::changes_priority(&text);
+        let plain = if changes_priority {
+            watchdog::finished(
+                watchdog::run_bounded_child(
+                    &abs,
+                    &cwd,
+                    support::sidecar::child_environment(&overrides),
+                    stdin.unwrap_or_default(),
+                ),
+                rel_path,
+            )
+        } else {
+            watchdog::finished(
+                run_program(
+                    path_str,
+                    text.clone(),
+                    support::sidecar::invocation(&cwd, &overrides, stdin)
+                        .with_deadline(support::oracle::RUN_DEADLINE),
+                ),
+                rel_path,
+            )
+        };
+        assert_eq!(
+            watchdog::niceness(),
+            niceness,
+            "{rel_path}'s plain run changed this process's priority, which every later run \
+             would inherit"
         );
         let cwd = prepare_run_directory(&dir, &sidecar);
         let stress = watchdog::finished(
@@ -402,6 +468,11 @@ fn the_l0_subset_passes_again_under_collect_on_every_allocation_heavy_1() {
 #[test]
 fn the_l0_subset_passes_again_under_collect_on_every_allocation_heavy_2() {
     run_l0_heavy(2);
+}
+
+#[test]
+fn the_l0_subset_passes_again_under_collect_on_every_allocation_priority_0() {
+    run_l0_priority(0);
 }
 
 #[test]

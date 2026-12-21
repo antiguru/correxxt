@@ -811,7 +811,7 @@ r[class.identitytable.deviation.33]
 order they were first put, and `hasItem`, `index` and `removeItem` search the
 items in that order. Which entries are produced, and how often, is specified.
 ooRexx lists the entries in an order that its storage fixes, so its answers can
-differ. See [Deviation 33](../deviations.md#33-hash-iteration-order).
+differ. See Deviation 33.
 
 ```rexx
 c = .array~of('c')

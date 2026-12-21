@@ -1738,7 +1738,7 @@ caller caught 40.1
 r[env.security.stream.deviation.202]
 Where the code ran off its end, the clause a close error names is one that
 ran, with no indent. ooRexx can name a clause that did not run
-([Deviation 202](../deviations.md)): the `END` of a `SELECT` that is the
+(Deviation 202): the `END` of a `SELECT` that is the
 instruction of a `THEN`, an `ELSE` or a `WHEN` and whose `WHEN` ran, where
 correxxt names the last clause of that `WHEN`, as in the first example; the `END` of a
 `SELECT` whose `WHEN` instruction is an `IF` whose `THEN` did not run, where

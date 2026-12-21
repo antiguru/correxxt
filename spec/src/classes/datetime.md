@@ -1353,7 +1353,7 @@ r[class.datetime.deviation.210]
 `startOf` and `endOf` raise `SYNTAX 88.917` where the boundary they answer
 lies outside the range of a `DateTime`, whatever the period, and answer every
 boundary inside it, so `endOf` answers the last microsecond of 9999 for a
-period that ends then ([Deviation 210](../deviations.md)). ooRexx raises
+period that ends then (Deviation 210). ooRexx raises
 `SYNTAX 40.19` where the boundary of a minute, hour, day, week, month or
 quarter is outside the range. It also refuses some boundaries inside it. It
 refuses `endOf` for a period that ends at the last microsecond of 9999, with
@@ -1391,7 +1391,7 @@ failed: say '=>' condition('o')~code
 
 r[class.datetime.deviation.211]
 `endOf` takes the abbreviations of a period that `startOf` takes, so `D` names
-a day for both ([Deviation 211](../deviations.md)). ooRexx's `endOf` raises
+a day for both (Deviation 211). ooRexx's `endOf` raises
 `SYNTAX 88.916` for `D` and takes a day from `DA` on.
 
 ```rexx
@@ -1406,7 +1406,7 @@ say d~startOf('d') d~endOf('d')
 r[class.datetime.deviation.212]
 A first weekday that `startOf` or `endOf` is given raises `SYNTAX 88.916` for
 a negative number, as for any other number outside 0 to 7
-([Deviation 212](../deviations.md)). ooRexx takes a negative whole number and
+(Deviation 212). ooRexx takes a negative whole number and
 starts the week on the day it names modulo 7, so -1 and -8 name Saturday, while
 it raises `SYNTAX 88.916` for 8 and over.
 
@@ -3094,8 +3094,8 @@ bad: say '['arg(1)'] =>' condition('o')~code
 
 r[class.datetime.deviation.163]
 An `init` sent to a `DateTime` that raises an error leaves the receiver as it
-was: every argument is checked before the instance is changed ([Deviation
-163](../deviations.md)). ooRexx stores the date of the arguments before it
+was: every argument is checked before the instance is changed (Deviation
+163). ooRexx stores the date of the arguments before it
 checks the offset, so the example is not run against it.
 
 ```rexx
@@ -3118,7 +3118,7 @@ A method of an instance of `DateTime` that uses the date's state, given by
 and run there, raises `SYNTAX 98.907` before it does anything else, at the
 clause that sent the message, as [the rule for the library's
 classes](r:class.object.deviation.206) and [the `TimeSpan`
-rule](r:class.timespan.deviation.206) say ([Deviation 206](../deviations.md)).
+rule](r:class.timespan.deviation.206) say (Deviation 206).
 Every instance method of the class uses it but `dayMicroseconds`, `daysInMonth`,
 `daysInYear`, `isLeapYear`, `makeString`, `ordinalDate`, `string`, `timeOfDay`,
 `toLocalTime`, `toUtcTime`, `weekNumberDate`, `weekNumberYear` and

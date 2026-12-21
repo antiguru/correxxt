@@ -2591,7 +2591,7 @@ r[class.file.deviation.118]
 An instance of a subclass of `List` that is given to `writeLines` is sent
 `request` with `ARRAY`, as [the writeLines rule](r:class.file.writelines) says
 of any collection, so an override of `makeArray` or `request` decides what is
-written ([Deviation 118](../deviations.md)). ooRexx sends such an instance
+written (Deviation 118). ooRexx sends such an instance
 neither message and writes the items it holds, so the first example prints
 `one two` there. A `path` of `searchPath` that is an instance of a subclass of
 `List` is sent `request` with `ARRAY` too, as [the searchPath

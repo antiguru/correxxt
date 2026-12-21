@@ -418,7 +418,7 @@ READY:
 r[oosockets.options.deviation.228]
 `IP_TOS` set to a value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`, a
 value the option cannot hold. ooRexx keeps the value's low byte there, so that
-the example below prints `44` ([Deviation 228](../deviations.md)).
+the example below prints `44` (Deviation 228).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -439,7 +439,7 @@ r[oosockets.options.deviation.229]
 `SO_LINGER` takes seconds with a fraction, as `linger` does, so that the value
 it reads after `linger` was set to a fraction can be set again. ooRexx takes
 only whole seconds there and raises `SYNTAX 88.917`, so that the example below
-prints `88.917` ([Deviation 229](../deviations.md)).
+prints `88.917` (Deviation 229).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

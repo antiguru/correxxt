@@ -90,11 +90,12 @@ fresh copy with its own API service.
   `excluded: REASON`. The group is red only when correxxt passes it, so the row goes once its
   cause is gone; the row check fails a row of a group that does not exist, one that names no
   issue, and any other row of an excluded group.
-* The `extensions/sockets` groups are excluded: correxxt does not ship ooSockets (#1245), and
-  ooRexx's ooSockets hosted by correxxt's C API fails in them (#1683). The crate side's `bin` gets
-  every class file of ooRexx's `bin` but `oosockets.cls`, so the crate side does not load
-  ooRexx's ooSockets. The rows go when correxxt ships ooSockets, or when #1683 is fixed and the
-  crate side gets `oosockets.cls` again.
+* The `extensions/sockets` groups run on a nightly build only: the stable build does not ship
+  ooSockets (`r[oosockets.index.nightly]`), so the suite gate leaves them out there and names each
+  on standard error. The suite gate's CI job builds nightly. The crate side's `bin` gets every
+  class file of ooRexx's `bin` but `oosockets.cls`, so the crate side runs its own copy of the
+  package, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
+  row naming the issue.
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that
@@ -137,7 +138,10 @@ writes its strict shard reports to stderr. Save that stream for
 of shards describe only that subset. For `--suite-report`, use the
 `tests.tsv` written by `REXX_SUITE_GATE=1` beside the suite table. Set
 `REXX_SUITE_TABLE` to a fresh path if you need to keep several runs. A
-restricted suite run is reported as selected groups.
+restricted suite run is reported as selected groups. The record ends with a
+`# judged` line for each group the run judged and a last line `# complete N`
+that counts them. A record without them is reported as unverified, and one
+whose completion lines disagree with its rows stops the renderer.
 
 ```sh
 rexx scripts/conformance_summary.rex \
@@ -353,8 +357,11 @@ A crash or hang a target finds is filed as a defect, with its input from `fuzz/a
 `tests/spec.rs` loads every page under `spec/src` through `correxxt-spec` and checks that each rule
 (`r[id]`) has an example under it or a test citing it, that every citation names a rule, that
 every example's `rexx` block prints exactly its `output` block with the stated exit code on
-correxxt, and that the Deviations a page lists match its rules and the Deviation register. A test
-cites a rule with `spec:` and the rule ID inside a comment in a tracked `.rs` or `.rex` file. With
+correxxt, that the Deviations a page lists match its rules and the Deviation register, and that
+each `Deviation N` in a page's prose names an entry of the register, active outside the Deviations
+chapter. The book links each such mention to its entry, so a mention is not linked by hand; one
+inside a rule link names the Deviation that rule states. A test cites a rule with `spec:` and the
+rule ID inside a comment in a tracked `.rs` or `.rex` file. With
 `REXX_SPEC_ORACLE=1` the examples also run on ooRexx, except those under a Deviation rule.
 
 ## Environment switches

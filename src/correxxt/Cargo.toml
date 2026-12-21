@@ -111,6 +111,19 @@ nix = { version = "0.32.0", default-features = false, features = ["event", "net"
 # host's name service configuration names, and which no safe crate offers
 # directly (`src/builtin/rxsock/hosts.rs`).
 dns-lookup = "4"
+# The `oosockets` package's TLS: `rustls` with the `aws-lc-rs` provider, which
+# the DTLS library shares (`src/builtin/oosockets/tls/`). `logging` is left out.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+# The certificate, key and name types `rustls` takes.
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+# The system's own verification of a server's certificate where a program
+# trusts nothing explicitly (`r[oosockets.index.trust.system]`): the system's
+# verifier on Windows and macOS, the system's certificate store elsewhere.
+rustls-platform-verifier = "0.7.1"
+# The key derivation, ciphers and MACs of PKCS#12 files and encrypted PKCS#8
+# keys (`src/builtin/oosockets/tls/pkcs12.rs`). Already in the graph through
+# `rustls`.
+aws-lc-rs = { version = "1.16.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 
 # The time limit the tests put around a program they start, so that no test
 # depends on which `timeout` the system has (`tests/support/bounded_run.rs`).

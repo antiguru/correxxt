@@ -22,7 +22,7 @@ interpreter instance, such as the standard streams. A program adds its own
 objects to them as it adds entries to any other `Directory`.
 
 > **Note.** Each interpreter instance has its own `.environment`
-> ([Deviation 85](../deviations.md#85-environment-per-interpreter)). A program
+> (Deviation 85). A program
 > that `rexx` runs has one instance, and so has every example in this book.
 
 ## The directories
@@ -1070,8 +1070,8 @@ message sent to it there answers `NULLOBJECT` and raises nothing, and passed
 there as an argument to a program it is omitted. A reference that carries its
 value, an integer, a string of at most 7 bytes or `.nil`, is that value in
 every instance. ooRexx shares one `.environment` and one space of objects
-between every instance in a process ([Deviation
-85](../deviations.md#85-environment-per-interpreter)).
+between every instance in a process (Deviation
+85).
 
 r[env.objects.deviation.144]
 LINES in normal mode answers 1 for every answer of the object it sends `LINES`

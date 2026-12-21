@@ -1940,8 +1940,8 @@ say .timespan~fromStringFormat('00:00:30.000000')~totalSeconds
 
 r[class.timespan.deviation.163]
 An `init` sent to a `TimeSpan` that raises an error leaves the receiver as it
-was: every argument is checked before the instance is changed ([Deviation
-163](../deviations.md)). ooRexx stores an argument that is not a number as the
+was: every argument is checked before the instance is changed (Deviation
+163). ooRexx stores an argument that is not a number as the
 span before it raises the error, so that the span then raises errors of its
 own, and the example is not run against it.
 
@@ -2036,7 +2036,7 @@ A method of an instance of `TimeSpan` that uses the span's state, given by
 `define`, `setMethod`, `enhanced` or `run` to an object that is not a `TimeSpan`
 and run there, raises `SYNTAX 98.907` before it does anything else, at the
 clause that sent the message, as [the rule for the library's
-classes](r:class.object.deviation.206) says ([Deviation 206](../deviations.md)).
+classes](r:class.object.deviation.206) says (Deviation 206).
 Every instance method of the class uses it but `makeString` and `/`, which only
 send messages to the receiver and so run wherever they are given, as in ooRexx.
 The check sends the receiver nothing, and an instance of a subclass of

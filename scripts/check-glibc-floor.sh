@@ -21,16 +21,30 @@ fi
 floor=$1
 dir=$2
 
+# The candidates are listed first, so that a directory find cannot read fails the check rather
+# than leaving files unchecked.
+list=$(mktemp)
+trap 'rm -f -- "$list"' EXIT
+find "$dir" -maxdepth 1 -type f \( -name '*.so' -o -perm -u+x \) -print0 > "$list"
+
 checked=0
 status=0
 while IFS= read -r -d '' f; do
-  head -c 4 "$f" | grep -q $'^\x7fELF' || continue
+  magic=$(head -c 4 -- "$f" | od -An -tx1 | tr -d ' \n')
+  [ "$magic" = 7f454c46 ] || continue
   checked=$((checked + 1))
-  # The version-needs entries of glibc's own libraries, without those marked WEAK.
-  needs=$(readelf -V --wide "$f" |
+  # An ELF that readelf cannot read fails the check: its needs are unknown, not none.
+  if ! versions=$(readelf -V --wide -- "$f"); then
+    echo "::error file=$f::readelf could not read the version needs of $f"
+    status=1
+    continue
+  fi
+  # The version-needs entries of glibc's own libraries, without those marked WEAK. An ELF that
+  # needs no versioned glibc has none, which the last grep answers with status 1.
+  needs=$(printf '%s\n' "$versions" |
     sed -n '/^Version needs section/,/^Version/p' |
-    grep -v 'Flags: WEAK' |
-    grep -o 'Name: GLIBC_[0-9.]*' | sed 's/^Name: GLIBC_//' | sort -uV || true)
+    { grep -v 'Flags: WEAK' || true; } |
+    { grep -o 'Name: GLIBC_[0-9.]*' || true; } | sed 's/^Name: GLIBC_//' | sort -uV)
   newest=$(printf '%s\n' "$needs" | tail -n 1)
   if [ -z "$newest" ]; then
     echo "$f: needs no versioned glibc"
@@ -41,7 +55,7 @@ while IFS= read -r -d '' f; do
     echo "::error file=$f::$f needs glibc $newest, newer than the floor $floor"
     status=1
   fi
-done < <(find "$dir" -maxdepth 1 -type f \( -name '*.so' -o -perm -u+x \) -print0)
+done < "$list"
 
 if [ "$checked" -eq 0 ]; then
   echo "::error::no ELF program or library in $dir"

@@ -300,8 +300,8 @@ trapped 4 ERROR
 r[instr.command.deviation.40]
 The examples of this page write with `say` between commands and show their
 output in program order. That holds because a standard output that is a pipe
-or a file is handed over before a command is sent, as [Deviation
-40](../deviations.md) says. A program that relies on the order of its own
+or a file is handed over before a command is sent, as Deviation
+40 says. A program that relies on the order of its own
 output and a command's output in one stream gets it from the hand-over and
 not from each line being written at once.
 

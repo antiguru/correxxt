@@ -8,9 +8,15 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 
-# config FILTER_LINES: a nextest config whose standalone profile has that filter.
+# The tier comments of the filter below; a prose line whose first word names no binary is not
+# one of them.
+tiers='# source: prose, not a tier line
+# a::wholly: oracle: the whole binary (2 tests)
+# a::mixed: source: one test (1 test)'
+# config FILTER_LINES [TIERS]: a nextest config whose standalone profile has that filter, under
+# the comment lines TIERS (the tiers above by default).
 config() {
-    printf '[profile.default]\nfailure-output = "final"\n\n[profile.standalone]\n'
+    printf '[profile.default]\nfailure-output = "final"\n\n%s\n[profile.standalone]\n' "${2-$tiers}"
     printf 'inherits = "ci"\ndefault-filter = '"'''"'\n%s\n'"'''"'\n\n[profile.other]\n' "$1"
 }
 filter='not (
@@ -52,6 +58,24 @@ expect 1 '  binary a::mixed, test onee' "${filter/=one)/=onee)}"
 expect 1 '  binary a::wholy, test (whole binary)' "${filter/a::wholly/a::wholy}"
 expect 1 '  binary a::other, test one' "${filter/a::mixed/a::other}"
 expect 1 '  binary (any), test nowhere' "${filter/=everywhere/=nowhere}"
+# The tier comments must count what the filter holds: a whole binary's tests in the list, a
+# binary's entries otherwise; every binary needs a line with a count, and a line names an entry.
+expect_tiers() {
+    config "$filter" "$2" > nextest.toml
+    check 1 "$1"
+}
+expect_tiers '  binary a::mixed: the tier lines count 2, the filter holds 1' \
+    "${tiers/one test (1 test)/one test (2 tests)}"
+expect_tiers '  binary a::wholly: the tier lines count 1, the filter holds 2' \
+    "${tiers/the whole binary (2 tests)/the whole binary (1 test)}"
+expect_tiers '  binary a::wholly: no tier line' "$(printf '%s\n' "$tiers" | grep -v wholly)"
+expect_tiers 'check_standalone_filter: the tier line of a::mixed states no count: # a::mixed: source: one test' \
+    "${tiers/ (1 test)/}"
+expect_tiers '  binary a::other: a tier line, but no entry names it' \
+    "$(printf '%s\n# a::other: oracle: no entry (1 test)' "$tiers")"
+# Counts in one line add up, as `oracle (1 test), source (1 test)` does.
+config "$filter" "${tiers/the whole binary (2 tests)/oracle (1 test), source (1 test)}" > nextest.toml
+check 0 'All 3 entries of the standalone filter name a test of the list'
 # An unknown entry shape and a missing wrapper are refused.
 expect 1 'check_standalone_filter: not an entry of the filter: | test(/every/)' \
     "${filter/| test(=everywhere)/| test(/every/)}"
@@ -93,7 +117,7 @@ check 1 'check_standalone_filter: [profile.standalone] appears twice in nextest.
   config "$filter" | sed '1,/^\[profile\.standalone\]$/d'; } > nextest.toml
 check 1 'check_standalone_filter: default-filter appears twice in [profile.standalone] in nextest.toml'
 # Another key's multi-line string is skipped whole, so a filter inside it is not read.
-{ printf '[profile.standalone]\nnote = """\ndefault-filter = %s\n"""\n' "$gone"
+{ printf '%s\n[profile.standalone]\nnote = """\ndefault-filter = %s\n"""\n' "$tiers" "$gone"
   config "$filter" | sed '1,/^\[profile\.standalone\]$/d'; } > nextest.toml
 check 0 'All 3 entries of the standalone filter name a test of the list'
 # TOML allows no control character but tab and newline in a literal string.

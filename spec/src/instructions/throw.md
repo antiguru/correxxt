@@ -684,7 +684,7 @@ null. The native API's [`ThrowObject`](r:native.calls.throw-object) throws a
 condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, and nothing
 takes it: it reports `4.901` here, and ooRexx reports `SYNTAX 4.1`, because
 `ThrowObject` does not convert the description
-([Deviation 173](../deviations.md)). An instance of a subclass of String, which
+(Deviation 173). An instance of a subclass of String, which
 `IsString` refuses, is
 [`SYNTAX 4.1` on both](r:native.calls.condition-object.description). `THROW`
 itself takes the string value of its description, so

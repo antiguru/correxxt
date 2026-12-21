@@ -158,8 +158,8 @@ blank 0
 r[env.commands.deviation.146]
 A command string that holds a NUL character is not run in any native
 environment: the command raises FAILURE with the return code `127`, and
-nothing of the string runs. This is [Deviation
-146](../deviations.md#146-a-command-string-with-a-nul-character): ooRexx cuts
+nothing of the string runs. This is Deviation
+146: ooRexx cuts
 the string at the NUL and runs the part before it, so that there the shell
 gets only `echo ran; echo "a` from the first command of the example, refuses
 it as a syntax error and answers 2 (ERROR, nothing printed), and the second
@@ -266,8 +266,8 @@ is run by `PATH` with the program `/bin/sh`, which reads it as a script, given
 the file's path and the other words of the command as its arguments, as a
 shell runs such a file. The same file named with a slash is not run
 this way: the command raises FAILURE with the return code `127`. This is
-[Deviation
-147](../deviations.md#147-a-file-without-a--line-that-a-path-search-finds):
+Deviation
+147:
 ooRexx raises FAILURE with the return code `127` for the file that the search
 finds as well, and runs nothing.
 
@@ -397,7 +397,7 @@ r[env.commands.rc.deviation.11]
 A command starts with `SIGPIPE` at its default action, so a shell that
 raises `SIGPIPE` is ended by it, with the return code `-13` and ERROR,
 [as the rule above](r:env.commands.rc.signal) says for any signal. This is
-[Deviation 11](../deviations.md#11-sigpipe-in-a-commands-child): ooRexx starts
+Deviation 11: ooRexx starts
 the command with `SIGPIPE` ignored, and the shell that raises it goes on and
 answers 0.
 
@@ -419,12 +419,12 @@ the program has the signal `SIGCHLD` (17 on Linux, 20 on macOS) ignored with
 [`SysSignal`](r:rxunixsys.system.signal), and a command's process can be when
 [`SysWait`](../rexxutil/syswait.md) waits at the same time. ooRexx answers
 `0`, or a negative number that varies from run to run, and raises no
-condition ([Deviation
-91](../deviations.md#91-a-command-whose-child-was-already-reaped)). A test
+condition (Deviation
+91). A test
 shows it in a process of its own, since ignoring `SIGCHLD` holds for every
 child of the process.
 
-> **Note.** [Deviation 10](../deviations.md#10-signals-halt-and-wake) says
+> **Note.** Deviation 10 says
 > what the return code is when a halt interrupts the wait for a command, and
 > [the rule above](r:env.commands.rc.deviation.91)
 > what it is for a command whose process was gone before the wait. A command
@@ -477,8 +477,8 @@ descriptors 0, 1 and 2. No descriptor that the interpreter opens for its own
 work is open in it. One that the interpreter was started with is passed on as
 the host passes it, so that the example, whose second interpreter is started
 with none, lists only these three and the `3` that `ls` opens to list them.
-This is [Deviation
-148](../deviations.md#148-the-descriptors-that-a-command-inherits): ooRexx
+This is Deviation
+148: ooRexx
 leaves two descriptors of its own open in the command, so that the example
 lists two more there.
 
@@ -833,8 +833,8 @@ Every value that VALUE sets in the `ENVIRONMENT` is the value of the variable
 afterwards and is what a command sees, whatever `export` and `unset` the
 interpreter did before, the one that gives a variable the null string and
 the repeated `unset` of a name included. An `export` with an empty name
-changes nothing and answers 0. This is [Deviation
-149](../deviations.md#149-environment-variables-set-after-export-and-unset):
+changes nothing and answers 0. This is Deviation
+149:
 ooRexx loses some of these sets, which ones depending on the in-process
 `export` and `unset` commands that the program ran before for any variable, so
 that the second line of the example is empty there. And `export =3` stores an
@@ -1196,8 +1196,8 @@ r[env.commands.rxqueue.deviation.93]
 A `rxqueue` that does not run for a program, so that it has no session queue
 of a program to use, and that is to work on the `SESSION` queue, whether by
 default or by name, writes a message and answers the status 9, and puts
-nothing anywhere. This is [Deviation
-93](../deviations.md#93-rxqueue-with-no-session): ooRexx answers the status 0
+nothing anywhere. This is Deviation
+93: ooRexx answers the status 0
 and puts the lines on a queue that no program reaches. A command leaves that
 state when it takes away the variable `RXQUEUESESSION` ([the session
 rule](r:env.commands.rxqueue.session)), which the example does for the shell

@@ -272,7 +272,7 @@ r[oosockets.network.deviation.222]
 `resolve` raises `SYNTAX 88.908` for a host that is the null string, as every
 method of the package does for an empty host. ooRexx looks the null string up
 and raises `SYNTAX 48.3`, so that the example below prints `48.3` there
-([Deviation 222](../deviations.md)).
+(Deviation 222).
 
 ```rexx
 signal on syntax
@@ -289,7 +289,7 @@ r[oosockets.network.deviation.226]
 `select` takes the sockets of a collection from its `allItems`, the items of a
 `Directory` or a `Stem` as well. ooRexx takes a `Directory`'s indexes and a
 `Stem`'s tails there, and raises `SYNTAX 88.917` for the index below, so that
-the example prints `88.917` ([Deviation 226](../deviations.md)).
+the example prints `88.917` (Deviation 226).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

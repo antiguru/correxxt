@@ -140,7 +140,7 @@ notready STDIN
 ```
 
 > **Note.** Reading the default input stream from several activities at once
-> is the subject of [Deviation 13](../deviations.md).
+> is the subject of Deviation 13.
 
 r[instr.parse.pull]
 PARSE PULL takes its line from the current external data queue, and from the

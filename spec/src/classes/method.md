@@ -1390,7 +1390,7 @@ r[class.method.deviation.41]
 A source that is an encoded program image, which has the line
 `#!/usr/bin/env rexx`, the marker line `/**/@REXX@` and then encoded text, and
 whose decoded bytes lack the tag of an image, raises `SYNTAX 3.903` from
-`new`, as [the deviation](../deviations.md#41-a-damaged-compiled-image) says
+`new`, as Deviation 41 says
 for a program. ooRexx translates the partly decoded bytes as source, with
 results that are not predictable: it raises `13.1` for the source of the
 example.
@@ -1433,7 +1433,7 @@ A source that is an instance of a subclass of `List` is sent `request` with
 the argument `ARRAY`, as [the sends rule](r:class.method.new.sends) states for
 any other object that is not a string and not an array, and the lines are the
 items of the array that it answers
-([Deviation 118](../deviations.md)). ooRexx sends the instance no `request` and
+(Deviation 118). ooRexx sends the instance no `request` and
 takes the items it holds as the lines, so the example writes `held` on
 ooRexx.
 

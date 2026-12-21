@@ -72,7 +72,7 @@ Where the clause after which the host's request is answered is inside a DO
 block with a CATCH clause for HALT, and also raised a condition whose `CALL
 ON` trap calls an internal routine, the CATCH clause takes the HALT raised as
 the routine starts, and the block ends after the CATCH clause
-([Deviation 193](../deviations.md)). ooRexx drops the routine and the HALT, and
+(Deviation 193). ooRexx drops the routine and the HALT, and
 goes on with the block's next clause without running the CATCH clause.
 
 ## The traps

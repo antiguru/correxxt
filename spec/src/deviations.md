@@ -22,6 +22,10 @@ the pull request that added it says so, with that pull request and the date it
 merged. An entry withdrawn or narrowed because ooRexx changed names the ooRexx
 revision and its upstream bugs in the parentheses instead.
 
+A Deviation named in this book links to its entry here, unless it links the
+rule that states it. Each entry ends with the rules that state it and the
+pages and other entries that cite it, as the book's build finds them.
+
 ## 0. Trace indentation
 
 correxxt indents trace lines, and the indentation a program reads back
@@ -79,8 +83,8 @@ correxxt gives one of the orders ooRexx can give.
 
 ## 8. Withdrawn
 
-The order in which output lists a hash collection is [Deviation
-33](#33-hash-iteration-order).
+The order in which output lists a hash collection is Deviation
+33.
 
 ## 9. MutableBuffer storage held by a native call
 
@@ -277,7 +281,7 @@ reads the object as its default string value, as ooRexx does since r13624
 
 ## 31. Withdrawn
 
-Replaced by [Deviation 36](#36-strings-and-numbers-are-value-based).
+Replaced by Deviation 36.
 
 ## 32. A NEW that answers another object
 
@@ -1574,7 +1578,7 @@ has begun, a wait of it for something only a stopped activity can give never
 ends. Where it waits for a guard lock that such an activity holds and no other
 message does, or for the completion of a message whose send such an activity
 runs, directly or through a chain of such waits, the wait is refused at once as
-[Deviation 14](#14-a-nested-wait-only-a-buried-activity-can-end) refuses an
+Deviation 14 refuses an
 inverted wait: the thread's send answers nothing, and the program, which runs
 on to its end, ends with exit code 120. Any other such wait, such as a `GUARD
 WHEN`, a semaphore's `wait` with no timeout, or a wait for a guard lock another
@@ -2277,8 +2281,8 @@ answers the package at once, before the prologue has ended
 ([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
 has ended. A call into the interface is a callback from native code, so such
 a wait would be made with native code from outside the interpreter present and
-could keep the activity that runs the prologue from running; [Deviation
-14](#14-a-nested-wait-only-a-buried-activity-can-end) does not refuse a wait
+could keep the activity that runs the prologue from running; Deviation
+14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
 on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
 revisit it.
@@ -2402,8 +2406,8 @@ on 2026-12-18 (#1883).
 
 A HALT that the host asks for while the last clause of the text of an
 INTERPRET runs, where that clause raises a condition that a CATCH clause
-takes, is taken at the start of the CATCH clause, as [Deviation
-245](#245-a-halt-pending-as-a-catch-or-finally-clause-starts) says, and a
+takes, is taken at the start of the CATCH clause, as Deviation
+245 says, and a
 `CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
 included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
 instruction is a SAY, raises the HALT while the SAY writes its line, where no
@@ -2420,6 +2424,24 @@ file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
 `absolutePath` and moves the file to the path the instance was made with.
 Ruled by the owner on 2026-12-18 (#1917).
 
+## 248. A PEM key encrypted the older way is refused everywhere
+
+A private key that `TLSOptions~certificate` of the `oosockets.cls` package
+reads from PEM text encrypted in the older way, with `Proc-Type` and
+`DEK-Info` lines, raises `SYNTAX 48.4` on every system, as ooRexx's book says
+Windows refuses it. ooRexx on other systems decrypts it with the password and
+takes it ([rule](r:oosockets.tlsoptions.deviation.248)). Ruled by the owner on
+2026-12-18 (#1245).
+
+## 249. The key derivation budget
+
+A PKCS#12 keystore or an encrypted private key that `TLSOptions~trust` or
+`TLSOptions~certificate` of the `oosockets.cls` package reads, whose key
+derivations together take more than 10,000,000 iterations of their hash, raises
+`SYNTAX 48.4`, as a file made to stall its reader. ooRexx reads such a file
+([rule](r:oosockets.tlsoptions.deviation.249)). Ruled by the owner on
+2026-12-18 (#1245).
+
 ## 250. Names in SOA data are written out
 
 The `rdata` and `data` of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
@@ -2430,6 +2452,38 @@ each name written out in full, as RFC
 compression pointers the server sent, which mean nothing outside the server's
 message ([rule](r:oosockets.dns.deviation.250)). Ruled by the owner on
 2026-12-19 (#1245).
+
+## 251. A TLS name that is no host name is refused
+
+`startTLS` of the `oosockets.cls` package, given a name that is no host name
+or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
+address` before any handshake and closes the socket, and `TLSSocket~new` given
+such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
+handshake with the name: with `""` it checks no name, so that a certificate
+made for another host is accepted, and another name is checked as a host name. Ruled by
+the owner on 2026-12-19 (#1245).
+
+## 252. Reads after a failed server handshake fail again at once
+
+After the handshake of a `TLSServerSocket`'s accepted socket has failed, every
+later read of the socket raises `NOTREADY` at once with the description
+`ERROR:TLS handshake failed:` and the failure's words, as the first did, and
+`chars` answers 0 ([rule](r:oosockets.tlsserversocket.deviation.252)). ooRexx
+r13934 fails only the first read: a later read waits out `readTimeout` and
+ends with `NOTREADY:TIMEOUT`, `chars` answers 1, and a read ends with
+`NOTREADY:EOF` only once the client has closed the connection. Ruled by the
+owner on 2026-12-19 (#1245).
+
+## 253. TLS records held after a write timed out
+
+Where a write of a `TLSSocket` has timed out with records that TLS has made
+and not written, `flush` waits for them and raises `NOTREADY` with
+`NOTREADY:TIMEOUT` if it cannot write them, and a `close` whose other end has
+gone before they were written reports `ERROR:ECONNRESET` and the system's
+words ([rule](r:oosockets.tlssocket.deviation.253)). ooRexx r13934 answers
+`READY:` from `flush` without writing them, and answers `READY:` from `close`
+and loses them. Ruled by the owner on 2026-12-19 (#1245).
 
 ## 254. A UDP socket connected to itself loses its peer
 

@@ -3,11 +3,19 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use correxxt_spec::render;
+use correxxt_spec::{Book, render};
 
 const SUBSTR: &str = "---\nelement: SUBSTR\nkind: builtin\nsyntax: \"SUBSTR(string, n)\"\nansi: \"9.4.1\"\nrexxref: \"SUBSTR\"\ndeviations: [90]\n---\n# SUBSTR\n\nr[bif.substr.result]\nReturns the part.\n\n```rexx\nr[not.a.rule]\nsee [x](r:conv.x)\n```\n```output\nbc\n```\n\nr[bif.substr.pad]\nSee [the result](r:bif.substr.result) and [conv](r:conv.x) and [gone](r:bif.nope.x).\n";
 
 const CONV: &str = "---\nelement: Conventions\nkind: concept\n---\n# Conventions\n\nr[conv.x]\nA rule; see [pad](r:bif.substr.pad).\n";
+
+/// A book with these pages' rules and no Deviations chapter.
+fn book() -> Book {
+    Book {
+        rules: pages(),
+        ..Book::default()
+    }
+}
 
 fn pages() -> BTreeMap<String, PathBuf> {
     let mut m = BTreeMap::new();
@@ -22,7 +30,7 @@ fn pages() -> BTreeMap<String, PathBuf> {
 
 #[test]
 fn renders_anchor_links_and_drops_front_matter() {
-    let out = render(SUBSTR, &pages(), Path::new("builtins/substr.md"));
+    let out = render(SUBSTR, &book(), Path::new("builtins/substr.md"));
     assert!(out.contains(
         "<div class=\"rule\" id=\"r-bif.substr.result\"><a href=\"#r-bif.substr.result\">[bif.substr.result]</a></div>"
     ));
@@ -44,7 +52,7 @@ fn renders_anchor_links_and_drops_front_matter() {
 
 #[test]
 fn link_from_the_root_into_a_chapter_directory() {
-    let out = render(CONV, &pages(), Path::new("conventions.md"));
+    let out = render(CONV, &book(), Path::new("conventions.md"));
     assert!(
         out.contains("(builtins/substr.md#r-bif.substr.pad)"),
         "{out}"
@@ -54,7 +62,7 @@ fn link_from_the_root_into_a_chapter_directory() {
 #[test]
 fn a_page_that_does_not_parse_is_unchanged() {
     let bad = "no front matter\nr[bif.x.y]\n";
-    assert_eq!(render(bad, &pages(), Path::new("a.md")), bad);
+    assert_eq!(render(bad, &book(), Path::new("a.md")), bad);
 }
 
 fn chapter(
@@ -122,7 +130,7 @@ fn supports_exits_zero() {
 #[test]
 fn titleless_page_with_a_link_on_its_first_line_gets_an_intact_header() {
     let page = "---\nelement: X\nkind: concept\nsyntax: \"X()\"\n---\nSee [c](r:conv.x) first.\n\nr[conv.y]\nBody.\n";
-    let out = render(page, &pages(), Path::new("builtins/x.md"));
+    let out = render(page, &book(), Path::new("builtins/x.md"));
     assert!(out.contains("X()"), "{out}");
     assert!(
         out.contains("\nSee [c](../conventions.md#r-conv.x) first.\n"),
@@ -139,7 +147,7 @@ fn titleless_page_with_a_link_on_its_first_line_gets_an_intact_header() {
 #[test]
 fn a_rule_paragraph_is_separated_from_its_anchor_by_a_blank_line() {
     let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[conv.y]\nTake `x`; see [pad](r:bif.substr.pad).\n";
-    let out = render(page, &pages(), Path::new("conventions.md"));
+    let out = render(page, &book(), Path::new("conventions.md"));
     assert!(
         out.contains("</a></div>\n\nTake `x`; see [pad](builtins/substr.md#r-bif.substr.pad).\n"),
         "{out}"
@@ -149,11 +157,11 @@ fn a_rule_paragraph_is_separated_from_its_anchor_by_a_blank_line() {
 #[test]
 fn an_html_header_is_separated_from_what_follows_by_a_blank_line() {
     // Header under a title.
-    let out = render(SUBSTR, &pages(), Path::new("builtins/substr.md"));
+    let out = render(SUBSTR, &book(), Path::new("builtins/substr.md"));
     assert!(out.contains("D90</p>\n\n"), "{out}");
     // Header before a page with no title.
     let page = "---\nelement: X\nkind: concept\nansi: \"1.2\"\n---\nr[conv.y]\nBody.\n";
-    let out = render(page, &pages(), Path::new("conventions.md"));
+    let out = render(page, &book(), Path::new("conventions.md"));
     assert!(
         out.contains("ANSI: 1.2</p>\n\n<div class=\"rule\""),
         "{out}"
@@ -163,7 +171,7 @@ fn an_html_header_is_separated_from_what_follows_by_a_blank_line() {
 #[test]
 fn references_are_html_escaped() {
     let page = "---\nelement: X\nkind: concept\nansi: \"a & b\"\nrexxref: \"A > B < \\\"C\\\"\"\n---\n# X\n\nr[conv.y]\nBody.\n";
-    let out = render(page, &pages(), Path::new("conventions.md"));
+    let out = render(page, &book(), Path::new("conventions.md"));
     assert!(
         out.contains("ANSI: a &amp; b; rexxref: A &gt; B &lt; &quot;C&quot;</p>"),
         "{out}"
@@ -174,7 +182,7 @@ fn references_are_html_escaped() {
 fn non_id_brackets_are_left_alone() {
     // The parser reports such a line, so the page is returned as written.
     let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[1] + r[2]\n\nr[conv.y]\nBody.\n";
-    assert_eq!(render(page, &pages(), Path::new("builtins/x.md")), page);
+    assert_eq!(render(page, &book(), Path::new("builtins/x.md")), page);
 }
 
 // The options of an `output` fence reach the page only as a class name, so the
@@ -185,7 +193,7 @@ fn an_output_block_is_followed_by_its_status() {
                 ```rexx\nexit 3\n```\n\n```output rc=3\n```\n\n\
                 ```rexx\nsay 1\n```\n\n```output\n1\n```\n\n\
                 ```rexx\nsay 2\n```\n\n```output defect=#12 rc=1 no-oracle escaped\n\\a\n```\n";
-    let out = render(page, &pages(), Path::new("conventions.md"));
+    let out = render(page, &book(), Path::new("conventions.md"));
     assert!(
         out.contains(
             "```output rc=3\n```\n\n<p class=\"example-status\">No output. Exit code 3.</p>\n\n"
@@ -210,7 +218,7 @@ fn an_output_block_is_followed_by_its_status() {
 fn only_output_blocks_get_a_status() {
     let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[conv.y]\nBody.\n\n\
                 ```\nsyntax\n```\n\n```rexx\nexit 3\n```\n\n```output rc=3\n2\n```";
-    let out = render(page, &pages(), Path::new("conventions.md"));
+    let out = render(page, &book(), Path::new("conventions.md"));
     assert!(
         out.ends_with("```output rc=3\n2\n```\n\n<p class=\"example-status\">Exit code 3.</p>\n\n"),
         "{out}"

@@ -171,8 +171,8 @@ b: say condition('d')
 r[num.comparison.deviation.175]
 A numeric comparison counts the digits of an operand that an earlier operation
 produced as [the arithmetic rule](r:num.arithmetic.deviation.175) does: those
-of the number it is written as, its trailing zeros included ([Deviation
-175](../deviations.md)). ooRexx counts the significant digits of the form it
+of the number it is written as, its trailing zeros included (Deviation
+175). ooRexx counts the significant digits of the form it
 keeps, so below it answers `1` to both comparisons. A strict comparison
 compares the strings and counts no digits, on both.
 

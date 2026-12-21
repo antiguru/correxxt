@@ -21,6 +21,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 /// oosockets.tcpsocket.new.attempts).
 #[test]
 fn stream_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk(STREAM_CASES, |file| {
@@ -42,10 +45,49 @@ fn stream_programs() {
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
 
+/// **TLS on stream sockets, run as programs**, with the files of
+/// `tests/oosockets_tls/`: both ends of handshakes that succeed and fail,
+/// `startTLS`, `startTLSServer` and what the handshake agreed on (spec:
+/// oosockets.tlssocket.new oosockets.tlssocket.failures
+/// oosockets.tlsserversocket.accept).
+#[test]
+fn tls_programs() {
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let off_baton = &super::secure::PROCESSED_OFF_BATON;
+    let before = off_baton.load(std::sync::atomic::Ordering::SeqCst);
+    let mut cases = 0;
+    datadriven::walk("tests/oosockets_tls_cases/sockets", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(
+                case.directive, "program",
+                "unknown directive {:?}",
+                case.directive
+            );
+            let outcome = crate::run_program(
+                "/t.rex",
+                case.input.clone().into_bytes(),
+                crate::Invocation::none(),
+            );
+            rendered(&outcome)
+        });
+    });
+    assert!(cases > 0, "tests/oosockets_tls_cases/sockets ran no case");
+    // The cases whose system verifies the server's certificate process its
+    // messages on a thread of the pool, not the interpreter's.
+    assert!(
+        off_baton.load(std::sync::atomic::Ordering::SeqCst) > before,
+        "no case processed a handshake off the baton"
+    );
+}
+
 /// **The Unix domain sockets, run as programs** (spec: oosockets.options.unix).
 #[cfg(unix)]
 #[test]
 fn unix_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let mut cases = 0;
     datadriven::walk("tests/oosockets_unix_cases", |file| {
@@ -72,6 +114,9 @@ fn unix_programs() {
 #[cfg(unix)]
 #[test]
 fn an_unclosed_unix_server_removes_its_file_at_the_end() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let path = std::env::temp_dir().join(format!("correxxt-unclosed-{}.sock", std::process::id()));
     let _ = std::fs::remove_file(&path);

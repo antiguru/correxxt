@@ -581,7 +581,7 @@ blocks around the label no longer run, so a LEAVE there that would select one
 of them fails: with `28.1` when it is bare, or `28.3` when it names a loop, a
 labelled DO or a labelled SELECT. A CALL trap that is waiting when it runs is
 called before the error is reported, as at [a LEAVE that selects a
-block](r:instr.leave.trap) ([Deviation 203](../deviations.md)). ooRexx reports
+block](r:instr.leave.trap) (Deviation 203). ooRexx reports
 the error without calling it, as at any other LEAVE that fails
 ([`r[instr.leave.error.trap]`](r:instr.leave.error.trap)), and prints only
 `h1 5` for both examples. An ITERATE there calls no handler on either.

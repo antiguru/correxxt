@@ -88,6 +88,10 @@ jobs:
         run: |
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the glibc floor check
+        # The release workflow runs the check itself; its controls run here with the other script
+        # tests, through stand-ins for `readelf` and `find`.
+        run: bash scripts/check_glibc_floor_tests.sh
       - name: Check the simulation trace shrinker
         # The archive build leaves `bounded-run` beside `rexx`, where the shrinker looks for it.
         run: |
@@ -364,6 +368,19 @@ jobs:
           test "$status" -eq 231
           test ! -s "$RUNNER_TEMP/out"
           grep -q '25\.924' "$RUNNER_TEMP/err"
+      - name: Stable build does not ship ooSockets
+        # The shipped default build's package gate, checked end to end as the option's above:
+        # `::requires "oosockets.cls"` is 43.901, as for a file that does not exist
+        # (`r[oosockets.index.nightly]`).
+        run: |
+          prog="$RUNNER_TEMP/oosockets.rexx"
+          printf '%s\n' 'say .TCPSocket~id' '::requires "oosockets.cls"' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 213
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '43\.901' "$RUNNER_TEMP/err"
       - name: BSF4ooRexx test groups
         run: scripts/run-bsf4oorexx.sh
       - uses: actions/upload-artifact@v7
@@ -652,7 +669,10 @@ jobs:
       - name: Put the 32-bit compiler wrappers first
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
       - name: Cargo check
-        run: cargo check --locked --workspace --all-targets
+        # Nightly, the superset of the stable build (only the gate differs), so that the
+        # ooSockets test targets, which the stable-build jobs skip at run time, compile on
+        # 32-bit too (`docs/design/experimental.md`).
+        run: cargo check --locked --workspace --all-targets --features correxxt/nightly
 
   # 32-bit x86: run tests with Rust's i686 Linux toolchain as the host, on a
   # checkout without the submodule. Run selected tests on PRs and the full standalone
@@ -710,21 +730,24 @@ jobs:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
+      # Nightly build, so the ooSockets tests (sizes, descriptors and lengths, which 32-bit hosts
+      # break) run on a 32-bit host; the stable build runs none of them
+      # (`docs/design/experimental.md`).
       # Keep unit tests and native ABI/integration coverage on PRs. Main and manual runs
       # retain the full standalone suite, including expensive architecture-independent stress tests.
       - name: Cargo nextest (pull request)
         if: github.event_name == 'pull_request'
         run: >-
-          cargo nextest run --locked --workspace --profile standalone
+          cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
           -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
       - name: Allow unprivileged network namespaces
-        # tests/udp_send_timeout.rs needs one, and fails where it is refused. The pull-request
-        # filter above leaves it out.
+        # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
+        # build. The pull-request filter above leaves it out.
         if: github.event_name != 'pull_request'
         run: scripts/allow-network-namespaces.sh
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
-        run: cargo nextest run --locked --workspace --profile standalone
+        run: cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
       - name: The jit feature compiles nothing on a 32-bit host
         # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
         # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
@@ -954,11 +977,13 @@ jobs:
       - name: The build compiles every loop
         # The spec examples and the corpus pass without the JIT too: this fails if the cfg did
         # not reach the crate.
-        run: cargo test --locked -p correxxt --features jit --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
+        run: cargo test --locked -p correxxt --features jit,nightly --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
       - name: Spec examples and corpus, every loop compiled
         env:
           REXX_CORPUS_GATE: "1"
-        run: cargo test --locked -p correxxt --features jit --test spec --test corpus
+        # Nightly, so that the examples of nightly-only packages (ooSockets) run with every loop
+        # compiled too (`r[oosockets.index.nightly]`); the stable build differs only in the gate.
+        run: cargo test --locked -p correxxt --features jit,nightly --test spec --test corpus
 
   fmt:
     name: Cargo fmt

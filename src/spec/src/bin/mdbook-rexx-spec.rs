@@ -1,12 +1,12 @@
 //! mdBook preprocessor: renders specification pages (rule anchors, rule links,
-//! front matter header). Speaks the preprocessor protocol over stdin/stdout.
+//! front matter header, links to the Deviations chapter's entries and, in the
+//! chapter, what cites each). Speaks the preprocessor protocol over stdin/stdout.
 
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use correxxt_spec::{parse_page, render};
+use correxxt_spec::{Book, deviation_mentions, parse_page, render};
 use serde_json::Value;
 
 fn main() -> ExitCode {
@@ -37,15 +37,17 @@ fn run() -> Result<(), String> {
     }
     let mut book = pair.pop().unwrap_or(Value::Null);
 
-    let mut pages = BTreeMap::new();
+    let mut pages = Vec::new();
     for key in ["sections", "items"] {
         if let Some(items) = book.get(key) {
             collect(items, &mut pages);
         }
     }
+    let context = Book::new(&pages);
+    warn_unknown(&pages, &context);
     for key in ["sections", "items"] {
         if let Some(items) = book.get_mut(key) {
-            rewrite(items, &pages);
+            rewrite(items, &context);
         }
     }
 
@@ -62,7 +64,9 @@ fn chapter(item: &Value) -> Option<(PathBuf, &Value)> {
     Some((PathBuf::from(path), ch))
 }
 
-fn collect(items: &Value, pages: &mut BTreeMap<String, PathBuf>) {
+/// Every chapter's path and text, in book order; a page that does not parse
+/// is reported, and the renderer leaves it as it is.
+fn collect(items: &Value, pages: &mut Vec<(PathBuf, String)>) {
     let Some(items) = items.as_array() else {
         return;
     };
@@ -72,11 +76,7 @@ fn collect(items: &Value, pages: &mut BTreeMap<String, PathBuf>) {
         };
         if let Some(content) = ch.get("content").and_then(Value::as_str) {
             match parse_page(&path, content) {
-                Ok(page) => {
-                    for rule in page.rules {
-                        pages.entry(rule.id).or_insert_with(|| path.clone());
-                    }
-                }
+                Ok(_) => {}
                 Err(problems) => eprintln!(
                     "mdbook-rexx-spec: warning: {}: {} problem(s), page left unrendered (first: line {}: {})",
                     path.display(),
@@ -85,6 +85,7 @@ fn collect(items: &Value, pages: &mut BTreeMap<String, PathBuf>) {
                     problems.first().map_or("", |p| p.message.as_str()),
                 ),
             }
+            pages.push((path.clone(), content.to_string()));
         }
         if let Some(sub) = ch.get("sub_items") {
             collect(sub, pages);
@@ -92,7 +93,28 @@ fn collect(items: &Value, pages: &mut BTreeMap<String, PathBuf>) {
     }
 }
 
-fn rewrite(items: &mut Value, pages: &BTreeMap<String, PathBuf>) {
+/// Warn of each `Deviation N` that names no entry of the chapter: the
+/// renderer leaves it without a link. The specification's checker reports it
+/// as a defect.
+fn warn_unknown(pages: &[(PathBuf, String)], book: &Book) {
+    if book.entries.is_empty() {
+        return;
+    }
+    for (path, text) in pages {
+        for m in deviation_mentions(text) {
+            if !book.entries.contains_key(&m.number) {
+                eprintln!(
+                    "mdbook-rexx-spec: warning: {}:{}: Deviation {} has no entry in the Deviations chapter",
+                    path.display(),
+                    m.line,
+                    m.number
+                );
+            }
+        }
+    }
+}
+
+fn rewrite(items: &mut Value, pages: &Book) {
     let Some(items) = items.as_array_mut() else {
         return;
     };

@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -192,4 +193,108 @@ pub fn finished(outcome: Outcome, what: &str) -> Outcome {
 /// [`run_bounded`], failing where the run did not finish.
 pub fn run_to_its_end(path: &str, text: Vec<u8>, invocation: Invocation) -> Outcome {
     finished(run_bounded(path, text, invocation), path)
+}
+
+/// Whether `text` names `SysSetPriority`, in any case. Such a program changes
+/// the priority of the whole process (`r[util.syssetpriority.deviation.156]`),
+/// which an unprivileged process cannot raise again, so a harness that runs
+/// programs in its own process runs this one in a `rexx` process of its own
+/// ([`run_bounded_child`]): every program the test runs after it would
+/// otherwise run at the lowered priority. Naming the routine is enough, so a
+/// program that only builds the call, such as through `INTERPRET`, is caught
+/// too.
+pub fn changes_priority(text: &[u8]) -> bool {
+    const NAME: &[u8] = b"syssetpriority";
+    text.windows(NAME.len())
+        .any(|window| window.eq_ignore_ascii_case(NAME))
+}
+
+/// The address-space limit in KiB of a [`run_bounded_child`] run.
+const CHILD_MEMORY_LIMIT_KIB: &str = "8388608";
+
+/// `program` run by `rexx` in a process of its own, from `directory`, with
+/// `environment` in place of this process's and `input` on its standard
+/// input, under `bounded-run`'s address-space limit and killed at
+/// [`ROW_DEADLINE`], as [`run_bounded`] bounds a run in this process. A run
+/// killed at the bound comes back as an outcome [`did_not_finish`] reads.
+pub fn run_bounded_child(
+    program: &Path,
+    directory: &Path,
+    environment: Vec<(Vec<u8>, Vec<u8>)>,
+    input: &[u8],
+) -> Outcome {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command
+        .args(["-v", CHILD_MEMORY_LIMIT_KIB, "-s", "KILL"])
+        .arg(ROW_DEADLINE.as_secs().to_string())
+        .arg(env!("CARGO_BIN_EXE_rexx"))
+        .arg(program)
+        .current_dir(directory)
+        .env_clear()
+        .envs(environment.into_iter().map(|(name, value)| {
+            (
+                String::from_utf8_lossy(&name).into_owned(),
+                os_string(value),
+            )
+        }))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().expect("bounded-run starts rexx");
+    let mut stdin = child.stdin.take().expect("the child's standard input");
+    let input = input.to_vec();
+    // Written on a thread of its own, so a program that reads none of its
+    // input does not hold the wait below behind a full pipe.
+    let writer = std::thread::spawn(move || {
+        // A program that ends before it reads its input closes the pipe,
+        // and that write is the one allowed to fail.
+        let _ = stdin.write_all(&input);
+    });
+    let output = child.wait_with_output().expect("the child is waited for");
+    writer.join().expect("the input writer");
+    let path = program.display().to_string();
+    match output.status.code() {
+        Some(code) if code == 124 || code == 137 => {
+            let given_up = abandoned(&path, ROW_DEADLINE);
+            Outcome::new(
+                given_up.exit_code,
+                output.stdout,
+                [given_up.stderr, output.stderr].concat(),
+            )
+        }
+        Some(code) => Outcome::new(code, output.stdout, output.stderr),
+        None => panic!(
+            "bounded-run running {path} ended on a signal: {}",
+            output.status
+        ),
+    }
+}
+
+/// `bytes` as an environment value.
+#[cfg(unix)]
+fn os_string(bytes: Vec<u8>) -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt as _;
+    std::ffi::OsString::from_vec(bytes)
+}
+
+/// `bytes` as an environment value.
+#[cfg(not(unix))]
+fn os_string(bytes: Vec<u8>) -> std::ffi::OsString {
+    String::from_utf8_lossy(&bytes).into_owned().into()
+}
+
+/// This process's niceness, where the system has one, for a harness to check
+/// that no program it ran in this process changed it, as a program that
+/// [`changes_priority`] does: every program run after it would inherit it.
+#[cfg(unix)]
+pub fn niceness() -> Option<i32> {
+    Some(rustix::process::getpriority_process(None).expect("this process's niceness"))
+}
+
+/// This process's niceness, where the system has one: none here.
+#[cfg(not(unix))]
+pub fn niceness() -> Option<i32> {
+    None
 }

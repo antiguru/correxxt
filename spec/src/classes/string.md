@@ -1874,7 +1874,7 @@ one object, whether a method that leaves its receiver as it was, such as
 `makeString`, `strip` of a string with nothing to strip, or `copy`, answers
 the receiver or a new string, and whether a number and a string with its
 digits are one object, are not specified, and show only through `identityHash`
-and the identity collections ([Deviation 4](../deviations.md)). The characters
+and the identity collections (Deviation 4). The characters
 and the value comparisons are specified, and the hash codes of equal strings
 are equal. ooRexx answers a new object in many cases where correxxt answers
 the existing one.
@@ -1922,7 +1922,7 @@ An instance of a subclass of `String` is read by its own characters wherever a
 string, a number, a logical value or a whole number is needed, as the receiver
 and as an argument, in the message form, in the function form and in the
 operators; `REQUEST`, `MAKESTRING` and `STRING` are not sent to it for that
-([Deviation 109](../deviations.md)). In the example the subclass declares
+(Deviation 109). In the example the subclass declares
 `MAKESTRING` and `STRING` and counts the sends: the instance `n` is the number
 2, `b` is the logical value 1 and `s` is the string `ab`, and no send is made.
 ooRexx sends such an instance `request` with `STRING` or `MAKESTRING` in many of

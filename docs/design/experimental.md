@@ -1,10 +1,14 @@
-# Experimental language features
+# Experimental language features and nightly-only packages
 
 A package opts into an experimental language feature with `::OPTIONS EXPERIMENTAL name`. Only a
 nightly build of correxxt accepts the option; the stable build, which is what releases and the
 `.deb` ship, refuses it. The model is Rust's `#![feature]` on the nightly channel and Python's
 `from __future__`: a feature can be shipped in pieces and changed between versions, and a program
 that does not opt in is never affected by it.
+
+The nightly channel also carries packages that only a nightly build ships, with their native
+libraries ([Nightly-only packages](#nightly-only-packages)). The rules below for the channel, the
+one gate and the tests hold for them as for the features.
 
 The first user is UTF-8 support. Its design has no oracle to be compared against, and its shape is
 expected to change as it is used, which a stable language cannot allow. The first feature is the
@@ -167,11 +171,14 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   stable; tests carry no `cfg(feature = "nightly")`, which keeps the one-`cfg`-site rule. So the
   commands in `docs/developing.md` stay as they are and run the stable build, and a developer
   adds `--features nightly` to run the features themselves (my call).
-* In `test.yml`, only the job that builds the nextest archive passes `--features nightly`. The
+* In `test.yml`, the job that builds the nextest archive passes `--features nightly`. The
   shards, the spec-against-oracle job and the stress runs reuse that archive, so they run nightly
-  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, i686, the BSF4ooRexx release
-  build, and the other workflows) keeps the default build, so the stable build is still compiled
-  and tested on every pull request (my call).
+  too. Every other job (doctests, clippy, `jit`, `pinning`, MSRV, the
+  BSF4ooRexx release build, and the other workflows) keeps the default build, so the stable build
+  is still compiled and tested on every pull request (my call). These jobs also build nightly,
+  where a nightly-only package would otherwise lose a run or a check: the ooTest suite gate in `gate.yml`,
+  the macOS standalone tests in `macos-nightly.yml`, the i686 check, the i686 test run, and
+  `jit-eager` (below).
 * The stable refusal is a unit test of the parser with the stable channel passed explicitly. A
   test of that kind fails without the gate only if it asserts the refusal's error, not just that
   parsing fails.
@@ -180,6 +187,43 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
   shipped configuration's gate is checked end to end without a new build (my call; it replaces a
   scheduled workflow, which would check only once a night).
 * Cases go in datadriven tables, as other parser cases do.
+
+## Nightly-only packages
+
+A package correxxt ships may be nightly-only: a nightly build ships it and its native library, and
+the stable build ships neither. The first is ooSockets, `oosockets.cls` and the library
+`oosockets`, which ooRexx is moving to its incubator (`decisions.md`, 2026-12-20).
+
+* **Only the gate differs.** The package's source and its natives are compiled into both builds.
+  The shipped-package table (`src/correxxt/src/packages.rs`) and the table of the libraries run
+  in Rust (`src/correxxt/src/extensions.rs`) mark the entry nightly-only, and their lookups read
+  the channel from `correxxt_parse::NIGHTLY`; no other `cfg` decides it. Each lookup takes the
+  channel as an internal parameter, so a unit test checks the stable answer on a nightly build.
+  Every load of the package (`::REQUIRES`, `Package~new`, `loadPackage`, the C API) goes through
+  the first lookup, and every load of the library (`::REQUIRES ... LIBRARY`, `EXTERNAL`,
+  `RxFuncAdd`, `loadLibrary`, `loadExternalRoutine`, the C API) through the second.
+* **On the stable build the package is absent, not refused.** A `::REQUIRES` of it searches as
+  for any file: a file of that name on the search path is loaded, and where there is none the
+  error is 43.901, as for any missing file. The library is looked for as any shared library, and
+  a native bound from it is 98.903 where there is none. No message mentions the nightly build.
+* **Requiring the package is the opt-in.** Unlike a feature, the package needs no `::OPTIONS
+  EXPERIMENTAL`, and a program that does not require it means the same on both builds.
+* **Tests.** A test that runs the package reads the channel constant and passes on the stable
+  build without running, as a feature's tests do. The package's chapter of the spec runs its
+  examples on a nightly build only; unlike the experimental chapter's, they are still compared
+  with the oracle, which has the package. The ooTest suite gate leaves out the package's groups
+  on the stable build and names each it leaves out. A unit test and a step of the BSF4ooRexx job,
+  which runs the stable release build, check the stable build's answer.
+* **CI.** The archive of `test.yml` is nightly, so the package's tests run on every pull request.
+  The suite gate and the macOS standalone tests build nightly, since no other job runs the
+  package's suite groups or its tests on macOS, so macOS runs the nightly build only: the stable
+  path differs in the gate alone, and Linux and Windows cover the stable build. The i686 check
+  and the i686 test run build nightly, so the package's tests compile and run on 32-bit, where
+  size, descriptor and length conversions break, and `jit-eager` builds nightly, so the chapter's
+  examples run with every loop compiled. The other default-build jobs skip the package's tests;
+  MSRV and `pinning` therefore run them on no build.
+* **Stabilising.** A nightly-only package ships on the stable build once a decision in
+  `decisions.md` removes its mark.
 
 ## Left to the builder
 

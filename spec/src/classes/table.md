@@ -826,7 +826,7 @@ Which stored indexes or items a lookup or a search compares, by `==` or
 neither is the entry that a lookup or a search acts on when an `==` or
 `hashCode` that it sends changes the table, which may be none of them. ooRexx
 lists the entries in an order that its storage fixes, so its answers can
-differ. See [Deviation 33](../deviations.md#33-hash-iteration-order).
+differ. See Deviation 33.
 
 ```rexx
 t = .table~new
@@ -914,8 +914,8 @@ a,b,c,y
 r[class.table.deviation.84]
 When the `==` that `remove` sends to an index, or that `removeItem` sends to
 its argument, empties the table, `items` answers 0 afterwards and the method
-answers `.nil`. ooRexx's `items` answers -1. See [Deviation
-84](../deviations.md).
+answers `.nil`. ooRexx's `items` answers -1. See Deviation
+84.
 
 ```rexx
 t = .table~new

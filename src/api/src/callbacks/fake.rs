@@ -358,8 +358,8 @@ impl Surface for FakeHost {
         }
     }
 
-    fn new_buffer(&mut self, length: usize) -> ObjRef {
-        self.native(NativeState::zeroed(length))
+    fn new_buffer(&mut self, length: usize) -> Option<ObjRef> {
+        Some(self.native(NativeState::try_zeroed(length)?))
     }
 
     fn buffer_data(&mut self, buffer: ObjRef) -> Option<(POINTER, usize)> {
@@ -368,12 +368,14 @@ impl Surface for FakeHost {
         Some((state.data_address()?, length))
     }
 
-    fn new_mutable_buffer(&mut self, capacity: usize) -> ObjRef {
-        self.native(NativeState::Buffer(BufferState {
-            bytes: Vec::with_capacity(capacity).into(),
+    fn new_mutable_buffer(&mut self, capacity: usize) -> Option<ObjRef> {
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(capacity).ok()?;
+        Some(self.native(NativeState::Buffer(BufferState {
+            bytes: bytes.into(),
             capacity,
             default_size: capacity,
-        }))
+        })))
     }
 
     fn mutable_buffer(&mut self, buffer: ObjRef) -> Option<(POINTER, usize, usize)> {

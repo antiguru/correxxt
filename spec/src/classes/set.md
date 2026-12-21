@@ -1347,8 +1347,8 @@ is specified. Which stored objects a lookup compares, by `==` or `hashCode`,
 beyond those it must compare, and how often, is not specified, and neither is
 the member that a lookup acts on when an `==` or `hashCode` that it sends
 changes the set, which may be none of them. ooRexx lists the members in an
-order that its storage fixes, so its answers can differ. See [Deviation
-33](../deviations.md#33-hash-iteration-order).
+order that its storage fixes, so its answers can differ. See Deviation
+33.
 
 ```rexx
 s = .set~new
@@ -1409,8 +1409,8 @@ a,b,c,z a,b,c,y
 r[class.set.deviation.84]
 When the `==` that `remove` or `removeItem` sends to its argument empties the
 set, the search ends: the method answers `.nil` and `items` answers 0
-afterwards. ooRexx answers -1 for `items`. See [Deviation
-84](../deviations.md).
+afterwards. ooRexx answers -1 for `items`. See Deviation
+84.
 
 ```rexx
 s = .set~new

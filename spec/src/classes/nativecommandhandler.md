@@ -328,7 +328,7 @@ SYNTAX 98.907
 
 r[class.nativecommandhandler.deviation.237]
 `command` is a method written in Rexx, and a HALT reaches it as it reaches any
-other ([Deviation 237](../deviations.md#237-a-halt-during-a-forwarded-command-is-taken-in-the-method-that-forwards-it)).
+other (Deviation 237).
 A HALT that a signal asks for while it waits for the command it forwards ends
 the wait as it ends the wait for a command issued directly ([the
 rule](r:conc.halt.deviation.10)), and is taken in `command`. The method does

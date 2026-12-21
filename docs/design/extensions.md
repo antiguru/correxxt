@@ -6,9 +6,11 @@ involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
 `streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and
 compiled into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only
 after every search route has missed, so a file of that name on the search path is loaded in its
-place. `hostemu` and `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx`
-against `include/` by `scripts/build-extensions.sh` and loaded through the native API. Only the
-upstream tier of the tests builds them.
+place. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
+their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu` and
+`orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
+`scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the
+tests builds them.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
 `unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),

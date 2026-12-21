@@ -557,7 +557,7 @@ A method of the package that takes no arguments raises `SYNTAX 93.902` when
 given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
 it. ooRexx ignores the argument for a `DNSRecord`'s `string` and
 `makeString`, so that the example below prints `192.0.2.1` there
-([Deviation 223](../deviations.md)).
+(Deviation 223).
 
 ```rexx
 s = .Dns~new
@@ -595,7 +595,7 @@ The answer codes 6 to 11 are named in the second item of `ADDITIONAL` as the
 DNS names them, `YXDOMAIN`, `YXRRSET`, `NXRRSET`, `NOTAUTH`, `NOTZONE` and
 `DSOTYPENI`, and the codes 12 to 15, which have no name, `RCODE` and the
 number. ooRexx names 6 to 11 `RCODE` and the number as well, so that the
-example below prints `RCODE 6` there ([Deviation 230](../deviations.md)).
+example below prints `RCODE 6` there (Deviation 230).
 
 ```rexx
 s = .Dns~new
@@ -632,7 +632,7 @@ r[oosockets.dns.deviation.231]
 A lookup that runs out of time names `SOCKET` as the place of the error, the
 fifth item of `ADDITIONAL`, as every other wait of the package that runs out
 does: no name server said anything. ooRexx names `DNS` there, so that the
-example below prints `DNS` ([Deviation 231](../deviations.md)).
+example below prints `DNS` (Deviation 231).
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")           -- a server that does not answer
@@ -652,7 +652,7 @@ The address of an `AAAA` record that is an IPv4-mapped address is written
 with its last 32 bits in dotted decimal, as RFC 5952's section 5 says it is
 best written.
 ooRexx writes those bits as two hexadecimal groups, so that the example below
-prints `::ffff:102:304` there ([Deviation 232](../deviations.md)).
+prints `::ffff:102:304` there (Deviation 232).
 
 ```rexx
 s = .Dns~new
@@ -687,7 +687,7 @@ A `\` followed by one or two digits, and not a third, in a name given to
 `lookup` is not a name: `SYNTAX 88.917` is raised before any server is asked,
 as for any other escape that is not one. ooRexx takes such a name and asks
 for it, so that the example below raises `48.3` there, about the closed port
-it asks ([Deviation 240](../deviations.md)).
+it asks (Deviation 240).
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")       -- a port where no server listens
@@ -712,7 +712,7 @@ type's, are written out in full in its
 take them. ooRexx leaves the pointers the server compressed them with, which
 mean nothing outside the server's message, so that the example below prints
 `\# 24 C00CC00C0000000100000002000000030000000400000005` there, the bytes
-as they came ([Deviation 250](../deviations.md)).
+as they came (Deviation 250).
 
 ```rexx
 s = .Dns~new

@@ -549,11 +549,11 @@ activity and nothing else: the program, and every other activity, goes on, and
 the program's exit status is the one the program itself gives. The activity
 that ran the message reports the error on the error stream, whether or not an
 activity asks for the result, before the error or after it. The text of the
-report is not specified (the line it names is the case of [Deviation
-67](../deviations.md#67-the-line-a-started-messages-error-names)), and neither
+report is not specified (the line it names is the case of Deviation
+67), and neither
 is when it is written compared with what other activities do: it may still be
-written after `wait` or `result` has returned for the message ([Deviation
-22](../deviations.md#22-one-schedule-for-racing-activities)). An error in the
+written after `wait` or `result` has returned for the message (Deviation
+22). An error in the
 continuation of a method that has replied ends the continuation in the same
 way and is never an error of the message, which has ended with the `REPLY`. A
 condition that is not an error, such as a `USER` condition that nothing traps,
@@ -642,9 +642,9 @@ is one step: no clause of another activity runs while it is half done. The
 library's own methods are part of the step however they are built. The clauses
 of activities that nothing orders may run in any interleaving that keeps the
 order of each activity's own clauses, and which one runs may differ between
-runs and between implementations ([Deviation
-22](../deviations.md#22-one-schedule-for-racing-activities), and [Deviation
-7](../deviations.md#7-order-of-concurrent-trace-lines) for trace lines). That
+runs and between implementations (Deviation
+22, and Deviation
+7 for trace lines). That
 one message was started before another does not make it run first.
 
 ```rexx
@@ -780,8 +780,8 @@ so is how soon an activity whose wait has ended runs again. When several
 activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
 library hold every activity, and some busy-waiting code in nested constructs
-does not end; they are the cases of [Deviation
-16](../deviations.md#16-blocking-operations-hold-every-activity) and
+does not end; they are the cases of Deviation
+16 and
 [Deviation 18](r:conc.activities.deviation.18). A wait inside a nested
 construct that only an activity suspended beneath it can end is refused, as
 [Deviation 14](r:conc.locks.deviation.14) says; the load of a package whose
@@ -830,15 +830,15 @@ r[conc.activities.deviation.13]
 While an activity waits to read a line from the default input stream, as a
 PARSE PULL does when the queue is empty, no other activity runs a clause, even
 one whose wait has ended; they go on once the read returns. In ooRexx the
-other activities run during the read ([Deviation
-13](../deviations.md#13-reading-the-default-input-stream)). The examples of
+other activities run during the read (Deviation
+13). The examples of
 this book have no input to wait for, so a test shows this.
 
 r[conc.activities.deviation.16]
 While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
 written to yet, no other activity runs a clause either; they go on once it
-returns. In ooRexx the other activities run during the wait ([Deviation
-16](../deviations.md#16-blocking-operations-hold-every-activity)). A test shows
+returns. In ooRexx the other activities run during the wait (Deviation
+16). A test shows
 this, since the wait needs a writer outside the program.
 
 r[conc.activities.deviation.18]
@@ -846,16 +846,16 @@ Two activities that each busy-wait inside nested constructs, such as
 `INTERPRET`, for a variable that only the other sets, where the program must
 run the other for either to go on, never end. The program prints nothing of
 what they would return, and neither activity gets past its wait. ooRexx
-preempts both and they complete ([Deviation
-18](../deviations.md#18-nested-busy-waiters)).
+preempts both and they complete (Deviation
+18).
 
 r[conc.activities.deviation.20]
 A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the
 result of a message that has never been sent and that no activity can still
 send, or the original of a `reply`, whose copy ran; the same holds for `wait`.
-ooRexx waits for ever ([Deviation
-20](../deviations.md#20-a-wait-nothing-can-end)). The case of a `GUARD ...
+ooRexx waits for ever (Deviation
+20). The case of a `GUARD ...
 WHEN` that nothing can make true is [the locks page's
 rule](r:conc.locks.deviation.20). The refusal holds after the main program has
 ended too, when every activity that remains waits for something nothing can
@@ -995,4 +995,4 @@ message's activity with the line that raised it, and again by the activity
 that asks for the [`result`](r:class.message.result), at its own clause that
 asks, with the traceback of where it was raised. ooRexx's first report races
 with that second raise, and often names the line of the clause that asks
-([Deviation 67](../deviations.md#67-the-line-a-started-messages-error-names)).
+(Deviation 67).

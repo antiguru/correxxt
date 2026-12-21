@@ -1383,8 +1383,8 @@ worked on job
 > **Note.** The error of a started message is reported on the error stream
 > when the message ends, whether or not an activity asks for the result ([the
 > unasked rule](r:conc.activities.unasked)), and the line that the report
-> names is the case of [Deviation
-> 67](../deviations.md#67-the-line-a-started-messages-error-names): ooRexx's
+> names is the case of Deviation
+> 67: ooRexx's
 > report often names the line of the activity that waits for the message, and
 > the report of correxxt names the line that raised the error.
 
@@ -1697,7 +1697,7 @@ that the `SYNTAX 42.3` of a division by zero in the message is `42.3` at the
 clause that asked for `result`, and asking again raises it again. `result`
 takes no argument. What `result` does for a message that nothing will run,
 such as one that has never been sent or the original of a `reply`, is the case
-of [Deviation 20](../deviations.md#20-a-wait-nothing-can-end).
+of Deviation 20.
 
 ```rexx
 t = .t~new
@@ -1843,7 +1843,7 @@ and `errorCondition`, or raised by `result`. It returns at once for a message
 that has ended. It takes no argument. What `wait` does for a message that
 nothing will run, such as one that has never been sent or the original of a
 `reply`, is the case of
-[Deviation 20](../deviations.md#20-a-wait-nothing-can-end).
+Deviation 20.
 
 ```rexx
 g = .gate~new
@@ -2695,7 +2695,7 @@ The `CODE` that [the changed condition rule](r:class.message.result.changed)
 reads may be any instance of String that names an error number, a number an
 operator made included: `40.1 + 0` is the code `40.1` here. ooRexx raises
 `SYNTAX 93.983` for such a number, whose internal form is a number object
-rather than a string ([Deviation 173](../deviations.md)).
+rather than a string (Deviation 173).
 
 ```rexx
 m = .message~new(.t~new, 'boom')
@@ -2722,8 +2722,8 @@ code that called it, as [the access rule](r:dir.method.access) states for a
 started message: the code of a class can start a private message to its own
 objects, and a `PACKAGE` message to an object of the same package. ooRexx
 raises `97.2` for every private message and `97.1` for every `PACKAGE` message
-that is started ([Deviation
-105](../deviations.md#105-access-checks-of-started-messages)).
+that is started (Deviation
+105).
 
 ```rexx
 o = .w~new
@@ -2858,7 +2858,7 @@ r[class.message.deviation.118]
 instance of a subclass of `List` given as the array of arguments the message
 `request` with the argument `ARRAY`, as [the sends rule of
 `sendWith`](r:class.message.sendwith.sends) states for any other object, so
-that an override is used ([Deviation 118](../deviations.md)). ooRexx sends the
+that an override is used (Deviation 118). ooRexx sends the
 instance no `request` and uses the items it holds, so each line of the example
 answers 1 on ooRexx. The `request` of the class `ll` answers two items.
 
@@ -2938,7 +2938,7 @@ bad: say arg(1) '=>' condition('o')~code
 r[class.message.deviation.189]
 The condition object that `errorCondition` answers for a failed send is fixed
 once the send is settled, as [the rule](r:class.message.errorcondition.fixed)
-says, where ooRexx writes into it afterwards ([Deviation 189](../deviations.md)):
+says, where ooRexx writes into it afterwards (Deviation 189):
 the trap or CATCH clause that takes the condition of the send, in the code that
 made it or further out, gives it an `INSTRUCTION` entry. Where one condition
 ends the sends of several messages, ooRexx gives them all one object: for a

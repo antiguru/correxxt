@@ -290,6 +290,15 @@ impl AlignedBytes {
         }
     }
 
+    /// [`AlignedBytes::zeroed`], or `None` where the room can't be allocated.
+    pub fn try_zeroed(len: usize) -> Option<AlignedBytes> {
+        let count = len.div_ceil(16).max(1);
+        let mut words = Vec::new();
+        words.try_reserve_exact(count).ok()?;
+        words.resize(count, Word::default());
+        Some(AlignedBytes { words, len })
+    }
+
     pub fn len(&self) -> usize {
         self.len
     }
@@ -339,6 +348,11 @@ impl NativeState {
     /// own.
     pub fn zeroed(length: usize) -> NativeState {
         NativeState::Data(AlignedBytes::zeroed(length))
+    }
+
+    /// [`NativeState::zeroed`], or `None` where the bytes can't be allocated.
+    pub fn try_zeroed(length: usize) -> Option<NativeState> {
+        AlignedBytes::try_zeroed(length).map(NativeState::Data)
     }
 
     /// The buffer this state holds, or `None` for state of another kind.

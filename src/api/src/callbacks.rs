@@ -73,15 +73,17 @@ pub trait Surface {
     /// [`Surface::new_raw_string`] made, that string's value.
     fn finish_string(&mut self, string: ObjRef, made: &[u8], length: usize);
 
-    /// A `Buffer` of `length` zero bytes.
-    fn new_buffer(&mut self, length: usize) -> ObjRef;
+    /// A `Buffer` of `length` zero bytes, or `None` where they can't be
+    /// allocated.
+    fn new_buffer(&mut self, length: usize) -> Option<ObjRef>;
 
     /// The address of a `Buffer`'s bytes and their length, or `None` for an
     /// object that is not one.
     fn buffer_data(&mut self, buffer: ObjRef) -> Option<(POINTER, usize)>;
 
-    /// `new MutableBuffer(length, length)`, empty.
-    fn new_mutable_buffer(&mut self, capacity: usize) -> ObjRef;
+    /// `new MutableBuffer(length, length)`, empty, or `None` where its room
+    /// can't be reserved.
+    fn new_mutable_buffer(&mut self, capacity: usize) -> Option<ObjRef>;
 
     /// The address of a `MutableBuffer`'s bytes, writable up to the capacity
     /// answered, its length and its capacity, or `None` for an object that is
@@ -91,7 +93,8 @@ pub trait Surface {
     /// Sets a mutable buffer's data length, answering the length set.
     fn set_mutable_buffer_length(&mut self, buffer: ObjRef, length: usize) -> Option<usize>;
 
-    /// Sets a mutable buffer's capacity, answering the address of the bytes.
+    /// Sets a mutable buffer's capacity, answering the address of the bytes,
+    /// or `None`, with the buffer as it was, where the room can't be reserved.
     fn set_mutable_buffer_capacity(&mut self, buffer: ObjRef, capacity: usize) -> Option<POINTER>;
 
     /// The `.Pointer` or `Buffer` an object's `CSELF`
@@ -938,12 +941,17 @@ impl Activation<'_> {
             "RexxThreadInterface.NewBuffer",
             std::ptr::null_mut(),
             |cx| {
-                let buffer = cx
+                // `NULLOBJECT` where the bytes can't be allocated: the call
+                // fails and the program goes on.
+                match cx
                     .host
                     .surface()
                     .expect("checked by with_surface")
-                    .new_buffer(length);
-                cx.host.register_local(buffer)
+                    .new_buffer(length)
+                {
+                    Some(buffer) => cx.host.register_local(buffer),
+                    None => std::ptr::null_mut(),
+                }
             },
         )
     }
@@ -968,12 +976,17 @@ impl Activation<'_> {
             "RexxThreadInterface.NewMutableBuffer",
             std::ptr::null_mut(),
             |cx| {
-                let buffer = cx
+                // `NULLOBJECT` where the room can't be reserved, so that no
+                // extension writes past what it was given.
+                match cx
                     .host
                     .surface()
                     .expect("checked by with_surface")
-                    .new_mutable_buffer(capacity);
-                cx.host.register_local(buffer)
+                    .new_mutable_buffer(capacity)
+                {
+                    Some(buffer) => cx.host.register_local(buffer),
+                    None => std::ptr::null_mut(),
+                }
             },
         )
     }

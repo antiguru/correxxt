@@ -2602,7 +2602,7 @@ program ends there with return code 0, and it does the same after a typed RAISE
 SYNTAX or after the RAISE NOMETHOD that the INTERPRET in the third example
 runs, where, as [Deviation 150](r:env.debugging.deviation.150) says, ooRexx
 also traces the clause that the INTERPRET runs. A RAISE with RETURN typed in the line itself behaves the same on both
-([Deviation 151](../deviations.md)). The examples are not run against it.
+(Deviation 151). The examples are not run against it.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
