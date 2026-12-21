@@ -250,7 +250,11 @@ impl Secured {
     fn fail(&mut self, error: &rustls::Error) -> Fault {
         let server = facts(&self.facts).server;
         let presented = self.presented.lock().ok().and_then(|seen| seen.clone());
-        let failed = Failed::of(error, server, presented.as_deref());
+        let version = self
+            .session
+            .as_ref()
+            .and_then(|session| session.protocol_version());
+        let failed = Failed::of(error, server, presented.as_deref(), version);
         self.failed = Some(failed.clone());
         let _ = self.put_out();
         Fault::Tls(failed)

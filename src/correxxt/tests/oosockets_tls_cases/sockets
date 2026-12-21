@@ -1,4 +1,4 @@
-# spec: oosockets.tlsoptions.revocationlist.check
+# spec: oosockets.tlsoptions.revocationlist.check oosockets.tlssocket.failures.alerts
 # spec: oosockets.tlssocket.new oosockets.tlssocket.name oosockets.tlssocket.errors
 # spec: oosockets.tlssocket.failures oosockets.tlssocket.failures.names
 # spec: oosockets.tlssocket.secure oosockets.tlssocket.protocol oosockets.tlssocket.alpn
@@ -646,6 +646,67 @@ out> server unrevoked 0: hi / served hi
 out> client revokedclient: ERROR:TLS handshake failed: alert from the peer: certificate revoked / ERROR:TLS handshake failed: certificate is revoked
 out> client unrevokedclient: hi / served hi
 out> bad signature: revocation list is not valid CERTIFICATE / ERROR:TLS handshake failed: alert from the peer: handshake failure
+
+# a refused certificate as each end has it: the alert's name, number and
+# kind at the end that is refused, from new's condition or, for a TLS 1.3
+# client, failure after its first read; TLS 1.2's certificate_required is
+# OTHER
+program
+d = "tests/oosockets_tls/"
+do version over "1.2", "1.3"
+  asking = .TLSOptions~new~~certificate(d"server.pem")~~trust(d"clientca.pem")
+  asking~clientCertificate = "require"; asking~maxVersion = version
+  plain = .TLSOptions~new~~certificate(d"server.pem"); plain~maxVersion = version
+  cases = .array~of( -
+    ("no certificate", asking, .TLSOptions~new~~trust(d"ca.pem")), -
+    ("an untrusted client", asking, .TLSOptions~new~~trust(d"ca.pem")~~certificate(d"self.pem")), -
+    ("an untrusted server", plain, .TLSOptions~new~~trust(d"clientca.pem")))
+  do x over cases
+    srv = .TLSServerSocket~new(0, x[2], "127.0.0.1")
+    reply = .Ends~new~start("serve", srv)
+    client = .Ends~new~connect(srv~localPort, x[3])
+    say version x[1]":" client "/" reply~result
+    srv~close
+  end
+end
+::requires "oosockets.cls"
+::class Ends
+::method show
+  use arg a
+  return a[2] a[3] a[5] a[6]
+::method connect
+  use arg port, options
+  s = .nil
+  do
+    s = .TLSSocket~new("localhost", port, options, 10)
+    s~readTimeout = 10
+    return "read:" s~lineIn
+  catch c = syntax
+    return "new:" self~show(c~additional)
+  catch notready
+    return "failure:" self~show(s~failure)
+  finally
+    if s \== .nil then s~close
+  end
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~readTimeout = 10
+    return "read:" s~lineIn
+  catch notready
+    return "failure:" self~show(s~failure)
+  finally
+    s~close
+  end
+----
+rc> 0
+out> 1.2 no certificate: new: TLS_ALERT_CERTIFICATE_REQUIRED 1116 TLS OTHER / failure: TLS_NO_PEER_CERTIFICATE 199 TLS CERTIFICATE
+out> 1.2 an untrusted client: new: TLS_ALERT_CERTIFICATE_UNKNOWN 1046 TLS CERTIFICATE / failure: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE
+out> 1.2 an untrusted server: new: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE / failure: TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
+out> 1.3 no certificate: failure: TLS_ALERT_CERTIFICATE_REQUIRED 1116 TLS CERTIFICATE / failure: TLS_NO_PEER_CERTIFICATE 199 TLS CERTIFICATE
+out> 1.3 an untrusted client: failure: TLS_ALERT_CERTIFICATE_UNKNOWN 1046 TLS CERTIFICATE / failure: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE
+out> 1.3 an untrusted server: new: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE / failure: TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
 
 # a TLSServerSocket: its string, the options it refuses, and a port in use
 program

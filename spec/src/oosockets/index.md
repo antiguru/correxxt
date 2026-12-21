@@ -232,9 +232,10 @@ use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (`ECONNRESET`) and a write to one that cannot take output (`EPIPE`);
 `CERTIFICATE` where TLS refuses the other
-end's certificate, or finds none where one is required
+end's certificate, or finds none where one is required, and where the other
+end's alert says it refuses this end's
 ([the failure kinds of TLS](r:oosockets.tlssocket.failures.kind)); `REVOKED`
-where the certificate refused is revoked; `PERMISSION` where the system does
+where the certificate refused is revoked, by this end or by the other; `PERMISSION` where the system does
 not allow the call; and `OTHER` for any other failure.
 
 ```rexx
