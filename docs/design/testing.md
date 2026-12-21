@@ -101,7 +101,7 @@ fresh copy with its own API service.
   refuses one in an excluded group; the row's reason then names the Deviation, as TLSSocket's does
   for `TEST_THE_OPENSSL_VERSION` (Deviation 256). A group with no such test gates like any other.
 * The concurrency list holds no ooSockets test: `corpus/sim-gate.tsv` has no rows for the
-  `extensions/sockets` groups, and its table check requires rows for every group the list names.
+  `extensions/sockets` groups, and its table check requires rows for every group the list names (#2029).
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that

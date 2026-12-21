@@ -35,8 +35,11 @@ fn fixture(name: &str) -> PathBuf {
 const EXCLUDED_DIRS: &[(&str, &str)] = &[
     // `oosockets.cls` is correxxt's own, so its groups are no native extension;
     // they stay out of the list until `corpus/sim-gate.tsv` has their rows,
-    // which the table check requires of every group the list names.
-    ("extensions/sockets/", "ooSockets, no simulation gate rows"),
+    // which the table check requires of every group the list names (#2029).
+    (
+        "extensions/sockets/",
+        "ooSockets, no simulation gate rows (#2029)",
+    ),
     ("extensions/", "native extension"),
     ("samples/", "native sample"),
     ("base/class/CommandHandler.testGroup", "CommandHandler"),
