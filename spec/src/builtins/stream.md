@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255]
 ---
 
 # STREAM
@@ -776,8 +776,11 @@ is the default; for `LINE` see [the next rule](r:bif.stream.seek.line). A
 position past the end of the data is allowed: a read there finds nothing, and
 a write there [fills the gap](r:bif.charout.start), except on a stream opened
 `APPEND`, where [a write goes after the last
-character](r:bif.stream.deviation.79) wherever the write position is. A stream
-that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
+character](r:bif.stream.deviation.79) wherever the write position is. A
+position that the system refuses for the file, such as one past the largest
+file its file system can hold, moves nothing: `SEEK` answers 0 and leaves the
+state `ERROR` with the system's reason, and raises no NOTREADY (Deviation 255).
+A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
 raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
@@ -1795,3 +1798,15 @@ call sysfiledelete f
 READY: 0 1
 READY:
 ```
+
+r[bif.stream.deviation.255]
+A `SEEK` by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, moves
+neither position, and leaves the state `ERROR` with the system's reason, without
+raising NOTREADY. A `CHAROUT` whose `start` the system refuses writes nothing:
+it answers the count of characters it did not write, leaves the state `ERROR`
+and raises NOTREADY, as a write that fails does. ooRexx also answers 0 from
+such a `SEEK`, but it then answers -1 for the position, leaves the state
+`NOTREADY:EOF` on a stream open for reading and writing, and writes the next
+`CHAROUT` at the end of the file. From such a `CHAROUT` it answers the count
+not written, leaves the state `NOTREADY:EOF` and raises no NOTREADY.
