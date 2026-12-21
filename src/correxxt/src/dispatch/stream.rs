@@ -1492,12 +1492,22 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         return Ok(None);
     };
     let at = open.read_position;
-    match read_line_from(open, offset_of(at)).unwrap_or(None) {
-        Some((text, next)) => {
+    let transient = open.transient;
+    match read_line_from(open, offset_of(at)) {
+        Ok(Some((text, next))) => {
             open.read_position = next;
             Ok(Some(text))
         }
-        None => {
+        // A HALT that a signal asks for ends the wait of a transient stream as
+        // a read that fails, taken at the end of this clause; the part of the
+        // line read so far waits for the next read (`r[bif.linein.transient]`).
+        Err(error) if transient && error.kind() == std::io::ErrorKind::Interrupted => {
+            interp.serve_signal_now();
+            let errno = error.raw_os_error().unwrap_or(0);
+            notready(interp, receiver, StreamStatus::Error(errno), Vec::new())?;
+            Ok(None)
+        }
+        Ok(None) | Err(_) => {
             notready(interp, receiver, StreamStatus::NotReady, Vec::new())?;
             Ok(None)
         }
@@ -1864,8 +1874,8 @@ fn landing(open: &correxxt_core::OpenFile, append: bool, position: i64) -> i64 {
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
     open.drop_line_total();
     open.line_total_digest = None;
-    if open.line_mark.is_some_and(|(mark, _)| at <= mark) {
-        open.line_mark = None;
+    if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_line_mark(None);
         open.line_mark_digest = None;
     }
     open.write(offset_of(at).saturating_sub(1), bytes)

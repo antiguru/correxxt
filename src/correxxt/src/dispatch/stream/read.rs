@@ -17,8 +17,9 @@ pub(super) fn read_at(
     if !open.transient {
         return read_from(open.flushed(), position, len);
     }
-    let mut out = Vec::new();
-    let mut len = len;
+    let mut out = open.take_unread(len);
+    let kept = out.len();
+    let mut len = len - kept;
     if len > 0 {
         if let correxxt_core::Lookahead::Byte(byte) = open.lookahead {
             out.push(byte);
@@ -30,7 +31,17 @@ pub(super) fn read_at(
     let file = open.flushed();
     while len > 0 {
         let wanted = len.min(chunk.len());
-        let read = file.read(&mut chunk[..wanted])?;
+        let read = match file.read(&mut chunk[..wanted]) {
+            Ok(read) => read,
+            // A signal that ends the wait leaves the bytes kept for the next
+            // read kept for the one after; what this read took from the input
+            // is lost, as in ooRexx (`r[bif.charin.transient]`).
+            Err(error) => {
+                out.truncate(kept);
+                open.keep_unread(out);
+                return Err(error);
+            }
+        };
         if read == 0 {
             break;
         }
@@ -58,6 +69,9 @@ pub(super) fn read_at(
 #[cfg(unix)]
 pub(super) fn transient_has_data(open: &mut correxxt_core::OpenFile) -> bool {
     use correxxt_core::Lookahead;
+    if open.has_unread() {
+        return true;
+    }
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::io::Read;
     use std::os::fd::AsFd as _;
@@ -139,7 +153,15 @@ fn read_line_chunks<const SCRATCH: usize>(
     loop {
         let transient;
         let chunk = if SCRATCH == 0 {
-            transient = read_at(open, at, 1)?;
+            // A signal that ends the wait keeps the part of the line read so
+            // far for the next read (`r[bif.linein.transient]`).
+            transient = match read_at(open, at, 1) {
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                    open.keep_unread(line);
+                    return Err(error);
+                }
+                read => read?,
+            };
             transient.as_slice()
         } else {
             let count = read_into(open.flushed(), at, &mut scratch)?;
@@ -173,6 +195,7 @@ fn read_line_chunks<const SCRATCH: usize>(
 /// a pipe for a Unix-like system only.
 #[cfg(windows)]
 pub(super) fn transient_has_data(open: &correxxt_core::OpenFile) -> bool {
-    matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))
+    open.has_unread()
+        || matches!(open.lookahead, correxxt_core::Lookahead::Byte(_))
         || crate::host::bytes_waiting(open.file()).is_none_or(|bytes| bytes > 0)
 }
