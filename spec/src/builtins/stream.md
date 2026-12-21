@@ -1807,6 +1807,8 @@ NOTREADY. A `CHAROUT` whose `start` the system refuses writes nothing: it
 answers the count of characters it did not write, leaves the state `ERROR`
 with the system's reason and raises NOTREADY, as a write that fails does.
 ooRexx answers and raises the same, but after such a `SEEK` it answers -1 for
-the position and writes the next `CHAROUT` at the end of the file, and after
-either it can leave the state `NOTREADY:EOF` instead, depending on what the
-stream did before.
+the position, and the next `CHAROUT` lands where the stream's earlier
+operations leave it, not at a position the program set: at the end of the file
+after an open or a read, and one character past the position that an earlier
+`SEEK` set. After either refusal it can also leave the state `NOTREADY:EOF`,
+depending on what the stream did before.

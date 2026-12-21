@@ -2501,7 +2501,9 @@ as one past the largest file its file system can hold, answers 0, leaves both
 positions where they were and the state `ERROR` with the system's reason, and
 raises NOTREADY. A `CHAROUT` from such a `start` writes nothing and fails as a
 write does ([rule](r:bif.stream.deviation.255)). ooRexx answers and raises the
-same, but after the `SEEK` it answers -1 for the position and writes the next
-`CHAROUT` at the end of the file, and after either it can leave the state
+same, but after the `SEEK` it answers -1 for the position, and the next
+`CHAROUT` lands where the stream's earlier operations leave it: at the end of
+the file after an open or a read, and one character past the position that an
+earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
 Ruled by the owner on 2026-12-21 (#1955).
