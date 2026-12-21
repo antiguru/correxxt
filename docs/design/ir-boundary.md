@@ -125,8 +125,10 @@ hook; a feature-enabled build with no opt-in does not compile side plans.
 This is not a VM loop executor. The compiler verifies the same typed graph
 used by the dump for an accepted loop, then decodes a single arithmetic
 compute/commit pair: the verified graph's arguments and Move destination map
-to existing canonical frame slots. The host still executes every
-`LoopRun`/`LoopNext`, opens each clause, counts deadlines, clears dead
+to existing canonical frame slots. The bridge admits the slice only if the
+ordered canonical operands match, including the bytes of each integer
+literal, as well as the operator and resolved store. The host still executes
+every `LoopRun`/`LoopNext`, opens each clause, counts deadlines, clears dead
 registers and owns locations, trace, conditions and roots. The pure attempt
 runs **after** opening that same clause, using live guards and a fresh
 unaliased frame window. The only successful effect is committing one

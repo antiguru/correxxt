@@ -812,7 +812,7 @@ jobs:
   test:
     name: cargo test # the name branch protection requires; keep it
     if: always()
-    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, macos-build, i686-check, i686]
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, primitive-bridge, wasm, macos-build, i686-check, i686]
     runs-on: ubuntu-26.04
     permissions:
       actions: read # to ask which runner, if any, the macOS job got
@@ -855,6 +855,8 @@ jobs:
             fi
           fi
           test "$MACOS_RESULT" = success
+          echo "primitive bridge: ${{ needs.primitive-bridge.result }}"
+          test "${{ needs.primitive-bridge.result }}" = success
           test "${{ needs.i686-check.result }}" = success
           test "${{ needs.i686.result }}" = success
 
@@ -884,6 +886,34 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features correxxt/jit -- -D warnings
       - name: JIT tests, debug
         run: cargo test --locked -p correxxt --features jit --lib -- jit
+
+  # Unlike the stock test archive, this builds the experimental executor. The launcher
+  # loads the paired C API image, so both packages must be built with the same features.
+  primitive-bridge:
+    name: primitive bridge feature
+    runs-on: ubuntu-26.04
+    env:
+      # Correctness only; avoid fat-LTO linking of the entire unit-test harness.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: no-submodule-primitive-bridge
+      - name: Build paired launcher and C API
+        run: >-
+          cargo build --locked --release -p correxxt -p correxxt-capi
+          --bin rexx --lib --features correxxt/primitive-bridge
+      - name: Run primitive bridge CLI tests
+        run: >-
+          cargo test --locked --release -p correxxt --features primitive-bridge
+          --test primitive_bridge
+      - name: Check canonical operand agreement
+        run: >-
+          cargo test --locked --release -p correxxt --features primitive-bridge --lib
+          changed_const_payloads_are_not_the_verified_operands
 
   # The highlighter a page of the specification would load (`src/highlight`), built as a page
   # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`

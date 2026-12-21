@@ -2303,7 +2303,14 @@ fn compile_attempt(
 
     let openings = clause_openings(body, plan, &register_tops);
     #[cfg(feature = "primitive-bridge")]
-    let bridge = crate::primitive_lowering::bridge::Bridge::build(body, symbols, plan, &ops, &op_of);
+    let bridge = crate::primitive_lowering::bridge::Bridge::build(
+        body,
+        symbols,
+        plan,
+        &ops,
+        &op_of,
+        &consts.values,
+    );
     let chunk = finish_chunk(
         Finished {
             trace,

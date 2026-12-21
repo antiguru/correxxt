@@ -36,14 +36,14 @@ fn opt_in_arithmetic_and_numeric_setting_fallback_agree() {
     let stock = run("arithmetic.rex", None);
     let enabled = run("arithmetic.rex", Some("1"));
     let counted = run("arithmetic.rex", Some("count"));
-    assert_eq!(stock.stdout, b"7 14 7 4\n1.0E+2 3\n");
+    assert_eq!(stock.stdout, b"7 14 7 4 17 17\n1.0E+2 3\n");
     assert_eq!(enabled.stdout, stock.stdout);
     assert_eq!(enabled.stderr, stock.stderr);
     assert_eq!(counted.stdout, stock.stdout);
     let report = String::from_utf8_lossy(&counted.stderr);
     assert_eq!(
         report.matches("primitive-bridge: commit ").count(),
-        9,
+        15,
         "{report}"
     );
     assert_eq!(

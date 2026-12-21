@@ -24,6 +24,7 @@ impl Bridge {
         plan: &Plan,
         ops: &[Canonical],
         op_of: &[u32],
+        consts: &[Box<[u8]>],
     ) -> Option<Box<Self>> {
         let mode = std::env::var_os("CORREXXT_PRIMITIVE_BRIDGE")?;
         if mode != "1" && mode != "count" {
@@ -48,7 +49,7 @@ impl Bridge {
                 let Some(slice) = Slice::decode(verified, site, &lowered.locals) else {
                     continue;
                 };
-                if !slice.agrees_with_canonical(ops, op_of, site.instruction) {
+                if !slice.agrees_with_canonical(ops, op_of, site.instruction, consts, symbols) {
                     continue;
                 }
                 if slices.len() <= site.instruction {
@@ -171,8 +172,16 @@ impl Slice {
 
     /// An AST may still qualify after the canonical compiler refused its
     /// clause (e.g. a width limit). Never bypass its raising region; require
-    /// two operand loads, the matching arithmetic op and the resolved Store.
-    fn agrees_with_canonical(self, ops: &[Canonical], op_of: &[u32], index: usize) -> bool {
+    /// two matching operand loads, including their literal payloads, the
+    /// matching arithmetic op and the resolved Store.
+    fn agrees_with_canonical(
+        self,
+        ops: &[Canonical],
+        op_of: &[u32],
+        index: usize,
+        consts: &[Box<[u8]>],
+        symbols: &SymbolTable,
+    ) -> bool {
         let (op, dst, a, b) = match self.op {
             Op::Add { dst, lhs, rhs } => (Operator::Plus, dst, lhs, rhs),
             Op::Sub { dst, lhs, rhs } => (Operator::Subtract, dst, lhs, rhs),
@@ -210,8 +219,17 @@ impl Slice {
                 },
                 Arg::Slot(Slot(slot)),
             ) if at.resolved() == Some(slot) => Some(*dst),
-            (Canonical::Const { dst, .. } | Canonical::LoadConstant { dst, .. }, Arg::I64(_)) => {
-                Some(*dst)
+            (Canonical::Const { dst, konst }, Arg::I64(expected)) => {
+                let bytes = consts.get(usize::try_from(*konst).ok()?)?;
+                // Only the integer's own byte rendering matches: a numeric
+                // coercion of e.g. '03' must not pass this exact check.
+                (value::canonical_small_int(bytes) == Some(expected)).then_some(*dst)
+            }
+            (Canonical::LoadConstant { dst, symbol }, Arg::I64(expected))
+                if symbol.index() < symbols.len() =>
+            {
+                let bytes = symbols.name(*symbol).as_bytes();
+                (value::canonical_small_int(bytes) == Some(expected)).then_some(*dst)
             }
             _ => None,
         };
@@ -280,5 +298,72 @@ impl Slice {
         // of the ordinary (unaliased, resolved, untraced) assignment.
         *slot = VarSlot::of(Some(value));
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::PlanSlot;
+
+    #[test]
+    fn changed_const_payloads_are_not_the_verified_operands() {
+        let mut symbols = SymbolTable::default();
+        let twenty = symbols.intern("20");
+        let thirty = symbols.intern("30");
+        let consts: [Box<[u8]>; 3] = [
+            Box::from(&b"3"[..]),
+            Box::from(&b"4"[..]),
+            Box::from(&b"03"[..]),
+        ];
+        let slice = Slice {
+            op: Op::Sub {
+                dst: Slot(0),
+                lhs: Arg::I64(20),
+                rhs: Arg::I64(3),
+            },
+        };
+        let mut ops = [
+            Canonical::Clause { index: 0, end: 5 },
+            Canonical::LoadConstant {
+                symbol: twenty,
+                dst: 1,
+            },
+            Canonical::Const { konst: 0, dst: 2 },
+            Canonical::Arith {
+                op: Operator::Subtract,
+                hint: 0,
+                lhs: 1,
+                rhs: 2,
+                dst: 3,
+            },
+            Canonical::Store {
+                index: 0,
+                at: PlanSlot::of(0),
+                src: 3,
+                shared: false,
+            },
+        ];
+        let agrees =
+            |ops: &[Canonical]| slice.agrees_with_canonical(ops, &[0], 0, &consts, &symbols);
+        assert!(agrees(&ops), "the two matching literal forms must qualify");
+        ops[1] = Canonical::LoadConstant {
+            symbol: thirty,
+            dst: 1,
+        };
+        let changed_symbol = agrees(&ops);
+        ops[1] = Canonical::LoadConstant {
+            symbol: twenty,
+            dst: 1,
+        };
+        ops[2] = Canonical::Const { konst: 1, dst: 2 };
+        let changed_quoted = agrees(&ops);
+        ops[2] = Canonical::Const { konst: 2, dst: 2 };
+        let noncanonical_quoted = agrees(&ops);
+        assert_eq!(
+            (changed_symbol, changed_quoted, noncanonical_quoted),
+            (false, false, false),
+            "different payloads must decline even with the same op kind and register"
+        );
     }
 }
