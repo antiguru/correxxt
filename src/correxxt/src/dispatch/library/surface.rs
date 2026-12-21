@@ -243,12 +243,16 @@ impl Surface for Interp {
         }
     }
 
-    fn new_buffer(&mut self, length: usize) -> ObjRef {
-        let buffer = self.native_state_instance("Buffer", NativeState::zeroed(length));
+    fn new_buffer(&mut self, length: usize) -> Option<ObjRef> {
+        // A size past the heap limit (r[env.invocation.heap-limit.raise]), or
+        // one the system can't allocate, fails the call rather than the
+        // process.
+        self.admit_bytes(length).ok()?;
+        let buffer = self.native_state_instance("Buffer", NativeState::try_zeroed(length)?);
         // The bytes count toward the next collection and are held until the
         // buffer is swept; a native `Buffer` never grows.
         self.charge_growth(length);
-        buffer
+        Some(buffer)
     }
 
     fn buffer_data(&mut self, buffer: ObjRef) -> Option<(POINTER, usize)> {
@@ -779,7 +783,9 @@ impl Surface for Interp {
     }
 
     fn allocate_object_memory(&mut self, size: usize) -> Option<POINTER> {
-        let buffer = Surface::new_buffer(self, size);
+        // Memory that can't be allocated answers `NULL`, as `NewBuffer` answers
+        // `NULLOBJECT`.
+        let buffer = Surface::new_buffer(self, size)?;
         let mut table = self.object_memory()?;
         table.push(Some(buffer));
         self.set_object_memory(table)?;
