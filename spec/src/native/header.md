@@ -1,7 +1,7 @@
 ---
 element: "The header files"
 kind: concept
-deviations: [185, 256]
+deviations: [185, 257]
 rexxref: "Rexx C++ Application Programming Interfaces"
 ---
 
@@ -133,11 +133,11 @@ writes into either counts the month from 0 and the year from 1900, as C's
 `struct tm` does. On Windows `RexxPullQueue` writes a `SYSTEMTIME` instead,
 which the next rule describes.
 
-r[native.header.deviation.256]
+r[native.header.deviation.257]
 On Windows `RexxPullQueue` writes the time an item was queued as a `SYSTEMTIME`
 in Windows' own counting: `wYear` holds the whole year, `wMonth` counts from 1
 for January, `wDayOfWeek` counts from 0 for Sunday, and `wMilliseconds` is 0.
-When the pull fails, the `SYSTEMTIME` is left as it was (Deviation 256).
+When the pull fails, the `SYSTEMTIME` is left as it was (Deviation 257).
 
 ## Constants
 
