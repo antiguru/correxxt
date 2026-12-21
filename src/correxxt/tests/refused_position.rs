@@ -48,8 +48,8 @@ fn run(dir: &PathBuf, program: &str) -> String {
 }
 
 /// `SEEK` answers 0, leaves the state `ERROR` with the system's reason and
-/// both positions where they were, and raises no `NOTREADY`. The stream reads
-/// and seeks as before.
+/// both positions where they were, and raises `NOTREADY`. The stream reads and
+/// seeks as before.
 // spec: bif.stream.deviation.255
 #[test]
 fn a_seek_the_system_refuses_answers_0_and_moves_nothing() {
@@ -59,9 +59,11 @@ fn a_seek_the_system_refuses_answers_0_and_moves_nothing() {
         "n = 0\n\
          call on notready name nr\n\
          say stream('f', 'c', 'open both') stream('f', 'c', 'seek 2')\n\
-         say stream('f', 'c', 'seek POSITION read') stream('f', 'd') n\n\
+         r = stream('f', 'c', 'seek POSITION read')\n\
+         say r stream('f', 'd') n\n\
          say stream('f', 'c', 'query position read') stream('f', 'c', 'query position write')\n\
-         say stream('f', 'c', 'seek POSITION write') stream('f', 'd') n\n\
+         r = stream('f', 'c', 'seek POSITION write')\n\
+         say r stream('f', 'd') n\n\
          say charin('f') stream('f', 'd') stream('f', 'c', 'seek 1') n\n\
          exit\n\
          nr: n = n + 1\n\
@@ -70,10 +72,10 @@ fn a_seek_the_system_refuses_answers_0_and_moves_nothing() {
     assert_eq!(
         stdout,
         "READY: 2\n\
-         0 ERROR:22 Invalid argument 0\n\
+         0 ERROR:22 Invalid argument 1\n\
          2 2\n\
-         0 ERROR:22 Invalid argument 0\n\
-         b READY: 1 0\n"
+         0 ERROR:22 Invalid argument 2\n\
+         b READY: 1 2\n"
     );
 }
 

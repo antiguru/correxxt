@@ -2499,9 +2499,9 @@ Ruled by the owner on 2026-12-19 (#1949).
 A `SEEK` by character to a position that the system refuses for the file, such
 as one past the largest file its file system can hold, answers 0, leaves both
 positions where they were and the state `ERROR` with the system's reason, and
-raises no NOTREADY. A `CHAROUT` from such a `start` writes nothing and fails as
-a write does ([rule](r:bif.stream.deviation.255)). ooRexx answers 0 from the
-`SEEK` too, but then answers -1 for the position, leaves `NOTREADY:EOF` on a
-stream open for reading and writing, and writes the next `CHAROUT` at the end
-of the file. A `CHAROUT` from such a `start` leaves `NOTREADY:EOF` there and
-raises no NOTREADY. Ruled by the owner on 2026-12-21 (#1955).
+raises NOTREADY. A `CHAROUT` from such a `start` writes nothing and fails as a
+write does ([rule](r:bif.stream.deviation.255)). ooRexx answers and raises the
+same, but after the `SEEK` it answers -1 for the position and writes the next
+`CHAROUT` at the end of the file, and after either it can leave the state
+`NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
+Ruled by the owner on 2026-12-21 (#1955).

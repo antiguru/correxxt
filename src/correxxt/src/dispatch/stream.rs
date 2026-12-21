@@ -2283,10 +2283,9 @@ enum Seeked {
     Landed(u64),
     /// [`invalid_seek`]'s case.
     Invalid,
-    /// Counting lines failed with this errno.
+    /// Counting lines failed with this errno, or the system refused the
+    /// position with it (Deviation 255).
     Failed(i32),
-    /// The system refused the position with this errno (Deviation 255).
-    Refused(i32),
 }
 
 /// [`position`]'s answer for what [`seek_open`] did.
@@ -2300,11 +2299,6 @@ fn seek_answer(
         Seeked::Invalid => invalid_seek(interp, receiver),
         Seeked::Failed(errno) => {
             notready(interp, receiver, StreamStatus::Error(errno), b"0".to_vec())
-        }
-        // As in ooRexx, the refusal raises no NOTREADY.
-        Seeked::Refused(errno) => {
-            require_mut(interp, receiver)?.status = StreamStatus::Error(errno);
-            Ok(Some(interp.text(b"0")))
         }
     }
 }
@@ -2394,7 +2388,7 @@ fn seek_open(
             return Seeked::Invalid;
         }
         if let Some(errno) = refused_position(open, landed) {
-            return Seeked::Refused(errno);
+            return Seeked::Failed(errno);
         }
         if parsed.read {
             open.read_position = landed;

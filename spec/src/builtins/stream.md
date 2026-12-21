@@ -778,8 +778,8 @@ a write there [fills the gap](r:bif.charout.start), except on a stream opened
 `APPEND`, where [a write goes after the last
 character](r:bif.stream.deviation.79) wherever the write position is. A
 position that the system refuses for the file, such as one past the largest
-file its file system can hold, moves nothing: `SEEK` answers 0 and leaves the
-state `ERROR` with the system's reason, and raises no NOTREADY (Deviation 255).
+file its file system can hold, moves nothing: `SEEK` answers 0, leaves the
+state `ERROR` with the system's reason, and raises NOTREADY (Deviation 255).
 A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
 raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
 creates nothing. An offset that is not a whole number or is too large for 63
@@ -1802,11 +1802,11 @@ READY:
 r[bif.stream.deviation.255]
 A `SEEK` by character to a position that the system refuses for the file, such
 as one past the largest file its file system can hold, answers 0, moves
-neither position, and leaves the state `ERROR` with the system's reason, without
-raising NOTREADY. A `CHAROUT` whose `start` the system refuses writes nothing:
-it answers the count of characters it did not write, leaves the state `ERROR`
-and raises NOTREADY, as a write that fails does. ooRexx also answers 0 from
-such a `SEEK`, but it then answers -1 for the position, leaves the state
-`NOTREADY:EOF` on a stream open for reading and writing, and writes the next
-`CHAROUT` at the end of the file. From such a `CHAROUT` it answers the count
-not written, leaves the state `NOTREADY:EOF` and raises no NOTREADY.
+neither position, leaves the state `ERROR` with the system's reason and raises
+NOTREADY. A `CHAROUT` whose `start` the system refuses writes nothing: it
+answers the count of characters it did not write, leaves the state `ERROR`
+with the system's reason and raises NOTREADY, as a write that fails does.
+ooRexx answers and raises the same, but after such a `SEEK` it answers -1 for
+the position and writes the next `CHAROUT` at the end of the file, and after
+either it can leave the state `NOTREADY:EOF` instead, depending on what the
+stream did before.
