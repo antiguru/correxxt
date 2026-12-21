@@ -138477,7 +138477,8 @@ Belly world42
 <p>When <code>start</code> is given, it is the write position for this call: the first
 character of the stream is at 1. If it is more than one past the last
 character, the characters between the end of the data and <code>start</code> are
-<code>'00'x</code>.</p>
+<code>'00'x</code>. A <code>start</code> that the system refuses for the file, such as one past the
+largest file its file system can hold, writes nothing (<a href="builtins/../deviations.html#deviation-255">Deviation 255</a>).</p>
 <pre><code class="language-rexx">f = 'spec-charout-start.tmp'
 call sysfiledelete f
 call charout f, 'ab'
@@ -146874,7 +146875,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-74">D74</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-145">D145</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-74">D74</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-145">D145</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a>, <a href="builtins/../deviations.html#deviation-255">D255</a></p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -147544,8 +147545,11 @@ is the default; for <code>LINE</code> see <a href="builtins/stream.html#r-bif.st
 position past the end of the data is allowed: a read there finds nothing, and
 a write there <a href="builtins/charout.html#r-bif.charout.start">fills the gap</a>, except on a stream opened
 <code>APPEND</code>, where <a href="builtins/stream.html#r-bif.stream.deviation.79">a write goes after the last
-character</a> wherever the write position is. A stream
-that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
+character</a> wherever the write position is. A
+position that the system refuses for the file, such as one past the largest
+file its file system can hold, moves nothing: <code>SEEK</code> answers 0, leaves the
+state <code>ERROR</code> with the system's reason, and raises NOTREADY (<a href="builtins/../deviations.html#deviation-255">Deviation 255</a>).
+A stream that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
 raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
@@ -148417,6 +148421,19 @@ call sysfiledelete f
 <pre><code class="language-output">READY: 0 1
 READY:
 </code></pre>
+<div class="rule" id="r-bif.stream.deviation.255"><a href="builtins/stream.html#r-bif.stream.deviation.255">[bif.stream.deviation.255]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-255">Deviation 255</a></div>
+<p>A <code>SEEK</code> by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, moves
+neither position, leaves the state <code>ERROR</code> with the system's reason and raises
+NOTREADY. A <code>CHAROUT</code> whose <code>start</code> the system refuses writes nothing: it
+answers the count of characters it did not write, leaves the state <code>ERROR</code>
+with the system's reason and raises NOTREADY, as a write that fails does.
+ooRexx answers and raises the same, but after such a <code>SEEK</code> it answers -1 for
+the position, and the next <code>CHAROUT</code> lands where the stream's earlier
+operations leave it, not at a position the program set: at the end of the file
+after an open or a read, and one character past the position that an earlier
+<code>SEEK</code> set. After either refusal it can also leave the state <code>NOTREADY:EOF</code>,
+depending on what the stream did before.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="strip"><a class="header" href="#strip">STRIP</a></h1>
 <pre><code>STRIP(string [, option] [, chars])
 </code></pre>
@@ -154526,6 +154543,19 @@ ooRexx keeps <code>connected</code> at <code>.true</code>, although the system h
 peer, so that its next <code>send</code> without a host and port raises <code>SYNTAX 48.3</code>.
 Ruled by the owner on 2026-12-19 (#1949).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.254"><code>oosockets.udpsocket.deviation.254</code></a>.</p>
+<h2 id="deviation-255"><a class="header" href="#deviation-255">255. A position the system refuses moves nothing</a></h2>
+<p>A <code>SEEK</code> by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, leaves both
+positions where they were and the state <code>ERROR</code> with the system's reason, and
+raises NOTREADY. A <code>CHAROUT</code> from such a <code>start</code> writes nothing and fails as a
+write does (<a href="builtins/stream.html#r-bif.stream.deviation.255">rule</a>). ooRexx answers and raises the
+same, but after the <code>SEEK</code> it answers -1 for the position, and the next
+<code>CHAROUT</code> lands where the stream's earlier operations leave it: at the end of
+the file after an open or a read, and one character past the position that an
+earlier <code>SEEK</code> set. After either refusal it can also leave the state
+<code>NOTREADY:EOF</code> instead of <code>ERROR</code>, depending on what the stream did before.
+Ruled by the owner on 2026-12-21 (#1955).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.255"><code>bif.stream.deviation.255</code></a>. Cited in <a href="builtins/charout.html">CHAROUT</a>.</p>
 
                     </main>
 

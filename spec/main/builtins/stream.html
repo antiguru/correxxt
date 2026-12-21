@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -847,8 +847,11 @@ is the default; for <code>LINE</code> see <a href="#r-bif.stream.seek.line">the 
 position past the end of the data is allowed: a read there finds nothing, and
 a write there <a href="charout.html#r-bif.charout.start">fills the gap</a>, except on a stream opened
 <code>APPEND</code>, where <a href="#r-bif.stream.deviation.79">a write goes after the last
-character</a> wherever the write position is. A stream
-that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
+character</a> wherever the write position is. A
+position that the system refuses for the file, such as one past the largest
+file its file system can hold, moves nothing: <code>SEEK</code> answers 0, leaves the
+state <code>ERROR</code> with the system's reason, and raises NOTREADY (<a href="../deviations.html#deviation-255">Deviation 255</a>).
+A stream that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
 raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
@@ -1720,6 +1723,19 @@ call sysfiledelete f
 <pre><code class="language-output">READY: 0 1
 READY:
 </code></pre>
+<div class="rule" id="r-bif.stream.deviation.255"><a href="#r-bif.stream.deviation.255">[bif.stream.deviation.255]</a> <a class="deviation-link" href="../deviations.html#deviation-255">Deviation 255</a></div>
+<p>A <code>SEEK</code> by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, moves
+neither position, leaves the state <code>ERROR</code> with the system's reason and raises
+NOTREADY. A <code>CHAROUT</code> whose <code>start</code> the system refuses writes nothing: it
+answers the count of characters it did not write, leaves the state <code>ERROR</code>
+with the system's reason and raises NOTREADY, as a write that fails does.
+ooRexx answers and raises the same, but after such a <code>SEEK</code> it answers -1 for
+the position, and the next <code>CHAROUT</code> lands where the stream's earlier
+operations leave it, not at a position the program set: at the end of the file
+after an open or a read, and one character past the position that an earlier
+<code>SEEK</code> set. After either refusal it can also leave the state <code>NOTREADY:EOF</code>,
+depending on what the stream did before.</p>
 
                     </main>
 

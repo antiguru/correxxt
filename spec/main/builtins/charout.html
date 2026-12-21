@@ -237,7 +237,8 @@ Belly world42
 <p>When <code>start</code> is given, it is the write position for this call: the first
 character of the stream is at 1. If it is more than one past the last
 character, the characters between the end of the data and <code>start</code> are
-<code>'00'x</code>.</p>
+<code>'00'x</code>. A <code>start</code> that the system refuses for the file, such as one past the
+largest file its file system can hold, writes nothing (<a href="../deviations.html#deviation-255">Deviation 255</a>).</p>
 <pre><code class="language-rexx">f = 'spec-charout-start.tmp'
 call sysfiledelete f
 call charout f, 'ab'
