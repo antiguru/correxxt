@@ -539,6 +539,43 @@ out> bye
 out> 0 in clear
 out> bye
 
+# startTLSServer and startTLS answer nothing after a handshake that waited,
+# in a method a Message sends as well, whose activity the wait cannot leave
+program
+.message~new(.Server~new, "serve")~send
+::requires "oosockets.cls"
+::class Server
+::method serve
+  d = "tests/oosockets_tls/"
+  srv = .TCPServerSocket~new(0, "127.0.0.1")
+  reply = .Client~new~start("talk", srv~localPort)
+  s = srv~accept
+  s~readTimeout = 10
+  say s~peek(1)~c2x
+  drop result
+  s~startTLSServer(.TLSOptions~new~~certificate(d"server.pem"))
+  say var("result") s~secure
+  s~lineOut(s~lineIn)
+  say reply~result
+  s~close; srv~close
+::class Client
+::method talk
+  use arg port
+  c = .TCPSocket~new("localhost", port, 10)
+  c~readTimeout = 10
+  drop result
+  c~startTLS(, .TLSOptions~new~~trust("tests/oosockets_tls/ca.pem"))
+  answered = var("result")
+  c~lineOut("over TLS")
+  r = c~lineIn answered
+  c~close
+  return r
+----
+rc> 0
+out> 16
+out> 0 1
+out> over TLS 0
+
 # a TLSServerSocket: its string, the options it refuses, and a port in use
 program
 d = "tests/oosockets_tls/"
