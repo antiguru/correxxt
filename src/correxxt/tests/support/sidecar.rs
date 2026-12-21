@@ -240,6 +240,24 @@ pub fn instrument_directory() -> PathBuf {
 /// cannot back is refused with 5.0 rather than taking the machine.
 pub const CORPUS_HEAP_LIMIT: usize = 1 << 30;
 
+/// What [`invocation`] gives a run in this process, for a run by `rexx` in a process of its
+/// own (`watchdog::run_bounded_child`): the same environment, with
+/// [`CORPUS_HEAP_LIMIT`] as its heap limit unless `overrides` names one.
+pub fn child_environment(overrides: &[(String, String)]) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut environment = super::zone_pinned_environment(overrides);
+    if !overrides
+        .iter()
+        .any(|(name, _)| name == correxxt::HEAP_LIMIT_ENV)
+    {
+        environment.retain(|(name, _)| name != correxxt::HEAP_LIMIT_ENV.as_bytes());
+        environment.push((
+            correxxt::HEAP_LIMIT_ENV.as_bytes().to_vec(),
+            CORPUS_HEAP_LIMIT.to_string().into_bytes(),
+        ));
+    }
+    environment
+}
+
 /// The in-process interpreter's invocation for one run from `directory`:
 /// `overrides` laid over the process's own environment, `stdin` as its
 /// standard input, and [`CORPUS_HEAP_LIMIT`] as its heap limit unless

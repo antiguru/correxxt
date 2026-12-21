@@ -642,11 +642,16 @@ fn run_example(
 ) -> Option<String> {
     private_service();
     let name = format!("{}:{}", page.path.display(), example.line);
-    let invocation = correxxt::Invocation::none()
-        .with_directory(directory.to_path_buf())
-        .with_environment(environment_with_tools())
-        .with_input(correxxt::ProgramInput::Bytes(Vec::new()));
-    let outcome = watchdog::run_bounded(&name, example.program.clone().into_bytes(), invocation);
+    let text = example.program.clone().into_bytes();
+    let outcome = if watchdog::changes_priority(&text) {
+        run_in_a_child(&text, example.line, directory)
+    } else {
+        let invocation = correxxt::Invocation::none()
+            .with_directory(directory.to_path_buf())
+            .with_environment(environment_with_tools())
+            .with_input(correxxt::ProgramInput::Bytes(Vec::new()));
+        watchdog::run_bounded(&name, text, invocation)
+    };
     if let Some(report) =
         watchdog::unfinished(&outcome, &format!("example under `{}`", example.rule))
     {
@@ -689,6 +694,18 @@ fn run_example(
         ));
     }
     Some(message)
+}
+
+/// An example that changes the priority of the process ([`watchdog::changes_priority`]), run
+/// as [`run_example`] runs the others but by `rexx` in a process of its own, from a file named for
+/// its `line` in `directory` that is removed afterwards: in this process every example run after
+/// it would run at the priority it set, which this process cannot raise again.
+fn run_in_a_child(text: &[u8], line: usize, directory: &Path) -> correxxt::Outcome {
+    let program = directory.join(format!("priority-example-{line}.rex"));
+    fs::write(&program, text).expect("the example's program is writable");
+    let outcome = watchdog::run_bounded_child(&program, directory, environment_with_tools(), b"");
+    fs::remove_file(&program).expect("the example's program is removable");
+    outcome
 }
 
 /// The directory of this process's private API service: the one `private_service`
@@ -1125,6 +1142,26 @@ fn the_checker_s_own_fixtures_cite_nothing() {
 fn an_example_reading_stdin_ends() {
     let problems = check_example("parse pull x; say \"[\" || x || \"]\"", "\n[]");
     assert!(problems.is_empty(), "{}", render(&problems));
+}
+
+/// An example that calls SysSetPriority runs in a process of its own: it sets the greatest
+/// niceness there is, and this process, which runs every later example of the check, keeps the
+/// one it had.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_example_changing_the_priority_leaves_this_process_alone() {
+    let niceness = || rustix::process::getpriority_process(None).expect("this process's niceness");
+    let before = niceness();
+    assert_ne!(
+        before, 19,
+        "this process already has the niceness the example sets"
+    );
+    let problems = check_example(
+        "call SysSetPriority 1, -19\nsay SysQueryProcess('PPRIO')",
+        "\n19",
+    );
+    assert!(problems.is_empty(), "{}", render(&problems));
+    assert_eq!(niceness(), before);
 }
 
 #[test]

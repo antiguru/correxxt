@@ -86,7 +86,10 @@ fn run_directory(rel_path: &str) -> PathBuf {
 }
 
 /// Runs the executor in process, on `path`, from `directory`, with
-/// `overrides` laid over the process's own environment.
+/// `overrides` laid over the process's own environment. A program that
+/// changes the priority of the process ([`watchdog::changes_priority`]) runs
+/// by `rexx` in a process of its own instead, so that the programs this test
+/// runs after it keep this process's priority.
 fn run_rust(
     path: &Path,
     directory: &Path,
@@ -94,6 +97,18 @@ fn run_rust(
     stdin: Option<&[u8]>,
 ) -> Outcome {
     let text = fs::read(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    if watchdog::changes_priority(&text) {
+        let mut environment = sidecar::child_environment(overrides);
+        if switch_mode().is_some() {
+            environment.push((b"REXX_SWITCH_MODE".to_vec(), b"every".to_vec()));
+        }
+        return watchdog::run_bounded_child(
+            path,
+            directory,
+            environment,
+            stdin.unwrap_or_default(),
+        );
+    }
     let path_str = path
         .to_str()
         .unwrap_or_else(|| panic!("corpus path {} is not valid UTF-8", path.display()));
@@ -1151,11 +1166,19 @@ fn corpus_differential_shard(shard: usize) {
 
     let mut mismatches = Vec::new();
     let mut matched = 0usize;
+    let niceness = watchdog::niceness();
     for rel_path in &subset {
         match check_case(&oracle, &corpus_dir, rel_path) {
             None => matched += 1,
             Some(mismatch) => mismatches.push(mismatch),
         }
+        // Every later program of the shard would run at a priority a program
+        // changed here ([`run_rust`]).
+        assert_eq!(
+            watchdog::niceness(),
+            niceness,
+            "{rel_path} changed this process's priority"
+        );
     }
 
     let total = subset.len();
