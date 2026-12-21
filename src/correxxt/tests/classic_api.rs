@@ -2533,7 +2533,7 @@ fn the_streamsocket_group_matches_the_oracles_counts() {
     );
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (7, 55, 0),
+        (7, 57, 0),
         "{}",
         outcome.stdout
     );

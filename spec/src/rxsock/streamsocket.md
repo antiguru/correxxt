@@ -62,7 +62,7 @@ close: procedure
 0 0
 0
 StreamSocket READY
-0
+7
 hello
 READY READY:
 1
@@ -76,12 +76,13 @@ r[rxsock.streamsocket.write]
 `lineOut(string)` sends `string` followed by a carriage return and a line feed,
 and `say(string)` does the same, though its string is required;
 `charOut(string)` sends `string` alone. Each sends all of the string, one send
-after another, and `lineOut` and `charOut` answer `0` once it has gone, which
-makes the stream `READY`. `lineOut` with no string sends the line end alone, and
+after another, and `lineOut` and `charOut` answer the number of characters sent,
+the line end of `lineOut` included, once it has gone, which makes the stream
+`READY`. `lineOut` with no string sends the line end alone and answers `2`, and
 `charOut` of the null string sends nothing and answers `0`. A send that fails
 makes the stream `NOTREADY` with the socket's `errno` in its `description`;
-`lineOut` then answers `1` and `charOut` the number of characters it did not
-send, and both raise `NOTREADY`, with an `ADDITIONAL` that is an Array holding
+`lineOut` and `charOut` then answer the number of characters sent before it
+failed, fewer than were asked for, and both raise `NOTREADY`, with an `ADDITIONAL` that is an Array holding
 the string `Socket`. `say` answers nothing and raises nothing. A stream that has
 been closed is not opened again, so a write after `close` fails with the `errno`
 `9`.
@@ -118,11 +119,11 @@ syntax: say condition('o')~code
 ```
 
 ```output
-0 0 0 0
+5 2 0 2
 READY READY:
 abc|xy|z|
 READY:
-1 4 NOTREADY NOTREADY: 9
+0 0 NOTREADY NOTREADY: 9
 NOTREADY 1 Socket
 NOTREADY 1 Socket
 93.901
@@ -205,9 +206,8 @@ A stream made from a host and a port connects at `open`, or at the first read or
 write, which opens it first; until then `chars` and `lines` answer `0`, and once
 it is open they answer `1`. Where the connection fails, `open` answers
 `NOTREADY:` followed by the socket's `errno`, and the stream is `NOTREADY` with
-that `description`. A write on a stream that cannot be opened answers as if
-nothing was sent, `1` for `lineOut` and the length of the string for `charOut`,
-a read answers the null string, and none of them raises `NOTREADY`.
+that `description`. A write on a stream that cannot be opened sends nothing and answers `0`, a read
+answers the null string, and none of them raises `NOTREADY`.
 
 ```rexx
 srv = .Socket~new
@@ -234,11 +234,11 @@ check: return
 ```
 
 ```output
-0 0 0 1 1
+0 0 4 1 1
 hi|
 NOTREADY: ECONNREFUSED
 NOTREADY NOTREADY: ECONNREFUSED
-1 3 [] []
+0 0 [] []
 READY: READY: 0 0 0
 ```
 

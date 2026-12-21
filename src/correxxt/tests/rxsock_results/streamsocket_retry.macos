@@ -22,7 +22,7 @@ say '['s~lineIn(, 0)']'
 rc 0
 [stdout]
 READY [READY:] 127.0.0.1:1 0 0
-1 [] [] 1
+0 [] [] 0
 NOTREADY: EISCONN
 READY:
 93.963
