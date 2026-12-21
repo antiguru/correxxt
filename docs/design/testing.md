@@ -350,24 +350,25 @@ the first match starts, or when a pass pops more automaton states than four time
 length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of
 one pass over twice the subject plus one byte. The same function runs over a generated set of patterns
 in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
-The four `tls_` targets feed their input to the readers of the `oosockets` package's TLS layer
+The `tls_der`, `tls_x509`, `tls_pem` and `tls_pkcs12` targets feed their input to the readers of the `oosockets` package's TLS layer
 through `correxxt::exercise_der`, `exercise_x509`, `exercise_pem` and `exercise_pkcs12`
 (`src/correxxt/src/builtin/oosockets/tls/exercise.rs`, `#[doc(hidden)]` like `exercise_regexp`).
 Every reader answers an error or nothing for input it does not take, so a panic is the finding.
 `tls_der` walks every value of the input and decodes its primitives, `tls_x509` reads it as a
 certificate, `tls_pem` as PEM text and as a trust or identity file, and `tls_pkcs12` as a
-keystore and an encrypted key, with the bytes before the first NUL as the password. They run the
+keystore, an encrypted key, or a trust or identity file, as the input's first byte modulo four selects, with the bytes up to the next NUL as the password, so that one input pays for one bounded read. They run the
 same way as `regexp`.
 The fixtures in `src/correxxt/tests/oosockets_tls` seed the TLS targets: pass the directory after
 the target's own corpus directory and raise `-max_len` to 4096, because the keystores are larger
 than 1024 bytes and libFuzzer truncates a longer seed. Seeded as they are, the files reach the
 `tls_der`, `tls_x509` and `tls_pem` readers, but `tls_pkcs12` reads the bytes before the first NUL
-as the password, so a keystore seed needs `test` and a NUL in front of it (the empty keystore
-needs only the NUL) to get past the MAC check into the decryption:
+as the password after a selector byte, so a keystore seed needs a selector byte, `test` and a NUL
+in front of it (the empty keystore needs only the selector and the NUL) to get past the MAC check
+into the decryption; one copy for each selector reaches each of the four reads:
 
 ```sh
 seeds=$(mktemp -d)
-for f in ../src/correxxt/tests/oosockets_tls/*.p12; do { printf 'test\0'; cat "$f"; } > "$seeds/$(basename "$f")"; done
+for f in ../src/correxxt/tests/oosockets_tls/*.p12; do for s in 0 1 2 3; do { printf "\\00$s"'test\0'; cat "$f"; } > "$seeds/$s-$(basename "$f")"; done; done
 cargo +nightly fuzz run -s none tls_pkcs12 corpus/tls_pkcs12 "$seeds" -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
 ```
 

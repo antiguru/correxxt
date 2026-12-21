@@ -16,8 +16,7 @@ const MOST_DEPTH: usize = 32;
 pub fn exercise_der(bytes: &[u8]) {
     walk(Reader::new(bytes), 0);
     // The reader's own entry points, on the bytes as one value.
-    let mut reader = Reader::new(bytes);
-    let _ = reader.small_integer();
+    let _ = Reader::new(bytes).small_integer();
     let _ = Reader::new(bytes).sequence().and_then(|inner| inner.end());
     let _ = der::unsigned(bytes);
     let _ = der::oid_text(bytes);
@@ -56,7 +55,8 @@ pub fn exercise_x509(bytes: &[u8]) {
 }
 
 /// Reads `bytes` as PEM text and as base64, and as the file `TLSOptions`
-/// reads, as trust and as identity.
+/// reads, as trust and as identity. Every PEM block that decodes encodes
+/// back, through [`x509::pem`], to a block that decodes to the same bytes.
 pub fn exercise_pem(bytes: &[u8]) {
     for block in x509::pem_blocks(bytes) {
         if let Some(der) = &block.bytes {
@@ -71,15 +71,35 @@ pub fn exercise_pem(bytes: &[u8]) {
     let _ = files::identity_of(bytes, b"");
 }
 
-/// Reads `bytes` as a PKCS#12 file and as an encrypted key. The bytes up to
-/// the first NUL are the password the reader tries, the rest is the file.
+/// Reads `bytes` as a PKCS#12 file, as an encrypted key, or as the file
+/// `TLSOptions` reads, as trust or as identity. The first byte selects which
+/// of the four, modulo four; the bytes up to the next NUL are the password
+/// the reader tries, the rest is the file.
+///
+/// An input pays for one read only: every read is bounded by 10,000,000
+/// iterations of a hash (`r[oosockets.tlsoptions.deviation.249]`), so running
+/// several on one input would let a run of the fuzz target's timeout trip
+/// without a reader fault.
 pub fn exercise_pkcs12(bytes: &[u8]) {
+    let (selector, bytes) = bytes
+        .split_first()
+        .map_or((0, bytes), |(s, rest)| (*s, rest));
     let split = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
     let (password, file) = bytes.split_at(split);
     let file = file.get(1..).unwrap_or_default();
     let _ = pkcs12::looks_like(file);
-    let _ = pkcs12::read(file, password);
-    let _ = pkcs12::decrypt_key(file, password, &mut pkcs12::Budget::new());
-    let _ = files::trusted_of(file, password);
-    let _ = files::identity_of(file, password);
+    match selector % 4 {
+        0 => {
+            let _ = pkcs12::read(file, password);
+        }
+        1 => {
+            let _ = pkcs12::decrypt_key(file, password, &mut pkcs12::Budget::new());
+        }
+        2 => {
+            let _ = files::trusted_of(file, password);
+        }
+        _ => {
+            let _ = files::identity_of(file, password);
+        }
+    }
 }
