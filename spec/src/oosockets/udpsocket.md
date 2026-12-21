@@ -639,7 +639,7 @@ srv~close; c~close
 ```
 
 ```output
-0.0.0.0 answer
+127.0.0.2 answer
 ```
 
 r[oosockets.udpsocket.deviation.234]
