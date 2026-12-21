@@ -216,7 +216,8 @@ fn instance_end(labels: &[Vec<u8>]) -> usize {
             let protocol = &labels[at + 1];
             service.len() > 1
                 && service[0] == b'_'
-                && (protocol.eq_ignore_ascii_case(b"_tcp") || protocol.eq_ignore_ascii_case(b"_udp"))
+                && (protocol.eq_ignore_ascii_case(b"_tcp")
+                    || protocol.eq_ignore_ascii_case(b"_udp"))
         })
         .unwrap_or(0)
 }

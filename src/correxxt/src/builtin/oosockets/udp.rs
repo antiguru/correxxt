@@ -904,8 +904,9 @@ impl Udp {
         port: u16,
         multicast: bool,
     ) -> Result<Udp, i32> {
-        let (sockets, used, chosen) =
-            server::on_every(addresses, port, |address| bind_on(address, multicast, false))?;
+        let (sockets, used, chosen) = server::on_every(addresses, port, |address| {
+            bind_on(address, multicast, false)
+        })?;
         let members = members_of(sockets, used, true);
         Ok(Udp::of(members, chosen, multicast))
     }

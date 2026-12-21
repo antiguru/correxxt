@@ -379,9 +379,7 @@ pub(crate) fn certificate(
             .unwrap_or_default()
     });
     let own = Own::new(identity.chain, identity.key, names);
-    change(interp, receiver, |held| {
-        held.lists.own.push(own)
-    })?;
+    change(interp, receiver, |held| held.lists.own.push(own))?;
     Ok(None)
 }
 
@@ -608,9 +606,7 @@ pub(crate) fn pin(
         found.extend_from_slice(&text);
         return Err(Raised::syntax(88, 917, vec![b"fingerprint".to_vec(), found]).into());
     };
-    change(interp, receiver, |held| {
-        held.lists.pins.push(pinned)
-    })?;
+    change(interp, receiver, |held| held.lists.pins.push(pinned))?;
     Ok(None)
 }
 

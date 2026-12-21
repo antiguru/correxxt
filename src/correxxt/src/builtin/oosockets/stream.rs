@@ -93,7 +93,6 @@ impl Status {
         let error = NetError::os(errno);
         Status::Error(format!("{} {}", error.name, error.what))
     }
-
 }
 
 /// How the transport's end of input stands, as far as reads have found it.
