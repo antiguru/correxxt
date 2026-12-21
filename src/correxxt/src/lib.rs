@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 62370)
-Total output lines: 5798
-
 //! The executor: the interpreter that runs Rexx and Open Object Rexx
 //! programs, and the library half of the `rexx`, `rexxc` and `rexx-ir`
 //! commands.
@@ -1286,7 +1283,3265 @@ impl Loud {
     /// (an inverted wait; Deviation 14).
     fn inverted_wait(what: &str) -> Loud {
         Loud {
-            message: o…37370 tokens truncated…y.program);
+            message: owned_message(&format!(
+                "a pinned wait for {what} that only an activity pinned below it can end"
+            )),
+        }
+    }
+
+    /// A callback's send whose thread gives the baton back to send again
+    /// once it is granted a guard lock in the turn its wait took
+    /// ([`Interp::retries_entry_guard`]). Nothing
+    /// reports it: the send answers no one.
+    fn retried_send() -> Loud {
+        Loud {
+            message: "a callback's send given back to wait for a guard lock".to_string(),
+        }
+    }
+
+    /// A `REPLY` with Rust frames between its method body's driver and
+    /// itself, which cannot move to a new activity.
+    fn immovable_reply() -> Loud {
+        Loud {
+            message: owned_message("a REPLY its method body runs on a nested Rust frame"),
+        }
+    }
+}
+
+/// Names an expression form in **bounded** text, for a loud failure to quote.
+fn form_name(expr: ExprView<'_>) -> String {
+    let name = match expr {
+        ExprView::Literal(_) => "a literal",
+        ExprView::Constant(_) => "a constant symbol",
+        ExprView::Variable(_) => "a simple variable",
+        ExprView::Stem(_) => "a stem",
+        ExprView::Compound(_) => "a compound variable",
+        ExprView::DotVariable(_) => "an environment symbol",
+        // The two operator forms name the operator, because "a dyadic
+        // operator is not implemented" does not tell a reader which one to
+        // go and implement. Each asks its own operator type for the spelling,
+        // which is where the canonical bytes live and what the trace line for
+        // that operator carries.
+        ExprView::Prefix { op, .. } => {
+            return format!("the prefix operator `{}`", op.spelling());
+        }
+        ExprView::Binary { op, .. } => {
+            return format!("the operator `{}`", op.spelling());
+        }
+        ExprView::Call { .. } => "a function call",
+        ExprView::QualifiedCall { .. } => "a namespace-qualified call",
+        ExprView::ClassResolver { .. } => "a namespace-qualified class lookup",
+        ExprView::Message { .. } => "a message send",
+        ExprView::List(_) => "a parenthesised list",
+        ExprView::Logical(_) => "a comma list in a condition",
+        ExprView::VariableReference { .. } => "a variable reference",
+    };
+    name.to_string()
+}
+
+/// The `REXX` and `REXXUTIL` packages' routine names and their bodies, consulted between the running package's `::ROUTINE`s and the
+/// external file search.
+pub(crate) mod internal_routines;
+
+/// Turning a name a program wrote into the path this interpreter opens, against
+/// the interpreter's own current directory rather than the process's.
+pub(crate) mod paths;
+
+/// The `rxregexp` pattern language and its matcher.
+pub(crate) mod regexp;
+
+/// The extension libraries this crate runs in Rust.
+pub(crate) mod extensions;
+
+/// The Rexx packages this crate ships, found by `::REQUIRES` after every
+/// search route.
+pub(crate) mod packages;
+
+/// Every internal-package routine name, for the test that re-derives them from
+/// the reference build.
+#[doc(hidden)]
+pub fn internal_routine_names() -> Vec<&'static str> {
+    internal_routines::INTERNAL_ROUTINES
+        .iter()
+        .map(|row| row.name)
+        .collect()
+}
+
+/// Every internal-package routine as `(name, package, runs)`, for the test that
+/// re-derives the two packages from the reference build separately. `runs` is
+/// whether this crate has a body for the row.
+#[doc(hidden)]
+pub fn internal_routine_rows() -> Vec<(&'static str, &'static str, bool)> {
+    internal_routines::INTERNAL_ROUTINES
+        .iter()
+        .map(|row| (row.name, row.package.label(), row.body.is_some()))
+        .collect()
+}
+
+/// A loud message for `name`: `"{name} is not implemented"`.
+fn owned_message(name: &str) -> String {
+    format!("{name} is not implemented")
+}
+
+/// The code a step is executing, all of it borrowed from the caller's local
+/// `Rc` and none of it from `self`.
+struct Code<'a> {
+    body: &'a CodeBody,
+    symbols: &'a SymbolTable,
+    /// The upfront pass's answers about **this** body: the slot per
+    /// `SymbolId` of this code's own table (`Plan::by_symbol` -- for a
+    /// fragment, the fragment's ids resolved against the enclosing frame), its clause indents
+    /// (`Plan::indents`), the line each of its clauses sits on
+    /// (`Plan::lines`), and how each of its compound names splits
+    /// (`Plan::compounds`).
+    plan: Option<&'a Plan>,
+}
+
+impl<'a> Code<'a> {
+    /// The slot this body's upfront pass bound `id` to, or `None` when it
+    /// bound it none.
+    pub(crate) fn slot_for(&self, id: SymbolId) -> Option<usize> {
+        let at = self.plan?.slot_for_symbol(id);
+        debug_assert!(
+            at.is_none()
+                || self.plan.is_none_or(|plan| {
+                    plan.names.get(self.symbols.name(id).as_bytes()).copied() == at
+                }),
+            "the plan's slot for {} is {at:?}, which its own name map does not agree with",
+            self.symbols.name(id),
+        );
+        at
+    }
+
+    /// How the compound `id` names splits, from the upfront pass when this
+    /// body had one, and by splitting the interned spelling when it did not.
+    fn compound(&self, id: SymbolId) -> Option<&'a CompoundName> {
+        self.plan?.compound(id)
+    }
+
+    /// The stem half of the compound `id` names, its trailing period
+    /// included -- the name whose slot holds the stem object a tail is read
+    /// out of or written into -- **and that slot, when the entry carries
+    /// one**.
+    fn stem(&self, id: SymbolId) -> (&'a [u8], Option<usize>) {
+        match self.compound(id) {
+            Some(entry) => (&entry.stem, entry.stem_at),
+            None => (compound_parts(self.symbols.name(id)).0.as_bytes(), None),
+        }
+    }
+}
+
+/// A program's main body as a `Code`, carrying the plan the upfront pass
+/// builds for it -- which is what `run.rs` hands every step.
+#[cfg(test)]
+fn planned_code<'a>(program: &'a Program, plan: &'a Plan) -> Code<'a> {
+    Code {
+        body: &program.main,
+        symbols: &program.symbols,
+        plan: Some(plan),
+    }
+}
+
+/// Whether a variable read found a value or derived one from the name.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Novalue {
+    Set,
+    Unset,
+}
+
+/// The condition a running handler was entered for, kept so `RAISE
+/// PROPAGATE` can re-raise it.
+/// ```text
+///      8 *-*   say 1/0          <- line 8 raised; line 12 propagated
+///      3 *-* call fun
+/// Error 42:  <text of 42>
+/// ```
+struct ActiveCondition {
+    raised: Raised,
+    site: Option<FailureSite>,
+    sites: Vec<FailureSite>,
+    /// Whether the trapping activation had replied when its trap fired.
+    replied: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrapBoundary {
+    Current,
+    Later,
+    AfterTransfer,
+}
+
+/// A condition waiting for the current clause to finish before its `CALL ON`
+/// handler runs.
+struct PendingTrap {
+    condition: Box<[u8]>,
+    rc: Option<Vec<u8>>,
+    /// `RAISE ... DESCRIPTION`'s rendered value, held for the same reason
+    /// `rc` is: the raising clause's temps frame is long gone by the time
+    /// the handler reads it back through `CONDITION('D')`.
+    description: Option<Vec<u8>>,
+    /// `CONDITION('O')`'s directory, built when this was **queued** rather
+    /// than when the handler runs. Everything in it is a raise-time fact that
+    /// delivery cannot recover: `POSITION` is the raising clause's own line
+    /// (measured 7 for a command inside a routine, not the caller's `call`
+    /// line), `STACKFRAMES` is the stack as it stood then, and `RESULT` is
+    /// carried by a command's condition and by no other.
+    ///
+    /// An `ObjRef` reachable only through this queue, so
+    /// [`Activity::object_roots`] names it: that destructure guards `Activity`'s
+    /// own fields and would not have caught one added inside a `VecDeque`.
+    /// For a halt request, `Some(.nil)` means its description is `.nil`.
+    object: Option<ObjRef>,
+    /// The activation this may be delivered to: the raising activation's
+    /// **caller**, which is the one whose trap table matched.
+    activation: ActivationId,
+    /// May wait across the start of the next clause: a trap queued during
+    /// handler delivery, an asynchronous request, or a call left pending
+    /// when SIGNAL transfers control to its label.
+    boundary: TrapBoundary,
+    /// A `HALT` `Message~halt` asked of this activity rather than a condition
+    /// raised: delivered by raising it (`Interp::raise_requested_halt`).
+    request: bool,
+    /// For a halt request, whether the halt exit's test asked for it at the
+    /// clause boundary, rather than `Message~halt`, a signal or `HaltThread`
+    /// while the clause ran: only such a request is handed to an internal
+    /// routine that the boundary calls as a `CALL ON` handler
+    /// (`r[cond.halt.raise.handlers]`). The others wait for the handlers the
+    /// clause owes (`r[conc.halt.pending.handlers]`).
+    polled: bool,
+    /// For a halt request that ends a wait (a signal's, the instance's
+    /// `Halt`, `HaltThread` or the halt exit's, not `Message~halt`'s), that it
+    /// has yet to end one: the activity was in no such wait when it was asked
+    /// for, so the first wait it begins before taking it ends at once
+    /// (`r[native.threads.halt.deviation.10]`, `r[conc.halt.deviation.10]`).
+    wakes: bool,
+    /// [`Activity::fragment_depth`] as it stood when this was queued: which
+    /// `INTERPRET` fragment, if any, was running.
+    fragment_depth: usize,
+    /// What a trace line's delivery raised (a failed `LINEOUT` propagates):
+    /// delivered by raising it in the traced activation.
+    trace_failure: Option<Failure>,
+}
+
+/// A `CALL ON` trap held in the delayed state while its handler runs, and the
+/// conditions raised for it meanwhile, which rexxref (`condtra.xml`, CALL ON)
+/// delays until the handler returns or a `CALL ON`, `SIGNAL ON`, `CALL OFF`
+/// or `SIGNAL OFF` for the trap's condition is processed.
+struct DelayedTrap {
+    /// The trap table entry delayed: the condition's own, or `ANY`.
+    key: Box<[u8]>,
+    /// In the order raised.
+    held: Vec<PendingTrap>,
+}
+
+/// The interpreter. Owns the heap, the root set, the activity, the
+/// plan cache and the two sinks, and **does not own the AST**.
+struct Interp {
+    heap: Heap,
+    roots: RootSet,
+    /// The one activity: the state of the execution now running.
+    activity: Activity,
+    /// A buffer lent out for building a compound's tail key, and handed back.
+    key_buffer: Vec<u8>,
+    /// The tail key a compound read in `t.k = t.k + 1` resolved, held for
+    /// the write of the same compound at the end of that clause
+    /// ([`crate::eval::SymbolRead::CompoundShared`]). `shared_key_for` is
+    /// the compound it is the key of, and `None` where nothing is held. An
+    /// activation push, a native call and an activity switch each set it
+    /// so: those are the ways code can run between the read and the write
+    /// that could assign a tail variable.
+    shared_key: Vec<u8>,
+    shared_key_for: Option<SymbolId>,
+    /// The stem, the tail's ordinal and its epoch the same read found, where
+    /// the tail held a value of its own: what the write uses in place of the
+    /// key, see [`Interp::stem_set_held`]. Read only beside `shared_key_for`,
+    /// so every rule that drops the key drops this with it.
+    shared_tail: Option<crate::stem::HeldTail>,
+    /// What a `.local~novalue` hook a read sent came to, answered or failed,
+    /// held from that read to the `novalue_check` after it.
+    novalue_hooked: std::cell::Cell<Option<Result<(), Failure>>>,
+    /// Buffers lent out for a `PARSE` instruction's source strings, and
+    /// handed back when the template walk is done with them.
+    parse_buffers: Vec<Vec<u8>>,
+    /// Where an inline string's bytes, or a tagged integer's rendering, are
+    /// put so that [`Interp::to_text`] can hand back a borrow of them.
+    text_scratch: [u8; crate::value::TEXT_SCRATCH],
+    /// The name `~objectName=` gave `.nil`, which every rendering of it
+    /// answers; `None` for `The NIL object`.
+    nil_name: Option<Box<[u8]>>,
+    /// How many call sites keep each `Routine` copy alive ([`Interp::repin`]),
+    /// each copy rooted once while any does.
+    pinned_copies: FxHashMap<ObjRef, u32>,
+    /// The packages installing before an activation of their own runs, each
+    /// with the security manager it had when its install began once one is
+    /// set on it during the install.
+    installing_managers: Vec<(ProgramId, Option<Option<ObjRef>>)>,
+    /// How many call-site holds are taken and not dropped
+    /// ([`Interp::hold_site_program`]); a dead program's chunks take theirs
+    /// with them ([`Interp::prune_program_rows`]).
+    site_hold_count: u32,
+    /// The parse cache a handle-inline string has nowhere to keep. See
+    /// `value::TextNumbers`, which owns the rule and the measurement.
+    text_numbers: crate::value::TextNumbers,
+    /// A buffer lent out for building a builtin's result, and handed back.
+    result_buffer: std::cell::Cell<Vec<u8>>,
+    /// The environment this interpreter reads and writes, initialised from the
+    /// process and never written back. `std::env::set_var` is `unsafe` in this
+    /// edition, and the test harnesses run interpreters on threads in one
+    /// process, so a write reaching the process would reach every other run.
+    env: Vec<(Vec<u8>, Vec<u8>)>,
+    /// `oosockets`' `Network~lookupTimeout`, the limit of every lookup that has
+    /// none of its own (`r[oosockets.network.lookuptimeout]`): the value as
+    /// set, and the limit it reads as. `None` while it is `.nil`.
+    pub(crate) lookup_timeout: Option<(Vec<u8>, Option<std::time::Duration>)>,
+    /// `oosockets`' `Network~nameServers`, the servers `Network~lookup` asks
+    /// (`r[oosockets.dns.nameservers]`), as set; `None` while they are the
+    /// system's.
+    pub(crate) name_servers: Option<Vec<std::net::SocketAddr>>,
+    /// `Network~nameServerTimeout` as set, and the wait it reads as; `None`
+    /// while it is the system's (`r[oosockets.dns.nameservertimeout]`).
+    pub(crate) name_server_timeout: Option<(Vec<u8>, std::time::Duration)>,
+    /// `Network~nameServerAttempts` as set; `None` while it is the system's
+    /// (`r[oosockets.dns.nameserverattempts]`).
+    pub(crate) name_server_attempts: Option<u32>,
+    /// The clock reading `DATE` and `TIME` last took, and how many seconds the
+    /// program's time zone was ahead of UTC then: the zone is read with the
+    /// clock, so a `TZ` set later in the same clause does not move it.
+    clock_zone: (i64, i32),
+    /// The `TZ` value the program's zone was last parsed from, and that zone,
+    /// so `DATE` and `TIME` parse it again only when `TZ` changes.
+    zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
+    /// The directories `LD_LIBRARY_PATH` named in the environment this
+    /// interpreter was started with, which a bare library name is looked for
+    /// in before the undecorated `dlopen`.
+    ///
+    /// Taken once, as the process loader takes the variable once: a program
+    /// that writes a directory holding a copy of the library into
+    /// `LD_LIBRARY_PATH` through `VALUE` still loads nothing from it.
+    library_search: Vec<std::path::PathBuf>,
+    /// Whether `RXTRACE` was `ON` in the environment this interpreter started
+    /// with. Taken once, like `library_search`: a later change of the variable
+    /// through `VALUE` starts nothing under `TRACE ?R`.
+    external_trace: bool,
+    /// The directory relative paths resolve against, for the same reason:
+    /// `std::env::set_current_dir` is process-wide. `DIRECTORY()` moves this
+    /// and nothing else.
+    cwd: std::path::PathBuf,
+    /// The next [`ActivationId`] to hand out. Monotonic, never reset, never
+    /// reused -- see that type for the two defects that needed an identity a
+    /// stack depth could not supply.
+    next_activation_id: u64,
+    /// The counter `RexxContext~invocation` mints from.
+    next_invocation: u32,
+    /// Every loaded program and the object standing for its package. A
+    /// program is freed at the collection after its last package object goes.
+    programs: plan::Programs,
+    /// What `.Package~defaultOptions` writes keep.
+    option_writes: crate::options::OptionWrites,
+    /// Whether any package has ever carried a security manager, which is
+    /// the one test a checkpoint makes while none has.
+    security_armed: bool,
+    /// Set by a call that runs a method object without a send (a
+    /// `Directory` entry, `Object~run`) and consumed by that call's own pass
+    /// through the dispatch seam, which then asks no manager. Only set while
+    /// [`Interp::security_armed`] holds.
+    unasked_run: bool,
+    /// Whether any package has ever carried settings, which is the one test
+    /// an activation's start makes while none has.
+    options_armed: bool,
+    /// **`NameHasher` and not `RandomState`**, for the reason that alias's own
+    /// doc gives and with the same shape of key behind it: a `BodyKey` is a
+    /// pair of small integers this interpreter mints itself, so the
+    /// chosen-collision resistance `RandomState` buys is resistance to an
+    /// input nothing outside can choose, and SipHash's setup dominates a key
+    /// this short. Measured on a probe whose loop is one `CALL` into a label
+    /// that returns at once, the two lookups here and on `chunks` cost 9.7% of
+    /// the program between them.
+    plans: NameMap<BodyKey, Rc<Plan>>,
+    /// The entry of `plans` `Interp::plan_for` answered last, which it asks
+    /// ahead of the map. Cleared with the rows of a freed program.
+    last_plan: Option<(BodyKey, Rc<Plan>)>,
+    /// The wall-clock bound `Interp::count_clause_against_deadline` honours,
+    /// or `None` for the unbounded run every shipped caller asks for.
+    deadline: Option<crate::clause::Deadline>,
+    /// Clauses left before `Interp::countdown_reached` runs.
+    clause_countdown: u32,
+    /// See [`Outcome::failure_level_roots`].
+    #[cfg(test)]
+    failure_level_roots: usize,
+    /// The address of a local at the base of the thread running this
+    /// interpreter, and how far below it the stack may reach before
+    /// [`Interp::stack_exhausted`]; `usize::MAX` where the thread's stack is
+    /// not known.
+    stack_base: usize,
+    stack_room: usize,
+    /// This interpreter's entry in the live-interpreter registry, with the
+    /// inbox and the request word the timer sets.
+    timer: crate::timer::Registration,
+    /// The right to touch this interpreter's state.
+    baton: crate::sync::Arc<crate::island::InterpBaton>,
+    /// Closes `baton` when the interpreter is dropped, waking a callback
+    /// whose recall nothing served (`r[native.threads.end]`).
+    _closing: crate::island::Closing,
+    /// The deterministic switch mode, where a test set one.
+    switch: Option<crate::scheduler::Switch>,
+    /// The simulation mode's state, where the switch mode is `Sim`.
+    sim: Option<Box<crate::sim::Sim>>,
+    /// The seed every string's hash is keyed with (`r[class.string.hashcode]`),
+    /// and every stem's tail map. Fixed before the first string is hashed.
+    hash_seed: correxxt_core::HashSeed,
+    /// Whether the pending `SLICE` has been counted as deferred.
+    slice_deferred: bool,
+    /// The chunk cache, under `plans`' own `BodyKey` **paired with the trace
+    /// setting the chunk was compiled under**.
+    chunks: NameMap<(BodyKey, ChunkTrace), Rc<crate::ir::Chunk>>,
+    /// The chunks [`Interp::make_trace_switchable`] took out of `chunks`, kept until their
+    /// program is freed: a frame may still run one, and its interned literals, pinned copies
+    /// and call-site holds are released with the program's rows, as a cached chunk's are.
+    retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
+    /// Each `::CONSTANT` expression's code and value chunk, under the
+    /// `BodyKey` of its directive, compiled when the expression first runs and
+    /// kept for every later run under any trace setting: the chunk is compiled
+    /// unsettled, so its ops do not depend on the setting. Its interned literals, pinned copies and
+    /// call-site holds are released with its program's rows, as a cached
+    /// chunk's are.
+    constant_chunks: NameMap<BodyKey, Rc<install::ConstantChunk>>,
+    /// How many times `chunk_for` has refused a body as a compiler defect
+    /// (`Refused::Operand`): a register operand outside its chunk's count, or
+    /// a body shape the parser and the image decoder never build. A body or
+    /// clause past a width raises `SYNTAX 5` and is not counted, and no body
+    /// the parser builds is refused: every instruction compiles.
+    chunks_refused: usize,
+    /// Whether a program has written any package's `.ROUTINES` table, which
+    /// is the one test a routine lookup makes while none has.
+    routines_written: bool,
+    /// Whether any package's `.ROUTINES` table has been built, which is the
+    /// one test a hash write makes before asking whether it wrote one.
+    routines_tables: bool,
+    /// `.NAME` answers [`Interp::rexx_package_class`] has already found,
+    /// keyed by the bare uppercased name.
+    rexx_class_cache: NameMap<Box<[u8]>, ObjRef>,
+    /// Moves whenever an answer the `.NAME` class lookup gave may have
+    /// changed: on every write to a package's fields and wherever
+    /// [`Interp::rexx_class_cache`] is cleared. A compiled `.NAME` read's
+    /// memo ([`crate::environment::EnvMemo`]) holds while it stands.
+    class_lookup_stamp: u64,
+    /// The memos of the `INIT` send that native construction makes, one per
+    /// receiver behaviour that maps to it ([`Interp::begin_init_send`]). Each
+    /// holds only while its own epoch, behaviour and method rows match, so
+    /// two behaviours that share one only miss.
+    init_memos: [Option<dispatch::SendMemo>; dispatch::INIT_MEMOS],
+    /// Whether any package's local directory has been built, which is the
+    /// one test a `.NAME` makes before probing the running package's.
+    package_locals: bool,
+    /// The last package local [`Interp::package_local_entry`] read, with a
+    /// reading of its pool; one that is not current is read again.
+    package_local_view: Option<(ObjRef, dispatch::hash::StoreView)>,
+    /// The last name `.NAME` found absent from a program's package local.
+    package_local_miss: environment::PackageLocalMiss,
+    /// The object model message dispatch resolves against: the native classes,
+    /// whatever `::CLASS`/`::METHOD`/`::ATTRIBUTE` have installed beside them,
+    /// and the primitive methods this crate implements. `correxxt-classes`' own
+    /// [`correxxt_classes::ClassRegistry`] is the one class model here (R9), not
+    /// one of two.
+    object_model: Option<dispatch::ObjectModel>,
+    /// `.environment`, `.local` and what `.context`/`.methods` are built from.
+    /// `None` until a `.NAME` is resolved, for the reason
+    /// [`Interp::object_model`] is: building it forces the native class set.
+    environment: Option<environment::EnvironmentModel>,
+    /// The arena object holding each class object's own variable pools and
+    /// its `setMethod` methods, by class identity.
+    class_variables: FxHashMap<ObjRef, ObjRef>,
+    /// Which program's `::CLASS` directive created a class, which `~package`
+    /// reads.
+    class_packages: FxHashMap<ObjRef, ClassPackage>,
+    /// The one empty argument list every call that has none shares.
+    empty_arguments: Rc<[Option<ObjRef>]>,
+    /// The REXX package's object, once built.
+    rexx_package: Option<ObjRef>,
+    /// The one `Routine` object standing for each installed routine.
+    routine_objects: FxHashMap<InstalledRoutine, ObjRef>,
+    /// The one `Routine` object standing for each library routine an
+    /// imported-routine table holds, by its [`Interp::library_codes`] row:
+    /// `mergeLibrary` merges the library package's own routine objects, so
+    /// every package importing one answers the same object.
+    library_routine_objects: FxHashMap<usize, ObjRef>,
+    /// The one `Routine` object of each internal package row, by its
+    /// [`internal_routines::INTERNAL_ROUTINES`] index, built on the first ask:
+    /// the routine table of `LibraryPackage`, which every path naming the row
+    /// answers from.
+    internal_routine_objects: Vec<Option<ObjRef>>,
+    /// The `StringTable` each annotated thing's `~annotations` answers, keyed
+    /// by the thing -- see [`environment::Annotated`] for the key space and
+    /// [`Interp::annotation_table`] for why the table is kept rather than
+    /// rebuilt.
+    annotations: FxHashMap<environment::Annotated, ObjRef>,
+    /// How many methods have been compiled from source text, which is what
+    /// [`environment::Annotated::Compiled`] counts -- see that variant for
+    /// why a compiled method's annotation table is keyed by a count and not
+    /// by the dictionary entry it is installed into.
+    compiled_methods: usize,
+    /// The `Method` object `Class~method` answers, keyed by the class, whether
+    /// the entry is on its class side, and the dictionary name. See
+    /// [`Interp::method_object`] for the two answers that make one object per
+    /// entry observable.
+    method_objects: FxHashMap<(ObjRef, bool, Box<[u8]>), ObjRef>,
+    /// Which `(program, directive)` a [`correxxt_classes::MethodId`] `install_directives`
+    /// minted names -- the "bodies are stored" half of R9, addressed by the
+    /// same identity `ClassRegistry::add_instance_method`/`add_class_method`
+    /// already returns.
+    method_bodies: MethodBodies,
+    /// Whether the interpreter's own Rexx-written library is running.
+    library_bootstrap: bool,
+    /// How many collections the heap had performed when the library
+    /// bootstrap finished, which is what `Outcome::collections` is counted
+    /// from -- see `Interp::bootstrap_library` for why the boundary is
+    /// there and not at process start.
+    collections_before_program: u64,
+    #[cfg(feature = "pinning")]
+    pinning: pinning::Pinning,
+    /// Every activity but the running one.
+    activities: scheduler::Activities,
+    /// The programs the library bootstrap loaded, in load order.
+    library_programs: Vec<ProgramId>,
+    /// The library's Rexx-written classes and which of their instance
+    /// methods use their object's state, so check the scope they run in on
+    /// entry (`Interp::check_library_scope`).
+    library_checks: Option<library_checks::LibraryChecks>,
+    /// The library directive each `EXTERNAL` method identity of the library
+    /// program, and each copy of one, was installed from: a send to one
+    /// carries no directive of its own.
+    library_external_directives: FxHashMap<MethodId, usize>,
+    /// The name a program compiled from method source text reports under.
+    compiled_method_names: FxHashMap<ProgramId, Box<[u8]>>,
+    /// Whether any object has been given a method of its own, which is what
+    /// keeps the per-object dictionary off a send's path in a program that
+    /// never sends `SETMETHOD` -- see `Interp::own_method_entry`.
+    object_methods: bool,
+    /// The `Method` object standing for each method identity one was built
+    /// for, which is what `.context~executable` answers from a method no
+    /// class dictionary reaches by its name.
+    executable_objects: method_rows::MethodRows<ObjRef>,
+    /// What each `Method` and `Routine` object this crate has handed out
+    /// reports on and runs -- see [`ExecutableRecord`].
+    executable_sources: FxHashMap<ObjRef, ExecutableRecord>,
+    /// For a stem some other stem's `EXPOSE` made tails of, a weak reference
+    /// to each such stem. The stems are not roots through this.
+    stem_exposers: FxHashMap<ObjRef, Vec<ObjRef>>,
+    /// The trace lines being delivered, innermost last. Kept here and not on
+    /// the activity, which every switch moves: a delivery is pinned, so
+    /// another activity's runs only inside this one's pinned yield, and the
+    /// innermost is the running activity's whenever it is routing.
+    deliveries: Vec<crate::activity::Delivery>,
+    /// A refusal a trace line's delivery met where no clause end of its
+    /// activity is left to raise it: that activity, ending next, ends with it.
+    trace_refusal: Option<Failure>,
+    /// For a `>V>` or `>=>` line being routed, the variable it names.
+    traced_variable: Option<crate::trace::TracedVariable>,
+    /// What `Method`'s four setters have written on each object they have
+    /// been sent to, over what its directive declared -- see
+    /// [`dispatch::executable::MethodFlagWrites`].
+    method_flag_writes: FxHashMap<ObjRef, dispatch::executable::MethodFlagWrites>,
+    /// What the send behind each `Message` object this crate has built ended
+    /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
+    /// its `condition` field (`:135`).
+    message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
+    /// The failure of each held send that has failed and is not yet settled
+    /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
+    /// is: until then the message reads as not run. Each is in its
+    /// activity's `failed_sends`, which roots it.
+    unsettled_sends: FxHashMap<ObjRef, Box<Raised>>,
+    /// The `Message` objects a start has been sent to, which cannot be sent,
+    /// started or replied again -- `MessageClass`'s `flagMsgActivated`.
+    started_messages: rustc_hash::FxHashSet<ObjRef>,
+    /// The completed `Message` objects whose notification of the objects
+    /// `~notify` named is running or failed; every other completed message
+    /// has `MessageClass`'s `flagAllNotified`.
+    unnotified_messages: rustc_hash::FxHashSet<ObjRef>,
+    /// The methods a directive implements itself -- see [`GeneratedMethod`]
+    /// for why these are not rows of [`method_bodies`](Self::method_bodies), which is a
+    /// measurement rather than a taxonomy.
+    generated_methods: FxHashMap<MethodId, GeneratedMethod>,
+    /// Which `LIBRARY REXX` entry point each `::METHOD ... EXTERNAL` bound
+    /// to, keyed by the identity [`Interp::install_one_method`] minted for
+    /// its dictionary key.
+    native_externals: FxHashMap<MethodId, &'static dispatch::native::NativeExternal>,
+    /// The `EXTERNAL` methods whose directive leaves them guarded.
+    guarded_externals: rustc_hash::FxHashSet<MethodId>,
+    /// Every object an extension made a global reference, which a handle to
+    /// it resolves to from any native call until each request for it has
+    /// been released.
+    global_references: correxxt_api::handles::Counted,
+    /// The space every handle table of this interpreter is made in, so that a
+    /// handle names one object in all of them. On a 64-bit target it holds the
+    /// interpreter's handle key ([`correxxt_api::handles::instance_key`]),
+    /// mixed into every heap object's handle, so a handle another interpreter
+    /// minted names nothing here.
+    handle_space: correxxt_api::handles::HandleSpace,
+    /// A simulated interpreter's handle key, which it holds against every
+    /// other running simulated interpreter until it drops ([`sim::LiveKey`]).
+    sim_key: Option<sim::LiveKey>,
+    /// Non-rooting handles for interpreter-owned directories, and on a 32-bit
+    /// target every lent object whose handle is a number, which resolve
+    /// across callbacks, each holding its handle in [`Interp::handle_space`]
+    /// until a collection drops it. On a 64-bit target any other object a
+    /// native call was handed is marked lent on the heap instead
+    /// ([`correxxt_core::Object::lent`]).
+    borrowed_native_handles: FxHashMap<usize, ObjRef>,
+    /// The terminated copies `StringData` and its kin answered, by the object
+    /// they copy. Not roots: a collection drops the copy of an object it
+    /// frees, and of a handle-carried value, which no collection frees, that
+    /// no call in flight ([`Interp::kept_holders`]) and no global reference
+    /// holds.
+    kept_strings: rustc_hash::FxHashMap<ObjRef, Box<[u8]>>,
+    /// The terminated copies of message and routine names answered, by name.
+    kept_names: rustc_hash::FxHashMap<Box<[u8]>, Box<[u8]>>,
+    /// For each handle-carried value in [`Interp::kept_strings`], how many
+    /// native calls in flight asked for its copy.
+    kept_holders: rustc_hash::FxHashMap<ObjRef, usize>,
+    /// How many of [`Interp::kept_strings`]' copies are of handle-carried
+    /// values, and the count past which they are pruned without waiting for
+    /// a collection.
+    kept_carried: usize,
+    kept_carried_limit: usize,
+    /// Every native library a name has loaded, by the name it was resolved
+    /// under. A miss is not held, because the package is removed on a failed
+    /// load and asked for again; a library whose version check refused is,
+    /// because that check raises between the `put` and the `remove`.
+    libraries: Libraries,
+    /// Whether native code from outside the interpreter may run in this run:
+    /// an external native library has loaded, or a host outside the
+    /// interpreter runs it. [`Interp::refuses_unending_waits`] answers the
+    /// opposite. Never reset.
+    external_native_code: bool,
+    /// The thread context [`Interp::terminate`] ran on, which an extension
+    /// may have kept. Declared after `libraries`, so a library's destructor
+    /// run when they drop still finds it allocated.
+    termination_thread: Option<correxxt_api::ffi::ThreadContext>,
+    /// The command handlers extensions registered, by upper-cased environment
+    /// name. Emptied at the first library close, since nothing ties a
+    /// handler's code to its library.
+    command_handlers: FxHashMap<Box<[u8]>, Rc<correxxt_api::load::CommandHandler>>,
+    /// The environments `.CommandHandler` has stacked handlers on, the
+    /// objects of the native handlers, and the commands handlers written in
+    /// Rexx are running.
+    environments: command::Environments,
+    /// Whether the next native call leaves its driver whatever else runs:
+    /// an embedding instance's root call, which waits for the thread that
+    /// created the instance while the driver serves that thread's callbacks.
+    pub(crate) leave_next_native: bool,
+    /// An embedding instance's `INITIAL_ADDRESS_ENVIRONMENT`, the `ADDRESS` a
+    /// program `CallProgram` runs starts with; `None` the platform default.
+    pub(crate) default_address: Option<Rc<[u8]>>,
+    /// An embedding instance's root program, the one its host calls run on
+    /// ([`INSTANCE_ROOT`]), which stands in for ooRexx's native base: it owns
+    /// no stream table, runs no clause exit and is not a user program;
+    /// `None` outside an embedding.
+    pub(crate) instance_root: Option<ProgramId>,
+    /// An embedding instance's `REGISTERED_ENVIRONMENTS`: the classic
+    /// subcommand handler an upper-cased environment name is served by.
+    pub(crate) subcom_aliases: FxHashMap<Vec<u8>, Vec<u8>>,
+    /// The system exits an embedding installed (`RexxStart`'s exit list, or
+    /// `RexxCreateInterpreter`'s `REGISTERED_EXITS` and `DIRECT_EXITS`), `None` where it
+    /// installed none.
+    pub(crate) exits: Option<Box<crate::exits::Exits>>,
+    /// Whether the halt or the trace exit is installed and so runs at each clause
+    /// boundary.
+    pub(crate) clause_exits: bool,
+    /// Whether another thread can switch the trace of this run at a clause boundary
+    /// (`RexxSetTrace`, or `SetTrace` through the instance once it has been served), so that
+    /// no chunk compiled from then on settles a clause's trace setting at compile time.
+    pub(crate) trace_switchable: bool,
+    /// A native call posted to this interpreter's own inbox, which the clause boundary that
+    /// ends the calling clause serves: the activation depth of that clause. It sets
+    /// `clause_exits` to be reached there.
+    pub(crate) boundary_posts: Option<usize>,
+    /// The most body bytes the heap may hold, `None` for no bound: what
+    /// [`Invocation::with_heap_limit`] or [`HEAP_LIMIT_ENV`] named. A
+    /// collection that finds more than this live raises 5.0 at the next clause
+    /// boundary, and a single reservation larger than this is refused outright
+    /// ([`Interp::admit_bytes`]).
+    pub(crate) heap_limit: Option<usize>,
+    /// Whether the last collection found more body bytes live than
+    /// `heap_limit` allows and the clause boundary has not yet raised 5.0 for
+    /// it. It holds `clause_exits` up, so that the boundary is reached.
+    pub(crate) heap_over_limit: bool,
+    /// The live body bytes a collection must find above for the limit to be
+    /// raised again: zero until it is first raised, then a [`heap_limit_step`]
+    /// above what the heap could hold when it was, so that a handler has
+    /// the room to let go of what it holds. Back to zero once a collection
+    /// finds the heap within the limit.
+    pub(crate) heap_raise_above: usize,
+    /// An embedding instance's `EXTERNAL_CALL_PATH` and
+    /// `EXTERNAL_CALL_EXTENSIONS`, which every external search uses.
+    pub(crate) call_search: require::Instance,
+    /// How many times [`Interp::resolve_library`] has asked `load::open` for a
+    /// name nothing held, whether or not a library loaded, which is what a
+    /// test reads to see that a held one is not asked for again.
+    #[cfg(test)]
+    library_open_attempts: usize,
+    /// How many `Method` objects `.context~executable` has built because no
+    /// live one stood for the running body, which is what a test reads to
+    /// see that it reached that path.
+    #[cfg(test)]
+    executables_rebuilt: usize,
+    /// A file a pool thread appends `end` to, then panics, at the end of a
+    /// native call, while it holds the baton by a lend.
+    #[cfg(test)]
+    panic_at_call_end: Option<std::path::PathBuf>,
+    /// Whether main's next wait for a native call is answered with Error
+    /// 11.1 in place of the call's completion.
+    #[cfg(test)]
+    fail_native_wait: bool,
+    /// Whether socket waits leave out the process's reactor, as where the
+    /// platform has none.
+    #[cfg(test)]
+    pub(crate) refuse_socket_reactor: bool,
+    /// How long the first socket wait's reactor or pool-thread wait lasts
+    /// before its end is posted, where it is cut short; once it is taken, no
+    /// later one starts ([`Interp::refuse_socket_helper`]) unless
+    /// [`Interp::replace_lapsed_socket_helper`].
+    #[cfg(test)]
+    pub(crate) lapse_socket_helper: Option<std::time::Duration>,
+    /// Whether socket waits wait neither with the reactor nor on a pool
+    /// thread, as where neither can be had.
+    #[cfg(test)]
+    pub(crate) refuse_socket_helper: bool,
+    /// Whether the reactor or pool-thread wait cut short by
+    /// [`Interp::lapse_socket_helper`] is followed by others as usual, rather
+    /// than refused ([`Interp::refuse_socket_helper`]).
+    #[cfg(test)]
+    pub(crate) replace_lapsed_socket_helper: bool,
+    /// Which library procedure each `::METHOD`/`::ATTRIBUTE ... EXTERNAL
+    /// "LIBRARY <name>"` bound to, keyed by the identity
+    /// [`Interp::install_one_method`] minted for its dictionary key.
+    library_externals: FxHashMap<MethodId, LibraryBinding>,
+    /// Which package declared each `EXTERNAL` binding, keyed the same way.
+    /// A raise the native boundary makes for itself is reported against this
+    /// package rather than against the running program.
+    external_packages: FxHashMap<MethodId, ProgramId>,
+    /// The package of each library procedure's shared code object, `None`
+    /// until a directive binds it, indexed by [`ExecutableSource::Loaded`].
+    ///
+    /// The package is set in place on the first binding and copied on every
+    /// later one, so an object a `loadExternal*` send answered earlier reports
+    /// the first binder's package from then on. A `::ROUTINE` directive that
+    /// binds a row later keeps its copy, which reports its own package
+    /// ([`Interp::library_routine_owners`]).
+    library_codes: Vec<Option<ProgramId>>,
+    /// The `::ROUTINE` directive whose routine is the shared object of each
+    /// library routine row: the first directive that bound the row, since it
+    /// is the one whose binding finds no package on the shared code. Every
+    /// other directive bound to the row has a `Routine` object of its own.
+    library_routine_owners: FxHashMap<usize, InstalledRoutine>,
+    /// Which [`Interp::library_codes`] row each procedure owns.
+    library_code_rows: FxHashMap<LibraryCodeKey, usize>,
+    /// The procedure each [`Interp::library_codes`] row is, by row.
+    library_code_keys: Vec<LibraryCodeKey>,
+    /// The library and routine row each [`Interp::library_codes`] row
+    /// resolved to, once called: a held library is never replaced and its
+    /// tables never change, so both stay the ones its names find.
+    library_code_routines: Vec<Option<(Rc<correxxt_api::load::Library>, usize)>>,
+    /// The [`Interp::library_codes`] row each library-backed `::ROUTINE`
+    /// directive bound, which is the package its routine reports.
+    library_routine_codes: FxHashMap<InstalledRoutine, usize>,
+    /// The internal package routine each `::ROUTINE ... EXTERNAL "LIBRARY
+    /// REXX"` or `"LIBRARY rexxutil"` directive bound.
+    rexx_routine_rows: FxHashMap<InstalledRoutine, &'static internal_routines::InternalRoutine>,
+    /// The classic function each `EXTERNAL "REGISTERED ..."` `::ROUTINE`
+    /// directive bound, kept for the routine after RXFUNCDROP.
+    classic_routine_entries: FxHashMap<InstalledRoutine, correxxt_api::load::ClassicEntry>,
+    /// The [`Interp::library_codes`] row of each method a `~define` installed
+    /// from a `loadExternalMethod` answer, which is the package it reports.
+    defined_library_codes: FxHashMap<MethodId, usize>,
+    /// Every routine a loaded library exports, by upcased name, as the index
+    /// of its slot in [`Interp::package_routine_codes`]. A later library
+    /// exporting the same name replaces the slot's row and keeps its index,
+    /// so a call site that resolved to the slot calls the replacement.
+    package_routines: FxHashMap<Vec<u8>, usize>,
+    /// The [`Interp::library_codes`] row each [`Interp::package_routines`]
+    /// slot calls.
+    package_routine_codes: Vec<usize>,
+    /// Moved by every write to a routine table an existing call site's
+    /// lookup reads: a library registering routines
+    /// ([`Interp::register_package_routines`]), a merge that adds a name
+    /// ([`Interp::merge_routines`]), and `~addRoutine`/`~addPublicRoutine`.
+    /// See `Resolved::kept_until_routines_change`.
+    pub(crate) routine_generation: u32,
+    /// [`capi::changes`] when this interpreter last moved
+    /// [`Interp::routine_generation`] for it: a macrospace or registration
+    /// change made through the C API, which an extension's native call makes.
+    pub(crate) api_changes_seen: u64,
+    /// The classic function handlers calls have resolved, by uppercased name, kept until
+    /// `RxFuncDrop` names them: a handler dropped by any other route stays callable here.
+    pub(crate) classic_functions: FxHashMap<Vec<u8>, correxxt_api::load::ClassicEntry>,
+    /// The classic subcommand handlers commands have resolved, by uppercased environment, kept for
+    /// the interpreter's life.
+    pub(crate) classic_subcoms: FxHashMap<Vec<u8>, correxxt_api::load::ClassicEntry>,
+    /// The access scope and protection of every method that has one -- the set
+    /// message sending consults before it runs anything.
+    special_methods: method_rows::MethodRows<dispatch::AccessScope>,
+    /// The output sink. `SAY` writes here and `Outcome::stdout` is what it
+    /// becomes.
+    out: Vec<u8>,
+    /// The trace sink, which becomes `Outcome::stderr`.
+    trace: Vec<u8>,
+    /// The length past which `out` is handed to the stdout sink after a
+    /// `SAY`: `0` for a terminal, which takes each line, [`OUTPUT_BOUND`] for
+    /// a redirected standard output, and never without sinks.
+    say_bound: usize,
+    /// The same for any other write to `out`, which a terminal also takes at
+    /// a line end.
+    out_bound: usize,
+    /// The length past which `trace` is handed to the stderr sink between the
+    /// line ends that always hand it over: `0` when unbuffered.
+    err_bound: usize,
+    /// Whether standard output is a terminal.
+    out_lines: bool,
+    /// Collect-on-every-allocation stress mode: when true, [`Interp::alloc_with`] collects before every
+    /// allocation. Off by default. The allocation path reads `collect_due`,
+    /// which this keeps true: [`Interp::enable_stress_collect`] sets both and
+    /// `collect_now` resets `collect_due` to this.
+    stress_collect: bool,
+    /// Whether the next allocation collects whatever the slot test says:
+    /// always in the stress mode, and otherwise once the body bytes charged
+    /// since the last collection reach `bytes_due`.
+    collect_due: bool,
+    /// The objects a collection found unreachable and flagged for `UNINIT`,
+    /// oldest first, awaiting [`Interp::run_ready_uninits`].
+    uninit_ready: Vec<ObjRef>,
+    /// Whether a `UNINIT` sweep is running.
+    processing_uninits: bool,
+    /// The `.STDERR` the bundle minted, for recognising a trace route no
+    /// program has redirected: the monitor chain still ends here, and a direct
+    /// write is then the same bytes a delivery would produce.
+    bootstrap_stderr: Option<ObjRef>,
+    /// The `.STDOUT` the bundle minted, which is the same recognition for
+    /// `SAY`'s own route. Measured, delivering every `SAY` through the monitor
+    /// costs 16,360 instructions a line where writing costs none of it.
+    bootstrap_stdout: Option<ObjRef>,
+    /// Bumped by every write that could move a route's far end: a `.local`
+    /// entry, a directory put or removal, and an array write, which is how a
+    /// monitor's destination queue changes.
+    route_generation: u64,
+    /// What a `dispatch::hash::StoreView` is valid against.
+    /// `hash::bump_store_generation` moves it.
+    store_generation: u64,
+    /// Bumped by every slot a hash store's arrays are written at.
+    store_writes: u64,
+    /// Each class's answers to the hash collections' class tests, as of a
+    /// class-graph ancestry stamp -- see `dispatch::hash::kind_of_class`.
+    hash_kinds: dispatch::hash::HashKinds,
+    /// See [`dispatch::FramelessClasses`].
+    frameless_classes: Option<dispatch::FramelessClasses>,
+    /// The names a hash store binds in its receiver's pool, made once and
+    /// shared by every store.
+    hash_names: dispatch::hash::PoolNames,
+    /// The names a supplier binds for its state, made once and shared by
+    /// every supplier.
+    supplier_names: dispatch::SupplierNames,
+    /// `SAY`'s route as of [`Interp::route_generation`]: `None` writes
+    /// straight to the buffer. Deciding it afresh costs 764 instructions a
+    /// line -- measured, `sayloop` at 1.40x -- and both halves of that are
+    /// hash lookups, so the decision is cached rather than either half.
+    output_route: Option<(u64, Option<ObjRef>)>,
+    /// The arena size at or past which [`Interp::alloc_with`] collects when
+    /// the arena must grow (`Heap::will_grow`): the slot half of the trigger
+    /// policy. The byte half is `bytes_due`.
+    collect_at: usize,
+    /// The body bytes charged since the last collection at which
+    /// [`Interp::charge_body_bytes`] makes a collection due: the larger of
+    /// `COLLECT_BYTES_FLOOR` and the bytes the last collection found live.
+    bytes_due: usize,
+    /// The in-process external data queue (I15): every line
+    /// `PUSH`/`QUEUE` has written and `PULL`/`PARSE PULL` have not yet
+    /// removed. See `queue.rs`'s own module doc for the LIFO/FIFO split, and
+    /// `Interp::pull_line` (`input.rs`) for the queue-first-then-`.input`
+    /// rule that reads it.
+    queue: Queue,
+    /// `.input`'s position: the one line cursor `PULL`, `PARSE PULL` and
+    /// `PARSE LINEIN` all advance. See `input.rs` for the shared-position
+    /// measurement and the line rule; `ProgramInput`'s own doc has why the
+    /// process's real standard input is never what this holds by default.
+    input: Input,
+    /// Whether each standard descriptor -- input, output, error, in that
+    /// order -- is transient, which decides `QUERY STREAMTYPE` and whether
+    /// positioning a standard stream is 93.958. Taken from the `Invocation`,
+    /// never from this process: see `Invocation::standard_transient`.
+    standard_transient: [bool; 3],
+    /// The errno with which the [`Sinks`] last refused standard output's and
+    /// standard error's bytes, which every stream write to that descriptor
+    /// answers from then on.
+    pub(crate) sink_errors: [Option<i32>; 2],
+    /// Where the two output buffers go before a read that would wait on a
+    /// live standard input, or `None` for an embedding that reads them out of
+    /// the `Outcome` at the end. See [`crate::Sinks`].
+    sinks: Option<crate::invocation::Sinks>,
+    /// The command-line words `.SYSCARGS` answers, before they become the one
+    /// `Array` `.local` holds -- see `Invocation::words` for why the joined
+    /// argument string cannot supply them.
+    command_words: Vec<Vec<u8>>,
+    /// The index `.SYSCARGS` holds [`Interp::command_words`]' first word at, or
+    /// `None` for a run whose `.local` has no `SYSCARGS` entry.
+    command_words_base: Option<usize>,
+    /// Whether the required-string protocol can answer anything other than
+    /// the value it was handed -- `Interp::required_string_value`'s gate.
+    reqstr_armed: bool,
+    /// The condition a trace op's rendering raised, held from that op until
+    /// the region it ran in exits with it. On the interpreter rather than
+    /// the activity: measured by callgrind, a field there costs `pingguard`
+    /// +0.30% and `pingsem` +0.26%.
+    pub(crate) held_trace_failure: Option<Failure>,
+    /// The string [`Interp::concat_values`] built last, or [`ObjRef::NIL`]
+    /// once an operator was sent to an object instead. A concatenation op
+    /// whose left operand is this and is the previous concatenation of its
+    /// own chain ([`crate::ir::Op::Binary`]'s `onto`) holds the only
+    /// reference to it, so it appends to it rather than copying it. Not a
+    /// root: it is only ever compared with a register that roots it.
+    pub(crate) fresh_concat: ObjRef,
+    /// `WORD`'s table of the string it was last asked about.
+    pub(crate) word_index: crate::builtin::word::WordIndex,
+    /// One entry per activity inside a stem's forward ([`Interp::forwarded`]).
+    forwardings: Vec<crate::value::Forwarding>,
+    /// Whether anything in this run could take `LOSTDIGITS`: a `SIGNAL ON
+    /// LOSTDIGITS` or `SIGNAL ON ANY` trap, an installed `::OPTIONS ...
+    /// LOSTDIGITS SYNTAX` or a `Package~options` write. It only ever sets.
+    /// The gate on [`Interp::lostdigits_check`].
+    lostdigits_armed: bool,
+    /// The running program's own location, as `PARSE SOURCE`'s third word.
+    program_path: Vec<u8>,
+    /// The resolved location of each program a `::REQUIRES` loaded, which is
+    /// what that program's own `PARSE SOURCE`, `~package~name` and traceback
+    /// report in place of [`Interp::program_path`].
+    required_paths: FxHashMap<ProgramId, Box<[u8]>>,
+    /// The package each `::REQUIRES` name has already loaded, keyed both by
+    /// the name as written and by the file it resolved to. An entry goes when
+    /// its package object is collected.
+    required_packages: FxHashMap<Box<[u8]>, ProgramId>,
+    /// The packages `LoadPackageFromData` loaded, which their
+    /// [`Interp::required_packages`] entries keep for as long as the
+    /// interpreter runs.
+    data_packages: Vec<ObjRef>,
+    /// The programs whose first walk of [`Interp::install_directives`], which is
+    /// this crate's translation, started and did not finish. The package of a
+    /// translation that raised has no routine, method or resource table and no
+    /// prolog.
+    untranslated: rustc_hash::FxHashSet<ProgramId>,
+    /// Whether [`Interp::install_directives`] stops after its first walk:
+    /// a translation that runs nothing, as `rexxc` makes.
+    translate_only: bool,
+    /// The instance methods a `::CLASS`'s directives are installing, minted and
+    /// waiting to be defined together once the last is, while
+    /// [`Interp::install_class_members`] installs that side; `None` otherwise.
+    instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
+    /// While [`Interp::run_loaded`] installs a program's directives, the
+    /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
+    /// `Some` says an install is running, the inner value is its caller's.
+    /// The install runs in the activation that then runs the main body, so
+    /// a `::CONSTANT` expression and a `::REQUIRES` prologue start from it.
+    install_caller: Option<Option<Settings>>,
+    /// While a package's directives install, how the activation that installs
+    /// them was entered, which a `::CONSTANT` expression's level lists below
+    /// it.
+    install_call: Option<CallType>,
+    /// The threads native calls and blocking operations run on; last, so
+    /// that every island value is dropped before its threads end.
+    pool: crate::scheduler::Pool,
+}
+
+/// Where one installed `::ROUTINE` lives: which loaded program, and which of
+/// its directives.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+struct InstalledRoutine {
+    program: ProgramId,
+    directive: usize,
+}
+
+/// What a freshly built activation takes from its own package's `::OPTIONS`.
+struct PackageStart {
+    settings: Settings,
+    syntax: options::ConditionSyntax,
+    trace: Option<crate::trace::TraceMode>,
+}
+
+impl PackageStart {
+    #[inline]
+    fn apply(self, activation: &mut Activation) {
+        activation.settings = self.settings;
+        activation.condition_syntax = self.syntax;
+        if let Some(trace) = self.trace {
+            activation.trace_mode = trace;
+        }
+    }
+}
+
+/// One entry of [`PackageData::merged_public_routines`].
+///
+/// [`PackageData::merged_public_routines`]: crate::package_state::PackageData::merged_public_routines
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum MergedRoutine {
+    /// A `::ROUTINE` a required package declared or imported, and the
+    /// package object of its program, which the entry holds.
+    Installed(InstalledRoutine, ObjRef),
+    /// A library routine, as its [`Interp::library_codes`] row.
+    Library(usize),
+    /// An internal package's routine, as its
+    /// [`internal_routines::INTERNAL_ROUTINES`] index.
+    Internal(usize),
+    /// A [`MergedRoutine::Library`] row, as a `Routine` object other than the
+    /// one that row answers for: a copy a program added.
+    LibraryObject(usize, ObjRef),
+    /// A [`MergedRoutine::Internal`] row, as a `Routine` object other than
+    /// the one that row answers for: a copy a program added.
+    InternalObject(usize, ObjRef),
+}
+
+/// What a routine lookup through a package whose `.ROUTINES` table a
+/// program wrote finds: a routine the tables beside it hold, or the object
+/// the written table holds.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) enum FoundRoutine {
+    Merged(MergedRoutine),
+    Object(ObjRef),
+}
+
+impl MergedRoutine {
+    /// What a call that finds this entry runs.
+    pub(crate) fn resolved(self) -> run::Resolved {
+        match self {
+            MergedRoutine::Installed(installed, _) => run::Resolved::Routine(installed),
+            MergedRoutine::Library(code) => run::Resolved::MergedLibraryRoutine(code, ObjRef::NIL),
+            MergedRoutine::LibraryObject(code, object) => {
+                run::Resolved::MergedLibraryRoutine(code, object)
+            }
+            MergedRoutine::Internal(index) => run::Resolved::MergedInternal(
+                &internal_routines::INTERNAL_ROUTINES[index],
+                ObjRef::NIL,
+            ),
+            MergedRoutine::InternalObject(index, object) => {
+                run::Resolved::MergedInternal(&internal_routines::INTERNAL_ROUTINES[index], object)
+            }
+        }
+    }
+}
+
+/// One `Method` or `Routine` object this crate has handed out, as its own
+/// readers see it.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) struct ExecutableRecord {
+    /// What the seven flags, `~source` and `~package` report on.
+    pub(crate) source: ExecutableSource,
+    /// The method identity this object runs under: the dictionary entry it
+    /// *is* where a class holds it, which is what makes `Method~setPrivate`
+    /// change how a send resolves, and one minted for it otherwise.
+    /// `setMethod`, `run`, `enhanced` and `define` install this identity.
+    /// `None` for a `Routine`.
+    pub(crate) installed: Option<MethodId>,
+    /// The `::ROUTINE` directive `Routine~call` enters, which is not always
+    /// the directive [`ExecutableRecord::source`] names: a `Routine`
+    /// compiled from source text reports the whole of its own program as its
+    /// source and runs the sole directive that program carries.
+    pub(crate) routine: Option<(ProgramId, usize)>,
+    /// Whether [`ExecutableRecord::installed`] was minted for this object
+    /// alone, so that its rows go at the sweep that frees the object. Every
+    /// holder of such an identity holds the object too: a class or object
+    /// method dictionary, a `run` activation's `executable` and the one
+    /// `.context~executable` answered.
+    pub(crate) owns_installed: bool,
+}
+
+impl ExecutableRecord {
+    /// Whether this record names a program `dead` answers for.
+    fn names_program(&self, dead: impl Fn(&ProgramId) -> bool) -> bool {
+        let source = match &self.source {
+            ExecutableSource::Directive { program, .. }
+            | ExecutableSource::ConstantExpression { program, .. }
+            | ExecutableSource::Main { program }
+            | ExecutableSource::External { program } => Some(program),
+            ExecutableSource::Native | ExecutableSource::Loaded { .. } => None,
+        };
+        source.is_some_and(&dead) || self.routine.is_some_and(|(program, _)| dead(&program))
+    }
+}
+
+/// What a `Method` or `Routine` object's own readers report on -- its seven
+/// flags, its `~source` and its `~package`.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) enum ExecutableSource {
+    /// A directive of a program: a `::METHOD`, an `::ATTRIBUTE`, a
+    /// `::CONSTANT` or a `::ROUTINE`.
+    Directive {
+        program: ProgramId,
+        directive: usize,
+    },
+    /// The method a `::CONSTANT` directive's parenthesised expression runs
+    /// as, which reports on that directive's own clause.
+    ConstantExpression {
+        program: ProgramId,
+        directive: usize,
+    },
+    /// A program's own main section, which is what a body compiled from
+    /// source text is: `translateBlock` starts such a block at line 1 where a
+    /// directive's starts after the directive clause.
+    Main { program: ProgramId },
+    /// A primitive, which has no directive to report on: an empty array is
+    /// answered for the source and `0` for a security manager set.
+    Native,
+    /// An `EXTERNAL` binding a directive of `program` installed, which reads
+    /// as [`ExecutableSource::Native`] except that its package is `program`.
+    External { program: ProgramId },
+    /// A `loadExternalMethod` or `loadExternalRoutine` answer over a library
+    /// procedure, which reads as [`ExecutableSource::Native`] except that its
+    /// package is whatever [`Interp::library_codes`] row `code` holds when
+    /// asked.
+    Loaded { code: usize },
+}
+
+/// The code object a library shares between every binding of one procedure.
+///
+/// A method's is cached per spelling asked for; a routine's is built once per
+/// routine table entry when the library loads, and found by its exact
+/// spelling or else by the first entry matching without regard to case, as
+/// `Library::routine` finds it.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct LibraryCodeKey {
+    /// The library name byte for byte, as [`Interp::libraries`] keys it.
+    pub(crate) library: Vec<u8>,
+    /// A method's procedure name byte for byte as asked, or the name a
+    /// routine table entry declares.
+    pub(crate) procedure: Vec<u8>,
+    /// Whether this is the routine table's entry rather than the method
+    /// table's.
+    pub(crate) routine: bool,
+}
+
+/// What a namespace qualifier resolved to.
+#[derive(Copy, Clone)]
+enum Namespace {
+    Rexx,
+    Package(ObjRef),
+}
+
+/// Where one installed `::METHOD`/`::ATTRIBUTE` accessor's own body lives --
+/// the same shape as [`InstalledRoutine`], for the same reason: a
+/// [`correxxt_classes::MethodId`] alone names neither the program nor the
+/// directive, and both are needed to find the [`correxxt_parse::CodeBody`]
+/// (or its absence, for a generated accessor or an `ABSTRACT`/`DELEGATE`
+/// method) later.
+#[derive(Copy, Clone)]
+struct InstalledMethodBody {
+    program: ProgramId,
+    directive: usize,
+}
+
+/// [`Interp::method_bodies`]' map, read through `Deref` and written only
+/// through the methods here, each of which takes a new
+/// [`MethodBodies::version`]: what a send site's memo of a body checks.
+#[derive(Default)]
+struct MethodBodies {
+    map: NameMap<MethodId, InstalledMethodBody>,
+    version: u64,
+}
+
+impl std::ops::Deref for MethodBodies {
+    type Target = NameMap<MethodId, InstalledMethodBody>;
+
+    #[inline(always)]
+    fn deref(&self) -> &Self::Target {
+        &self.map
+    }
+}
+
+impl MethodBodies {
+    fn insert(
+        &mut self,
+        method: MethodId,
+        body: InstalledMethodBody,
+    ) -> Option<InstalledMethodBody> {
+        self.version += 1;
+        self.map.insert(method, body)
+    }
+
+    fn remove(&mut self, method: &MethodId) {
+        self.version += 1;
+        self.map.remove(method);
+    }
+
+    fn retain(&mut self, keep: impl FnMut(&MethodId, &mut InstalledMethodBody) -> bool) {
+        self.version += 1;
+        self.map.retain(keep);
+    }
+
+    /// A count that changes whenever an entry may have.
+    #[inline(always)]
+    fn version(&self) -> u64 {
+        self.version
+    }
+}
+
+/// An equality rather than a bound, for the reason `crate::ir::Op`'s own
+/// width assertion is one: every send to a `::METHOD` body copies one of
+/// these out of [`Interp::method_bodies`], and a field added here costs that
+/// path -- measured, `bench/programs/dispatchclass.rex` at +1.88% and 121
+/// `instructions:u` per send when a [`GeneratedKind`] discriminant sat
+/// beside `program` and `directive` (see [`GeneratedMethod`]).
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(size_of::<InstalledMethodBody>() == 16);
+
+/// One installed method that the *directive* implements rather than a body:
+/// a generated accessor, or an `ABSTRACT` declaration.
+#[derive(Copy, Clone)]
+struct GeneratedMethod {
+    program: ProgramId,
+    directive: usize,
+    kind: GeneratedKind,
+}
+
+/// Which method a directive generated.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum GeneratedKind {
+    /// A generated getter: it answers the attribute's variable in the
+    /// declaring scope's pool on the receiver.
+    Getter,
+    /// A generated setter: it assigns that variable and answers nothing.
+    Setter,
+    /// `ABSTRACT`, on either directive and on either half of a generated
+    /// accessor pair: the send is 93.965 whatever the arguments are.
+    Abstract,
+    /// `DELEGATE`, on either directive and on both halves of the pair a
+    /// `::ATTRIBUTE` or a `::METHOD ... ATTRIBUTE` generates: the message is
+    /// re-sent, under the name it arrived under and with the arguments it
+    /// arrived with, to the value of the delegate variable in the declaring
+    /// scope's pool on the receiver.
+    Delegate,
+    /// A `::CONSTANT` accessor: it answers the value its package holds for
+    /// the directive.
+    Constant,
+    /// The method a `::CONSTANT` expression is evaluated by: run again, it
+    /// evaluates the expression on its receiver and answers nothing.
+    ConstantExpression,
+}
+
+/// Whether `environment` holds `RXTRACE` as `ON`, in any case and with nothing else.
+fn external_trace_of(environment: &[(Vec<u8>, Vec<u8>)]) -> bool {
+    environment
+        .iter()
+        .find(|(name, _)| name == b"RXTRACE")
+        .is_some_and(|(_, value)| value.eq_ignore_ascii_case(b"ON"))
+}
+
+/// The directories `LD_LIBRARY_PATH` names in `environment`.
+///
+/// The process loader read that variable before any interpreter existed, so a
+/// value an interpreter is handed reaches the search no other way. Writing it
+/// back to the process is forbidden here and would reach every other
+/// interpreter in the process besides.
+fn library_search_of(environment: &[(Vec<u8>, Vec<u8>)]) -> Vec<std::path::PathBuf> {
+    let Some((_, value)) = environment
+        .iter()
+        .find(|(name, _)| name.as_slice() == b"LD_LIBRARY_PATH")
+    else {
+        return Vec::new();
+    };
+    value
+        .split(|byte| *byte == b':')
+        .filter(|part| !part.is_empty())
+        .filter_map(crate::paths::os_str)
+        .map(std::path::PathBuf::from)
+        .collect()
+}
+
+/// A native library the interpreter has tried to resolve.
+pub(crate) enum LibraryLoad {
+    Loaded(Rc<correxxt_api::load::Library>),
+    /// No shared object of that name loaded, or one loaded and published no
+    /// package entry. The load answers false for both, and its callers cannot
+    /// tell them apart.
+    Missing,
+    /// The package entry asks for a newer interpreter than this one. This ask
+    /// raises; the library is held, and every later ask answers it loaded.
+    Version,
+    /// The package loader raised or refused. This ask raises the failure; the
+    /// library is held, and every later ask answers it loaded.
+    Raised(Failure),
+}
+
+/// One dictionary key bound to one procedure of one loaded library.
+#[derive(Clone)]
+pub(crate) struct LibraryBinding {
+    pub(crate) library: Rc<correxxt_api::load::Library>,
+    /// The procedure's row in `library`'s method table, `None` where it
+    /// exports none of that name.
+    pub(crate) method: Option<usize>,
+}
+
+/// One running `INTERPRET` fragment, which runs as an activation of its own in
+/// the reference model and inside its owner's here.
+pub(crate) struct FragmentLevel {
+    /// The activation it runs in.
+    pub(crate) owner: crate::activation::ActivationId,
+    /// Its parsed text, once parsed.
+    pub(crate) fragment: Option<Rc<correxxt_parse::Fragment>>,
+    /// The `INTERPRET` clause's line, which each of its clauses reports.
+    pub(crate) line: usize,
+    /// The `INTERPRET` clause's printed indent.
+    pub(crate) indent: usize,
+    /// [`Activity::fragment_clause`] as the enclosing fragment left it.
+    pub(crate) outer_clause: usize,
+    /// Its frame's `~invocation`, minted on the first ask.
+    pub(crate) invocation: Option<u32>,
+    /// The length of [`Activity::frames`] as it started: the frames from
+    /// there up are its own blocks'.
+    pub(crate) frames_base: usize,
+    /// Whether it is a line typed at an interactive pause.
+    pub(crate) pause: bool,
+}
+
+/// One native activation: what an extension writes its object variables
+/// through, and the handles it has been given.
+struct NativeFrame {
+    /// The object whose [`correxxt_core::ScopePools`] the write lands in, which
+    /// is [`Interp::pool_owner`] of the receiver.
+    owner: ObjRef,
+    /// The running method's own scope, not the receiver's class --
+    /// `receiver->getObjectVariables(getScope())`.
+    scope: ObjRef,
+    /// A method's activation rather than a routine's, which is what decides
+    /// whether a signature may ask for the receiver's state.
+    method: bool,
+    /// The method's receiver, `.nil` for a routine.
+    receiver: ObjRef,
+    /// The name the method was sent by or the routine called by.
+    name: Vec<u8>,
+    /// The call's arguments, an omitted one `None`.
+    arguments: Vec<Option<ObjRef>>,
+    /// The array [`NativeFrame::arguments`] became, once a conversion asked.
+    argument_list: Option<ObjRef>,
+    locals: correxxt_api::handles::Table,
+    /// The condition an argument's string conversion or a callback raised,
+    /// held for the call to raise once it has returned.
+    raised: Option<Failure>,
+    /// The held condition's `ADDITIONAL` object, where the raise named one.
+    additional: Option<ObjRef>,
+    /// The held condition's `RESULT` object, where the raise named one.
+    result: Option<ObjRef>,
+    /// The held condition's `RC` object, where `Throw`, `ThrowObject` or
+    /// `RaiseConditionObject` was given one.
+    rc: Option<ObjRef>,
+    /// A copy of the condition object `RaiseConditionObject` or `ThrowObject`
+    /// raised the held condition from, whose other entries go on to the
+    /// condition's object ([`crate::activity::Activity::pending_entries`]).
+    entries: Option<ObjRef>,
+    /// The held condition's object, once a callback asked for it.
+    condition: Option<ObjRef>,
+    /// Whether the held condition is one Rexx code a `CallRoutine` or
+    /// `CallProgram` call ran `RAISE`d with no Rexx caller to offer it to:
+    /// kept for `CheckCondition` and `GetConditionInfo`, and not raised again
+    /// when the call returns.
+    callee: bool,
+    /// The levels the held condition left on the activity before it was
+    /// held, which its condition object lists and which go back on the
+    /// activity where the call raises it again.
+    levels: Option<crate::run::FailureLevels>,
+    /// A routine's [`Interp::library_codes`] row, `None` for a method or a
+    /// package hook.
+    code: Option<usize>,
+    /// What a routine's `StackFrame` answers for `~executable`.
+    executable: RoutineObject,
+    /// The handle-carried values this call asked a kept `CSTRING` of, each
+    /// counted once in [`Interp::kept_holders`].
+    kept: rustc_hash::FxHashSet<ObjRef>,
+    /// The `MutableBuffer`s this call was handed the address of, each lent
+    /// once ([`correxxt_core::BufferBytes::lend`]).
+    lent: Vec<ObjRef>,
+    /// The activation the call was made from.
+    caller: Option<crate::activation::ActivationId>,
+    /// Whether the call has no calling activation whose context and variables
+    /// it reaches: none was running, or `caller` is the one a `CallRoutine`
+    /// call that runs it was made from.
+    callerless: bool,
+    /// This native activation's number among its activity's, which is what
+    /// correxxt-api names the frame by.
+    id: u32,
+    /// Whether the code reports a package, which then leads a condition it
+    /// raises with no line, so the condition has no `POSITION`.
+    packaged: bool,
+    /// Whether a method's call holds its guard lock.
+    reserved: bool,
+    /// Whether the frame is a registered command handler's, whose condition
+    /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
+    /// the CATCH clauses (`r[instr.catch.options]`).
+    handler: bool,
+    /// The temporaries' length when the call began, below which
+    /// `register_local` pops nothing.
+    temps_floor: usize,
+}
+
+/// What a library routine's `StackFrame` answers for `~executable`.
+#[derive(Copy, Clone, Debug)]
+pub(crate) enum RoutineObject {
+    /// The one `Routine` object standing for the frame's library code, which
+    /// `.routines`, `findRoutine` and `loadExternalRoutine` answer.
+    OfCode,
+    /// This `Routine` object: the one `~call` was sent to, or the copy a call
+    /// by name found.
+    Given(ObjRef),
+}
+
+impl NativeFrame {
+    fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        out.extend(self.locals.roots());
+        out.extend([self.owner, self.scope, self.receiver]);
+        out.extend(self.arguments.iter().copied().flatten());
+        out.extend(self.argument_list);
+        if let RoutineObject::Given(object) = self.executable {
+            out.push(object);
+        }
+        out.extend(self.lent.iter().copied());
+        out.extend(
+            [
+                self.additional,
+                self.result,
+                self.rc,
+                self.entries,
+                self.condition,
+            ]
+            .into_iter()
+            .flatten(),
+        );
+        if let Some(levels) = &self.levels {
+            levels.object_roots(out);
+        }
+    }
+}
+
+/// What one just-installed dictionary key resolves to, handed to
+/// [`Interp::install_one_method`] by whichever installer minted it.
+#[derive(Clone)]
+enum InstallBody {
+    /// The directive's own Rexx body: a row of [`Interp::method_bodies`].
+    Written,
+    /// A method the directive implements itself: a row of
+    /// [`Interp::generated_methods`].
+    Generated(GeneratedKind),
+    /// A procedure of a loaded shared library: a row of
+    /// [`Interp::library_externals`].
+    Library(LibraryBinding),
+    /// A `LIBRARY REXX` entry point: a row of [`Interp::native_externals`].
+    Native(&'static dispatch::native::NativeExternal),
+}
+
+/// The name, arguments and receiver of one call in progress.
+#[derive(Default)]
+struct CallContext {
+    /// The resolved routine name, as errors 40.3 and 40.4 spell it --
+    /// measured, the label's own upcased spelling.
+    name: Rc<[u8]>,
+    /// The arguments in source order, an omitted position (`call sub 1,,3`)
+    /// left as `None` rather than closed up. Measured: that call into `use
+    /// arg p, q, r` gives `[1] [Q] [3]`, so an omission holds its place.
+    arguments: Rc<[Option<ObjRef>]>,
+    /// **The receiver, which is part of the calling convention**: the
+    /// object a message send was addressed to, and `None` for a call that has
+    /// none.
+    receiver: Option<ObjRef>,
+}
+
+impl Interp {
+    /// `values` as the shared slice a [`CallContext`] carries, without
+    /// allocating for an empty one -- see [`Interp::empty_arguments`].
+    pub(crate) fn shared_arguments(&self, values: &[Option<ObjRef>]) -> Rc<[Option<ObjRef>]> {
+        if values.is_empty() {
+            return Rc::clone(&self.empty_arguments);
+        }
+        Rc::from(values)
+    }
+}
+
+/// Where a variable lives: a frame slot, or a name in a scope pool on some
+/// object.
+#[derive(Clone, Debug)]
+enum VarHome {
+    Slot(SlotRef),
+    Instance(Box<InstanceVar>),
+}
+
+impl CallContext {
+    /// Appends every `ObjRef` this convention holds to `out`.
+    fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        let CallContext {
+            name: _,
+            arguments,
+            receiver,
+        } = self;
+        out.extend(arguments.iter().flatten().copied());
+        out.extend(*receiver);
+    }
+}
+
+/// Puts the session handle into `env` as the program's start state: a value that names a
+/// handle stays, any other is replaced.
+pub(crate) fn with_session_variable(env: &mut Vec<(Vec<u8>, Vec<u8>)>) {
+    let name = crate::rxapi_client::SESSION_VARIABLE.as_bytes();
+    let held = env.iter().position(|(held, _)| held == name);
+    if held.is_some_and(|at| correxxt_rxapi::client::parse_session(&env[at].1).is_some()) {
+        return;
+    }
+    let value = crate::rxapi_client::session_value(crate::rxapi_client::session_handle());
+    match held {
+        Some(at) => env[at].1 = value,
+        None => env.push((name.to_vec(), value)),
+    }
+}
+
+impl Interp {
+    /// **Every field a caller might want to vary starts at a fixed value
+    /// here and is set after construction**, so this signature does not grow
+    /// a parameter for each one. `stress_collect` and `engine` are both of
+    /// that shape: `execute` sets each from what it was handed, and every
+    /// other caller -- the unit tests throughout this crate, which is nearly
+    /// all of them -- gets the value below.
+    fn new() -> Interp {
+        let mut env: Vec<(Vec<u8>, Vec<u8>)> = {
+            std::env::vars_os()
+                .map(|(name, value)| {
+                    (
+                        name.as_encoded_bytes().to_vec(),
+                        value.as_encoded_bytes().to_vec(),
+                    )
+                })
+                .collect()
+        };
+        with_session_variable(&mut env);
+        let hash_seed = hash_seed_of(&env, None);
+        // The creating thread holds the baton until a driver exit releases it.
+        let baton = crate::sync::Arc::new(crate::island::InterpBaton::new());
+        baton.acquire();
+        let timer = crate::timer::Registration::new();
+        let requester = crate::dispatch::library::Requester::new(&baton, timer.inbox());
+        let constants = crate::dispatch::library::constant_objects();
+        let handle = correxxt_api::handles::handle_of;
+        let handle_space = correxxt_api::handles::HandleSpace::new();
+        let thread_table = correxxt_api::ffi::ThreadTable::requesting(
+            crate::sync::Arc::new(requester),
+            correxxt_api::values::Constants {
+                nil: handle(constants.nil),
+                true_object: handle(constants.true_object),
+                false_object: handle(constants.false_object),
+                null_string: handle(constants.null_string),
+            },
+        );
+        Interp {
+            heap: Heap::new(),
+            roots: RootSet::new(),
+            activity: Activity::new(),
+            key_buffer: Vec::new(),
+            shared_key: Vec::new(),
+            shared_key_for: None,
+            shared_tail: None,
+            novalue_hooked: std::cell::Cell::new(None),
+            parse_buffers: Vec::new(),
+            text_scratch: [0; crate::value::TEXT_SCRATCH],
+            nil_name: None,
+            pinned_copies: FxHashMap::default(),
+            installing_managers: Vec::new(),
+            site_hold_count: 0,
+            text_numbers: crate::value::TextNumbers::new(),
+            result_buffer: std::cell::Cell::new(Vec::new()),
+            library_search: library_search_of(&env),
+            external_trace: external_trace_of(&env),
+            env,
+            lookup_timeout: None,
+            name_servers: None,
+            name_server_timeout: None,
+            name_server_attempts: None,
+            clock_zone: (0, 0),
+            zone_cache: None,
+            cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
+            programs: plan::Programs::default(),
+            option_writes: crate::options::OptionWrites::default(),
+            security_armed: false,
+            unasked_run: false,
+            options_armed: false,
+            plans: NameMap::default(),
+            last_plan: None,
+            deadline: None,
+            clause_countdown: crate::clause::Deadline::CLAUSES_PER_CHECK,
+            #[cfg(test)]
+            failure_level_roots: 0,
+            stack_base: 0,
+            stack_room: usize::MAX,
+            timer,
+            _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
+            baton,
+            switch: None,
+            sim: None,
+            hash_seed,
+            slice_deferred: false,
+            chunks: NameMap::default(),
+            retired_chunks: Vec::new(),
+            constant_chunks: NameMap::default(),
+            chunks_refused: 0,
+            routines_written: false,
+            routines_tables: false,
+            rexx_class_cache: NameMap::default(),
+            class_lookup_stamp: 0,
+            init_memos: [None; dispatch::INIT_MEMOS],
+            package_locals: false,
+            package_local_view: None,
+            package_local_miss: environment::PackageLocalMiss::default(),
+            object_model: None,
+            class_variables: FxHashMap::default(),
+            environment: None,
+            class_packages: FxHashMap::default(),
+            empty_arguments: Rc::from(&[][..]),
+            rexx_package: None,
+            routine_objects: FxHashMap::default(),
+            library_routine_objects: FxHashMap::default(),
+            internal_routine_objects: vec![None; internal_routines::INTERNAL_ROUTINES.len()],
+            annotations: FxHashMap::default(),
+            compiled_methods: 0,
+            method_objects: FxHashMap::default(),
+            library_bootstrap: false,
+            collections_before_program: 0,
+            #[cfg(feature = "pinning")]
+            pinning: pinning::Pinning::default(),
+            activities: scheduler::Activities::new(thread_table),
+            library_programs: Vec::new(),
+            library_checks: None,
+            library_external_directives: FxHashMap::default(),
+            method_bodies: MethodBodies::default(),
+            compiled_method_names: FxHashMap::default(),
+            object_methods: false,
+            executable_objects: method_rows::MethodRows::new(),
+            executable_sources: FxHashMap::default(),
+            stem_exposers: FxHashMap::default(),
+            deliveries: Vec::new(),
+            trace_refusal: None,
+            traced_variable: None,
+            method_flag_writes: FxHashMap::default(),
+            message_outcomes: FxHashMap::default(),
+            unsettled_sends: FxHashMap::default(),
+            started_messages: rustc_hash::FxHashSet::default(),
+            unnotified_messages: rustc_hash::FxHashSet::default(),
+            generated_methods: FxHashMap::default(),
+            native_externals: FxHashMap::default(),
+            guarded_externals: rustc_hash::FxHashSet::default(),
+            libraries: Libraries::new(),
+            external_native_code: false,
+            termination_thread: None,
+            #[cfg(test)]
+            library_open_attempts: 0,
+            #[cfg(test)]
+            executables_rebuilt: 0,
+            #[cfg(test)]
+            panic_at_call_end: PANIC_AT_CALL_END.with(|path| path.borrow().clone()),
+            #[cfg(test)]
+            fail_native_wait: FAIL_NATIVE_WAIT.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_reactor: REFUSE_SOCKET_REACTOR.with(std::cell::Cell::get),
+            #[cfg(test)]
+            lapse_socket_helper: LAPSE_SOCKET_HELPER.with(std::cell::Cell::get),
+            #[cfg(test)]
+            refuse_socket_helper: false,
+            #[cfg(test)]
+            replace_lapsed_socket_helper: REPLACE_LAPSED_SOCKET_HELPER.with(std::cell::Cell::get),
+            library_externals: FxHashMap::default(),
+            external_packages: FxHashMap::default(),
+            library_codes: Vec::new(),
+            library_routine_owners: FxHashMap::default(),
+            library_code_rows: FxHashMap::default(),
+            library_code_keys: Vec::new(),
+            library_code_routines: Vec::new(),
+            library_routine_codes: FxHashMap::default(),
+            defined_library_codes: FxHashMap::default(),
+            rexx_routine_rows: FxHashMap::default(),
+            classic_routine_entries: FxHashMap::default(),
+            package_routines: FxHashMap::default(),
+            package_routine_codes: Vec::new(),
+            routine_generation: 0,
+            api_changes_seen: capi::changes(),
+            classic_functions: FxHashMap::default(),
+            classic_subcoms: FxHashMap::default(),
+            global_references: correxxt_api::handles::Counted::new(&handle_space),
+            handle_space,
+            sim_key: None,
+            borrowed_native_handles: FxHashMap::default(),
+            command_handlers: FxHashMap::default(),
+            environments: command::Environments::default(),
+            leave_next_native: false,
+            default_address: None,
+            instance_root: None,
+            subcom_aliases: FxHashMap::default(),
+            exits: None,
+            clause_exits: false,
+            trace_switchable: false,
+            boundary_posts: None,
+            heap_limit: None,
+            heap_over_limit: false,
+            heap_raise_above: 0,
+            call_search: require::Instance::default(),
+            kept_strings: rustc_hash::FxHashMap::default(),
+            kept_names: rustc_hash::FxHashMap::default(),
+            kept_holders: rustc_hash::FxHashMap::default(),
+            kept_carried: 0,
+            kept_carried_limit: 4096,
+            special_methods: method_rows::MethodRows::new(),
+            out: Vec::new(),
+            trace: Vec::new(),
+            say_bound: usize::MAX,
+            out_bound: usize::MAX,
+            err_bound: OUTPUT_BOUND,
+            out_lines: false,
+            next_activation_id: 0,
+            next_invocation: 0,
+            stress_collect: false,
+            collect_due: false,
+            uninit_ready: Vec::new(),
+            processing_uninits: false,
+            bootstrap_stderr: None,
+            bootstrap_stdout: None,
+            route_generation: 0,
+            store_generation: 0,
+            store_writes: 0,
+            hash_kinds: Default::default(),
+            frameless_classes: None,
+            hash_names: Default::default(),
+            supplier_names: Default::default(),
+            output_route: None,
+            collect_at: COLLECT_FLOOR,
+            bytes_due: COLLECT_BYTES_FLOOR,
+            queue: Queue::new(rxapi_client::has_shared_session()),
+            // Nothing to read, which is what makes it impossible for a unit
+            // test to reach the harness's own standard input: only `execute`
+            // ever replaces this, and only from an `Invocation` that named a
+            // source. `ProgramInput`'s own doc has the argument.
+            input: Input::new(ProgramInput::Nothing),
+            // All transient, for the same reason `input` reads nothing: only
+            // `execute` replaces this, and only from an `Invocation` whose
+            // caller owns real descriptors.
+            standard_transient: [true; 3],
+            sink_errors: [None; 2],
+            sinks: None,
+            command_words: Vec::new(),
+            command_words_base: Some(1),
+            reqstr_armed: false,
+            held_trace_failure: None,
+            fresh_concat: ObjRef::NIL,
+            word_index: crate::builtin::word::WordIndex::default(),
+            forwardings: Vec::new(),
+            lostdigits_armed: false,
+            program_path: Vec::new(),
+            required_paths: FxHashMap::default(),
+            required_packages: FxHashMap::default(),
+            data_packages: Vec::new(),
+            untranslated: rustc_hash::FxHashSet::default(),
+            translate_only: false,
+            instance_installs: None,
+            install_caller: None,
+            install_call: None,
+            pool: new_pool(),
+        }
+    }
+
+    // ---- loading and the activation stack ----
+
+    /// Loads `program`, runs its main body in a fresh activation, and tears
+    /// the activation down again.
+    #[cfg(test)]
+    fn run(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
+        self.run_as_started(program, StartType::Command, None)
+    }
+
+    /// `Interp::run` as an embedding starts it: called as `start` says,
+    /// with `address` the initial environment.
+    fn run_as_started(
+        &mut self,
+        program: Program,
+        start: StartType,
+        address: Option<Vec<u8>>,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let program = Rc::new(program);
+        let program_id = self.load_program(Rc::clone(&program));
+        let call_type = match start {
+            StartType::Command => CallType::Command,
+            StartType::Subroutine => CallType::Subroutine,
+            StartType::Function => CallType::Function,
+        };
+        let address = address.map(|name| {
+            let name: Rc<[u8]> = Rc::from(name);
+            crate::activation::AddressState {
+                current: Some(Rc::clone(&name)),
+                alternate: Some(name),
+            }
+        });
+        self.run_loaded(program, program_id, call_type, address, None)
+    }
+
+    /// Loads `program` and translates its directives, running none of its
+    /// code.
+    fn translate(&mut self, program: Program) -> Result<Option<ObjRef>, Failure> {
+        let program = Rc::new(program);
+        let program_id = self.load_program(Rc::clone(&program));
+        self.translate_only = true;
+        self.install_directives(program_id, &program)?;
+        Ok(None)
+    }
+
+    /// Runs the interpreter's own Rexx-written library, which runs at startup
+    /// with the REXX package as its one argument.
+    pub(crate) fn bootstrap_library(&mut self) -> Result<(), Failure> {
+        debug_assert!(
+            self.object_model.is_none(),
+            "the library bootstrap must build the object model, so nothing may have forced \
+             the shipped one before it runs"
+        );
+        let model = dispatch::ObjectModel::bootstrap_for_library(&mut || self.heap.mint_class());
+        self.install_object_model(model);
+        self.library_bootstrap = true;
+        #[cfg(test)]
+        ir::drive::suspend_counters();
+        let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
+        if outcome.is_ok() {
+            self.reclaim_string_constants();
+        }
+        self.library_bootstrap = false;
+        self.special_methods.seal();
+        self.executable_objects.seal();
+        self.classes().forget_dropped_methods();
+        correxxt_classes::remove_setup_methods(self.classes());
+        if outcome.is_ok() {
+            self.mint_local_directory();
+        }
+        // **Every per-run instrument reads from here, not from process
+        // start.** `Outcome::collections` and `Outcome::chunks_refused`
+        // answer a question about the program, and so do the compiled
+        // engine's own counters; the bootstrap is the interpreter starting
+        // up. Without this, `run_program_collect_every_alloc`'s
+        // "collections non-zero" criterion is met by the library allocating
+        // rather than by the program, which is the criterion measuring
+        // nothing.
+        self.collections_before_program = self.heap.collections_performed();
+        #[cfg(feature = "sharing")]
+        self.heap.sharing_program_starts();
+        #[cfg(feature = "pinning")]
+        self.pinning.reset();
+        self.chunks_refused = 0;
+        #[cfg(test)]
+        ir::drive::resume_counters();
+        outcome.map(|_| ())
+    }
+
+    /// The file the external search resolves `name` to, or `None` when no
+    /// route holds one. `&self`, which is what lets the call resolver use it.
+    pub(crate) fn external_program(&self, name: &[u8]) -> Option<Vec<u8>> {
+        let program = self.running_activation()?.program_id;
+        self.resolve_in_package(program, name, false)
+    }
+
+    /// One external Rexx file, entered by a call: read, parsed, registered and
+    /// run, with `arguments` as its calling convention.
+    ///
+    /// **Registered afresh every time, and never in the requires cache.**
+    /// Measured: a file rewritten between two calls runs both versions, so
+    /// nothing here may serve the first parse to the second call, and a later
+    /// `::REQUIRES` of the same file must still run its prologue.
+    fn enter_external_program(
+        &mut self,
+        name: &[u8],
+        arguments: Vec<Option<ObjRef>>,
+        call_type: CallType,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let Some(resolved) = self.external_program(name) else {
+            return Err(Raised::routine_not_found(name).into());
+        };
+        // Resolved and then unreadable is 3.1 naming the file, not the 43.1
+        // of a name that resolved to nothing -- measured on a mode-000 file.
+        let Ok(text) = std::fs::read(crate::paths::os_path(&resolved)) else {
+            return Err(Raised::executable_file_unreadable(&resolved).into());
+        };
+        self.enter_program_text(name, &resolved, text, arguments, call_type)
+    }
+
+    /// Enters the macro `name` names, from the image the service holds now.
+    pub(crate) fn enter_macro(
+        &mut self,
+        name: &[u8],
+        arguments: Vec<Option<ObjRef>>,
+        call_type: CallType,
+    ) -> Result<Option<ObjRef>, Failure> {
+        // The arguments are rooted through the request: once it has answered,
+        // the call context below is the first place that roots them.
+        let image = self.api_request(&arguments, || {
+            crate::builtin::rexxutil::macros::macro_image(name)
+        });
+        let Some(image) = image else {
+            return Err(Raised::routine_not_found(name).into());
+        };
+        self.enter_program_text(name, name, image, arguments, call_type)
+    }
+
+    /// Parses `text`, the program `resolved` names, and runs it as the external routine `name`
+    /// with `arguments`, merging what it makes public into the caller's package.
+    fn enter_program_text(
+        &mut self,
+        name: &[u8],
+        resolved: &[u8],
+        text: Vec<u8>,
+        arguments: Vec<Option<ObjRef>>,
+        call_type: CallType,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let parsed = Rc::new(self.parse_file(text, resolved)?);
+        let caller = self
+            .running_activation()
+            .map(|activation| activation.program_id);
+        let program_id = self.load_program(Rc::clone(&parsed));
+        // Its own path, so the callee's `PARSE SOURCE`, `~package~name` and
+        // traceback name the file rather than the program that called it.
+        self.required_paths.insert(program_id, resolved.into());
+        let address = self.activation().address.clone();
+        let settings = self.activation().settings.clone();
+        let saved = std::mem::replace(
+            &mut self.activity.call_context,
+            CallContext {
+                name: Rc::from(name),
+                arguments: Rc::from(arguments),
+                receiver: None,
+            },
+        );
+        // Both packages are built before the call, the callee's rooted as a
+        // temp of this frame: once the callee returns, nothing else reaches
+        // its package before the merge below reads it.
+        let merge = match caller {
+            Some(caller) => {
+                let into = self.package_object(Package::Program(caller))?;
+                self.roots.activity_mut().push_temp(into);
+                Some((into, self.package_object(Package::Program(program_id))?))
+            }
+            None => None,
+        };
+        let outcome = self.run_loaded(parsed, program_id, call_type, Some(address), Some(settings));
+        self.activity.call_context = saved;
+        let value = outcome?;
+        // What the callee made public becomes the caller's, and transitively
+        // what the callee itself required.
+        if let Some((into, from)) = merge {
+            if let Some(value) = value {
+                self.roots.activity_mut().push_temp(value);
+            }
+            self.merge_package(into, from);
+        }
+        Ok(value)
+    }
+
+    /// Reads the library program from the image its build parsed it into, or
+    /// parses it where that image is refused, registers it, and runs its body
+    /// with its package as the one argument.
+    fn enter_library_program(
+        &mut self,
+        program: &'static correxxt_lib::Program,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let read = correxxt_parse::program_from_static_image(program.image, program.source);
+        let parsed = match read.map_or_else(|| parse_known_program(program.source.to_vec()), Ok) {
+            Ok(parsed) => parsed,
+            // A parse failure here is the library's own source, not a
+            // program's, and `the_library_program_passes_the_declaration_checks`
+            // fails on it first.
+            Err(error) => {
+                let site =
+                    correxxt_lib::describe_parse_error(error.byte, error.code(), error.sub());
+                return Err(Loud::library_source(&site).into());
+            }
+        };
+        let parsed = Rc::new(parsed);
+        // Not charged: a library program is never freed.
+        let program_id = self.programs.insert(Rc::clone(&parsed));
+        // `rexx_package_class` searches this list, so a new library package
+        // can turn a miss into a hit and shadow an earlier answer.
+        self.invalidate_rexx_class_cache();
+        self.library_programs.push(program_id);
+        let package = self.held_package_object(Package::Program(program_id));
+        if self.library_checks.is_none() {
+            self.library_checks = Some(library_checks::LibraryChecks::new(
+                program_id, &parsed, package,
+            ));
+        }
+        // Rooted for the whole of the bootstrap: `call_context` is not walked
+        // by the collector.
+        self.roots.activity_mut().push_temp(package);
+        let arguments = vec![Some(package)];
+        let saved = std::mem::replace(
+            &mut self.activity.call_context,
+            CallContext {
+                name: Rc::from(program.name.as_bytes()),
+                arguments: Rc::from(arguments),
+                receiver: None,
+            },
+        );
+        let outcome = self.run_loaded(parsed, program_id, CallType::Command, None, None);
+        self.activity.call_context = saved;
+        outcome
+    }
+
+    /// What `program`'s own `::OPTIONS` directives left on its package, or
+    /// `None` for a program carrying none.
+    #[inline]
+    fn options_of(&self, program: ProgramId) -> Option<&PackageOptions> {
+        if !self.options_armed {
+            return None;
+        }
+        self.program_data(program)?.options.as_ref()
+    }
+
+    /// The numeric settings the running activation's own package declares --
+    /// what a bare `NUMERIC DIGITS`, `FUZZ` or `FORM` there resets to, and
+    /// the language defaults for a package carrying no `::OPTIONS`.
+    pub(crate) fn package_default_numeric(&self) -> Settings {
+        self.options_of(self.activation().program_id)
+            .map_or_else(Settings::default, |options| options.numeric.clone())
+    }
+
+    /// What an activation of `program`'s code starts from, or `None` where
+    /// its package carries no settings. Taken before the activation is built,
+    /// so that nothing the lookup calls can see the activation.
+    #[inline]
+    fn package_start(&self, program: ProgramId, caller: Option<&Settings>) -> Option<PackageStart> {
+        let options = self.options_of(program)?;
+        Some(PackageStart {
+            settings: match caller {
+                Some(caller) if options.numeric_inherit => caller.clone(),
+                _ => options.numeric.clone(),
+            },
+            syntax: options.syntax,
+            trace: options.trace,
+        })
+    }
+
+    /// The numeric settings an activation of `program`'s code starts with,
+    /// called from where `caller` is in force.
+    fn start_settings(&self, program: ProgramId, caller: Option<&Settings>) -> Settings {
+        self.package_start(program, caller)
+            .map_or_else(Settings::default, |start| start.settings)
+    }
+
+    /// Whether the running activation turns an untrapped raise of `condition`
+    /// into a SYNTAX error -- `::OPTIONS <condition> SYNTAX`, and `ALL` for
+    /// all six at once.
+    pub(crate) fn condition_raises_syntax(&self, condition: &[u8]) -> bool {
+        self.running_activation()
+            .is_some_and(|activation| activation.condition_syntax.raises(condition))
+    }
+
+    /// Installs `program`'s directives and runs its main body, for a program
+    /// already registered under `program_id`.
+    ///
+    /// `address` is the environment pair the body starts with, `None` for one
+    /// that starts at the platform default: a file reached by a **call**
+    /// inherits its caller's, and measured, nothing else does.
+    /// `caller_settings` is what `::OPTIONS NUMERIC INHERIT` inherits from,
+    /// `None` where there is no call site above the body.
+    fn run_loaded(
+        &mut self,
+        program: Rc<Program>,
+        program_id: ProgramId,
+        call_type: CallType,
+        address: Option<crate::activation::AddressState>,
+        caller_settings: Option<Settings>,
+    ) -> Result<Option<ObjRef>, Failure> {
+        // **Before the first clause, and its failures print nothing on
+        // stdout.** So `say 'main ran'` followed by `::requires
+        // 'no_such_file_zz.rex'` is 43.901 at rc 213 with stdout EMPTY, and
+        // `::class foo subclass zzznotaclass` is 98.909 at rc 158, likewise
+        // empty. A program whose directives all install runs its main body
+        // exactly as one with no directives does. A called program's level is a
+        // `ROUTINE` frame named as it was called, whose line while its
+        // directives install is the one installing.
+        let called = matches!(call_type, CallType::Subroutine | CallType::Function);
+        // A called program's body is an activation on a nested driver, so it
+        // takes a call's check (`Interp::begin_call`).
+        let nested = self.running_activation().is_some();
+        let probe = 0u8;
+        if nested
+            && (self.nesting_depth() >= crate::run::MAX_ACTIVATION_DEPTH
+                || self.stack_exhausted(&raw const probe))
+        {
+            return Err(Raised::insufficient_stack().into());
+        }
+        // An outermost run starts with no table handed on: what another
+        // program or package on this thread left is not its own (#1615).
+        let outermost = self.nothing_below(0);
+        if outermost {
+            self.activity.outer_streams = None;
+        }
+        let outer = self.install_caller.replace(caller_settings.clone());
+        let outer_call = self.install_call.replace(call_type);
+        // The activation this installs ahead of keeps the manager its package
+        // had before the install.
+        self.installing_managers.push((program_id, None));
+        let installed = self.install_directives(program_id, &program);
+        let kept = self
+            .installing_managers
+            .iter()
+            .rposition(|(installing, _)| *installing == program_id)
+            .and_then(|row| self.installing_managers.remove(row).1);
+        if let Some(Some(manager)) = kept {
+            self.roots.activity_mut().push_temp(manager);
+        }
+        self.install_caller = outer;
+        self.install_call = outer_call;
+        if let Err(failure) = installed {
+            // A table the install's prologues left goes with the run that
+            // failed.
+            if outermost {
+                self.activity.outer_streams = None;
+            }
+            if called {
+                let arguments = Rc::clone(&self.activity.call_context.arguments);
+                let name = Rc::clone(&self.activity.call_context.name);
+                self.capture_site_frame(&failure, b"ROUTINE", &name, &arguments, program_id);
+                self.seal_site_level();
+            } else if call_type == CallType::Requires {
+                self.seal_package_level(&failure, program_id);
+            }
+            return Err(failure);
+        }
+
+        // **`::OPTIONS NOPROLOG` suppresses the leading code section of a
+        // package a `::REQUIRES` loaded, and of nothing else** -- the prologue
+        // run installs and stops where the prologue is disabled, and the
+        // top-level program never goes through it. For example, the same file
+        // prints its first clause when it is the program and does not when
+        // another file requires it, its public routines and classes reachable
+        // either way.
+        if call_type == CallType::Requires
+            && self
+                .options_of(program_id)
+                .is_some_and(|options| options.suppress_prolog)
+        {
+            if outermost {
+                self.activity.outer_streams = None;
+            }
+            return Ok(None);
+        }
+        if call_type == CallType::Requires {
+            return self.run_prologue(program, program_id, caller_settings, kept);
+        }
+        self.run_main(
+            program,
+            program_id,
+            call_type,
+            address,
+            caller_settings,
+            kept,
+        )
+    }
+
+    /// A package's prologue, run under the package's own name and no arguments,
+    /// as it is called.
+    #[inline(never)]
+    fn run_prologue(
+        &mut self,
+        program: Rc<Program>,
+        program_id: ProgramId,
+        caller_settings: Option<Settings>,
+        kept: Option<Option<ObjRef>>,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let name = Rc::from(self.program_display_name(program_id));
+        let saved = std::mem::replace(
+            &mut self.activity.call_context,
+            CallContext {
+                name,
+                arguments: Rc::from(&[][..]),
+                receiver: None,
+            },
+        );
+        let ran = self.run_main(
+            program,
+            program_id,
+            CallType::Requires,
+            None,
+            caller_settings,
+            kept,
+        );
+        self.activity.call_context = saved;
+        ran
+    }
+
+    /// `Routine~call` on the `Routine` object standing for a program's own main
+    /// section, which runs that section again as a subroutine over `arguments`:
+    /// its `PARSE SOURCE` answers `SUBROUTINE` and the caller's variables are
+    /// untouched.
+    pub(crate) fn call_program_main(
+        &mut self,
+        program_id: ProgramId,
+        arguments: Vec<Option<ObjRef>>,
+        name: &[u8],
+    ) -> Result<Option<ObjRef>, Failure> {
+        let probe = 0u8;
+        if self.nesting_depth() >= crate::run::MAX_ACTIVATION_DEPTH
+            || self.stack_exhausted(&raw const probe)
+        {
+            return Err(Raised::insufficient_stack().into());
+        }
+        let Some(program) = self.programs.get(program_id).map(Rc::clone) else {
+            return Err(Loud::missing_body().into());
+        };
+        let address = self.activation().address.clone();
+        let settings = self.activation().settings.clone();
+        let saved = std::mem::replace(
+            &mut self.activity.call_context,
+            CallContext {
+                name: Rc::from(name),
+                arguments: Rc::from(arguments),
+                receiver: None,
+            },
+        );
+        let outcome = self.run_main(
+            program,
+            program_id,
+            CallType::Subroutine,
+            Some(address),
+            Some(settings),
+            None,
+        );
+        self.activity.call_context = saved;
+        outcome
+    }
+
+    /// The empty routine called to install a package whose `program` has an
+    /// empty main body: one activation over that body.
+    pub(crate) fn run_install_stub(
+        &mut self,
+        program: Rc<Program>,
+        program_id: ProgramId,
+        caller_settings: Option<Settings>,
+    ) -> Result<(), Failure> {
+        debug_assert!(program.main.instructions.is_empty());
+        self.run_main(
+            program,
+            program_id,
+            CallType::Requires,
+            None,
+            caller_settings,
+            None,
+        )?;
+        Ok(())
+    }
+
+    /// [`Interp::run_loaded`] past the install: one activation over the main
+    /// body, run to its end. `kept_manager` is the security manager the
+    /// activation keeps where one was set on its package during the install.
+    fn run_main(
+        &mut self,
+        program: Rc<Program>,
+        program_id: ProgramId,
+        call_type: CallType,
+        address: Option<crate::activation::AddressState>,
+        caller_settings: Option<Settings>,
+        kept_manager: Option<Option<ObjRef>>,
+    ) -> Result<Option<ObjRef>, Failure> {
+        let called = matches!(call_type, CallType::Subroutine | CallType::Function);
+        let nested = self.running_activation().is_some();
+        // Note what does *not* happen here: the plan is looked up through
+        // `&program.main`, a borrow of the local `Rc`, while `self` is
+        // borrowed mutably by `plan_for`. Reaching the same body through
+        // `self.programs`' own `main` instead would be the `E0502` that
+        // `run_activation` writes out.
+        let plan = self.plan_for(
+            BodyKey {
+                program: program_id,
+                directive: None,
+            },
+            &program.main,
+            &program.symbols,
+            &program.source,
+        );
+
+        // With no call site above a main body, `::OPTIONS NUMERIC INHERIT` has
+        // nothing to inherit and the package's own settings stand -- measured,
+        // `::options digits 12 numeric inherit` alone in a file reports 12.
+        // A file reached by a call has one, and passes it.
+        let start = self.package_start(program_id, caller_settings.as_ref());
+        let frame = self.roots.push_slots(plan.len());
+        let id = self.next_activation_id();
+        let mut main = Activation::new(id, Rc::clone(&program), program_id, plan, frame);
+        main.call_type = call_type;
+        // Only an embedding's `RexxStart` runs a subroutine or function body
+        // with no call site above it: a call in Rexx code passes its settings.
+        main.flags
+            .set_embedding_start(called && caller_settings.is_none());
+        if let Some(address) = address {
+            main.address = address;
+        }
+        if let Some(start) = start {
+            start.apply(&mut main);
+        }
+        if let Some(kept) = kept_manager {
+            main.cold_mut().security_manager = Some(kept);
+        }
+        // The program setup, which runs for every top-level program activation and
+        // not only the first: a called external program and a `::REQUIRES` prologue
+        // each trace and prompt under `RXTRACE=ON` too. **Not the library
+        // bootstrap**, whose programs are this crate's stand-in for the startup
+        // image and have no activation to trace.
+        let external_trace = !self.library_bootstrap && self.external_trace_enabled();
+        // The caller's clause, which its `StackFrame` goes on reporting while
+        // this runs and which a program this installs must not leave behind.
+        let caller_clause = self.save_clause_state();
+        // A called program's clauses trace from the margin, as a routine's do,
+        // and so do a `::REQUIRES` prologue's.
+        let own_level = called || call_type == CallType::Requires;
+        let caller_levels = own_level.then(|| {
+            (
+                std::mem::take(&mut self.activity.activation_indent),
+                self.activity.clause_line_override.take(),
+            )
+        });
+        self.push_activation(main);
+        // A program with nothing below it, or only an embedding's instance
+        // root, owns the stream table, and takes the one its install left:
+        // what the `::REQUIRES` prologues it ran opened stays open in it, as
+        // a called program's streams stay open in its caller
+        // (`r[bif.index.stream.lifetime]`).
+        if self.nothing_below(1) {
+            self.take_outer_streams();
+        }
+        // The `>I>` line's `STACKFRAME` names the program by the name it was
+        // called by (`r[class.stackframe.name]`), so the calling convention is
+        // in place before either announcement below.
+        if own_level || external_trace {
+            self.record_call_convention();
+        }
+        // `traceEntry()` before the first clause, which a body this
+        // announces makes under its package's `::OPTIONS TRACE`, even an
+        // empty one.
+        if own_level {
+            self.trace_package_invocation_entry();
+        }
+        // `enableExternalTrace` is `setTrace` and that calls `traceEntry()`:
+        // a called program announces itself with `>I>`, entered still on
+        // its first clause as the package route requires, where the
+        // top-level one, which has nothing to announce, prints the debug
+        // banner instead.
+        if external_trace {
+            self.begin_external_trace();
+            self.trace_package_invocation_entry();
+        }
+
+        // `Returned` and `Exited` are the same thing at the top: measured, `return 5` in a
+        // main body with no active call exits 5, exactly like `exit 5`, and a bare `return`
+        // there exits 0. `Ended` keeps the two apart because a *callee* has to tell them
+        // apart, not because the program's own exit value ever depends on which arrived. A
+        // program is a program-level call: the initialization exit before its first clause,
+        // and the termination exit once it has returned or exited, its variables still live.
+        // An embedding instance's own root program runs neither.
+        let program_exits = if nested {
+            self.calls_program_exits()
+        } else {
+            self.main_calls_program_exits()
+        };
+        let initialized = if program_exits {
+            self.initialization_exit()
+        } else {
+            Ok(())
+        };
+        let exit = match initialized {
+            Err(failure) => Err(failure),
+            Ok(()) => if nested {
+                pinned!(
+                    self,
+                    crate::pinning::PinKind::Program,
+                    self.run_activation()
+                )
+            } else {
+                self.run_activity_root()
+            }
+            .map(Ended::value),
+        };
+        let exit = if program_exits && matches!(exit, Ok(_) | Err(Failure::Exited(_))) {
+            match self.termination_exit() {
+                Ok(()) => exit,
+                Err(failure) => Err(failure),
+            }
+        } else {
+            exit
+        };
+        if own_level && let Err(failure) = &exit {
+            self.capture_activation_frame(failure);
+        }
+        if own_level {
+            self.trace_invocation_exit(
+                || match &exit {
+                    Ok(value) | Err(Failure::Exited(value)) => *value,
+                    Err(_) => None,
+                },
+                matches!(exit, Ok(_) | Err(Failure::Exited(_))),
+            );
+        }
+        // Main's untrapped failure gives its failed sends their object while
+        // main's level is still live, as it is built at the raise.
+        let exit = match exit {
+            Err(Failure::Raised(raised)) if !nested => match self.settle_failed_sends(&raised) {
+                Ok(()) => Err(Failure::Raised(raised)),
+                Err(failure) => Err(failure),
+            },
+            other => other,
+        };
+
+        // Popped whether or not the body raised, so the root set is left the
+        // way it was found even on the failure path.
+        let activation = self.pop_activation().expect("the frame just pushed");
+        self.roots.activity_mut().pop_slots(activation.frame);
+        self.restore_clause_state(caller_clause);
+        if let Some((base, line)) = caller_levels {
+            self.activity.activation_indent = base;
+            self.activity.clause_line_override = line;
+        }
+        let exit = if !nested && let Some(refusal) = self.trace_refusal.take() {
+            Err(refusal)
+        } else {
+            exit
+        };
+        if own_level && exit.is_err() {
+            self.seal_site_level();
+        }
+        exit
+    }
+
+    /// The value of one environment variable, or `None` for a name the
+    /// interpreter's environment does not hold.
+    pub(crate) fn env_get(&self, name: &[u8]) -> Option<&[u8]> {
+        self.env
+            .iter()
+            .find(|(held, _)| held == name)
+            .map(|(_, value)| value.as_slice())
+    }
+
+    /// Sets, replaces or (with `None`) removes one environment variable.
+    /// `setenv` declines a name that is empty or holds `=` and stores nothing,
+    /// which is passed through as a silent no-op.
+    pub(crate) fn env_set(&mut self, name: &[u8], value: Option<Vec<u8>>) {
+        if name.is_empty() || name.contains(&b'=') {
+            return;
+        }
+        let at = self.env.iter().position(|(held, _)| held == name);
+        match (at, value) {
+            (Some(at), None) => {
+                self.env.remove(at);
+            }
+            (Some(at), Some(value)) => self.env[at].1 = value,
+            (None, Some(value)) => self.env.push((name.to_vec(), value)),
+            (None, None) => {}
+        }
+    }
+
+    /// The directory this interpreter resolves relative paths against, as
+    /// the bytes the file system holds.
+    pub(crate) fn cwd_bytes(&self) -> &[u8] {
+        self.cwd.as_os_str().as_encoded_bytes()
+    }
+
+    /// Moves it.
+    pub(crate) fn set_cwd(&mut self, cwd: std::path::PathBuf) {
+        self.cwd = cwd;
+    }
+
+    /// How the two buffers are handed to their sinks: a terminal takes each
+    /// line of standard output, unbuffered output takes every write of both,
+    /// and anything else takes standard output in blocks
+    /// (r[instr.say.deviation.40]).
+    fn set_buffering(&mut self, terminal: bool, unbuffered: bool) {
+        self.out_lines = terminal || unbuffered;
+        self.out_bound = if unbuffered { 0 } else { OUTPUT_BOUND };
+        self.say_bound = if terminal || unbuffered {
+            0
+        } else {
+            OUTPUT_BOUND
+        };
+        self.err_bound = if unbuffered { 0 } else { OUTPUT_BOUND };
+    }
+
+    /// Appends bytes to what the program has written on standard output --
+    /// the same buffer `SAY` appends to, so anything written here interleaves
+    /// with it in program order.
+    pub(crate) fn write_out(&mut self, bytes: &[u8]) {
+        self.out.extend_from_slice(bytes);
+        if self.out.len() > self.out_bound || (self.out_lines && ends_a_line(bytes)) {
+            self.hand_over_stdout();
+        }
+    }
+
+    /// What `SAY` writes: `line` and its newline.
+    #[inline(always)]
+    pub(crate) fn write_out_line(&mut self, line: &[u8]) {
+        // The line and its newline in one growth, so a long line is never
+        // moved to make room for the newline.
+        self.out.reserve(line.len() + 1);
+        self.out.extend_from_slice(line);
+        self.out.push(b'\n');
+        if self.out.len() > self.say_bound {
+            self.hand_over_stdout();
+        }
+    }
+
+    /// [`Interp::write_out`] for the other descriptor: the trace sink, which
+    /// becomes `Outcome::stderr`. `.STDERR`'s writes land here, so they
+    /// interleave with trace output and never with `SAY`'s.
+    pub(crate) fn write_err(&mut self, bytes: &[u8]) {
+        self.trace.extend_from_slice(bytes);
+        if ends_a_line(bytes) || self.trace.len() > self.err_bound {
+            self.hand_over_stderr();
+        }
+    }
+
+    /// `SETLOCAL`: saves the directory and the whole environment on the
+    /// nearest top-level activation's list, and answers whether it saved one.
+    pub(crate) fn push_local_environment(&mut self) -> bool {
+        let saved = (self.cwd.clone(), self.env.clone());
+        match self.top_level_activation_mut() {
+            Some(activation) => {
+                activation.cold_mut().locals.push(saved);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// `ENDLOCAL`: restores the innermost pair the nearest top-level
+    /// activation saved, answering whether there was one.
+    pub(crate) fn pop_local_environment(&mut self) -> bool {
+        let saved = self
+            .top_level_activation_mut()
+            .and_then(|activation| activation.cold.as_deref_mut()?.locals.pop());
+        match saved {
+            Some(saved) => {
+                self.restore_local_environment(saved);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Puts back one saved `SETLOCAL` pair: the directory, and the
+    /// environment exactly as it was saved, so that a variable created since
+    /// is removed (`r[bif.endlocal.scope]`).
+    pub(crate) fn restore_local_environment(
+        &mut self,
+        (cwd, saved): (std::path::PathBuf, Vec<(Vec<u8>, Vec<u8>)>),
+    ) {
+        self.cwd = cwd;
+        self.env = saved;
+    }
+
+    /// `RXTRACE=ON` in the interpreter's own environment, which starts every
+    /// top-level program under `TRACE ?R` -- `setExternalTrace` is
+    /// `setTraceResults` plus the debug flag.
+    ///
+    /// Caseless, and only that word: the value is compared against `ON`
+    /// caselessly, so any other value leaves tracing alone.
+    fn external_trace_enabled(&self) -> bool {
+        self.external_trace
+    }
+
+    /// Puts the running activation under `TRACE ?R`, which is what `RXTRACE=ON` starts a
+    /// program and each called routine with.
+    fn begin_external_trace(&mut self) {
+        self.set_trace_mode(crate::trace::TraceMode {
+            debug: true,
+            ..crate::trace::TraceMode::RESULTS
+        });
+    }
+
+    /// `RXTRACE=ON` starts the `::ROUTINE` just entered under `TRACE ?R` and announces it
+    /// with `>I>` as a `TRACE` setting of its package would. Not the library bootstrap's.
+    pub(crate) fn start_external_trace(&mut self) {
+        if !self.library_bootstrap && self.external_trace_enabled() {
+            // The `>I>` line's `STACKFRAME` names the routine by the name it
+            // was called by (`r[class.stackframe.name]`), from the calling
+            // convention the call has just put in place.
+            self.record_call_convention();
+            self.begin_external_trace();
+            self.trace_package_invocation_entry();
+        }
+    }
+
+    // `plan_for` and `activation`/`activation_mut` live in `plan.rs`/
+    // `activation.rs`, and `fragment_plan` and `slot_of` in `plan.rs`, beside
+    // the types they operate on.
+
+    /// Converts `EXIT`'s result into the raw exit code, before `rexx`'s
+    /// own 8-bit truncation (`bin/rexx.rs`) narrows it to a process exit
+    /// status.
+    fn exit_code_for(&mut self, value: Option<ObjRef>) -> i32 {
+        let Some(value) = value else { return 0 };
+        // A non-string value is read through the required-string protocol,
+        // as an argument is: the exit code is the object's string value.
+        let Ok(Some(number)) = self.requested_number(value) else {
+            return 0;
+        };
+        match number.whole_value(correxxt_num::ARGUMENT_DIGITS) {
+            Some(whole) => i32::try_from(whole).unwrap_or(0),
+            None => 0,
+        }
+    }
+
+    /// Roots a value that has to outlive the clause that produced it, all the
+    /// way to [`Interp::exit_code_for`].
+    fn root_exit_value(&mut self, value: ObjRef) {
+        self.roots.hold_ended_value(value);
+    }
+
+    /// Turns on the collect-on-every-allocation stress mode. Only
+    /// `execute_as`'s `Entry::CollectEveryAlloc` arm calls this, right after
+    /// construction and before `run`; nothing else needs to flip it, and
+    /// nothing can un-flip it once a run has started.
+    fn enable_stress_collect(&mut self) {
+        self.stress_collect = true;
+        self.collect_due = true;
+    }
+
+    /// The one allocation entry point every value/stem constructor in this
+    /// crate goes through, so that the stress mode has exactly one
+    /// place to hook rather than one per call site.
+    pub(crate) fn alloc_with(
+        &mut self,
+        behaviour: correxxt_core::BehaviourId,
+        body: correxxt_core::Body,
+    ) -> ObjRef {
+        self.collect_if_due();
+        self.heap.alloc_with_uncollected(behaviour, body)
+    }
+
+    /// The collection decision every allocation site makes, without the
+    /// allocation.
+    pub(crate) fn collect_if_due(&mut self) {
+        if self.collect_due
+            || (self.heap.will_grow() && self.heap.slot_capacity() >= self.collect_at)
+        {
+            if self.sim_declines_collection() {
+                return;
+            }
+            self.collect_now();
+        }
+    }
+
+    /// Charges `bytes` of a body allocated outside its slot. When the bytes
+    /// since the last collection reach `bytes_due`, the next allocation
+    /// collects.
+    #[inline]
+    pub(crate) fn charge_body_bytes(&mut self, bytes: usize) {
+        self.heap.hold_body_bytes(bytes);
+        let since = self.heap.charge_body_bytes(bytes);
+        self.collect_due |= since >= self.bytes_due;
+    }
+
+    /// Files `program` under a fresh id, charging its weight toward the
+    /// next collection.
+    pub(crate) fn load_program(&mut self, program: Rc<Program>) -> ProgramId {
+        let source = &program.source;
+        let bytes = source
+            .line_span(source.line_count())
+            .map_or(0, |span| span.end);
+        self.charge_unheld(PROGRAM_BYTES + bytes * PROGRAM_BYTES_PER_SOURCE_BYTE);
+        self.programs.insert(program)
+    }
+
+    /// Counts `bytes` a body holds outside its slot toward the next
+    /// collection without holding them, for a body whose
+    /// [`correxxt_core::Body::held_bytes`] does not report them: a `String`
+    /// subclass instance's text.
+    pub(crate) fn charge_unheld(&mut self, bytes: usize) {
+        let since = self.heap.charge_body_bytes(bytes);
+        self.collect_due |= since >= self.bytes_due;
+    }
+
+    /// [`Interp::charge_body_bytes`] for a body that may have grown by
+    /// nothing.
+    pub(crate) fn charge_growth(&mut self, bytes: usize) {
+        if bytes > 0 {
+            self.charge_body_bytes(bytes);
+        }
+    }
+
+    /// [`Interp::alloc_with`] for a body built whole elsewhere, an array's or
+    /// a copy's, charging what it holds outside its slot.
+    pub(crate) fn alloc_charged(
+        &mut self,
+        behaviour: correxxt_core::BehaviourId,
+        body: correxxt_core::Body,
+    ) -> ObjRef {
+        let held = body.held_bytes();
+        let object = self.alloc_with(behaviour, body);
+        self.charge_growth(held);
+        object
+    }
+
+    /// Appends every `ObjRef` the interpreter must hand the collector to
+    /// `out`, and names every field that does not need to be handed over.
+    fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        let Interp {
+            heap: _,
+            roots: _,
+            activity,
+            key_buffer: _,
+            shared_key: _,
+            shared_key_for: _,
+            // Compared with the stem variable's value before it is used, and
+            // never read through, so it keeps nothing alive.
+            shared_tail: _,
+            // Held only from a read to the check right after it, which
+            // allocates nothing in between.
+            novalue_hooked: _,
+            parse_buffers: _,
+            text_scratch: _,
+            nil_name: _,
+            // Held through the global roots they name.
+            pinned_copies: _,
+            installing_managers,
+            // A count; the holds are traced through the holding packages.
+            site_hold_count: _,
+            // Handle-inline strings, which are their own bytes and have no
+            // slot to recycle.
+            text_numbers: _,
+            result_buffer: _,
+            next_activation_id: _,
+            next_invocation: _,
+            // A package handle per program, not a root: the package lives
+            // while something reaches it, and its program goes with it.
+            programs: _,
+            option_writes: _,
+            security_armed: _,
+            unasked_run: _,
+            options_armed: _,
+            plans: _,
+            last_plan: _,
+            deadline: _,
+            clause_countdown: _,
+            #[cfg(test)]
+                failure_level_roots: _,
+            stack_base: _,
+            stack_room: _,
+            timer: _,
+            baton: _,
+            // The baton again, which it closes when dropped.
+            _closing: _,
+            pool: _,
+            switch: _,
+            sim: _,
+            hash_seed: _,
+            slice_deferred: _,
+            // A chunk's interned literals are allocated immortal, and
+            // released when the chunk is dropped.
+            chunks: _,
+            retired_chunks: _,
+            constant_chunks: _,
+            chunks_refused: _,
+            routines_written: _,
+            routines_tables: _,
+            // **Not a root, deliberately.** Its values are class handles, and
+            // rooting them would pin every class a `.NAME` ever resolved --
+            // which is exactly the pinning to avoid. A cached handle
+            // is instead dropped before it can go stale:
+            // `Interp::collect_now` clears the cache on every collection, and
+            // every write to a table it is derived from clears it too.
+            rexx_class_cache: _,
+            // A counter. The class handles the memos it guards hold are not
+            // roots, for `rexx_class_cache`'s reason: every collection clears
+            // that cache, which moves this stamp past every memo filled before.
+            class_lookup_stamp: _,
+            // Class and method handles, not roots, for `rexx_class_cache`'s
+            // reason: every collection empties them.
+            init_memos: _,
+            package_locals: _,
+            // The directory is a package's local, and its view's store
+            // arrays are held as `environment`'s views' are.
+            package_local_view: _,
+            // A program, two counters and a name.
+            package_local_miss: _,
+            // Handles into the class registry, so class identities again.
+            object_model: _,
+            // `.environment`, `.local` and the owed placeholders are globals;
+            // the rest are classes. A `StoreView`'s store arrays are held by
+            // its directory's own pool while its generation is current, and a
+            // view whose generation is not current is not read.
+            environment: _,
+            // A lookup index. Both halves are held by the class itself --
+            // the key is the class, the value is in its `owned` list.
+            class_variables: _,
+            // Keyed by class identity, and `ClassPackage` holds no `ObjRef`.
+            class_packages: _,
+            // Zero length.
+            empty_arguments: _,
+            // The REXX package is a `RootSet::add_global` under
+            // `package_root_key`. A program's package is held by whatever
+            // reaches it and by `Interp::package_roots`. A package's body
+            // traces every object its fields hold.
+            rexx_package: _,
+            // Rooted by the `.ROUTINES` table each entry is also in.
+            routine_objects: _,
+            // `RootSet::add_global`, under `library_routine_root_key`.
+            library_routine_objects: _,
+            // `RootSet::add_global`, under `internal_routine_root_key`.
+            internal_routine_objects: _,
+            // A lookup index. A class-owned site's table is held by that
+            // class; every other site's is a global under
+            // `annotation_root_key`.
+            annotations: _,
+            compiled_methods: _,
+            // A lookup index. The `Method` object is held by the class whose
+            // dictionary entry it answers for.
+            method_objects: _,
+            method_bodies: _,
+            library_bootstrap: _,
+            collections_before_program: _,
+            #[cfg(feature = "pinning")]
+                pinning: _,
+            activities,
+            library_programs: _,
+            // Class objects the library package holds for the interpreter's
+            // life.
+            library_checks: _,
+            library_external_directives: _,
+            compiled_method_names: _,
+            object_methods: _,
+            // A lookup index holding objects it does not keep: a swept one
+            // reads as absent, because the generation bump makes the handle
+            // name nothing.
+            executable_objects: _,
+            // Keyed by an object and holding none: a swept key is a lookup
+            // miss, because the generation bump makes the handle unequal.
+            executable_sources: _,
+            stem_exposers,
+            // Plain counts, and a failure no other root set holds either.
+            deliveries: _,
+            trace_refusal: _,
+            traced_variable,
+            method_flag_writes: _,
+            message_outcomes: _,
+            unsettled_sends: _,
+            started_messages: _,
+            unnotified_messages: _,
+            generated_methods: _,
+            native_externals: _,
+            guarded_externals: _,
+            // Library handles and procedure names, no `ObjRef` in either.
+            libraries: _,
+            external_native_code: _,
+            termination_thread: _,
+            #[cfg(test)]
+                library_open_attempts: _,
+            #[cfg(test)]
+                executables_rebuilt: _,
+            #[cfg(test)]
+                panic_at_call_end: _,
+            #[cfg(test)]
+                fail_native_wait: _,
+            #[cfg(test)]
+                refuse_socket_reactor: _,
+            #[cfg(test)]
+                lapse_socket_helper: _,
+            #[cfg(test)]
+                refuse_socket_helper: _,
+            #[cfg(test)]
+                replace_lapsed_socket_helper: _,
+            library_externals: _,
+            // Program identities, not objects.
+            external_packages: _,
+            library_codes: _,
+            library_routine_owners: _,
+            library_code_rows: _,
+            library_code_keys: _,
+            library_code_routines: _,
+            library_routine_codes: _,
+            defined_library_codes: _,
+            rexx_routine_rows: _,
+            classic_routine_entries: _,
+            // Routine names and row indices.
+            package_routines: _,
+            package_routine_codes: _,
+            routine_generation: _,
+            api_changes_seen: _,
+            // Entry points, not objects.
+            classic_functions: _,
+            classic_subcoms: _,
+            global_references,
+            // Numbers for handles, which name objects but root none.
+            handle_space: _,
+            sim_key: _,
+            borrowed_native_handles: _,
+            // Entry points, not objects.
+            command_handlers: _,
+            environments,
+            leave_next_native: _,
+            default_address: _,
+            instance_root: _,
+            subcom_aliases: _,
+            // Entry points, not objects.
+            exits: _,
+            clause_exits: _,
+            trace_switchable: _,
+            boundary_posts: _,
+            heap_limit: _,
+            heap_over_limit: _,
+            heap_raise_above: _,
+            call_search: _,
+            // Copies keyed by object, dropped with it rather than keeping it.
+            kept_strings: _,
+            kept_names: _,
+            kept_holders: _,
+            kept_carried: _,
+            kept_carried_limit: _,
+            special_methods: _,
+            out: _,
+            trace: _,
+            say_bound: _,
+            out_bound: _,
+            err_bound: _,
+            out_lines: _,
+            stress_collect: _,
+            collect_due: _,
+            // The collector's own resurrection flag holds each object until
+            // its finalizer clears it.
+            uninit_ready: _,
+            processing_uninits: _,
+            // `.local` holds these streams and is a global root, so the
+            // handles here root nothing of their own; they are only compared.
+            bootstrap_stderr: _,
+            bootstrap_stdout: _,
+            route_generation: _,
+            store_generation: _,
+            store_writes: _,
+            // Keyed by class, dropped with the stamp rather than keeping one.
+            hash_kinds: _,
+            // Class objects the registry holds, compared and never sent to.
+            frameless_classes: _,
+            // Names, not objects.
+            hash_names: _,
+            supplier_names: _,
+            // The route it names is `.local`'s own entry, which that global
+            // root holds; this caches the decision, not the object.
+            output_route: _,
+            collect_at: _,
+            bytes_due: _,
+            queue: _,
+            input: _,
+            reqstr_armed: _,
+            // A condition, whose ADDITIONAL `pending_additional` roots.
+            held_trace_failure: _,
+            // Compared, never read through: the register it is compared with
+            // is the root.
+            fresh_concat: _,
+            // A handle compared, never followed, and dropped at collection.
+            word_index: _,
+            // Each receiver is a forward's, rooted by that send too; handed
+            // over so the handle it is compared with never names a slot the
+            // collector has freed.
+            forwardings,
+            lostdigits_armed: _,
+            program_path: _,
+            required_paths: _,
+            // Weak: pruned in `Interp::collect_now`.
+            required_packages: _,
+            data_packages,
+            untranslated: _,
+            translate_only: _,
+            // Names and method identities.
+            instance_installs: _,
+            install_caller: _,
+            install_call: _,
+            // Bytes and paths, no `ObjRef` in any of them: the interpreter's
+            // own environment, current directory and `SETLOCAL` snapshots are
+            // not the collector's.
+            env: _,
+            // Bytes, durations, addresses and a count.
+            lookup_timeout: _,
+            name_servers: _,
+            name_server_timeout: _,
+            name_server_attempts: _,
+            clock_zone: _,
+            zone_cache: _,
+            library_search: _,
+            external_trace: _,
+            cwd: _,
+            // The embedding's own writers, which take bytes and hold nothing
+            // of this interpreter's.
+            sinks: _,
+            // Three flags describing the embedding's descriptors, and the
+            // command-line words as bytes: no `ObjRef` in either, so nothing
+            // here is reachable from the collector.
+            standard_transient: _,
+            sink_errors: _,
+            command_words: _,
+            command_words_base: _,
+        } = self;
+        activity.object_roots(out);
+        activities.object_roots(out);
+        environments.object_roots(out);
+        out.extend(stem_exposers.values().flatten().copied());
+        out.extend(traced_variable.as_ref().and_then(|traced| traced.value));
+        out.extend(global_references.roots());
+        out.extend(data_packages.iter().copied());
+        out.extend(
+            installing_managers
+                .iter()
+                .filter_map(|(_, kept)| kept.flatten()),
+        );
+        out.extend(
+            forwardings
+                .iter()
+                .filter_map(|forwarding| forwarding.anchor.map(|(receiver, _)| receiver)),
+        );
+    }
+
+    /// The package of each program an activation on any activity runs, of each
+    /// program of the interpreter's own library, and of each program a library
+    /// code row names, which are kept for the run: the package whose
+    /// `::ROUTINE` first bound `rxmath`'s `RxCalcSqrt` is never collected.
+    fn package_roots(&self, out: &mut Vec<ObjRef>) {
+        let mut programs = Vec::new();
+        self.activity.running_programs(&mut programs);
+        self.activities.running_programs(&mut programs);
+        programs.extend(self.library_programs.iter().copied());
+        programs.extend(self.library_codes.iter().flatten().copied());
+        out.extend(
+            programs
+                .into_iter()
+                .filter_map(|program| self.program_package(program)),
+        );
+    }
+
+    /// The collection itself, kept out of [`Interp::collect_if_due`]'s body so
+    /// that what an allocation pays when nothing is due is the test alone.
+    #[inline(never)]
+    fn collect_now(&mut self) {
+        // Its key is a handle, and a collection frees the slots handles name.
+        self.word_index.clear();
+        // Nothing a collection reads is the running activity's resolution.
+        #[cfg(feature = "sharing")]
+        self.heap.sharing_pause(true);
+        crate::scheduler::Scheduler::stop_the_world(self);
+        // Before the mark, so this sweep frees what the classes let go of:
+        // released after it, a loop of defines would leave every copy it
+        // made live at each collection, and the watermark taken from the
+        // live count would double from one collection to the next.
+        if self.has_dropped_methods() {
+            self.release_dropped_methods();
+        }
+        // Everything the interpreter holds outside `RootSet`, handed to the
+        // collector as temporaries for the length of the sweep.
+        let mut anchor: Vec<ObjRef> = Vec::new();
+        self.object_roots(&mut anchor);
+        self.package_roots(&mut anchor);
+        let frame = self.roots.activity_mut().push_frame();
+        for object in anchor {
+            self.roots.activity_mut().push_temp(object);
+        }
+        // A class keeps its superclasses, mixins and metaclass alive through
+        // the class graph, which names them outside the heap.
+        let model = self.object_model.as_ref();
+        let stats = self.heap.collect_with(&self.roots, &mut |class, out| {
+            if let Some(model) = model {
+                model.class_references(class, out);
+            }
+        });
+        self.roots.activity_mut().pop_frame(frame);
+        self.roots.release_cells(&stats.freed_cells);
+        let heap = &self.heap;
+        self.kept_strings.retain(|object, _| {
+            !matches!(object.decode(), correxxt_core::Decoded::Heap { .. })
+                || heap.peek(*object).is_some()
+        });
+        let space = &self.handle_space;
+        self.borrowed_native_handles.retain(|_, object| {
+            let kept = heap.peek(*object).is_some();
+            if !kept {
+                space.unhold(*object);
+            }
+            kept
+        });
+        self.drop_loose_kept_strings();
+        let heap = &self.heap;
+        self.activities.guards.prune_pools(|object| {
+            !matches!(object.decode(), correxxt_core::Decoded::Heap { .. })
+                || heap.peek(object).is_some()
+        });
+        self.activities.semaphores.prune(|object| {
+            !matches!(object.decode(), correxxt_core::Decoded::Heap { .. })
+                || heap.peek(object).is_some()
+        });
+        self.activities
+            .prune_messages(|message| heap.peek(message).is_some());
+        self.prune_dead_object_rows();
+        let freed = self.programs.free_unheld();
+        if !freed.is_empty() {
+            self.prune_program_rows(&freed);
+        }
+        let (heap, programs) = (&self.heap, &self.programs);
+        self.required_packages.retain(|_, program| {
+            programs
+                .package(*program)
+                .is_some_and(|package| heap.peek(package).is_some())
+        });
+        // A sweep can free a class the registry named, which unlinks its row
+        // and leaves any `.NAME` answer derived from it naming nothing.
+        self.invalidate_rexx_class_cache();
+        self.init_memos = [None; dispatch::INIT_MEMOS];
+        // `pending_uninit` is what the collector resurrected so a finalizer could run
+        // against a whole graph. The finalizer is not sent from here: the collector
+        // only marks, and the uninit run is reached from `GC('force')`, an
+        // activation's return, an activity's dispatch loop and the termination sweep.
+        self.uninit_ready.extend(stats.pending_uninit);
+        // The rows `correxxt-classes` keys by a class go with the class. Done
+        // here rather than in a pass of its own: the sweeper already knows
+        // which slots it freed, and a scan of the registry per collection
+        // would cost the whole class population to find the few that died.
+        if !stats.freed_classes.is_empty() {
+            self.prune_freed_classes(&stats.freed_classes);
+        }
+        // **Not raised for the stress mode**, which collects on every
+        // allocation by definition and must not have its watermark moved
+        // out from under it.
+        if !self.stress_collect {
+            self.collect_at = COLLECT_FLOOR.max(stats.live.saturating_mul(2));
+        }
+        self.bytes_due = COLLECT_BYTES_FLOOR.max(stats.live_bytes);
+        if let Some(limit) = self.heap_limit {
+            self.bound_by_heap_limit(limit, stats.live_bytes);
+        }
+        self.collect_due = self.stress_collect || self.sim_collects_at_random();
+        #[cfg(feature = "sharing")]
+        self.heap.sharing_pause(false);
+    }
+
+    /// What a collection that found `live` body bytes owes a heap limit of
+    /// `limit`: the next collection falls due before the heap can pass the
+    /// limit by more than its [`heap_limit_step`], and a heap past it raises
+    /// 5.0 at the next clause boundary of a user program, unless the last
+    /// raise was for a heap that could hold within a step of this one
+    /// (`heap_raise_above`). The figure a
+    /// collection finds is recomputed from the survivors, so the bound does
+    /// not drift however long the run.
+    #[cold]
+    fn bound_by_heap_limit(&mut self, limit: usize, live: usize) {
+        let step = heap_limit_step(limit);
+        let headroom = limit.saturating_sub(live).max(step);
+        self.bytes_due = self.bytes_due.min(headroom);
+        if live <= limit {
+            self.heap_raise_above = 0;
+        } else if live > self.heap_raise_above {
+            self.heap_over_limit = true;
+            self.clause_exits = true;
+        }
+    }
+
+    /// Clears the raise [`Interp::bound_by_heap_limit`] owed, for the clause
+    /// boundary raising it, and sets the heap the next one needs.
+    #[cold]
+    pub(crate) fn heap_limit_raised(&mut self) {
+        self.heap_over_limit = false;
+        self.restore_clause_exits();
+        let step = self.heap_limit.map_or(0, heap_limit_step);
+        self.heap_raise_above = self.heap.body_bytes_bound().saturating_add(step);
+    }
+
+    /// Refuses with 5.0 a single reservation of `bytes` that no heap within
+    /// [`Interp::heap_limit`] could hold, before the host is asked for it: a
+    /// host that grants a reservation beyond its memory would otherwise let
+    /// the program touch it until the system ends the process. Cumulative
+    /// growth is bounded at the collection instead
+    /// ([`Interp::bound_by_heap_limit`]).
+    #[inline]
+    pub(crate) fn admit_bytes(&self, bytes: usize) -> Result<(), Raised> {
+        admit_within(self.heap_limit, bytes)
+    }
+
+    /// Drops every row keyed by one of the `dead` classes.
+    #[cold]
+    #[inline(never)]
+    fn prune_freed_classes(&mut self, dead: &[ObjRef]) {
+        self.classes().expunge(dead);
+        for class in dead {
+            self.class_variables.remove(class);
+            self.class_packages.remove(class);
+        }
+        self.method_objects
+            .retain(|(class, _, _), _| !dead.contains(class));
+        self.annotations.retain(|site, _| match site {
+            environment::Annotated::Class(class) | environment::Annotated::Member(class, _, _) => {
+                !dead.contains(class)
+            }
+            _ => true,
+        });
+    }
+
+    /// Drops every row keyed by, or naming, a `Method`, `Routine` or
+    /// `Message` object the sweep freed, and the rows of each method identity
+    /// a freed object owned.
+    fn prune_dead_object_rows(&mut self) {
+        let heap = &self.heap;
+        let live = |object: &ObjRef| heap.peek(*object).is_some();
+        let mut orphaned = Vec::new();
+        self.executable_sources.retain(|object, record| {
+            let keep = live(object);
+            if !keep
+                && record.owns_installed
+                && let Some(method) = record.installed
+            {
+                orphaned.push(method);
+            }
+            keep
+        });
+        for method in orphaned {
+            self.forget_method_identity(method);
+        }
+        let heap = &self.heap;
+        let live = |object: &ObjRef| heap.peek(*object).is_some();
+        self.method_flag_writes.retain(|object, _| live(object));
+        self.executable_objects.retain(live);
+        self.message_outcomes.retain(|message, _| live(message));
+        self.unsettled_sends.retain(|message, _| live(message));
+        self.started_messages.retain(live);
+        self.unnotified_messages.retain(live);
+    }
+
+    /// Drops every row that names one of the `freed` programs.
+    #[cold]
+    #[inline(never)]
+    fn prune_program_rows(&mut self, freed: &[ProgramId]) {
+        let freed: rustc_hash::FxHashSet<ProgramId> = freed.iter().copied().collect();
+        let dead = |program: &ProgramId| freed.contains(program);
+        self.plans.retain(|key, _| !dead(&key.program));
+        if self
+            .last_plan
+            .as_ref()
+            .is_some_and(|(key, _)| dead(&key.program))
+        {
+            self.last_plan = None;
+        }
+        let mut interned = Vec::new();
+        let mut pinned = Vec::new();
+        let mut holds = 0;
+        let mut release = |chunk: &crate::ir::Chunk| {
+            interned.extend(chunk.interned_values());
+            pinned.extend(chunk.pinned_copies());
+            holds += u32::try_from(chunk.site_holds().count()).expect("fewer than 2^32 holds");
+        };
+        self.chunks.retain(|(key, _), chunk| {
+            let keep = !dead(&key.program);
+            if !keep {
+                release(chunk);
+            }
+            keep
+        });
+        self.retired_chunks.retain(|(key, chunk)| {
+            let keep = !dead(&key.program);
+            if !keep {
+                release(chunk);
+            }
+            keep
+        });
+        self.constant_chunks.retain(|key, constant| {
+            let keep = !dead(&key.program);
             if !keep {
                 release(&constant.chunk);
             }
