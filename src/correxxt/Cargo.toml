@@ -10,11 +10,11 @@ description = "Interpreter for the Rexx and Open Object Rexx languages, with the
 
 [dependencies]
 # A hasher with no per-process seed.
-rustc-hash = "2.1.2"
+rustc-hash = "2.1.5"
 
 # The SHA-256 digest a compiled image carries of everything after its header,
 # which `rexx` checks before any of the image's code runs (`compiled.rs`).
-sha2 = { version = "0.10.8", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 
 # The heap, the root set and the value bodies every evaluated value lives in.
 correxxt-core.workspace = true
@@ -76,11 +76,11 @@ jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-sys
 # `timerfd`. `net` is `rxsock`'s sockets, each borrowed by number for one
 # call (`src/builtin/rxsock_sys.rs`). Each
 # feature is a leaf here: they gate their modules and pull no further crate.
-rustix = { version = "1.1.4", features = ["event", "fs", "net", "param", "pipe", "process", "system", "termios", "time"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "net", "param", "pipe", "process", "system", "termios", "time"] }
 # `sigaction` and the async-signal-safe `write` the signal module needs
 # (D-U3, `src/signal.rs`), and `fcntl`, `getsockopt` and `setsockopt` for
 # `src/builtin/rxsock_sys.rs`. Already in the graph through `std`'s users.
-libc = "0.2.186"
+libc = "0.2.192"
 # The zone `SysGetFileDateTime` and `SysSetFileDateTime` convert through: the
 # program's own `TZ` resolved as glibc resolves it, and each local time
 # type's `is_dst`, which glibc's `mktime` uses to place a skipped reading.
@@ -133,11 +133,11 @@ aws-lc-rs = { version = "1.16.0", default-features = false, features = ["aws-lc-
 # without the feature compiles none of it. The family is pinned to one release,
 # which needs Rust 1.97: the feature asks a newer toolchain than the
 # workspace's `rust-version`, which the default build keeps.
-cranelift-codegen = { version = "=0.137.3", optional = true }
-cranelift-frontend = { version = "=0.137.3", optional = true }
-cranelift-jit = { version = "=0.137.3", optional = true }
-cranelift-module = { version = "=0.137.3", optional = true }
-cranelift-native = { version = "=0.137.3", optional = true }
+cranelift-codegen = { version = "=0.138.2", optional = true }
+cranelift-frontend = { version = "=0.138.2", optional = true }
+cranelift-jit = { version = "=0.138.2", optional = true }
+cranelift-module = { version = "=0.138.2", optional = true }
+cranelift-native = { version = "=0.138.2", optional = true }
 
 [[bin]]
 name = "bounded-run"
@@ -221,12 +221,12 @@ jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "
 # `IP_TOS` of the `oosockets` package's sockets, which `rustix` does not
 # reach on Windows: a safe borrowed-socket call (`src/builtin/oosockets/options.rs`).
 # Already in the graph through the networking crates.
-socket2 = "0.6.5"
+socket2 = "0.6.7"
 # The name servers of the interfaces that are up, which `oosockets`'
 # `Network~lookup` asks by default on Windows (`src/builtin/oosockets/dns/servers.rs`).
 # Without its registry feature.
 ipconfig = { version = "0.3.5", default-features = false }
-windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101.0", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 correxxt-oracle = { path = "../oracle" }
@@ -261,7 +261,7 @@ rayon = "1.12.0"
 
 
 # The pseudo-terminal `SysGetKey`'s unit tests read a key from. Test-only.
-rustix = { version = "1.1.4", features = ["pty"] }
+rustix = { version = "1.1.6", features = ["pty"] }
 
 # The specification parser, which `tests/spec.rs` checks `spec/` with. Test-only.
 correxxt-spec = { path = "../spec" }
@@ -271,7 +271,7 @@ correxxt-spec = { path = "../spec" }
 # Test-only, and a dependency only under that flag: `loom` does not build for
 # every target the interpreter does.
 [target.'cfg(loom)'.dev-dependencies]
-loom = "0.7.2"
+loom = "0.7.3"
 
 [lints]
 workspace = true

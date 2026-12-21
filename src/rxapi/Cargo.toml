@@ -22,8 +22,8 @@ correxxt-inventory.workspace = true
 # The Unix daemon stamps replies with the local time and uses Unix signals and descriptors.
 # The local zone as `correxxt`'s `Cargo.toml` describes it, for the stamp.
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated"] }
-libc = "0.2.186"
-rustix = { version = "1.1.4", features = ["fs", "net", "process"] }
+libc = "0.2.192"
+rustix = { version = "1.1.6", features = ["fs", "net", "process"] }
 
 # `getpeereid`, the peer's user where the kernel has no `SO_PEERCRED`.
 [target.'cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))'.dependencies]
@@ -38,4 +38,4 @@ workspace = true
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
 interprocess = "=2.4.11"
 widestring = "1"
-windows-sys = { version = "0.61.2", features = ["Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
