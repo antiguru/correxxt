@@ -479,7 +479,7 @@ r[oosockets.tlsoptions.deviation.223]
 A method of the package that takes no arguments raises `SYNTAX 93.902` when
 given one, as [the TCPSocket rule](r:oosockets.tcpsocket.deviation.223) has
 it. ooRexx ignores an argument of `TLSOptions~new`, so that the example below
-prints `made 1.2` there ([Deviation 223](../deviations.md)).
+prints `made 1.2` there (Deviation 223).
 
 ```rexx
 signal on syntax
@@ -501,7 +501,7 @@ A private key in PEM text encrypted in the older way, which `Proc-Type` and
 raises [the files' error](r:oosockets.tlsoptions.files.errors) with `cannot
 read the private key`, whatever the password. ooRexx refuses such a key on
 Windows only and reads it elsewhere, so that the example below prints `made`
-there ([Deviation 248](../deviations.md)).
+there (Deviation 248).
 
 ```rexx
 nl = "0a"x
@@ -550,7 +550,7 @@ A keystore or an encrypted key whose key derivations together take more than
 error](r:oosockets.tlsoptions.files.errors) with `cannot read the PKCS#12 file`
 for a keystore, `cannot read the private key` for a key. ooRexx reads such a
 file, however long the derivations take, so that the example below prints
-`made 1` there ([Deviation 249](../deviations.md)). The keystore of the example
+`made 1` there (Deviation 249). The keystore of the example
 holds one certificate and its derivations take 10,000,001 iterations.
 
 ```rexx

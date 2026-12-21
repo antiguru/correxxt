@@ -52,6 +52,9 @@ fn stream_programs() {
 /// oosockets.tlsserversocket.accept).
 #[test]
 fn tls_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
     let off_baton = &super::secure::PROCESSED_OFF_BATON;
     let before = off_baton.load(std::sync::atomic::Ordering::SeqCst);

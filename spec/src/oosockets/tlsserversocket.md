@@ -254,7 +254,7 @@ handshake failed:` with the failure's words, and `chars` answers 0. ooRexx
 fails only the first read. A later read waits out `readTimeout` and ends with
 `NOTREADY:TIMEOUT`, `chars` answers 1 where the client's bytes were not
 taken, and a read ends with `NOTREADY:EOF` only once the client has closed the
-connection ([Deviation 252](../deviations.md)).
+connection (Deviation 252).
 
 ```rexx
 nl = "0a"x
