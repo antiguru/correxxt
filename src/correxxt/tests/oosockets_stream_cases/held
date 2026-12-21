@@ -1,5 +1,5 @@
 # spec: oosockets.tcpsocket.private oosockets.tcpsocket.chars oosockets.tcpsocket.available
-# spec: oosockets.tcpsocket.close
+# spec: oosockets.tcpsocket.close oosockets.tcpsocket.description
 # A subclass holds the read gate through the private enterRead and
 # leaveRead; what came before a close stays readable.
 
@@ -150,3 +150,33 @@ c~close; s~close; srv~close
 rc> 0
 out> 1 0
 out> 1 B holds
+
+# a socket this program closed reads the lines kept from before the close,
+# each leaving READY:, then nothing, with NOTREADY:closed, as are shutdownInput,
+# shutdownOutput and a write there
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("one"); c~lineOut("two")
+loop 100 while s~available < 10; call SysSleep 0.05; end
+say s~lineIn
+s~close
+call on notready name caught
+say "["s~lineIn"]" s~description
+say "["s~lineIn"]" s~description
+say s~shutdownInput s~description
+say s~shutdownOutput s~description
+say s~charOut("x") s~description
+c~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> one
+out> [two] READY:
+out> [] NOTREADY:closed
+out> 1 NOTREADY:closed
+out> 1 NOTREADY:closed
+out> 1 NOTREADY:closed
