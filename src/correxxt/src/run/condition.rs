@@ -875,7 +875,11 @@ impl Interp {
             reraised,
         };
         let object = match self.activity.reraised_object.take() {
-            Some(object) if raised.delivery.held => self.trap_held_condition_object(object)?,
+            Some(object) if raised.delivery.held => {
+                // In the object already, where the raise named one.
+                self.activity.pending_rc = None;
+                self.trap_held_condition_object(object)?
+            }
             // A thrown condition raised again elsewhere, as a message's
             // `RESULT` does, is positioned where it is raised again; one that
             // `THROW PROPAGATE` passed on keeps its position.

@@ -4061,44 +4061,38 @@ impl Interp {
                         let len = code.body.instructions.len();
                         loop {
                             let ran = match next {
-                                Next::Body => {
-                                    // The activation's own `pc` is where a body is entered at -- `0`
-                                    // for a program, a label's index for a `CALL`, a handler's for a
-                                    // trap -- and `apply_flow` is what moves it afterwards.
-                                    let entry = self.activation().pc;
-                                    if entry >= len {
-                                        // A body with no clause serves its
-                                        // method's pending reserve here.
-                                        if !self.activity.guard_waits.is_empty() {
-                                            match self.serve_guard_wait(parkable) {
-                                                Ok(()) => {}
-                                                Err(Failure::Slice) => {
-                                                    let Some(at) = chunk.op_at(entry) else {
-                                                        break 'ended Err(
-                                                            Loud::chunk_map_too_short().into(),
-                                                        );
-                                                    };
-                                                    break 'level Left::Sliced(at);
-                                                }
-                                                Err(failure) => break 'ended Err(failure),
+                                // The activation's own `pc` is where a body is entered at -- `0`
+                                // for a program, a label's index for a `CALL`, a handler's for a
+                                // trap -- and `apply_flow` is what moves it afterwards.
+                                Next::Body if self.activation().pc >= len => {
+                                    // A body with no clause serves its
+                                    // method's pending reserve here.
+                                    if !self.activity.guard_waits.is_empty() {
+                                        match self.serve_guard_wait(parkable) {
+                                            Ok(()) => {}
+                                            Err(Failure::Slice) => {
+                                                let entry = self.activation().pc;
+                                                let Some(at) = chunk.op_at(entry) else {
+                                                    break 'ended Err(
+                                                        Loud::chunk_map_too_short().into()
+                                                    );
+                                                };
+                                                break 'level Left::Sliced(at);
                                             }
+                                            Err(failure) => break 'ended Err(failure),
                                         }
-                                        // An internal routine running off the end
-                                        // of its code is an `EXIT`
-                                        // (`r[instr.finally.dynamic]`).
-                                        if let Err(failure) = self.finally_left_at_end(code, source)
-                                        {
-                                            break 'ended Err(failure);
-                                        }
-                                        // A SIGNAL to a trailing label reaches
-                                        // this, and no block holds that label: the
-                                        // traceback names it either way, and no
-                                        // probe made its indent differ, since the
-                                        // close runs at the owner level. Set so
-                                        // both run-off exits read alike.
-                                        ran_off = true;
-                                        break 'ended Ok(END_OF_BODY);
                                     }
+                                    // The end is reached below, as a body
+                                    // whose last clause ran reaches it. A
+                                    // SIGNAL to a trailing label comes here,
+                                    // and no block holds that label: the
+                                    // traceback names it either way, and no
+                                    // probe made its indent differ, since the
+                                    // close runs at the owner level.
+                                    Ok(Exit::Flow(Flow::Next))
+                                }
+                                Next::Body => {
+                                    let entry = self.activation().pc;
                                     let Some(at) = chunk.op_at(entry) else {
                                         break 'ended Err(Loud::chunk_map_too_short().into());
                                     };
@@ -4296,14 +4290,25 @@ impl Interp {
                             // Everything else is a flow the activation itself
                             // owns; a `Signal` writes the `pc` that `Next::Body`
                             // then reads back.
-                            if matches!(flow, Flow::Next) {
-                                if let Err(failure) = self.finally_left_at_end(code, source) {
-                                    break 'ended Err(failure);
+                            //
+                            // An internal routine running off the end of its
+                            // code is an `EXIT`, whose 98.953 the routine's own
+                            // traps are offered first, as any clause's error is
+                            // (`r[instr.finally.dynamic]`).
+                            let mut flow = if matches!(flow, Flow::Next) {
+                                match self.finally_left_at_end(code, source) {
+                                    Ok(()) => {
+                                        ran_off = true;
+                                        break 'ended Ok(END_OF_BODY);
+                                    }
+                                    Err(failure) => match self.offer_to_trap(failure) {
+                                        Ok(trapped) => trapped,
+                                        Err(failure) => break 'ended Err(failure),
+                                    },
                                 }
-                                ran_off = true;
-                                break 'ended Ok(END_OF_BODY);
-                            }
-                            let mut flow = flow;
+                            } else {
+                                flow
+                            };
                             loop {
                                 match self.apply_flow(code, flow) {
                                     Ok(Some(ended)) => break 'ended Ok(ended),

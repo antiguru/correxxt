@@ -446,7 +446,9 @@ impl Interp {
         if let Some(code) = self.defined_library_codes.get(&method) {
             return self.library_code_program(*code);
         }
-        self.external_packages.get(&method).copied()
+        self.external_packages
+            .get(&method)
+            .map(|declared| declared.program)
     }
 
     /// Loads every library and package this program's `::REQUIRES` directives
@@ -1558,6 +1560,9 @@ impl Interp {
                 return Err(failure);
             }
         };
+        // The class answers its package from its creation on, so inside `INIT`
+        // too (`r[dir.class.package]`).
+        self.record_class_package(program_id, id)?;
         self.record_literal_constants(program_id, program, attached);
         // **The class-side members are the enhancing methods the class is built
         // with**: the class methods go to `mixinClass`/`subclass`, which merges
@@ -1918,10 +1923,10 @@ impl Interp {
                 }) =>
             {
                 self.guarded_externals.insert(method);
-                self.record_external(method, program, body)
+                self.record_external(method, program, directive, body)
             }
             InstallBody::Native(_) | InstallBody::Library(_) => {
-                self.record_external(method, program, body)
+                self.record_external(method, program, directive, body)
             }
         };
         debug_assert!(
@@ -1932,14 +1937,21 @@ impl Interp {
 
     /// [`Interp::record_method_body`] for an `EXTERNAL` method, answering
     /// whether `method` was recorded before.
-    fn record_external(&mut self, method: MethodId, program: ProgramId, body: InstallBody) -> bool {
+    fn record_external(
+        &mut self,
+        method: MethodId,
+        program: ProgramId,
+        directive: usize,
+        body: InstallBody,
+    ) -> bool {
+        let declared = InstalledMethodBody { program, directive };
         match body {
             InstallBody::Native(entry) => {
-                self.external_packages.insert(method, program);
+                self.external_packages.insert(method, declared);
                 self.native_externals.insert(method, entry).is_some()
             }
             InstallBody::Library(binding) => {
-                self.external_packages.insert(method, program);
+                self.external_packages.insert(method, declared);
                 self.library_externals.insert(method, binding).is_some()
             }
             InstallBody::Written | InstallBody::Generated(_) => false,
@@ -2378,8 +2390,11 @@ impl Interp {
                 directive: generated.directive,
             };
         }
-        if let Some(program) = self.external_packages.get(&method) {
-            return ExecutableSource::External { program: *program };
+        if let Some(declared) = self.external_packages.get(&method) {
+            return ExecutableSource::External {
+                program: declared.program,
+                directive: declared.directive,
+            };
         }
         ExecutableSource::Native
     }
@@ -2408,7 +2423,7 @@ impl Interp {
             ExecutableSource::Directive { program, .. }
             | ExecutableSource::ConstantExpression { program, .. }
             | ExecutableSource::Main { program }
-            | ExecutableSource::External { program } => Some(Package::Program(program)),
+            | ExecutableSource::External { program, .. } => Some(Package::Program(program)),
             ExecutableSource::Native => Some(Package::Rexx),
             ExecutableSource::Loaded { code } => self
                 .library_codes

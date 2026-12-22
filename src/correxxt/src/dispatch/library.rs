@@ -1087,16 +1087,7 @@ impl Interp {
             }
             Ok(value) => match popped.raise(self) {
                 None => Ok(value),
-                Some(raised) => {
-                    let held = (
-                        raised,
-                        popped.additional,
-                        popped.result,
-                        popped.rc.take(),
-                        popped.entries.take(),
-                    );
-                    self.raise_held_condition(held, value, trapped)
-                }
+                Some(raised) => self.raise_held_condition(raised, popped, value, trapped),
             },
             Err(refused) => {
                 let failure = self.refusal(refused, packaged, popped.method);
@@ -1111,22 +1102,24 @@ impl Interp {
     /// call's failure (`r[instr.throw.propagation]`); any other is offered to the caller's trap, and the call answers the
     /// condition's `RESULT` where no `SIGNAL ON` takes it, or else `returned`,
     /// what the call itself returned. As with `RAISE`, an untrapped `HALT` or
-    /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`,
+    /// `NOMETHOD` is an error. `popped` has the condition's `ADDITIONAL`,
     /// `RESULT` and `RC` objects; the `RC` object goes on only to the condition
     /// object a trap takes (`r[native.calls.condition-object]`).
     fn raise_held_condition(
         &mut self,
-        held: (
-            Failure,
-            Option<ObjRef>,
-            Option<ObjRef>,
-            Option<ObjRef>,
-            Option<ObjRef>,
-        ),
+        mut raised: Failure,
+        popped: Popped,
         returned: Option<ObjRef>,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
-        let (mut raised, additional, result, rc, entries) = held;
+        let Popped {
+            additional,
+            result,
+            rc,
+            entries,
+            object: shared,
+            ..
+        } = popped;
         let answer = result.or(returned);
         let condition = match &raised {
             Failure::Raised(held) if !held.travels() => held.condition.to_string(),
@@ -1183,9 +1176,16 @@ impl Interp {
                 Ok(answer)
             }
             Some(_) => {
+                self.activity.pending_rc = rc;
+                if let (Some(object), Failure::Raised(held)) = (shared, &mut raised) {
+                    // The trap names its instruction in the call's own
+                    // condition object and leaves the rest of it.
+                    self.activity.reraised_object = Some(object);
+                    held.delivery.held = true;
+                    return Err(raised);
+                }
                 self.activity.pending_additional = additional;
                 self.activity.pending_result = result;
-                self.activity.pending_rc = rc;
                 self.activity.pending_entries = entries;
                 Err(raised)
             }
@@ -1241,6 +1241,12 @@ impl Interp {
         })?;
         if !trap.is_some_and(|trap| trap.call) {
             return Ok(None);
+        }
+        // An object the call has asked for is the one the handler gets
+        // (`r[native.calls.condition-object.shared]`).
+        if let Some(object) = self.native_frame().condition {
+            self.call_trap_condition_object(object)?;
+            return Ok(Some(object));
         }
         // The `RC` object goes to this condition object, and to no other.
         let rc = self.native_frame_mut().rc.take();
@@ -1398,6 +1404,7 @@ impl Interp {
             frame.result = None;
             frame.rc = None;
             frame.entries = None;
+            frame.condition = None;
         }
         let answer = Popped {
             raised: frame.raised.take(),
@@ -1407,8 +1414,8 @@ impl Interp {
             result: frame.result.take(),
             rc: frame.rc.take(),
             entries: frame.entries.take(),
+            object: frame.condition.take(),
         };
-        frame.condition = None;
         // The levels of a condition the call raises again go back on the
         // activity for its report; a cleared one's are forgotten.
         if let Some(levels) = frame.levels.take()
@@ -1416,7 +1423,7 @@ impl Interp {
         {
             self.restore_failure_levels(levels);
         }
-        for object in [answer.additional, answer.result, answer.rc]
+        for object in [answer.additional, answer.result, answer.rc, answer.object]
             .into_iter()
             .flatten()
         {
@@ -1583,6 +1590,10 @@ struct Popped {
     /// ([`crate::activity::Activity::pending_entries`]), which go where its
     /// `RC` object goes.
     entries: Option<ObjRef>,
+    /// The held condition's object, where the call asked for it: the
+    /// condition goes on with that object and the entries it has now
+    /// (`r[native.calls.condition-object.shared]`).
+    object: Option<ObjRef>,
 }
 
 impl Popped {
@@ -1596,7 +1607,10 @@ impl Popped {
     /// abandoned call drops it, leaves its object to no other condition
     /// (`r[native.calls.condition-object]`).
     fn raise(&mut self, interp: &mut Interp) -> Option<Failure> {
-        let raised = self.raised.take();
+        let mut raised = self.raised.take();
+        if let (Some(Failure::Raised(held)), Some(object)) = (&mut raised, self.object) {
+            self.take_from_object(interp, held, object);
+        }
         if let Some(Failure::Raised(held)) = &raised
             && held.travels()
         {
@@ -1615,6 +1629,43 @@ impl Popped {
             }
         }
         raised
+    }
+
+    /// Has the condition `held` go on with `object`, its condition object
+    /// that the call has asked for and may have changed. A `SYNTAX` or thrown
+    /// condition is raised again with it; of any other, what a trap and an
+    /// untrapped condition's default action read is taken from it here.
+    #[cold]
+    fn take_from_object(&mut self, interp: &mut Interp, held: &mut Raised, object: ObjRef) {
+        if held.travels() {
+            // A put on the interpreter's own Directory raises nothing.
+            if held.condition == "SYNTAX" && interp.restate_syntax(object, held).is_err() {
+                return;
+            }
+            interp.activity.reraised_object = Some(object);
+            self.additional = None;
+            self.rc = None;
+            if let Some(entries) = self.entries.take()
+                && interp.supplied_condition_frames(entries).is_some()
+            {
+                interp.activity.traceback_object = Some(entries);
+            }
+            return;
+        }
+        let mut entry = |name: &[u8]| {
+            let item = interp.condition_entry_held(object, name);
+            if let Some(item) = item {
+                interp.roots.activity_mut().push_temp(item);
+            }
+            item
+        };
+        self.additional = entry(b"ADDITIONAL");
+        self.result = entry(b"RESULT");
+        self.rc = entry(b"RC");
+        let description = entry(b"DESCRIPTION");
+        self.entries = Some(object);
+        held.rc = self.rc.map(|rc| interp.unsent_string_value_text(rc));
+        held.description = description.map(|text| interp.unsent_string_value_text(text));
     }
 }
 
@@ -2468,7 +2519,7 @@ impl Host for Interp {
     fn whole_number(&mut self, value: i64) -> ObjRef {
         match ObjRef::small_int(value) {
             Some(object) => object,
-            None => self.text(value.to_string().as_bytes()),
+            None => self.new_string(value.to_string().as_bytes()),
         }
     }
 
@@ -2759,6 +2810,14 @@ impl Host for Interp {
             .expect("a native activation is running")
             .locals
             .release(handle, |object| lives(heap, object));
+    }
+
+    fn mark_temporaries(&mut self) -> usize {
+        self.roots.activity().temps_len()
+    }
+
+    fn release_temporaries(&mut self, mark: usize) {
+        self.roots.activity_mut().truncate_temps(mark);
     }
 
     fn surface(&mut self) -> Option<&mut dyn correxxt_api::callbacks::Surface> {

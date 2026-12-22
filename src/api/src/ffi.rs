@@ -7365,6 +7365,45 @@ mod tests {
         }
     }
 
+    /// **A callback drops the temporary roots it takes when it ends**, those
+    /// of a conversion as those of a send, and leaves the ones the host held
+    /// before it (`r[native.calls.released]`).
+    #[test]
+    fn a_callback_leaves_no_temporary_root() {
+        type Call = fn(&values::Activation<'_>, RexxObjectPtr) -> bool;
+        let mut host = FakeHost::new();
+        host.temporaries = 3;
+        let number = host.text(b"12");
+        let number = host.locals.register(number);
+        let calls: [(&str, Call); 5] = [
+            ("ObjectToWholeNumber", |activation, number| {
+                activation.signed_value(number, 0, 99) == Some(12)
+            }),
+            ("ObjectToUnsignedInteger", |activation, number| {
+                activation.unsigned_value(number, 99) == Some(12)
+            }),
+            ("ObjectToLogical", |activation, number| {
+                activation.logical_value(number).is_none()
+            }),
+            ("NewString", |activation, _| {
+                !activation.string_object(b"made").is_null()
+            }),
+            ("HasMethod", |activation, number| {
+                !activation.has_method(number, b"length")
+            }),
+        ];
+        for (member, call) in calls {
+            let mut strings = CStringPool::new();
+            let activation = values::Activation::new(Conversion {
+                host: (&mut host).into(),
+                strings: &mut strings,
+            });
+            assert!(call(&activation, number), "{member}");
+            drop(activation);
+            assert_eq!(host.temporaries, 3, "{member}");
+        }
+    }
+
     /// A raise's substitutions reach the host as one array, in order.
     #[test]
     fn a_raise_hands_the_host_its_substitutions_as_an_array() {
