@@ -14,7 +14,7 @@ The first release of correxxt, a Rust implementation of the ooRexx language.
 ### What it is
 
 - An interpreter for ooRexx programs (`rexx`), with the compiler `rexxc`, the IR printer `rexx-ir`, the `rxapi` service and its `rxqueue` and `rxsubcom` clients.
-- Correxxt aims to match program output and exit status from the pinned ooRexx revision (SVN r14152), except where the specification documents a Deviation or leaves behavior unspecified. The Linux x86-64 conformance report records the tested scope, exclusions and mismatches. Untested behavior may differ.
+- Correxxt aims to match program output and exit status from the pinned ooRexx revision (SVN r14230), except where the specification documents a Deviation or leaves behavior unspecified. The Linux x86-64 conformance report records the tested scope, exclusions and mismatches. Untested behavior may differ.
 - It keeps ooRexx's dynamic object model and replaces the execution model. It uses a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
 - `librexx` and `librexxapi` provide ooRexx's C API. Extensions built against the headers in `include/` load through the `librexx.so.4` and `librexxapi.so.4` names on Linux (`librexx.4.dylib` and `librexxapi.4.dylib` on macOS, `rexx.dll` and `rexxapi.dll` on Windows).
 - The `correxxt` crate embeds the interpreter in Rust programs.
