@@ -630,10 +630,11 @@ fn a_classic_function_answers_while_another_activity_runs() {
 /// A classic function's lookup that an `RxFuncDrop` overtakes is not kept: once the drop has
 /// returned, a call does not reach the dropped function. With the daemon stopped, main's first
 /// call of `ZZDROPPED`, registered from C so that nothing has looked it up yet, waits on its macro
-/// search while a started activity, inside an `INTERPRET` that main's call waits to leave, lets
-/// the daemon answer and stops it again. Main's lookup of the registration then waits on the
-/// stopped daemon while the activity runs `RxFuncDrop`, whose request reaches the daemon after
-/// the lookup's. The lookup finds the registration, the drop removes it, and neither the first
+/// search while a started activity runs one long clause, a product of numbers of as many digits as
+/// main found to take a second. During that clause, which main's call waits for, the daemon
+/// answers and is stopped again. Main's lookup of the registration then waits on the stopped
+/// daemon while the activity runs `RxFuncDrop`, whose request reaches the daemon after the
+/// lookup's. The lookup finds the registration, the drop removes it, and neither the first
 /// call nor a call after the drop runs the function.
 // spec: native.threads.blocking
 #[test]
@@ -647,8 +648,17 @@ fn a_lookup_overtaken_by_a_drop_is_not_kept() {
     std::fs::write(
         work.join("program.rex"),
         r#".local~phase = 0
+digits = 2000
+do until time('E') > 1
+  digits = digits * 2
+  numeric digits digits
+  factor = copies(7, digits)
+  call time 'R'
+  product = factor * factor
+end
+numeric digits
 say 'registered' .reg~new~register('ZZDROPPED', 'orxclassic1', 'MyTestExtFunc')
-d = .dropper~new~start('run')
+d = .dropper~new~start('run', digits)
 'kill -STOP $(cat "$REXX_API_DIR"/rxapi.*.lock)'
 .local~phase = 1
 call try 'first'
@@ -666,11 +676,17 @@ caught:
 ::method register external "LIBRARY orxclassic TestRegisterFunctionDll"
 ::class dropper
 ::method run
+  use arg digits
+  numeric digits digits
+  factor = copies(7, digits)
   do until .phase = 1
   end
-  interpret "'kill -CONT $(cat ""$REXX_API_DIR""/rxapi.*.lock)'; call time 'R';",
-    "do until time('E') > 0.5; end;",
-    "'kill -STOP $(cat ""$REXX_API_DIR""/rxapi.*.lock)'"
+  call time 'R'
+  do until time('E') > 0.3
+  end
+  '(sleep 0.2; kill -CONT $(cat "$REXX_API_DIR"/rxapi.*.lock); sleep 0.3;',
+    'kill -STOP $(cat "$REXX_API_DIR"/rxapi.*.lock)) >/dev/null 2>&1 &'
+  product = factor * factor
   call time 'R'
   do until time('E') > 0.3
   end
