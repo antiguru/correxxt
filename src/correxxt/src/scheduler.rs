@@ -4130,7 +4130,9 @@ impl Interp {
                 }
                 Some(ready) if ready != me => {
                     if buried {
+                        // The strand runs the one picked here first.
                         self.activities.ready.push_front(ready);
+                        self.activities.handoff = Some(ready);
                         match self.start_strand(me, ended)? {
                             Some(true) => return Ok(Waited::Woken),
                             Some(false) => {
@@ -4139,6 +4141,7 @@ impl Interp {
                             }
                             None => {
                                 self.activities.ready.pop_front();
+                                self.activities.handoff = None;
                             }
                         }
                     }
