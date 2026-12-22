@@ -3080,8 +3080,8 @@
 <a href=#3080 id=3080 data-nosnippet>3080</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(binding) = <span class="self">self</span>.library_externals.get(<span class="kw-2">&amp;</span>template).cloned() {
 <a href=#3081 id=3081 data-nosnippet>3081</a>            <span class="self">self</span>.library_externals.insert(method, binding);
 <a href=#3082 id=3082 data-nosnippet>3082</a>        }
-<a href=#3083 id=3083 data-nosnippet>3083</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(program) = <span class="self">self</span>.external_packages.get(<span class="kw-2">&amp;</span>template).copied() {
-<a href=#3084 id=3084 data-nosnippet>3084</a>            <span class="self">self</span>.external_packages.insert(method, program);
+<a href=#3083 id=3083 data-nosnippet>3083</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(declared) = <span class="self">self</span>.external_packages.get(<span class="kw-2">&amp;</span>template).copied() {
+<a href=#3084 id=3084 data-nosnippet>3084</a>            <span class="self">self</span>.external_packages.insert(method, declared);
 <a href=#3085 id=3085 data-nosnippet>3085</a>        }
 <a href=#3086 id=3086 data-nosnippet>3086</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(code) = <span class="self">self</span>.defined_library_codes.get(<span class="kw-2">&amp;</span>template).copied() {
 <a href=#3087 id=3087 data-nosnippet>3087</a>            <span class="self">self</span>.defined_library_codes.insert(method, code);

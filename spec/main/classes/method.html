@@ -1106,6 +1106,33 @@ bad: say arg(1) '=&gt;' condition('o')~code
 0 0
 .k~method("plain")~isPackage(1) =&gt; 93.902
 </code></pre>
+<div class="rule" id="r-class.method.external-flags"><a href="#r-class.method.external-flags">[class.method.external-flags]</a></div>
+<p>A method that a directive binds to a library with <code>EXTERNAL</code> answers
+<code>isGuarded</code>, <code>isPackage</code>, <code>isPrivate</code>, <code>isProtected</code> and <code>isAttribute</code> by the
+options of that directive, as a method written in Rexx does.</p>
+<pre><code class="language-rexx">do name over .array~of('U', 'G', 'K', 'P', 'R', 'A', 'A=', 'C')
+  m = .k~method(name)
+  say name m~isGuarded m~isPackage m~isPrivate m~isProtected m~isAttribute
+end
+::class k
+::method u unguarded external 'LIBRARY specfixture FxSelf'
+::method g external 'LIBRARY specfixture FxSelf'
+::method k package external 'LIBRARY specfixture FxSelf'
+::method p private external 'LIBRARY specfixture FxSelf'
+::method r protected external 'LIBRARY specfixture FxSelf'
+::attribute a get unguarded external 'LIBRARY specfixture GetFxPartial'
+::attribute a set package external 'LIBRARY specfixture FxObjSet'
+::method c external 'LIBRARY specfixture FxSelf'
+</code></pre>
+<pre><code class="language-output">U 0 0 0 0 0
+G 1 0 0 0 0
+K 1 1 0 0 0
+P 1 0 1 0 0
+R 1 0 0 1 0
+A 0 0 0 0 1
+A= 1 1 0 0 1
+C 1 0 0 0 0
+</code></pre>
 <div class="rule" id="r-class.method.isprivate"><a href="#r-class.method.isprivate">[class.method.isprivate]</a></div>
 <p><code>isPrivate</code> answers <code>1</code> for a private method and <code>0</code> for every other. A method
 is private when <code>PRIVATE</code> was declared or

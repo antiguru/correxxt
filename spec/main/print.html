@@ -11987,6 +11987,31 @@ call raisesReturn =&gt; ok
 inner clause
 interpret "do; return; finally; say 'inner clause'; end" =&gt; 98.953
 </code></pre>
+<div class="rule" id="r-instr.finally.dynamic.end"><a href="instructions/finally.html#r-instr.finally.dynamic.end">[instr.finally.dynamic.end]</a></div>
+<p>Where an internal routine that a FINALLY clause calls runs off the end of the
+program, the routine itself raises the error of <a href="instructions/finally.html#r-instr.finally.dynamic">the previous
+rule</a>: a trap that it has inherited or set takes the
+error there, and a RETURN from the trap returns from the routine.</p>
+<pre><code class="language-rexx">signal on syntax
+do
+  nop
+finally
+  call endsOff
+  say 'after the call'
+end
+say 'after the block'
+exit
+syntax:
+  say 'trap' condition('O')~code sigl
+  return
+endsOff:
+  say 'in endsOff'
+</code></pre>
+<pre><code class="language-output">in endsOff
+trap 98.953 14
+after the call
+after the block
+</code></pre>
 <blockquote>
 <p><strong>Note.</strong> A NOTREADY handler queued inside FINALLY cannot leave it with
 EXIT. Its EXIT raises 98.953 before the second cleanup instruction can run.</p>
@@ -25244,6 +25269,29 @@ e: say arg(1) '=&gt;' condition('o')~code
 .own~new =&gt; String
 </code></pre>
 <h2 id="order-of-creation"><a class="header" href="#order-of-creation">Order of creation</a></h2>
+<div class="rule" id="r-dir.class.package"><a href="directives/class.html#r-dir.class.package">[dir.class.package]</a></div>
+<p>The <a href="directives/../classes/class.html#r-class.class.package"><code>package</code></a> of a class that ::CLASS creates is the
+package that the directive stands in, from the creation of the class on, so
+also while the class runs INIT. An INIT that a class inherits can so look up
+the classes and routines of the inheriting class's package. The class itself
+is not among them before INIT has returned, as <a href="directives/index.html#r-dir.index.install">the installation
+rule</a> says.</p>
+<pre><code class="language-rexx">say 'later' (.sub~package == .context~package)
+::class base
+::method init class
+  forward class (super) continue
+  say self~id (self~package == .context~package) self~package~findRoutine('r')~call
+  say self~id (self~package~findClass(self~id) == self)
+::class sub subclass base
+::routine r
+  return 'found'
+</code></pre>
+<pre><code class="language-output">BASE 1 found
+BASE 0
+SUB 1 found
+SUB 0
+later 1
+</code></pre>
 <div class="rule" id="r-dir.class.forward"><a href="directives/class.html#r-dir.class.forward">[dir.class.forward]</a></div>
 <p>A class may name a class that the package declares further on, in SUBCLASS,
 MIXINCLASS, METACLASS or INHERIT. The classes are created in text order,
@@ -43524,6 +43572,33 @@ bad: say arg(1) '=&gt;' condition('o')~code
 1 1
 0 0
 .k~method("plain")~isPackage(1) =&gt; 93.902
+</code></pre>
+<div class="rule" id="r-class.method.external-flags"><a href="classes/method.html#r-class.method.external-flags">[class.method.external-flags]</a></div>
+<p>A method that a directive binds to a library with <code>EXTERNAL</code> answers
+<code>isGuarded</code>, <code>isPackage</code>, <code>isPrivate</code>, <code>isProtected</code> and <code>isAttribute</code> by the
+options of that directive, as a method written in Rexx does.</p>
+<pre><code class="language-rexx">do name over .array~of('U', 'G', 'K', 'P', 'R', 'A', 'A=', 'C')
+  m = .k~method(name)
+  say name m~isGuarded m~isPackage m~isPrivate m~isProtected m~isAttribute
+end
+::class k
+::method u unguarded external 'LIBRARY specfixture FxSelf'
+::method g external 'LIBRARY specfixture FxSelf'
+::method k package external 'LIBRARY specfixture FxSelf'
+::method p private external 'LIBRARY specfixture FxSelf'
+::method r protected external 'LIBRARY specfixture FxSelf'
+::attribute a get unguarded external 'LIBRARY specfixture GetFxPartial'
+::attribute a set package external 'LIBRARY specfixture FxObjSet'
+::method c external 'LIBRARY specfixture FxSelf'
+</code></pre>
+<pre><code class="language-output">U 0 0 0 0 0
+G 1 0 0 0 0
+K 1 1 0 0 0
+P 1 0 1 0 0
+R 1 0 0 1 0
+A 0 0 0 0 1
+A= 1 1 0 0 1
+C 1 0 0 0 0
 </code></pre>
 <div class="rule" id="r-class.method.isprivate"><a href="classes/method.html#r-class.method.isprivate">[class.method.isprivate]</a></div>
 <p><code>isPrivate</code> answers <code>1</code> for a private method and <code>0</code> for every other. A method
@@ -113348,11 +113423,12 @@ register one are <a href="native/../builtins/rxfuncadd.html">RXFUNCADD</a>,
 <a href="native/../builtins/rxfuncdrop.html">RXFUNCDROP</a>. Those pages state what they say
 without a library of the chapter's own; this chapter adds what needs one.</p>
 <h2 id="the-fixture-libraries"><a class="header" href="#the-fixture-libraries">The fixture libraries</a></h2>
-<p>The examples of this chapter call three small libraries that come with this
-book, <code>specfixture</code>, <code>specclassic</code> and <code>specnewer</code>. Their source is the file
-<code>spec/fixture/specfixture.cpp</code>, written against the public interface only, and
-the runner of the examples compiles it and puts the directory of the libraries
-on the search path of the loader, so a program finds them by name, as it would
+<p>The examples of this chapter call small libraries that come with this book,
+<code>specfixture</code>, <code>specclassic</code>, <code>specnewer</code>, <code>specraising</code> and <code>speccalling</code>.
+Their source is the file <code>spec/fixture/specfixture.cpp</code>, written against the
+public interface only, and the runner of the examples compiles it and puts the
+directory of the libraries on the search path of the loader, so a program finds
+them by name, as it would
 find any library installed on the host. No entry keeps anything from one call
 to the next.</p>
 <p><code>specfixture</code> has a package entry, which provides these routines:</p>
@@ -113384,6 +113460,10 @@ to the next.</p>
 <tr><td><code>FxThrowObjectRaise</code></td><td>a condition directory</td><td>throws the condition the directory describes, then raises <code>SYNTAX 40.900</code> with the message <code>after</code>, and answers <code>returned</code></td></tr>
 <tr><td><code>FxSendKeep</code></td><td>an object and a message name</td><td>sends the message, sets the caller's variable <code>SEEN</code> to the <code>THROWN</code> entry of the condition the message left pending, or to <code>none</code>, and answers <code>returned</code>, leaving the condition pending</td></tr>
 <tr><td><code>FxConditionRc</code></td><td>a condition directory, <code>raise</code> or <code>throw</code>, and optionally an entry name</td><td>raises the condition the directory describes, or throws it where the second argument is <code>throw</code>, sets the caller's variable <code>SEEN</code> to the entry the third argument names, <code>RC</code> where it is omitted, of the condition <code>GetConditionInfo</code> then gives, or to <code>none</code>, and answers <code>returned</code></td></tr>
+<tr><td><code>FxConditionPut</code></td><td>a condition name, an entry name and optionally a value</td><td>raises the condition with the description <code>described</code> and the result <code>res</code>, or <code>SYNTAX 40.1</code> for the name <code>SYNTAX</code>, puts the value into that entry of the object <code>GetConditionInfo</code> then gives, or removes the entry where there is no value, and answers <code>returned</code></td></tr>
+<tr><td><code>FxNewArray</code></td><td>a size</td><td>the Array that <code>NewArray</code> makes for that size</td></tr>
+<tr><td><code>FxCallRoutine</code></td><td>a Routine and an Array</td><td>calls the routine with the items of the Array through <code>CallRoutine</code> and answers its result, <code>no result</code>, or <code>condition</code> and the code of a condition it raised, which it clears</td></tr>
+<tr><td><code>FxStillLives</code></td><td>an object, a second object and a logical value</td><td>sends <code>NEW</code> to the first object, releases its reference to the answer where the value is <code>1</code>, sends <code>RUN</code> to the second object, and answers whether the answer to <code>NEW</code> still lives</td></tr>
 <tr><td><code>FxSetVar</code>, <code>FxGetVar</code>, <code>FxDropVar</code></td><td>a variable name, and for <code>FxSetVar</code> a value</td><td>set, get (or <code>(unset)</code>) and drop a variable of the caller</td></tr>
 <tr><td><code>FxNumeric</code></td><td>none</td><td>the caller's <code>DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
 <tr><td><code>FxOnThread</code></td><td>an object and a message name</td><td>starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers <code>1</code> at once</td></tr>
@@ -113422,6 +113502,11 @@ there is, with the one routine <code>FxNewer</code>. Its loader would set
 <p><code>specraising</code> has a package entry whose loader raises <code>SYNTAX 93.900</code> with the
 message <code>raising loader</code>, and whose one routine is the classic function
 <code>FxClassicJoin</code>, as <code>specclassic</code>'s.</p>
+<p><code>speccalling</code> has a package entry whose loader calls two library routines
+through <code>CallRoutine</code>, each with one argument: <code>RxCalcSqrt</code> of <code>rxmath</code> with
+<code>2</code>, and <code>SysStemSort</code> with the stem name <code>x.</code>. It leaves each answer, or the
+number of the error the call raised, in the entries <code>SPECCALLING.SQRT</code> and
+<code>SPECCALLING.STEM</code> of <code>.local</code>. Its one routine is <code>FxClassicJoin</code> as well.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="loading"><a class="header" href="#loading">Loading</a></h1>
 <p class="references">rexxref: Directives &gt; ::ROUTINE; Functions &gt; Built-in Functions &gt; RXFUNCADD</p>
 <p>A native library provides code in one of two forms. A library with a <em>package
@@ -114386,7 +114471,8 @@ SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 <code>GetConditionInfo</code> gives, also to a routine whose message raised a <code>SYNTAX</code>
 condition. A routine that clears such a condition leaves none of its entries
-to a later condition. The condition object is a copy, not the Directory itself.</p>
+to a later condition. The condition object is a copy, not the Directory that
+the condition was raised from.</p>
 <pre><code class="language-rexx">d = .directory~new
 d~condition = 'SYNTAX'
 d~code = '40.1'
@@ -114461,6 +114547,60 @@ h: say 'handler'; return
 ::requires 'specfixture' LIBRARY
 </code></pre>
 <pre><code class="language-output">x Array
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.shared"><a href="native/calls.html#r-native.calls.condition-object.shared">[native.calls.condition-object.shared]</a></div>
+<p>The object that <code>GetConditionInfo</code> gives a routine is the condition object
+itself. What the routine puts into it, replaces or removes stays so when a
+CALL ON or SIGNAL ON trap or a CATCH clause takes the condition, and
+CONDITION('D'), the RC variable that the taking sets and, for a condition other
+than <code>SYNTAX</code>, the result of the call are those of the object as the routine
+left it. The taking sets the entry <code>INSTRUCTION</code>. A <code>SYNTAX</code> condition also
+sets <code>RC</code>, <code>ERRORTEXT</code>, <code>MESSAGE</code>, <code>POSITION</code>, <code>PROGRAM</code>, <code>PACKAGE</code> and
+<code>PROPAGATED</code> again, and has an empty Array for <code>ADDITIONAL</code> where the routine
+removed it. What a condition does whose <code>CONDITION</code> entry, or for a <code>SYNTAX</code>
+condition whose <code>CODE</code> entry, the routine replaced or removed is not specified.</p>
+<pre><code class="language-rexx">call on error name h
+r = fxconditionput('ERROR', 'RC', .array~of(1, 2))
+say 'after' rc~class~id r
+say 'result' fxconditionput('ERROR', 'RESULT', 'other')
+call fxconditionput 'ERROR', 'DESCRIPTION', 'changed'
+call fxconditionput 'ERROR', 'EXTRA', 'x'
+call fxconditionput 'ERROR', 'POSITION'
+do
+  call fxconditionput 'USER U', 'EXTRA', 'y'
+catch c = user u
+  say c~extra c~instruction c~propagated condition('d')
+end
+signal on error name s
+call fxconditionput 'ERROR', 'RC', 7
+exit
+h: o = condition('o')
+  say 'handler' condition('d') o~instruction o~extra o~hasIndex('POSITION') o~propagated
+  return
+s: say 'signal' rc condition('o')~rc condition('o')~instruction
+signal on syntax name e
+call fxconditionput 'SYNTAX', 'EXTRA', 'z'
+e: o = condition('o'); say o~code o~extra o~rc
+signal on syntax name f
+call fxconditionput 'SYNTAX', 'RC', 5
+f: o = condition('o'); say o~code o~rc rc
+signal on syntax name g
+call fxconditionput 'SYNTAX', 'ADDITIONAL'
+g: say condition('o')~additional~items
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">handler described CALL The NIL object 1 0
+after Array res
+result other
+handler described CALL The NIL object 1 0
+handler changed CALL The NIL object 1 0
+handler described CALL x 1 0
+handler described CALL The NIL object 0 0
+y CATCH 0 described
+signal 7 7 SIGNAL
+40.1 z 40
+40.1 40 40
+0
 </code></pre>
 <div class="rule" id="r-native.calls.condition-object.frames"><a href="native/calls.html#r-native.calls.condition-object.frames">[native.calls.condition-object.frames]</a></div>
 <p>Where the <code>TRACEBACK</code> and <code>STACKFRAMES</code> entries of that Directory are both
@@ -115136,6 +115276,59 @@ say fxnumeric()
 </code></pre>
 <pre><code class="language-output">9 0 SCIENTIFIC
 20 2 ENGINEERING
+</code></pre>
+<div class="rule" id="r-native.calls.no-caller"><a href="native/calls.html#r-native.calls.no-caller">[native.calls.no-caller]</a></div>
+<p>A routine that native code calls through <code>CallRoutine</code> has no caller. The
+settings it reads are the defaults, so its NUMERIC DIGITS is 9 whatever the
+clause that the native code runs from has set, and it reaches no variables: a
+stem that it is given by name is not found, and SYSDUMPVARIABLES lists nothing.
+This holds for the routines of the libraries that come with the interpreter as
+for any other, and also where no program runs yet, as in a package loader. A
+stem object that it is given is that stem.</p>
+<pre><code class="language-rexx">numeric digits 5
+x.0 = 2; x.1 = 'b'; x.2 = 'a'
+say rxcalcsqrt(2) fxcallroutine(.routines~sqrt, .array~of(2))
+say fxcallroutine(.routines~sort, .array~of('x.')) x.1 x.2
+say fxcallroutine(.routines~sort, .array~of(x.)) x.1 x.2
+say .local~speccalling.sqrt .local~speccalling.stem
+::routine sqrt external 'LIBRARY rxmath RxCalcSqrt'
+::routine sort external 'LIBRARY rexxutil SysStemSort'
+::requires 'rxmath' LIBRARY
+::requires 'specfixture' LIBRARY
+::requires 'speccalling' LIBRARY
+</code></pre>
+<pre><code class="language-output">1.4142 1.41421356
+condition 40.919 b a
+0 a b
+1.41421356 40919
+</code></pre>
+<h2 id="objects"><a class="header" href="#objects">Objects</a></h2>
+<div class="rule" id="r-native.calls.new-array"><a href="native/calls.html#r-native.calls.new-array">[native.calls.new-array]</a></div>
+<p>The Array that <code>NewArray</code> makes for the size 0 has no dimension yet, as the one
+that <a href="native/../classes/array.html#r-class.array.new"><code>new</code></a> makes without a size. For any other size it has
+one dimension of that size.</p>
+<pre><code class="language-rexx">say fxnewarray(0)~dimension fxnewarray(0)~items .array~new~dimension .array~new(0)~dimension
+say fxnewarray(3)~dimension fxnewarray(3)~dimension(1) fxnewarray(3)~items
+a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">0 0 0 1
+1 3 0
+2
+</code></pre>
+<div class="rule" id="r-native.calls.released"><a href="native/calls.html#r-native.calls.released">[native.calls.released]</a></div>
+<p>An object that a message sent by a native routine answers is held until the
+routine returns or releases its reference to the object. An object that it has
+released, and that nothing else holds, can be collected while the routine
+runs.</p>
+<pre><code class="language-rexx">say fxstilllives(.t, .g, .false) fxstilllives(.t, .g, .true)
+::requires 'specfixture' LIBRARY
+::class t
+::class g
+::method run class
+  return gc('FORCE')
+</code></pre>
+<pre><code class="language-output">1 0
 </code></pre>
 <h2 id="methods-15"><a class="header" href="#methods-15">Methods</a></h2>
 <div class="rule" id="r-native.calls.method"><a href="native/calls.html#r-native.calls.method">[native.calls.method]</a></div>

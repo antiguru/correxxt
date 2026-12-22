@@ -656,6 +656,29 @@ e: say arg(1) '=&gt;' condition('o')~code
 .own~new =&gt; String
 </code></pre>
 <h2 id="order-of-creation"><a class="header" href="#order-of-creation">Order of creation</a></h2>
+<div class="rule" id="r-dir.class.package"><a href="#r-dir.class.package">[dir.class.package]</a></div>
+<p>The <a href="../classes/class.html#r-class.class.package"><code>package</code></a> of a class that ::CLASS creates is the
+package that the directive stands in, from the creation of the class on, so
+also while the class runs INIT. An INIT that a class inherits can so look up
+the classes and routines of the inheriting class's package. The class itself
+is not among them before INIT has returned, as <a href="index.html#r-dir.index.install">the installation
+rule</a> says.</p>
+<pre><code class="language-rexx">say 'later' (.sub~package == .context~package)
+::class base
+::method init class
+  forward class (super) continue
+  say self~id (self~package == .context~package) self~package~findRoutine('r')~call
+  say self~id (self~package~findClass(self~id) == self)
+::class sub subclass base
+::routine r
+  return 'found'
+</code></pre>
+<pre><code class="language-output">BASE 1 found
+BASE 0
+SUB 1 found
+SUB 0
+later 1
+</code></pre>
 <div class="rule" id="r-dir.class.forward"><a href="#r-dir.class.forward">[dir.class.forward]</a></div>
 <p>A class may name a class that the package declares further on, in SUBCLASS,
 MIXINCLASS, METACLASS or INHERIT. The classes are created in text order,

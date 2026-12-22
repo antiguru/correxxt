@@ -208,11 +208,12 @@ register one are <a href="../builtins/rxfuncadd.html">RXFUNCADD</a>,
 <a href="../builtins/rxfuncdrop.html">RXFUNCDROP</a>. Those pages state what they say
 without a library of the chapter's own; this chapter adds what needs one.</p>
 <h2 id="the-fixture-libraries"><a class="header" href="#the-fixture-libraries">The fixture libraries</a></h2>
-<p>The examples of this chapter call three small libraries that come with this
-book, <code>specfixture</code>, <code>specclassic</code> and <code>specnewer</code>. Their source is the file
-<code>spec/fixture/specfixture.cpp</code>, written against the public interface only, and
-the runner of the examples compiles it and puts the directory of the libraries
-on the search path of the loader, so a program finds them by name, as it would
+<p>The examples of this chapter call small libraries that come with this book,
+<code>specfixture</code>, <code>specclassic</code>, <code>specnewer</code>, <code>specraising</code> and <code>speccalling</code>.
+Their source is the file <code>spec/fixture/specfixture.cpp</code>, written against the
+public interface only, and the runner of the examples compiles it and puts the
+directory of the libraries on the search path of the loader, so a program finds
+them by name, as it would
 find any library installed on the host. No entry keeps anything from one call
 to the next.</p>
 <p><code>specfixture</code> has a package entry, which provides these routines:</p>
@@ -244,6 +245,10 @@ to the next.</p>
 <tr><td><code>FxThrowObjectRaise</code></td><td>a condition directory</td><td>throws the condition the directory describes, then raises <code>SYNTAX 40.900</code> with the message <code>after</code>, and answers <code>returned</code></td></tr>
 <tr><td><code>FxSendKeep</code></td><td>an object and a message name</td><td>sends the message, sets the caller's variable <code>SEEN</code> to the <code>THROWN</code> entry of the condition the message left pending, or to <code>none</code>, and answers <code>returned</code>, leaving the condition pending</td></tr>
 <tr><td><code>FxConditionRc</code></td><td>a condition directory, <code>raise</code> or <code>throw</code>, and optionally an entry name</td><td>raises the condition the directory describes, or throws it where the second argument is <code>throw</code>, sets the caller's variable <code>SEEN</code> to the entry the third argument names, <code>RC</code> where it is omitted, of the condition <code>GetConditionInfo</code> then gives, or to <code>none</code>, and answers <code>returned</code></td></tr>
+<tr><td><code>FxConditionPut</code></td><td>a condition name, an entry name and optionally a value</td><td>raises the condition with the description <code>described</code> and the result <code>res</code>, or <code>SYNTAX 40.1</code> for the name <code>SYNTAX</code>, puts the value into that entry of the object <code>GetConditionInfo</code> then gives, or removes the entry where there is no value, and answers <code>returned</code></td></tr>
+<tr><td><code>FxNewArray</code></td><td>a size</td><td>the Array that <code>NewArray</code> makes for that size</td></tr>
+<tr><td><code>FxCallRoutine</code></td><td>a Routine and an Array</td><td>calls the routine with the items of the Array through <code>CallRoutine</code> and answers its result, <code>no result</code>, or <code>condition</code> and the code of a condition it raised, which it clears</td></tr>
+<tr><td><code>FxStillLives</code></td><td>an object, a second object and a logical value</td><td>sends <code>NEW</code> to the first object, releases its reference to the answer where the value is <code>1</code>, sends <code>RUN</code> to the second object, and answers whether the answer to <code>NEW</code> still lives</td></tr>
 <tr><td><code>FxSetVar</code>, <code>FxGetVar</code>, <code>FxDropVar</code></td><td>a variable name, and for <code>FxSetVar</code> a value</td><td>set, get (or <code>(unset)</code>) and drop a variable of the caller</td></tr>
 <tr><td><code>FxNumeric</code></td><td>none</td><td>the caller's <code>DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
 <tr><td><code>FxOnThread</code></td><td>an object and a message name</td><td>starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers <code>1</code> at once</td></tr>
@@ -282,6 +287,11 @@ there is, with the one routine <code>FxNewer</code>. Its loader would set
 <p><code>specraising</code> has a package entry whose loader raises <code>SYNTAX 93.900</code> with the
 message <code>raising loader</code>, and whose one routine is the classic function
 <code>FxClassicJoin</code>, as <code>specclassic</code>'s.</p>
+<p><code>speccalling</code> has a package entry whose loader calls two library routines
+through <code>CallRoutine</code>, each with one argument: <code>RxCalcSqrt</code> of <code>rxmath</code> with
+<code>2</code>, and <code>SysStemSort</code> with the stem name <code>x.</code>. It leaves each answer, or the
+number of the error the call raised, in the entries <code>SPECCALLING.SQRT</code> and
+<code>SPECCALLING.STEM</code> of <code>.local</code>. Its one routine is <code>FxClassicJoin</code> as well.</p>
 
                     </main>
 
