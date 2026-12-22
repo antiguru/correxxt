@@ -731,6 +731,36 @@ inner clause
 interpret "do; return; finally; say 'inner clause'; end" => 98.953
 ```
 
+r[instr.finally.dynamic.end]
+Where an internal routine that a FINALLY clause calls runs off the end of the
+program, the routine itself raises the error of [the previous
+rule](r:instr.finally.dynamic): a trap that it has inherited or set takes the
+error there, and a RETURN from the trap returns from the routine.
+
+```rexx
+signal on syntax
+do
+  nop
+finally
+  call endsOff
+  say 'after the call'
+end
+say 'after the block'
+exit
+syntax:
+  say 'trap' condition('O')~code sigl
+  return
+endsOff:
+  say 'in endsOff'
+```
+
+```output
+in endsOff
+trap 98.953 14
+after the call
+after the block
+```
+
 > **Note.** A NOTREADY handler queued inside FINALLY cannot leave it with
 > EXIT. Its EXIT raises 98.953 before the second cleanup instruction can run.
 
