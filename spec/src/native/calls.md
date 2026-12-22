@@ -550,7 +550,8 @@ SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 `GetConditionInfo` gives, also to a routine whose message raised a `SYNTAX`
 condition. A routine that clears such a condition leaves none of its entries
-to a later condition. The condition object is a copy, not the Directory itself.
+to a later condition. The condition object is a copy, not the Directory that
+the condition was raised from.
 
 ```rexx
 d = .directory~new
@@ -638,6 +639,65 @@ h: say 'handler'; return
 
 ```output
 x Array
+```
+
+r[native.calls.condition-object.shared]
+The object that `GetConditionInfo` gives a routine is the condition object
+itself. What the routine puts into it, replaces or removes stays so when a
+CALL ON or SIGNAL ON trap or a CATCH clause takes the condition, and
+CONDITION('D'), the RC variable that the taking sets and, for a condition other
+than `SYNTAX`, the result of the call are those of the object as the routine
+left it. The taking sets the entry `INSTRUCTION`. A `SYNTAX` condition also
+sets `RC`, `ERRORTEXT`, `MESSAGE`, `POSITION`, `PROGRAM`, `PACKAGE` and
+`PROPAGATED` again, and has an empty Array for `ADDITIONAL` where the routine
+removed it. What a condition does whose `CONDITION` entry, or for a `SYNTAX`
+condition whose `CODE` entry, the routine replaced or removed is not specified.
+
+```rexx
+call on error name h
+r = fxconditionput('ERROR', 'RC', .array~of(1, 2))
+say 'after' rc~class~id r
+say 'result' fxconditionput('ERROR', 'RESULT', 'other')
+call fxconditionput 'ERROR', 'DESCRIPTION', 'changed'
+call fxconditionput 'ERROR', 'EXTRA', 'x'
+call fxconditionput 'ERROR', 'POSITION'
+do
+  call fxconditionput 'USER U', 'EXTRA', 'y'
+catch c = user u
+  say c~extra c~instruction c~propagated condition('d')
+end
+signal on error name s
+call fxconditionput 'ERROR', 'RC', 7
+exit
+h: o = condition('o')
+  say 'handler' condition('d') o~instruction o~extra o~hasIndex('POSITION') o~propagated
+  return
+s: say 'signal' rc condition('o')~rc condition('o')~instruction
+signal on syntax name e
+call fxconditionput 'SYNTAX', 'EXTRA', 'z'
+e: o = condition('o'); say o~code o~extra o~rc
+signal on syntax name f
+call fxconditionput 'SYNTAX', 'RC', 5
+f: o = condition('o'); say o~code o~rc rc
+signal on syntax name g
+call fxconditionput 'SYNTAX', 'ADDITIONAL'
+g: say condition('o')~additional~items
+::requires 'specfixture' LIBRARY
+```
+
+```output
+handler described CALL The NIL object 1 0
+after Array res
+result other
+handler described CALL The NIL object 1 0
+handler changed CALL The NIL object 1 0
+handler described CALL x 1 0
+handler described CALL The NIL object 0 0
+y CATCH 0 described
+signal 7 7 SIGNAL
+40.1 z 40
+40.1 40 40
+0
 ```
 
 r[native.calls.condition-object.frames]

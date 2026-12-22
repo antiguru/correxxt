@@ -568,6 +568,33 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
+// Raises the condition `name` with the description `described` and the result `res`, or SYNTAX
+// 40.1 where `name` is SYNTAX, asks for its condition object, and puts `value` into that object's
+// entry `entry`, or removes the entry where there is no value.
+// Serves r[native.calls.condition-object.shared].
+RexxRoutine3(CSTRING, FxConditionPut, CSTRING, name, CSTRING, entry, OPTIONAL_RexxObjectPtr, value)
+{
+    if (strcmp(name, "SYNTAX") == 0)
+    {
+        context->RaiseException0(Rexx_Error_Incorrect_call_external);
+    }
+    else
+    {
+        context->RaiseCondition(name, context->String("described"), NULLOBJECT,
+                                context->String("res"));
+    }
+    RexxDirectoryObject condition = context->GetConditionInfo();
+    if (value != NULLOBJECT)
+    {
+        context->DirectoryPut(condition, value, entry);
+    }
+    else
+    {
+        context->DirectoryRemove(condition, entry);
+    }
+    return "returned";
+}
+
 // Answers an Array that NewArray makes with `size` slots.
 // Serves r[native.calls.new-array].
 RexxRoutine1(RexxArrayObject, FxNewArray, size_t, size)
@@ -719,6 +746,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
     REXX_TYPED_ROUTINE(FxConditionRc, FxConditionRc),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
+    REXX_TYPED_ROUTINE(FxConditionPut, FxConditionPut),
     REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
     REXX_TYPED_ROUTINE(FxStillLives, FxStillLives),
