@@ -47,7 +47,8 @@ r[oosockets.options.option]
 `SO_ERROR`, which it then clears. With a value, it sets the option first and
 returns what it is then, which the system may have changed: it may round a
 buffer size, for one. The name is required (`SYNTAX 93.901`) and must have a
-string value (`88.909`); a name that is not one of the names raises `88.917`.
+string value (`88.909`); a name that is not one of the names raises `88.917`
+([the unknown name rule](r:oosockets.options.unknown)).
 A value must be a whole number (`88.903`), `0` or `1` for an option that is on
 or off (`88.927`), and more than 0 for `TCP_KEEPCNT`, `TCP_KEEPIDLE` and
 `TCP_KEEPINTVL` (`88.905`); the options of the traffic class and the hop
@@ -164,6 +165,35 @@ bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
 88.905 sendBufferSize 1.5
 1 1
 88.905 sendBufferSize -1
+```
+
+r[oosockets.options.unknown]
+The `SYNTAX 88.917` of a name that is not an option's names the class whose
+`options` lists the names: the nearest of the package's socket classes the
+socket is an instance of, so that a socket of a subclass the program defines
+names the package's class it inherits from.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+m = .MulticastSocket~new(0)
+o = .Own~new(0, "127.0.0.1")
+do s over srv, m, o
+  do
+    s~option("NO_SUCH")
+  catch c = syntax
+    parse value c~additional[2] with " ." class "~"
+    say c~code class
+  end
+end
+m~close; o~close; srv~close
+::requires "oosockets.cls"
+::class Own subclass UDPSocket
+```
+
+```output
+88.917 TCPServerSocket
+88.917 MulticastSocket
+88.917 UDPSocket
 ```
 
 r[oosockets.options.readonly]

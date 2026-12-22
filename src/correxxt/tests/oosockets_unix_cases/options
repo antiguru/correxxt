@@ -1,4 +1,4 @@
-# spec: oosockets.options.unix oosockets.options.sizes
+# spec: oosockets.options.unix oosockets.options.sizes oosockets.options.unknown
 # The options of the Unix domain sockets, which have none of TCP's and IP's.
 
 # a Unix domain socket refuses the options of TCP and IP, and its tables
@@ -49,6 +49,8 @@ c = oo:UnixSocket~new(path)
 call try 'srv~option("SO_RCVBUF", 0)'
 call try 'srv~option("SO_SNDBUF", -1)'
 call try 'c~option("SO_RCVBUF", "x")'
+call try 'c~option("NO_SUCH")'
+call try 'srv~option("NO_SUCH")'
 say datatype(c~option("SO_SNDBUF", 0), "W") datatype(srv~option("SO_SNDBUF", 4096), "W")
 c~close; srv~close
 exit
@@ -65,4 +67,6 @@ rc> 0
 out> 88.905 receiveBufferSize 0
 out> 88.905 sendBufferSize -1
 out> 88.903 value x
+out> 88.917 name must be one of the names .UnixSocket~options has; found NO_SUCH
+out> 88.917 name must be one of the names .UnixServerSocket~options has; found NO_SUCH
 out> 1 1

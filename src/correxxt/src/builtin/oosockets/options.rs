@@ -15,6 +15,7 @@
 
 use std::time::Duration;
 
+use correxxt_api::callbacks::Surface as _;
 use correxxt_core::ObjRef;
 use correxxt_num::Number;
 use rustix::fd::OwnedFd;
@@ -971,18 +972,50 @@ fn arg(args: &[Option<ObjRef>], index: usize) -> Option<ObjRef> {
     args.get(index).copied().flatten()
 }
 
-/// The name argument (88.909 without a string value, 88.917 for one that is
-/// no option's name).
-fn name_argument(interp: &mut Interp, value: ObjRef) -> Result<Name, Failure> {
+/// The name argument of `receiver`'s `option` (88.909 without a string
+/// value, 88.917 for one that is no option's name, naming the class whose
+/// `options` lists the names).
+fn name_argument(interp: &mut Interp, receiver: ObjRef, value: ObjRef) -> Result<Name, Failure> {
     if !crate::redirect::is_string(interp, value) {
         return Err(Raised::syntax(88, 909, vec![b"name".to_vec()]).into());
     }
     let text = address::text_argument(interp, value)?;
-    Name::find(&text).ok_or_else(|| {
-        let mut found = b"must be one of the names .TCPSocket~options has; found ".to_vec();
-        found.extend_from_slice(&text);
-        Raised::syntax(88, 917, vec![b"name".to_vec(), found]).into()
-    })
+    if let Some(name) = Name::find(&text) {
+        return Ok(name);
+    }
+    let class = package_class(interp, receiver);
+    let mut found = format!("must be one of the names .{class}~options has; found ").into_bytes();
+    found.extend_from_slice(&text);
+    Err(Raised::syntax(88, 917, vec![b"name".to_vec(), found]).into())
+}
+
+/// The socket classes of the package, each before the classes it inherits
+/// from.
+const SOCKET_CLASSES: [(&[u8], &str); 8] = [
+    (b"TLSSOCKET", "TLSSocket"),
+    (b"UNIXSOCKET", "UnixSocket"),
+    (b"TCPSOCKET", "TCPSocket"),
+    (b"TLSSERVERSOCKET", "TLSServerSocket"),
+    (b"UNIXSERVERSOCKET", "UnixServerSocket"),
+    (b"TCPSERVERSOCKET", "TCPServerSocket"),
+    (b"MULTICASTSOCKET", "MulticastSocket"),
+    (b"UDPSOCKET", "UDPSocket"),
+];
+
+/// The nearest of the package's socket classes `receiver` is an instance
+/// of (`r[oosockets.options.unknown]`).
+fn package_class(interp: &mut Interp, receiver: ObjRef) -> &'static str {
+    let Some(of) = interp.class_of_value(receiver) else {
+        return "TCPSocket";
+    };
+    for (upper, id) in SOCKET_CLASSES {
+        if let Some(class) = interp.find_class(upper, true)
+            && interp.classes().is_a(of, class)
+        {
+            return id;
+        }
+    }
+    "TCPSocket"
 }
 
 fn answer(interp: &mut Interp, value: Value) -> Answered {
@@ -1035,13 +1068,14 @@ fn values(socket: &OptionSocket<'_>) -> Vec<(Name, Value)> {
 /// `option(name [, value])` of a socket whose engine view `with` gives.
 pub(crate) fn option_method(
     interp: &mut Interp,
+    receiver: ObjRef,
     args: &[Option<ObjRef>],
     with: impl FnOnce(
         &mut dyn FnMut(&mut OptionSocket<'_>) -> Result<Value, Failure>,
     ) -> Result<Value, Failure>,
 ) -> Answered {
     check_count(args, 1, 2)?;
-    let name = name_argument(interp, arg(args, 0).unwrap_or(ObjRef::NIL))?;
+    let name = name_argument(interp, receiver, arg(args, 0).unwrap_or(ObjRef::NIL))?;
     let value = match arg(args, 1) {
         Some(value) => Some(address::text_argument(interp, value)?),
         None => None,
@@ -1191,7 +1225,7 @@ pub(crate) fn stream_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let connection = stream::connection(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let mut state = connection.borrow_mut();
         run(&mut state.option_socket())
     })
@@ -1568,7 +1602,7 @@ pub(crate) fn server_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let shared = super::server::server(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let state = shared.borrow();
         let mut kept = Kept::default();
         run(&mut state.option_socket(&mut kept))
@@ -1701,7 +1735,7 @@ pub(crate) fn udp_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let shared = super::udp::udp(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let state = shared.borrow();
         let mut kept = Kept::default();
         run(&mut state.option_socket(&mut kept))

@@ -2,7 +2,7 @@
 # spec: oosockets.options.readonly oosockets.options.absent oosockets.options.server
 # spec: oosockets.options.options oosockets.options.attributes oosockets.options.keepalive
 # spec: oosockets.options.linger.attribute oosockets.options.closed oosockets.options.nodelay
-# spec: oosockets.options.range oosockets.options.sizes
+# spec: oosockets.options.range oosockets.options.sizes oosockets.options.unknown
 # The options of the socket classes: the names, what each class has, what a
 # closed socket answers, and the attributes.
 
@@ -351,3 +351,31 @@ out> 88.903 value x
 out> 1 1
 out> 1 1
 out> 88.905 receiveBufferSize 0
+
+# an unknown option's name names the nearest of the package's classes the socket is an instance of
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+u = oo:UDPSocket~new(0, "127.0.0.1")
+m = .OwnMulticast~new(0)
+o = .OwnServer~new(0, "127.0.0.1")
+do s over c, srv, u, m, o
+  do
+    s~option("NO_SUCH")
+  catch e = syntax
+    parse value e~additional[2] with " ." class "~"
+    say e~code class
+  end
+end
+c~close; srv~close; u~close; m~close; o~close
+::requires "oosockets.cls" namespace oo
+::class OwnMulticast subclass oo:MulticastSocket
+::class OwnServer subclass oo:TCPServerSocket
+::class UDPSocket
+----
+rc> 0
+out> 88.917 TCPSocket
+out> 88.917 TCPServerSocket
+out> 88.917 UDPSocket
+out> 88.917 MulticastSocket
+out> 88.917 TCPServerSocket
