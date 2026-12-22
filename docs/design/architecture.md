@@ -181,8 +181,16 @@ table, not guessed.
   returns within the slice costs no thread. A call made by a callback that a thread lent the baton
   for, as a server lends it for a callback of the call it serves, is served by that thread, which
   waits for the callback anyway (`Baton::lend_serving`, `Interp::start_vacancy_server`), so that
-  callback recursion whose calls block does not start a thread a level. A returned call whose server runs an activity inside a nested construct waits for
-  it to leave the construct (Deviation 235). Before the slice, or without another activity, the
+  callback recursion whose calls block does not start a thread a level. A vacancy handed to a server
+  begins a strand of the baton (`baton.rs`), and the scheduler's state on the Rust stack below it,
+  the loops' owners and set aside activities, vacancies, lends and recalls, waits as a strand set
+  aside with it (`scheduler::Strand`). The server runs a loop that no activity owns
+  (`Interp::serve_vacancy`), since the activity that made the call can end before the server does.
+  Once the call has returned and a loop nested on the server picks its activity, that loop hands the
+  calling thread a turn (`Interp::take_turn`), even inside a nested construct, and the two threads
+  take turns at their loops' picks. The server's own loop hands the baton on for good: it ends the
+  strand once it picks an activity whose frames lie on another, or once none is ready and another
+  strand's loop can wait for the next. Before the slice, or without another activity, the
   first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
   from starts none, so a program with one activity pays nothing. A thread that calls back and finds
   the pool gives it none runs its callback in the vacancy itself, as a callback takes a free baton

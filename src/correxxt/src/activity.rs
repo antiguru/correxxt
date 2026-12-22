@@ -11,7 +11,7 @@ use crate::error::{Failure, FailureSite};
 use crate::plan::Package;
 use crate::{CallContext, FragmentLevel, NativeFrame, PendingTrap};
 
-/// One trace line's delivery, on [`Interp::deliveries`](crate::Interp).
+/// One trace line's delivery, on [`Activity::delivery`].
 #[derive(Default)]
 pub(crate) struct Delivery {
     /// `None` until the line's `TraceObject` is made, then how many
@@ -108,6 +108,16 @@ pub(crate) struct Activity {
     /// what a refusal of a receiver of another class names
     /// ([`crate::Interp::receiver_kind_name`]).
     pub(crate) native_method: Option<correxxt_core::MethodId>,
+    /// While [`Interp::run_loaded`] installs a program's directives, the
+    /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
+    /// `Some` says an install is running, the inner value is its caller's.
+    /// The install runs in the activation that then runs the main body, so
+    /// a `::CONSTANT` expression and a `::REQUIRES` prologue start from it.
+    pub(crate) install_caller: Option<Option<correxxt_num::Settings>>,
+    /// While a package's directives install, how the activation that installs
+    /// them was entered, which a `::CONSTANT` expression's level lists below
+    /// it.
+    pub(crate) install_call: Option<crate::activation::CallType>,
     /// The thread context every native call and package hook is handed,
     /// which an extension may keep for as long as this interpreter runs;
     /// made by the first ([`crate::Interp::thread_context`]).
@@ -343,6 +353,8 @@ pub(crate) struct Activity {
     /// that reaches this answers rc 0 with the trace lines on stderr
     /// (`corpus/oracle-crashes.txt` entry 14, dropped).
     pub(crate) routing_trace: bool,
+    /// The delivery, while there is one ([`Activity::routing_trace`]).
+    pub(crate) delivery: Option<Box<Delivery>>,
     /// Whether this activity delivers a trace line another activity wrote, to
     /// the end of that line's `LINEOUT`.
     pub(crate) delivering: bool,
@@ -668,6 +680,7 @@ impl Activity {
             splits_owed,
             deferred_level,
             routing_trace,
+            delivery: _,
             rerun_pending,
             // State the shortcut does not consult.
             // A quiet method raises nothing, so no trap a FINALLY clause
@@ -680,6 +693,8 @@ impl Activity {
             builtin_answered_nothing: _,
             // Read only by a refusal a running primitive raises.
             native_method: _,
+            install_caller: _,
+            install_call: _,
             value_buffer: _,
             running: _,
             trace_cache: _,
@@ -870,6 +885,8 @@ impl Activity {
             method_levels: Vec::new(),
             deferred_level: None,
             native_method: None,
+            install_caller: None,
+            install_call: None,
             clause_state: ClauseState::new(),
             flat_loops: Vec::new(),
             flat_top: None,
@@ -928,6 +945,7 @@ impl Activity {
             fragments: Vec::new(),
             fragment_clause: 0,
             routing_trace: false,
+            delivery: None,
             delivering: false,
             delivers_for: None,
             delivery_clauses: 0,
@@ -1077,6 +1095,8 @@ impl Activity {
             deferred_level,
             // An identity, which holds no object.
             native_method: _,
+            install_caller: _,
+            install_call: _,
             clause_state: _,
             // The `DO OVER` snapshot sits in a register held for the loop's
             // lifetime, and `RootSet` reaches a register as a temp.
@@ -1147,6 +1167,7 @@ impl Activity {
             fragments: _,
             fragment_clause: _,
             routing_trace: _,
+            delivery: _,
             delivering: _,
             delivers_for: _,
             delivery_clauses: _,
