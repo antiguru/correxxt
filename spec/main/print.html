@@ -128906,7 +128906,7 @@ after 9
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
-<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a></p>
+<p class="deviations">Deviations: <a href="rxsock/../deviations.html#deviation-204">D204</a>, <a href="rxsock/../deviations.html#deviation-217">D217</a>, <a href="rxsock/../deviations.html#deviation-258">D258</a></p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="rxsock/index.html">the
 rxsock library</a> shares holds here too: <a href="rxsock/index.html#r-rxsock.index.available">the availability
@@ -129194,8 +129194,10 @@ every interface and a free port, whatever port the stem names, and <code>SockSen
 on a datagram socket answers <code>-1</code> with the error <code>22</code> and sends nothing, whether
 or not the socket is connected. A connection to the address <code>0.0.0.0</code> of the
 family <code>AF_INET</code>, unlike one to the address read as all zeros, reaches this host
-at <code>127.0.0.1</code>. On other systems, what the three calls do with an address read as
-all zeros, and where a connection to <code>0.0.0.0</code> goes, are unspecified.</p>
+at <code>127.0.0.1</code>. On macOS, <code>SockBind</code> binds to every interface and a free
+port, and <code>SockSendTo</code> answers <code>-1</code>. On systems other than Linux and macOS,
+what the three calls do with an address read as all zeros is unspecified.
+Where a connection to <code>0.0.0.0</code> goes outside Linux is unspecified.</p>
 <pre><code class="language-rexx">srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
 a.family = 'AF_INET'; a.port = 0; a.addr = '0.0.0.0'
 say SockBind(srv, 'a.') SockListen(srv, 5) SockGetSockName(srv, 'n.')
@@ -129245,6 +129247,11 @@ say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClos
 -1 22 -1 EWOULDBLOCK
 0 0 0 0 0 0
 </code></pre>
+<div class="rule" id="r-rxsock.sockets.deviation.258"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258">[rxsock.sockets.deviation.258]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-258">Deviation 258</a></div>
+<p>On macOS, <code>SockConnect</code> with an address read as all zeros answers <code>-1</code> and a
+previously unbound stream socket remains unbound and can still connect. A stem
+whose default value is the empty string supplies all three fields; with no
+explicit fields it has the same results for these calls on macOS.</p>
 <h2 id="options-and-modes"><a class="header" href="#options-and-modes">Options and modes</a></h2>
 <div class="rule" id="r-rxsock.sockets.options"><a href="rxsock/sockets.html#r-rxsock.sockets.options">[rxsock.sockets.options]</a></div>
 <p><code>SockGetSockOpt(socket, level, option, variable)</code> sets the variable that <code>variable</code>
@@ -155719,6 +155726,13 @@ does. ooRexx's Windows values come from a reading of the ooRexx 5.3.0 source
 that the owner approved, not from a run on Windows. Ruled by the owner on
 2026-12-21 (#1721).</p>
 <p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.deviation.257"><code>native.header.deviation.257</code></a>.</p>
+<h2 id="deviation-258"><a class="header" href="#deviation-258">258. A failed connection to an unset address on macOS</a></h2>
+<p>On macOS, a stream socket remains unbound and reusable after <code>SockConnect</code>
+fails with an address read as all zeros. In the observed ooRexx run, the socket
+received a local port and a subsequent connection failed with <code>EISCONN</code>. The
+owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
+(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258">rule</a>, #1894).</p>
+<p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258"><code>rxsock.sockets.deviation.258</code></a>.</p>
 
                     </main>
 
