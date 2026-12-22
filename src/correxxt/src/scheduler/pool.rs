@@ -28,12 +28,13 @@ pub(crate) const STRAND_BOUND: usize = if cfg!(target_pointer_width = "64") {
 };
 
 /// [`STRAND_BOUND`], or fewer where the process may not use the address space
-/// for that many stacks of `stack` bytes: their share stays at half of what
-/// it may use, so that the heap keeps room.
+/// for that many stacks of `stack` bytes: their share stays at a quarter of
+/// what it may use, so that the threads of native calls and the heap keep
+/// room.
 fn strand_bound(stack: usize) -> usize {
     #[cfg(target_os = "linux")]
     if let Some(limit) = rustix::process::getrlimit(rustix::process::Resource::As).current {
-        let fit = usize::try_from(limit).unwrap_or(usize::MAX) / 2 / stack.max(1);
+        let fit = usize::try_from(limit).unwrap_or(usize::MAX) / 4 / stack.max(1);
         return fit.min(STRAND_BOUND);
     }
     #[cfg(not(target_os = "linux"))]
