@@ -1457,6 +1457,26 @@ condition 40.919 b a
 1.41421356 40919
 ```
 
+## Objects
+
+r[native.calls.new-array]
+The Array that `NewArray` makes for the size 0 has no dimension yet, as the one
+that [`new`](r:class.array.new) makes without a size. For any other size it has
+one dimension of that size.
+
+```rexx
+say fxnewarray(0)~dimension fxnewarray(0)~items .array~new~dimension .array~new(0)~dimension
+say fxnewarray(3)~dimension fxnewarray(3)~dimension(1) fxnewarray(3)~items
+a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
+::requires 'specfixture' LIBRARY
+```
+
+```output
+0 0 0 1
+1 3 0
+2
+```
+
 ## Methods
 
 r[native.calls.method]

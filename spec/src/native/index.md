@@ -82,6 +82,7 @@ to the next.
 | `FxThrowObjectRaise` | a condition directory | throws the condition the directory describes, then raises `SYNTAX 40.900` with the message `after`, and answers `returned` |
 | `FxSendKeep` | an object and a message name | sends the message, sets the caller's variable `SEEN` to the `THROWN` entry of the condition the message left pending, or to `none`, and answers `returned`, leaving the condition pending |
 | `FxConditionRc` | a condition directory, `raise` or `throw`, and optionally an entry name | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the entry the third argument names, `RC` where it is omitted, of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
+| `FxNewArray` | a size | the Array that `NewArray` makes for that size |
 | `FxCallRoutine` | a Routine and an Array | calls the routine with the items of the Array through `CallRoutine` and answers its result, `no result`, or `condition` and the code of a condition it raised, which it clears |
 | `FxSetVar`, `FxGetVar`, `FxDropVar` | a variable name, and for `FxSetVar` a value | set, get (or `(unset)`) and drop a variable of the caller |
 | `FxNumeric` | none | the caller's `DIGITS`, `FUZZ` and `FORM` |

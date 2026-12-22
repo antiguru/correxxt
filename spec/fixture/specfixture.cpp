@@ -568,6 +568,13 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
+// Answers an Array that NewArray makes with `size` slots.
+// Serves r[native.calls.new-array].
+RexxRoutine1(RexxArrayObject, FxNewArray, size_t, size)
+{
+    return context->NewArray(size);
+}
+
 // Calls the routine object `routine` with the items of `arguments`: its answer, `no result`, or
 // `condition` and the code of a condition it raised, which is cleared.
 // Serves r[native.calls.no-caller].
@@ -691,6 +698,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
     REXX_TYPED_ROUTINE(FxConditionRc, FxConditionRc),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
+    REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),

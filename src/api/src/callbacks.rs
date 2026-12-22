@@ -1341,6 +1341,11 @@ impl Activation<'_> {
             });
             return std::ptr::null_mut();
         }
+        if size == 0 {
+            // `.array~new(0)` has one dimension; this Array has none yet
+            // (`r[native.calls.new-array]`).
+            return self.array_of(SLOT, &[]);
+        }
         let class = self.class(SLOT, "Array");
         self.send_for_handle(SLOT, class, b"NEW", &[Argument::Number(size)])
     }
