@@ -2468,7 +2468,7 @@ impl Host for Interp {
     fn whole_number(&mut self, value: i64) -> ObjRef {
         match ObjRef::small_int(value) {
             Some(object) => object,
-            None => self.text(value.to_string().as_bytes()),
+            None => self.new_string(value.to_string().as_bytes()),
         }
     }
 
@@ -2759,6 +2759,14 @@ impl Host for Interp {
             .expect("a native activation is running")
             .locals
             .release(handle, |object| lives(heap, object));
+    }
+
+    fn mark_temporaries(&mut self) -> usize {
+        self.roots.activity().temps_len()
+    }
+
+    fn release_temporaries(&mut self, mark: usize) {
+        self.roots.activity_mut().truncate_temps(mark);
     }
 
     fn surface(&mut self) -> Option<&mut dyn correxxt_api::callbacks::Surface> {

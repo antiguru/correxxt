@@ -1477,6 +1477,25 @@ a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
 2
 ```
 
+r[native.calls.released]
+An object that a message sent by a native routine answers is held until the
+routine returns or releases its reference to the object. An object that it has
+released, and that nothing else holds, can be collected while the routine
+runs.
+
+```rexx
+say fxstilllives(.t, .g, .false) fxstilllives(.t, .g, .true)
+::requires 'specfixture' LIBRARY
+::class t
+::class g
+::method run class
+  return gc('FORCE')
+```
+
+```output
+1 0
+```
+
 ## Methods
 
 r[native.calls.method]

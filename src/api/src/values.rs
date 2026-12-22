@@ -649,6 +649,18 @@ pub trait Host {
         self.locals().release(handle, |_| true);
     }
 
+    /// Marks where the host's temporary roots stand, for
+    /// [`Host::release_temporaries`]. A host that keeps none answers zero.
+    fn mark_temporaries(&mut self) -> usize {
+        0
+    }
+
+    /// Drops the temporary roots the host has taken since `mark`: what a
+    /// callback answered is a local reference by then, and nothing else it
+    /// made is rooted for the length of the native call
+    /// (`r[native.calls.released]`).
+    fn release_temporaries(&mut self, _mark: usize) {}
+
     /// What the callback tables reach beyond the conversions, or `None` for a
     /// host that serves only the conversions, whose callbacks then refuse.
     fn surface(&mut self) -> Option<&mut dyn Surface> {

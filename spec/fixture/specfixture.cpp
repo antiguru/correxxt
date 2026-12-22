@@ -594,6 +594,27 @@ RexxRoutine2(RexxObjectPtr, FxCallRoutine, RexxObjectPtr, routine, RexxArrayObje
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Sends NEW to `source`, and releases the reference to the object that answers where `release` is
+// true. Then sends RUN to `collector` and answers whether the object still lives.
+// Serves r[native.calls.released].
+RexxRoutine3(logical_t, FxStillLives, RexxObjectPtr, source, RexxObjectPtr, collector,
+             logical_t, release)
+{
+    RexxObjectPtr weak = context->FindClass("WEAKREFERENCE");
+    RexxObjectPtr made = context->SendMessage0(source, "NEW");
+    RexxObjectPtr reference = context->SendMessage1(weak, "NEW", made);
+    if (release)
+    {
+        context->ReleaseLocalReference(made);
+    }
+    for (int i = 0; i < 5; i++)
+    {
+        context->SendMessage0(source, "NEW");
+    }
+    context->SendMessage0(collector, "RUN");
+    return context->SendMessage0(reference, "VALUE") != context->Nil();
+}
+
 // ---------------------------------------------------------------------------------------------
 // Methods.
 
@@ -700,6 +721,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxNewArray, FxNewArray),
     REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
+    REXX_TYPED_ROUTINE(FxStillLives, FxStillLives),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),
     REXX_TYPED_ROUTINE(FxDropVar, FxDropVar),

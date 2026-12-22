@@ -396,7 +396,9 @@ const DOUBLE_DIGITS: usize = 9;
 
 impl Activation<'_> {
     /// Runs `serve` against the host's [`Surface`], or records `slot` as
-    /// refused and answers `refused` where the host has none.
+    /// refused and answers `refused` where the host has none. The temporary
+    /// roots `serve` leaves are dropped, so an object it answers that a
+    /// collection could take is one it registered.
     fn with_surface<R>(
         &self,
         slot: &'static str,
@@ -408,7 +410,10 @@ impl Activation<'_> {
             refuse(slot);
             return refused;
         }
-        serve(&mut cx)
+        let mark = cx.host.mark_temporaries();
+        let answer = serve(&mut cx);
+        cx.host.release_temporaries(mark);
+        answer
     }
 
     /// The object `handle` names in this activation, or `None`.
@@ -1119,26 +1124,20 @@ impl Activation<'_> {
         arguments: &[Argument<'_>],
     ) -> Option<ObjRef> {
         let receiver = receiver?;
-        let mut objects = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            objects.push(match argument {
-                Argument::Handle(handle) => self.resolve(*handle),
-                Argument::Text(bytes) => {
-                    let mut cx = self.conversion();
-                    let string = cx.host.new_string(bytes);
-                    cx.host.register_local(string);
-                    Some(string)
-                }
-                Argument::Number(number) => {
-                    let mut cx = self.conversion();
-                    let value = i64::try_from(*number).unwrap_or(i64::MAX);
-                    let object = cx.host.whole_number(value);
-                    cx.host.register_local(object);
-                    Some(object)
-                }
-            });
-        }
         self.with_surface(slot, None, |cx| {
+            // An argument made here is a temporary root for this send alone,
+            // and no local reference: the extension has no handle to release.
+            let mut objects = Vec::with_capacity(arguments.len());
+            for argument in arguments {
+                objects.push(match argument {
+                    Argument::Handle(handle) => cx.host.resolve(*handle),
+                    Argument::Text(bytes) => Some(cx.host.new_string(bytes)),
+                    Argument::Number(number) => {
+                        let value = i64::try_from(*number).unwrap_or(i64::MAX);
+                        Some(cx.host.whole_number(value))
+                    }
+                });
+            }
             let surface = cx.host.surface().expect("checked by with_surface");
             // A receiver of another class than `own` names is sent to as any
             // message is, which is what the member did before it ran the
