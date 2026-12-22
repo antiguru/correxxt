@@ -141,6 +141,10 @@ enum Before {
     /// ([`Op::EndBranch`]), and the jump past the `ELSE`
     /// when there is one to skip. The `IF` is at `owner`.
     ThenEnd { resume: Option<usize>, owner: usize },
+    /// The end of an `IF`'s `ELSE` branch: its clause boundary
+    /// ([`Op::EndBranch`]), which the true branch's jump past the `ELSE`
+    /// skips. The `IF` is at `owner`.
+    ElseEnd { owner: usize },
     /// A `SELECT`'s [`Op::EnterOtherwise`], in front of the `OTHERWISE` marker
     /// whose branch it opens a frame over. The `SELECT` is at this index.
     EnterOtherwise(usize),
@@ -188,17 +192,20 @@ struct WhenInfo {
 enum PatchKind {
     /// The instruction's own first op: run the instruction.
     Enter,
-    /// Where control resumes when it arrives at this instruction from
-    /// anywhere else, which is `Chunk::op_of`'s own answer: the branch-end
-    /// jump when there is one in front, so that a true branch finishing --
-    /// by falling off its end or by a nested construct's `Flow::Goto` landing
-    /// exactly on the boundary -- skips the `ELSE` rather than running it.
-    Resume,
     /// The false path of the `IF` at this index, which [`emit_before`]
     /// records as it emits that `IF`'s [`Before::ThenEnd`]: past that
     /// boundary and the ones of the `IF`s nested in its true branch, and
     /// short of every op an enclosing construct owes there.
     IfFalse(usize),
+    /// Where the true path of the `IF` at this index resumes past its `ELSE`,
+    /// which [`emit_before`] records as it emits that `IF`'s
+    /// [`Before::ElseEnd`]: past that boundary and the ones of the constructs
+    /// that end with the `ELSE` branch, and short of every op an enclosing
+    /// construct owes there. The branch-end jump in front of the `ELSE` goes
+    /// here, so that a true branch finishing -- by falling off its end or by
+    /// a nested construct's `Flow::Goto` landing exactly on the boundary --
+    /// skips the `ELSE` rather than running it.
+    PastElse(usize),
     /// The [`Op::EnterOtherwise`] of the `SELECT` at this index, which
     /// [`emit_before`] records as it emits it: past the ops the last listed
     /// `WHEN`'s branch owes in front of the `OTHERWISE`.
@@ -474,6 +481,7 @@ fn compile_attempt(
     // with an `OTHERWISE`, that `OTHERWISE`'s `Op::EnterOtherwise`
     // (`PatchKind::EnterOtherwise`).
     let mut landing: Vec<Option<u32>> = vec![None; len];
+    let mut past_else: Vec<Option<u32>> = vec![None; len];
 
     // Indexed by instruction: for an `END` that closes a repeating
     // `DO`/`LOOP`, that loop's own instruction index. Filled in at the header,
@@ -518,7 +526,13 @@ fn compile_attempt(
         }
         let opening = registers.mark();
         register_tops.push(opening.0);
-        emit_before(&mut ops, &mut patches, &mut landing, &mut before[index])?;
+        emit_before(
+            &mut ops,
+            &mut patches,
+            &mut landing,
+            &mut past_else,
+            &mut before[index],
+        )?;
         first_op_of.push(op_index(&ops)?);
         // A block with CATCH clauses opens its guard ahead of its own clause,
         // so that its header is covered (`r[instr.catch.covers]`). Its body
@@ -871,6 +885,13 @@ fn compile_attempt(
                         resume,
                         owner: index,
                     });
+                    // An `ELSE` branch owes the same boundary at its end as
+                    // the true branch does at its own (`r[cond.halt.raise]`
+                    // notices a host request there), and the true branch
+                    // jumps past it.
+                    if let Some(resume) = resume {
+                        before[resume].push(Before::ElseEnd { owner: index });
+                    }
                 }
                 // The `SELECT` clause is its `CASE` expression and nothing else,
                 // which is the boundary `run.rs`'s own `Select` arm measured
@@ -2241,7 +2262,13 @@ fn compile_attempt(
     }
     // A branch that ends at the body's own end still owes its boundary, and
     // there is no instruction iteration left to emit it in.
-    emit_before(&mut ops, &mut patches, &mut landing, &mut before[len])?;
+    emit_before(
+        &mut ops,
+        &mut patches,
+        &mut landing,
+        &mut past_else,
+        &mut before[len],
+    )?;
     // One entry past the last instruction, pushed after the loop above:
     // `run_bounded`'s absorption guard is inclusive, so a construct's
     // resume point can be `end`, one past its last instruction, and a table
@@ -2276,12 +2303,15 @@ fn compile_attempt(
         // `len`.
         let target = match patch.kind {
             PatchKind::Enter => first_op_of[patch.target],
-            PatchKind::Resume => op_of[patch.target],
             // Every `IF` pushed its `ThenEnd` at the instruction its false
             // path targets, and every instruction's entries and the end
             // one's were emitted above.
             PatchKind::IfFalse(owner) => landing[owner]
                 .expect("an IF's ThenEnd is emitted at its false target before patching"),
+            // Every `IF` with an `ELSE` pushed its `ElseEnd` where its true
+            // path resumes.
+            PatchKind::PastElse(owner) => past_else[owner]
+                .expect("an IF's ElseEnd is emitted where it resumes before patching"),
             // Likewise every `SELECT` with an `OTHERWISE` pushed its
             // `EnterOtherwise` in front of it.
             PatchKind::EnterOtherwise(select) => {
@@ -3720,6 +3750,7 @@ fn emit_before(
     ops: &mut Vec<Op>,
     patches: &mut Vec<Patch>,
     landing: &mut [Option<u32>],
+    past_else: &mut [Option<u32>],
     before: &mut [Before],
 ) -> Result<(), Width> {
     before.reverse();
@@ -3733,7 +3764,7 @@ fn emit_before(
     // order the reverse above gives them.
     before.sort_by_key(|entry| match entry {
         Before::SelectBranchEnd => 0,
-        Before::ThenEnd { .. } | Before::EnterOtherwise(_) => 1,
+        Before::ThenEnd { .. } | Before::ElseEnd { .. } | Before::EnterOtherwise(_) => 1,
         Before::BlockEnd => 2,
         Before::GuardJump { .. } => 3,
     });
@@ -3769,10 +3800,16 @@ fn emit_before(
                     patches.push(Patch {
                         op,
                         target: *resume,
-                        kind: PatchKind::Resume,
+                        kind: PatchKind::PastElse(*owner),
                     });
                 }
                 landing[*owner] = Some(if closes { start } else { op_index(ops)? });
+            }
+            // The true path lands past it as the false path lands past a
+            // `ThenEnd`, on the close when one goes first.
+            Before::ElseEnd { owner } => {
+                ops.push(Op::EndBranch);
+                past_else[*owner] = Some(if closes { start } else { op_index(ops)? });
             }
             Before::SelectBranchEnd | Before::BlockEnd => ops.push(Op::EndWhen),
             Before::GuardJump { target, kind } => {
