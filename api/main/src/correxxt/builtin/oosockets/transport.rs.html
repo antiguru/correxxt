@@ -239,64 +239,68 @@
 <a href=#239 id=239 data-nosnippet>239</a>    }
 <a href=#240 id=240 data-nosnippet>240</a>
 <a href=#241 id=241 data-nosnippet>241</a>    <span class="doccomment">/// Closes the connection, after TLS's goodbye as far as it goes without
-<a href=#242 id=242 data-nosnippet>242</a>    /// waiting.
-<a href=#243 id=243 data-nosnippet>243</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close(<span class="self">self</span>) {
-<a href=#244 id=244 data-nosnippet>244</a>        <span class="kw">match </span><span class="self">self </span>{
-<a href=#245 id=245 data-nosnippet>245</a>            Transport::Plain(plain) =&gt; {
-<a href=#246 id=246 data-nosnippet>246</a>                discard_unread(<span class="kw-2">&amp;</span>plain.socket);
-<a href=#247 id=247 data-nosnippet>247</a>                close(plain.socket)
-<a href=#248 id=248 data-nosnippet>248</a>            }
-<a href=#249 id=249 data-nosnippet>249</a>            Transport::Tls(secured) =&gt; <span class="kw">super</span>::secured::close(<span class="kw-2">*</span>secured),
-<a href=#250 id=250 data-nosnippet>250</a>        }
-<a href=#251 id=251 data-nosnippet>251</a>    }
-<a href=#252 id=252 data-nosnippet>252</a>
-<a href=#253 id=253 data-nosnippet>253</a>    <span class="doccomment">/// The socket, without a goodbye.
-<a href=#254 id=254 data-nosnippet>254</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>into_socket(<span class="self">self</span>) -&gt; OwnedFd {
-<a href=#255 id=255 data-nosnippet>255</a>        <span class="kw">match </span><span class="self">self </span>{
-<a href=#256 id=256 data-nosnippet>256</a>            Transport::Plain(plain) =&gt; plain.socket,
-<a href=#257 id=257 data-nosnippet>257</a>            Transport::Tls(secured) =&gt; secured.into_socket(),
-<a href=#258 id=258 data-nosnippet>258</a>        }
-<a href=#259 id=259 data-nosnippet>259</a>    }
-<a href=#260 id=260 data-nosnippet>260</a>}
-<a href=#261 id=261 data-nosnippet>261</a>
-<a href=#262 id=262 data-nosnippet>262</a><span class="doccomment">/// The most bytes [`discard_unread`] takes in.
-<a href=#263 id=263 data-nosnippet>263</a></span><span class="kw">const </span>DISCARD_AT_MOST: usize = <span class="number">1024 </span>* <span class="number">1024</span>;
-<a href=#264 id=264 data-nosnippet>264</a>
-<a href=#265 id=265 data-nosnippet>265</a><span class="doccomment">/// Takes in and drops what has come and was not read, without waiting. A
-<a href=#266 id=266 data-nosnippet>266</a>/// socket closed with bytes unread makes the system reset the connection,
-<a href=#267 id=267 data-nosnippet>267</a>/// where the peer is to see the close as the end of the stream
-<a href=#268 id=268 data-nosnippet>268</a>/// (`r[oosockets.index.errors.kind]`). What keeps coming after the bound is
-<a href=#269 id=269 data-nosnippet>269</a>/// left, as a peer that never stops sending is not waited for.
-<a href=#270 id=270 data-nosnippet>270</a></span><span class="kw">fn </span>discard_unread(socket: <span class="kw-2">&amp;</span>OwnedFd) {
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">let </span><span class="kw-2">mut </span>piece = [<span class="number">0u8</span>; <span class="number">16 </span>* <span class="number">1024</span>];
-<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">let </span><span class="kw-2">mut </span>taken = <span class="number">0</span>;
-<a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">while </span>taken &lt; DISCARD_AT_MOST {
-<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">match </span>rustix::net::recv(socket, <span class="kw-2">&amp;mut </span>piece, RecvFlags::empty()) {
-<a href=#275 id=275 data-nosnippet>275</a>            <span class="prelude-val">Ok</span>((<span class="number">0</span>, <span class="kw">_</span>)) | <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="kw">return</span>,
-<a href=#276 id=276 data-nosnippet>276</a>            <span class="prelude-val">Ok</span>((count, <span class="kw">_</span>)) =&gt; taken += count,
-<a href=#277 id=277 data-nosnippet>277</a>        }
-<a href=#278 id=278 data-nosnippet>278</a>    }
-<a href=#279 id=279 data-nosnippet>279</a>}
-<a href=#280 id=280 data-nosnippet>280</a>
-<a href=#281 id=281 data-nosnippet>281</a><span class="doccomment">/// The number of `socket`, as waits name it.
-<a href=#282 id=282 data-nosnippet>282</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raw(socket: <span class="kw-2">&amp;</span>OwnedFd) -&gt; SocketId {
-<a href=#283 id=283 data-nosnippet>283</a>    <span class="attr">#[cfg(unix)]
-<a href=#284 id=284 data-nosnippet>284</a>    </span>{
-<a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">use </span>rustix::fd::AsRawFd <span class="kw">as _</span>;
-<a href=#286 id=286 data-nosnippet>286</a>        socket.as_raw_fd()
-<a href=#287 id=287 data-nosnippet>287</a>    }
-<a href=#288 id=288 data-nosnippet>288</a>    <span class="attr">#[cfg(windows)]
-<a href=#289 id=289 data-nosnippet>289</a>    </span>{
-<a href=#290 id=290 data-nosnippet>290</a>        <span class="kw">use </span>std::os::windows::io::AsRawSocket <span class="kw">as _</span>;
-<a href=#291 id=291 data-nosnippet>291</a>        socket.as_raw_socket()
-<a href=#292 id=292 data-nosnippet>292</a>    }
-<a href=#293 id=293 data-nosnippet>293</a>}
-<a href=#294 id=294 data-nosnippet>294</a>
-<a href=#295 id=295 data-nosnippet>295</a><span class="doccomment">/// Closes `socket` once every wait of the process on it has been told: a
-<a href=#296 id=296 data-nosnippet>296</a>/// close from one activity ends another's wait on the socket
-<a href=#297 id=297 data-nosnippet>297</a>/// (`r[oosockets.tcpsocket.close.others]`).
-<a href=#298 id=298 data-nosnippet>298</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close(socket: OwnedFd) {
-<a href=#299 id=299 data-nosnippet>299</a>    <span class="kw">let </span>id = raw(<span class="kw-2">&amp;</span>socket);
-<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">crate</span>::builtin::rxsock::end_waits_on(id, <span class="kw">move </span>|| drop(socket));
-<a href=#301 id=301 data-nosnippet>301</a>}
+<a href=#242 id=242 data-nosnippet>242</a>    /// waiting, and drops what had come and was not read, so the peer sees
+<a href=#243 id=243 data-nosnippet>243</a>    /// the end of the stream and not a reset
+<a href=#244 id=244 data-nosnippet>244</a>    /// (`r[oosockets.tcpsocket.close.unread]`).
+<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close(<span class="self">self</span>) {
+<a href=#246 id=246 data-nosnippet>246</a>        <span class="kw">let </span>socket = <span class="kw">match </span><span class="self">self </span>{
+<a href=#247 id=247 data-nosnippet>247</a>            Transport::Plain(plain) =&gt; plain.socket,
+<a href=#248 id=248 data-nosnippet>248</a>            Transport::Tls(<span class="kw-2">mut </span>secured) =&gt; {
+<a href=#249 id=249 data-nosnippet>249</a>                secured.say_goodbye();
+<a href=#250 id=250 data-nosnippet>250</a>                secured.into_socket()
+<a href=#251 id=251 data-nosnippet>251</a>            }
+<a href=#252 id=252 data-nosnippet>252</a>        };
+<a href=#253 id=253 data-nosnippet>253</a>        discard_unread(<span class="kw-2">&amp;</span>socket);
+<a href=#254 id=254 data-nosnippet>254</a>        close(socket)
+<a href=#255 id=255 data-nosnippet>255</a>    }
+<a href=#256 id=256 data-nosnippet>256</a>
+<a href=#257 id=257 data-nosnippet>257</a>    <span class="doccomment">/// The socket, without a goodbye.
+<a href=#258 id=258 data-nosnippet>258</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>into_socket(<span class="self">self</span>) -&gt; OwnedFd {
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#260 id=260 data-nosnippet>260</a>            Transport::Plain(plain) =&gt; plain.socket,
+<a href=#261 id=261 data-nosnippet>261</a>            Transport::Tls(secured) =&gt; secured.into_socket(),
+<a href=#262 id=262 data-nosnippet>262</a>        }
+<a href=#263 id=263 data-nosnippet>263</a>    }
+<a href=#264 id=264 data-nosnippet>264</a>}
+<a href=#265 id=265 data-nosnippet>265</a>
+<a href=#266 id=266 data-nosnippet>266</a><span class="doccomment">/// The most bytes [`discard_unread`] takes in.
+<a href=#267 id=267 data-nosnippet>267</a></span><span class="kw">const </span>DISCARD_AT_MOST: usize = <span class="number">1024 </span>* <span class="number">1024</span>;
+<a href=#268 id=268 data-nosnippet>268</a>
+<a href=#269 id=269 data-nosnippet>269</a><span class="doccomment">/// Takes in and drops what has come and was not read, without waiting. A
+<a href=#270 id=270 data-nosnippet>270</a>/// socket closed with bytes unread makes the system reset the connection,
+<a href=#271 id=271 data-nosnippet>271</a>/// where the peer is to see the close as the end of the stream
+<a href=#272 id=272 data-nosnippet>272</a>/// (`r[oosockets.index.errors.kind]`). What keeps coming after the bound is
+<a href=#273 id=273 data-nosnippet>273</a>/// left, as a peer that never stops sending is not waited for.
+<a href=#274 id=274 data-nosnippet>274</a></span><span class="kw">fn </span>discard_unread(socket: <span class="kw-2">&amp;</span>OwnedFd) {
+<a href=#275 id=275 data-nosnippet>275</a>    <span class="kw">let </span><span class="kw-2">mut </span>piece = [<span class="number">0u8</span>; <span class="number">16 </span>* <span class="number">1024</span>];
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">let </span><span class="kw-2">mut </span>taken = <span class="number">0</span>;
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">while </span>taken &lt; DISCARD_AT_MOST {
+<a href=#278 id=278 data-nosnippet>278</a>        <span class="kw">match </span>rustix::net::recv(socket, <span class="kw-2">&amp;mut </span>piece, RecvFlags::empty()) {
+<a href=#279 id=279 data-nosnippet>279</a>            <span class="prelude-val">Ok</span>((<span class="number">0</span>, <span class="kw">_</span>)) | <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="kw">return</span>,
+<a href=#280 id=280 data-nosnippet>280</a>            <span class="prelude-val">Ok</span>((count, <span class="kw">_</span>)) =&gt; taken += count,
+<a href=#281 id=281 data-nosnippet>281</a>        }
+<a href=#282 id=282 data-nosnippet>282</a>    }
+<a href=#283 id=283 data-nosnippet>283</a>}
+<a href=#284 id=284 data-nosnippet>284</a>
+<a href=#285 id=285 data-nosnippet>285</a><span class="doccomment">/// The number of `socket`, as waits name it.
+<a href=#286 id=286 data-nosnippet>286</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raw(socket: <span class="kw-2">&amp;</span>OwnedFd) -&gt; SocketId {
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="attr">#[cfg(unix)]
+<a href=#288 id=288 data-nosnippet>288</a>    </span>{
+<a href=#289 id=289 data-nosnippet>289</a>        <span class="kw">use </span>rustix::fd::AsRawFd <span class="kw">as _</span>;
+<a href=#290 id=290 data-nosnippet>290</a>        socket.as_raw_fd()
+<a href=#291 id=291 data-nosnippet>291</a>    }
+<a href=#292 id=292 data-nosnippet>292</a>    <span class="attr">#[cfg(windows)]
+<a href=#293 id=293 data-nosnippet>293</a>    </span>{
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">use </span>std::os::windows::io::AsRawSocket <span class="kw">as _</span>;
+<a href=#295 id=295 data-nosnippet>295</a>        socket.as_raw_socket()
+<a href=#296 id=296 data-nosnippet>296</a>    }
+<a href=#297 id=297 data-nosnippet>297</a>}
+<a href=#298 id=298 data-nosnippet>298</a>
+<a href=#299 id=299 data-nosnippet>299</a><span class="doccomment">/// Closes `socket` once every wait of the process on it has been told: a
+<a href=#300 id=300 data-nosnippet>300</a>/// close from one activity ends another's wait on the socket
+<a href=#301 id=301 data-nosnippet>301</a>/// (`r[oosockets.tcpsocket.close.others]`).
+<a href=#302 id=302 data-nosnippet>302</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close(socket: OwnedFd) {
+<a href=#303 id=303 data-nosnippet>303</a>    <span class="kw">let </span>id = raw(<span class="kw-2">&amp;</span>socket);
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="kw">crate</span>::builtin::rxsock::end_waits_on(id, <span class="kw">move </span>|| drop(socket));
+<a href=#305 id=305 data-nosnippet>305</a>}
 </code></pre></div></section></main></body></html>

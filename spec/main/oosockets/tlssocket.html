@@ -595,9 +595,10 @@ once the handshake is made: the read raises <code>NOTREADY</code> and the socket
 <code>description</code> is <code>NOTREADY:EOF</code>. Bytes TLS has taken in and not handed over
 count for <code>chars</code>, <code>available</code> and <code>select</code> as bytes that have come.</p>
 <div class="rule" id="r-oosockets.tlssocket.close"><a href="#r-oosockets.tlssocket.close">[oosockets.tlssocket.close]</a></div>
-<p><code>close</code> and <code>shutdownOutput</code> tell the other end the connection closes before
-the socket's output is shut, after what was written (<a href="#r-oosockets.tlssocket.held">the held
-rule</a>). Where the other end has gone, a <code>close</code>
+<p>Once the handshake is made, <code>close</code> and <code>shutdownOutput</code> tell the other end the
+connection closes before the socket's output is shut, after what was written
+(<a href="#r-oosockets.tlssocket.held">the held rule</a>); before it, they say nothing, and
+the other end sees the connection end without TLS's closing message. Where the other end has gone, a <code>close</code>
 that had written everything but TLS's closing message ends as a close without
 TLS does, and one that had more left fails as a write whose connection failed
 does (<a href="#r-oosockets.tlssocket.deviation.253">the deviation rule</a>). <code>abort</code> says nothing and resets the

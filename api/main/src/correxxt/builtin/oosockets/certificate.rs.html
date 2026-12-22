@@ -127,24 +127,34 @@
 <a href=#127 id=127 data-nosnippet>127</a>    };
 <a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>iso = interp.text_built(moment.iso().into_bytes());
 <a href=#129 id=129 data-nosnippet>129</a>    interp.roots.activity_mut().push_temp(iso);
-<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>caller = interp.caller();
-<a href=#131 id=131 data-nosnippet>131</a>    <span class="prelude-val">Ok</span>(interp
-<a href=#132 id=132 data-nosnippet>132</a>        .send_message(class, <span class="string">b"FROMISODATE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(iso)], caller)<span class="question-mark">?
-<a href=#133 id=133 data-nosnippet>133</a>        </span>.unwrap_or(ObjRef::NIL))
-<a href=#134 id=134 data-nosnippet>134</a>}
-<a href=#135 id=135 data-nosnippet>135</a>
-<a href=#136 id=136 data-nosnippet>136</a><span class="doccomment">/// `fingerprintOf(der)`: the SHA-256 hash of a string, in upper-case
-<a href=#137 id=137 data-nosnippet>137</a>/// hexadecimal (`r[oosockets.certificate.fingerprintof]`).
-<a href=#138 id=138 data-nosnippet>138</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fingerprint_of(
-<a href=#139 id=139 data-nosnippet>139</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#140 id=140 data-nosnippet>140</a>    _receiver: ObjRef,
-<a href=#141 id=141 data-nosnippet>141</a>    _scope: ObjRef,
-<a href=#142 id=142 data-nosnippet>142</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#143 id=143 data-nosnippet>143</a>) -&gt; Answered {
-<a href=#144 id=144 data-nosnippet>144</a>    check_count(args, <span class="number">1</span>, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span>data = interp.string_representation(args[<span class="number">0</span>].unwrap_or(ObjRef::NIL))<span class="question-mark">?</span>;
-<a href=#146 id=146 data-nosnippet>146</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(
-<a href=#147 id=147 data-nosnippet>147</a>        interp.text_built(x509::hex(<span class="kw-2">&amp;</span>x509::sha256(<span class="kw-2">&amp;</span>data)).into_bytes()),
-<a href=#148 id=148 data-nosnippet>148</a>    ))
-<a href=#149 id=149 data-nosnippet>149</a>}
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="comment">// Offset 0, as the moment is in UTC (`r[oosockets.certificate.fields]`);
+<a href=#131 id=131 data-nosnippet>131</a>    // `fromIsoDate` without an offset takes the host's.
+<a href=#132 id=132 data-nosnippet>132</a>    </span><span class="kw">let </span>offset = <span class="kw">crate</span>::builtin::native_args::number(interp, <span class="number">0</span>);
+<a href=#133 id=133 data-nosnippet>133</a>    interp.roots.activity_mut().push_temp(offset);
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="kw">let </span>caller = interp.caller();
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="prelude-val">Ok</span>(interp
+<a href=#136 id=136 data-nosnippet>136</a>        .send_message(
+<a href=#137 id=137 data-nosnippet>137</a>            class,
+<a href=#138 id=138 data-nosnippet>138</a>            <span class="string">b"FROMISODATE"</span>,
+<a href=#139 id=139 data-nosnippet>139</a>            <span class="prelude-val">None</span>,
+<a href=#140 id=140 data-nosnippet>140</a>            <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(iso), <span class="prelude-val">Some</span>(offset)],
+<a href=#141 id=141 data-nosnippet>141</a>            caller,
+<a href=#142 id=142 data-nosnippet>142</a>        )<span class="question-mark">?
+<a href=#143 id=143 data-nosnippet>143</a>        </span>.unwrap_or(ObjRef::NIL))
+<a href=#144 id=144 data-nosnippet>144</a>}
+<a href=#145 id=145 data-nosnippet>145</a>
+<a href=#146 id=146 data-nosnippet>146</a><span class="doccomment">/// `fingerprintOf(der)`: the SHA-256 hash of a string, in upper-case
+<a href=#147 id=147 data-nosnippet>147</a>/// hexadecimal (`r[oosockets.certificate.fingerprintof]`).
+<a href=#148 id=148 data-nosnippet>148</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fingerprint_of(
+<a href=#149 id=149 data-nosnippet>149</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#150 id=150 data-nosnippet>150</a>    _receiver: ObjRef,
+<a href=#151 id=151 data-nosnippet>151</a>    _scope: ObjRef,
+<a href=#152 id=152 data-nosnippet>152</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#153 id=153 data-nosnippet>153</a>) -&gt; Answered {
+<a href=#154 id=154 data-nosnippet>154</a>    check_count(args, <span class="number">1</span>, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#155 id=155 data-nosnippet>155</a>    <span class="kw">let </span>data = interp.string_representation(args[<span class="number">0</span>].unwrap_or(ObjRef::NIL))<span class="question-mark">?</span>;
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(
+<a href=#157 id=157 data-nosnippet>157</a>        interp.text_built(x509::hex(<span class="kw-2">&amp;</span>x509::sha256(<span class="kw-2">&amp;</span>data)).into_bytes()),
+<a href=#158 id=158 data-nosnippet>158</a>    ))
+<a href=#159 id=159 data-nosnippet>159</a>}
 </code></pre></div></section></main></body></html>
