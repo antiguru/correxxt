@@ -598,9 +598,12 @@ impl Secured {
     }
 
     /// Has the session tell the peer that nothing more is written (TLS's
-    /// `close_notify`), which [`Secured::flush`] writes out.
+    /// `close_notify`), which [`Secured::flush`] writes out, once the
+    /// handshake is made.
     pub(crate) fn end_output(&mut self) {
-        if self.failed.is_none()
+        // Before the handshake is made nothing is said (`r[oosockets.tlssocket.close]`).
+        if !self.handshaking()
+            && self.failed.is_none()
             && let Some(session) = self.session.as_mut()
         {
             session.send_close_notify();
@@ -713,12 +716,6 @@ fn hello_body_name(body: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     None
-}
-
-/// Closes the socket of a session, after its goodbye.
-pub(crate) fn close(mut secured: Secured) {
-    secured.say_goodbye();
-    super::transport::close(secured.into_socket());
 }
 
 #[cfg(test)]
