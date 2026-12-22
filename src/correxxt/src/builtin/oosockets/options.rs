@@ -854,9 +854,18 @@ fn linger_value(text: &[u8]) -> Result<Option<(Vec<u8>, Duration)>, Failure> {
     }
 }
 
-/// The number a value of `name` is, as the option takes it.
-fn number_value(name: Name, text: &[u8]) -> Result<i64, Failure> {
+/// The number a value of `name` is, as the option takes it, for a socket of
+/// `class`.
+fn number_value(class: Class, name: Name, text: &[u8]) -> Result<i64, Failure> {
     match name {
+        // A server's and a datagram socket's buffer sizes take what the
+        // attributes take (`r[oosockets.options.sizes]`).
+        Name::RcvBuf if class.server() || class.datagram() => {
+            positive_value("receiveBufferSize", text)
+        }
+        Name::SndBuf if class.server() || class.datagram() => {
+            positive_value("sendBufferSize", text)
+        }
         Name::KeepIdle | Name::KeepIntvl | Name::KeepCnt => positive_value("value", text),
         Name::Broadcast
         | Name::Debug
@@ -945,7 +954,7 @@ fn write(socket: &mut OptionSocket<'_>, name: Name, text: &[u8]) -> Result<Value
         }
         _ => {}
     }
-    let number = number_value(name, text)?;
+    let number = number_value(class, name, text)?;
     if socket.closed() {
         return Err(socket.closed_failure(Some(name)));
     }

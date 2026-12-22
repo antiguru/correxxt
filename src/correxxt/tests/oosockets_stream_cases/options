@@ -2,7 +2,7 @@
 # spec: oosockets.options.readonly oosockets.options.absent oosockets.options.server
 # spec: oosockets.options.options oosockets.options.attributes oosockets.options.keepalive
 # spec: oosockets.options.linger.attribute oosockets.options.closed oosockets.options.nodelay
-# spec: oosockets.options.range
+# spec: oosockets.options.range oosockets.options.sizes
 # The options of the socket classes: the names, what each class has, what a
 # closed socket answers, and the attributes.
 
@@ -313,3 +313,41 @@ out> 88.907 value 0 255 0300
 out> 88.903 value 1.5
 out> 88.907 value 0 255 300
 out> 48.3 EBADF
+
+# a server's and a datagram socket's buffer sizes take what the attributes take, a connection's any whole number
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+u = oo:UDPSocket~new(0, "127.0.0.1")
+m = oo:MulticastSocket~new(0)
+call try 'srv~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", -1)'
+call try 'u~option("SO_RCVBUF", "x")'
+call try 'u~option("SO_SNDBUF", 0)'
+call try 'm~option("SO_RCVBUF", 1.5)'
+call try 'c~option("SO_RCVBUF", "x")'
+say datatype(c~option("SO_RCVBUF", 0), "W") datatype(c~option("SO_SNDBUF", -1), "W")
+say datatype(u~option("SO_SNDBUF", 4096), "W") datatype(srv~option("SO_RCVBUF", 4096), "W")
+u~close
+call try 'u~option("SO_RCVBUF", 0)'
+c~close; srv~close; m~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.905 receiveBufferSize 0
+out> 88.905 sendBufferSize -1
+out> 88.905 receiveBufferSize x
+out> 88.905 sendBufferSize 0
+out> 88.905 receiveBufferSize 1.5
+out> 88.903 value x
+out> 1 1
+out> 1 1
+out> 88.905 receiveBufferSize 0

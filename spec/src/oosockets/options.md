@@ -51,7 +51,9 @@ string value (`88.909`); a name that is not one of the names raises `88.917`.
 A value must be a whole number (`88.903`), `0` or `1` for an option that is on
 or off (`88.927`), and more than 0 for `TCP_KEEPCNT`, `TCP_KEEPIDLE` and
 `TCP_KEEPINTVL` (`88.905`); the options of the traffic class and the hop
-limit take the numbers [the range rule](r:oosockets.options.range) gives. An
+limit take the numbers [the range rule](r:oosockets.options.range) gives, and
+the buffer sizes those [the sizes rule](r:oosockets.options.sizes) gives.
+An
 option the system does not take raises
 `SYNTAX 48.3` with the option's name before the words of the error.
 
@@ -123,6 +125,45 @@ bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
 88.907 value -1 255 256
 40 1
 88.907 value 0 255 -1
+```
+
+r[oosockets.options.sizes]
+`SO_RCVBUF` and `SO_SNDBUF` of a server socket (a `TCPServerSocket`, a
+`TLSServerSocket` or a `UnixServerSocket`) and of a datagram socket (a
+`UDPSocket` or a `MulticastSocket`) take what `receiveBufferSize` and
+`sendBufferSize` take, a whole number more than 0. Any other value raises
+`SYNTAX 88.905` with the attribute's name and the value, before the socket is
+asked, so that a closed socket raises it too. A `TCPSocket`, a `TLSSocket` and
+a `UnixSocket` take any whole number there, which the system then makes a size
+it has.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+u = .UDPSocket~new(0, "127.0.0.1")
+call try 'u~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", "x")'
+call try 'srv~option("SO_SNDBUF", 1.5)'
+say datatype(c~option("SO_RCVBUF", 0), "W") datatype(u~option("SO_RCVBUF", 4096), "W")
+u~close
+call try 'u~option("SO_SNDBUF", -1)'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+```
+
+```output
+88.905 receiveBufferSize 0
+88.905 sendBufferSize x
+88.905 sendBufferSize 1.5
+1 1
+88.905 sendBufferSize -1
 ```
 
 r[oosockets.options.readonly]
