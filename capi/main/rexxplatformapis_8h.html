@@ -143,7 +143,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Takes the first line of a queue as <span class="tt">RexxPullFromQueue</span> does, and writes the time it was added in this platform's date and time type: on Unix a <span class="tt"><a class="el" href="rexxapitypes_8h.html#aed8e947b4ffa1cf1913188a21fd217cf" title="The struct _REXXDATETIME by its type name; see its definition.">REXXDATETIME</a></span> whose <span class="tt">valid</span> is 1 and whose <span class="tt">hundredths</span> and <span class="tt">microseconds</span> are 0, on Windows a <span class="tt">SYSTEMTIME</span> whose <span class="tt">wMilliseconds</span> is 0. </p>
-<p>Both count the month from 0 and the year from 1900, as <span class="tt">RexxPullFromQueue</span> does, though a <span class="tt">SYSTEMTIME</span> reader expects the month from 1 and the whole year. </p>
+<p>A <span class="tt"><a class="el" href="rexxapitypes_8h.html#aed8e947b4ffa1cf1913188a21fd217cf" title="The struct _REXXDATETIME by its type name; see its definition.">REXXDATETIME</a></span> counts the month from 0 and the year from 1900, as <span class="tt">RexxPullFromQueue</span> does; a <span class="tt">SYSTEMTIME</span> counts the month from 1 and holds the whole year. </p>
 
 </div>
 </div>

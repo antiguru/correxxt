@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="the-header-files"><a class="header" href="#the-header-files">The header files</a></h1>
 <p class="references">rexxref: Rexx C++ Application Programming Interfaces</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-185">D185</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-185">D185</a>, <a href="../deviations.html#deviation-257">D257</a></p>
 <p>A native library, and a program that embeds the interpreter, is compiled
 against the header files that come with the interpreter, in the directory
 <code>include/</code> of this repository. This page states what those files declare
@@ -292,7 +292,13 @@ valid as a result, and none of them consumes an argument of the call.</p>
 <p><code>RexxQueueTime</code> and the Unix <code>REXXDATETIME</code> each have a <code>uint16_t</code> member
 <code>hundredths</code> for the fraction of a second in hundredths. The time a queue pull
 writes into either counts the month from 0 and the year from 1900, as C's
-<code>struct tm</code> does.</p>
+<code>struct tm</code> does. On Windows <code>RexxPullQueue</code> writes a <code>SYSTEMTIME</code> instead,
+which the next rule describes.</p>
+<div class="rule" id="r-native.header.deviation.257"><a href="#r-native.header.deviation.257">[native.header.deviation.257]</a> <a class="deviation-link" href="../deviations.html#deviation-257">Deviation 257</a></div>
+<p>On Windows <code>RexxPullQueue</code> writes the time an item was queued as a <code>SYSTEMTIME</code>
+in Windows' own counting: <code>wYear</code> holds the whole year, <code>wMonth</code> counts from 1
+for January, <code>wDayOfWeek</code> counts from 0 for Sunday, and <code>wMilliseconds</code> is 0.
+When the pull fails, the <code>SYSTEMTIME</code> is left as it was (<a href="../deviations.html#deviation-257">Deviation 257</a>).</p>
 <h2 id="constants"><a class="header" href="#constants">Constants</a></h2>
 <div class="rule" id="r-native.header.value-codes"><a href="#r-native.header.value-codes">[native.header.value-codes]</a></div>
 <p>A value code names the type of a declaration's parameter or result.

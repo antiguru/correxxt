@@ -2354,6 +2354,19 @@ earlier <code>SEEK</code> set. After either refusal it can also leave the state
 <code>NOTREADY:EOF</code> instead of <code>ERROR</code>, depending on what the stream did before.
 Ruled by the owner on 2026-12-21 (#1955).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.255"><code>bif.stream.deviation.255</code></a>. Cited in <a href="builtins/charout.html">CHAROUT</a>.</p>
+<h2 id="deviation-257"><a class="header" href="#deviation-257">257. A queue time on Windows is a whole SYSTEMTIME</a></h2>
+<p>On Windows, <code>RexxPullQueue</code> writes the time an item was queued as a
+<code>SYSTEMTIME</code> that holds the whole year and counts the month from 1 for January
+(<a href="native/header.html#r-native.header.deviation.257">rule</a>). ooRexx writes C's <code>struct tm</code> values
+into it unchanged: the year less 1900 and the month from 0, so an item queued
+in December 2026 reads as month 11 of year 126, and a program that adds 1900
+and 1 itself reads a wrong date from correxxt. Both write the weekday from 0
+for Sunday, the day of the month, the hour, minute and second, and 0
+milliseconds. The Unix <code>REXXDATETIME</code> and <code>RexxPullFromQueue</code> count as ooRexx
+does. ooRexx's Windows values come from a reading of the ooRexx 5.3.0 source
+that the owner approved, not from a run on Windows. Ruled by the owner on
+2026-12-21 (#1721).</p>
+<p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.deviation.257"><code>native.header.deviation.257</code></a>.</p>
 
                     </main>
 

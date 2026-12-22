@@ -76,8 +76,8 @@ an empty queue under <code>RXQUEUE_NOWAIT</code>, where <code>RXQUEUE_WAIT</code
 and <code>RXQUEUE_MEMFAIL</code> where no block can be allocated, the line then being lost.</dd><dt><a class="type" href="type.RexxPullQueue.html" title="type correxxt_api::exports::signatures::RexxPullQueue">Rexx<wbr>Pull<wbr>Queue</a></dt><dd>Takes the first line of a queue as <code>RexxPullFromQueue</code> does, and writes the time it was
 added in this platform’s date and time type: on Unix a <code>REXXDATETIME</code> whose <code>valid</code> is 1 and
 whose <code>hundredths</code> and <code>microseconds</code> are 0, on Windows a <code>SYSTEMTIME</code> whose <code>wMilliseconds</code>
-is 0. Both count the month from 0 and the year from 1900, as <code>RexxPullFromQueue</code> does,
-though a <code>SYSTEMTIME</code> reader expects the month from 1 and the whole year.</dd><dt><a class="type" href="type.RexxQueryExit.html" title="type correxxt_api::exports::signatures::RexxQueryExit">Rexx<wbr>Query<wbr>Exit</a></dt><dd>Answers <code>RXEXIT_OK</code> where an exit handler is registered under the name for the library
+is 0. A <code>REXXDATETIME</code> counts the month from 0 and the year from 1900, as
+<code>RexxPullFromQueue</code> does; a <code>SYSTEMTIME</code> counts the month from 1 and holds the whole year.</dd><dt><a class="type" href="type.RexxQueryExit.html" title="type correxxt_api::exports::signatures::RexxQueryExit">Rexx<wbr>Query<wbr>Exit</a></dt><dd>Answers <code>RXEXIT_OK</code> where an exit handler is registered under the name for the library
 given, setting the flag word to <code>RXEXIT_ISREG</code> and copying the 16-byte user area where not
 <code>NULL</code>; <code>RXEXIT_NOTREG</code> where none is, the flag word then 0; <code>RXEXIT_NOTINIT</code> where the
 service is unreachable. A <code>NULL</code> or empty library matches any, and <code>NULL</code> also looks at this
