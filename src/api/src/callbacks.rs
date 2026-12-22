@@ -14,7 +14,8 @@ pub(crate) mod fake;
 
 use crate::layout::{CSTRING, POINTER, RexxObjectPtr, refuse};
 use crate::values::{
-    self, ARGUMENT_TERMINATOR, Activation, Conversion, Numeric, Source, Value, is_optional,
+    self, ARGUMENT_TERMINATOR, Activation, Conversion, Converting, Numeric, Source, Value,
+    is_optional,
 };
 
 /// What the callback tables need from the interpreter beyond what the
@@ -394,31 +395,63 @@ pub struct DecodedCondition {
 /// is `0.333333333` under `NUMERIC DIGITS 20`.
 const DOUBLE_DIGITS: usize = 9;
 
-impl Activation<'_> {
+/// [`Activation::callback`]'s answer, which drops the host's temporary roots
+/// taken since `mark` when it drops, before it gives up the baton.
+struct Callback<'b, 'a> {
+    cx: Converting<'b, 'a>,
+    mark: usize,
+}
+
+impl<'a> std::ops::Deref for Callback<'_, 'a> {
+    type Target = Conversion<'a>;
+
+    fn deref(&self) -> &Conversion<'a> {
+        &self.cx
+    }
+}
+
+impl<'a> std::ops::DerefMut for Callback<'_, 'a> {
+    fn deref_mut(&mut self) -> &mut Conversion<'a> {
+        &mut self.cx
+    }
+}
+
+impl Drop for Callback<'_, '_> {
+    fn drop(&mut self) {
+        let mark = self.mark;
+        self.cx.host.release_temporaries(mark);
+    }
+}
+
+impl<'a> Activation<'a> {
     /// Runs `serve` against the host's [`Surface`], or records `slot` as
-    /// refused and answers `refused` where the host has none. The temporary
-    /// roots `serve` leaves are dropped, so an object it answers that a
-    /// collection could take is one it registered.
+    /// refused and answers `refused` where the host has none.
     fn with_surface<R>(
         &self,
         slot: &'static str,
         refused: R,
         serve: impl FnOnce(&mut Conversion<'_>) -> R,
     ) -> R {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         if cx.host.surface().is_none() {
             refuse(slot);
             return refused;
         }
+        serve(&mut cx)
+    }
+
+    /// The conversion state for one operation of a callback. The temporary
+    /// roots the operation takes are dropped with it, so an object it answers
+    /// that a collection could take is one it registered.
+    fn callback<'b>(&'b self) -> Callback<'b, 'a> {
+        let mut cx = self.conversion();
         let mark = cx.host.mark_temporaries();
-        let answer = serve(&mut cx);
-        cx.host.release_temporaries(mark);
-        answer
+        Callback { cx, mark }
     }
 
     /// The object `handle` names in this activation, or `None`.
     fn resolve(&self, handle: RexxObjectPtr) -> Option<ObjRef> {
-        self.conversion().host.resolve(handle)
+        self.callback().host.resolve(handle)
     }
 
     /// Each handle resolved once, a null one as `None`, or the position of the
@@ -440,13 +473,13 @@ impl Activation<'_> {
 
     /// `object` registered as a local reference.
     fn register(&self, object: ObjRef) -> RexxObjectPtr {
-        self.conversion().host.register_local(object)
+        self.callback().host.register_local(object)
     }
 
     /// `Int64ToObject`, `IntptrToObject` and `Int32ToObject`: the whole number a
     /// value that fits a pointer becomes.
     pub fn signed_object(&self, value: i64) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let object = cx.host.whole_number(value);
         cx.host.register_local(object)
     }
@@ -454,7 +487,7 @@ impl Activation<'_> {
     /// `UnsignedInt64ToObject`, `UintptrToObject`, `StringSizeToObject` and
     /// `UnsignedInt32ToObject`.
     pub fn unsigned_object(&self, value: u64) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let object = cx.host.unsigned_number(value);
         cx.host.register_local(object)
     }
@@ -463,7 +496,7 @@ impl Activation<'_> {
     /// `ObjectToSignedInteger` and `ObjectToWholeNumber`, or `None`.
     pub fn signed_value(&self, handle: RexxObjectPtr, min: i64, max: i64) -> Option<i64> {
         let object = self.resolve(handle)?;
-        let found = self.conversion().host.signed_integer(object, min, max);
+        let found = self.callback().host.signed_integer(object, min, max);
         found
             .ok()
             .flatten()
@@ -474,27 +507,27 @@ impl Activation<'_> {
     /// `ObjectToUnsignedInteger` and `ObjectToStringSize`, or `None`.
     pub fn unsigned_value(&self, handle: RexxObjectPtr, max: u64) -> Option<u64> {
         let object = self.resolve(handle)?;
-        let found = self.conversion().host.unsigned_integer(object, max);
+        let found = self.callback().host.unsigned_integer(object, max);
         found.ok().flatten().filter(|number| *number <= max)
     }
 
     /// `ObjectToLogical`: the logical value, or `None`.
     pub fn logical_value(&self, handle: RexxObjectPtr) -> Option<bool> {
         let object = self.resolve(handle)?;
-        let found = self.conversion().host.logical(object);
+        let found = self.callback().host.logical(object);
         found.ok()?.ok()
     }
 
     /// `ObjectToDouble`: the double value, or `None`.
     pub fn double_value(&self, handle: RexxObjectPtr) -> Option<f64> {
         let object = self.resolve(handle)?;
-        let found = self.conversion().host.double_value(object);
+        let found = self.callback().host.double_value(object);
         found.ok().flatten()
     }
 
     /// `LogicalToObject`: `.true` for any value but zero.
     pub fn logical_object(&self, value: bool) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let constants = cx.host.constants();
         let object = if value {
             constants.true_object
@@ -511,31 +544,27 @@ impl Activation<'_> {
 
     /// `NewString` and `NewStringFromAsciiz`.
     pub fn string_object(&self, bytes: &[u8]) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let object = cx.host.new_string(bytes);
         cx.host.register_local(object)
     }
 
-    /// The conversion to an object of one descriptor an extension filled, whose
-    /// `CSTRING` value, where it has one, is `text`.
-    fn value_object(&self, declared: u16, value: Value, text: Option<&[u8]>) -> Option<ObjRef> {
-        let mut cx = self.conversion();
-        let value = match (value, text) {
-            (Value::CString(_), Some(text)) => Value::CString(cx.strings.intern(text)),
-            (value, _) => value,
-        };
-        values::from_native(&mut cx, declared, value).ok().flatten()
-    }
-
-    /// `ValueToObject`, null where the descriptor converts to nothing.
+    /// `ValueToObject`: the object of one descriptor an extension filled, whose
+    /// `CSTRING` value, where it has one, is `text`, or null where the
+    /// descriptor converts to nothing.
     pub fn value_to_object(
         &self,
         declared: u16,
         value: Value,
         text: Option<&[u8]>,
     ) -> RexxObjectPtr {
-        match self.value_object(declared, value, text) {
-            Some(object) => self.register(object),
+        let mut cx = self.callback();
+        let value = match (value, text) {
+            (Value::CString(_), Some(text)) => Value::CString(cx.strings.intern(text)),
+            (value, _) => value,
+        };
+        match values::from_native(&mut cx, declared, value).ok().flatten() {
+            Some(object) => cx.host.register_local(object),
             None => std::ptr::null_mut(),
         }
     }
@@ -564,7 +593,7 @@ impl Activation<'_> {
     /// `RaiseException0`: a host that serves the callback tables holds the
     /// condition itself, and one that does not records it here.
     pub fn raise_syntax(&self, number: usize) {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         match cx.host.surface() {
             Some(surface) => surface.raise_exception(number, None),
             None => {
@@ -826,7 +855,7 @@ impl Activation<'_> {
     /// not hold or an object that is not a string.
     pub fn string_bytes(&self, handle: RexxObjectPtr) -> Option<Vec<u8>> {
         let object = self.resolve(handle)?;
-        let cx = self.conversion();
+        let cx = self.callback();
         cx.host
             .string_bytes(object)
             .map(std::borrow::Cow::into_owned)
@@ -899,7 +928,7 @@ impl Activation<'_> {
         let Some(object) = self.resolve(handle) else {
             return 0;
         };
-        let cx = self.conversion();
+        let cx = self.callback();
         match cx.strings.writable_length(object) {
             Some(length) => length,
             None => cx.host.string_bytes(object).map_or(0, |bytes| bytes.len()),
@@ -912,7 +941,7 @@ impl Activation<'_> {
         let Some(object) = self.resolve(handle) else {
             return std::ptr::null_mut();
         };
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         cx.strings
             .writable_address(object)
             .unwrap_or(std::ptr::null_mut())
@@ -1044,7 +1073,7 @@ impl Activation<'_> {
 
     /// `GetCSelf`: the running method's `CSELF`, null outside a method.
     pub fn cself(&self) -> POINTER {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         if !cx.host.is_method() {
             return std::ptr::null_mut();
         }
@@ -1080,7 +1109,7 @@ impl Activation<'_> {
         let Some(object) = self.resolve(handle) else {
             return std::ptr::null_mut();
         };
-        self.conversion()
+        self.callback()
             .host
             .pointer_value(object)
             .unwrap_or(std::ptr::null_mut())
@@ -1176,7 +1205,7 @@ impl Activation<'_> {
         let Some(answer) = answer else {
             return 0;
         };
-        let found = self.conversion().host.unsigned_integer(answer, u64::MAX);
+        let found = self.callback().host.unsigned_integer(answer, u64::MAX);
         found
             .ok()
             .flatten()
@@ -1200,7 +1229,7 @@ impl Activation<'_> {
         let Some(answer) = answer else {
             return false;
         };
-        let found = self.conversion().host.logical(answer);
+        let found = self.callback().host.logical(answer);
         matches!(found, Ok(Ok(true)))
     }
 
@@ -1249,7 +1278,7 @@ impl Activation<'_> {
     /// Holds `Error_Incorrect_method_positive` for the argument at `position`.
     fn raise_not_positive(&self, slot: &'static str, position: usize) {
         let position = {
-            let mut cx = self.conversion();
+            let mut cx = self.callback();
             let object = cx.host.whole_number(i64::try_from(position).unwrap_or(0));
             cx.host.register_local(object)
         };
@@ -1315,7 +1344,7 @@ impl Activation<'_> {
         ) else {
             return 0;
         };
-        let found = self.conversion().host.unsigned_integer(answer, u64::MAX);
+        let found = self.callback().host.unsigned_integer(answer, u64::MAX);
         found
             .ok()
             .flatten()
@@ -1689,7 +1718,7 @@ impl Activation<'_> {
         let Some(object) = self.resolve(handle) else {
             return std::ptr::null_mut();
         };
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let stem = if cx.host.is_stem(object) {
             Some(object)
         } else {
@@ -1782,7 +1811,7 @@ impl Activation<'_> {
         arguments: RexxObjectPtr,
     ) -> RexxObjectPtr {
         let receiver = if receiver.is_null() {
-            let mut cx = self.conversion();
+            let mut cx = self.callback();
             cx.host.receiver()
         } else {
             match self.resolve(receiver) {
@@ -1792,11 +1821,11 @@ impl Activation<'_> {
         };
         let name = match name {
             Some(name) => name.to_ascii_uppercase(),
-            None => self.conversion().host.message_name(),
+            None => self.callback().host.message_name(),
         };
         let arguments = if arguments.is_null() {
             let array = {
-                let mut cx = self.conversion();
+                let mut cx = self.callback();
                 let array = cx.host.arguments();
                 cx.host.register_local(array)
             };
@@ -1825,7 +1854,7 @@ impl Activation<'_> {
 
     /// `GetArguments`: the same array however often the call asks.
     pub fn arguments(&self) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let array = cx.host.arguments();
         cx.host.register_local(array)
     }
@@ -1847,14 +1876,14 @@ impl Activation<'_> {
     /// `GetMessageName` and `GetRoutineName`: the name, at an address kept as
     /// by [`Conversion::c_string_name`].
     pub fn message_name(&self) -> CSTRING {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let name = cx.host.message_name();
         cx.c_string_name(&name)
     }
 
     /// `GetSelf`, `GetScope` and `GetSuper`.
     pub fn method_object(&self, which: MethodObject) -> RexxObjectPtr {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let object = match which {
             MethodObject::Receiver => cx.host.receiver(),
             MethodObject::Scope => cx.host.scope(),
@@ -1865,14 +1894,14 @@ impl Activation<'_> {
 
     /// [`Surface::kept_numeric`] for `frame`, `None` without one.
     pub fn kept_numeric(&self, frame: Option<u64>) -> Option<Numeric> {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         cx.host.surface()?.kept_numeric(frame?)
     }
 
     /// [`Surface::kept_executable`] for `frame`, registered, `None` without
     /// one.
     pub fn kept_executable(&self, frame: Option<u64>) -> Option<RexxObjectPtr> {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         let object = cx.host.surface()?.kept_executable(frame?)?;
         Some(cx.host.register_local(object))
     }
@@ -1918,7 +1947,7 @@ impl Activation<'_> {
             return std::ptr::null_mut();
         };
         let is_class = self
-            .conversion()
+            .callback()
             .host
             .is_instance_of(found, crate::values::Class::Class);
         if is_class {
@@ -1986,7 +2015,7 @@ impl Activation<'_> {
     /// `InvalidRoutine`: `Error_Incorrect_call_external` naming the routine,
     /// raised once the call returns.
     pub fn invalid_routine(&self) {
-        let name = self.conversion().host.message_name();
+        let name = self.callback().host.message_name();
         let name = self.string_object(&name);
         self.raise_with(
             "CallContextInterface.InvalidRoutine",
@@ -2138,7 +2167,7 @@ impl Activation<'_> {
     /// outlives the call ([`Activation::keep_pool`]), the copies and the
     /// writable area made for the object are dropped with it.
     pub fn release_local_reference(&self, handle: RexxObjectPtr) {
-        let mut cx = self.conversion();
+        let mut cx = self.callback();
         // An attached thread's pool lasts until it detaches, so what its
         // released strings left there would otherwise pile up, and a later
         // object at the same reference would find them. An ordinary call's
