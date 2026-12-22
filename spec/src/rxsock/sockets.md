@@ -3,7 +3,7 @@ element: "SockSocket"
 kind: chapter
 syntax: "SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()"
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
-deviations: [204, 217]
+deviations: [204, 217, 258]
 ---
 
 # Sockets
@@ -333,8 +333,10 @@ every interface and a free port, whatever port the stem names, and `SockSendTo`
 on a datagram socket answers `-1` with the error `22` and sends nothing, whether
 or not the socket is connected. A connection to the address `0.0.0.0` of the
 family `AF_INET`, unlike one to the address read as all zeros, reaches this host
-at `127.0.0.1`. On other systems, what the three calls do with an address read as
-all zeros, and where a connection to `0.0.0.0` goes, are unspecified.
+at `127.0.0.1`. On macOS, `SockBind` binds to every interface and a free
+port, and `SockSendTo` answers `-1`. On systems other than Linux and macOS,
+what the three calls do with an address read as all zeros is unspecified.
+Where a connection to `0.0.0.0` goes outside Linux is unspecified.
 
 ```rexx
 srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
@@ -392,6 +394,12 @@ say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClos
 -1 22 -1 EWOULDBLOCK
 0 0 0 0 0 0
 ```
+
+r[rxsock.sockets.deviation.258]
+On macOS, `SockConnect` with an address read as all zeros answers `-1` and a
+previously unbound stream socket remains unbound and can still connect. A stem
+whose default value is the empty string supplies all three fields; with no
+explicit fields it has the same results for these calls on macOS.
 
 ## Options and modes
 

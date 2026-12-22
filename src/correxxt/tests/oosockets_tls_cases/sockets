@@ -1,12 +1,15 @@
+# spec: oosockets.tlsoptions.revocationlist.check oosockets.tlssocket.failures.alerts
 # spec: oosockets.tlssocket.new oosockets.tlssocket.name oosockets.tlssocket.errors
 # spec: oosockets.tlssocket.failures oosockets.tlssocket.failures.names
 # spec: oosockets.tlssocket.secure oosockets.tlssocket.protocol oosockets.tlssocket.alpn
 # spec: oosockets.tlssocket.servername oosockets.tlssocket.peercertificate
 # spec: oosockets.tlssocket.acceptedissuers oosockets.tlssocket.after
 # spec: oosockets.tlssocket.held oosockets.tlssocket.end oosockets.tlssocket.close
+# spec: oosockets.tcpsocket.close.unread
 # spec: oosockets.tlssocket.starttls oosockets.tlssocket.starttls.before
 # spec: oosockets.tlsserversocket.new oosockets.tlsserversocket.errors
 # spec: oosockets.tlsserversocket.accept oosockets.tlsserversocket.starttlsserver
+# spec: oosockets.options.unknown oosockets.options.sizes
 # TLSSocket, TLSServerSocket, startTLS and startTLSServer, with the files of
 # tests/oosockets_tls/ (made by its make.sh): server.pem is for localhost,
 # 127.0.0.1 and ::1, issued by ca.pem.
@@ -14,9 +17,9 @@
 # both ends of a handshake, and what they keep once closed
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 reply = .Server~new~start("echo", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 say c~class~id c~secure c~protocol c~cipher "["c~applicationProtocol"]" c~serverName
 first = c~peerCertificate
 say first~subject (first == c~peerCertificate) c~peerCertificates~items
@@ -52,12 +55,12 @@ out> TLSSOCKET 1 TLSv1.3 localhost 1
 # end, on both ends
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 do name over "127.0.0.1", "LocalHost."
   reply = .Server~new~start("name", srv)
   c = .TCPSocket~new("127.0.0.1", srv~localPort)
   c~readTimeout = 10
-  say (c~startTLS(name, .TLSOptions~new~trust(d"ca.pem")) == c) "["c~serverName"]"
+  drop result; c~startTLS(name, .TLSOptions~new~~trust(d"ca.pem")); say var("result") "["c~serverName"]"
   c~lineOut("x")
   say reply~result
   c~close
@@ -75,16 +78,16 @@ srv~close
   return answer
 ----
 rc> 0
-out> 1 []
+out> 0 []
 out> []
-out> 1 [LocalHost]
+out> 0 [LocalHost]
 out> [LocalHost]
 
 # application protocols: the server's choice of those in common, and none
 # in common fails both ends
 program
 d = "tests/oosockets_tls/"
-options = .TLSOptions~new~certificate(d"server.pem")
+options = .TLSOptions~new~~certificate(d"server.pem")
 options~protocols = .array~of("h2", "http/1.1")
 srv = .TLSServerSocket~new(0, options, "127.0.0.1")
 do offered over .array~of("http/1.1", "h2"), .array~of("spdy/3")
@@ -96,7 +99,7 @@ srv~close
 exit
 connect: procedure
   use arg port, offered
-  client = .TLSOptions~new~trust("tests/oosockets_tls/ca.pem")
+  client = .TLSOptions~new~~trust("tests/oosockets_tls/ca.pem")
   client~protocols = offered
   signal on syntax
   c = .TLSSocket~new("localhost", port, client, 10)
@@ -131,11 +134,11 @@ out> server [] ERROR:TLS handshake failed: no application protocol in common
 # takes, which the client sees
 program
 d = "tests/oosockets_tls/"
-options = .TLSOptions~new~certificate(d"server.pem")~trust(d"clientca.pem")
+options = .TLSOptions~new~~certificate(d"server.pem")~~trust(d"clientca.pem")
 options~clientCertificate = "request"
 srv = .TLSServerSocket~new(0, options, "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 issuers = c~acceptedIssuers
 say issuers~items issuers[1] (issuers \== c~acceptedIssuers)
 c~lineOut("x")
@@ -162,7 +165,7 @@ program
 d = "tests/oosockets_tls/"
 cases = .array~of("expired.pem", "ca.pem", "other.pem", "ca.pem", "self.pem", "ca.pem", "server.pem", "clientca.pem")
 do i = 1 to cases~items by 2
-  srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d || cases[i]), "127.0.0.1")
+  srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d || cases[i]), "127.0.0.1")
   reply = .Server~new~start("serve", srv)
   say connect(srv~localPort, d || cases[i + 1])
   say reply~result
@@ -172,7 +175,7 @@ exit
 connect: procedure
   use arg port, trusted
   signal on syntax
-  c = .TLSSocket~new("localhost", port, .TLSOptions~new~trust(trusted), 10)
+  c = .TLSSocket~new("localhost", port, .TLSOptions~new~~trust(trusted), 10)
   c~close
   return "connected"
 syntax:
@@ -207,7 +210,7 @@ out> ERROR
 # certificate that signs itself is not trusted
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"self.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"self.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
 signal on syntax
 c = .TLSSocket~new("localhost", srv~localPort, , 10)
@@ -240,9 +243,9 @@ out> ERROR
 # them, and close reports their failed write when the peer has gone
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 c~lineOut("hi")
 c~writeTimeout = 0.3
 say (c~charOut(copies("x", 8000000)) > 0) c~description
@@ -274,9 +277,9 @@ out> hi
 # bytes TLS holds are written before shutdownOutput and close return
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 reply = .Server~new~start("collect", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 c~readTimeout = 10
 data = "0123456789abcdef"~copies(65536)
 say c~charOut(data) c~shutdownOutput
@@ -314,10 +317,10 @@ out> NOTREADY:EOF
 # abort says nothing and resets
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 do how over "close", "abort"
   reply = .Server~new~start("first", srv, how)
-  c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+  c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
   c~readTimeout = 10
   reply~result
   say how c~lineIn
@@ -398,7 +401,7 @@ c~readTimeout = 10
 say c~lineIn c~secure
 call try c, "startTLS", , "not options"
 call try c, "startTLS", 1, 2, 3
-say (c~startTLS(, .TLSOptions~new~trust(d"ca.pem")) == c) c~secure c~serverName
+drop result; c~startTLS(, .TLSOptions~new~~trust(d"ca.pem")); say var("result") c~secure c~serverName
 call try c, "startTLS"
 c~lineOut("over TLS")
 say c~lineIn
@@ -426,8 +429,8 @@ syntax:
   s~lineOut("220 ready")
   answer = .array~new
   answer~append(try2(s, .TLSOptions~new))
-  answer~append(try2(s, .TLSOptions~new~certificate("tests/oosockets_tls/server.pem")~pin(copies("A", 64))))
-  s~startTLSServer(.TLSOptions~new~certificate("tests/oosockets_tls/server.pem"))
+  answer~append(try2(s, .TLSOptions~new~~certificate("tests/oosockets_tls/server.pem")~~pin(copies("A", 64))))
+  s~startTLSServer(.TLSOptions~new~~certificate("tests/oosockets_tls/server.pem"))
   s~lineOut(s~lineIn)
   s~close
   answer~append(s~secure)
@@ -444,7 +447,7 @@ rc> 0
 out> 220 ready 0
 out> 88.914 [options] READY
 out> 93.902 [2] READY
-out> 1 1 localhost
+out> 0 1 localhost
 out> 48.4 [TLS has already started on this connection] READY
 out> over TLS
 out> 88.917 0 READY 88.938 0 READY 1
@@ -471,7 +474,7 @@ exit
 try: procedure
   use arg socket
   signal on syntax
-  socket~startTLS(, .TLSOptions~new~trust("tests/oosockets_tls/ca.pem"))
+  socket~startTLS(, .TLSOptions~new~~trust("tests/oosockets_tls/ca.pem"))
   say "started"
   return
 syntax:
@@ -503,7 +506,7 @@ out> READY
 program
 d = "tests/oosockets_tls/"
 srv = .TCPServerSocket~new(0, "127.0.0.1")
-options = .TLSOptions~new~certificate(d"server.pem")
+options = .TLSOptions~new~~certificate(d"server.pem")
 do client over .Client, .Plain
   reply = client~new~start("talk", srv~localPort)
   s = srv~accept
@@ -519,7 +522,7 @@ srv~close
 ::class Client
 ::method talk
   use arg port
-  c = .TLSSocket~new("localhost", port, .TLSOptions~new~trust("tests/oosockets_tls/ca.pem"), 10)
+  c = .TLSSocket~new("localhost", port, .TLSOptions~new~~trust("tests/oosockets_tls/ca.pem"), 10)
   c~lineOut("over TLS")
   r = c~lineIn
   c~close
@@ -539,14 +542,182 @@ out> bye
 out> 0 in clear
 out> bye
 
+# startTLSServer and startTLS answer nothing after a handshake that waited,
+# under an INTERPRET as well, whose activity the wait cannot leave
+program
+interpret ".Server~new~serve"
+::requires "oosockets.cls"
+::class Server
+::method serve
+  d = "tests/oosockets_tls/"
+  srv = .TCPServerSocket~new(0, "127.0.0.1")
+  reply = .Client~new~start("talk", srv~localPort)
+  s = srv~accept
+  s~readTimeout = 10
+  say s~peek(1)~c2x
+  drop result
+  s~startTLSServer(.TLSOptions~new~~certificate(d"server.pem"))
+  say var("result") s~secure
+  s~lineOut(s~lineIn)
+  say reply~result
+  s~close; srv~close
+::class Client
+::method talk
+  use arg port
+  c = .TCPSocket~new("localhost", port, 10)
+  c~readTimeout = 10
+  drop result
+  c~startTLS(, .TLSOptions~new~~trust("tests/oosockets_tls/ca.pem"))
+  answered = var("result")
+  c~lineOut("over TLS")
+  r = c~lineIn answered
+  c~close
+  return r
+----
+rc> 0
+out> 16
+out> 0 1
+out> over TLS 0
+
+# a revocation list: a client refuses a server's certificate the list
+# revokes, and a server a client's; a certificate the list does not name, and
+# a list given without its use, change nothing
+program
+d = "tests/oosockets_tls/"
+do f over "revoked", "unrevoked"
+  do listed over .true, .false
+    srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d || f".pem"), "127.0.0.1")
+    reply = .Peer~new~start("serve", srv)
+    o = .TLSOptions~new~~trust(d"revca.pem")
+    if listed then o~revocationList(d"revca.crl")
+    say "server" f listed":" .Peer~new~connect(srv~localPort, o) "/" reply~result
+    srv~close
+  end
+end
+do f over "revokedclient", "unrevokedclient"
+  o = .TLSOptions~new~~certificate(d"server.pem")~~trust(d"revca.pem")~~revocationList(d"revca.der.crl")
+  o~clientCertificate = "require"
+  srv = .TLSServerSocket~new(0, o, "127.0.0.1")
+  reply = .Peer~new~start("serve", srv)
+  c = .TLSOptions~new~~trust(d"ca.pem")~~certificate(d || f".pem")
+  say "client" f":" .Peer~new~connect(srv~localPort, c) "/" reply~result
+  srv~close
+end
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"unrevoked.pem"), "127.0.0.1")
+reply = .Peer~new~start("serve", srv)
+o = .TLSOptions~new~~trust(d"revca.pem")~~revocationList(d"revbadsig.der.crl")
+say "bad signature:" .Peer~new~connect(srv~localPort, o) "/" reply~result
+srv~close
+::requires "oosockets.cls"
+::class Peer
+::method connect
+  use arg port, options
+  s = .nil
+  do
+    s = .TLSSocket~new("localhost", port, options, 10)
+    s~readTimeout = 10
+    s~lineOut("hi")
+    return s~lineIn
+  catch c = syntax
+    a = c~additional
+    return a[1]~left(a[1]~pos(" (") - 1) a[6]
+  catch notready
+    return s~description
+  finally
+    if s \== .nil then s~close
+  end
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~readTimeout = 10
+    line = s~lineIn
+    s~lineOut(line)
+    return "served" line
+  catch notready
+    return s~description
+  finally
+    s~close
+  end
+----
+rc> 0
+out> server revoked 1: certificate is revoked REVOKED / ERROR:TLS handshake failed: alert from the peer: certificate revoked
+out> server revoked 0: hi / served hi
+out> server unrevoked 1: hi / served hi
+out> server unrevoked 0: hi / served hi
+out> client revokedclient: ERROR:TLS handshake failed: alert from the peer: certificate revoked / ERROR:TLS handshake failed: certificate is revoked
+out> client unrevokedclient: hi / served hi
+out> bad signature: revocation list is not valid CERTIFICATE / ERROR:TLS handshake failed: alert from the peer: handshake failure
+
+# a refused certificate as each end has it: the alert's name, number and
+# kind at the end that is refused, from new's condition or, for a TLS 1.3
+# client, failure after its first read; TLS 1.2's certificate_required is
+# OTHER
+program
+d = "tests/oosockets_tls/"
+do version over "1.2", "1.3"
+  asking = .TLSOptions~new~~certificate(d"server.pem")~~trust(d"clientca.pem")
+  asking~clientCertificate = "require"; asking~maxVersion = version
+  plain = .TLSOptions~new~~certificate(d"server.pem"); plain~maxVersion = version
+  cases = .array~of( -
+    ("no certificate", asking, .TLSOptions~new~~trust(d"ca.pem")), -
+    ("an untrusted client", asking, .TLSOptions~new~~trust(d"ca.pem")~~certificate(d"self.pem")), -
+    ("an untrusted server", plain, .TLSOptions~new~~trust(d"clientca.pem")))
+  do x over cases
+    srv = .TLSServerSocket~new(0, x[2], "127.0.0.1")
+    reply = .Ends~new~start("serve", srv)
+    client = .Ends~new~connect(srv~localPort, x[3])
+    say version x[1]":" client "/" reply~result
+    srv~close
+  end
+end
+::requires "oosockets.cls"
+::class Ends
+::method show
+  use arg a
+  return a[2] a[3] a[5] a[6]
+::method connect
+  use arg port, options
+  s = .nil
+  do
+    s = .TLSSocket~new("localhost", port, options, 10)
+    s~readTimeout = 10
+    return "read:" s~lineIn
+  catch c = syntax
+    return "new:" self~show(c~additional)
+  catch notready
+    return "failure:" self~show(s~failure)
+  finally
+    if s \== .nil then s~close
+  end
+::method serve
+  use arg srv
+  s = srv~accept
+  do
+    s~readTimeout = 10
+    return "read:" s~lineIn
+  catch notready
+    return "failure:" self~show(s~failure)
+  finally
+    s~close
+  end
+----
+rc> 0
+out> 1.2 no certificate: new: TLS_ALERT_CERTIFICATE_REQUIRED 1116 TLS OTHER / failure: TLS_NO_PEER_CERTIFICATE 199 TLS CERTIFICATE
+out> 1.2 an untrusted client: new: TLS_ALERT_CERTIFICATE_UNKNOWN 1046 TLS CERTIFICATE / failure: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE
+out> 1.2 an untrusted server: new: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE / failure: TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
+out> 1.3 no certificate: failure: TLS_ALERT_CERTIFICATE_REQUIRED 1116 TLS CERTIFICATE / failure: TLS_NO_PEER_CERTIFICATE 199 TLS CERTIFICATE
+out> 1.3 an untrusted client: failure: TLS_ALERT_CERTIFICATE_UNKNOWN 1046 TLS CERTIFICATE / failure: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE
+out> 1.3 an untrusted server: new: X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY 20 TLS CERTIFICATE / failure: TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
+
 # a TLSServerSocket: its string, the options it refuses, and a port in use
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 say srv~string == "a TLSServerSocket on port" srv~localPort
 call try 0, .TLSOptions~new
 call try 0, "server.pem"
-call try srv~localPort, .TLSOptions~new~certificate(d"server.pem")
+call try srv~localPort, .TLSOptions~new~~certificate(d"server.pem")
 srv~close
 exit
 try: procedure
@@ -572,7 +743,7 @@ out> 48.4 SOCKET
 # question about it, a client in clear fails it
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 silent = .TCPSocket~new("127.0.0.1", srv~localPort)
 quiet = srv~accept
 quiet~readTimeout = 0.3
@@ -607,9 +778,9 @@ call try .array~of("127.0.0.1"), 1, , 1
 call try "localhost", 1, "not options", 1
 srv = .TCPServerSocket~new(0, "127.0.0.1")
 port = srv~localPort
-call try "127.0.0.1", port, .TLSOptions~new~trust(d"ca.pem"), 0.3
+call try "127.0.0.1", port, .TLSOptions~new~~trust(d"ca.pem"), 0.3
 srv~close
-call try "127.0.0.1", port, .TLSOptions~new~trust(d"ca.pem"), 5
+call try "127.0.0.1", port, .TLSOptions~new~~trust(d"ca.pem"), 5
 exit
 try: procedure
   use arg host, port, options, timeout
@@ -636,8 +807,8 @@ out> 48.4 [connection refused] SOCKET
 program
 d = "tests/oosockets_tls/"
 do case over "client 1.2", "server 1.2", "none in common"
-  co = .TLSOptions~new~trust(d"ca.pem")
-  so = .TLSOptions~new~certificate(d"server.pem")
+  co = .TLSOptions~new~~trust(d"ca.pem")
+  so = .TLSOptions~new~~certificate(d"server.pem")
   select
     when case == "client 1.2" then co~maxVersion = "1.2"
     when case == "server 1.2" then so~maxVersion = "1.2"
@@ -710,6 +881,92 @@ rc> 0
 out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
 out> closed
 
+# a TLSServerSocket's socket closed before its handshake with the client's
+# first message unread: the close drops it, so the client sees the close and
+# not a reset
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+signal on syntax
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+say "made"
+exit
+syntax:
+e = condition("o")
+parse value e~additional[1] with what " ("
+say "["what"]" e~additional[2] e~additional[3] e~additional[5] e~additional[6]
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  call syssleep 0.3
+  return s~close
+----
+rc> 0
+out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
+out> READY:
+
+# the same close seen by a client without TLS: what it reads ends with the
+# end of the stream, not a reset, and TLS says nothing before it
+# (r[oosockets.tlssocket.close])
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~readTimeout = 10
+s = srv~accept
+c~lineOut("never read")
+call syssleep 0.3
+say s~close
+call on notready name caught
+all = ""
+do 10 until c~description \== "READY:"
+  all = all || c~read
+end
+say "bytes ["c2x(all)"]"
+say c~description
+c~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> READY:
+out> bytes []
+out> NOTREADY:EOF
+
+# shutdownOutput before the handshake says nothing either: a client without
+# TLS reads no bytes before the end of the stream (r[oosockets.tlssocket.close])
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~readTimeout = 10
+s = srv~accept
+c~lineOut("never read")
+call syssleep 0.3
+say s~shutdownOutput
+call on notready name caught
+all = ""
+do 10 until c~description \== "READY:"
+  all = all || c~read
+end
+say "bytes ["c2x(all)"]"
+say c~description
+c~close; s~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0
+out> bytes []
+out> NOTREADY:EOF
+
 # a peer that aborts the connection during the handshake resets it: the
 # failure is the socket's own, ECONNRESET, and a reset is a close by its kind
 program
@@ -757,3 +1014,64 @@ s~close; c~close; srv~close
 ----
 rc> 0
 out> EPIPE SOCKET CLOSED
+
+# an unknown option's name names the TLS class, and a TLS server's buffer
+# sizes take what its attributes take; a connection's goes to the system
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
+reply = .Server~new~start("echo", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
+call try 'c~option("NO_SUCH")'
+call try 'srv~option("NO_SUCH")'
+call try 'srv~option("SO_RCVBUF", 0)'
+call asks 'c~option("SO_RCVBUF", 0)'
+c~lineOut("hello")
+say c~lineIn
+c~close
+say reply~result
+srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: e = condition("o")
+  if e~code == 88.917 then do
+    parse value e~additional[2] with " ." class "~"
+    say e~code class
+  end
+  else say e~code e~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+::class Server
+::method echo
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  s~lineOut(s~lineIn)
+  do
+    s~option("NO_SUCH")
+  catch c = syntax
+    parse value c~additional[2] with " ." class "~"
+  end
+  s~close
+  return "accepted" class
+----
+rc> 0
+out> 88.917 TLSSocket
+out> 88.917 TLSServerSocket
+out> 88.905 receiveBufferSize 0
+out> asked the system
+out> hello
+out> accepted TLSSocket

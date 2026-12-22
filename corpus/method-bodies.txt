@@ -1424,5 +1424,5 @@ Stream	say	instance	answers	rc 0
 Stream	seek	instance	answers	rc 168
 Stream	state	instance	answers	rc 0
 Stream	string	instance	answers	rc 0
-Stream	supplier	instance	answers	rc 163
+Stream	supplier	instance	answers	rc 0
 Stream	uninit	instance	answers	rc 165

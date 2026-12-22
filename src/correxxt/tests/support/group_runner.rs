@@ -506,7 +506,10 @@ pub fn run_oracle_within(
         args,
         None,
         deadline,
-        &[("PATH", path)],
+        &[
+            ("PATH", path),
+            ("TMPDIR", run_temporary(run).into_os_string()),
+        ],
     );
     let (stdout, stderr, status) = outcome.into_parts();
     Run {
@@ -561,15 +564,32 @@ pub fn run_crate_within(
 /// own without `LD_LIBRARY_PATH`, `PATH`, `REXX_SWITCH_MODE` and the
 /// `REXX_SIM_` variables (a sim child gets its own from the command that
 /// starts it), then the
-/// oracle's library directory and [`interpreter_bin`] ahead of `PATH`.
+/// oracle's library directory and [`interpreter_bin`] ahead of `PATH`, and
+/// [`run_temporary`] as `TMPDIR`.
 fn crate_environment(run: &Path) -> Vec<(Vec<u8>, Vec<u8>)> {
-    crate_environment_with_path(
+    let mut environment = crate_environment_with_path(
         run,
         env::var_os("PATH")
             .iter()
             .flat_map(env::split_paths)
             .collect(),
-    )
+    );
+    environment.retain(|(name, _)| name != b"TMPDIR");
+    environment.push((
+        b"TMPDIR".to_vec(),
+        run_temporary(run).into_os_string().into_encoded_bytes(),
+    ));
+    environment
+}
+
+/// The temporary directory of the group copy `run`, made if it is not there:
+/// `.File~temporaryPath`, where a test makes files under names of its own
+/// choosing, is one directory per run, so that runs at once of one group do
+/// not use each other's files.
+fn run_temporary(run: &Path) -> PathBuf {
+    let dir = run.join("tmp");
+    fs::create_dir_all(&dir).expect("the run's temporary directory");
+    dir
 }
 
 /// [`crate_environment`] with `rest` after [`interpreter_bin`] on `PATH`

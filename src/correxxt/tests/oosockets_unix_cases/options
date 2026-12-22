@@ -1,4 +1,4 @@
-# spec: oosockets.options.unix
+# spec: oosockets.options.unix oosockets.options.sizes oosockets.options.unknown
 # The options of the Unix domain sockets, which have none of TCP's and IP's.
 
 # a Unix domain socket refuses the options of TCP and IP, and its tables
@@ -38,3 +38,47 @@ out> 88.938
 out> 1 1 1
 out> 1 1 STREAM
 out> 1 5 5
+
+# a Unix domain server's buffer sizes take what its attributes take; a
+# connection's any whole number, which goes to the system as it is
+program
+path = value("TMPDIR",, "ENVIRONMENT")
+if path == "" then path = "/tmp"
+path = path"/correxxt-options-"random(1, 99999)".sock"
+srv = oo:UnixServerSocket~new(path)
+c = oo:UnixSocket~new(path)
+call try 'srv~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", -1)'
+call try 'c~option("SO_RCVBUF", "x")'
+call try 'c~option("NO_SUCH")'
+call try 'srv~option("NO_SUCH")'
+call asks 'c~option("SO_SNDBUF", 0)'
+say datatype(srv~option("SO_SNDBUF", 4096), "W")
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.905 receiveBufferSize 0
+out> 88.905 sendBufferSize -1
+out> 88.903 value x
+out> 88.917 name must be one of the names .UnixSocket~options has; found NO_SUCH
+out> 88.917 name must be one of the names .UnixServerSocket~options has; found NO_SUCH
+out> asked the system
+out> 1

@@ -15,6 +15,7 @@
 
 use std::time::Duration;
 
+use correxxt_api::callbacks::Surface as _;
 use correxxt_core::ObjRef;
 use correxxt_num::Number;
 use rustix::fd::OwnedFd;
@@ -458,13 +459,31 @@ fn sys_write(name: Name, socket: &OwnedFd, value: i64) -> Result<(), Sys> {
         Name::KeepCnt => set_keep_count(socket, in_range(value)?),
         Name::IpTos => set_ip_tos(socket, value),
         Name::Ipv6Tclass => set_ipv6_tclass(socket, in_range(value)?),
+        Name::IpTtl if value == -1 => default_ttl(socket),
         Name::IpTtl => rustix::net::sockopt::set_ip_ttl(socket, in_range(value)?).map_err(os),
         Name::Ipv6UnicastHops => {
-            let hops = u8::try_from(value).map_err(|_| Sys::Os(einval()))?;
-            rustix::net::sockopt::set_ipv6_unicast_hops(socket, Some(hops)).map_err(os)
+            // -1 is the system's default, which `None` asks for.
+            let hops = match value {
+                -1 => None,
+                _ => Some(u8::try_from(value).map_err(|_| Sys::Os(einval()))?),
+            };
+            rustix::net::sockopt::set_ipv6_unicast_hops(socket, hops).map_err(os)
         }
         _ => Err(Sys::Absent),
     }
+}
+
+/// `IP_TTL` set to -1, as `IPV6_UNICAST_HOPS` of -1 asks of an IPv4 socket:
+/// the system's default where the system takes -1 for it.
+#[cfg(unix)]
+fn default_ttl(socket: &OwnedFd) -> Result<(), Sys> {
+    crate::builtin::rxsock_sys::set_int(transport::raw(socket), libc::IPPROTO_IP, libc::IP_TTL, -1)
+        .map_err(Sys::Os)
+}
+
+#[cfg(windows)]
+fn default_ttl(_socket: &OwnedFd) -> Result<(), Sys> {
+    Err(Sys::Os(einval()))
 }
 
 #[cfg(not(any(target_os = "haiku", target_os = "nto", target_os = "openbsd")))]
@@ -836,9 +855,18 @@ fn linger_value(text: &[u8]) -> Result<Option<(Vec<u8>, Duration)>, Failure> {
     }
 }
 
-/// The number a value of `name` is, as the option takes it.
-fn number_value(name: Name, text: &[u8]) -> Result<i64, Failure> {
+/// The number a value of `name` is, as the option takes it, for a socket of
+/// `class`.
+fn number_value(class: Class, name: Name, text: &[u8]) -> Result<i64, Failure> {
     match name {
+        // A server's and a datagram socket's buffer sizes take what the
+        // attributes take (`r[oosockets.options.sizes]`).
+        Name::RcvBuf if class.server() || class.datagram() => {
+            positive_value("receiveBufferSize", text)
+        }
+        Name::SndBuf if class.server() || class.datagram() => {
+            positive_value("sendBufferSize", text)
+        }
         Name::KeepIdle | Name::KeepIntvl | Name::KeepCnt => positive_value("value", text),
         Name::Broadcast
         | Name::Debug
@@ -854,8 +882,24 @@ fn number_value(name: Name, text: &[u8]) -> Result<i64, Failure> {
                 Err(Raised::syntax(88, 927, vec![b"value".to_vec(), text.to_vec()]).into())
             }
         }
+        Name::IpTos | Name::Ipv6Tclass => bounded_value(text, 0, 255),
+        Name::IpTtl => bounded_value(text, 1, 255),
+        Name::Ipv6UnicastHops => bounded_value(text, -1, 255),
         _ => whole_value("value", text),
     }
+}
+
+/// A whole number from `low` to `high` (88.907 outside them), by the name
+/// the program gave, whichever family's option it then sets
+/// (`r[oosockets.options.range]`).
+fn bounded_value(text: &[u8], low: i64, high: i64) -> Result<i64, Failure> {
+    let number = whole_value("value", text)?;
+    if (low..=high).contains(&number) {
+        return Ok(number);
+    }
+    let bounds = [low, high].map(|bound| bound.to_string().into_bytes());
+    let [low, high] = bounds;
+    Err(Raised::syntax(88, 907, vec![b"value".to_vec(), low, high, text.to_vec()]).into())
 }
 
 /// Sets the system's option `name` to `number` on every descriptor of
@@ -911,7 +955,7 @@ fn write(socket: &mut OptionSocket<'_>, name: Name, text: &[u8]) -> Result<Value
         }
         _ => {}
     }
-    let number = number_value(name, text)?;
+    let number = number_value(class, name, text)?;
     if socket.closed() {
         return Err(socket.closed_failure(Some(name)));
     }
@@ -928,18 +972,50 @@ fn arg(args: &[Option<ObjRef>], index: usize) -> Option<ObjRef> {
     args.get(index).copied().flatten()
 }
 
-/// The name argument (88.909 without a string value, 88.917 for one that is
-/// no option's name).
-fn name_argument(interp: &mut Interp, value: ObjRef) -> Result<Name, Failure> {
+/// The name argument of `receiver`'s `option` (88.909 without a string
+/// value, 88.917 for one that is no option's name, naming the class whose
+/// `options` lists the names).
+fn name_argument(interp: &mut Interp, receiver: ObjRef, value: ObjRef) -> Result<Name, Failure> {
     if !crate::redirect::is_string(interp, value) {
         return Err(Raised::syntax(88, 909, vec![b"name".to_vec()]).into());
     }
     let text = address::text_argument(interp, value)?;
-    Name::find(&text).ok_or_else(|| {
-        let mut found = b"must be one of the names .TCPSocket~options has; found ".to_vec();
-        found.extend_from_slice(&text);
-        Raised::syntax(88, 917, vec![b"name".to_vec(), found]).into()
-    })
+    if let Some(name) = Name::find(&text) {
+        return Ok(name);
+    }
+    let class = package_class(interp, receiver);
+    let mut found = format!("must be one of the names .{class}~options has; found ").into_bytes();
+    found.extend_from_slice(&text);
+    Err(Raised::syntax(88, 917, vec![b"name".to_vec(), found]).into())
+}
+
+/// The socket classes of the package, each before the classes it inherits
+/// from.
+const SOCKET_CLASSES: [(&[u8], &str); 8] = [
+    (b"TLSSOCKET", "TLSSocket"),
+    (b"UNIXSOCKET", "UnixSocket"),
+    (b"TCPSOCKET", "TCPSocket"),
+    (b"TLSSERVERSOCKET", "TLSServerSocket"),
+    (b"UNIXSERVERSOCKET", "UnixServerSocket"),
+    (b"TCPSERVERSOCKET", "TCPServerSocket"),
+    (b"MULTICASTSOCKET", "MulticastSocket"),
+    (b"UDPSOCKET", "UDPSocket"),
+];
+
+/// The nearest of the package's socket classes `receiver` is an instance
+/// of (`r[oosockets.options.unknown]`).
+fn package_class(interp: &mut Interp, receiver: ObjRef) -> &'static str {
+    let Some(of) = interp.class_of_value(receiver) else {
+        return "TCPSocket";
+    };
+    for (upper, id) in SOCKET_CLASSES {
+        if let Some(class) = interp.find_class(upper, true)
+            && interp.classes().is_a(of, class)
+        {
+            return id;
+        }
+    }
+    "TCPSocket"
 }
 
 fn answer(interp: &mut Interp, value: Value) -> Answered {
@@ -992,13 +1068,14 @@ fn values(socket: &OptionSocket<'_>) -> Vec<(Name, Value)> {
 /// `option(name [, value])` of a socket whose engine view `with` gives.
 pub(crate) fn option_method(
     interp: &mut Interp,
+    receiver: ObjRef,
     args: &[Option<ObjRef>],
     with: impl FnOnce(
         &mut dyn FnMut(&mut OptionSocket<'_>) -> Result<Value, Failure>,
     ) -> Result<Value, Failure>,
 ) -> Answered {
     check_count(args, 1, 2)?;
-    let name = name_argument(interp, arg(args, 0).unwrap_or(ObjRef::NIL))?;
+    let name = name_argument(interp, receiver, arg(args, 0).unwrap_or(ObjRef::NIL))?;
     let value = match arg(args, 1) {
         Some(value) => Some(address::text_argument(interp, value)?),
         None => None,
@@ -1148,7 +1225,7 @@ pub(crate) fn stream_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let connection = stream::connection(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let mut state = connection.borrow_mut();
         run(&mut state.option_socket())
     })
@@ -1231,7 +1308,7 @@ pub(crate) fn set_no_delay(
         Ok(()) => Ok(None),
         Err(sys) => {
             let status = match sys {
-                Sys::Os(errno) if errno == transport::EBADF => stream::Status::closed_error(),
+                Sys::Os(errno) if errno == transport::EBADF => stream::Status::Closed,
                 Sys::Os(errno) => stream::Status::os(errno),
                 Sys::Absent => stream::Status::os(enoprotoopt()),
             };
@@ -1525,7 +1602,7 @@ pub(crate) fn server_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let shared = super::server::server(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let state = shared.borrow();
         let mut kept = Kept::default();
         run(&mut state.option_socket(&mut kept))
@@ -1658,7 +1735,7 @@ pub(crate) fn udp_option(
     args: &[Option<ObjRef>],
 ) -> Answered {
     let shared = super::udp::udp(interp, receiver);
-    option_method(interp, args, |run| {
+    option_method(interp, receiver, args, |run| {
         let state = shared.borrow();
         let mut kept = Kept::default();
         run(&mut state.option_socket(&mut kept))

@@ -252,9 +252,10 @@ comes before every lower case one, and the bytes between `Z` and `a`, such as
 `[` and `_`, come between them. With `I`, the letters `a` to `z` are compared
 as the letters `A` to `Z`, so that an item and the same item in another case
 are equal and keep the order they had, and the bytes between
-`Z` and `a` come after every letter. With `I`, the bytes `80` to `FF` are less
-than the bytes `00` to `7F`, in the order of their values among themselves,
-whereas with `C` they are greater. With `D` the order of both is reversed.
+`Z` and `a` come after every letter. With `I`, as with `C`, the bytes `80` to
+`FF` are greater than the bytes `00` to `7F` and are not folded, so they come
+in the order of their values after every ASCII byte. With `D` the order of both
+is reversed.
 
 ```rexx
 call fill 'Zed', 'apple', 'Mango', '_x', '[y'
@@ -294,8 +295,8 @@ dump: procedure expose s.
 [A] [a] [b] [B]
 [b] [B] [A] [a]
 61 7F 80 E9 FF
-80 E9 FF 61 7F
-7F 61 FF E9 80
+61 7F 80 E9 FF
+FF E9 80 7F 61
 ```
 
 ## Columns

@@ -43,10 +43,10 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 say srv~string == "a TLSServerSocket on port" srv~localPort
 srv~close
-pinned = .TLSOptions~new~certificate("site.pem")~pin(copies("A", 64))
+pinned = .TLSOptions~new~~certificate("site.pem")~~pin(copies("A", 64))
 do options over .array~of(.TLSOptions~new, "site.pem", pinned)
   say try(options)
 end
@@ -99,7 +99,7 @@ call charout "site.pem", pem
 call charout "site.pem"
 first = .TCPServerSocket~new(0, "127.0.0.1")
 signal on syntax
-srv = .TLSServerSocket~new(first~localPort, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(first~localPort, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 syntax:
 c = condition("o")
 say c~code c~additional[2] c~additional[5]
@@ -150,7 +150,7 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
 say s~class~id s~secure
@@ -172,8 +172,8 @@ ERROR []
 
 r[oosockets.tlsserversocket.starttlsserver]
 `startTLSServer(options)` makes a connected `TCPSocket` or `UnixSocket` TLS's
-server and returns the socket, once the handshake is made within
-`readTimeout`. `options` are required and refused as `TLSServerSocket~new`
+server, once the handshake is made within `readTimeout`, and returns
+nothing. `options` are required and refused as `TLSServerSocket~new`
 refuses them, before anything changes, so that the connection stays in clear.
 TLS cannot start where `startTLS` could not ([the rule](r:oosockets.tlssocket.starttls)),
 nor on bytes no `peek` answered ([the rule](r:oosockets.tlssocket.starttls.before)).
@@ -205,7 +205,7 @@ pem = ,
 call charout "site.pem", pem
 call charout "site.pem"
 srv = .TCPServerSocket~new(0, "127.0.0.1")
-options = .TLSOptions~new~certificate("site.pem")
+options = .TLSOptions~new~~certificate("site.pem")
 do client over .Client, .Plain
   reply = client~new~start("talk", srv~localPort)
   s = srv~accept
@@ -222,7 +222,7 @@ junk = .file~new("site.pem")~delete
 ::class Client
 ::method talk
   use arg port
-  c = .TLSSocket~new("localhost", port, .TLSOptions~new~trust("site.pem"), 10)
+  c = .TLSSocket~new("localhost", port, .TLSOptions~new~~trust("site.pem"), 10)
   c~lineOut("over TLS")
   r = c~lineIn
   c~close
@@ -278,7 +278,7 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~lineOut("GET / HTTP/1.0")
 s = srv~accept

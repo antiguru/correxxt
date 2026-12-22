@@ -137,6 +137,11 @@ impl std::error::Error for NotPinned {}
 pub(crate) fn certificate_words(error: &Error, server: bool) -> Option<&'static str> {
     Some(match error {
         Error::NoCertificatesPresented => "the client sent no certificate",
+        // A revocation list the chain was checked against whose signature
+        // its issuer's key does not verify
+        // (`r[oosockets.tlsoptions.revocationlist.check]`).
+        Error::InvalidCertRevocationList(_) => "revocation list is not valid",
+
         Error::InvalidCertificate(problem) => match problem {
             CertificateError::Expired | CertificateError::ExpiredContext { .. } => {
                 "certificate has expired"
@@ -334,6 +339,8 @@ impl ServerVerifier {
                         Arc::new(roots),
                         Arc::clone(&provider),
                     )
+                    .with_crls(settings.revocation_lists.clone())
+                    .allow_unknown_revocation_status()
                     .build()
                     .map_err(|error| Error::General(error.to_string()))?,
                 )
@@ -452,6 +459,8 @@ impl ClientVerifier {
             Some(
                 WebPkiClientVerifier::builder_with_provider(Arc::new(roots), Arc::clone(&provider))
                     .allow_unauthenticated()
+                    .with_crls(settings.revocation_lists.clone())
+                    .allow_unknown_revocation_status()
                     .build()
                     .map_err(|error| Error::General(error.to_string()))?,
             )

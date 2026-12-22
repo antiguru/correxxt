@@ -239,15 +239,19 @@ impl Transport {
     }
 
     /// Closes the connection, after TLS's goodbye as far as it goes without
-    /// waiting.
+    /// waiting, and drops what had come and was not read, so the peer sees
+    /// the end of the stream and not a reset
+    /// (`r[oosockets.tcpsocket.close.unread]`).
     pub(crate) fn close(self) {
-        match self {
-            Transport::Plain(plain) => {
-                discard_unread(&plain.socket);
-                close(plain.socket)
+        let socket = match self {
+            Transport::Plain(plain) => plain.socket,
+            Transport::Tls(mut secured) => {
+                secured.say_goodbye();
+                secured.into_socket()
             }
-            Transport::Tls(secured) => super::secured::close(*secured),
-        }
+        };
+        discard_unread(&socket);
+        close(socket)
     }
 
     /// The socket, without a goodbye.

@@ -96,32 +96,36 @@
   return self~open == 'READY:'
 
 /* Sends all of data, one send after another until none is left; answers    */
-/* how many characters were not sent. A send that fails makes the stream     */
-/* NOTREADY with the socket's errno; one that succeeds makes it READY.       */
+/* how many characters were sent, which is all of them unless a send failed. */
+/* A send that fails makes the stream NOTREADY with the socket's errno; one  */
+/* that succeeds makes it READY.                                             */
 ::method transmit private
   expose socket state descr
   use arg data
+  total = data~length
   do while data \== ''
     sent = socket~send(data)
     if sent <= 0 then do
       state = 'NOTREADY'
       descr = socket~errno
-      return data~length
+      return total - data~length
     end
     data = data~substr(sent + 1)
   end
   state = 'READY'
   descr = ''
-  return 0
+  return total
 
-/* 0 when the line and its CRLF were written, 1 when they were not: also     */
-/* where the stream cannot be opened, which raises nothing. A failed write   */
-/* raises NOTREADY.                                                           */
+/* The count of characters written, the line end included: 0 where the       */
+/* stream cannot be opened, which raises nothing. A failed write raises      */
+/* NOTREADY.                                                                 */
 ::method lineOut
   use strict arg str = '', line = .nil
-  if \self~ready then return 1
-  if self~transmit(str || '0d0a'x) = 0 then return 0
-  raise notready array ('Socket') return 1
+  if \self~ready then return 0
+  line = str || '0d0a'x
+  written = self~transmit(line)
+  if written = line~length then return written
+  raise notready array ('Socket') return (written)
 
 /* Like lineOut, answering nothing and raising nothing.                      */
 ::method say
@@ -129,15 +133,15 @@
   if \self~ready then return
   self~transmit(str || '0d0a'x)
 
-/* The count of characters not written: all of them where the stream cannot  */
-/* be opened, which raises nothing; a failed write raises NOTREADY.          */
+/* The count of characters written: 0 where the stream cannot be opened,     */
+/* which raises nothing. A failed write raises NOTREADY.                     */
 ::method charOut
   use strict arg str = '', start = .nil
-  if \self~ready then return str~length
+  if \self~ready then return 0
   if str == '' then return 0
-  left = self~transmit(str)
-  if left = 0 then return 0
-  raise notready array ('Socket') return (left)
+  written = self~transmit(str)
+  if written = str~length then return written
+  raise notready array ('Socket') return (written)
 
 /* Reads one block into the buffer; .false at end of file or on a failure.   */
 ::method fill private

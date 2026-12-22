@@ -250,6 +250,10 @@ static LIBRARIES: &[RustLibrary] = &[
                 "TCPSocket_description",
                 crate::builtin::oosockets::stream::description,
             ),
+            (
+                "TCPSocket_failure",
+                crate::builtin::oosockets::stream::failure,
+            ),
             ("TCPSocket_state", crate::builtin::oosockets::stream::state),
             (
                 "TCPSocket_string",
@@ -731,6 +735,10 @@ static LIBRARIES: &[RustLibrary] = &[
                 crate::builtin::oosockets::tlsoptions::set_protocols,
             ),
             ("TLSOptions_pin", crate::builtin::oosockets::tlsoptions::pin),
+            (
+                "TLSOptions_revocationList",
+                crate::builtin::oosockets::tlsoptions::revocation_list,
+            ),
             (
                 "TLSOptions_pins",
                 crate::builtin::oosockets::tlsoptions::pins,

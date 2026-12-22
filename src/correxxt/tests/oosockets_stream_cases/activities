@@ -3,7 +3,7 @@
 # spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.shutdowninput oosockets.tcpsocket.bufferoutput
 # spec: oosockets.tcpserversocket.accept oosockets.tcpserversocket.close
 # spec: oosockets.tcpsocket.flush oosockets.tcpsocket.charout oosockets.tcpsocket.abort
-# spec: oosockets.tcpsocket.deviation.224 oosockets.index.timeouts.halt
+# spec: oosockets.tcpsocket.close.others.description oosockets.index.timeouts.halt
 # A socket used from several activities: a close ends the waits of the
 # others, reads and accepts are made in the order they come, and the methods
 # that never wait answer while a read waits.

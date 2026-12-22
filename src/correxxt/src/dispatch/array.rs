@@ -614,6 +614,19 @@ pub(super) fn native_array_put(
     let Some(value) = args[0] else {
         return Err(Raised::missing_method_argument(1).into());
     };
+    // A scalar immediate needs neither subscript-list expansion nor Rexx
+    // coercion. For an in-bounds write to a bare one-dimensional array the
+    // same heap lookup can check the shape and locate the slot.
+    if let [Some(index)] = &args[1..]
+        && let Some(position) = small_index(*index)
+        && let Some(Body::Array {
+            slots,
+            dimensions: None,
+        }) = interp.heap.get_mut(receiver).map(|object| &mut object.body)
+        && slots.set_within(position - 1, Some(value))
+    {
+        return Ok(None);
+    }
     let position = array_position(interp, receiver, &args[1..], IndexUse::Put)?
         .expect("IndexUse::Put grows the array rather than answering out of bounds");
     let receiver = collection_store(interp, receiver);

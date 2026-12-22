@@ -1100,7 +1100,7 @@ pub(crate) fn park_external(
     held: Box<dyn std::any::Any + Send>,
     receiver: ObjRef,
     resume: crate::dispatch::NativeResume,
-) -> Result<ObjRef> {
+) -> Result<Option<ObjRef>> {
     let wait = SocketWait {
         polls,
         deadline,
@@ -1118,7 +1118,7 @@ pub(crate) fn park_external(
             deadline: deadline.map_or(next, |deadline| deadline.min(next)),
         }
     };
-    let parked = interp.park_rust_routine(reason, resume, receiver);
+    let parked = interp.park_rust_answer(reason, resume, receiver);
     if interp.activity.native_park.is_none() {
         interp.activity.socket_wait = None;
     }

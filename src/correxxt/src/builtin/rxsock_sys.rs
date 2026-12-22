@@ -205,6 +205,13 @@ fn set_int_option(socket: BorrowedFd<'_>, level: i32, name: i32, value: i32) -> 
     }
 }
 
+/// Sets the option `name` at `level` of the socket `fd` to the C `int`
+/// `value`, for a value no typed setter passes.
+#[cfg(unix)]
+pub(crate) fn set_int(fd: RawFd, level: i32, name: i32, value: i32) -> Os<()> {
+    with_socket(fd, |socket| set_int_option(socket, level, name, value))
+}
+
 /// The options neither `rustix` nor `nix` names, read and set by number as
 /// C `int`s: `SO_DEBUG`, `SO_RCVLOWAT`, `SO_SNDLOWAT` and the number 64
 /// `SO_USELOOPBACK` passes.

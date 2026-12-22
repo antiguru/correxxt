@@ -94,7 +94,7 @@ pub(crate) fn park(
     held: Box<dyn std::any::Any + Send>,
     resume: crate::dispatch::NativeResume,
 ) -> Result<Option<ObjRef>, Failure> {
-    let answer = crate::builtin::rxsock::park_external(
+    crate::builtin::rxsock::park_external(
         interp,
         wait.polls,
         wait.deadline,
@@ -102,8 +102,7 @@ pub(crate) fn park(
         held,
         wait.kept,
         resume,
-    )?;
-    Ok(Some(answer))
+    )
 }
 
 /// How the running activity's wait ended, and what it held, for the
