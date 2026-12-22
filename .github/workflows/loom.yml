@@ -4,13 +4,16 @@ name: "Loom"
 # other job. Too long to add to every pull request: a pull request runs them when it changes a
 # source the models compile or the models themselves, and the nightly on `main`, skipped when the
 # last successful scheduled run tested the same commit (`scripts/nightly-changed.sh`), catches a
-# change elsewhere that breaks their build.
+# change elsewhere that breaks their build. The `miri` job runs beside them the model of two threads
+# taking turns with the interpreter (`src/correxxt/src/island.rs`), on the current nightly
+# toolchain, so that a change in how Rust treats the marker it relies on shows here.
 on:
   schedule:
     - cron: "17 3 * * *"
   pull_request:
     paths:
       - src/correxxt/src/baton.rs
+      - src/correxxt/src/island.rs
       - src/correxxt/src/sync.rs
       - src/correxxt/src/timer.rs
       - src/correxxt/tests/loom.rs
@@ -75,3 +78,31 @@ jobs:
         run: cargo clippy --locked -p correxxt --test loom -- -D warnings
       - name: Loom models
         run: cargo test --locked --release -p correxxt --test loom
+
+  miri:
+    name: miri models
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - borrows: stacked
+            flags: ""
+          - borrows: tree
+            flags: -Zmiri-tree-borrows
+    env:
+      MIRIFLAGS: ${{ matrix.flags }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: nightly
+          components: miri, rust-src
+          cache-key: miri
+      - name: Miri models
+        run: cargo +nightly miri test --locked -p correxxt --lib -- baton::tests island::tests

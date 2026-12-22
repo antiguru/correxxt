@@ -229,15 +229,15 @@ pub(crate) fn mode_bits(raw: rustix::fs::RawMode) -> u32 {
 }
 
 /// `bits` as the mode argument of `access`, its bits kept as C's conversion
-/// keeps them.
-#[cfg(any(target_os = "linux", target_os = "android"))]
+/// keeps them. Under Miri `rustix` takes them as the C library does.
+#[cfg(all(any(target_os = "linux", target_os = "android"), not(miri)))]
 pub(crate) fn access_mode(bits: u32) -> rustix::fs::Access {
     rustix::fs::Access::from_bits_retain(bits)
 }
 
 /// `bits` as the mode argument of `access`, its bits kept as C's conversion
 /// keeps them.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
+#[cfg(any(not(any(target_os = "linux", target_os = "android")), miri))]
 pub(crate) fn access_mode(bits: u32) -> rustix::fs::Access {
     rustix::fs::Access::from_bits_retain(i32::from_ne_bytes(bits.to_ne_bytes()))
 }

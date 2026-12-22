@@ -1536,6 +1536,10 @@ struct DelayedTrap {
 /// The interpreter. Owns the heap, the root set, the activity, the
 /// plan cache and the two sinks, and **does not own the AST**.
 struct Interp {
+    /// Makes a `&mut Interp` claim no exclusive access: the threads that
+    /// take turns with the baton each keep one on their stack
+    /// ([`island`]).
+    _taken_in_turns: std::marker::PhantomPinned,
     heap: Heap,
     roots: RootSet,
     /// The one activity: the state of the execution now running.
@@ -2871,6 +2875,7 @@ impl Interp {
             stack_base: 0,
             stack_room: usize::MAX,
             timer,
+            _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
             baton,
             switch: None,
@@ -4023,6 +4028,7 @@ impl Interp {
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.
+            _taken_in_turns: _,
             _closing: _,
             pool: _,
             switch: _,
