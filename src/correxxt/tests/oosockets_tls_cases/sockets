@@ -886,10 +886,10 @@ out> closed
 # not a reset
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
 signal on syntax
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 say "made"
 exit
 syntax:
@@ -915,7 +915,7 @@ out> READY:
 # (r[oosockets.tlssocket.close])
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~readTimeout = 10
 s = srv~accept
@@ -943,7 +943,7 @@ out> NOTREADY:EOF
 # TLS reads no bytes before the end of the stream (r[oosockets.tlssocket.close])
 program
 d = "tests/oosockets_tls/"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~readTimeout = 10
 s = srv~accept
