@@ -552,7 +552,7 @@ impl Interp {
             crate::ExecutableSource::Directive { program, .. }
             | crate::ExecutableSource::ConstantExpression { program, .. }
             | crate::ExecutableSource::Main { program }
-            | crate::ExecutableSource::External { program } => program,
+            | crate::ExecutableSource::External { program, .. } => program,
             crate::ExecutableSource::Native | crate::ExecutableSource::Loaded { .. } => {
                 return Ok(());
             }
