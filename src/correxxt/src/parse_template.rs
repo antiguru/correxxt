@@ -243,12 +243,13 @@ impl Cursor {
 
     /// `<n`. The `n` bytes *ending at* the match position, clamped at the
     /// origin. Not `-n` with a different sign: this is an exact slice and
-    /// `p <0 q` gives `p = ''`.
+    /// `p <0 q` gives `p = ''`. The match position stays where it was, so
+    /// the next piece, and a search after it, begin there: `<n` is `-n`
+    /// followed by `+n`.
     fn backward_length(&mut self, offset: usize) {
         self.start = self.pattern_start.saturating_sub(offset);
         self.end = self.pattern_start;
-        self.pattern_start = self.start;
-        self.pattern_end = self.start;
+        self.pattern_end = self.pattern_start;
         self.subcurrent = self.start;
     }
 

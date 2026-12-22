@@ -326,10 +326,10 @@ impl SortOrder {
     }
 }
 
-/// One byte as the caseless comparison reads it: upcased, then taken as a signed
-/// `char`, so a byte from `0x80` up orders below every ASCII byte.
-fn caseless_byte(byte: u8) -> i8 {
-    i8::from_ne_bytes([byte.to_ascii_uppercase()])
+/// One byte as the caseless comparison reads it: upcased as an unsigned value,
+/// so a byte from `0x80` up orders above every ASCII byte.
+fn caseless_byte(byte: u8) -> u8 {
+    byte.to_ascii_uppercase()
 }
 
 /// Compares two byte runs of one length, case-sensitively as `memcmp` does or

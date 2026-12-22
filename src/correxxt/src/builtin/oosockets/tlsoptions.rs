@@ -3,13 +3,11 @@
 //! nothing of them, a key or a password least of all, is a variable a
 //! program can reach.
 
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
-use rustls_pki_types::CertificateDer;
+use rustls_pki_types::{CertificateDer, CertificateRevocationListDer};
 
 use super::error;
 use super::network::check_count;
@@ -21,21 +19,22 @@ use crate::{Failure, Interp};
 
 type Answered = Result<Option<ObjRef>, Failure>;
 
-/// The lists of a `TLSOptions` object's settings that its copies share
-/// with it (`r[oosockets.tlsoptions.copy]`).
-#[derive(Debug, Default)]
+/// The lists of a `TLSOptions` object's settings, of which a copy has its
+/// own (`r[oosockets.tlsoptions.copy]`).
+#[derive(Clone, Debug, Default)]
 struct Lists {
     trusted: Vec<CertificateDer<'static>>,
     own: Vec<Own>,
     pins: Vec<[u8; 32]>,
+    /// The revocation lists of each `revocationList`, in the order given.
+    revocation: Vec<Vec<CertificateRevocationListDer<'static>>>,
 }
 
-/// The native state of a `TLSOptions` object. A copy of the object shares
-/// `lists` with it and has the other settings of its own
-/// (`r[oosockets.tlsoptions.copy]`).
+/// The native state of a `TLSOptions` object. A copy of the object has
+/// all of it as its own (`r[oosockets.tlsoptions.copy]`).
 #[derive(Clone, Debug)]
 struct Held {
-    lists: Rc<RefCell<Lists>>,
+    lists: Lists,
     client_auth: ClientAuth,
     protocols: Vec<Vec<u8>>,
     /// The oldest version taken and the newest spoken; the oldest is never
@@ -49,7 +48,7 @@ impl Default for Held {
     fn default() -> Held {
         let settings = Settings::default();
         Held {
-            lists: Rc::default(),
+            lists: Lists::default(),
             client_auth: settings.client_auth,
             protocols: settings.protocols,
             min_version: settings.min_version,
@@ -61,12 +60,14 @@ impl Default for Held {
 impl Held {
     /// The settings as they are now.
     fn settings(&self) -> Settings {
-        let lists = self.lists.borrow();
+        let lists = &self.lists;
         Settings {
             trusted: lists.trusted.clone(),
             own: lists.own.clone(),
             client_auth: self.client_auth,
             pins: lists.pins.clone(),
+            revocation_lists: lists.revocation.iter().flatten().cloned().collect(),
+            revocation_sources: lists.revocation.len(),
             protocols: self.protocols.clone(),
             min_version: self.min_version,
             max_version: self.max_version,
@@ -233,7 +234,7 @@ pub(crate) fn init(
 // --- trust ---------------------------------------------------------------------
 
 /// `trust(file [, password])`: trusts the certificates of a file
-/// (`r[oosockets.tlsoptions.trust]`), and answers the receiver.
+/// (`r[oosockets.tlsoptions.trust]`). It answers nothing.
 pub(crate) fn trust(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -247,9 +248,27 @@ pub(crate) fn trust(
     let certificates =
         files::trusted(&path(interp, &file), &password).map_err(|why| unusable(&file, &why))?;
     change(interp, receiver, |held| {
-        held.lists.borrow_mut().trusted.extend(certificates);
+        held.lists.trusted.extend(certificates);
     })?;
-    Ok(Some(receiver))
+    Ok(None)
+}
+
+/// `revocationList(file)`: adds the revocation lists of a file, which the
+/// verifiers check the other end's certificates against
+/// (`r[oosockets.tlsoptions.revocationlist]`). It answers nothing.
+pub(crate) fn revocation_list(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 1, 1)?;
+    read(interp, receiver)?;
+    let file = interp.string_representation(args[0].unwrap_or(ObjRef::NIL))?;
+    let lists =
+        files::revocation_lists(&path(interp, &file)).map_err(|why| unusable(&file, &why))?;
+    change(interp, receiver, |held| held.lists.revocation.push(lists))?;
+    Ok(None)
 }
 
 /// `trusted`: the certificates trusted explicitly, each its DER
@@ -324,8 +343,8 @@ fn dns_name(name: &[u8]) -> bool {
 }
 
 /// `certificate(file [, password [, names]])`: adds a certificate this end
-/// presents, with its key (`r[oosockets.tlsoptions.certificate]`), and
-/// answers the receiver.
+/// presents, with its key (`r[oosockets.tlsoptions.certificate]`). It
+/// answers nothing.
 pub(crate) fn certificate(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -382,10 +401,8 @@ pub(crate) fn certificate(
             .unwrap_or_default()
     });
     let own = Own::new(identity.chain, identity.key, names);
-    change(interp, receiver, |held| {
-        held.lists.borrow_mut().own.push(own)
-    })?;
-    Ok(Some(receiver))
+    change(interp, receiver, |held| held.lists.own.push(own))?;
+    Ok(None)
 }
 
 // --- clientCertificate, minVersion ---------------------------------------------------
@@ -596,7 +613,7 @@ fn fingerprint(text: &[u8]) -> Option<[u8; 32]> {
 }
 
 /// `pin(fingerprint)`: pins a certificate's fingerprint. Anything else is
-/// 88.917 (`r[oosockets.tlsoptions.pin]`). Answers the receiver.
+/// 88.917 (`r[oosockets.tlsoptions.pin]`). It answers nothing.
 pub(crate) fn pin(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -611,10 +628,8 @@ pub(crate) fn pin(
         found.extend_from_slice(&text);
         return Err(Raised::syntax(88, 917, vec![b"fingerprint".to_vec(), found]).into());
     };
-    change(interp, receiver, |held| {
-        held.lists.borrow_mut().pins.push(pinned)
-    })?;
-    Ok(Some(receiver))
+    change(interp, receiver, |held| held.lists.pins.push(pinned))?;
+    Ok(None)
 }
 
 /// `pins`: the fingerprints pinned, in upper case, a new `Array` each time
@@ -648,7 +663,8 @@ fn counted(count: usize, one: &str) -> String {
 /// The settings in a line, as `string` says them
 /// (`r[oosockets.tlsoptions.string]`): the versions, what is trusted and the
 /// stapling always, then this end's certificates, the clients' certificate,
-/// the pins and the application protocols where they are set. No file and
+/// the revocation lists, the pins and the application protocols where they
+/// are set. No file and
 /// no password is in it.
 fn line(settings: &Settings) -> Vec<u8> {
     let mut parts = vec![if settings.min_version == settings.max_version {
@@ -676,6 +692,10 @@ fn line(settings: &Settings) -> Vec<u8> {
             "client certificate: {}",
             settings.client_auth.word()
         ));
+    }
+
+    if settings.revocation_sources > 0 {
+        parts.push(counted(settings.revocation_sources, "revocation list"));
     }
     // The package has no setting of stapling: the line says that setting's
     // default.

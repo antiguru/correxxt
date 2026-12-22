@@ -1,4 +1,4 @@
-# spec: oosockets.options.linger.wait oosockets.options.linger
+# spec: oosockets.options.linger.wait oosockets.options.linger oosockets.tcpsocket.failure
 # close with linger set waits for the peer's close.
 
 # the peer closes its end: close returns READY:, after sending what was kept
@@ -38,6 +38,7 @@ c~linger = 0.3
 call on notready name caught
 t = time("e")
 say c~close c~state (time("e") - t >= 0.25)
+say c~failure[2] c~failure[6]
 say "["s~lineIn"]" s~state
 s~close; srv~close
 exit
@@ -49,6 +50,7 @@ return
 rc> 0
 out> NOTREADY:TIMEOUT UNKNOWN 1
 out> NOTREADY
+out> ETIMEDOUT TIMEOUT
 out> [] NOTREADY
 out> NOTREADY
 

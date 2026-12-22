@@ -438,6 +438,33 @@ fn call_on_halt_takes_a_signal() {
     );
 }
 
+/// After the instruction of an `ELSE`, on its line or the next, a `CALL ON HALT` handler runs
+/// before the clause after the `IF`, as it does after the instruction of a `THEN`: the end of
+/// each branch is a clause boundary. ooRexx answers the same (#1787).
+#[test]
+fn call_on_halt_takes_a_signal_at_the_end_of_an_else() {
+    for (name, branch, line) in [
+        ("else_line", "else rc = SysSleep(5)\n", 5),
+        ("else_next_line", "else\n  rc = SysSleep(5)\n", 6),
+    ] {
+        halts(
+            name,
+            &format!(
+                "call on halt\nx = 1\nsay 'ready'\nif x = 2 then nop\n{branch}say 'next'\n\
+                 exit\nhalt: say 'halted' sigl; return\n"
+            ),
+            "ready\n",
+            "INT",
+            Launch::Plain,
+            &Ended {
+                code: Some(0),
+                stdout: format!("ready\nhalted {line}\nnext\n"),
+                stderr: String::new(),
+            },
+        );
+    }
+}
+
 /// A CATCH naming HALT around the interrupted clause catches the halt at
 /// the end of that clause (`r[instr.catch.precedence]`).
 #[test]

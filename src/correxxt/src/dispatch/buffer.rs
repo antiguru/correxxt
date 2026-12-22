@@ -1468,15 +1468,6 @@ pub(super) fn translate_arguments(
     Ok((out_table, in_table, pad, start, range))
 }
 
-/// An empty input table means "every byte", which the core spells `None`.
-pub(super) fn translate_in_table(in_table: &[u8]) -> Option<&[u8]> {
-    if in_table.is_empty() {
-        None
-    } else {
-        Some(in_table)
-    }
-}
-
 /// `insert`'s arguments: the string, a 0-based begin defaulting to the front,
 /// an optional length and a pad.
 pub(super) fn insert_arguments(
@@ -1781,11 +1772,14 @@ fn native_mutable_buffer_translate(
         return buffer_case_shift(interp, receiver, args, 3, u8::to_ascii_uppercase);
     }
     let (out_table, in_table, pad, start, range) = translate_arguments(interp, args)?;
+    // A supplied input table is one even when it is empty, which matches no
+    // byte; only an omitted one is the default table.
+    let supplied = args.get(1).copied().flatten().is_some();
     let state = buffer_state_mut(interp, receiver)?;
     crate::builtin::string::translate_bytes(
         &mut state.bytes,
         &out_table,
-        translate_in_table(&in_table),
+        supplied.then_some(in_table.as_slice()),
         pad,
         start,
         range,

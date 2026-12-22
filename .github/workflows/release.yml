@@ -248,11 +248,182 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Acceptance: the exact assets of this run, as a user downloads them, on clean systems with no
+  # checkout, no Cargo tree and no ooRexx: each Linux archive and the Debian package in fresh
+  # containers of the oldest supported distributions, the macOS archive and the Windows ZIP on
+  # their runners. Each unpacks into a path with a space, checks the banner, a clause, a program
+  # file with an argument, the shipped commands, a shared queue through the `rxapi` service, and,
+  # where the SDK is shipped, a C host linked against it. The job summary lists the SHA-256 of
+  # every asset it accepted, which are the files the publish job attaches.
+  accept-unix:
+    name: Accept (${{ matrix.asset }} on ${{ matrix.system }})
+    needs: [unix, debian]
+    runs-on: ${{ matrix.runner }}
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - asset: x86_64-unknown-linux-gnu
+            system: ubuntu:24.04
+            runner: ubuntu-24.04
+          - asset: x86_64-unknown-linux-gnu
+            system: debian:13
+            runner: ubuntu-24.04
+          - asset: i686-unknown-linux-gnu
+            system: i386/debian:13
+            runner: ubuntu-24.04
+          - asset: debian
+            system: ubuntu:24.04
+            runner: ubuntu-24.04
+          - asset: debian
+            system: debian:13
+            runner: ubuntu-24.04
+          - asset: aarch64-apple-darwin
+            system: macos-15
+            runner: macos-15
+    steps:
+      - name: Fetch the asset
+        uses: actions/download-artifact@v8
+        with:
+          name: release-${{ matrix.asset }}
+          path: ${{ runner.temp }}/asset
+      - name: Write the acceptance script
+        run: |
+          cat > "$RUNNER_TEMP/asset/accept.sh" <<'SCRIPT'
+          #!/bin/sh
+          # accept.sh DIR: accepts the archive or Debian package in DIR. Run as root in a container,
+          # or as the runner's user on macOS.
+          set -eu
+          dir=$1
+          work="/tmp/correxxt accept"
+          rm -rf "$work"
+          mkdir -p "$work"
+          fail() { echo "accept: $*" >&2; exit 1; }
+          if ls "$dir"/correxxt_*.deb > /dev/null 2>&1; then
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$dir"/correxxt_*.deb > /dev/null
+              bin=/usr/bin
+              sdk=
+          else
+              tar -C "$work" -xzf "$dir"/correxxt-*.tar.gz
+              prefix=$(echo "$work"/correxxt-*)
+              bin=$prefix/bin
+              sdk=$prefix
+          fi
+          for command in rexx rexxc rexx-ir rxapi rxqueue rxsubcom; do
+              [ -x "$bin/$command" ] || fail "$command is not shipped in $bin"
+          done
+          banner=$("$bin/rexx" -v | head -n 1)
+          echo "$banner"
+          case $banner in correxxt\ *) ;; *) fail "the banner is '$banner'" ;; esac
+          [ "$("$bin/rexx" -e 'say 2 + 2')" = 4 ] || fail "say 2 + 2"
+          printf '%s\n' 'parse arg who' "say 'Hello,' who" > "$work/hello.rex"
+          answer=$(cd / && "$bin/rexx" "$work/hello.rex" world)
+          [ "$answer" = "Hello, world" ] || fail "hello.rex answered '$answer'"
+          printf '%s\n' "q = rxqueue('create')" "call rxqueue 'set', q" "queue 'through the service'" \
+              'parse pull line' "call rxqueue 'delete', q" 'say line' > "$work/queue.rex"
+          export REXX_API_DIR="$work/api"
+          answer=$("$bin/rexx" "$work/queue.rex")
+          "$bin/rxapi" --stop || true
+          [ "$answer" = "through the service" ] || fail "the queue answered '$answer'"
+          if [ -n "$sdk" ]; then
+              if ! command -v cc > /dev/null; then
+                  apt-get update -qq
+                  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev > /dev/null
+              fi
+              printf '%s\n' "say 'host' arg(1)" 'return 6 * 7' > "$work/host.rex"
+              cat > "$work/host.c" <<'C'
+          #include <stdio.h>
+          #include "rexx.h"
+          int main(void)
+          {
+              CONSTRXSTRING arg = {5, "ready"};
+              RXSTRING result = {0, NULL};
+              short rc = 0;
+              int code = RexxStart(1, &arg, "host.rex", NULL, NULL, RXCOMMAND, NULL, &rc, &result);
+              if (code != 0 || result.strptr == NULL)
+                  return 2;
+              printf("%.*s\n", (int)result.strlength, result.strptr);
+              return 0;
+          }
+          C
+              cc -o "$work/host" "$work/host.c" -I "$sdk/include" -I "$sdk/include/platform/unix" \
+                  -L "$sdk/lib" -lrexx -lrexxapi -Wl,-rpath,"$sdk/lib"
+              answer=$(cd "$work" && ./host | tr '\n' ' ')
+              [ "$answer" = "host ready 42 " ] || fail "the C host answered '$answer'"
+          fi
+          echo "accepted"
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/asset/accept.sh"
+      - name: Sum the asset
+        run: |
+          cd "$RUNNER_TEMP/asset"
+          for file in correxxt*; do
+            sum=$(shasum -a 256 "$file" | cut -d ' ' -f 1)
+            echo "$sum  $file"
+            echo "- \`$sum\` $file on ${{ matrix.system }}" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Accept in a fresh container
+        if: runner.os == 'Linux'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: >-
+          docker run --rm -v "$RUNNER_TEMP/asset:/asset:ro" "$SYSTEM"
+          sh /asset/accept.sh /asset
+      - name: Accept on the runner
+        if: runner.os == 'macOS'
+        run: sh "$RUNNER_TEMP/asset/accept.sh" "$RUNNER_TEMP/asset"
+
+  accept-windows:
+    name: Accept (x86_64-pc-windows-msvc on windows-2025)
+    needs: windows
+    runs-on: windows-2025
+    permissions: {}
+    steps:
+      - name: Fetch the asset
+        uses: actions/download-artifact@v8
+        with:
+          name: release-x86_64-pc-windows-msvc
+          path: ${{ runner.temp }}/asset
+      - name: Sum, unpack and accept
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem "$env:RUNNER_TEMP/asset/*.zip" | Select-Object -First 1
+          $sum = (Get-FileHash -Algorithm SHA256 $zip.FullName).Hash.ToLower()
+          Write-Output "$sum  $($zip.Name)"
+          "- ``$sum`` $($zip.Name) on windows-2025" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          $work = Join-Path $env:RUNNER_TEMP 'correxxt accept'
+          Expand-Archive -Path $zip.FullName -DestinationPath $work
+          $bin = Join-Path (Get-ChildItem $work -Directory | Select-Object -First 1).FullName 'bin'
+          foreach ($command in 'rexx', 'rxapi', 'rxqueue', 'rxsubcom') {
+            if (-not (Test-Path (Join-Path $bin "$command.exe"))) { throw "$command.exe is not shipped" }
+          }
+          $rexx = Join-Path $bin 'rexx.exe'
+          $banner = @(& $rexx -v)[0]
+          Write-Output $banner
+          if (-not $banner.StartsWith('correxxt ')) { throw "The banner is '$banner'" }
+          $answer = @(& $rexx -e 'say 2 + 2')
+          if ($answer.Count -ne 1 -or $answer[0] -cne '4') { throw "say 2 + 2 answered '$($answer -join '|')'" }
+          $hello = Join-Path $work 'hello.rex'
+          Set-Content -Path $hello -Value "parse arg who", "say 'Hello,' who"
+          Push-Location $env:SystemDrive\
+          $answer = @(& $rexx $hello world)
+          Pop-Location
+          if ($answer.Count -ne 1 -or $answer[0] -cne 'Hello, world') { throw "hello.rex answered '$($answer -join '|')'" }
+          $queue = Join-Path $work 'queue.rex'
+          Set-Content -Path $queue -Value "q = rxqueue('create')", "call rxqueue 'set', q", "queue 'through the service'", "parse pull line", "call rxqueue 'delete', q", "say line"
+          $answer = @(& $rexx $queue)
+          & (Join-Path $bin 'rxapi.exe') --stop
+          if ($answer.Count -ne 1 -or $answer[0] -cne 'through the service') { throw "The queue answered '$($answer -join '|')'" }
+          Write-Output 'accepted'
+
   # Attaches every asset, and a SHA256SUMS file over them, to the tag's draft release. It checks
   # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
   publish:
     name: Attach to the release
-    needs: [unix, windows, debian]
+    needs: [unix, windows, debian, accept-unix, accept-windows]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:

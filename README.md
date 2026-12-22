@@ -2,10 +2,20 @@
 
 An interpreter for Open Object Rexx (ooRexx) programs, written in Rust. The
 [language specification](https://antiguru.github.io/correxxt/spec/main/) defines
-its behaviour. A program's output and exit status match the C++ ooRexx
-interpreter's byte for byte, except where the specification lists a Deviation
-([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the difference
-unspecified, as it does for the text of error messages.
+its behaviour. The goal is that a program's output and exit status match the
+C++ ooRexx interpreter's byte for byte, except where the specification lists a
+Deviation ([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the
+difference unspecified, as it does for the text of error messages.
+
+That is a goal, not a measured result. The reference is ooRexx at SVN revision
+14152 of its trunk, run on Linux. How far correxxt reaches it is measured
+nightly against that revision on Linux x86-64, with the ooTest suite and a
+corpus of programs run by both interpreters, and the
+[conformance summary](https://antiguru.github.io/correxxt/conformance/) shows
+the result: what passes, what does not yet, and what is left out and why. The
+other platforms are tested less deeply, as the
+[user guide](docs/user-guide.md#known-limits) says, and a program that uses
+what no test covers may still differ from ooRexx.
 
 It keeps ooRexx's dynamic object model and replaces the execution model: a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
 

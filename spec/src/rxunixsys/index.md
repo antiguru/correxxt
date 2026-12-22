@@ -12,10 +12,14 @@ RexxUtil leaves out: the identity of the process, signals, links and
 permissions of files, the user, group and service databases, and the errors
 of these calls. This page holds what every function of the library shares:
 how the functions are made available, how their arguments are read, what they
-answer, and how a program learns why a call failed. [The files
-page](files.md) holds the functions that work on files and directories, [the
-system page](system.md) those that work on the process and the system, and [the
-databases page](databases.md) the lookups of users, groups and services.
+answer, and how a program learns why a call failed. Each function has a page of
+its own, listed under this one: those of the identity of the process, from
+[SysGetpid](sysgetpid.md); signals, [SysKill](syskill.md) and
+[SysSignal](syssignal.md); the system, from [SysUname](sysuname.md); the extended
+attributes of files, from [SysSetxattr](syssetxattr.md); files and directories,
+from [SysMkdirUnix](sysmkdirunix.md); the lookups of users, groups and services,
+from [SysGetpwnam](sysgetpwnam.md); and the errors, [SysGeterrno](sysgeterrno.md)
+and [SysGeterrnomsg](sysgeterrnomsg.md).
 
 The rules state the behavior of Linux. Values that depend on the process or on
 the system, such as a process number, are stated as rules that hold wherever the
@@ -366,13 +370,7 @@ number is that of the failed call when `SysGeterrno` is called in the same
 clause, after the failed call and after nothing else that fails, as in the
 examples; what a later clause finds, and what another activity does to it, is
 the subject of [Deviation 164](r:rxunixsys.index.deviation.164).
-`SysGeterrnomsg` takes the number as a [whole
-number](r:rxunixsys.index.whole) and answers a string that is not null for every
-number, `0` and a number that no error has included: the system's description
-of the error, as C's `strerror` gives it at run time, so that two numbers of
-different errors answer different strings. The wording is that of the platform
-and is not specified (see [the rule on error messages](r:conv.error.text)), and
-the examples look only at whether strings are alike.
+[SysGeterrnomsg](sysgeterrnomsg.md) answers the text of a number.
 
 ```rexx
 say SysUnlink('c1zqnone') SysGeterrno()
@@ -383,13 +381,6 @@ call lineout 'c1zqf1', 'x'
 call lineout 'c1zqf1'
 say SysMkdirUnix('c1zqf1', 493) SysGeterrno() SysRmdirUnix('c1zqf1') SysGeterrno()
 call SysFileDelete 'c1zqf1'
-say (SysGeterrnomsg(0) \== '') (SysGeterrnomsg(2147483647) \== '') (SysGeterrnomsg(1000) \== '')
-do n over .array~of(1, 2, 13, 17, 20, 21, 22, 39)
-  do m over .array~of(1, 2, 13, 17, 20, 21, 22, 39)
-    if n \= m, SysGeterrnomsg(n) == SysGeterrnomsg(m) then say 'alike' n m
-  end
-end
-say 'checked'
 ::requires 'rxunixsys' library
 ```
 
@@ -399,8 +390,6 @@ say 'checked'
 0 -1 17
 0 -1 2
 -1 17 -1 20
-1 1 1
-checked
 ```
 
 ## Deviations

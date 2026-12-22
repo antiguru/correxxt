@@ -178,28 +178,29 @@ impl Subject<'_> {
 /// failure of the socket underneath a TLS class keeps its place `SOCKET`
 /// (`r[oosockets.tlssocket.errors]`).
 pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Failure {
-    let mut first = error.what.as_bytes().to_vec();
-    first.extend_from_slice(b" (");
-    first.extend_from_slice(&subject.text());
-    first.push(b')');
     let sub = match layer {
         Layer::Socket => 3,
         Layer::Tls => 4,
     };
-    let place = error.place;
-    Raised::syntax(
-        48,
-        sub,
-        vec![
-            first,
-            error.name.as_bytes().to_vec(),
-            error.number.to_string().into_bytes(),
-            error.text.as_bytes().to_vec(),
-            place.word().as_bytes().to_vec(),
-            error.kind.word().as_bytes().to_vec(),
-        ],
-    )
-    .into()
+    Raised::syntax(48, sub, items(error, subject)).into()
+}
+
+/// The six items of `ADDITIONAL` for `error` about `subject`
+/// (`r[oosockets.index.errors.additional]`), which `TCPSocket~failure`
+/// answers too (`r[oosockets.tcpsocket.failure]`).
+pub(crate) fn items(error: &NetError, subject: Subject<'_>) -> Vec<Vec<u8>> {
+    let mut first = error.what.as_bytes().to_vec();
+    first.extend_from_slice(b" (");
+    first.extend_from_slice(&subject.text());
+    first.push(b')');
+    vec![
+        first,
+        error.name.as_bytes().to_vec(),
+        error.number.to_string().into_bytes(),
+        error.text.as_bytes().to_vec(),
+        error.place.word().as_bytes().to_vec(),
+        error.kind.word().as_bytes().to_vec(),
+    ]
 }
 
 /// The `SYNTAX` 48.4 of a failure of the package's own that is about no

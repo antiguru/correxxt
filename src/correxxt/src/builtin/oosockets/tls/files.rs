@@ -1,11 +1,14 @@
 //! The files `TLSOptions~trust` and `TLSOptions~certificate` read
 //! (`r[oosockets.tlsoptions.trust]`, `r[oosockets.tlsoptions.certificate]`):
-//! PEM text, a certificate's DER, or a PKCS#12 keystore.
+//! PEM text, a certificate's DER, or a PKCS#12 keystore; and those of
+//! `TLSOptions~revocationList` (`r[oosockets.tlsoptions.revocationlist]`):
+//! PEM text or a revocation list's DER.
 
 use std::path::Path;
 
 use rustls_pki_types::{
-    CertificateDer, PrivateKeyDer, PrivatePkcs1KeyDer, PrivatePkcs8KeyDer, PrivateSec1KeyDer,
+    CertificateDer, CertificateRevocationListDer, PrivateKeyDer, PrivatePkcs1KeyDer,
+    PrivatePkcs8KeyDer, PrivateSec1KeyDer,
 };
 
 use super::pkcs12::{self, Unreadable};
@@ -26,6 +29,9 @@ pub(crate) enum FileError {
     WrongPassword,
     /// The keystore cannot be read, and why.
     KeystoreUnreadable(&'static str),
+    NoRevocationList,
+    /// A revocation list of the file cannot be used, and why.
+    RevocationListUnusable(&'static str),
 }
 
 impl FileError {
@@ -42,6 +48,8 @@ impl FileError {
             FileError::KeyMismatch => "the private key is not the certificate's".into(),
             FileError::WrongPassword => "wrong password for the PKCS#12 file".into(),
             FileError::KeystoreUnreadable(why) => format!("cannot read the PKCS#12 file: {why}"),
+            FileError::NoRevocationList => "no revocation list in the file".into(),
+            FileError::RevocationListUnusable(why) => (*why).to_owned(),
         }
     }
 }
@@ -143,7 +151,10 @@ pub(crate) fn trusted(
 }
 
 /// [`trusted`] of a file's bytes, `data`.
-fn trusted_of(data: &[u8], password: &[u8]) -> Result<Vec<CertificateDer<'static>>, FileError> {
+pub(super) fn trusted_of(
+    data: &[u8],
+    password: &[u8],
+) -> Result<Vec<CertificateDer<'static>>, FileError> {
     let certificates = match form(data)? {
         Form::Pem(blocks) => pem_certificates(&blocks),
         Form::Der => vec![CertificateDer::from(data.to_vec())],
@@ -173,7 +184,7 @@ pub(crate) fn identity(path: &Path, password: &[u8]) -> Result<Identity, FileErr
 }
 
 /// [`identity`] of a file's bytes, `data`.
-fn identity_of(data: &[u8], password: &[u8]) -> Result<Identity, FileError> {
+pub(super) fn identity_of(data: &[u8], password: &[u8]) -> Result<Identity, FileError> {
     match form(data)? {
         Form::Pem(blocks) => {
             let chain = pem_certificates(&blocks);
@@ -264,3 +275,60 @@ fn keystore_identity(contents: pkcs12::Contents) -> Result<Identity, FileError> 
 
 #[cfg(test)]
 mod tests;
+
+/// The revocation lists of the file at `path`: every `X509 CRL` block of PEM
+/// text, in their order, or the one list of a DER file. Each must be a
+/// complete list that the verifiers can check against
+/// (`r[oosockets.tlsoptions.revocationlist]`).
+pub(crate) fn revocation_lists(
+    path: &Path,
+) -> Result<Vec<CertificateRevocationListDer<'static>>, FileError> {
+    revocation_lists_of(&contents(path)?)
+}
+
+/// [`revocation_lists`] of a file's bytes, `data`.
+fn revocation_lists_of(
+    data: &[u8],
+) -> Result<Vec<CertificateRevocationListDer<'static>>, FileError> {
+    let blocks = x509::pem_blocks(data);
+    let lists: Vec<Vec<u8>> = if blocks.is_empty() {
+        vec![data.to_vec()]
+    } else {
+        let mut lists = Vec::new();
+        for block in blocks.iter().filter(|block| block.label == b"X509 CRL") {
+            match &block.bytes {
+                Some(der) => lists.push(der.clone()),
+                None => return Err(FileError::RevocationListUnusable(LIST_UNREADABLE)),
+            }
+        }
+        lists
+    };
+    if lists.is_empty() {
+        return Err(FileError::NoRevocationList);
+    }
+    for list in &lists {
+        if let Err(error) = webpki::OwnedCertRevocationList::from_der(list) {
+            return Err(match error {
+                webpki::Error::UnsupportedDeltaCrl => {
+                    FileError::RevocationListUnusable("a delta revocation list is not taken")
+                }
+
+                webpki::Error::UnsupportedIndirectCrl => {
+                    FileError::RevocationListUnusable("an indirect revocation list is not taken")
+                }
+                // A DER file that is no list at all is not a revocation list
+                // file.
+                _ if blocks.is_empty() => FileError::NoRevocationList,
+                _ => FileError::RevocationListUnusable(LIST_UNREADABLE),
+            });
+        }
+    }
+    Ok(lists
+        .into_iter()
+        .map(CertificateRevocationListDer::from)
+        .collect())
+}
+
+/// Why a revocation list that is there cannot be used, where it cannot be
+/// read at all.
+const LIST_UNREADABLE: &str = "cannot read the revocation list";

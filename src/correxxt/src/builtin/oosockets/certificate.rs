@@ -127,9 +127,19 @@ fn date_time(interp: &mut Interp, moment: &x509::Moment) -> Result<ObjRef, Failu
     };
     let iso = interp.text_built(moment.iso().into_bytes());
     interp.roots.activity_mut().push_temp(iso);
+    // Offset 0, as the moment is in UTC (`r[oosockets.certificate.fields]`);
+    // `fromIsoDate` without an offset takes the host's.
+    let offset = crate::builtin::native_args::number(interp, 0);
+    interp.roots.activity_mut().push_temp(offset);
     let caller = interp.caller();
     Ok(interp
-        .send_message(class, b"FROMISODATE", None, &[Some(iso)], caller)?
+        .send_message(
+            class,
+            b"FROMISODATE",
+            None,
+            &[Some(iso), Some(offset)],
+            caller,
+        )?
         .unwrap_or(ObjRef::NIL))
 }
 

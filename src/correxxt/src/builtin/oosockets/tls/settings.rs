@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use rustls_pki_types::{CertificateDer, PrivateKeyDer};
+use rustls_pki_types::{CertificateDer, CertificateRevocationListDer, PrivateKeyDer};
 
 use super::x509;
 
@@ -147,6 +147,11 @@ pub(crate) struct Settings {
     pub(crate) client_auth: ClientAuth,
     /// The SHA-256 fingerprints a client pins.
     pub(crate) pins: Vec<[u8; 32]>,
+    /// The revocation lists the verifiers check against, each source's in
+    /// the order given (`r[oosockets.tlsoptions.revocationlist]`).
+    pub(crate) revocation_lists: Vec<CertificateRevocationListDer<'static>>,
+    /// How many times a revocation list was given.
+    pub(crate) revocation_sources: usize,
     /// The application protocols, the preferred first.
     pub(crate) protocols: Vec<Vec<u8>>,
     /// The oldest version taken and the newest spoken, the oldest never
@@ -163,6 +168,8 @@ impl Default for Settings {
             own: Vec::new(),
             client_auth: ClientAuth::default(),
             pins: Vec::new(),
+            revocation_lists: Vec::new(),
+            revocation_sources: 0,
             protocols: Vec::new(),
             min_version: Version::V1_2,
             max_version: Version::V1_3,

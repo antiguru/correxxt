@@ -1,7 +1,7 @@
 ---
 element: "socket options"
 kind: concept
-deviations: [228, 229]
+deviations: [229]
 ---
 
 # Socket options
@@ -47,11 +47,15 @@ r[oosockets.options.option]
 `SO_ERROR`, which it then clears. With a value, it sets the option first and
 returns what it is then, which the system may have changed: it may round a
 buffer size, for one. The name is required (`SYNTAX 93.901`) and must have a
-string value (`88.909`); a name that is not one of the names raises `88.917`.
+string value (`88.909`); a name that is not one of the names raises `88.917`
+([the unknown name rule](r:oosockets.options.unknown)).
 A value must be a whole number (`88.903`), `0` or `1` for an option that is on
 or off (`88.927`), and more than 0 for `TCP_KEEPCNT`, `TCP_KEEPIDLE` and
-`TCP_KEEPINTVL` (`88.905`); `IP_TOS` takes 0 to 255
-([the deviation rule](r:oosockets.options.deviation.228)). An option the system does not take raises
+`TCP_KEEPINTVL` (`88.905`); the options of the traffic class and the hop
+limit take the numbers [the range rule](r:oosockets.options.range) gives, and
+the buffer sizes those [the sizes rule](r:oosockets.options.sizes) gives.
+An
+option the system does not take raises
 `SYNTAX 48.3` with the option's name before the words of the error.
 
 ```rexx
@@ -83,6 +87,126 @@ STREAM 0
 88.927
 88.905
 93.901
+```
+
+r[oosockets.options.range]
+`IP_TOS` and `IPV6_TCLASS` take 0 to 255, `IP_TTL` takes 1 to 255, and
+`IPV6_UNICAST_HOPS` takes -1 to 255, where -1 sets the system's default; on
+an IPv4 socket it sets `IP_TTL` to -1, which a system that does not take it
+refuses with `SYNTAX 48.3`. The
+bounds are those of the name the program gives, whichever option of the
+socket's family it sets ([the family rule](r:oosockets.options.family)). A
+whole number outside them raises `SYNTAX 88.907` with the bounds and the value
+as given, before the socket is asked, so that a closed socket raises it too.
+
+```rexx
+u4 = .UDPSocket~new(0, "127.0.0.1")
+u6 = .UDPSocket~new(0, "::1")
+call try 'u4~option("IP_TOS", 300)'
+call try 'u4~option("IP_TTL", 0)'
+call try 'u6~option("IP_TTL", 0)'
+call try 'u6~option("IPV6_UNICAST_HOPS", 256)'
+say u4~option("IP_TOS", 40) (u6~option("IPV6_UNICAST_HOPS", -1) > 0)
+u4~close; u6~close
+call try 'u4~option("IPV6_TCLASS", -1)'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+```
+
+```output
+88.907 value 0 255 300
+88.907 value 1 255 0
+88.907 value 1 255 0
+88.907 value -1 255 256
+40 1
+88.907 value 0 255 -1
+```
+
+r[oosockets.options.sizes]
+`SO_RCVBUF` and `SO_SNDBUF` of a server socket (a `TCPServerSocket`, a
+`TLSServerSocket` or a `UnixServerSocket`) and of a datagram socket (a
+`UDPSocket` or a `MulticastSocket`) take what `receiveBufferSize` and
+`sendBufferSize` take, a whole number more than 0. Any other value raises
+`SYNTAX 88.905` with the attribute's name and the value, before the socket is
+asked, so that a closed socket raises it too. A `TCPSocket`, a `TLSSocket` and
+a `UnixSocket` take any whole number there and give it to the system as it is,
+which makes it a size it has or refuses it as it refuses any option ([the
+option rule](r:oosockets.options.option)): Linux makes 0 and -1 a size, and
+macOS refuses 0.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+u = .UDPSocket~new(0, "127.0.0.1")
+call try 'u~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", "x")'
+call try 'srv~option("SO_SNDBUF", 1.5)'
+call asks 'c~option("SO_RCVBUF", 0)'
+say datatype(u~option("SO_RCVBUF", 4096), "W")
+u~close
+call try 'u~option("SO_SNDBUF", -1)'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+```
+
+```output
+88.905 receiveBufferSize 0
+88.905 sendBufferSize x
+88.905 sendBufferSize 1.5
+asked the system
+1
+88.905 sendBufferSize -1
+```
+
+r[oosockets.options.unknown]
+The `SYNTAX 88.917` of a name that is not an option's names the class whose
+`options` lists the names: the nearest of the package's socket classes the
+socket is an instance of, so that a socket of a subclass the program defines
+names the package's class it inherits from.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+m = .MulticastSocket~new(0)
+o = .Own~new(0, "127.0.0.1")
+do s over srv, m, o
+  do
+    s~option("NO_SUCH")
+  catch c = syntax
+    parse value c~additional[2] with " ." class "~"
+    say c~code class
+  end
+end
+m~close; o~close; srv~close
+::requires "oosockets.cls"
+::class Own subclass UDPSocket
+```
+
+```output
+88.917 TCPServerSocket
+88.917 MulticastSocket
+88.917 UDPSocket
 ```
 
 r[oosockets.options.readonly]
@@ -303,7 +427,7 @@ r[oosockets.options.nodelay]
 `noDelay` is `TCP_NODELAY`: `.true` when small writes are sent at once rather
 than gathered, `.false` once the socket is closed. It is set to `0` or `1`
 exactly (`SYNTAX 88.927`). Setting it on a closed socket raises `NOTREADY`, as
-a write does, and the description is then `ERROR:EBADF socket is closed`.
+a write does, and the description is then `NOTREADY:closed`.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -327,7 +451,7 @@ caught: return
 ```output
 1
 88.927
-0 ERROR:EBADF socket is closed
+0 NOTREADY:closed
 ```
 
 r[oosockets.options.keepalive]
@@ -414,26 +538,6 @@ READY:
 ```
 
 ## Deviations
-
-r[oosockets.options.deviation.228]
-`IP_TOS` set to a value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`, a
-value the option cannot hold. ooRexx keeps the value's low byte there, so that
-the example below prints `44` (Deviation 228).
-
-```rexx
-srv = .TCPServerSocket~new(0, "127.0.0.1")
-c = .TCPSocket~new("127.0.0.1", srv~localPort)
-signal on syntax
-say c~option("IP_TOS", 300)
-signal done
-syntax: say condition("o")~code condition("o")~additional[2]
-done: c~close; srv~close
-::requires "oosockets.cls"
-```
-
-```output
-48.3 EINVAL
-```
 
 r[oosockets.options.deviation.229]
 `SO_LINGER` takes seconds with a fraction, as `linger` does, so that the value

@@ -4,7 +4,7 @@ kind: builtin
 syntax: "TRANSLATE(string [, tableo] [, tablei] [, pad] [, pos] [, length])"
 ansi: "9.3.23"
 rexxref: "Functions > Built-in Functions > TRANSLATE"
-deviations: [4, 94]
+deviations: [4]
 ---
 
 # TRANSLATE
@@ -215,8 +215,20 @@ say translate('abc', 'xyz', '') translate('abc', , '', '*') translate('abc', '',
 abc abc abc
 ```
 
-> **Note.** This holds however the null string was produced, which ooRexx does
-> not do: see [Deviation 94](r:bif.translate.deviation.94).
+r[bif.translate.tablei.empty.produced]
+A `tablei` that is the null string is an empty table however the null string
+was produced: written as `''`, or answered by an expression such as
+`LEFT(s, 0)`, `COPIES(s, 0)` or `STRIP` of a string of blanks. The same holds
+for the String method's `tablei`.
+
+```rexx
+z = left('abc', 0)
+say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
+```
+
+```output
+[abc] abc ab
+```
 
 r[bif.translate.past-end]
 When `pos` is greater than `LENGTH(string)`, no character is translated and
@@ -295,24 +307,4 @@ say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')
 
 ```output
 1 1
-```
-
-r[bif.translate.deviation.94]
-A `tablei` given as the null string is an [empty
-table](r:bif.translate.tablei.empty) whether it was written as `''` or
-answered by an expression, such as `LEFT(s, 0)`, `COPIES(s, 0)` or `STRIP` of
-a string of blanks. ooRexx differs: a null string that some of its builtins
-answer counts as given, so it does not uppercase, but it is searched as if it
-were the [default `tablei`](r:bif.translate.tablei.default), so every
-character of the run is translated. There `translate('abc', , LEFT('abc', 0))`
-answers three blanks. The same holds for the String method's `tablei`. A null
-`tableo` produced the same way agrees on both.
-
-```rexx
-z = left('abc', 0)
-say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
-```
-
-```output
-[abc] abc ab
 ```

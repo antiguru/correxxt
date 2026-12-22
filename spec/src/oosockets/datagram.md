@@ -38,7 +38,7 @@ r[oosockets.datagram.localaddress]
 `localAddress` returns the address the datagram was sent to: of a socket made
 with an address, that address; of one made with a name that has several
 addresses, the one of them the datagram came to; of one made without an
-address, the machine's address it was sent to, and a group's address for a
+address, or with `0.0.0.0` or `::`, the machine's address it was sent to, and a group's address for a
 datagram sent to a group, as the system tells it, or `::` or `0.0.0.0`, the
 socket's own address, on a system that does not.
 

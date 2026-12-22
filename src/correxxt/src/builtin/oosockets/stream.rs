@@ -20,10 +20,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
+use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
 
 use super::address::{self, Address};
-use super::error::{Layer, NetError};
+use super::error::{self, Layer, NetError, Place, Subject};
 use super::options::{self, OptionSocket};
 use super::secured::SharedFacts;
 use super::select::{self, Mode, Readiness, Selectable};
@@ -60,10 +61,10 @@ pub(crate) enum Status {
     Eof,
     /// A read or write timeout ran out.
     Timeout,
-    /// A write on a socket this program closed.
+    /// A read or write on a socket this program closed.
     Closed,
-    /// A failure: the error's name and words.
-    Error(String),
+    /// A failure: the error's name and words, and the failure itself.
+    Error(String, Box<NetError>),
     /// Closed.
     Unknown,
 }
@@ -75,7 +76,7 @@ impl Status {
             Status::Eof => "NOTREADY:EOF".to_owned(),
             Status::Timeout => "NOTREADY:TIMEOUT".to_owned(),
             Status::Closed => "NOTREADY:closed".to_owned(),
-            Status::Error(error) => format!("ERROR:{error}"),
+            Status::Error(error, _) => format!("ERROR:{error}"),
             Status::Unknown => "UNKNOWN:".to_owned(),
         }
     }
@@ -84,23 +85,39 @@ impl Status {
     pub(crate) fn fault(fault: &Fault) -> Status {
         match fault {
             Fault::Os(errno) => Status::os(*errno),
-            Fault::Tls(failed) => Status::Error(failed.description()),
+            Fault::Tls(failed) => Status::Error(failed.description(), Box::new(failed.net_error())),
         }
     }
 
     /// The failure of a call that set `errno`, as a description shows it.
     pub(crate) fn os(errno: i32) -> Status {
         let error = NetError::os(errno);
-        Status::Error(format!("{} {}", error.name, error.what))
+        Status::Error(format!("{} {}", error.name, error.what), Box::new(error))
     }
 
-    /// The failure of a call on a socket this program closed, as a call
-    /// that is not a read or a write reports it.
-    pub(crate) fn closed_error() -> Status {
-        Status::Error(format!(
-            "{} socket is closed",
-            NetError::os(super::transport::EBADF).name
-        ))
+    /// The failure `failure` answers once a read or write has ended in this
+    /// status (`r[oosockets.tcpsocket.failure]`); `None` for a status that
+    /// is no failure.
+    fn failure(&self) -> Option<NetError> {
+        match self {
+            Status::Ready | Status::Unknown => None,
+            Status::Eof => Some(NetError {
+                what: "end of the stream".to_owned(),
+                name: "EOF".to_owned(),
+                number: 0,
+                text: String::new(),
+                place: Place::Socket,
+                kind: error::Kind::Closed,
+            }),
+            Status::Timeout => Some(NetError::timed_out()),
+            // No call of the system failed: the program closed the socket.
+            Status::Closed => Some(NetError {
+                number: 0,
+                text: String::new(),
+                ..options::closed_error()
+            }),
+            Status::Error(_, error) => Some((**error).clone()),
+        }
     }
 }
 
@@ -241,6 +258,9 @@ pub(crate) struct Connection {
     /// The code the failures of the socket's options raise: 48.4 for a
     /// socket of a TLS class (`r[oosockets.tlssocket.errors]`).
     pub(crate) layer: Layer,
+    /// Why the last read or write that raised `NOTREADY` could not go on
+    /// (`r[oosockets.tcpsocket.failure]`).
+    failure: Option<NetError>,
     /// The other end's certificates have been made `Certificate` objects,
     /// kept in the socket's pool.
     certificates_made: bool,
@@ -287,6 +307,7 @@ impl Connection {
             peeked: 0,
             tls: None,
             layer: Layer::Socket,
+            failure: None,
             certificates_made: false,
         }
     }
@@ -325,6 +346,7 @@ impl Connection {
             peeked: 0,
             tls: None,
             layer: Layer::Socket,
+            failure: None,
             certificates_made: false,
         }
     }
@@ -658,6 +680,9 @@ pub(crate) fn notready(
 ) -> Answered {
     let name = {
         let mut connection = connection.borrow_mut();
+        if let Some(failure) = status.failure() {
+            connection.failure = Some(failure);
+        }
         connection.status = status;
         connection.shown.clone()
     };
@@ -970,8 +995,8 @@ fn take_at_end(connection: &mut Connection, want: Want) -> (Vec<u8>, bool) {
 fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
     let connection = connection(interp, receiver);
     if connection.borrow().is_closed() {
-        // A closed socket reads as an ended stream: what came before the
-        // close, then nothing (`r[oosockets.tcpsocket.close]`).
+        // A closed socket reads what came before the close, then nothing,
+        // with `NOTREADY:closed` (`r[oosockets.tcpsocket.close]`).
         let mut state = connection.borrow_mut();
         let (answer, raise) = if state.holding {
             // The bytes are the held read's until it ends, as `chars` counts
@@ -986,8 +1011,9 @@ fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
         drop(state);
         let answer = interp.text_built(answer);
         if raise {
-            return notready(interp, receiver, &connection, Status::Eof, answer);
+            return notready(interp, receiver, &connection, Status::Closed, answer);
         }
+        connection.borrow_mut().status = Status::Ready;
         return Ok(Some(answer));
     }
     let deadline = connection.borrow().read_timeout.deadline(interp);
@@ -1015,7 +1041,7 @@ fn read_step(
         let mut state = connection.borrow_mut();
         if state.is_closed() {
             // Closed while the read waited (`r[oosockets.tcpsocket.close.others]`,
-            // `r[oosockets.tcpsocket.deviation.224]`).
+            // `r[oosockets.tcpsocket.close.others.description]`).
             drop(state);
             let empty = interp.text(b"");
             return notready(interp, receiver, connection, Status::Closed, empty);
@@ -1184,13 +1210,6 @@ fn closed_write(
     };
     match written {
         Written::Flush | Written::Close => Ok(Some(answer)),
-        Written::ShutdownOutput => {
-            let closed = Status::Error(format!(
-                "{} socket is closed",
-                NetError::os(super::transport::EBADF).name
-            ));
-            notready(interp, receiver, connection, closed, answer)
-        }
         _ => notready(interp, receiver, connection, Status::Closed, answer),
     }
 }
@@ -1240,7 +1259,7 @@ fn write_step(
             // Closed while the write waited: it fails as cut short, with the
             // count of its own bytes not written (`r[oosockets.tcpsocket.charout]`)
             // or the description (`r[oosockets.tcpsocket.close.others]`,
-            // `r[oosockets.tcpsocket.deviation.224]`).
+            // `r[oosockets.tcpsocket.close.others.description]`).
             drop(state);
             return failed_write(
                 interp,
@@ -1507,6 +1526,9 @@ fn linger_failed(
     connection: &Shared,
     why: &Status,
 ) -> Answered {
+    if let Some(failure) = why.failure() {
+        connection.borrow_mut().failure = Some(failure);
+    }
     let answer = interp.text(why.description().as_bytes());
     notready(interp, receiver, connection, Status::Unknown, answer)
 }
@@ -2050,6 +2072,43 @@ pub(crate) fn description(
     check_count(args, 0, 0)?;
     let text = connection(interp, receiver).borrow().status.description();
     Ok(Some(interp.text(text.as_bytes())))
+}
+
+/// `failure`: why the last read or write that raised `NOTREADY` could not
+/// go on, as the items of a `SYNTAX` condition's `ADDITIONAL`, or `.nil`
+/// where none has (`r[oosockets.tcpsocket.failure]`).
+pub(crate) fn failure(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let items = {
+        let connection = connection(interp, receiver);
+        let connection = connection.borrow();
+        let Some(failure) = &connection.failure else {
+            return Ok(Some(ObjRef::NIL));
+        };
+        let (hosts, port) = connection.subject();
+        error::items(
+            failure,
+            Subject {
+                hosts: &hosts,
+                port: port.as_deref(),
+            },
+        )
+    };
+    let frame = interp.roots.activity_mut().push_frame();
+    let mut slots = Vec::with_capacity(items.len());
+    for item in items {
+        let value = interp.text_built(item);
+        interp.roots.activity_mut().push_temp(value);
+        slots.push(Some(value));
+    }
+    let array = interp.new_array(&slots);
+    interp.roots.activity_mut().pop_frame(frame);
+    Ok(Some(array))
 }
 
 /// `state` (`r[oosockets.tcpsocket.description]`).

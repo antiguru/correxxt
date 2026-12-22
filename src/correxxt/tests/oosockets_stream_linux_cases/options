@@ -1,0 +1,55 @@
+# spec: oosockets.options.sizes
+# What needs Linux: the system takes a connection's buffer size of 0 or -1
+# and makes it a size it has, where another system may refuse it.
+
+# a connection's buffer sizes of 0 and -1 are the system's to make a size
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+say datatype(c~option("SO_RCVBUF", 0), "W") datatype(c~option("SO_SNDBUF", -1), "W")
+c~close; srv~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 1
+
+# a Unix domain connection's buffer sizes of 0 and -1 are the system's to make a size
+program
+path = value("TMPDIR",, "ENVIRONMENT")
+if path == "" then path = "/tmp"
+path = path"/correxxt-options-"random(1, 99999)".sock"
+srv = .UnixServerSocket~new(path)
+c = .UnixSocket~new(path)
+say datatype(c~option("SO_SNDBUF", 0), "W") datatype(c~option("SO_RCVBUF", -1), "W")
+c~close; srv~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 1
+
+# a TLS connection's buffer size of 0 is the system's to make a size
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
+reply = .Server~new~start("echo", srv)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
+say datatype(c~option("SO_RCVBUF", 0), "W")
+c~lineOut("hello")
+say c~lineIn
+c~close
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method echo
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  s~lineOut(s~lineIn)
+  s~close
+  return "accepted"
+----
+rc> 0
+out> 1
+out> hello
+out> accepted

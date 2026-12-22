@@ -115,6 +115,11 @@ base/class/Object.testGroup TEST_STARTWITH_OVERRIDE_FROM_NONSELF_METHOD_NOT_IN_S
 base/class/Object.testGroup TEST_STARTWITH_OVERRIDE_AMONG_MIXINCLASSES ~start
 base/class/RexxContext.testGroup TEST_INTERPRETER_THREAD_INVOCATION .context~thread,REPLY,SysSleep,TraceObject field,~start
 base/class/Stem.testGroup TEST_STRING_ARGUMENT_EXTERNAL SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_OPEN_READ SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_LINEIN SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_FORWARD_SLASHES SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_OPEN_WRITE SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_OPEN_BOTH SysSleep
 base/class/Ticker.testGroup TEST_TICKER_TWO_ARGS_STRING_CANCEL Ticker
 base/class/Ticker.testGroup TEST_TICKER_TWO_ARGS_STRING_TRIGGER SysSleep,Ticker
 base/class/Ticker.testGroup TEST_TICKER_TWO_ARGS_TIMESPAN_CANCEL Ticker

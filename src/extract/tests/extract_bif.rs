@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named in
 /// each failure message so a red count is diagnosable as `svn up` rather than
 /// as a regression in this repository.
-const OOTEST_REVISION: &str = "r14153";
+const OOTEST_REVISION: &str = "r14231";
 
 /// What a red absolute-literal test most likely means, appended to every such
 /// failure.
@@ -77,8 +77,8 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("CONDITION", 47, 0, 0),
     ("COPIES", 479, 447, 0),
     ("COUNTSTR", 4, 4, 0),
-    ("D2C", 50, 50, 0),
-    ("D2X", 57, 57, 0),
+    ("D2C", 53, 51, 2),
+    ("D2X", 60, 58, 2),
     ("DATATYPE", 9, 6, 0),
     ("DATE", 768, 720, 0),
     ("DELSTR", 87, 79, 0),
@@ -97,13 +97,13 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("LENGTH", 32, 32, 0),
     ("LINEIN", 9, 0, 0),
     ("LINEOUT", 27, 0, 0),
-    ("LINES", 58, 6, 0),
+    ("LINES", 59, 6, 0),
     ("LOWER", 5, 5, 0),
     ("MAX", 16, 16, 0),
     ("MIN", 12, 12, 0),
     ("OVERLAY", 62, 62, 0),
     ("POS", 70, 44, 0),
-    ("QUALIFY", 33, 10, 0),
+    ("QUALIFY", 35, 10, 0),
     ("QUEUED", 5, 1, 0),
     ("RANDOM", 3, 0, 0),
     ("REVERSE", 27, 26, 0),
@@ -119,7 +119,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("SUBWORD", 130, 122, 0),
     ("SYMBOL", 46, 46, 0),
     ("TIME", 262, 137, 0),
-    ("TRANSLATE", 27, 27, 0),
+    ("TRANSLATE", 33, 27, 0),
     ("TRUNC", 39, 39, 0),
     ("UPPER", 5, 5, 0),
     ("VALUE", 69, 42, 0),
@@ -179,7 +179,7 @@ fn base_bif_yields_the_measured_counts() {
     let raises: usize = measured.iter().map(|r| r.3).sum();
     assert_eq!(
         (calls, rows, raises, calls - rows),
-        (6463, 5067, 189, 1396),
+        (6478, 5069, 193, 1409),
         "the totals moved.{}",
         provenance()
     );
@@ -195,9 +195,9 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         (DropReason::ContinuedLine, 2, 2),
         (DropReason::NotAClause, 0, 0),
         (DropReason::UnparsedCallShape, 0, 0),
-        (DropReason::ExpectedRaise, 189, 195),
-        (DropReason::MessageSend, 113, 454),
-        (DropReason::UnsupportedStatement, 132, 501),
+        (DropReason::ExpectedRaise, 193, 199),
+        (DropReason::MessageSend, 115, 462),
+        (DropReason::UnsupportedStatement, 133, 502),
         (DropReason::NumericNotConstant, 9, 14),
         (DropReason::UnresolvedFixture, 121, 121),
         (DropReason::InFileRoutine, 3, 8),
@@ -240,7 +240,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         provenance()
     );
     let dropped: usize = measured.values().map(|v| v.1).sum();
-    assert_eq!(dropped, 1396, "the drop total moved.{}", provenance());
+    assert_eq!(dropped, 1409, "the drop total moved.{}", provenance());
 }
 
 /// A real lower bound on the rows side, so that conservation cannot be

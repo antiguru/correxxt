@@ -83,7 +83,7 @@ fn minus_and_minus_length_differ_on_the_same_movement() {
                 Targets(1)
             ]
         ),
-        ["abcd", "cd", "cdefghij"]
+        ["abcd", "cd", "efghij"]
     );
 }
 
@@ -165,7 +165,7 @@ fn length_triggers_are_exact_slices() {
                 Targets(1)
             ]
         ),
-        ["abc", "bc", "bcdefghij"]
+        ["abc", "bc", "defghij"]
     );
     assert_eq!(
         pieces(D, &[PlusLength(20), Targets(1), End, Targets(1)]),
@@ -248,7 +248,29 @@ fn a_relative_trigger_after_a_pattern_measures_from_the_match_start() {
             D,
             &[Search("c"), Targets(1), MinusLength(1), End, Targets(1)]
         ),
-        ["ab", "bcdefghij"]
+        ["ab", "cdefghij"]
+    );
+}
+
+/// `<n` leaves the match position at the start of the previous break, so
+/// the next piece and a search after it begin there and not `n` back.
+#[test]
+fn minus_length_returns_the_position_to_the_break() {
+    assert_eq!(
+        pieces(
+            D,
+            &[
+                Search("f"),
+                Targets(1),
+                MinusLength(2),
+                Targets(1),
+                Search("h"),
+                Targets(1),
+                End,
+                Targets(1)
+            ]
+        ),
+        ["abcde", "de", "fg", "ij"]
     );
 }
 
@@ -317,7 +339,7 @@ fn every_trigger_kind_and_source_reaches_its_own_operation() {
             "parse value d with p 5 q -2 r\n",
             "[abcd][efghij][cdefghij]\n",
         ),
-        ("parse value d with p 5 q <2 r\n", "[abcd][cd][cdefghij]\n"),
+        ("parse value d with p 5 q <2 r\n", "[abcd][cd][efghij]\n"),
         ("parse value d with p 5 q >2 r\n", "[abcd][ef][ghij]\n"),
     ];
     for (template, expected) in rows {

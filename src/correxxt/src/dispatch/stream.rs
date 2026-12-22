@@ -654,9 +654,13 @@ pub(super) fn open(
         let state = require_mut(interp, receiver)?;
         state.qualified = state.name.as_slice().into();
     }
+    // A READ open never creates the stream, so a missing name fails in the
+    // open itself, and a device or FIFO opens (r[bif.stream.open.result]).
+    // Only a directory is refused first, with the number of a missing name
+    // whatever a host answers for opening one.
     if descriptor.is_none()
         && parsed.read_only
-        && !std::fs::metadata(&path).is_ok_and(|meta| meta.is_file())
+        && std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir())
     {
         let answer = format!("ERROR:{ENOENT}").into_bytes();
         return notready(interp, receiver, StreamStatus::Error(ENOENT), answer);
@@ -1287,9 +1291,16 @@ pub(super) fn charin(
     }
     // A read that fails reports its errno: measured, `EBADF` on a stream
     // opened write-only is `ERROR:9`.
+    let transient = open.transient;
     let read = match read_at(open, offset_of(at), wanted) {
         Ok(read) => read,
         Err(error) => {
+            // A HALT that a signal asks for ends the wait of a transient
+            // stream as a failed read, and is taken at the end of this
+            // clause (`r[bif.charin.transient]`).
+            if transient && error.kind() == std::io::ErrorKind::Interrupted {
+                interp.serve_signal_now();
+            }
             let errno = error.raw_os_error().unwrap_or(0);
             return notready(interp, receiver, StreamStatus::Error(errno), Vec::new());
         }
@@ -1485,12 +1496,22 @@ fn next_line(interp: &mut Interp, receiver: ObjRef) -> Result<Option<Vec<u8>>, F
         return Ok(None);
     };
     let at = open.read_position;
-    match read_line_from(open, offset_of(at)).unwrap_or(None) {
-        Some((text, next)) => {
+    let transient = open.transient;
+    match read_line_from(open, offset_of(at)) {
+        Ok(Some((text, next))) => {
             open.read_position = next;
             Ok(Some(text))
         }
-        None => {
+        // A HALT that a signal asks for ends the wait of a transient stream as
+        // a read that fails, taken at the end of this clause; the part of the
+        // line read so far waits for the next read (`r[bif.linein.transient]`).
+        Err(error) if transient && error.kind() == std::io::ErrorKind::Interrupted => {
+            interp.serve_signal_now();
+            let errno = error.raw_os_error().unwrap_or(0);
+            notready(interp, receiver, StreamStatus::Error(errno), Vec::new())?;
+            Ok(None)
+        }
+        Ok(None) | Err(_) => {
             notready(interp, receiver, StreamStatus::NotReady, Vec::new())?;
             Ok(None)
         }
@@ -1857,8 +1878,8 @@ fn landing(open: &correxxt_core::OpenFile, append: bool, position: i64) -> i64 {
 fn write_open(open: &mut correxxt_core::OpenFile, at: i64, bytes: &[u8]) -> std::io::Result<()> {
     open.drop_line_total();
     open.line_total_digest = None;
-    if open.line_mark.is_some_and(|(mark, _)| at <= mark) {
-        open.line_mark = None;
+    if open.line_mark().is_some_and(|(mark, _)| at <= mark) {
+        open.set_line_mark(None);
         open.line_mark_digest = None;
     }
     open.write(offset_of(at).saturating_sub(1), bytes)

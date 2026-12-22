@@ -1,7 +1,7 @@
 ---
 element: "DNSRecord"
 kind: class
-deviations: [223, 230, 231, 232, 240, 250]
+deviations: [223, 230, 231, 232, 240]
 ---
 
 # Network~lookup and DNSRecord
@@ -476,9 +476,57 @@ r[oosockets.dns.record.names]
 A name, a record's `name` and `host`, is written as zone files write it: its
 labels joined by dots, without the final dot, and `.` for the root; in a label,
 `\.` for a dot, `\\` for a backslash, and `\` and three decimal digits for a
-byte that is not a visible ASCII character (a blank is `\032`). The `name` is
-that of the record, which is the name asked for, or, where that name is an
-alias, the name the answer gives the record.
+byte that is not a visible ASCII character (a blank is `\032`), but for the
+labels of a service instance ([the instance
+rule](r:oosockets.dns.record.names.instance)). The `name` is that of the
+record, which is the name asked for, or, where that name is an alias, the name
+the answer gives the record.
+
+r[oosockets.dns.record.names.instance]
+The labels of a name that come before a service and its protocol, a label of an
+underscore and at least one more byte followed by `_tcp` or `_udp` in any case
+(DNS service discovery, RFC 6763), are the name of an instance of the service,
+which is text in UTF-8, and are written as that text: in them `\.` is a dot,
+`\\` a backslash, and `\` and three decimal digits stand only for a byte that
+is not part of UTF-8 and for each byte of a character that is not seen: one of
+Unicode's general categories `Cc`, `Cf`, `Zl` and `Zp`, or of the blocks
+U+2060 to U+206F and U+E0000 to U+E007F. Where a name has several such pairs,
+every label before the last of them is so written. The service's label, the
+protocol's and the labels after them are written as any other.
+
+```rexx
+s = .Dns~new
+tail = "04"x"_ipp" || "04"x"_tcp" || "07"x"example" || "04"x"test" || "00"x
+do instance over .array~of("B" || "C3BC"x || "ro Drucker", "a" || "E2808B"x || "b", "a" || "FC"x)
+  rdata = instance~length~d2c || instance || tail
+  s~start("answer", 0, "C00C000C000100000E10"x || rdata~length~d2c(2) || rdata)
+  say .Network~lookup("_ipp._tcp.example.test", "PTR")[1]~host
+end
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+```
+
+```output
+Büro Drucker._ipp._tcp.example.test
+a\226\128\139b._ipp._tcp.example.test
+a\252._ipp._tcp.example.test
+```
 
 r[oosockets.dns.record.type]
 `type` is the type's name for one of the eight types, in upper case, and
@@ -501,15 +549,15 @@ r[oosockets.dns.record.rdata]
 `rdata` is the record's data as bytes. A name in the data of one of the eight
 types is written out in full, label by label, however the server compressed it,
 so that the bytes are the record's own whichever server sent them. So is each
-name in the data of the other types that RFC 1035 defines with names, `MD`,
-`MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO` (3, 4, 6, 7, 8, 9 and 14), whose
-`data` is the generic form of those bytes ([the deviation
-rule](r:oosockets.dns.deviation.250)). A record of one of those seven types
-whose data cannot be read as its type's, because a name is cut short or a byte
-is missing or left over, keeps the bytes as the server sent them and gives them
-in the generic form, as the data of a type with no layout here is, and it does
-not make the answer unreadable. A record of one of the eight types whose data is
-not its type's is still an answer that cannot be read.
+name in the data of the other types that RFC 3597's section 4 names as holding
+names a server may compress: `MD`, `MF`, `SOA`, `MB`, `MG`, `MR` and `MINFO`
+(3, 4, 6, 7, 8, 9 and 14), and `RP`, `AFSDB`, `RT`, `SIG`, `PX`, `NXT` and
+`NAPTR` (17, 18, 21, 24, 26, 30 and 35), whose `data` is the generic form of
+those bytes ([the SOA rule](r:oosockets.dns.record.rdata.names)). In those,
+the bytes after the last name are kept as the server sent them, however many
+they are. Data of one of those types that ends before its last name does,
+because a name or a field before it is cut short, makes the answer one that
+cannot be read, as data of one of the eight types that is not its type's does.
 
 ```rexx
 s = .Dns~new
@@ -520,9 +568,16 @@ say r~rdata~c2x
 s~start("answer", 0, "C00C0101000100000E1000050005697373"x)
 r = .Network~lookup("example.test", 257)[1]
 say r~type r~data (r~rdata == "0005697373"x)
-s~start("answer", 0, "C00C0006000100000E1000020102"x)
-r = .Network~lookup("example.test", 6)[1]
+s~start("answer", 0, "C00C0011000100000E100006016DC00CC00C"x)
+r = .Network~lookup("example.test", 17)[1]
 say r~type r~data
+s~start("answer", 0, "C00C0006000100000E1000020102"x)
+.Network~nameServerAttempts = 1
+signal on syntax
+r = .Network~lookup("example.test", 6)[1]
+syntax:
+c = condition("o")
+say c~code c~additional[2]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -547,7 +602,43 @@ say r~type r~data
 MX 10 mail.example.test
 000A046D61696C076578616D706C65047465737400
 TYPE257 \# 5 0005697373 1
-TYPE6 \# 2 0102
+TYPE17 \# 30 016D076578616D706C65047465737400076578616D706C65047465737400
+48.3 BADANSWER
+```
+
+r[oosockets.dns.record.rdata.names]
+The names in the data of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
+the other types RFC 1035 defines with names, where the data can be read as the
+type's, are written out in full in its `rdata` and `data`, as RFC 3597's
+section 4 says a reader of those types must take them, not left as the
+pointers the server compressed them with.
+
+```rexx
+s = .Dns~new
+s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
+say .Network~lookup("example.test", 6)[1]~data
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+```
+
+```output
+\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 ```
 
 ## Deviations
@@ -704,40 +795,3 @@ syntax: say condition("o")~code
 88.917
 ```
 
-r[oosockets.dns.deviation.250]
-The names in the data of an `SOA`, `MB`, `MG`, `MR` or `MINFO` record, and of
-the other types RFC 1035 defines with names, where the data can be read as the
-type's, are written out in full in its
-`rdata` and `data`, as RFC 3597's section 4 says a reader of those types must
-take them. ooRexx leaves the pointers the server compressed them with, which
-mean nothing outside the server's message, so that the example below prints
-`\# 24 C00CC00C0000000100000002000000030000000400000005` there, the bytes
-as they came (Deviation 250).
-
-```rexx
-s = .Dns~new
-s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
-say .Network~lookup("example.test", 6)[1]~data
-::requires "oosockets.cls"
-::class Dns
-::method init
-  expose u
-  u = .UDPSocket~new(0, "127.0.0.1")
-  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
-::method answer unguarded
-  expose u
-  use arg code, record = ""
-  d = u~receive
-  q = d~data
-  pos = 13
-  do while q~subchar(pos) \== "00"x
-    pos += q~subchar(pos)~c2d + 1
-  end
-  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
-  head ||= (record \== "")~d2c(2) || "00000000"x
-  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
-```
-
-```output
-\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
-```

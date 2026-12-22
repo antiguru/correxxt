@@ -51,10 +51,21 @@ pub struct OpenFile {
     /// read.
     pub lookahead: Lookahead,
     pub transient: bool,
+    /// Bytes that a read took and did not answer, which the next read of a
+    /// transient stream returns first, ahead of the byte in `lookahead`: the
+    /// part of a line that a LINEIN had read when a signal ended its wait.
+    /// [`OpenFile::keep_unread`] keeps them. They are rare, and a thin
+    /// pointer keeps the stream's state at its size (the size assertion on
+    /// `StreamState`).
+    #[allow(clippy::box_collection, reason = "a thin pointer, for the size")]
+    unread: Option<Box<Vec<u8>>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
-    /// always what a count from the start would answer.
-    pub line_mark: Option<(i64, i64)>,
+    /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
+    /// in the position marks it as not held; the two numbers share the room
+    /// that an `Option` of the pair would take with its tag.
+    line_mark_at: i64,
+    line_mark_line: i64,
     /// The stream's line count and the file's size when it was counted, which
     /// [`OpenFile::NO_TOTAL`] in the size marks as not counted. Any write drops
     /// it; a count that finds the file another size drops it too, which is how
@@ -73,6 +84,18 @@ pub struct OpenFile {
 
 impl OpenFile {
     const NO_TOTAL: u64 = u64::MAX;
+    const NO_MARK: i64 = i64::MIN;
+
+    /// The line mark: a character position and the line it lies in, if one
+    /// is held.
+    pub fn line_mark(&self) -> Option<(i64, i64)> {
+        (self.line_mark_at != Self::NO_MARK).then_some((self.line_mark_at, self.line_mark_line))
+    }
+
+    /// Holds `mark` as the line mark, or drops it for `None`.
+    pub fn set_line_mark(&mut self, mark: Option<(i64, i64)>) {
+        (self.line_mark_at, self.line_mark_line) = mark.unwrap_or((Self::NO_MARK, 0));
+    }
 
     /// The stream's line count, if one is held.
     pub fn line_total(&self) -> Option<u64> {
@@ -115,7 +138,9 @@ impl OpenFile {
             write_position,
             lookahead: Lookahead::Nothing,
             transient,
-            line_mark: None,
+            unread: None,
+            line_mark_at: Self::NO_MARK,
+            line_mark_line: 0,
             line_total: 0,
             line_total_size: Self::NO_TOTAL,
             line_mark_digest: None,
@@ -263,5 +288,37 @@ impl Drop for OpenFile {
         if !std::thread::panicking() {
             let _ = self.flush();
         }
+    }
+}
+
+impl OpenFile {
+    /// Keeps `bytes` for the next read, ahead of any it already keeps and of a
+    /// byte a look for data took, which comes after them.
+    pub fn keep_unread(&mut self, mut bytes: Vec<u8>) {
+        if bytes.is_empty() {
+            return;
+        }
+        if let Some(held) = self.unread.take() {
+            bytes.extend_from_slice(&held);
+        }
+        self.unread = Some(Box::new(bytes));
+    }
+
+    /// Whether bytes are kept for the next read.
+    pub fn has_unread(&self) -> bool {
+        self.unread.is_some()
+    }
+
+    /// Up to `len` of the bytes kept for the next read, which they no longer
+    /// wait for.
+    pub fn take_unread(&mut self, len: usize) -> Vec<u8> {
+        let Some(held) = &mut self.unread else {
+            return Vec::new();
+        };
+        let taken: Vec<u8> = held.drain(..len.min(held.len())).collect();
+        if held.is_empty() {
+            self.unread = None;
+        }
+        taken
     }
 }

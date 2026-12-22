@@ -1,10 +1,11 @@
 # spec: oosockets.udpsocket.send.from oosockets.multicastsocket.joined
-# spec: oosockets.udpsocket.connect oosockets.udpsocket.peek
+# spec: oosockets.udpsocket.connect oosockets.udpsocket.peek oosockets.udpsocket.disconnect
 # spec: oosockets.multicastsocket.interface oosockets.datagram.localaddress
+# spec: oosockets.options.range
 # What needs Linux: every 127.x.y.z address is the machine's, 127.255.255.255
 # is a broadcast address, the loopback interface is "lo", a group's datagrams
-# sent on it come back, and a connected socket hears of a port with nothing
-# on it.
+# sent on it come back, a connected socket hears of a port with nothing on
+# it, and IP_TTL takes -1 for the default.
 
 # an answer leaves from the address the question was sent to, so that a
 # client connected to that address takes it
@@ -27,7 +28,7 @@ out> question 127.0.0.2
 out> answer 127.0.0.2
 
 # a socket made with 0.0.0.0 answers from the address the question was sent
-# to as well, while its datagrams show 0.0.0.0 as where they came to
+# to as well, and its datagrams show that address as where they came to
 program
 srv = .UDPSocket~new(0, "0.0.0.0")
 c = .UDPSocket~new(0, "127.0.0.1")
@@ -43,7 +44,7 @@ srv~close; c~close
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> question 0.0.0.0
+out> question 127.0.0.2
 out> answer 127.0.0.2
 
 # an answer to a question sent to a broadcast address leaves from the
@@ -73,7 +74,7 @@ end
 rc> 0
 out> question 127.255.255.255
 out> answer 127.0.0.1
-out> question 0.0.0.0
+out> question 127.255.255.255
 out> answer 127.0.0.1
 
 # a peek leaves an error the system reported for the next receive: a socket
@@ -109,8 +110,8 @@ out> The NIL object
 
 # a socket receives the datagrams of the groups it joined, not those of a
 # group another socket on its port joined, which Linux gives every IPv4
-# socket of the port; a socket made with an address says the datagram came
-# to that address
+# socket of the port; one made with 0.0.0.0 says the datagram came to the
+# group's address
 program
 a = .MulticastSocket~new(0, "0.0.0.0")
 b = .MulticastSocket~new(a~localPort, "0.0.0.0")
@@ -130,7 +131,7 @@ a~close; b~close; s~close
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> to 11 0.0.0.0
+out> to 11 239.255.42.11
 out> The NIL object
 out> 0
 out> to 12
@@ -157,3 +158,42 @@ rc> 0
 out> 48.3 EACCES
 out> 1 127.0.0.1 1
 out> from the peer
+
+# an error a peek left is the peer's: disconnect drops it, as connect does
+program
+p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.3
+do 2
+  do
+    say u~peek
+  catch c = syntax
+    say c~code c~additional[2] u~readable(0)
+  end
+end
+u~disconnect
+say u~readable(0) u~receive
+u~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.3 ECONNREFUSED 1
+out> 48.3 ECONNREFUSED 1
+out> 0 The NIL object
+
+# IPV6_UNICAST_HOPS of -1 on an IPv4 socket sets IP_TTL to the system's default
+program
+u4 = .UDPSocket~new(0, "127.0.0.1")
+say u4~option("IP_TTL", 7)
+say (u4~option("IPV6_UNICAST_HOPS", -1) \= 7) (u4~option("IP_TTL") \= 7)
+u4~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 7
+out> 1 1

@@ -122,7 +122,7 @@ pub(crate) fn line_count(
     {
         open.drop_line_total();
         open.line_total_digest = None;
-        open.line_mark = None;
+        open.set_line_mark(None);
         open.line_mark_digest = None;
     }
     if let Some(total) = open.line_total() {
@@ -156,7 +156,7 @@ pub(crate) fn digest_before(file: &mut std::fs::File, upto: i64) -> Option<u64> 
 /// Debug builds: whether the bytes the line mark was counted over are as
 /// they were.
 pub(crate) fn mark_intact(open: &mut correxxt_core::OpenFile) -> bool {
-    match (open.line_mark, open.line_mark_digest) {
+    match (open.line_mark(), open.line_mark_digest) {
         (Some((mark, _)), Some(digest)) => digest_before(open.flushed(), mark) == Some(digest),
         _ => false,
     }
@@ -178,7 +178,7 @@ pub(crate) fn set_mark(
     line: i64,
     trusted: bool,
 ) {
-    open.line_mark = Some((position, line));
+    open.set_line_mark(Some((position, line)));
     open.line_mark_digest = if cfg!(debug_assertions) && trusted {
         digest_before(open.flushed(), position)
     } else {
@@ -224,7 +224,7 @@ pub(crate) fn seek_line(
         return (line, as_position(record_length) * (target - 1) + 1);
     }
     // Line ends are passed from the mark when it lies on an earlier line.
-    let (from, from_line) = match open.line_mark {
+    let (from, from_line) = match open.line_mark() {
         Some((mark, mark_line)) if mark_line < target => {
             (mark, u64::try_from(mark_line).unwrap_or(1))
         }
@@ -286,7 +286,7 @@ pub(crate) fn line_of(
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
     let position = position.clamp(1, as_position(size_of(open.flushed())) + 1);
-    let (from, from_line) = match open.line_mark {
+    let (from, from_line) = match open.line_mark() {
         Some((mark, mark_line)) if mark <= position => (mark, mark_line),
         _ => (1, 1),
     };
