@@ -266,22 +266,25 @@ fn an_if_with_an_else_compiles_to_a_clause_region_and_two_jumps() {
          7: Const dst=0 konst=0\n\
          8: Say index=2 src=0\n\
          9: EndBranch\n\
-         10: Jump target=15\n\
+         10: Jump target=16\n\
          11: Clause index=3 end=12\n\
          12: Clause index=4 end=15\n\
          13: Const dst=0 konst=1\n\
          14: Say index=4 src=0\n\
-         15: Clause index=5 end=18\n\
-         16: Const dst=0 konst=2\n\
-         17: Say index=5 src=0\n"
+         15: EndBranch\n\
+         16: Clause index=5 end=19\n\
+         17: Const dst=0 konst=2\n\
+         18: Say index=5 src=0\n"
     );
+    // The `ELSE` branch owes its boundary at its end (op 15) as the true
+    // branch does at its own (op 9), and the true branch's jump lands past it.
     // Two registers throughout: the comparison's right operand takes one of
     // its own beside the register the condition lands in, and gives it back
     // in `compile_slot` as soon as the binary operation has run.
     // The condition's own register is released at the `IF`'s clause end, so
     // each promoted `SAY` below gets register 0 back.
     assert_eq!(chunk.registers, 2);
-    assert_eq!(chunk.op_of, vec![0, 5, 6, 9, 12, 15, 18]);
+    assert_eq!(chunk.op_of, vec![0, 5, 6, 9, 12, 15, 19]);
     // Three distinct literals, one entry each, in the order they were first
     // seen -- which is the order the `konst` fields above read.
     assert_eq!(
@@ -409,22 +412,23 @@ fn a_traced_if_carries_its_clause_echo_as_an_op_of_the_region() {
          10: Const dst=0 konst=0\n\
          11: Say index=2 src=0\n\
          12: EndBranch\n\
-         13: Jump target=20\n\
+         13: Jump target=21\n\
          14: Clause index=3 end=16\n\
          15: TraceClause index=3\n\
          16: Clause index=4 end=20\n\
          17: TraceClause index=4\n\
          18: Const dst=0 konst=1\n\
          19: Say index=4 src=0\n\
-         20: Clause index=5 end=24\n\
-         21: TraceClause index=5\n\
-         22: Const dst=0 konst=2\n\
-         23: Say index=5 src=0\n"
+         20: EndBranch\n\
+         21: Clause index=5 end=25\n\
+         22: TraceClause index=5\n\
+         23: Const dst=0 konst=2\n\
+         24: Say index=5 src=0\n"
     );
     // The echo op addresses no register, so the extra op changes nothing the
     // driver has to reserve.
     assert_eq!(chunk.registers, 2);
-    assert_eq!(chunk.op_of, vec![0, 6, 8, 12, 16, 20, 24]);
+    assert_eq!(chunk.op_of, vec![0, 6, 8, 12, 16, 20, 25]);
 }
 
 /// `run_bounded`'s absorption guard is inclusive, so a construct's resume

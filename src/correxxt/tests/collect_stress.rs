@@ -289,7 +289,16 @@ const HEAVY_PROGRAMS: &[&str] = &[
 /// process of its own and whose run under the stress mode, which only this
 /// process can make, is the last thing the test does: no other program runs
 /// at the priority it sets. They are not in any shard.
+///
+/// The stress run sets the niceness of every thread of the process it runs in
+/// (Deviation 156), so each of these tests runs in a process of its own also
+/// under `cargo test`, which runs every test of this binary as a thread of one
+/// process: the test starts this binary again for itself alone, with
+/// [`PRIORITY_CHILD_ENV`] set, and the process that started it only waits.
 const PRIORITY_PROGRAMS: &[&str] = &["lang/rexxutil_process.rex"];
+
+/// Set in the process that [`run_l0_priority`] starts for its program.
+const PRIORITY_CHILD_ENV: &str = "CORREXXT_COLLECT_STRESS_PRIORITY_CHILD";
 
 fn run_l0_shard(shard: usize) {
     let subset: Vec<String> = subset()
@@ -313,6 +322,28 @@ fn run_l0_heavy(program: usize) {
 }
 
 fn run_l0_priority(program: usize) {
+    if std::env::var_os(PRIORITY_CHILD_ENV).is_none() {
+        let test = format!(
+            "the_l0_subset_passes_again_under_collect_on_every_allocation_priority_{program}"
+        );
+        let output = std::process::Command::new(
+            std::env::current_exe().expect("a running test binary knows its own path"),
+        )
+        .args(["--exact", &test, "--nocapture"])
+        .env(PRIORITY_CHILD_ENV, "1")
+        // The child is a test process of its own, not of the run it is in.
+        .env_remove("NEXTEST_RUN_ID")
+        .output()
+        .expect("the priority child starts");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "{test} failed in its own process ({}):\n{stdout}\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr),
+        );
+        return;
+    }
     let program = PRIORITY_PROGRAMS[program].to_string();
     assert!(
         subset().contains(&program),

@@ -151,7 +151,10 @@ pub(crate) fn trusted(
 }
 
 /// [`trusted`] of a file's bytes, `data`.
-fn trusted_of(data: &[u8], password: &[u8]) -> Result<Vec<CertificateDer<'static>>, FileError> {
+pub(super) fn trusted_of(
+    data: &[u8],
+    password: &[u8],
+) -> Result<Vec<CertificateDer<'static>>, FileError> {
     let certificates = match form(data)? {
         Form::Pem(blocks) => pem_certificates(&blocks),
         Form::Der => vec![CertificateDer::from(data.to_vec())],
@@ -181,7 +184,7 @@ pub(crate) fn identity(path: &Path, password: &[u8]) -> Result<Identity, FileErr
 }
 
 /// [`identity`] of a file's bytes, `data`.
-fn identity_of(data: &[u8], password: &[u8]) -> Result<Identity, FileError> {
+pub(super) fn identity_of(data: &[u8], password: &[u8]) -> Result<Identity, FileError> {
     match form(data)? {
         Form::Pem(blocks) => {
             let chain = pem_certificates(&blocks);

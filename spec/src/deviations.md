@@ -97,13 +97,17 @@ ooRexx a collection reclaims the old storage and the routine reads garbage.
 SIGINT and SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as
 under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
-WHEN condition or for a semaphore; a wait for the result or the end of a
+WHEN condition or for a semaphore, and ends a LINEIN's wait for a line of a
+named pipe, keeping the part of the line that had come for the next read; a
+wait for the result or the end of a
 message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
 SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
 the wait for a command of the activity that the program began on, and can
-leave the other waits waiting for ever. A halted wait for a command sets RC to -4, where
+leave the other waits waiting for ever; its LINEIN on a named pipe goes on
+waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
 ooRexx's RC is unpredictable. When native code asks for a halt of every
-activity, that halt wakes the same waits, and ooRexx ends none of them.
+activity, that halt wakes the same waits, and ooRexx ends none of them. The
+LINEIN wait was added by the owner on 2026-12-21 (#1960).
 
 ## 11. SIGPIPE in a command's child
 
@@ -750,7 +754,7 @@ ERROR. ooRexx answers an unpredictable negative value, or 0
 
 The interpreter's own descriptors are numbered 1000 or above, and rxsock and
 SysClose calls answer EBADF for them. In ooRexx a program can close them
-([rule](r:rxunixsys.files.deviation.92)).
+([rule](r:rxunixsys.sysclose.deviation.92)).
 
 ## 93. rxqueue with no session
 
@@ -2491,3 +2495,17 @@ the file after an open or a read, and one character past the position that an
 earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
 Ruled by the owner on 2026-12-21 (#1955).
+
+## 257. A queue time on Windows is a whole SYSTEMTIME
+
+On Windows, `RexxPullQueue` writes the time an item was queued as a
+`SYSTEMTIME` that holds the whole year and counts the month from 1 for January
+([rule](r:native.header.deviation.257)). ooRexx writes C's `struct tm` values
+into it unchanged: the year less 1900 and the month from 0, so an item queued
+in December 2026 reads as month 11 of year 126, and a program that adds 1900
+and 1 itself reads a wrong date from correxxt. Both write the weekday from 0
+for Sunday, the day of the month, the hour, minute and second, and 0
+milliseconds. The Unix `REXXDATETIME` and `RexxPullFromQueue` count as ooRexx
+does. ooRexx's Windows values come from a reading of the ooRexx 5.3.0 source
+that the owner approved, not from a run on Windows. Ruled by the owner on
+2026-12-21 (#1721).

@@ -26,8 +26,8 @@ extern "C" {
  * Takes the first line of a queue as `RexxPullFromQueue` does, and writes the time it was
  * added in this platform's date and time type: on Unix a `REXXDATETIME` whose `valid` is 1 and
  * whose `hundredths` and `microseconds` are 0, on Windows a `SYSTEMTIME` whose `wMilliseconds`
- * is 0. Both count the month from 0 and the year from 1900, as `RexxPullFromQueue` does,
- * though a `SYSTEMTIME` reader expects the month from 1 and the whole year.
+ * is 0. A `REXXDATETIME` counts the month from 0 and the year from 1900, as
+ * `RexxPullFromQueue` does; a `SYSTEMTIME` counts the month from 1 and holds the whole year.
  */
 RexxReturnCode REXXENTRY RexxPullQueue(CSTRING, RXSTRING *, REXXDATETIME *, size_t);
 

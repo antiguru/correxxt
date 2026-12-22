@@ -307,3 +307,15 @@ return
 notready STDIN
 [] []
 ```
+
+r[bif.linein.transient]
+On a [transient stream](r:bif.index.stream.transient) that is not the standard
+input, such as a [named pipe](r:bif.index.stream.transient.named), LINEIN
+waits until a line end arrives or the input ends. A HALT that a signal asks for
+([the host's request](r:conc.halt.signal)) ends the wait as a read that fails:
+LINEIN answers the null string, leaves the state `ERROR` with the system's
+reason for the interrupted read, and raises NOTREADY, and the HALT is taken at
+the end of the clause that waited. The part of the line that had come is kept
+for the next read of the stream, which returns it first, and CHARS and LINES
+count it (Deviation 10). Another HALT does not end the wait, as
+[CHARS](r:bif.chars.transient) says.
