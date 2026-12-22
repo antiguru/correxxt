@@ -402,9 +402,10 @@ once the handshake is made: the read raises `NOTREADY` and the socket's
 count for `chars`, `available` and `select` as bytes that have come.
 
 r[oosockets.tlssocket.close]
-`close` and `shutdownOutput` tell the other end the connection closes before
-the socket's output is shut, after what was written ([the held
-rule](r:oosockets.tlssocket.held)). Where the other end has gone, a `close`
+Once the handshake is made, `close` and `shutdownOutput` tell the other end the
+connection closes before the socket's output is shut, after what was written
+([the held rule](r:oosockets.tlssocket.held)); before it, they say nothing, and
+the other end sees the connection end without TLS's closing message. Where the other end has gone, a `close`
 that had written everything but TLS's closing message ends as a close without
 TLS does, and one that had more left fails as a write whose connection failed
 does ([the deviation rule](r:oosockets.tlssocket.deviation.253)). `abort` says nothing and resets the

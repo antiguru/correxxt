@@ -741,7 +741,8 @@ out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
 out> READY:
 
 # the same close seen by a client without TLS: what it reads ends with the
-# end of the stream, not a reset
+# end of the stream, not a reset, and TLS says nothing before it
+# (r[oosockets.tlssocket.close])
 program
 d = "tests/oosockets_tls/"
 srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
@@ -752,9 +753,11 @@ c~lineOut("never read")
 call syssleep 0.3
 say s~close
 call on notready name caught
+all = ""
 do 10 until c~description \== "READY:"
-  got = c~read
+  all = all || c~read
 end
+say "bytes ["c2x(all)"]"
 say c~description
 c~close; srv~close
 exit
@@ -763,6 +766,35 @@ caught: return
 ----
 rc> 0
 out> READY:
+out> bytes []
+out> NOTREADY:EOF
+
+# shutdownOutput before the handshake says nothing either: a client without
+# TLS reads no bytes before the end of the stream (r[oosockets.tlssocket.close])
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~readTimeout = 10
+s = srv~accept
+c~lineOut("never read")
+call syssleep 0.3
+say s~shutdownOutput
+call on notready name caught
+all = ""
+do 10 until c~description \== "READY:"
+  all = all || c~read
+end
+say "bytes ["c2x(all)"]"
+say c~description
+c~close; s~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0
+out> bytes []
 out> NOTREADY:EOF
 
 # a peer that aborts the connection during the handshake resets it: the
