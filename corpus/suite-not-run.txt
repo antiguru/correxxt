@@ -382,7 +382,7 @@ extensions/sockets/HostNames	*	Excluded	it tests international host names, which
 extensions/sockets/IsReachable	*	Excluded	it tests Network~isReachable, which correxxt does not implement yet (#2027)
 extensions/sockets/Lookup	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its tests of timeouts compare the message text of errors 48.3 and 48.4, and ooRexx fails its test of too many lookups under way
 extensions/sockets/Online	*	Excluded	it tests online revocation checks over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)
-extensions/sockets/Options	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its test of abort during another activity's read expects the description Deviation 224 replaces, and its test of a UDPSocket's options compares the message text of error 88.938
+extensions/sockets/Options	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of a UDPSocket's options compares the message text of error 88.938
 extensions/sockets/RawSocket	*	Excluded	it tests RawSocket, which correxxt does not implement yet (#2027)
 extensions/sockets/Revocation	*	Excluded	it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not ship yet (#1954, #1245)
 extensions/sockets/Select	*	Excluded	its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245)
