@@ -108,7 +108,7 @@ pub(crate) struct Activity {
     /// what a refusal of a receiver of another class names
     /// ([`crate::Interp::receiver_kind_name`]).
     pub(crate) native_method: Option<correxxt_core::MethodId>,
-    /// While [`Interp::run_loaded`] installs a program's directives, the
+    /// While [`crate::Interp::run_loaded`] installs a program's directives, the
     /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
     /// `Some` says an install is running, the inner value is its caller's.
     /// The install runs in the activation that then runs the main body, so
