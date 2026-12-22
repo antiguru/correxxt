@@ -1193,3 +1193,45 @@ fn a_turn_races_a_callback_taking_the_vacancy() {
 fn a_turn_races_a_reclaim_of_the_vacancy() {
     turn_race(Back::Reclaim);
 }
+
+/// The holder begins a strand on another thread (`Baton::start_strand`),
+/// which hands the baton back as the strand ends, while a third thread waits
+/// to take it. In every interleaving with at most three preemptions no two
+/// threads touch interpreter state at once, and each of the three is woken.
+/// The bound is as in [`vacancy_race`].
+#[test]
+fn a_strand_begun_on_another_thread_hands_the_baton_back() {
+    let mut builder = loom::model::Builder::new();
+    builder.preemption_bound = Some(3);
+    builder.check(|| {
+        let baton = Arc::new(Baton::<u32>::new());
+        let inside = Arc::new(AtomicUsize::new(0));
+        let me = thread::current().id();
+        baton.acquire();
+        let strand = {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                assert_eq!(baton.await_lend(), 3);
+                assert_eq!(baton.lent(), Some(3));
+                touch(&inside);
+                baton.end_strand(me, 4);
+                assert!(!baton.held_here());
+            })
+        };
+        let taker = {
+            let (baton, inside) = (Arc::clone(&baton), Arc::clone(&inside));
+            thread::spawn(move || {
+                baton.acquire();
+                touch(&inside);
+                baton.release();
+            })
+        };
+        assert_eq!(baton.start_strand(strand.thread().id(), 3), 4);
+        assert!(baton.held_here());
+        assert_eq!(baton.lent(), None);
+        touch(&inside);
+        baton.release();
+        strand.join().expect("the strand's thread");
+        taker.join().expect("the taking thread");
+    });
+}

@@ -500,6 +500,8 @@ pub(crate) struct Activities {
     /// Whether the strand last put in force goes on because its activity
     /// was picked to run, rather than to pick again.
     resumed_woken: bool,
+    /// The failure a strand ended with, for the loop that goes on to answer.
+    strand_failure: Option<Failure>,
 }
 
 /// The scheduler's state that lies on one strand of the baton
@@ -706,6 +708,7 @@ impl Activities {
             set_apart: 0,
             nobody: None,
             resumed_woken: false,
+            strand_failure: None,
         }
     }
 
@@ -769,6 +772,17 @@ impl Activities {
     /// The strand in force and those set aside.
     fn strands(&self) -> impl Iterator<Item = &Strand> {
         std::iter::once(&self.strand).chain(self.parked.iter().map(|parked| &parked.strand))
+    }
+
+    /// Where the strand set aside is below a loop of which `activity`'s
+    /// frames lie, so that it goes on only once that loop's wait has ended;
+    /// `None` where they lie below none.
+    fn buried_on(&self, activity: ActivityId) -> Option<usize> {
+        (self.parked.iter()).rposition(|parked| {
+            parked.resume != activity
+                && (parked.strand.owners.iter())
+                    .any(|&(owner, below)| owner == activity && below != Below::Free)
+        })
     }
 
     /// The record of `activity`'s native call in the native frame `frame`
@@ -2615,58 +2629,87 @@ impl Interp {
         }
     }
 
-    /// The watched wait of the loop at `level`, where it counts: a
-    /// callback's wait, or a pinned wait that is inverted there, with nothing
-    /// but a stopped activity left that could end it. A command or socket
-    /// wait that is watched is itself in flight, and does not count as
-    /// something else that could end it; a socket wait that polls has
-    /// nothing in flight.
-    fn counted_stall(&self, level: usize) -> Option<Stall> {
-        (self.activities.strand.stall).filter(|stall| {
-            let own = usize::from(!stall.polled && stall.reason.runs_off_the_baton());
-            (stall.lender.is_some() || self.stopped_below(level).is_some())
-                && self.only_stopped_activities_remain(own)
-        })
+    /// The watched wait that is due first of those that count: the loop's at
+    /// `level`, and the innermost loop's of each strand set aside, whose
+    /// thread waits for its turn. One counts that is a callback's wait, or a
+    /// pinned wait that is inverted there, with nothing but a stopped activity
+    /// left that could end it. A command or socket wait that is watched is
+    /// itself in flight, and does not count as something else that could end
+    /// it; a socket wait that polls has nothing in flight. Answers the strand
+    /// it is on too, by its place in [`Activities::parked`], `None` for the one
+    /// in force.
+    fn counted_stall(&self, level: usize) -> Option<(Option<usize>, Stall)> {
+        let table = &self.activities;
+        let parked = (table.parked.iter().enumerate())
+            .map(|(at, parked)| (Some(at), &parked.strand, parked.strand.owners.len()));
+        std::iter::once((None, &table.strand, level))
+            .chain(parked)
+            .filter_map(|(at, strand, level)| {
+                let stall = strand.stall?;
+                let own = usize::from(!stall.polled && stall.reason.runs_off_the_baton());
+                ((stall.lender.is_some() || self.stopped_below(at, level).is_some())
+                    && self.only_stopped_activities_remain(own))
+                .then_some((at, stall))
+            })
+            .min_by_key(|(_, stall)| stall.due)
     }
 
-    /// The activity the loop at `level` keeps from running where a wait in
-    /// it is inverted, as [`Interp::blocked`] counts it: one a recall
-    /// interrupted below the loop, the innermost, else one set aside. An
-    /// embedding instance's root activity is not one.
-    fn stopped_below(&self, level: usize) -> Option<ActivityId> {
+    /// The activity the loop at `level` of the strand set aside at `at`, or of
+    /// the one in force where `None`, keeps from running where a wait in it is
+    /// inverted: one a recall interrupted below the loop, the innermost, else
+    /// one set aside whose frames lie below the loop.
+    fn kept_below(&self, at: Option<usize>, level: usize) -> Option<ActivityId> {
         let table = &self.activities;
-        // The root's call waits until `Terminate` whatever the loop does, as
-        // in [`Interp::watch_stall_since`], so a line naming it would point at
-        // nothing frozen.
-        let root = self.root_call_in_flight().map(|(activity, _)| activity);
-        (table.strand.owners[..level].iter().rev())
+        let strand = at.map_or(&table.strand, |at| &table.parked[at].strand);
+        (strand.owners[..level].iter().rev())
             .find(|&&(_, below)| below == Below::Interrupted)
             .map(|&(owner, _)| owner)
             .or_else(|| {
-                table
-                    .strand
-                    .set_aside
-                    .first()
+                (table.strand.set_aside.iter())
                     .map(|&(activity, _)| activity)
+                    .find(|&activity| table.buried_on(activity) == at)
             })
+    }
+
+    /// [`Interp::kept_below`], but for an embedding instance's root activity:
+    /// its call waits until `Terminate` whatever the loop does, as in
+    /// [`Interp::watch_stall_since`], so a line naming it would point at
+    /// nothing frozen.
+    fn stopped_below(&self, at: Option<usize>, level: usize) -> Option<ActivityId> {
+        let root = self.root_call_in_flight().map(|(activity, _)| activity);
+        self.kept_below(at, level)
             .filter(|&activity| Some(activity) != root)
     }
 
-    /// Writes one line on stderr for the watched wait of the loop at `level`
-    /// once it is due and counts ([`Interp::counted_stall`]), naming what it
-    /// waits for and the activity it stopped, and stops watching it. The
+    /// Writes one line on stderr for the watched wait that counts for the
+    /// loop at `level` once it is due ([`Interp::counted_stall`]), naming what
+    /// it waits for and the activity it stopped, and stops watching it. The
     /// wait goes on.
     fn report_stall(&mut self, level: usize) {
-        let Some(stall) = self.counted_stall(level) else {
+        let Some((at, stall)) = self.counted_stall(level) else {
             return;
         };
         if self.now() < stall.due {
             return;
         }
-        let Some(lender) = stall.lender.or_else(|| self.stopped_below(level)) else {
+        let table = &self.activities;
+        let (strand, level) = match at {
+            Some(at) => (
+                &table.parked[at].strand,
+                table.parked[at].strand.owners.len(),
+            ),
+            None => (&table.strand, level),
+        };
+        let Some(lender) = stall.lender.or_else(|| self.stopped_below(at, level)) else {
             return;
         };
-        self.activities.strand.stall = None;
+        let interrupted = (strand.owners[..level].iter())
+            .any(|&(owner, below)| owner == lender && below == Below::Interrupted);
+        let watching = match at {
+            Some(at) => &mut self.activities.parked[at].strand,
+            None => &mut self.activities.strand,
+        };
+        watching.stall = None;
         let stopped = if lender == MAIN {
             "the main program".to_owned()
         } else {
@@ -2680,10 +2723,7 @@ impl Interp {
         // A callback stops the activity its lend interrupted. A pinned wait
         // that is not a callback's keeps the activity set aside below it from
         // running.
-        let line = if stall.lender.is_some()
-            || (self.activities.strand.owners[..level].iter())
-                .any(|&(owner, below)| owner == lender && below == Below::Interrupted)
-        {
+        let line = if stall.lender.is_some() || interrupted {
             format!(
                 "correxxt: a callback has waited {waited} s for {} while {stopped}, which it \
                  stopped, makes no progress\n",
@@ -2709,10 +2749,12 @@ impl Interp {
         let table = &self.activities;
         // A stopped activity's sleep ends with nothing it can do: the
         // activity goes on only once the callback that stopped it has
-        // finished.
+        // finished. One asleep in the loop of a strand set aside goes on
+        // there.
         let stopped = |sleeper: ActivityId| {
-            (table.strand.owners.iter())
+            (table.strands().flat_map(|strand| strand.owners.iter()))
                 .any(|&(owner, below)| owner == sleeper && below != Below::Free)
+                && self.strand_resumed_by(sleeper) != Some(true)
         };
         table.ready.is_empty()
             && (table.sleepers.iter()).all(|Reverse((_, _, sleeper))| stopped(*sleeper))
@@ -3443,29 +3485,51 @@ impl Interp {
         vacancy.served = true;
         let (frame, thread) = (vacancy.frame, vacancy.thread);
         self.activities.in_flight += 1;
-        if self.activities.nobody.is_none() {
-            self.activities.nobody = Some(self.activity_record(false));
-        }
-        self.switch_to(NOBODY, false);
+        self.switch_to_nobody(false);
         self.activities.put_back(0);
         let below = std::mem::take(&mut self.activities.strand);
         self.park_strand(below, thread, caller, Some(frame));
         self.activities.strand.serves = Some((caller, frame));
+        self.run_unowned(base, room);
+        true
+    }
+
+    /// Has [`NOBODY`] running in place of the running activity, which has
+    /// `ended` or not.
+    fn switch_to_nobody(&mut self, ended: bool) {
+        if self.activities.nobody.is_none() {
+            self.activities.nobody = Some(self.activity_record(false));
+        }
+        self.switch_to(NOBODY, ended);
+    }
+
+    /// On a thread whose strand has just begun, with [`NOBODY`] running, `base`
+    /// the address of a local near its stack's base and `room` the stack it
+    /// may use from there: runs the ready activities and serves what is
+    /// posted until its strand ends, as [`Interp::serve_vacancy`] says.
+    fn run_unowned(&mut self, base: usize, room: usize) {
         self.stack_base = base;
         self.stack_room = room;
         let mut failed = false;
         loop {
             if !failed {
                 match self.pick_and_run() {
-                    Ok(Some(next)) => {
+                    Ok(Some((next, ended))) => {
                         let at = self
                             .parked_for(next)
                             .expect("a strand goes on with the activity picked");
-                        self.end_served(at, true);
-                        return true;
+                        self.end_served(at, true, ended);
+                        return;
                     }
                     Ok(None) => {}
                     Err(failure) => {
+                        // The innermost loop that picks answers it, as where
+                        // it ran the activity itself.
+                        if let Some(at) = self.strand_that_picks() {
+                            self.activities.strand_failure = Some(failure);
+                            self.end_served(at, false, false);
+                            return;
+                        }
                         self.keep_late_failure(failure);
                         failed = true;
                         continue;
@@ -3482,13 +3546,13 @@ impl Interp {
                     let at = self
                         .parked_for(next)
                         .expect("a strand goes on with the activity picked");
-                    self.end_served(at, true);
-                    return true;
+                    self.end_served(at, true, false);
+                    return;
                 }
             }
             if let Some(at) = self.strand_that_picks() {
-                self.end_served(at, false);
-                return true;
+                self.end_served(at, false, false);
+                return;
             }
             let posted = self.timer.idle();
             self.file_completions(posted, DrainAt::Stopped);
@@ -3499,8 +3563,10 @@ impl Interp {
     /// ready activities until it picks one whose frames lie on a strand set
     /// aside that may go on, which it answers, or none is ready and a strand
     /// set aside can wait for the next ([`Interp::strand_that_picks`]), or
-    /// nothing can run. [`NOBODY`] runs on return.
-    fn pick_and_run(&mut self) -> Result<Option<ActivityId>, Failure> {
+    /// nothing can run. [`NOBODY`] runs on return, except where an activity is
+    /// answered, with whether the one that runs, which its strand's thread
+    /// switches from, has ended.
+    fn pick_and_run(&mut self) -> Result<Option<(ActivityId, bool)>, Failure> {
         let mut ended = false;
         let answer = loop {
             let picked = match self.next_runnable(NOBODY, 0) {
@@ -3511,7 +3577,7 @@ impl Interp {
                 break Ok(None);
             };
             if self.goes_on_after_this(ready) {
-                break Ok(Some(ready));
+                break Ok(Some((ready, ended)));
             }
             if ready != self.activities.running {
                 self.switch_to(ready, ended);
@@ -3523,10 +3589,10 @@ impl Interp {
             }
             // Main's end is main's thread's to answer.
             if self.root_ended(MAIN) && self.goes_on_after_this(MAIN) {
-                break Ok(Some(MAIN));
+                break Ok(Some((MAIN, ended)));
             }
         };
-        if self.activities.running != NOBODY {
+        if self.activities.running != NOBODY && !matches!(answer, Ok(Some(_))) {
             self.switch_to(NOBODY, ended);
         }
         self.activities.put_back(0);
@@ -3561,19 +3627,21 @@ impl Interp {
         })
     }
 
-    /// Ends the strand [`Interp::serve_vacancy`] runs on, with [`NOBODY`]
-    /// running, and hands the baton to the strand set aside at `at`, whose
-    /// activity was picked to run where `woken`, and whose loop picks again
-    /// otherwise.
-    fn end_served(&mut self, at: usize, woken: bool) {
+    /// Ends the strand [`Interp::run_unowned`] runs on, whose running
+    /// activity, or [`NOBODY`], has `ended` or not, and hands the baton to
+    /// the strand set aside at `at`, whose activity was picked to run where
+    /// `woken`, and whose loop picks again otherwise.
+    fn end_served(&mut self, at: usize, woken: bool, ended: bool) {
         let target = self.activities.parked.remove(at);
-        self.switch_to(target.resume, false);
-        let ended = std::mem::replace(&mut self.activities.strand, target.strand);
+        if self.activities.running != target.resume {
+            self.switch_to(target.resume, ended);
+        }
+        let served = std::mem::replace(&mut self.activities.strand, target.strand);
         debug_assert!(
-            ended.owners.is_empty()
-                && ended.set_aside.is_empty()
-                && ended.lends.is_empty()
-                && ended.vacancies.is_empty(),
+            served.owners.is_empty()
+                && served.set_aside.is_empty()
+                && served.lends.is_empty()
+                && served.vacancies.is_empty(),
             "a served strand ended with frames on it"
         );
         (self.stack_base, self.stack_room) = self.activities.strand.stack;
@@ -3594,12 +3662,8 @@ impl Interp {
 
     /// Where the strand set aside is that goes on once `activity` is picked:
     /// the one its frames lie on, or else the last whose loop waits for it.
-    #[inline]
     fn parked_for(&self, activity: ActivityId) -> Option<usize> {
         let parked = &self.activities.parked;
-        if parked.is_empty() {
-            return None;
-        }
         (parked.iter())
             .rposition(|parked| parked.resume == activity && parked.pinned)
             .or_else(|| (parked.iter()).rposition(|parked| parked.resume == activity))
@@ -3635,19 +3699,25 @@ impl Interp {
         Some(returned && self.baton.may_go_on(parked.thread, returning))
     }
 
-    /// In the loop of `me`, which is running, with `next` picked to run, whose
-    /// frames lie on a strand set aside ([`Interp::resumes_a_strand`]): sets
-    /// this thread's strand aside, to go on once `me` is picked, puts
-    /// `next`'s in force and hands its thread a turn, and waits until a
-    /// thread hands the baton back. Answers whether `me` was picked to run
-    /// then; otherwise its loop picks again. Either way `me` is running.
-    fn take_turn(&mut self, me: ActivityId, next: ActivityId) -> bool {
+    /// In the loop of `me`, whose running activity has `ended` or not, with
+    /// `next` picked to run, whose frames lie on a strand set aside
+    /// ([`Interp::resumes_a_strand`]): sets this thread's strand aside, to go
+    /// on once `me` is picked, puts `next`'s in force and hands its thread a
+    /// turn, and waits until a thread hands the baton back. Answers whether
+    /// `me` was picked to run then; otherwise its loop picks again. Either
+    /// way `me` is running.
+    fn take_turn(
+        &mut self,
+        me: ActivityId,
+        next: ActivityId,
+        ended: bool,
+    ) -> Result<bool, Failure> {
         let at = self
             .parked_for(next)
             .expect("a turn taken to an activity no strand goes on with");
         let target = self.activities.parked.remove(at);
-        if next != me {
-            self.switch_to(next, false);
+        if self.activities.running != next {
+            self.switch_to(next, ended);
         }
         // One of them may lie below a loop of the strand that goes on.
         self.activities.put_back(0);
@@ -3657,6 +3727,52 @@ impl Interp {
         self.activities.resumed_woken = true;
         let baton = crate::sync::Arc::clone(&self.baton);
         let _ = baton.hand_turn(target.thread, crate::island::Island::of(self));
+        self.turn_back(me, id)
+    }
+
+    /// In the loop of `me`, whose running activity has `ended` or not, on a
+    /// wait whose Rust frames lie below that loop, with another activity
+    /// ready: has a pool thread run it and the others on a strand of its own
+    /// ([`Interp::run_unowned`]), with this thread's set aside, to go on once
+    /// `me` is picked, so that no frames of theirs come to lie above `me`'s.
+    /// Answers as [`Interp::take_turn`], or `None`, with nothing changed,
+    /// where the pool gives no thread or
+    /// [`pool::Pool::strand_bound`] are set aside.
+    fn start_strand(&mut self, me: ActivityId, ended: bool) -> Result<Option<bool>, Failure> {
+        if self.activities.parked.len() >= self.pool.strand_bound() {
+            return Ok(None);
+        }
+        let Some(worker) = self.pool.reserve_strand().ok().flatten() else {
+            return Ok(None);
+        };
+        let server = worker.thread();
+        let baton = crate::sync::Arc::clone(&self.baton);
+        let inbox = self.timer.inbox();
+        worker.run(Box::new(move || {
+            pool::posting_panics(&inbox, &baton, || {
+                let probe = 0u8;
+                let mut lent = crate::island::Lent::wait(&baton);
+                let interp = lent.interp();
+                let room = interp.pool.stack().saturating_sub(STACK_MARGIN);
+                interp.run_unowned((&raw const probe).addr(), room);
+                // The baton went on to another thread as the strand ended.
+                std::mem::forget(lent);
+            });
+        }));
+        self.switch_to_nobody(ended);
+        self.activities.put_back(0);
+        let here = std::mem::take(&mut self.activities.strand);
+        let id = self.park_strand(here, std::thread::current().id(), me, None);
+        let baton = crate::sync::Arc::clone(&self.baton);
+        let _ = baton.start_strand(server, crate::island::Island::of(self));
+        self.turn_back(me, id).map(Some)
+    }
+
+    /// Once the baton is back on this thread, which set the strand numbered
+    /// `id` aside for `me`: whether `me` was picked to run; otherwise its loop
+    /// picks again, or answers the failure the last strand ended with. Either
+    /// way `me` is running.
+    fn turn_back(&mut self, me: ActivityId, id: u64) -> Result<bool, Failure> {
         let woken = std::mem::take(&mut self.activities.resumed_woken);
         // A thread whose job panicked hands the baton on without the strand
         // it held it by ([`crate::baton::Baton::give_back`]). This one takes
@@ -3667,9 +3783,15 @@ impl Interp {
             if self.activities.running != me {
                 self.switch_to(me, false);
             }
-            return false;
+            return Ok(false);
         }
-        woken
+        match self.activities.strand_failure.take() {
+            Some(failure) => {
+                self.activities.ready.retain(|ready| *ready != me);
+                Err(failure)
+            }
+            None => Ok(woken),
+        }
     }
 
     /// Sets `strand`, this thread's stack measured, aside for `thread` to go
@@ -3958,7 +4080,7 @@ impl Interp {
         }
         let below = if buried { Below::Buried } else { Below::Free };
         self.activities.strand.owners.push((me, below));
-        let waited = self.run_others_from(me, level);
+        let waited = self.run_others_from(me, level, buried);
         let set_aside = self.activities.put_back(level);
         self.activities.strand.owners.pop();
         waited.map(|waited| (waited, set_aside))
@@ -3967,7 +4089,12 @@ impl Interp {
     /// [`Interp::run_others`]' loop, the one at `level` of the stack. An
     /// activity picked whose frames lie on a strand set aside is handed a
     /// turn ([`Interp::take_turn`]).
-    fn run_others_from(&mut self, me: ActivityId, level: usize) -> Result<Waited, Failure> {
+    fn run_others_from(
+        &mut self,
+        me: ActivityId,
+        level: usize,
+        buried: bool,
+    ) -> Result<Waited, Failure> {
         // Whether the running activity, where it is not `me`, ended its slice
         // by ending.
         let mut ended = false;
@@ -3996,16 +4123,27 @@ impl Interp {
                     if (ready != me || self.pinned_elsewhere(me))
                         && self.resumes_a_strand(ready) =>
                 {
-                    if self.activities.running != me {
-                        self.switch_to(me, ended);
-                    }
-                    ended = false;
-                    if self.take_turn(me, ready) {
+                    if self.take_turn(me, ready, std::mem::take(&mut ended))? {
                         return Ok(Waited::Woken);
                     }
                     continue;
                 }
-                Some(ready) if ready != me => self.switch_to(ready, ended),
+                Some(ready) if ready != me => {
+                    if buried {
+                        self.activities.ready.push_front(ready);
+                        match self.start_strand(me, ended)? {
+                            Some(true) => return Ok(Waited::Woken),
+                            Some(false) => {
+                                ended = false;
+                                continue;
+                            }
+                            None => {
+                                self.activities.ready.pop_front();
+                            }
+                        }
+                    }
+                    self.switch_to(ready, ended);
+                }
                 woken => {
                     if self.activities.running != me {
                         self.switch_to(me, ended);
@@ -4063,17 +4201,33 @@ impl Interp {
             && !self.waits_on_a_message_it_runs(waiter)
     }
 
-    /// Whether the halt request of `waiter`, whose pinned wait runs the loop
-    /// at `level`, ends that wait: the request has not ended a wait yet, as
-    /// the wait is one a halt does not end by itself (a lock's, a result's
-    /// or a prologue's end), and with nothing left to run the wait is
-    /// inverted. The activity beneath, which would take its own halt and so
-    /// end what the wait waits for, runs only once the wait has ended
-    /// (Deviation 14).
-    fn halt_ends_pinned_wait(&self, waiter: ActivityId, level: usize) -> bool {
-        self.activities.strand.pinned_waits.last() == Some(&level)
+    /// Whether the halt request of `waiter` ends its pinned wait, whose loop is
+    /// the one at `level` of the strand set aside at `at`, or of the one in
+    /// force where `None`: the request has not ended a wait yet, as the wait
+    /// is one a halt does not end by itself (a lock's, a result's or a
+    /// prologue's end), and with nothing left to run the wait is inverted.
+    /// The activity beneath, which would take its own halt and so end what
+    /// the wait waits for, runs only once the wait has ended (Deviation 14).
+    fn halt_ends_pinned_wait(&self, waiter: ActivityId, at: Option<usize>, level: usize) -> bool {
+        let table = &self.activities;
+        let strand = at.map_or(&table.strand, |at| &table.parked[at].strand);
+        strand.pinned_waits.last() == Some(&level)
             && self.record(waiter).is_some_and(halt_owes_a_wait)
-            && self.inverted_at(waiter, level)
+            && self.kept_below(at, level).is_some()
+            && !self.waits_on_a_message_it_runs(waiter)
+    }
+
+    /// In the loop of `me`, with nothing left to run: where the strand set
+    /// aside is whose innermost wait a halt request ends
+    /// ([`Interp::halt_ends_pinned_wait`]) and which may go on now.
+    fn halted_strand(&self, me: ActivityId) -> Option<usize> {
+        (0..self.activities.parked.len()).rev().find(|&at| {
+            let parked = &self.activities.parked[at];
+            let level = parked.strand.owners.len().checked_sub(1);
+            level.is_some_and(|level| self.halt_ends_pinned_wait(parked.resume, Some(at), level))
+                && self.parked_for(parked.resume) == Some(at)
+                && self.goes_on_elsewhere(me, parked.resume)
+        })
     }
 
     /// Whether `activity` is main whose root driver ended in a loop other than
@@ -4177,13 +4331,27 @@ impl Interp {
             };
             let Some(ready) = next else {
                 // A loop below which no activity's frames lie leaves the
-                // waiting to one whose activity waits.
-                if me == NOBODY && self.strand_that_picks().is_some() {
+                // waiting to one whose activity waits, which decides how the
+                // wait ends where nothing will come. While something is under
+                // way it waits itself: handing on and back would cost two
+                // switches of threads for each call that runs off the baton.
+                if me == NOBODY
+                    && self.strand_that_picks().is_some()
+                    && (self.halted_strand(me).is_some()
+                        || self.counted_stall(level).is_some()
+                        || self.activities.sleepers.is_empty()
+                            && self.activities.nothing_held_or_in_flight())
+                {
                     return Ok(None);
                 }
-                if self.halt_ends_pinned_wait(me, level) {
+                if self.halt_ends_pinned_wait(me, None, level) {
                     self.activities.strand.halt_ended_wait = true;
                     return Ok(Some(me));
+                }
+                if let Some(at) = self.halted_strand(me) {
+                    let halted = &mut self.activities.parked[at];
+                    halted.strand.halt_ended_wait = true;
+                    return Ok(Some(halted.resume));
                 }
                 let sleeper = (self.activities.sleepers.peek()).map(|Reverse((due, _, _))| *due);
                 // While an attached thread's callback runs, a later callback
@@ -4211,7 +4379,7 @@ impl Interp {
                 // end it, so a sleeper, which may, keeps it unreported. A
                 // sleeper a lend stopped may not, so it does not hold the
                 // report back to its wake.
-                let stall = self.counted_stall(level).map(|stall| stall.due);
+                let stall = self.counted_stall(level).map(|(_, stall)| stall.due);
                 match (sleeper, stall) {
                     (Some(sleeper), Some(stall)) => self.idle_until(sleeper.min(stall))?,
                     (Some(due), None) | (None, Some(due)) => self.idle_until(due)?,

@@ -618,9 +618,10 @@ fn sigint_ends_a_program_waiting_on_a_guard_when_and_a_sleep() {
 /// by itself, but elsewhere the activity beneath takes its own halt and so
 /// ends what the wait waits for; beneath the wait it cannot run until the wait
 /// has ended. Each wait is in an INTERPRET while the activity beneath sleeps
-/// in one, and main takes the halt in the clause that waits. The oracle runs
-/// each activity on a thread of its own, so its waits end without a signal:
-/// these bytes are this crate's.
+/// in one, and main takes the halt in the clause that waits. The activity
+/// lies beneath once no thread is left for it ([`with_no_thread_left`]). The
+/// oracle runs each activity on a thread of its own, so its waits end without
+/// a signal: these bytes are this crate's.
 const PINNED_WAITS: [(&str, &str); 3] = [
     (
         "call lineout 'fp.rex', 'signal on halt; call SysSleep 1; halt: return'\n\
@@ -668,12 +669,26 @@ const PINNED_WAITS: [(&str, &str); 3] = [
 /// the signal: the halt is to find it in the wait, not in the clause before.
 const SETTLE: Duration = Duration::from_millis(300);
 
+/// `source` once 300 activities, more than get a thread (Deviation 14), wait
+/// nested, on events nothing posts, so that what main then waits nested above
+/// stays beneath that wait. Each line keeps its number, and a halt ends the
+/// 300 with nothing on stderr.
+fn with_no_thread_left(source: &str) -> String {
+    format!(
+        ".environment~waiting = 0; do 300; .occupier~new~start('go'); end; \
+         do until .waiting = 300; call SysSleep 0.05; end; {source}\
+         ::class occupier\n::method go\n  signal on halt\n\
+         \x20 .environment~waiting = .waiting + 1\n\
+         \x20 interpret '.eventsemaphore~new~wait'\n  halt: return\n"
+    )
+}
+
 /// Each of [`PINNED_WAITS`] halted by `signal` once main waits.
 fn halts_pinned_waits(signal: &'static str) {
     for (index, (source, stderr)) in PINNED_WAITS.iter().enumerate() {
         halts_after(
             &format!("pinned{index}"),
-            source,
+            &with_no_thread_left(source),
             "main waits\n",
             &[Step::Pause(SETTLE), Step::Signal(signal)],
             Launch::Library,
@@ -698,6 +713,55 @@ fn sigterm_ends_pinned_waits_only_a_buried_activity_can_end() {
     halts_pinned_waits("TERM");
 }
 
+/// [`PINNED_WAITS`] while a thread is left for the activity beneath each: it
+/// takes its own halt and so ends the wait, and main takes its halt in the
+/// clause that waited, or the error the activity ended in where it waited for
+/// its result. The oracle writes the same for these programs without the
+/// `::requires`.
+// spec: conc.activities.waiting, conc.halt.signal
+#[test]
+fn sigint_ends_nested_waits_as_the_activity_beneath_takes_its_halt() {
+    let sleeper = "     9 *-* call SysSleep 1\n\
+                   \x20    9 *-* interpret 'call SysSleep 1'\n";
+    let expected = [
+        "     6 *-* p = .Package~new('fp.rex')\n\
+         \x20    6 *-* interpret \"p = .Package~new('fp.rex')\"\n\
+         Error 4 running PROGRAM line 6:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n"
+            .to_string(),
+        "    10 *-* call SysSleep 1\n\
+         \x20   10 *-* interpret 'call SysSleep 1'\n\
+         Error 4 running PROGRAM line 10:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n\
+         \x20   12 *-* return 'got'\n\
+         \x20    5 *-* x = o~get\n\
+         \x20    5 *-* interpret \"x = o~get\"\n\
+         Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+         Error 4.1:  ⟨4.1¦HALT⟩\n"
+            .to_string(),
+        format!(
+            "{sleeper}Error 4 running PROGRAM line 9:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n\
+             {sleeper}Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+             Error 4.1:  ⟨4.1¦HALT⟩\n"
+        ),
+    ];
+    for (index, ((source, _), stderr)) in PINNED_WAITS.iter().zip(expected).enumerate() {
+        halts_after(
+            &format!("nested{index}"),
+            source,
+            "main waits\n",
+            &[Step::Pause(SETTLE), Step::Signal("INT")],
+            Launch::Library,
+            &Ended {
+                code: Some(252),
+                stdout: "main waits\n".to_string(),
+                stderr: expand(&stderr).to_string(),
+            },
+        );
+    }
+}
+
 /// The prologue's wait of [`PINNED_WAITS`] signalled after its stall line,
 /// which the halt leaves as it is.
 // spec: conc.locks.deviation.14
@@ -706,7 +770,7 @@ fn sigint_ends_a_pinned_prologue_wait_after_its_stall_line() {
     let (source, stderr) = PINNED_WAITS[0];
     halts_after(
         "pinnedline",
-        source,
+        &with_no_thread_left(source),
         "main waits\n",
         &[Step::Pause(Duration::from_secs(6)), Step::Signal("INT")],
         Launch::Library,
@@ -715,7 +779,7 @@ fn sigint_ends_a_pinned_prologue_wait_after_its_stall_line() {
             stdout: "main waits\n".to_string(),
             stderr: format!(
                 "correxxt: a pinned wait has waited 5 s for a package's prologue while \
-                 activity 1, which it keeps from running, makes no progress\n{}",
+                 activity 301, which it keeps from running, makes no progress\n{}",
                 expand(stderr)
             ),
         },
@@ -802,7 +866,7 @@ fn sigint_ends_pinned_waits_under_call_on_halt() {
     for (index, (source, stderr)) in cases.iter().enumerate() {
         halts_after(
             &format!("pinnedcall{index}"),
-            source,
+            &with_no_thread_left(source),
             "main waits\n",
             &[Step::Pause(SETTLE), Step::Signal("INT")],
             Launch::Library,
@@ -825,11 +889,13 @@ fn sigint_ends_pinned_waits_under_call_on_halt() {
 fn sigint_leaves_the_halt_queued_once_it_ends_a_pinned_wait_under_call_on_halt() {
     halts_after(
         "pinnedqueued",
-        "call on halt; signal on syntax\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
+        &with_no_thread_left(
+            "call on halt; signal on syntax\nt = .sleeper~new~start('go')\ncall SysSleep 0.3\n\
          say 'main waits'\ninterpret \"x = t~result\"\nsay 'main got' x\nexit\n\
          halt: say 'halt trap ran'; return\nsyntax: say 'syntax' rc; exit 3\n\
          ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
          \x20 interpret 'call SysSleep 1'\n  return 'slept'\n",
+        ),
         "main waits\n",
         &[Step::Pause(SETTLE), Step::Signal("INT")],
         Launch::Library,
@@ -851,13 +917,13 @@ fn sigint_leaves_the_halt_queued_once_it_ends_a_pinned_wait_under_call_on_halt()
 /// clause that waits (Deviation 14): main's handler ends the program with its
 /// exit code, and the activity beneath takes its own HALT. Not pinned, the
 /// same wait ends first in the error the activity beneath ends in
-/// ([`sigint_ends_an_unpinned_result_wait_before_signal_on_halt`]).
+/// ([`sigint_ends_a_result_wait_before_signal_on_halt`]).
 // spec: conc.locks.deviation.14
 #[test]
 fn sigint_ends_a_pinned_wait_through_signal_on_halt() {
     halts_after(
         "pinnedsignal",
-        &under_signal_on_halt("interpret \"x = t~result\""),
+        &with_no_thread_left(&under_signal_on_halt("interpret \"x = t~result\"")),
         "main waits\n",
         &[Step::Pause(SETTLE), Step::Signal("INT")],
         Launch::Library,
@@ -891,32 +957,37 @@ fn under_signal_on_halt(wait: &str) -> String {
 /// The wait of [`sigint_ends_a_pinned_wait_through_signal_on_halt`], not
 /// pinned: the started activity takes its own HALT, and the error it ends in
 /// is raised in main by `result` before main takes its HALT, so the handler
-/// never runs and the program ends with exit code 252. The oracle gives these
-/// bytes for the same program, and for the pinned one, whose wait it does not
-/// pin.
+/// never runs and the program ends with exit code 252. The same holds for the
+/// pinned wait while a thread is left for the activity beneath it. The oracle
+/// gives these bytes for both programs.
 // spec: conc.locks.deviation.14
 #[test]
-fn sigint_ends_an_unpinned_result_wait_before_signal_on_halt() {
+fn sigint_ends_a_result_wait_before_signal_on_halt() {
     let block = "    12 *-* call SysSleep 1\n\
                  \x20   12 *-* interpret 'call SysSleep 1'\n";
-    halts_after(
-        "unpinnedsignal",
-        &under_signal_on_halt("x = t~result"),
-        "main waits\n",
-        &[Step::Pause(SETTLE), Step::Signal("INT")],
-        Launch::Library,
-        &Ended {
-            code: Some(252),
-            stdout: "main waits\n".to_string(),
-            stderr: expand(&format!(
-                "{block}Error 4 running PROGRAM line 12:  ⟨4⟩\n\
+    for (name, wait) in [
+        ("unpinnedsignal", "x = t~result"),
+        ("nestedsignal", "interpret \"x = t~result\""),
+    ] {
+        halts_after(
+            name,
+            &under_signal_on_halt(wait),
+            "main waits\n",
+            &[Step::Pause(SETTLE), Step::Signal("INT")],
+            Launch::Library,
+            &Ended {
+                code: Some(252),
+                stdout: "main waits\n".to_string(),
+                stderr: expand(&format!(
+                    "{block}Error 4 running PROGRAM line 12:  ⟨4⟩\n\
                  Error 4.1:  ⟨4.1¦HALT⟩\n\
                  {block}Error 4 running PROGRAM line 5:  ⟨4⟩\n\
                  Error 4.1:  ⟨4.1¦HALT⟩\n"
-            ))
-            .to_string(),
-        },
-    );
+                ))
+                .to_string(),
+            },
+        );
+    }
 }
 
 /// The halt request a `CALL ON HALT` trap leaves queued once it ends a pinned
@@ -940,7 +1011,7 @@ fn sigint_leaves_a_later_wait_to_its_end_once_the_halt_ends_a_pinned_wait() {
     for (index, (wait, said)) in cases.iter().enumerate() {
         halts_after(
             &format!("pinnedlater{index}"),
-            &format!(
+            &with_no_thread_left(&format!(
                 "call on halt; signal on syntax\nt = .sleeper~new~start('go')\n\
                  call SysSleep 0.3\ncall time 'R'; say 'main waits'\n\
                  interpret \"x = t~result\"\n\
@@ -948,7 +1019,7 @@ fn sigint_leaves_a_later_wait_to_its_end_once_the_halt_ends_a_pinned_wait() {
                  syntax: {wait}; say 'second got' y 'rc' rc (time('E') >= 1); exit 3\n\
                  ::requires 'orxmethod' LIBRARY\n::class sleeper\n::method go\n\
                  \x20 interpret 'call SysSleep 1'\n  return 'slept'\n"
-            ),
+            )),
             "main waits\n",
             &[Step::Pause(SETTLE), Step::Signal("INT")],
             Launch::Library,

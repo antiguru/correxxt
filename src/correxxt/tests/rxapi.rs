@@ -598,11 +598,39 @@ fn a_service_queue_wait_another_process_ends_is_not_refused() {
     }
 }
 
+/// A pinned wait for a line of a queue the service holds lets the activity whose frames lie
+/// beneath it go on, which adds the line. The oracle prints the same.
+// spec: conc.activities.waiting
+#[test]
+fn a_pinned_service_queue_wait_gets_the_line_of_an_activity_beneath_it() {
+    for (setup, wait, queue) in [SERVICE_QUEUE_WAITS[1], SERVICE_QUEUE_WAITS[3]] {
+        let name = if queue.is_empty() { "SESSION" } else { queue };
+        let service = Service::new();
+        let output = service.run(&format!(
+            "{setup}\nt = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
+             {wait}\nsay 'main got' x\nsay t~result\n\
+             ::class feeder\n::method go\n\
+             \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
+             \x20 return 'ended'\n"
+        ));
+        assert_eq!(
+            (stdout(&output), stderr(&output), output.status.code()),
+            (
+                "main waits\nmain got fed\nended\n".to_owned(),
+                String::new(),
+                Some(0)
+            ),
+            "{wait}"
+        );
+    }
+}
+
 /// A pinned wait for a line of a queue the service holds that only an activity suspended
 /// beneath it would add goes on, as another process may add the line (Deviation 14); once it
 /// has waited five seconds with nothing else left to run, stderr says so, naming the activity
 /// it keeps from running. The line another process adds later ends it, and the activity
-/// beneath goes on. The oracle prints `main got fed` at once, as its activities run on
+/// beneath goes on. The activity lies beneath the wait as 300 others, more than get a thread,
+/// wait nested before it. The oracle prints `main got fed` at once, as its activities run on
 /// threads of their own.
 // spec: conc.locks.deviation.14
 #[test]
@@ -612,8 +640,13 @@ fn a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_
         let service = Service::new();
         let output = service.run(&format!(
             "{setup}\n'(sleep 7; echo outside | rxqueue {queue}) >/dev/null 2>&1 &'\n\
+             .environment~waiting = 0\n.environment~gate = .message~new('gate', 'length')\n\
+             do 300; .holder~new~start('go'); end\n\
+             do until .waiting = 300; call SysSleep 0.05; end\n\
              t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n{wait}\n\
-             say 'main got' x\nsay t~result\n\
+             say 'main got' x\nsay t~result\n.gate~send\n\
+             ::class holder\n::method go\n  .environment~waiting = .waiting + 1\n\
+             \x20 interpret 'length = .gate~result'\n\
              ::class feeder\n::method go\n\
              \x20 interpret 'call SysSleep 1; .RexxQueue~new(\"{name}\")~queue(\"fed\")'\n\
              \x20 return 'fed'\n"
@@ -632,7 +665,7 @@ fn a_pinned_service_queue_wait_only_a_buried_activity_would_end_is_reported_and_
             .strip_prefix("correxxt: a pinned wait has waited ")
             .and_then(|rest| {
                 rest.strip_suffix(
-                    " s for a queue's line while activity 1, which it keeps from running, makes \
+                    " s for a queue's line while activity 301, which it keeps from running, makes \
                      no progress\n",
                 )
             })

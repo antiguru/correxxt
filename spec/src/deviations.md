@@ -130,15 +130,21 @@ waits; in ooRexx they keep running. A halt during the read therefore misses an
 activity that has not yet started to run
 ([rule](r:conc.activities.deviation.13)).
 
-## 14. A nested wait only a buried activity can end
+## 14. A nested wait once no thread is left for the others
 
-An activity waiting inside a nested construct, such as INTERPRET, a method that
-`run` runs, a package's prologue or the installation of a `::REQUIRES`, for
+Where an activity waits inside a nested construct, such as INTERPRET, a method
+that `run` runs, a package's prologue or the installation of a `::REQUIRES`,
+the other activities go on, as in ooRexx, on a thread that the interpreter
+gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
+and fewer where the process may use little address space. At a wait beyond
+these, where the system gives no further thread, and at a wait
+in a callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
+activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
-queue or the end of a package's prologue, that only an activity suspended
-beneath it can provide is refused, exit code 120. ooRexx runs each activity on
-its own thread and completes. The refusal comes once nothing else can run, and
-only where the wait provably never ends: while no native code from outside the
+queue or the end of a package's prologue, that only such an activity can
+provide is then refused, exit code 120. ooRexx runs each activity on its own
+thread and completes. The refusal comes once nothing else can run, and only
+where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
@@ -149,10 +155,14 @@ so, and the program otherwise runs as it would without the line. A HALT the
 host asks for ends such a wait where it ends the same wait elsewhere. Under a
 `SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
 for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A trace line's delivery that holds a guard and
-spins inside a nested construct until another activity acts ([the locks page's
-rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
-only while no such code is present.
+program ends with exit code 252. A HALT sent to an activity that is suspended
+so is taken only once the wait above it has ended, where ooRexx takes it at the
+activity's next clause, and two activities that then busy-wait on each other
+never end. A trace line's delivery that holds a guard and spins inside a nested
+construct until another activity acts ([the locks page's
+rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
+or not a thread is left, and follows the same switch: it is refused only while
+no such code is present.
 
 ## 15. Withdrawn
 
@@ -165,16 +175,16 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)).
 
-## 17. HALT of an activity with a nested region
+## 17. Withdrawn
 
-A HALT sent to an activity that has a nested region running beneath it is
-taken only when that region ends. ooRexx takes it at the activity's next
-clause.
+A HALT sent to an activity while others run during its nested wait is taken at
+the activity's next clause, as in ooRexx, except as
+[Deviation 14](r:conc.locks.deviation.14) says.
 
-## 18. Nested busy-waiters
+## 18. Withdrawn
 
-Two activities that busy-wait on each other inside nested constructs never
-end. ooRexx preempts both and they complete.
+Two activities that busy-wait on each other inside nested constructs complete,
+as in ooRexx, except as [Deviation 14](r:conc.locks.deviation.14) says.
 
 ## 19. Callback from a foreign thread
 

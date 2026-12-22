@@ -14,6 +14,30 @@ pub(crate) const POOL_STACK_BYTES: usize = crate::INTERPRETER_STACK_BYTES;
 /// back within it, so a blocking call never waits for a busy thread.
 pub(crate) const POOL_BOUND: usize = 64;
 
+/// The most strands that may be set aside where a wait inside a nested
+/// construct begins one more for the other activities
+/// ([`crate::Interp::start_strand`]): each keeps a thread, and that thread's
+/// stack takes address space.
+pub(crate) const STRAND_BOUND: usize = if cfg!(target_pointer_width = "64") {
+    256
+} else {
+    4
+};
+
+/// [`STRAND_BOUND`], or fewer where the process may not use the address space
+/// for that many stacks of `stack` bytes: their share stays at half of what
+/// it may use, so that the heap keeps room.
+fn strand_bound(stack: usize) -> usize {
+    #[cfg(target_os = "linux")]
+    if let Some(limit) = rustix::process::getrlimit(rustix::process::Resource::As).current {
+        let fit = usize::try_from(limit).unwrap_or(usize::MAX) / 2 / stack.max(1);
+        return fit.min(STRAND_BOUND);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = stack;
+    STRAND_BOUND
+}
+
 /// What a pool thread runs.
 pub(crate) type Job = Box<dyn FnOnce() + Send>;
 
@@ -76,6 +100,8 @@ fn mark_unwinding(payload: &(dyn std::any::Any + Send)) {
 pub(crate) struct Pool {
     shared: Arc<Shared>,
     stack: usize,
+    /// [`strand_bound`] of the stack.
+    strands: usize,
 }
 
 struct Shared {
@@ -83,11 +109,14 @@ struct Shared {
     returned: Condvar,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// What runs on the pool, the least restricted first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Mode {
     Normal,
-    SimInline,
+    /// Simulation with native calls on the pool.
     SimNative,
+    /// Simulation with every call inline.
+    SimInline,
 }
 
 struct State {
@@ -161,10 +190,16 @@ impl Pool {
                 }),
             }),
             stack,
+            strands: strand_bound(stack),
         };
         #[cfg(test)]
         LAST_POOL.with_borrow_mut(|last| *last = Some(Arc::downgrade(&pool.shared)));
         pool
+    }
+
+    /// How many strands may be set aside where one more begins.
+    pub(crate) fn strand_bound(&self) -> usize {
+        self.strands
     }
 
     /// The stack each thread gets.
@@ -198,12 +233,18 @@ impl Pool {
     /// every thread is busy. `Ok(None)` selects configured inline execution.
     /// An OS thread creation failure is returned without running the job.
     pub(crate) fn reserve(&self) -> Result<Option<Worker>, crate::Failure> {
-        self.reserve_for(false)
+        self.reserve_for(Mode::Normal)
     }
 
     /// Reserves a native-call worker where simulation permits it.
     pub(crate) fn reserve_native(&self) -> Result<Option<Worker>, crate::Failure> {
-        self.reserve_for(true)
+        self.reserve_for(Mode::SimNative)
+    }
+
+    /// Reserves a worker for a strand of the baton, which runs only while it
+    /// holds the baton, so that simulation permits it too.
+    pub(crate) fn reserve_strand(&self) -> Result<Option<Worker>, crate::Failure> {
+        self.reserve_for(Mode::SimInline)
     }
 
     /// Waits for a completed simulation worker to become idle or retire.
@@ -229,12 +270,10 @@ impl Pool {
         lock(&self.shared.state).refusals = reservations;
     }
 
-    fn reserve_for(&self, native: bool) -> Result<Option<Worker>, crate::Failure> {
+    /// Reserves a worker for work that the modes up to `most` permit.
+    fn reserve_for(&self, most: Mode) -> Result<Option<Worker>, crate::Failure> {
         let mut state = lock(&self.shared.state);
-        if state.bound == 0
-            || state.mode == Mode::SimInline
-            || (state.mode == Mode::SimNative && !native)
-        {
+        if state.bound == 0 || state.mode > most {
             return Ok(None);
         }
         #[cfg(test)]
