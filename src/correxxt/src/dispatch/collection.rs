@@ -304,10 +304,19 @@ pub(super) fn append_slot(
         Some(Body::Array { slots, .. }) => (slots.last_item(), slots.len()),
         _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     };
-    // The store and not the receiver, which each of these would only look
-    // the same store up for again.
+    append_to_array_body(interp, store, item, at, length)
+}
+
+/// Writes after the last item in an already resolved Array body.
+pub(super) fn append_to_array_body(
+    interp: &mut Interp,
+    store: ObjRef,
+    item: ObjRef,
+    at: usize,
+    length: usize,
+) -> Result<usize, Failure> {
     if at >= length {
-        array_grow(interp, store, at + 1)?;
+        array_grow_store(interp, store, at + 1)?;
     }
     write_slot(interp, store, at, Some(item))?;
     Ok(at + 1)
@@ -415,8 +424,7 @@ fn write_slot(
     // A monitor keeps its destination in a `Queue`, so an array write is one
     // of the ways `SAY`'s route moves.
     interp.bump_route_generation();
-    let store = store_of(interp, receiver)?;
-    match interp.heap.get_mut(store).map(|object| &mut object.body) {
+    match interp.heap.get_mut(receiver).map(|object| &mut object.body) {
         Some(Body::Array { slots, .. }) => {
             slots.set_within(at, item);
             Ok(())
@@ -431,7 +439,11 @@ pub(super) fn array_grow(
     receiver: ObjRef,
     length: usize,
 ) -> Result<(), Failure> {
-    let receiver = store_of(interp, receiver)?;
+    let store = store_of(interp, receiver)?;
+    array_grow_store(interp, store, length)
+}
+
+fn array_grow_store(interp: &mut Interp, receiver: ObjRef, length: usize) -> Result<(), Failure> {
     interp.admit_bytes(length.saturating_mul(correxxt_core::SLOT_BYTES))?;
     let grown = match interp.heap.get_mut(receiver).map(|object| &mut object.body) {
         Some(Body::Array { slots, .. }) => {
