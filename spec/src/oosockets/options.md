@@ -135,8 +135,10 @@ r[oosockets.options.sizes]
 `sendBufferSize` take, a whole number more than 0. Any other value raises
 `SYNTAX 88.905` with the attribute's name and the value, before the socket is
 asked, so that a closed socket raises it too. A `TCPSocket`, a `TLSSocket` and
-a `UnixSocket` take any whole number there, which the system then makes a size
-it has.
+a `UnixSocket` take any whole number there and give it to the system as it is,
+which makes it a size it has or refuses it as it refuses any option ([the
+option rule](r:oosockets.options.option)): Linux makes 0 and -1 a size, and
+macOS refuses 0.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -145,7 +147,8 @@ u = .UDPSocket~new(0, "127.0.0.1")
 call try 'u~option("SO_RCVBUF", 0)'
 call try 'srv~option("SO_SNDBUF", "x")'
 call try 'srv~option("SO_SNDBUF", 1.5)'
-say datatype(c~option("SO_RCVBUF", 0), "W") datatype(u~option("SO_RCVBUF", 4096), "W")
+call asks 'c~option("SO_RCVBUF", 0)'
+say datatype(u~option("SO_RCVBUF", 4096), "W")
 u~close
 call try 'u~option("SO_SNDBUF", -1)'
 c~close; srv~close
@@ -156,6 +159,15 @@ try:
   return
 bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
   return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
 ::requires "oosockets.cls"
 ```
 
@@ -163,7 +175,8 @@ bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
 88.905 receiveBufferSize 0
 88.905 sendBufferSize x
 88.905 sendBufferSize 1.5
-1 1
+asked the system
+1
 88.905 sendBufferSize -1
 ```
 

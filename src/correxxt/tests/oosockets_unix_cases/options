@@ -39,7 +39,8 @@ out> 1 1 1
 out> 1 1 STREAM
 out> 1 5 5
 
-# a Unix domain server's buffer sizes take what its attributes take, a connection's any whole number
+# a Unix domain server's buffer sizes take what its attributes take; a
+# connection's any whole number, which goes to the system as it is
 program
 path = value("TMPDIR",, "ENVIRONMENT")
 if path == "" then path = "/tmp"
@@ -51,7 +52,8 @@ call try 'srv~option("SO_SNDBUF", -1)'
 call try 'c~option("SO_RCVBUF", "x")'
 call try 'c~option("NO_SUCH")'
 call try 'srv~option("NO_SUCH")'
-say datatype(c~option("SO_SNDBUF", 0), "W") datatype(srv~option("SO_SNDBUF", 4096), "W")
+call asks 'c~option("SO_SNDBUF", 0)'
+say datatype(srv~option("SO_SNDBUF", 4096), "W")
 c~close; srv~close
 exit
 try:
@@ -61,6 +63,15 @@ try:
   return
 bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
   return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
 ::requires "oosockets.cls" namespace oo
 ----
 rc> 0
@@ -69,4 +80,5 @@ out> 88.905 sendBufferSize -1
 out> 88.903 value x
 out> 88.917 name must be one of the names .UnixSocket~options has; found NO_SUCH
 out> 88.917 name must be one of the names .UnixServerSocket~options has; found NO_SUCH
-out> 1 1
+out> asked the system
+out> 1

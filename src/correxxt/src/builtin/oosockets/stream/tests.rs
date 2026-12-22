@@ -112,6 +112,36 @@ fn unix_programs() {
     assert!(cases > 0, "tests/oosockets_unix_cases ran no case");
 }
 
+/// **What only Linux has: a connection's buffer size of 0 or -1 made a size
+/// the system has** (spec: oosockets.options.sizes). Another system may
+/// refuse it; the cross-platform cases see only that it reaches the system.
+#[cfg(target_os = "linux")]
+#[test]
+fn stream_linux_programs() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let mut cases = 0;
+    datadriven::walk("tests/oosockets_stream_linux_cases", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(
+                case.directive, "program",
+                "unknown directive {:?}",
+                case.directive
+            );
+            let outcome = crate::run_program(
+                "/t.rex",
+                case.input.clone().into_bytes(),
+                crate::Invocation::none(),
+            );
+            rendered(&outcome)
+        });
+    });
+    assert!(cases > 0, "tests/oosockets_stream_linux_cases ran no case");
+}
+
 /// **A Unix server the program does not close removes its file when the
 /// program ends** (spec: oosockets.unixsocket.server.end).
 #[cfg(unix)]

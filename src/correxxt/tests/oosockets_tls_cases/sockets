@@ -928,7 +928,8 @@ s~close; c~close; srv~close
 rc> 0
 out> EPIPE SOCKET CLOSED
 
-# an unknown option's name names the TLS class, and a TLS server's buffer sizes take what its attributes take
+# an unknown option's name names the TLS class, and a TLS server's buffer
+# sizes take what its attributes take; a connection's goes to the system
 program
 d = "tests/oosockets_tls/"
 srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
@@ -937,7 +938,7 @@ c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem")
 call try 'c~option("NO_SUCH")'
 call try 'srv~option("NO_SUCH")'
 call try 'srv~option("SO_RCVBUF", 0)'
-say datatype(c~option("SO_RCVBUF", 0), "W")
+call asks 'c~option("SO_RCVBUF", 0)'
 c~lineOut("hello")
 say c~lineIn
 c~close
@@ -954,6 +955,15 @@ bad: e = condition("o")
     parse value e~additional[2] with " ." class "~"
     say e~code class
   end
+  else say e~code e~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
   else say e~code e~additional~makeString("L", " ")
   return
 ::requires "oosockets.cls"
@@ -975,6 +985,6 @@ rc> 0
 out> 88.917 TLSSocket
 out> 88.917 TLSServerSocket
 out> 88.905 receiveBufferSize 0
-out> 1
+out> asked the system
 out> hello
 out> accepted TLSSocket
