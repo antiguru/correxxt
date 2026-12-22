@@ -98,8 +98,8 @@ fresh copy with its own API service.
   row naming the issue: #1970 for DTLS and #1954 for the features of the r14152 pin. The row
   covers the whole group, so a group with one such test is out of the gate with its other tests,
   and a Deviation or Unspecified row for a test of it waits until the row goes, since the row check
-  refuses one in an excluded group; the row's reason then names the Deviation, as TLSSocket's does
-  for `TEST_THE_OPENSSL_VERSION` (Deviation 256). A group with no such test gates like any other.
+  refuses one in an excluded group; the row's reason then names the Deviation or the rule that the
+  test fails against, as TLSSocket's does for `TEST_THE_OPENSSL_VERSION`. A group with no such test gates like any other.
 * The concurrency list holds no ooSockets test: `corpus/sim-gate.tsv` has no rows for the
   `extensions/sockets` groups, and its table check requires rows for every group the list names (#2029).
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by

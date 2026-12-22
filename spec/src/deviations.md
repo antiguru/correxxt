@@ -2507,13 +2507,3 @@ the file after an open or a read, and one character past the position that an
 earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
 Ruled by the owner on 2026-12-21 (#1955).
-
-## 256. correxxt has no OpenSSL
-
-`TLSOptions~openSSLVersion` of the `oosockets.cls` package returns `.nil` on
-every system, and a text of the package that names the TLS library names
-correxxt's TLS instead of OpenSSL
-([rule](r:oosockets.tlsoptions.deviation.256)). ooRexx returns the version
-string of the OpenSSL it loaded, which starts with `OpenSSL `, and
-returns `.nil` only on Windows where it has none, and its texts name OpenSSL.
-Ruled by the owner on 2026-12-15 (#1245).
