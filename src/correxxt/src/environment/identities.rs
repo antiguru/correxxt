@@ -8,8 +8,29 @@ use super::{
 };
 
 impl Interp {
-    /// Records a class a `::CLASS` directive installed, under the running
-    /// package's own id.
+    /// Records the package a `::CLASS` directive's class belongs to.
+    ///
+    /// **A class the interpreter's own library installed belongs to the
+    /// `REXX` package, not to the program whose directives installed it.**
+    /// Leaving it out of this table is what `Interp::package_object_for`
+    /// reads as `Package::Rexx`, so `.Alarm~package~name` is `REXX`.
+    pub(crate) fn record_class_package(
+        &mut self,
+        program: ProgramId,
+        class: ObjRef,
+    ) -> Result<(), Failure> {
+        if self.library_programs.contains(&program) {
+            return Ok(());
+        }
+        self.class_packages
+            .insert(class, ClassPackage::Program(program));
+        let package = self.package_object(Package::Program(program))?;
+        self.class_holds_package(class, package);
+        Ok(())
+    }
+
+    /// Enters a class a `::CLASS` directive installed in the package's own
+    /// class tables, under the running package's own id.
     pub(crate) fn record_package_class(
         &mut self,
         program: ProgramId,
@@ -24,17 +45,10 @@ impl Interp {
             data.public_classes
                 .insert(name.to_ascii_uppercase().into(), class);
         }
-        // **A class the interpreter's own library installed belongs to the
-        // `REXX` package, not to the program whose directives installed it.**
-        // Leaving it out of this table is what `Interp::package_object_for`
-        // reads as `Package::Rexx`, so `.Alarm~package~name` is `REXX`. The
-        // REXX package's own tables hold it too, the first library program's
-        // declaration of a name standing.
+        // The REXX package's own tables hold a class of the interpreter's own
+        // library too, the first library program's declaration of a name
+        // standing.
         if !self.library_programs.contains(&program) {
-            self.class_packages
-                .insert(class, ClassPackage::Program(program));
-            let package = self.package_object(Package::Program(program))?;
-            self.class_holds_package(class, package);
             return Ok(());
         }
         self.roots.activity_mut().push_temp(class);

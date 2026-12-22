@@ -1558,6 +1558,9 @@ impl Interp {
                 return Err(failure);
             }
         };
+        // The class answers its package from its creation on, so inside `INIT`
+        // too (`r[dir.class.package]`).
+        self.record_class_package(program_id, id)?;
         self.record_literal_constants(program_id, program, attached);
         // **The class-side members are the enhancing methods the class is built
         // with**: the class methods go to `mixinClass`/`subclass`, which merges
