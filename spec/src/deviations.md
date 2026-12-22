@@ -2525,3 +2525,11 @@ milliseconds. The Unix `REXXDATETIME` and `RexxPullFromQueue` count as ooRexx
 does. ooRexx's Windows values come from a reading of the ooRexx 5.3.0 source
 that the owner approved, not from a run on Windows. Ruled by the owner on
 2026-12-21 (#1721).
+
+## 258. A failed connection to an unset address on macOS
+
+On macOS, a stream socket remains unbound and reusable after `SockConnect`
+fails with an address read as all zeros. In the observed ooRexx run, the socket
+received a local port and a subsequent connection failed with `EISCONN`. The
+owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
+([rule](r:rxsock.sockets.deviation.258), #1894).
