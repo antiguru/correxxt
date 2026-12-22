@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `fa5dbeeb19b7a12eb78ff5a0a470154c553f6e21`
+- Correxxt inventory commit `1f641f513c7bd18a6ff4504b353b497dea868a08`
 - ooRexx pin `e3a2eaa5e54facee190bb287370420815915edef` from `third_party/ooRexx`
 - ooTest pin r14153
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1608 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 219 active and 37 withdrawn Deviations.
+- `deviations.tsv` lists 220 active and 37 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | correxxt | 11240 | 11203 | 37 | 0 | 0 | 0 | 0 | 0 |
 | Classes | ooRexx | 11240 | 11240 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 227 | 227 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 227 | 226 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 227 | 227 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
