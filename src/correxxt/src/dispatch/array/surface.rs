@@ -3,9 +3,9 @@
 //! `insert`, `section`, ...), over the Array-shaped store collection.rs keeps.
 
 use super::collection::{
-    append_slot, array_grow, array_of, array_splice, array_splice_slot, dimensions_of, is_queue,
-    item_argument, last_item, new_supplier, occupied, ordered_pairs, position_in, queue_index,
-    read_slots, same_item, slots_of, store_of, subscript_object,
+    append_slot, append_to_array_body, array_grow, array_of, array_splice, array_splice_slot,
+    dimensions_of, is_queue, item_argument, last_item, new_supplier, occupied, ordered_pairs,
+    position_in, queue_index, read_slots, same_item, slots_of, store_of, subscript_object,
 };
 use super::{
     Arity, BehaviourId, Body, Cleared, Failure, IndexUse, Interp, NativeMethod, ObjRef, Raised,
@@ -392,8 +392,17 @@ fn native_array_append(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let item = item_argument(args)?;
-    single_dimension_only(interp, receiver, "APPEND")?;
-    let at = append_slot(interp, receiver, item)?;
+    let at = if let Some(Body::Array { slots, dimensions }) =
+        interp.heap.get(receiver).map(|object| &object.body)
+    {
+        if dimensions.as_ref().is_some_and(|shape| shape.len() > 1) {
+            return Err(Raised::single_dimension_only("APPEND").into());
+        }
+        append_to_array_body(interp, receiver, item, slots.last_item(), slots.len())?
+    } else {
+        single_dimension_only(interp, receiver, "APPEND")?;
+        append_slot(interp, receiver, item)?
+    };
     Ok(Some(interp.counted(at)))
 }
 
