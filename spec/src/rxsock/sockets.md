@@ -397,7 +397,7 @@ say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClos
 
 r[rxsock.sockets.deviation.258]
 On macOS, `SockConnect` with an address read as all zeros answers `-1` and a
-previously unbound stream socket remains unbound and can still connect. A stem
+stream socket can still connect. The system may assign it a local port. A stem
 whose default value is the empty string supplies all three fields; with no
 explicit fields it has the same results for these calls on macOS.
 

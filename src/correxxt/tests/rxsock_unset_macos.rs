@@ -16,7 +16,7 @@ z. = ''
 do stem over .array~of('b.', 'z.')
   c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
   say SockConnect(c, stem)
-  say SockGetSockName(c, 'local.') local.addr local.port
+  say SockGetSockName(c, 'local.') local.addr
   say SockConnect(c, 'n.') SockGetPeerName(c, 'peer.') (peer.port = n.port)
   say SockClose(c)
 end
@@ -37,6 +37,6 @@ say SockClose(s) SockClose(t) SockClose(u) SockClose(srv)
     assert_eq!(String::from_utf8_lossy(&outcome.stderr), "");
     assert_eq!(
         String::from_utf8_lossy(&outcome.stdout),
-        "0 0 0\n-1\n0 0.0.0.0 0\n0 0 1\n0\n-1\n0 0.0.0.0 0\n0 0 1\n0\n0 0 0.0.0.0 1\n0 0 0.0.0.0 1\n-1 -1\n0 0 0 0\n"
+        "0 0 0\n-1\n0 0.0.0.0\n0 0 1\n0\n-1\n0 0.0.0.0\n0 0 1\n0\n0 0 0.0.0.0 1\n0 0 0.0.0.0 1\n-1 -1\n0 0 0 0\n"
     );
 }
