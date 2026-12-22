@@ -21,9 +21,14 @@ static int check_queue(const char *name)
         memcmp(data.strptr, expected, sizeof expected - 1) != 0)
         return 3;
     if (time.before != 0x12345678u || time.after != 0x98765432u ||
-        time.stamp.wYear == 0 || time.stamp.wMonth >= 12 ||
+        time.stamp.wYear < 1970 || time.stamp.wMonth < 1 || time.stamp.wMonth > 12 ||
         time.stamp.wDay < 1 || time.stamp.wDay > 31)
         return 4;
+    /* A pull that fails leaves the SYSTEMTIME as it was. */
+    SYSTEMTIME kept = time.stamp;
+    if (pull_queue(name, &data, &time.stamp, RXQUEUE_NOWAIT) != RXQUEUE_EMPTY ||
+        memcmp(&kept, &time.stamp, sizeof kept) != 0)
+        return 5;
     return RexxDeleteQueue(name) != RXQUEUE_OK;
 }
 
