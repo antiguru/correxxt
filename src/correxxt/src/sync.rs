@@ -60,13 +60,13 @@ impl Watch {
     }
 
     /// Whether the watch has lasted its time.
-    #[cfg(not(loom))]
+    #[cfg(not(all(loom, test)))]
     pub(crate) fn over(&self) -> bool {
         self.left == 0
     }
 
     /// Watches until `happened`, or until the watch is over.
-    #[cfg(not(loom))]
+    #[cfg(not(all(loom, test)))]
     pub(crate) fn until(&mut self, happened: impl Fn() -> bool) {
         while self.left > 0 && !happened() {
             self.left -= 1;

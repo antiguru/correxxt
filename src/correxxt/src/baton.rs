@@ -36,7 +36,7 @@ pub(crate) struct Baton<L: Copy> {
     /// How many times a change of holder was announced, which each is once
     /// `state` is unlocked, for a thread that watches for its turn
     /// ([`Baton::watch_change`]).
-    #[cfg(not(loom))]
+    #[cfg(not(all(loom, test)))]
     changes: AtomicU64,
     /// How many times a callback took it.
     #[cfg(all(test, not(loom)))]
@@ -319,7 +319,7 @@ impl<L: Copy> Baton<L> {
                 awaited: Vec::new(),
             }),
             held_by: AtomicU64::new(0),
-            #[cfg(not(loom))]
+            #[cfg(not(all(loom, test)))]
             changes: AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
             takes: std::sync::atomic::AtomicU64::new(0),
@@ -384,7 +384,7 @@ impl<L: Copy> Baton<L> {
     fn notify_and(&self, state: MutexGuard<'_, State<L>>, also: Option<thread::ThreadId>) {
         let woken = state.woken(also);
         drop(state);
-        #[cfg(not(loom))]
+        #[cfg(not(all(loom, test)))]
         self.changes.fetch_add(1, Ordering::Relaxed);
         for wake in woken {
             wake.notify_one();
@@ -397,7 +397,7 @@ impl<L: Copy> Baton<L> {
     /// Two activities that wait for each other hand the baton back within a
     /// few clauses, which take far less time than the system needs to block a
     /// thread and wake it.
-    #[cfg(not(loom))]
+    #[cfg(not(all(loom, test)))]
     fn watch_change<'a>(
         &'a self,
         state: MutexGuard<'a, State<L>>,
@@ -413,7 +413,7 @@ impl<L: Copy> Baton<L> {
     }
 
     /// A `loom` model has every order of the threads' steps without a watch.
-    #[cfg(loom)]
+    #[cfg(all(loom, test))]
     fn watch_change<'a>(
         &'a self,
         state: MutexGuard<'a, State<L>>,
