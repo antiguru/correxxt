@@ -711,11 +711,5 @@ fn hello_body_name(body: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
-/// Closes the socket of a session, after its goodbye.
-pub(crate) fn close(mut secured: Secured) {
-    secured.say_goodbye();
-    super::transport::close(secured.into_socket());
-}
-
 #[cfg(test)]
 mod tests;

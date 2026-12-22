@@ -4,6 +4,7 @@
 # spec: oosockets.tlssocket.servername oosockets.tlssocket.peercertificate
 # spec: oosockets.tlssocket.acceptedissuers oosockets.tlssocket.after
 # spec: oosockets.tlssocket.held oosockets.tlssocket.end oosockets.tlssocket.close
+# spec: oosockets.tcpsocket.close.unread
 # spec: oosockets.tlssocket.starttls oosockets.tlssocket.starttls.before
 # spec: oosockets.tlsserversocket.new oosockets.tlsserversocket.errors
 # spec: oosockets.tlsserversocket.accept oosockets.tlsserversocket.starttlsserver
@@ -709,6 +710,60 @@ srv~close
 rc> 0
 out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
 out> closed
+
+# a TLSServerSocket's socket closed before its handshake with the client's
+# first message unread: the close drops it, so the client sees the close and
+# not a reset
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+signal on syntax
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(d"ca.pem"), 10)
+say "made"
+exit
+syntax:
+e = condition("o")
+parse value e~additional[1] with what " ("
+say "["what"]" e~additional[2] e~additional[3] e~additional[5] e~additional[6]
+say reply~result
+srv~close
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  call syssleep 0.3
+  return s~close
+----
+rc> 0
+out> [the peer closed the connection during the handshake] EOF 0 TLS CLOSED
+out> READY:
+
+# the same close seen by a client without TLS: what it reads ends with the
+# end of the stream, not a reset
+program
+d = "tests/oosockets_tls/"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate(d"server.pem"), "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~readTimeout = 10
+s = srv~accept
+c~lineOut("never read")
+call syssleep 0.3
+say s~close
+call on notready name caught
+do 10 until c~description \== "READY:"
+  got = c~read
+end
+say c~description
+c~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> READY:
+out> NOTREADY:EOF
 
 # a peer that aborts the connection during the handshake resets it: the
 # failure is the socket's own, ECONNRESET, and a reset is a close by its kind
