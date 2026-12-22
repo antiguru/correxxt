@@ -255,9 +255,14 @@ impl Interp {
 
     /// The stem variable `name` names in the running activation, a period
     /// appended where it has none, or `None` where the name is not a stem
-    /// symbol. Upcased first, as a variable retriever reads a name.
+    /// symbol or the routine asking has no caller
+    /// ([`Interp::routine_has_caller`]). Upcased first, as a variable
+    /// retriever reads a name.
     pub(crate) fn context_stem_named(&mut self, name: &[u8]) -> Option<ObjRef> {
         use crate::builtin::datatype::{SymbolKind, classify};
+        if !self.routine_has_caller() {
+            return None;
+        }
         let mut name = name.to_ascii_uppercase();
         if name.last() != Some(&b'.') {
             name.push(b'.');

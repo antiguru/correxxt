@@ -3080,8 +3080,8 @@ impl Interp {
         if let Some(binding) = self.library_externals.get(&template).cloned() {
             self.library_externals.insert(method, binding);
         }
-        if let Some(program) = self.external_packages.get(&template).copied() {
-            self.external_packages.insert(method, program);
+        if let Some(declared) = self.external_packages.get(&template).copied() {
+            self.external_packages.insert(method, declared);
         }
         if let Some(code) = self.defined_library_codes.get(&template).copied() {
             self.defined_library_codes.insert(method, code);

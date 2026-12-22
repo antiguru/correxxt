@@ -731,7 +731,11 @@ pub(crate) fn dump_variables(
             }
         }
     };
-    let variables = crate::dispatch::context::local_variable_entries(interp, 0)?;
+    let variables = if interp.routine_has_caller() {
+        crate::dispatch::context::local_variable_entries(interp, 0)?
+    } else {
+        Default::default()
+    };
     for (_, value) in &variables {
         interp.roots.activity_mut().push_temp(*value);
     }

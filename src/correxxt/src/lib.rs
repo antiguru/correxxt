@@ -2015,10 +2015,10 @@ struct Interp {
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
     library_externals: FxHashMap<MethodId, LibraryBinding>,
-    /// Which package declared each `EXTERNAL` binding, keyed the same way.
-    /// A raise the native boundary makes for itself is reported against this
-    /// package rather than against the running program.
-    external_packages: FxHashMap<MethodId, ProgramId>,
+    /// Which directive of which package declared each `EXTERNAL` binding,
+    /// keyed the same way. A raise the native boundary makes for itself is
+    /// reported against this package rather than against the running program.
+    external_packages: FxHashMap<MethodId, InstalledMethodBody>,
     /// The package of each library procedure's shared code object, `None`
     /// until a directive binds it, indexed by [`ExecutableSource::Loaded`].
     ///
@@ -2356,7 +2356,7 @@ impl ExecutableRecord {
             ExecutableSource::Directive { program, .. }
             | ExecutableSource::ConstantExpression { program, .. }
             | ExecutableSource::Main { program }
-            | ExecutableSource::External { program } => Some(program),
+            | ExecutableSource::External { program, .. } => Some(program),
             ExecutableSource::Native | ExecutableSource::Loaded { .. } => None,
         };
         source.is_some_and(&dead) || self.routine.is_some_and(|(program, _)| dead(&program))
@@ -2387,8 +2387,12 @@ pub(crate) enum ExecutableSource {
     /// answered for the source and `0` for a security manager set.
     Native,
     /// An `EXTERNAL` binding a directive of `program` installed, which reads
-    /// as [`ExecutableSource::Native`] except that its package is `program`.
-    External { program: ProgramId },
+    /// as [`ExecutableSource::Native`] except that its package is `program`
+    /// and its flags are those the directive declares.
+    External {
+        program: ProgramId,
+        directive: usize,
+    },
     /// A `loadExternalMethod` or `loadExternalRoutine` answer over a library
     /// procedure, which reads as [`ExecutableSource::Native`] except that its
     /// package is whatever [`Interp::library_codes`] row `code` holds when
@@ -4581,8 +4585,8 @@ impl Interp {
             }
             keep
         });
-        self.external_packages.retain(|method, program| {
-            let keep = !dead(program);
+        self.external_packages.retain(|method, declared| {
+            let keep = !dead(&declared.program);
             if !keep {
                 methods.insert(*method);
             }
