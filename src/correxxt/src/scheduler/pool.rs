@@ -1,8 +1,11 @@
 //! An interpreter's pool of threads, which run native calls and blocking
 //! operations while the baton's holder runs other activities.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{JoinHandle, ThreadId};
+
+use crate::sync::Watch;
 
 /// A pool thread's stack: the interpreter thread's, since a callback runs
 /// Rexx code there, and the translator's and the collector's depth limits
@@ -157,10 +160,15 @@ pub(crate) struct Worker {
 struct Mailbox {
     mail: Mutex<Option<Mail>>,
     arrived: Condvar,
+    /// Whether `mail` holds something, for a thread that watches for it
+    /// without the lock ([`work`]).
+    full: AtomicBool,
 }
 
 enum Mail {
     Run(Job),
+    /// A strand of the baton ([`Worker::run_strand`]).
+    Strand(Job),
     End,
 }
 
@@ -294,6 +302,7 @@ impl Pool {
         let mailbox = Arc::new(Mailbox {
             mail: Mutex::new(None),
             arrived: Condvar::new(),
+            full: AtomicBool::new(false),
         });
         let spawned = std::thread::Builder::new()
             .name("rexx-pool".to_string())
@@ -350,8 +359,18 @@ impl Worker {
         self.send(Mail::Run(job));
     }
 
+    /// Runs `job`, a strand of the baton, on the thread, which then watches
+    /// for its next job a while before it blocks: where two activities wait
+    /// for each other, the next strand begins a few clauses later.
+    pub(crate) fn run_strand(self, job: Job) {
+        self.send(Mail::Strand(job));
+    }
+
     fn send(&self, mail: Mail) {
-        *lock(&self.mailbox.mail) = Some(mail);
+        let mut slot = lock(&self.mailbox.mail);
+        *slot = Some(mail);
+        self.mailbox.full.store(true, Ordering::Relaxed);
+        drop(slot);
         self.mailbox.arrived.notify_one();
     }
 }
@@ -392,11 +411,16 @@ pub(crate) fn threads_beyond_bound() -> u64 {
 /// or ends where the pool holds more threads than its bound.
 fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
     crate::signal::block();
+    let mut strand = false;
     loop {
+        if strand {
+            Watch::new().until(|| mailbox.full.load(Ordering::Relaxed));
+        }
         let mail = {
             let mut mail = lock(&mailbox.mail);
             loop {
                 if let Some(arrived) = mail.take() {
+                    mailbox.full.store(false, Ordering::Relaxed);
                     break arrived;
                 }
                 mail = mailbox
@@ -405,8 +429,11 @@ fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let Mail::Run(job) = mail else {
-            return;
+        let job;
+        (job, strand) = match mail {
+            Mail::Run(job) => (job, false),
+            Mail::Strand(job) => (job, true),
+            Mail::End => return,
         };
         job();
         let mut state = lock(&shared.state);

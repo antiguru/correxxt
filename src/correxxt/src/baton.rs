@@ -33,6 +33,11 @@ pub(crate) struct Baton<L: Copy> {
     /// under `state`'s lock at each change of holder, and never names a
     /// thread that does not hold it.
     held_by: AtomicU64,
+    /// How many times a change of holder was announced, which each is once
+    /// `state` is unlocked, for a thread that watches for its turn
+    /// ([`Baton::watch_change`]).
+    #[cfg(not(loom))]
+    changes: AtomicU64,
     /// How many times a callback took it.
     #[cfg(all(test, not(loom)))]
     takes: std::sync::atomic::AtomicU64,
@@ -314,6 +319,8 @@ impl<L: Copy> Baton<L> {
                 awaited: Vec::new(),
             }),
             held_by: AtomicU64::new(0),
+            #[cfg(not(loom))]
+            changes: AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
             takes: std::sync::atomic::AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
@@ -370,16 +377,49 @@ impl<L: Copy> Baton<L> {
     /// unlocked. A thread not among the waiters takes the lock after the
     /// change and reads it before it waits.
     fn notify(&self, state: MutexGuard<'_, State<L>>) {
-        Self::notify_and(state, None);
+        self.notify_and(state, None);
     }
 
     /// [`Baton::notify`], which also wakes `also` where it waits.
-    fn notify_and(state: MutexGuard<'_, State<L>>, also: Option<thread::ThreadId>) {
+    fn notify_and(&self, state: MutexGuard<'_, State<L>>, also: Option<thread::ThreadId>) {
         let woken = state.woken(also);
         drop(state);
+        #[cfg(not(loom))]
+        self.changes.fetch_add(1, Ordering::Relaxed);
         for wake in woken {
             wake.notify_one();
         }
+    }
+
+    /// [`Baton::await_change`], which first watches, without the lock and for
+    /// as long as `watch` lasts, for a change of holder to be announced.
+    ///
+    /// Two activities that wait for each other hand the baton back within a
+    /// few clauses, which take far less time than the system needs to block a
+    /// thread and wake it.
+    #[cfg(not(loom))]
+    fn watch_change<'a>(
+        &'a self,
+        state: MutexGuard<'a, State<L>>,
+        watch: &mut crate::sync::Watch,
+    ) -> MutexGuard<'a, State<L>> {
+        if watch.over() {
+            return self.await_change(state);
+        }
+        let seen = self.changes.load(Ordering::Relaxed);
+        drop(state);
+        watch.until(|| self.changes.load(Ordering::Relaxed) != seen);
+        lock(&self.state)
+    }
+
+    /// A `loom` model has every order of the threads' steps without a watch.
+    #[cfg(loom)]
+    fn watch_change<'a>(
+        &'a self,
+        state: MutexGuard<'a, State<L>>,
+        _: &mut crate::sync::Watch,
+    ) -> MutexGuard<'a, State<L>> {
+        self.await_change(state)
     }
 
     /// The next number for a lend or a vacancy.
@@ -620,6 +660,7 @@ impl<L: Copy> Baton<L> {
     pub(crate) fn await_lend(&self) -> L {
         let me = me().1;
         let mut state = lock(&self.state);
+        let mut watch = crate::sync::Watch::new();
         loop {
             if state.holder == Some(me)
                 && let Some(lend) = state.lends.last()
@@ -627,7 +668,7 @@ impl<L: Copy> Baton<L> {
             {
                 return lend.lent;
             }
-            state = self.await_change(state);
+            state = self.watch_change(state, &mut watch);
         }
     }
 
@@ -765,17 +806,16 @@ impl<L: Copy> Baton<L> {
     fn await_turn(&self, mut state: MutexGuard<'_, State<L>>, to: thread::ThreadId) -> L {
         let me = me().1;
         self.set_holder(&mut state, Some(to));
-        // Not `notify`: the guard stays held to wait below.
-        for wake in state.woken(None) {
-            wake.notify_one();
-        }
+        self.notify(state);
+        let mut state = lock(&self.state);
+        let mut watch = crate::sync::Watch::new();
         loop {
             if state.holder == Some(me)
                 && let Some(lent) = state.turn.take()
             {
                 return lent;
             }
-            state = self.await_change(state);
+            state = self.watch_change(state, &mut watch);
         }
     }
 
@@ -1057,7 +1097,7 @@ impl<L: Copy> Baton<L> {
         self.set_holder(&mut state, Some(to));
         // The vacating thread may wait for the claim to end
         // ([`Baton::take_vacancy`]).
-        Self::notify_and(state, Some(lender));
+        self.notify_and(state, Some(lender));
     }
 
     /// Blocks until the baton is lent to this thread, or, where `claim`, a

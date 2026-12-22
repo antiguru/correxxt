@@ -165,7 +165,10 @@ table, not guessed.
   on with it. Its wait runs a nested scheduler loop there. Where another activity is ready, that
   loop has a pool thread begin a strand of the baton for the others (`Interp::start_strand`) and
   waits for its turn, so that no frames of theirs come to lie above its own; it goes on as soon as
-  a loop picks its activity. Each such wait costs a thread for as long as it lasts, up to
+  a loop picks its activity. A thread that hands its turn on, and a pool thread whose strand has
+  ended, watch for what comes next for some microseconds before they block (`sync::Watch`), as two
+  activities that wait for each other come back sooner than the system wakes a thread. Each such
+  wait costs a thread for as long as it lasts, up to
   `Pool::strand_bound`. Beyond them, or where the pool gives no thread, the loop runs the
   others on its own stack, and an activity set aside below it waits until its wait has ended. A
   wait that inverts that nesting is refused loudly until an external native library has loaded or

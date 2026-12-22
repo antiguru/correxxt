@@ -3748,7 +3748,7 @@ impl Interp {
         let server = worker.thread();
         let baton = crate::sync::Arc::clone(&self.baton);
         let inbox = self.timer.inbox();
-        worker.run(Box::new(move || {
+        worker.run_strand(Box::new(move || {
             pool::posting_panics(&inbox, &baton, || {
                 let probe = 0u8;
                 let mut lent = crate::island::Lent::wait(&baton);
