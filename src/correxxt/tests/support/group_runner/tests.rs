@@ -312,3 +312,76 @@ fn a_run_stopped_at_its_deadline_differs_with_its_output() {
         other => panic!("read as {}", other.label()),
     }
 }
+
+/// A group copy `name` below the target's temporary directory whose driver
+/// writes a file in `.File~temporaryPath` and prints that directory.
+fn temporary_path_copy(name: &str) -> PathBuf {
+    let run = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("{name}-{}", std::process::id()))
+        .join("run");
+    if run.exists() {
+        fs::remove_dir_all(&run).expect("the old copy");
+    }
+    fs::create_dir_all(&run).expect("the copy");
+    fs::write(
+        run.join("testOORexx.rex"),
+        "p = .File~temporaryPath\n\
+         f = .File~new('group-runner-probe', p)~absolutePath\n\
+         call lineout f, 'x'\n\
+         call lineout f\n\
+         say p\n",
+    )
+    .expect("the driver");
+    run
+}
+
+/// Each copy's run makes its temporary files in that copy, so runs of one
+/// group at once do not share them.
+#[test]
+fn a_run_here_makes_its_temporary_files_in_its_own_copy() {
+    let copies = ["temporary-path-a", "temporary-path-b"].map(temporary_path_copy);
+    for run in &copies {
+        let ran = run_crate(run, &[], SwitchMode::None);
+        assert_eq!(
+            ran.status,
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert!(
+            run.join("tmp/group-runner-probe").is_file(),
+            "the probe is not in {}: {}",
+            run.display(),
+            String::from_utf8_lossy(&ran.stdout)
+        );
+    }
+    for run in &copies {
+        fs::remove_dir_all(run.parent().expect("a parent")).expect("the copy");
+    }
+}
+
+/// [`a_run_here_makes_its_temporary_files_in_its_own_copy`] for the
+/// oracle's run. Gate-only, since it runs the oracle.
+#[test]
+fn an_oracle_run_makes_its_temporary_files_in_its_own_copy() {
+    if !gate_mode() {
+        eprintln!("*** SKIPPED without {GATE_ENV}");
+        return;
+    }
+    let oracle = oracle::locate();
+    let run = temporary_path_copy("temporary-path-oracle");
+    let ran = run_oracle(&oracle, &run, &[]);
+    assert_eq!(
+        ran.status,
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert!(
+        run.join("tmp/group-runner-probe").is_file(),
+        "the probe is not in {}: {}",
+        run.display(),
+        String::from_utf8_lossy(&ran.stdout)
+    );
+    fs::remove_dir_all(run.parent().expect("a parent")).expect("the copy");
+}

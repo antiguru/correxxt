@@ -1,7 +1,7 @@
 ---
 element: "TCPSocket"
 kind: class
-deviations: [223, 224, 225, 227]
+deviations: [223, 225, 227]
 ---
 
 # TCPSocket
@@ -598,10 +598,10 @@ return
 r[oosockets.tcpsocket.description]
 `description` returns the state the last read or write left: `READY:` where
 it succeeded; `NOTREADY:EOF` at the end of the stream; `NOTREADY:TIMEOUT`
-where a timeout ran out; `NOTREADY:closed` where `charOut`, `lineOut`, `say`
-or `shutdownInput` found the socket closed by this program, or where a read or
-write was waiting when another activity closed it (a read of a socket already
-closed gives `NOTREADY:EOF`, and `shutdownOutput` `ERROR:EBADF`);
+where a timeout ran out; `NOTREADY:closed` where a read, a write,
+`shutdownInput` or `shutdownOutput` found the socket closed by this program,
+at the end of its stream too, or where a read or write was waiting when
+another activity closed it;
 `ERROR:` then the error's name, a
 blank and what failed, where the connection failed; and `UNKNOWN:` once the
 socket is closed. `state` returns the word before the colon.
@@ -617,6 +617,7 @@ say s~description s~state
 s~close
 say s~description s~state
 say s~lineOut("x") s~description
+say "["s~lineIn"]" s~description
 srv~close
 exit
 caught: return
@@ -627,6 +628,57 @@ caught: return
 NOTREADY:EOF NOTREADY
 UNKNOWN: UNKNOWN
 1 NOTREADY:closed
+[] NOTREADY:closed
+```
+
+r[oosockets.tcpsocket.failure]
+`failure` returns why the last read, write or `close` that raised `NOTREADY`
+could not go on, as a new `Array` of the six items a `SYNTAX` condition's
+`ADDITIONAL` has ([the items rule](r:oosockets.index.errors.additional)),
+about the host and port the socket's `string` shows; it returns `.nil` where
+none has raised `NOTREADY`. A read or write that succeeds afterwards does not
+change it, and neither does `close`. At the end of the stream the name is
+`EOF`, and on a socket this program closed `EBADF`, both with the number `0`,
+no text and the kind `CLOSED`; after a timeout the name is `ETIMEDOUT` and the
+kind `TIMEOUT`; where the connection failed, the items are its failure's,
+those of TLS included ([the failures rule](r:oosockets.tlssocket.failures)).
+It takes no argument; one raises `SYNTAX 93.902`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say (c~failure == .nil)
+c~readTimeout = 0.2
+call on notready name caught
+c~lineIn
+call show
+s~lineOut("hi")
+say c~lineIn c~description
+call show
+s~close
+c~lineIn
+call show
+c~close
+c~lineIn
+call show
+srv~close
+exit
+caught: return
+show:
+  f = c~failure
+  say f~items f[2] f[3] "["f[4]"]" f[5] f[6]
+  return
+::requires "oosockets.cls"
+```
+
+```output
+1
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+hi READY:
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+6 EOF 0 [] SOCKET CLOSED
+6 EBADF 0 [] SOCKET CLOSED
 ```
 
 ## Closing
@@ -638,7 +690,8 @@ raises `NOTREADY` and returns the description of the failure. Closing a closed
 socket returns `READY:` and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which `chars` and `available` count, and then the null string with
-`NOTREADY`. A write fails with `NOTREADY` (`NOTREADY:closed`).
+`NOTREADY` (`NOTREADY:closed`). A write fails with `NOTREADY`
+(`NOTREADY:closed`).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -684,11 +737,42 @@ READY:
 r[oosockets.tcpsocket.close.others]
 `close` does not wait for a read or a write that waits in another activity: it
 closes the socket, and that read or write ends with `NOTREADY`
-(`NOTREADY:closed`; [the deviation rule](r:oosockets.tcpsocket.deviation.224)).
-`abort` ends them the same way. A write ended so answers as one that failed: a
+(`NOTREADY:closed`; [the description
+rule](r:oosockets.tcpsocket.close.others.description)). `abort` ends them the
+same way. A write ended so answers as one that failed: a
 `charOut` the count of its bytes not written, a `lineOut`, `say` or
 `shutdownOutput` 1, and a `flush` or a `close` `NOTREADY:closed`, the bytes
 not sent being dropped.
+
+r[oosockets.tcpsocket.close.others.description]
+A read or a write that waits while another activity closes the socket, by
+`close`, a `close` that lingers, or `abort`, ends with `NOTREADY` and the
+description `NOTREADY:closed`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Reader~new~start("read", s)
+call SysSleep 0.3
+s~close
+say m~result
+c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    s~lineIn
+  catch notready
+    return s~description
+  end
+  return "read a line"
+::requires "oosockets.cls"
+```
+
+```output
+NOTREADY:closed
+```
 
 r[oosockets.tcpsocket.abort]
 `abort` closes the socket without sending what was kept, and so that the peer
@@ -789,38 +873,6 @@ c~close; srv~close
 
 ```output
 93.902
-```
-
-r[oosockets.tcpsocket.deviation.224]
-A read or a write that waits while another activity closes the socket, by
-`close`, a `close` that lingers, or `abort`, ends with `NOTREADY` and the
-description `NOTREADY:closed`. ooRexx's description
-there is `ERROR:EBADF socket is closed`, so that the example below prints that
-in place of `NOTREADY:closed` (Deviation 224).
-
-```rexx
-srv = .TCPServerSocket~new(0, "127.0.0.1")
-c = .TCPSocket~new("127.0.0.1", srv~localPort)
-s = srv~accept
-m = .Reader~new~start("read", s)
-call SysSleep 0.3
-s~close
-say m~result
-c~close; srv~close
-::class Reader
-::method read
-  use arg s
-  do
-    s~lineIn
-  catch notready
-    return s~description
-  end
-  return "read a line"
-::requires "oosockets.cls"
-```
-
-```output
-NOTREADY:closed
 ```
 
 r[oosockets.tcpsocket.deviation.225]

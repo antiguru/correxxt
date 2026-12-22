@@ -654,9 +654,13 @@ pub(super) fn open(
         let state = require_mut(interp, receiver)?;
         state.qualified = state.name.as_slice().into();
     }
+    // A READ open never creates the stream, so a missing name fails in the
+    // open itself, and a device or FIFO opens (r[bif.stream.open.result]).
+    // Only a directory is refused first, with the number of a missing name
+    // whatever a host answers for opening one.
     if descriptor.is_none()
         && parsed.read_only
-        && !std::fs::metadata(&path).is_ok_and(|meta| meta.is_file())
+        && std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir())
     {
         let answer = format!("ERROR:{ENOENT}").into_bytes();
         return notready(interp, receiver, StreamStatus::Error(ENOENT), answer);

@@ -1,3 +1,4 @@
+# spec: oosockets.tlsoptions.revocationlist
 # spec: oosockets.tlsoptions.new oosockets.tlsoptions.trust oosockets.tlsoptions.trusted
 # spec: oosockets.tlsoptions.certificate oosockets.tlsoptions.certificate.names
 # spec: oosockets.tlsoptions.clientcertificate oosockets.tlsoptions.minversion
@@ -161,18 +162,18 @@ o = .TLSOptions~new
 say o
 o~minVersion = "1.3"; say o~string
 o = .TLSOptions~new; o~maxVersion = "1.2"; say o~string
-o = .TLSOptions~new~trust(d"ca.pem"); say o~string
+o = .TLSOptions~new~~trust(d"ca.pem"); say o~string
 o~trust(d"ca.pem"); say o~string
-o = .TLSOptions~new~certificate(d"server.pem"); say o~string
+o = .TLSOptions~new~~certificate(d"server.pem"); say o~string
 o~certificate(d"server.pem"); say o~string
 o = .TLSOptions~new; o~clientCertificate = "Request"; say o~string
 o~clientCertificate = "none"; say o~string
-o = .TLSOptions~new~pin(copies("a", 64)); say o~string
+o = .TLSOptions~new~~pin(copies("a", 64)); say o~string
 o~pin(copies("a", 64)); say o~string
 o = .TLSOptions~new; o~protocols = .array~of("h2"); say o~string
-o = .TLSOptions~new~trust(d"ca.pem")~certificate(d"server.pem")
+o = .TLSOptions~new~~trust(d"ca.pem")~~certificate(d"server.pem")
 o~minVersion = "1.3"; o~clientCertificate = "require"
-o~protocols = .array~of("h2", "http/1.1"); o~pin(copies("a", 64))~pin(copies("b", 64))
+o~protocols = .array~of("h2", "http/1.1"); o~~pin(copies("a", 64))~~pin(copies("b", 64))
 say o~string
 c = o~copy; c~maxVersion = "1.3"; c~minVersion = "1.2"; c~trust(d"ca.pem")
 say c~string
@@ -198,7 +199,7 @@ out> TLS 1.2-1.3, trust: system, stapling: request, 2 pins
 out> TLS 1.2-1.3, trust: system, stapling: request, protocols: h2
 out> TLS 1.3, trust: 1 certificate, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
 out> TLS 1.2-1.3, trust: 2 certificates, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
-out> TLS 1.3, trust: 2 certificates, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
+out> TLS 1.3, trust: 1 certificate, own: 1 certificate, client certificate: require, stapling: request, 2 pins, protocols: h2 http/1.1
 out> 93.902
 
 # protocols: an Array of names of 1 to 255 bytes; a copy each time
@@ -243,7 +244,7 @@ out> 0
 # pin: 64 hexadecimal digits with blanks and colons anywhere; pins in upper case
 program
 o = .TLSOptions~new
-say o~pin(copies("ab", 32)) == o
+drop result; o~pin(copies("ab", 32)); say var("result")
 o~pin(" AB:cd"copies("0", 60)" ")
 o~pin("09"'09'x"ff:"copies("1", 60))
 do p over o~pins; say p; end
@@ -266,7 +267,7 @@ syntax:
   say c~code c~message
 ----
 rc> 0
-out> 1
+out> 0
 out> ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB
 out> ABCD000000000000000000000000000000000000000000000000000000000000
 out> 09FF111111111111111111111111111111111111111111111111111111111111
@@ -281,7 +282,7 @@ out> 93.902 Too many arguments for method; the maximum is 1.
 program
 d = "tests/oosockets_tls/"
 o = .TLSOptions~new
-say o~trust(d"ca.pem") == o
+drop result; o~trust(d"ca.pem"); say var("result")
 o~trust(d"server.p12", "test")
 o~trust(d"ca.der")
 t = o~trusted
@@ -292,7 +293,7 @@ say o~trusted~items
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> 1
+out> 0
 out> 4
 out> CN=correxxt test CA
 out> CN=localhost
@@ -376,7 +377,7 @@ out>   [2]
 program
 d = "tests/oosockets_tls/"
 o = .TLSOptions~new
-say o~certificate(d"server.pem") == o
+drop result; o~certificate(d"server.pem"); say var("result")
 o~certificate(d"server.p12", "test", .array~of("a.example", "*.b.example."))
 o~certificate(d"ec.pem", "ignored", "c.example")
 o~certificate(d"encrypted.pem", "test", .nil)
@@ -384,7 +385,7 @@ say "ok"
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> 1
+out> 0
 out> ok
 
 # certificate: the files' errors
@@ -477,18 +478,18 @@ out> 88.917 Argument names must be DNS names (a leading "*." for any one label);
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/nosuch.pem: no such file or directory.
 out> 48.4 TLS failure: cannot use tests/oosockets_tls/ca.pem: no private key in the file.
 
-# a copy shares the trusted certificates, its own and the pins, made before
-# the copy or after, and has the other settings of its own
+# a copy has the trusted certificates, its own and the pins made before the
+# copy, and lists of its own after it, as the other settings are its own
 program
 d = "tests/oosockets_tls/"
-o = .TLSOptions~new~trust(d"ca.pem")
+o = .TLSOptions~new~~trust(d"ca.pem")
 o~minVersion = "1.3"
 c = o~copy
 c~trust(d"clientca.pem")
 c~minVersion = "1.2"
 o~pin(copies("A", 64))
 say o~trusted~items c~trusted~items o~minVersion c~minVersion o~pins~items c~pins~items
-say .Certificate~new(o~trusted[2])~subject
+say .Certificate~new(c~trusted[2])~subject
 f = .TLSOptions~new
 g = f~copy
 g~trust(d"ca.pem")
@@ -497,9 +498,9 @@ say f~trusted~items f~pins~items
 ::requires "oosockets.cls"
 ----
 rc> 0
-out> 2 2 1.3 1.2 1 1
+out> 1 2 1.3 1.2 1 0
 out> CN=correxxt test client CA
-out> 1 1
+out> 0 0
 
 # a Certificate's fields
 program
@@ -541,13 +542,13 @@ call try '.Certificate~new("a", "b")'
 call try '.Certificate~fingerprintOf'
 call try 'say .Certificate~fingerprintOf("")'
 call try 'say .Certificate~fingerprintOf("abc")'
-c = .Certificate~new(.TLSOptions~new~trust("tests/oosockets_tls/ca.pem")~trusted[1])
+c = .Certificate~new(.TLSOptions~new~~trust("tests/oosockets_tls/ca.pem")~trusted[1])
 call try 'c~subject = "x"'
 call try 'c~makeString'
 ::requires "oosockets.cls"
 ::routine try
   use arg code
-  c = .Certificate~new(.TLSOptions~new~trust("tests/oosockets_tls/ca.pem")~trusted[1])
+  c = .Certificate~new(.TLSOptions~new~~trust("tests/oosockets_tls/ca.pem")~trusted[1])
   signal on syntax
   interpret code
   say "no condition"
@@ -567,3 +568,48 @@ out> BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD
 out> no condition
 out> 97.1 Method "SUBJECT=" not found in object "a CERTIFICATE".
 out> 97.1 Method "MAKESTRING" not found in object "a CERTIFICATE".
+
+# revocationList: the lists of PEM text or DER, counted once a call, and the
+# files it refuses; it answers nothing, and a copy has the lists given before
+program
+d = "tests/oosockets_tls/"
+o = .TLSOptions~new
+drop result
+o~revocationList(d"revca.crl")
+say var("result") o
+o~~revocationList(d"revca.der.crl")
+c = o~copy
+o~~revocationList(d"revca.crl")
+say o
+say c
+do f over "nothing.crl", "revca.pem", "revdelta.crl", "self.pem"
+  do
+    .TLSOptions~new~~revocationList(d || f)
+    say "taken" f
+  catch e = syntax
+    a = e~additional
+    say e~code a[1] "|" a[2] a[3] a[5] a[6]
+  end
+end
+call try '.TLSOptions~new~revocationList'
+call try '.TLSOptions~new~revocationList(1, 2)'
+::requires "oosockets.cls"
+::routine try
+  signal on syntax
+  interpret arg(1)
+  say "no condition"
+  return
+syntax:
+  c = condition("o")
+  say c~code c~message
+----
+rc> 0
+out> 0 TLS 1.2-1.3, trust: system, 1 revocation list, stapling: request
+out> TLS 1.2-1.3, trust: system, 3 revocation lists, stapling: request
+out> TLS 1.2-1.3, trust: system, 2 revocation lists, stapling: request
+out> 48.4 cannot use tests/oosockets_tls/nothing.crl: no such file or directory |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/revca.pem: no revocation list in the file |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/revdelta.crl: a delta revocation list is not taken |  0 TLS OTHER
+out> 48.4 cannot use tests/oosockets_tls/self.pem: no revocation list in the file |  0 TLS OTHER
+out> 93.901 Too few arguments for method; the minimum is 1.
+out> 93.902 Too many arguments for method; the maximum is 1.

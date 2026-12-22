@@ -3998,6 +3998,21 @@ impl Interp {
         resume: NativeResume,
         receiver: ObjRef,
     ) -> Result<ObjRef, Failure> {
+        Ok(self
+            .park_rust_answer(reason, resume, receiver)?
+            .unwrap_or(receiver))
+    }
+
+    /// [`Interp::park_rust_routine`] for a method that may answer nothing:
+    /// after a pinned wait, `None` where `resume` answers nothing, not
+    /// `receiver`.
+    #[cfg(any(unix, windows))]
+    pub(crate) fn park_rust_answer(
+        &mut self,
+        reason: crate::scheduler::ParkReason,
+        resume: NativeResume,
+        receiver: ObjRef,
+    ) -> Result<Option<ObjRef>, Failure> {
         if self.activity.pin_depth == 1
             && !self.activity.resuming
             && !self
@@ -4012,9 +4027,12 @@ impl Interp {
                 receiver,
                 thens: Vec::new(),
             }));
-            return Ok(receiver);
+            return Ok(Some(receiver));
         }
-        self.park_routine_with(reason, resume, receiver)
+        Ok(match self.park_native(reason, resume, receiver)? {
+            NativeStarted::Ran(answer) => answer,
+            NativeStarted::Entered(_) => Some(receiver),
+        })
     }
 
     /// `park`'s primitive methods, run once their activity has woken: the

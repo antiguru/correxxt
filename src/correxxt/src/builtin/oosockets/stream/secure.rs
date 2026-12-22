@@ -579,8 +579,7 @@ fn done(
 ) -> Answered {
     leave(connection, &shake);
     match shake.purpose {
-        Purpose::Connect => Ok(None),
-        Purpose::Start(_) => Ok(Some(receiver)),
+        Purpose::Connect | Purpose::Start(_) => Ok(None),
         Purpose::Answer(info) => answer(interp, receiver, scope, connection, info),
     }
 }

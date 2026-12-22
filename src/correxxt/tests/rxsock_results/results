@@ -532,7 +532,7 @@ leaked 0
 refused -1 ECONNREFUSED
 closed 0
 stream NOTREADY: ECONNREFUSED NOTREADY [NOTREADY: ECONNREFUSED] 1
-lineout 1  
+lineout 0  
 [stderr]
 
 # socket.cls's argument errors and its class methods.
@@ -916,7 +916,7 @@ received 4000000
 
 # StreamSocket's charOut over a non-blocking socket whose peer reads only
 # later: it sends one part after another until a send fails, answers the
-# characters left, and raises NOTREADY.
+# characters written, and raises NOTREADY.
 program
 server = .Socket~new
 say 'bind' server~bind(.InetAddress~new('127.0.0.1', 0))
@@ -928,10 +928,10 @@ say 'nonblocking' client~ioctl('FIONBIO', 1)
 stream = .StreamSocket~new(client)
 counting = .peer~new~start('count', accepted)
 call on notready name failed
-left = stream~charOut(copies('0123456789', 400000))
-say 'left' (left > 0) (left < 4000000) stream~state
+written = stream~charOut(copies('0123456789', 400000))
+say 'written' (written > 0) (written < 4000000) stream~state
 say 'close' stream~close
-say 'all' (counting~result + left = 4000000)
+say 'all' (counting~result = written)
 exit
 failed:
   say 'notready' condition('c') condition('o')~additional~toString('L', ',')
@@ -958,7 +958,7 @@ listen 0
 connect 0
 nonblocking 0
 notready NOTREADY Socket
-left 1 1 NOTREADY
+written 1 1 NOTREADY
 close READY:
 all 1
 [stderr]
@@ -997,7 +997,7 @@ shutdown 0
 [6162] READY [READY:]
 [] NOTREADY [NOTREADY: 0]
 notready
-lineOut 0 READY [READY:]
+lineOut 3 READY [READY:]
 peer 780D0A
 [stderr]
 

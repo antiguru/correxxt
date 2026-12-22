@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named
 /// in each failure message so a red count is diagnosable as `svn up` rather
 /// than as a regression in this repository.
-const OOTEST_REVISION: &str = "r14153";
+const OOTEST_REVISION: &str = "r14231";
 
 /// What a red absolute-literal test most likely means, appended to every
 /// such failure.
@@ -94,9 +94,9 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("LoopWith", 6, 0),
     ("NOP", 3, 3),
     ("NUMERIC", 68, 63),
-    ("PARSE", 792, 778),
-    ("RAISE", 26, 2),
-    ("REPLY", 11, 0),
+    ("PARSE", 815, 801),
+    ("RAISE", 27, 2),
+    ("REPLY", 12, 0),
     ("SAY", 3, 0),
     ("SELECT", 12, 8),
     ("SIGNAL", 28, 0),
@@ -113,11 +113,11 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
 /// `.testGroup` files scanned.
 const TOTAL_FILES: usize = 42;
 /// Exact-spelling `self~assertSame` occurrences across all of them.
-const TOTAL_CALLS: usize = 2689;
+const TOTAL_CALLS: usize = 2714;
 /// Calls carried by a body this extractor turned into a runnable program.
-const TOTAL_ROWS: usize = 1811;
+const TOTAL_ROWS: usize = 1834;
 /// Calls in a method this extractor could not turn into one.
-const TOTAL_DROPPED: usize = 878;
+const TOTAL_DROPPED: usize = 880;
 
 /// **Criterion 2, the absolute literals.** Everything a percentage would
 /// hide: the file count, the independently-counted call total, the row and
@@ -210,7 +210,7 @@ fn the_row_floor() {
 fn the_drop_reasons_account_for_every_call_outside_the_population() {
     /// `(reason, methods, calls)`, measured at [`OOTEST_REVISION`].
     const BY_REASON: &[(DropReason, usize, usize)] = &[
-        (DropReason::OutsideTestMethod, 6, 16),
+        (DropReason::OutsideTestMethod, 7, 18),
         (DropReason::InsideComment, 2, 2),
         (DropReason::ContinuedLine, 3, 4),
         (DropReason::AssertSameList, 0, 0),

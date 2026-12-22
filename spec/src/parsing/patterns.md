@@ -284,7 +284,7 @@ say u'|'v'|'w
 ```
 
 ```output
-abc|bc|bcdefghij
+abc|bc|defghij
 ```
 
 r[parse.patterns.length.after]
@@ -313,7 +313,7 @@ abc|def|ghij
 [ab][][cdefghij]
 [ab][cdefghij][cdefghij]
 [abcdefghij][]
-abcde|de|de|fghij
+abcde|de|fg|hij
 ```
 
 r[parse.patterns.length.before]
@@ -321,11 +321,14 @@ r[parse.patterns.length.before]
 limited to position 1, and it does not leave the targets between the previous
 break and `<n` the piece that the earlier triggers gave them. Those targets
 receive the `n` characters that lie just before the start of the previous
-break, or the characters from position 1 when fewer lie there, and the next
-piece begins at the point. So `<n` reads again the text before the break that
-precedes it. It is not the same as `-n`, which leaves the preceding piece to
-run to the end of the source. When no break precedes it, the start is position
-1 and the targets before `<n` receive the null string.
+break, or the characters from position 1 when fewer lie there. The point
+then returns to the start of the previous break, so the next piece, and a
+string pattern after `<n`, begin there and not at the point `n` characters
+back: `<n` acts as `-n` followed by `+n`, except that the targets receive
+exactly the characters it passes over. So `<n` reads again the text before the
+break that precedes it. It is not the same as `-n`, which leaves the preceding
+piece to run to the end of the source. When no break precedes it, the start is
+position 1 and the targets before `<n` receive the null string.
 
 ```rexx
 parse value 'abcdefghij' with u 'f' near <3 rest
@@ -338,14 +341,20 @@ parse value 'abcdefghij' with u <2 v
 say '['u']['v']'
 parse value 'abcdefghij' with u 5 near -3 rest
 say u'|'near'|'rest
+parse value 'abcdefghij' with u 6 near <2 two +1 rest
+say u'|'near'|'two'|'rest
+parse value 'a,b,c,d' with u 5 near <3 item ',' rest
+say u'|'near'|'item'|'rest
 ```
 
 ```output
-abcde|cde|cdefghij
-abcd|abcd|abcdefghij
+abcde|cde|fghij
+abcd|abcd|efghij
 abcd||efghij
 [][abcdefghij]
 abcd|efghij|bcdefghij
+abcde|de|f|ghij
+a,b,|,b,|c|d
 ```
 
 > **Note.** The ANSI draft has no `>` or `<` pattern: they are an addition

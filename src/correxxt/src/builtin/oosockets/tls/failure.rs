@@ -2,7 +2,7 @@
 //! and of a socket's description, and the error's name and number
 //! (`r[oosockets.tlssocket.failures]`).
 
-use rustls::{AlertDescription, Error};
+use rustls::{AlertDescription, Error, ProtocolVersion};
 
 use super::config::certificate_words;
 use super::x509;
@@ -27,8 +27,14 @@ pub(crate) struct Failed {
 impl Failed {
     /// The failure `error` of a handshake, or of a connection whose handshake
     /// has ended; `server` says whether this end is the server. `presented`
-    /// is the certificate the other end presented, where one was.
-    pub(crate) fn of(error: &Error, server: bool, presented: Option<&[u8]>) -> Failed {
+    /// is the certificate the other end presented, where one was, and
+    /// `version` the version spoken, where it was agreed.
+    pub(crate) fn of(
+        error: &Error,
+        server: bool,
+        presented: Option<&[u8]>,
+        version: Option<ProtocolVersion>,
+    ) -> Failed {
         if let Some(words) = certificate_words(error, server) {
             let (name, number) = certificate_name(words, presented);
             let kind = if words == "certificate is revoked" {
@@ -44,12 +50,16 @@ impl Failed {
                 prefixed: false,
             };
         }
+        if let Error::AlertReceived(alert) = error
+            && *alert != AlertDescription::NoApplicationProtocol
+        {
+            return Failed::alert(*alert, version);
+        }
         let words = match error {
             Error::NoApplicationProtocol
             | Error::AlertReceived(AlertDescription::NoApplicationProtocol) => {
                 "no application protocol in common".to_owned()
             }
-            Error::AlertReceived(alert) => format!("alert from the peer: {}", alert_words(*alert)),
             Error::InvalidMessage(_) => "the peer does not speak TLS".to_owned(),
             Error::InappropriateMessage { .. }
             | Error::InappropriateHandshakeMessage { .. }
@@ -64,6 +74,36 @@ impl Failed {
             name: "TLS".to_owned(),
             number: 0,
             kind: Kind::Other,
+            prefixed: true,
+        }
+    }
+
+    /// The other end's `alert` ended the connection
+    /// (`r[oosockets.tlssocket.failures.alerts]`): its name after
+    /// `TLS_ALERT_`, its number plus 1000, and the kind of what it says of
+    /// this end's certificate. `certificate_required` is TLS 1.3's alert:
+    /// where TLS 1.2 was spoken it stands for the `handshake_failure` that
+    /// version answers a missing certificate with.
+    fn alert(alert: AlertDescription, version: Option<ProtocolVersion>) -> Failed {
+        let words = alert_words(alert);
+        let kind = match alert {
+            AlertDescription::CertificateRequired if version == Some(ProtocolVersion::TLSv1_2) => {
+                Kind::Other
+            }
+            AlertDescription::CertificateRevoked => Kind::Revoked,
+            AlertDescription::BadCertificate
+            | AlertDescription::UnsupportedCertificate
+            | AlertDescription::CertificateExpired
+            | AlertDescription::CertificateUnknown
+            | AlertDescription::UnknownCA
+            | AlertDescription::CertificateRequired => Kind::Certificate,
+            _ => Kind::Other,
+        };
+        Failed {
+            name: format!("TLS_ALERT_{}", words.to_ascii_uppercase().replace(' ', "_")),
+            number: 1000 + i64::from(u8::from(alert)),
+            words: format!("alert from the peer: {words}"),
+            kind,
             prefixed: true,
         }
     }
@@ -115,6 +155,7 @@ fn certificate_name(words: &str, presented: Option<&[u8]>) -> (&'static str, i64
         }
         "certificate is revoked" => ("X509_V_ERR_CERT_REVOKED", 23),
         "certificate is not one of those pinned" => ("X509_V_ERR_APPLICATION_VERIFICATION", 50),
+        "the client sent no certificate" => ("TLS_NO_PEER_CERTIFICATE", 199),
         "certificate is not trusted"
             if presented
                 .and_then(x509::read)
@@ -129,6 +170,9 @@ fn certificate_name(words: &str, presented: Option<&[u8]>) -> (&'static str, i64
 
 /// An alert's name in words: `UnknownCA` is `unknown ca`.
 fn alert_words(alert: AlertDescription) -> String {
+    if let AlertDescription::Unknown(number) = alert {
+        return format!("number {number}");
+    }
     let name = format!("{alert:?}");
     let mut words = String::with_capacity(name.len() + 4);
     let mut previous_lower = false;
@@ -151,7 +195,8 @@ mod tests {
     fn kinds_of_failures() {
         use rustls::CertificateError;
         let kind = |failed: Failed| failed.net_error().kind;
-        let certificate = |problem| Failed::of(&Error::InvalidCertificate(problem), false, None);
+        let certificate =
+            |problem| Failed::of(&Error::InvalidCertificate(problem), false, None, None);
         assert_eq!(
             kind(certificate(CertificateError::Expired)),
             Kind::Certificate
@@ -162,21 +207,73 @@ mod tests {
         );
         assert_eq!(kind(certificate(CertificateError::Revoked)), Kind::Revoked);
         assert_eq!(
-            kind(Failed::of(&Error::NoCertificatesPresented, true, None)),
+            kind(Failed::of(
+                &Error::NoCertificatesPresented,
+                true,
+                None,
+                None
+            )),
             Kind::Certificate
         );
         assert_eq!(kind(Failed::ended_in_handshake()), Kind::Closed);
+        let alert = |alert| Failed::of(&Error::AlertReceived(alert), true, None, None);
         assert_eq!(
-            kind(Failed::of(
-                &Error::AlertReceived(AlertDescription::BadCertificate),
-                true,
-                None
-            )),
-            Kind::Other
+            kind(alert(AlertDescription::BadCertificate)),
+            Kind::Certificate
         );
         assert_eq!(
-            kind(Failed::of(&Error::NoApplicationProtocol, false, None)),
+            kind(alert(AlertDescription::CertificateRevoked)),
+            Kind::Revoked
+        );
+        assert_eq!(kind(alert(AlertDescription::HandshakeFailure)), Kind::Other);
+        assert_eq!(
+            kind(alert(AlertDescription::CertificateRequired)),
+            Kind::Certificate
+        );
+        let required = |version| {
+            Failed::of(
+                &Error::AlertReceived(AlertDescription::CertificateRequired),
+                false,
+                None,
+                Some(version),
+            )
+        };
+        assert_eq!(kind(required(ProtocolVersion::TLSv1_2)), Kind::Other);
+        assert_eq!(kind(required(ProtocolVersion::TLSv1_3)), Kind::Certificate);
+        assert_eq!(
+            kind(Failed::of(&Error::NoApplicationProtocol, false, None, None)),
             Kind::Other
+        );
+    }
+
+    /// An alert's name and number (`r[oosockets.tlssocket.failures.alerts]`).
+    #[test]
+    fn alert_names_and_numbers() {
+        let error = Failed::of(
+            &Error::AlertReceived(AlertDescription::UnknownCA),
+            false,
+            None,
+            None,
+        )
+        .net_error();
+        assert_eq!(
+            (error.name.as_str(), error.number, error.what.as_str()),
+            (
+                "TLS_ALERT_UNKNOWN_CA",
+                1048,
+                "handshake failed: alert from the peer: unknown ca"
+            )
+        );
+        let error = Failed::of(
+            &Error::AlertReceived(AlertDescription::Unknown(200)),
+            false,
+            None,
+            None,
+        )
+        .net_error();
+        assert_eq!(
+            (error.name.as_str(), error.number),
+            ("TLS_ALERT_NUMBER_200", 1200)
         );
     }
 

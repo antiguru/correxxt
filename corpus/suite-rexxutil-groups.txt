@@ -30,6 +30,7 @@ base/rexxutil/platform/windows/SysFileTree
 base/rexxutil/platform/windows/SysIsFileDirectory
 base/security.manager/SecurityManager
 extensions/checksum/checksum
+extensions/sockets/IsReachable
 extensions/sockets/UnixDatagramSocket
 extensions/sockets/UnixSocket
 utilities/rxapi

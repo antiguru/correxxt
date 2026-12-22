@@ -232,9 +232,10 @@ use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (`ECONNRESET`) and a write to one that cannot take output (`EPIPE`);
 `CERTIFICATE` where TLS refuses the other
-end's certificate, or finds none where one is required
+end's certificate, or finds none where one is required, and where the other
+end's alert says it refuses this end's
 ([the failure kinds of TLS](r:oosockets.tlssocket.failures.kind)); `REVOKED`
-where the certificate refused is revoked; `PERMISSION` where the system does
+where the certificate refused is revoked, by this end or by the other; `PERMISSION` where the system does
 not allow the call; and `OTHER` for any other failure.
 
 ```rexx
@@ -294,9 +295,10 @@ Where the client's [`TLSOptions`](tlsoptions.md) trusts no certificate
 explicitly, the system decides whether its server's certificate is trusted,
 with the certificates it trusts and by its own rules: on Windows and macOS,
 the system's own verification; elsewhere, the certificates of the system's
-store. The package itself checks no revocation. Where the system's store holds
-no certificate, no server's certificate is trusted, and the handshake fails
-with the words `certificate is not trusted`. Any other failure of the system
+store. The package itself checks no revocation there, [revocation
+lists](r:oosockets.tlsoptions.revocationlist.check) given or not. Where the
+system's store holds no certificate, no server's certificate is trusted, and
+the handshake fails with the words `certificate is not trusted`. Any other failure of the system
 to make its verifier is a failure of the client, reported as a failure of the
 system ([the words rule](r:oosockets.index.errors.what)).
 
@@ -330,8 +332,8 @@ of these words, the same on every system: `certificate has expired`,
 `certificate is not valid yet`, `certificate does not match the host name`,
 `certificate is not trusted`, `certificate is not for a TLS server`,
 `certificate is not for a TLS client`, `certificate is revoked`, `certificate
-is not one of those pinned`, and, for a server that requires a client's
-certificate, `the client sent no certificate`.
+is not one of those pinned`, `revocation list is not valid`, and, for a server
+that requires a client's certificate, `the client sent no certificate`.
 
 ## Lookups
 

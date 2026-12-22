@@ -52,10 +52,10 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 say srv~string~word(2)
 reply = .Server~new~start("echo", srv)
-options = .TLSOptions~new~trust("site.pem")
+options = .TLSOptions~new~~trust("site.pem")
 c = .TLSSocket~new("localhost", srv~localPort, options, 10)
 say c~secure c~protocol c~serverName
 say c~peerCertificate~subject (c~peerCertificate == c~peerCertificate)
@@ -132,10 +132,11 @@ connection says `connection reset by peer`, with the name `ECONNRESET`, the
 system's number and the place `SOCKET`, as for any [system
 failure](r:oosockets.index.errors.additional). Any other
 failure says `handshake failed:` and words for what failed: `no application
-protocol in common`, `alert from the peer:` with the alert's name in words,
-`the peer does not speak TLS`, `the peer broke the protocol`, `no version or
-cipher in common`, or `the protocol failed`, with the name `TLS` and the
-number `0`. The fourth item's text, and words after a colon that follow those
+protocol in common`, `alert from the peer:` with the alert's name in words
+([the alerts rule](r:oosockets.tlssocket.failures.alerts)), `the peer does not
+speak TLS`, `the peer broke the protocol`, `no version or cipher in common`,
+or `the protocol failed`, with the name `TLS` and the number `0` but for an
+alert. The fourth item's text, and words after a colon that follow those
 ([the words rule](r:oosockets.index.errors.what)), are not specified. A socket
 whose handshake failed shows `ERROR:TLS handshake failed:` and the same words
 in its `description`.
@@ -150,8 +151,9 @@ server or client, `X509_V_ERR_CERT_REVOKED` and `23` for `certificate is
 revoked`, and `X509_V_ERR_APPLICATION_VERIFICATION` and `50` for `certificate
 is not one of those pinned`. A certificate that is not trusted has
 `X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT` and `18` where it signs itself, and
-`X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` and `20` otherwise. Any other
-has `TLS` and `0`.
+`X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` and `20` otherwise. A server
+that requires a client's certificate and is sent none has
+`TLS_NO_PEER_CERTIFICATE` and `199`. Any other has `TLS` and `0`.
 
 ```rexx
 nl = "0a"x
@@ -180,7 +182,7 @@ reply = .Server~new~start("serve", srv)
 s = .TCPSocket~new("127.0.0.1", srv~localPort)
 s~readTimeout = 10
 signal on syntax
-s~startTLS("other.example", .TLSOptions~new~trust("site.pem"))
+s~startTLS("other.example", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -198,7 +200,7 @@ exit
   s = srv~accept
   s~readTimeout = 10
   signal on syntax
-  s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   return "made"
 syntax:
   s~close
@@ -215,10 +217,11 @@ r[oosockets.tlssocket.failures.kind]
 The kind of a failed handshake, the sixth item of `ADDITIONAL` ([the
 kinds](r:oosockets.index.errors.kind)), is `CERTIFICATE` for a certificate
 that does not verify and for a client that sent none where the server
-requires one, but `REVOKED` for `certificate is revoked`. It is `CLOSED` for
-the other end's close or reset during the handshake, `TIMEOUT` for a handshake that
-runs out of time, and `OTHER` for any other failure, an alert from the other
-end included, whatever certificate the alert names. A refusal of the
+requires one, but `REVOKED` for `certificate is revoked`. An alert from the
+other end has the kind [the alerts rule](r:oosockets.tlssocket.failures.alerts)
+gives it. It is `CLOSED` for the other end's close or reset during the
+handshake, `TIMEOUT` for a handshake that runs out of time, and `OTHER` for any
+other failure. A refusal of the
 package's own, such as `data arrived before the TLS handshake` or a file that
 `TLSOptions` cannot use, is `OTHER` too.
 
@@ -264,7 +267,7 @@ exit
   use arg srv
   s = srv~accept
   do
-    s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+    s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   catch syntax
   end
   s~close
@@ -285,6 +288,76 @@ a certificate: CERTIFICATE [certificate is not trusted]
 a close: CLOSED [the peer closed the connection during the handshake]
 a close unread: CLOSED [the peer closed the connection during the handshake]
 a reset: CLOSED [connection reset by peer]
+```
+
+r[oosockets.tlssocket.failures.alerts]
+An alert by which the other end ended the handshake or the connection has the
+name `TLS_ALERT_` and the alert's name in upper case with underscores for its
+blanks, `TLS_ALERT_UNKNOWN_CA` for `unknown_ca`, and the number 1000 plus the
+alert's code, `1048` there; an alert this end does not know by name is
+`number` and its code in words, `TLS_ALERT_NUMBER_200`. Its kind says whether
+the other end refused this end's certificate: `REVOKED` for
+`certificate_revoked`; `CERTIFICATE` for `bad_certificate`,
+`unsupported_certificate`, `certificate_expired`, `certificate_unknown`,
+`unknown_ca` and `certificate_required`; and `OTHER` for any other alert.
+`certificate_required` is an alert of TLS 1.3 only: where TLS 1.2 was spoken it
+is `OTHER`, as the `handshake_failure` by which a server of that version
+refuses a client that sent no certificate. A TLS 1.3 client learns of a
+refusal of its certificate only at its first read after the handshake, which
+raises `NOTREADY`; [`failure`](r:oosockets.tcpsocket.failure) then has the
+alert's items.
+
+```rexx
+nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+do
+  c = .TLSSocket~new("localhost", srv~localPort, , 10)
+catch syntax
+end
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  do
+    s~lineIn
+    return "read"
+  catch notready
+    f = s~failure
+    return f[2] f[3] f[5] f[6]
+  finally
+    s~close
+  end
+```
+
+```output
+TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
 ```
 
 ## What the handshake agreed on
@@ -354,9 +427,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("echo", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hello")
 say c~lineIn
 c~close
@@ -415,8 +488,8 @@ answers TLS's closing message with as the other end's close.
 
 r[oosockets.tlssocket.starttls]
 `startTLS([serverName] [, options])` makes a connected `TCPSocket` or
-`UnixSocket` TLS's client and returns the socket, once the handshake is made
-within `readTimeout`. `serverName` is the name the client asks for and
+`UnixSocket` TLS's client, once the handshake is made within `readTimeout`, and
+returns nothing. `serverName` is the name the client asks for and
 verifies by ([the name rule](r:oosockets.tlssocket.name)); where it is omitted
 or `.nil`, it is the host the socket was connected to, as `string` shows it,
 or a `UnixSocket`'s path. A name that is no host name or address raises
@@ -469,7 +542,7 @@ s~readTimeout = 10
 say s~lineIn
 call syssleep 0.2
 signal on syntax
-s~startTLS("localhost", .TLSOptions~new~trust("site.pem"))
+s~startTLS("localhost", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -572,9 +645,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hi")
 c~writeTimeout = 0.5
 say "charOut" (c~charOut(copies("x", 8000000)) > 0) c~description

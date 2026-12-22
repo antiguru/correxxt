@@ -77,6 +77,16 @@ const REST_LEFT_OUT: &[(&str, &str, &str)] = &[
         "TEST_UNINIT_CLASS",
         "loops until a weak reference is cleared, which here it is not before memory runs out",
     ),
+    (
+        "base/keyword/RAISE.testGroup",
+        "TEST_SYNTAX_DEFAULT_ADDITIONAL_SURVIVES_A_GARBAGE_COLLECTION",
+        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
+    ),
+    (
+        "base/keyword/RAISE.testGroup",
+        "TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION",
+        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
+    ),
 ];
 
 /// The runs here, by group, part and mode, that need not be an outcome
@@ -137,6 +147,20 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "every",
         "failure, assertions 363, rc 1, last started TEST_UNSETMETHOD_NO_ARG, failing [TEST_COPY_IMAGE_OBJECT_VARIABLES]",
         "Deviation 36: TEST_COPY_IMAGE_OBJECT_VARIABLES sets OBJECTNAME of .true, a String, which is refused",
+    ),
+    (
+        "base/class/Stream.testGroup",
+        "whole",
+        "normal",
+        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
+    ),
+    (
+        "base/class/Stream.testGroup",
+        "whole",
+        "every",
+        "failure, assertions 25775, rc 1, last started TEST_STREAM_AFTER_UNINIT, failing [TEST_FLUSH_ON_CLOSE_XXXXXX TEST_RELATIVE_EXISTS2 TEST_RELATIVE_EXISTS3]",
+        "the oracle's outcome but for the last test started and TEST_FLUSH_ON_CLOSE_XXXXXX: the group's three test classes share one index of the framework's Relation, which lists them oldest first here and newest first on the oracle (r[class.relation.oldest.deviation.33]), so the classes run the other way round; TEST_FLUSH_ON_CLOSE_XXXXXX starts .RexxInfo~executable, which in this in-process run is the test binary, so the child program never runs (#2034; it passes in the suite gate and in the simulation gate's own process); TEST_RELATIVE_EXISTS2 and _EXISTS3 fail on the oracle too",
     ),
     (
         "base/keyword/FINALLY.testGroup",
@@ -673,6 +697,24 @@ fn the_differing_tests_are_read_from_every_key() {
             tests.contains(&(group.to_string(), test.to_string())),
             "{group} {test}"
         );
+    }
+}
+
+/// Every [`REST_LEFT_OUT`] row names a test of its group in the pinned
+/// ootest, so that a test renamed or dropped there does not leave a row
+/// that leaves nothing out.
+#[test]
+fn every_test_left_out_is_a_test_of_its_group() {
+    if !gate_mode() {
+        eprintln!("group_runs: skipped without {GATE_ENV}");
+        return;
+    }
+    for (file, test, _) in REST_LEFT_OUT {
+        let path = super::super::worktree().join("ootest/ooRexx").join(file);
+        let named = super::super::units(&read_lossy(&path))
+            .into_iter()
+            .any(|unit| unit.test && unit.name.eq_ignore_ascii_case(test));
+        assert!(named, "{file}: {test} is no test of the group");
     }
 }
 

@@ -71,12 +71,15 @@ pub(crate) struct Member {
     bound: Address,
     /// Whether the system tells where each of its datagrams was sent to.
     told: bool,
-    /// Whether it was made with an address or a name: its datagrams then
-    /// show `bound` as where they came to
-    /// (`r[oosockets.datagram.localaddress]`), what the system tells serving
-    /// to drop the groups not joined and to choose where an answer leaves
-    /// from.
+    /// Whether it was made with an address or a name that is not every
+    /// address of its family: its datagrams then show `bound` as where they
+    /// came to (`r[oosockets.datagram.localaddress]`), what the system tells
+    /// serving to drop the groups not joined and to choose where an answer
+    /// leaves from.
     given: bool,
+    /// Whether it is on every address of IPv6 and of IPv4, as a socket made
+    /// without an address is (`r[oosockets.udpsocket.new]`).
+    dual: bool,
 }
 
 impl Member {
@@ -84,7 +87,7 @@ impl Member {
     pub(crate) fn takes_v4(&self) -> bool {
         match self.bound.ip {
             IpAddr::V4(_) => true,
-            IpAddr::V6(v6) => v6.is_unspecified(),
+            IpAddr::V6(_) => self.dual,
         }
     }
 
@@ -503,10 +506,12 @@ impl Udp {
             port: to.1,
             member: index,
         });
-        if let Some(Staged::Datagram(received)) = &self.staged
-            && !self.wanted(received)
-        {
-            self.staged = None;
+        // An error a peek left was the old peer's
+        // (`r[oosockets.udpsocket.peek]`).
+        match &self.staged {
+            Some(Staged::Datagram(received)) if self.wanted(received) => {}
+            Some(_) => self.staged = None,
+            None => {}
         }
         Ok(())
     }
@@ -569,11 +574,12 @@ mod sys {
         pub(super) to: Option<IpAddr>,
         /// The machine's own address it came to, which an answer leaves from
         /// (`r[oosockets.udpsocket.send.from]`): `None` where it was sent to a
-        /// group or a broadcast address, or the system does not tell.
+        /// group or a broadcast address, or the system does not tell, as
+        /// Apple's systems do not.
         pub(super) own: Option<IpAddr>,
     }
 
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     use std::net::{Ipv4Addr, Ipv6Addr};
 
     /// Has the system tell `socket` where each datagram was sent to.
@@ -588,21 +594,34 @@ mod sys {
         }
     }
 
+    /// Has the system tell `socket` where each datagram was sent to. An
+    /// IPv4 datagram to a socket on `::` is told of as IPv6, at the IPv6
+    /// address that maps the IPv4 one.
+    #[cfg(target_vendor = "apple")]
+    pub(super) fn tell(socket: &rustix::fd::OwnedFd, v6: bool) -> bool {
+        use nix::sys::socket::{setsockopt, sockopt};
+        if v6 {
+            setsockopt(socket, sockopt::Ipv6RecvPacketInfo, &true).is_ok()
+        } else {
+            setsockopt(socket, sockopt::Ipv4RecvDstAddr, &true).is_ok()
+        }
+    }
+
     /// Other systems do not say where a datagram was sent to: the socket's
     /// own address stands for it (`r[oosockets.datagram.localaddress]`).
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
     pub(super) fn tell(_socket: &rustix::fd::OwnedFd, _v6: bool) -> bool {
         false
     }
 
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     fn errno_of(errno: nix::errno::Errno) -> i32 {
         std::io::Error::from(errno).raw_os_error().unwrap_or(0)
     }
 
     /// One datagram of `member` without waiting, into `buffer`.
     pub(super) fn receive(member: &Member, buffer: &mut [u8]) -> Result<Arrival, i32> {
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
         if member.told {
             return receive_told(member, buffer);
         }
@@ -623,8 +642,10 @@ mod sys {
     /// [`receive`] where the system tells where the datagram was sent to.
     /// Of an IPv4 datagram, Linux tells the address in its header and the
     /// machine's address an answer leaves from, which differ for one sent to
-    /// a group or a broadcast address and are the same otherwise.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    /// a group or a broadcast address and are the same otherwise; Apple's
+    /// systems tell the address in its header alone, and no answer leaves
+    /// from a chosen address there (`r[oosockets.udpsocket.send.from]`).
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     fn receive_told(member: &Member, buffer: &mut [u8]) -> Result<Arrival, i32> {
         use nix::sys::socket::{
             ControlMessageOwned, MsgFlags, SockaddrStorage, cmsg_space, recvmsg,
@@ -641,17 +662,24 @@ mod sys {
         )
         .map_err(errno_of)?;
         let mut v6 = None;
-        let mut v4 = None;
+        // The IPv4 address in the header, and where the system tells it, the
+        // machine's address an answer leaves from.
+        let mut v4: Option<(Ipv4Addr, Option<Ipv4Addr>)> = None;
         if let Ok(messages) = message.cmsgs() {
             for control in messages {
                 match control {
                     ControlMessageOwned::Ipv6PacketInfo(info) => {
                         v6 = Some(Ipv6Addr::from(info.ipi6_addr.s6_addr));
                     }
+                    #[cfg(any(target_os = "linux", target_os = "android"))]
                     ControlMessageOwned::Ipv4PacketInfo(info) => {
                         let header = Ipv4Addr::from(u32::from_be(info.ipi_addr.s_addr));
                         let local = Ipv4Addr::from(u32::from_be(info.ipi_spec_dst.s_addr));
-                        v4 = Some((header, local));
+                        v4 = Some((header, Some(local)));
+                    }
+                    #[cfg(target_vendor = "apple")]
+                    ControlMessageOwned::Ipv4RecvDstAddr(header) => {
+                        v4 = Some((Ipv4Addr::from(u32::from_be(header.s_addr)), None));
                     }
                     _ => {}
                 }
@@ -661,13 +689,13 @@ mod sys {
             .map(IpAddr::V6)
             .or_else(|| v4.map(|(header, _)| IpAddr::V4(header)));
         let own = match (v4, v6) {
-            (Some((header, local)), _) => (header == local).then_some(IpAddr::V4(header)),
+            (Some((header, local)), _) => (local == Some(header)).then_some(IpAddr::V4(header)),
             // An IPv4 datagram the system told of only as IPv6 cannot be
             // told from one sent to a broadcast address.
-            (None, Some(v6)) => {
+            (None, Some(v6)) if cfg!(any(target_os = "linux", target_os = "android")) => {
                 (!v6.is_multicast() && v6.to_ipv4_mapped().is_none()).then_some(IpAddr::V6(v6))
             }
-            (None, None) => None,
+            (None, _) => None,
         };
         let from = message
             .address
@@ -819,9 +847,10 @@ pub(crate) fn datagram_socket(family: AddressFamily) -> Result<OwnedFd, i32> {
     Ok(socket)
 }
 
-/// A socket on `address`; one on `::` takes IPv4 as well, and a
-/// `MulticastSocket`'s port may be shared (`r[oosockets.multicastsocket.new]`).
-fn bind_on(address: SocketAddr, shared: bool) -> Result<OwnedFd, i32> {
+/// A socket on `address`; one on `::` takes IPv4 as well where `dual`, and a
+/// `MulticastSocket`'s port may be shared (`r[oosockets.udpsocket.new]`,
+/// `r[oosockets.multicastsocket.new]`).
+fn bind_on(address: SocketAddr, shared: bool, dual: bool) -> Result<OwnedFd, i32> {
     let family = if address.is_ipv4() {
         AddressFamily::INET
     } else {
@@ -829,8 +858,8 @@ fn bind_on(address: SocketAddr, shared: bool) -> Result<OwnedFd, i32> {
     };
     let socket = datagram_socket(family)?;
     if address.is_ipv6() {
-        let every = address.ip().is_unspecified();
-        rustix::net::sockopt::set_ipv6_v6only(&socket, !every).map_err(|e| e.raw_os_error())?;
+        let dual = dual && address.ip().is_unspecified();
+        rustix::net::sockopt::set_ipv6_v6only(&socket, !dual).map_err(|e| e.raw_os_error())?;
     }
     if shared {
         multicast::share_port(&socket)?;
@@ -839,18 +868,21 @@ fn bind_on(address: SocketAddr, shared: bool) -> Result<OwnedFd, i32> {
     Ok(socket)
 }
 
-/// The members of `sockets` made on `addresses`.
+/// The members of `sockets` made on `addresses`, which were `given` to the
+/// socket rather than taken for every address of both families.
 fn members_of(sockets: Vec<OwnedFd>, addresses: Vec<Address>, given: bool) -> Vec<Member> {
     sockets
         .into_iter()
         .zip(addresses)
         .map(|(socket, bound)| {
-            let told = bound.ip.is_unspecified() && sys::tell(&socket, bound.ip.is_ipv6());
+            let every = bound.ip.is_unspecified();
+            let told = every && sys::tell(&socket, bound.ip.is_ipv6());
             Member {
                 socket,
                 bound,
                 told,
-                given,
+                given: given && !every,
+                dual: !given && bound.ip.is_ipv6(),
             }
         })
         .collect()
@@ -874,10 +906,10 @@ impl Udp {
     pub(crate) fn on_every_address(port: u16, multicast: bool) -> Result<Udp, i32> {
         let every = Address::from(IpAddr::V6(Ipv6Addr::UNSPECIFIED));
         let any4 = Address::from(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
-        let (socket, address) = match bind_on(every.with_port(port), multicast) {
+        let (socket, address) = match bind_on(every.with_port(port), multicast, true) {
             Ok(socket) => (socket, every),
             Err(errno) if errno == rustix::io::Errno::AFNOSUPPORT.raw_os_error() => {
-                (bind_on(any4.with_port(port), multicast)?, any4)
+                (bind_on(any4.with_port(port), multicast, true)?, any4)
             }
             Err(errno) => return Err(errno),
         };
@@ -895,8 +927,9 @@ impl Udp {
         port: u16,
         multicast: bool,
     ) -> Result<Udp, i32> {
-        let (sockets, used, chosen) =
-            server::on_every(addresses, port, |address| bind_on(address, multicast))?;
+        let (sockets, used, chosen) = server::on_every(addresses, port, |address| {
+            bind_on(address, multicast, false)
+        })?;
         let members = members_of(sockets, used, true);
         Ok(Udp::of(members, chosen, multicast))
     }
@@ -1523,6 +1556,10 @@ pub(crate) fn disconnect(
     }
     state.peer = None;
     state.disconnect_member(peer.member);
+    // An error a peek left was the peer's (`r[oosockets.udpsocket.peek]`).
+    if let Some(Staged::Failed(_)) = state.staged {
+        state.staged = None;
+    }
     Ok(None)
 }
 

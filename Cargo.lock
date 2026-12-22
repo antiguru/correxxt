@@ -275,6 +275,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "rustls-webpki",
  "sha2",
  "socket2",
  "tz-rs",
