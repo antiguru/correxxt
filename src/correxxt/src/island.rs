@@ -1,5 +1,41 @@
 //! The interpreter's state on another OS thread: a pool thread reaches it only through what the baton's
 //! holder lends it, and only while it holds the baton.
+//!
+//! # Threads that take turns
+//!
+//! A thread that waits for the baton in the middle of a run keeps a
+//! `&mut Interp` in each Rust frame of that run. Where the baton passes
+//! strictly last in, first out, a thread that was lent the interpreter is done
+//! with its borrow before the lender uses its own again. Where two threads
+//! take turns ([`crate::baton::Baton::hand_turn`]), each goes on with borrows
+//! that it made before the other wrote. For a type that is `Unpin` that is
+//! undefined behaviour, as its `&mut` claims exclusive access for as long as
+//! it is used.
+//!
+//! `Interp` holds a `PhantomPinned`, so it is not `Unpin`, and its `&mut`
+//! claims no such thing: the compiler treats a type holding that marker as
+//! wholly inside a `core::pin::UnsafePinned`, which is not stable yet. That
+//! only one thread uses the interpreter at a time is what the baton keeps.
+//! That no thread goes on after a wait with something it read or borrowed
+//! before is what the borrow checker keeps: a wait takes `&mut Interp`, so
+//! every borrow into the interpreter ends before it, and only the `&mut
+//! Interp` of the frames outlive it.
+//!
+//! Two rules are left to the code that waits, as neither the marker nor the
+//! borrow checker keeps them:
+//!
+//! * Besides `&mut Interp`, a frame keeps across a wait only pointers and
+//!   borrows into memory that no other activity writes, such as its own
+//!   activity's frame arena and slots, or a program's shared text. Memory
+//!   behind an `Rc` or a raw pointer lies outside `Interp`, so the marker does
+//!   not cover it.
+//! * What a frame pushes on an interpreter-wide stack before a wait and pops
+//!   after it, or saves and puts back, assumes that waits end last in, first
+//!   out. Threads that take turns end them in another order, so such state
+//!   belongs to the activity, or to the thread that waits.
+//!
+//! `tests::threads_taking_turns_keep_their_borrows` is a model of this that
+//! the `miri` CI job runs under Stacked Borrows and Tree Borrows.
 
 #![allow(unsafe_code)]
 
@@ -283,12 +319,111 @@ const _: fn() = || {
     let _ = <correxxt_core::RegFrame<'static> as AmbiguousIfSend<_>>::some_item;
 };
 
+// Nor is it `Unpin`, which the module's header says why.
+trait AmbiguousIfUnpin<A> {
+    fn some_item() {}
+}
+impl<T: ?Sized> AmbiguousIfUnpin<()> for T {}
+impl<T: ?Sized + Unpin> AmbiguousIfUnpin<u8> for T {}
+const _: fn() = || {
+    let _ = <Interp as AmbiguousIfUnpin<_>>::some_item;
+};
+
 #[cfg(test)]
 impl IslandPayload for i32 {}
 
 #[cfg(test)]
 mod tests {
+    use std::ptr::NonNull;
+
     use super::{InterpBaton, Islanded};
+    use crate::baton::{Awaited, Baton, Returned};
+
+    /// What stands in for the interpreter, marked as it is.
+    struct State {
+        _taken_in_turns: std::marker::PhantomPinned,
+        clauses: u32,
+        lines: Vec<u32>,
+    }
+
+    #[derive(Clone, Copy)]
+    struct Shared(NonNull<State>);
+
+    // SAFETY: as for an `Islanded` root pointer: only the thread holding the
+    // baton reaches the state through it.
+    unsafe impl Send for Shared {}
+
+    impl State {
+        /// A step of the interpreter's: a borrow into the state that ends
+        /// before the next wait.
+        fn step(&mut self) {
+            self.clauses += 1;
+            let lines = &mut self.lines;
+            lines.push(self.clauses);
+        }
+
+        /// `wait` run `depth` frames deep, each of which goes on with its own
+        /// borrow afterwards.
+        fn nested(&mut self, depth: u32, wait: &mut dyn FnMut(&mut State)) {
+            self.step();
+            if depth == 0 {
+                wait(self);
+            } else {
+                self.nested(depth - 1, wait);
+            }
+            self.step();
+        }
+    }
+
+    /// Two threads whose frames each hold a `&mut` to the state take turns:
+    /// the one serving a vacancy hands the vacating thread a turn, is handed
+    /// one back and ends its strand, and each goes on with the borrows its
+    /// frames held. The assertions hold however the threads' borrows are
+    /// treated; Miri reports undefined behaviour where [`State`] is `Unpin`.
+    #[test]
+    fn threads_taking_turns_keep_their_borrows() {
+        let baton = Baton::<Shared>::new();
+        let mut state = State {
+            _taken_in_turns: std::marker::PhantomPinned,
+            clauses: 0,
+            lines: Vec::new(),
+        };
+        let vacating = std::thread::current().id();
+        baton.acquire();
+        std::thread::scope(|scope| {
+            state.nested(2, &mut |state| {
+                let number = baton.vacate(Shared(NonNull::from(&mut *state)));
+                let (claimed, seen) = std::sync::mpsc::channel();
+                let server = scope.spawn(|| {
+                    let claimed = claimed;
+                    let Awaited::Vacancy(Shared(mut root)) =
+                        baton.await_lend_or_vacancy(true, false)
+                    else {
+                        unreachable!("nobody lends the baton");
+                    };
+                    baton.hand_vacancy(std::thread::current().id());
+                    claimed.send(()).expect("the vacating thread waits");
+                    // SAFETY: this thread holds the baton by the vacancy, and
+                    // the vacating thread uses its borrows only while it is
+                    // handed a turn.
+                    let state = unsafe { root.as_mut() };
+                    state.nested(2, &mut |state| {
+                        let _ = baton.hand_turn(vacating, Shared(NonNull::from(&mut *state)));
+                    });
+                    baton.end_strand(vacating, Shared(NonNull::from(state)));
+                });
+                seen.recv().expect("the server claims the vacancy");
+                assert!(matches!(baton.await_return(number), Returned::Turn(_)));
+                state.nested(1, &mut |state| {
+                    let _ =
+                        baton.hand_turn(server.thread().id(), Shared(NonNull::from(&mut *state)));
+                });
+            });
+        });
+        baton.release();
+        assert_eq!(state.clauses, 16);
+        assert_eq!(state.lines, (1..=16).collect::<Vec<_>>());
+    }
 
     /// An island value is made only by the baton's holder, in every build.
     #[test]
