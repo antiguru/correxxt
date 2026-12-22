@@ -77,6 +77,16 @@ const REST_LEFT_OUT: &[(&str, &str, &str)] = &[
         "TEST_UNINIT_CLASS",
         "loops until a weak reference is cleared, which here it is not before memory runs out",
     ),
+    (
+        "base/keyword/RAISE.testGroup",
+        "TEST_SYNTAX_DEFAULT_ADDITIONAL_SURVIVES_A_GARBAGE_COLLECTION",
+        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
+    ),
+    (
+        "base/keyword/RAISE.testGroup",
+        "TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION",
+        "a single-activity loop with nothing to interleave, too slow in process against the oracle-scaled deadline (#2045); the suite gate runs it",
+    ),
 ];
 
 /// The runs here, by group, part and mode, that need not be an outcome
@@ -687,6 +697,24 @@ fn the_differing_tests_are_read_from_every_key() {
             tests.contains(&(group.to_string(), test.to_string())),
             "{group} {test}"
         );
+    }
+}
+
+/// Every [`REST_LEFT_OUT`] row names a test of its group in the pinned
+/// ootest, so that a test renamed or dropped there does not leave a row
+/// that leaves nothing out.
+#[test]
+fn every_test_left_out_is_a_test_of_its_group() {
+    if !gate_mode() {
+        eprintln!("group_runs: skipped without {GATE_ENV}");
+        return;
+    }
+    for (file, test, _) in REST_LEFT_OUT {
+        let path = super::super::worktree().join("ootest/ooRexx").join(file);
+        let named = super::super::units(&read_lossy(&path))
+            .into_iter()
+            .any(|unit| unit.test && unit.name.eq_ignore_ascii_case(test));
+        assert!(named, "{file}: {test} is no test of the group");
     }
 }
 
