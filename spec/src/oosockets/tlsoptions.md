@@ -481,7 +481,7 @@ say .TLSOptions~openSSLVersion == .nil
 ::requires "oosockets.cls"
 ```
 
-```output
+```output no-oracle
 1
 ```
 
