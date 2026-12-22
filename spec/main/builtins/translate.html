@@ -177,7 +177,7 @@
 <pre><code>TRANSLATE(string [, tableo] [, tablei] [, pad] [, pos] [, length])
 </code></pre>
 <p class="references">ANSI: 9.3.23; rexxref: Functions &gt; Built-in Functions &gt; TRANSLATE</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a>, <a href="../deviations.html#deviation-94">D94</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-4">D4</a></p>
 <p>TRANSLATE replaces characters of a string, or of a run of its characters,
 through a pair of tables: a character found in the input table <code>tablei</code> is
 replaced by the character at the same position in the output table
@@ -322,10 +322,16 @@ the result is <code>string</code> unchanged, for every <code>tableo</code>, <cod
 </code></pre>
 <pre><code class="language-output">abc abc abc
 </code></pre>
-<blockquote>
-<p><strong>Note.</strong> This holds however the null string was produced, which ooRexx does
-not do: see <a href="#r-bif.translate.deviation.94">Deviation 94</a>.</p>
-</blockquote>
+<div class="rule" id="r-bif.translate.tablei.empty.produced"><a href="#r-bif.translate.tablei.empty.produced">[bif.translate.tablei.empty.produced]</a></div>
+<p>A <code>tablei</code> that is the null string is an empty table however the null string
+was produced: written as <code>''</code>, or answered by an expression such as
+<code>LEFT(s, 0)</code>, <code>COPIES(s, 0)</code> or <code>STRIP</code> of a string of blanks. The same holds
+for the String method's <code>tablei</code>.</p>
+<pre><code class="language-rexx">z = left('abc', 0)
+say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
+</code></pre>
+<pre><code class="language-output">[abc] abc ab
+</code></pre>
 <div class="rule" id="r-bif.translate.past-end"><a href="#r-bif.translate.past-end">[bif.translate.past-end]</a></div>
 <p>When <code>pos</code> is greater than <code>LENGTH(string)</code>, no character is translated and
 the result is <code>string</code>, for every <code>pos</code> past the end that passes its check.
@@ -378,21 +384,6 @@ existing one.</p>
 say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')
 </code></pre>
 <pre><code class="language-output">1 1
-</code></pre>
-<div class="rule" id="r-bif.translate.deviation.94"><a href="#r-bif.translate.deviation.94">[bif.translate.deviation.94]</a> <a class="deviation-link" href="../deviations.html#deviation-94">Deviation 94</a></div>
-<p>A <code>tablei</code> given as the null string is an <a href="#r-bif.translate.tablei.empty">empty
-table</a> whether it was written as <code>''</code> or
-answered by an expression, such as <code>LEFT(s, 0)</code>, <code>COPIES(s, 0)</code> or <code>STRIP</code> of
-a string of blanks. ooRexx differs: a null string that some of its builtins
-answer counts as given, so it does not uppercase, but it is searched as if it
-were the <a href="#r-bif.translate.tablei.default">default <code>tablei</code></a>, so every
-character of the run is translated. There <code>translate('abc', , LEFT('abc', 0))</code>
-answers three blanks. The same holds for the String method's <code>tablei</code>. A null
-<code>tableo</code> produced the same way agrees on both.</p>
-<pre><code class="language-rexx">z = left('abc', 0)
-say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
-</code></pre>
-<pre><code class="language-output">[abc] abc ab
 </code></pre>
 
                     </main>

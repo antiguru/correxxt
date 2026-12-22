@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="udpsocket"><a class="header" href="#udpsocket">UDPSocket</a></h1>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-223">D223</a>, <a href="../deviations.html#deviation-233">D233</a>, <a href="../deviations.html#deviation-234">D234</a>, <a href="../deviations.html#deviation-254">D254</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-223">D223</a>, <a href="../deviations.html#deviation-254">D254</a></p>
 <p>A <code>UDPSocket</code> of <a href="index.html">the ooSockets package</a> sends and receives
 datagrams: each <code>send</code> sends one, which arrives whole or not at all, and each
 <code>receive</code> answers the next one as a <a href="datagram.html"><code>Datagram</code></a>, with the
@@ -187,7 +187,8 @@ address and ports the system chooses.</p>
 <p><code>new([port] [, address])</code> makes a socket on the port, omitted or 0 for one the
 system chooses, and returns it. Without an address, or with the null string,
 the socket is on every address of the machine, IPv6 and IPv4 alike; with an
-address, on that one; with a name, on every address of the name, all on the
+address, on that one, <code>0.0.0.0</code> being every address of IPv4 and <code>::</code> every
+address of IPv6 alone; with a name, on every address of the name, all on the
 same port, as <a href="tcpserversocket.html#r-oosockets.tcpserversocket.new"><code>TCPServerSocket~new</code></a> has it:
 an address of the name that is not the machine's, or of a family the machine
 does not have, is left out unless no address is left, and where one address
@@ -206,6 +207,16 @@ u~close
 </code></pre>
 <pre><code class="language-output">127.0.0.1 1
 48.3 EADDRINUSE
+</code></pre>
+<pre><code class="language-rexx">u = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~send("x", "127.0.0.1", u~localPort)
+d = u~receive
+say u~localAddress d~localAddress d~address
+u~close; c~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">0.0.0.0 127.0.0.1 127.0.0.1
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.several"><a href="#r-oosockets.udpsocket.several">[oosockets.udpsocket.several]</a></div>
 <p>A socket made with a name that has several addresses behaves as one socket:
@@ -259,14 +270,32 @@ a socket made with <code>0.0.0.0</code> or <code>::</code>, whose <code>Datagram
 address as <a href="datagram.html#r-oosockets.datagram.localaddress">their <code>localAddress</code></a>. Where
 that datagram came to a group's or a broadcast address, or the system will
 not send from the address, the system chooses the address the answer leaves
-from, and the answer is sent all the same (<a href="#r-oosockets.udpsocket.deviation.233">the deviation
-rule</a> for <code>0.0.0.0</code> and <code>::</code>). A
+from, and the answer is sent all the same (<a href="#r-oosockets.udpsocket.send.from.every">the rule for <code>0.0.0.0</code> and
+<code>::</code></a>). A
 datagram to anyone else leaves
 from the socket's address of the destination's family on a socket made with
 an address or a name, and from the address the system chooses on a socket on
 every address, made without an address or with <code>0.0.0.0</code> or <code>::</code>. On a system
-that does not tell where a datagram was sent to, the system chooses for a
-socket on every address.</p>
+other than Linux, the system chooses for a socket on every address, whether
+or not it tells where a datagram was sent to.</p>
+<div class="rule" id="r-oosockets.udpsocket.send.from.every"><a href="#r-oosockets.udpsocket.send.from.every">[oosockets.udpsocket.send.from.every]</a></div>
+<p>A socket made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the machine's
+address the sender's datagram came to, as a socket made without an address
+does: on Linux, where every <code>127.x.y.z</code> address is the machine's, the client
+below, connected to <code>127.0.0.2</code>, receives the answer from there.</p>
+<pre><code class="language-rexx">srv = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~connect("127.0.0.2", srv~localPort)
+c~send("question")
+d = srv~receive
+srv~send("answer", d~address, d~port)
+c~receiveTimeout = 1
+say d~localAddress c~receive
+srv~close; c~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">127.0.0.2 answer
+</code></pre>
 <div class="rule" id="r-oosockets.udpsocket.receive"><a href="#r-oosockets.udpsocket.receive">[oosockets.udpsocket.receive]</a></div>
 <p><code>receive</code> waits for the next datagram and returns it as a
 <a href="datagram.html"><code>Datagram</code></a>; where <code>receiveTimeout</code> runs out first, it returns
@@ -377,7 +406,8 @@ The NIL object 0
 <code>receive</code> returns, without taking it: the next <code>receive</code> or <code>peek</code> returns that
 datagram again. Where the system reported an error that <code>receive</code> would raise,
 <code>peek</code> raises it and leaves it: the next <code>receive</code> or <code>peek</code> raises it again
-(<a href="#r-oosockets.udpsocket.deviation.234">the deviation rule</a>).</p>
+(<a href="#r-oosockets.udpsocket.peek.error">the error rule</a>). An error left so is
+the peer's: <code>connect</code> and <code>disconnect</code> drop it.</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~send("abc", "127.0.0.1", b~localPort)
@@ -389,6 +419,53 @@ a~close; b~close
 </code></pre>
 <pre><code class="language-output">abc abc abc
 The NIL object
+</code></pre>
+<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.3
+do
+  say u~peek
+catch c = syntax
+  say c~code c~additional[2] u~readable(0)
+end
+u~connect("127.0.0.1", port)
+say u~readable(0) u~receive
+u~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED 1
+0 The NIL object
+</code></pre>
+<div class="rule" id="r-oosockets.udpsocket.peek.error"><a href="#r-oosockets.udpsocket.peek.error">[oosockets.udpsocket.peek.error]</a></div>
+<p>A <code>peek</code> that raises an error the system reported leaves it for the next
+<code>receive</code>, which raises it again: in the example below the peer has nothing on
+its port, and the <code>receive</code> after the <code>peek</code> raises the refusal too.</p>
+<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.5
+do i = 1 to 2
+  do
+    if i = 1 then say u~peek
+    else say u~receive
+  catch c = syntax
+    say c~code c~additional[2]
+  end
+end
+u~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED
+48.3 ECONNREFUSED
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.peek.activities"><a href="#r-oosockets.udpsocket.peek.activities">[oosockets.udpsocket.peek.activities]</a></div>
 <p>A datagram that <code>peek</code>, <code>available</code>, <code>readable</code> or <code>select</code> found, or an
@@ -635,53 +712,6 @@ a~close; b~close
 </code></pre>
 <pre><code class="language-output">48.3 ECONNREFUSED
 0
-</code></pre>
-<div class="rule" id="r-oosockets.udpsocket.deviation.233"><a href="#r-oosockets.udpsocket.deviation.233">[oosockets.udpsocket.deviation.233]</a> <a class="deviation-link" href="../deviations.html#deviation-233">Deviation 233</a></div>
-<p>A socket made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the machine's
-address the sender's datagram came to, as a socket made without an address
-does. ooRexx answers from the address the system chooses, so that on Linux,
-where every <code>127.x.y.z</code> address is the machine's, the client below, connected
-to <code>127.0.0.2</code>, receives nothing and the example prints <code>0.0.0.0 The NIL object</code> there (<a href="../deviations.html#deviation-233">Deviation 233</a>).</p>
-<pre><code class="language-rexx">srv = .UDPSocket~new(0, "0.0.0.0")
-c = .UDPSocket~new(0, "127.0.0.1")
-c~connect("127.0.0.2", srv~localPort)
-c~send("question")
-d = srv~receive
-srv~send("answer", d~address, d~port)
-c~receiveTimeout = 1
-say d~localAddress c~receive
-srv~close; c~close
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">0.0.0.0 answer
-</code></pre>
-<div class="rule" id="r-oosockets.udpsocket.deviation.234"><a href="#r-oosockets.udpsocket.deviation.234">[oosockets.udpsocket.deviation.234]</a> <a class="deviation-link" href="../deviations.html#deviation-234">Deviation 234</a></div>
-<p>A <code>peek</code> that raises an error the system reported leaves it for the next
-<code>receive</code>, which raises it again. ooRexx's <code>peek</code> uses the error up, so that
-in the example below, where the peer has nothing on its port, the <code>receive</code>
-after the <code>peek</code> waits out its timeout and returns <code>.nil</code> there
-(<a href="../deviations.html#deviation-234">Deviation 234</a>).</p>
-<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
-port = p~localPort
-p~close
-u = .UDPSocket~new(0, "127.0.0.1")
-u~connect("127.0.0.1", port)
-u~send("x")
-call SysSleep 0.2
-u~receiveTimeout = 0.5
-do i = 1 to 2
-  do
-    if i = 1 then say u~peek
-    else say u~receive
-  catch c = syntax
-    say c~code c~additional[2]
-  end
-end
-u~close
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">48.3 ECONNREFUSED
-48.3 ECONNREFUSED
 </code></pre>
 
                     </main>

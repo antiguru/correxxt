@@ -931,8 +931,8 @@ is the answer: the buffer takes the characters that the string method would
 answer for its characters as its new text, and the method answers the buffer
 itself, not a new string. A call that raises an error leaves the buffer as it
 was. The size grows as <a href="#r-class.mutablebuffer.size">the size rule</a> says. A
-<code>tablei</code> of <code>translate</code> that is the null string is the exception: <a href="#r-class.mutablebuffer.translate.null">the next
-rule</a> says what the buffer does with it.</p>
+<code>tablei</code> of <code>translate</code> that is the null string is an <a href="#r-class.mutablebuffer.translate.null">empty
+table</a>.</p>
 <pre><code class="language-rexx">t = 'Alpha beta  GAMMA delta'
 call chg "changeStr('a', 'AA')"
 call chg "caselessChangeStr('a', '-', 2)"
@@ -983,16 +983,14 @@ upper(1, 2, 3) =&gt; 93.902 &lt;Alpha beta  GAMMA delta&gt; 1
 lower('x') =&gt; 93.924 &lt;Alpha beta  GAMMA delta&gt; 1
 </code></pre>
 <div class="rule" id="r-class.mutablebuffer.translate.null"><a href="#r-class.mutablebuffer.translate.null">[class.mutablebuffer.translate.null]</a></div>
-<p><code>translate</code> with a <code>tablei</code> that is the null string reads it as if <code>tablei</code> were
-omitted, so that every character of the buffer is looked up in <a href="../builtins/translate.html#r-bif.translate.tablei.default">the default
-table</a>: a character is replaced by the character
-of <code>tableo</code> at the position of its byte value plus one, or by the pad when
-<code>tableo</code> has no character there. This holds however the null string was made,
-and <code>pad</code>, <code>start</code> and <code>length</code> work as they do for any other table. The
-<code>translate</code> of <code>String</code> leaves its string as it was for the same arguments (<a href="../builtins/translate.html#r-bif.translate.tablei.empty">the
-empty table rule</a>), so the two answer differently;
-the last line of the example shows it. The buffer is changed and answered as
-<a href="#r-class.mutablebuffer.changing">the changing rule</a> says.</p>
+<p><code>translate</code> with a <code>tablei</code> that is the null string takes it as an <a href="../builtins/translate.html#r-bif.translate.tablei.empty">empty
+table</a>: no character of the buffer is found in
+it, so the buffer keeps its text, for every <code>tableo</code>, <code>pad</code>, <code>start</code> and
+<code>length</code> that pass their checks. Only an omitted <code>tablei</code> is <a href="../builtins/translate.html#r-bif.translate.tablei.default">the default
+table</a>. This holds however the null string was
+made, and the buffer is changed and answered as <a href="#r-class.mutablebuffer.changing">the changing
+rule</a> says. The last line of the example shows
+the same call on a string.</p>
 <pre><code class="language-rexx">call chg "translate('xy', '')"
 call chg "translate('xy', '', '*')"
 call chg "translate('xy', left('abc', 0), '*')"
@@ -1013,13 +1011,13 @@ chg:
 bad: say arg(1) '=&gt;' condition('o')~code '&lt;' || b~string || '&gt;'
   return
 </code></pre>
-<pre><code class="language-output">translate('xy', '') =&gt; &lt;          &gt; 1
-translate('xy', '', '*') =&gt; &lt;**********&gt; 1
-translate('xy', left('abc', 0), '*') =&gt; &lt;**********&gt; 1
+<pre><code class="language-output">translate('xy', '') =&gt; &lt;Alpha beta&gt; 1
+translate('xy', '', '*') =&gt; &lt;Alpha beta&gt; 1
+translate('xy', left('abc', 0), '*') =&gt; &lt;Alpha beta&gt; 1
 translate(xrange(), '') =&gt; &lt;Alpha beta&gt; 1
-translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') =&gt; &lt;Zlpha beta&gt; 1
-translate(, '', '*', 3) =&gt; &lt;Al********&gt; 1
-translate('xy', '', '*', 3, 4) =&gt; &lt;Al****beta&gt; 1
+translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') =&gt; &lt;Alpha beta&gt; 1
+translate(, '', '*', 3) =&gt; &lt;Alpha beta&gt; 1
+translate('xy', '', '*', 3, 4) =&gt; &lt;Alpha beta&gt; 1
 translate('xy', '', '*', 30) =&gt; &lt;Alpha beta&gt; 1
 translate('xy', '', 'ab') =&gt; 93.922 &lt;Alpha beta&gt;
 &lt;Alpha beta&gt;

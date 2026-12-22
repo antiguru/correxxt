@@ -405,7 +405,7 @@ length patterns, and the next two rules describe them.</p>
 parse value 'abcdefghij' with u &gt; 3 v &lt; (n) w
 say u'|'v'|'w
 </code></pre>
-<pre><code class="language-output">abc|bc|bcdefghij
+<pre><code class="language-output">abc|bc|defghij
 </code></pre>
 <div class="rule" id="r-parse.patterns.length.after"><a href="#r-parse.patterns.length.after">[parse.patterns.length.after]</a></div>
 <p><code>&gt;n</code> puts the point <code>n</code> characters after the start of the previous break,
@@ -429,18 +429,21 @@ say u'|'near'|'rest'|'last
 [ab][][cdefghij]
 [ab][cdefghij][cdefghij]
 [abcdefghij][]
-abcde|de|de|fghij
+abcde|de|fg|hij
 </code></pre>
 <div class="rule" id="r-parse.patterns.length.before"><a href="#r-parse.patterns.length.before">[parse.patterns.length.before]</a></div>
 <p><code>&lt;n</code> puts the point <code>n</code> characters before the start of the previous break,
 limited to position 1, and it does not leave the targets between the previous
 break and <code>&lt;n</code> the piece that the earlier triggers gave them. Those targets
 receive the <code>n</code> characters that lie just before the start of the previous
-break, or the characters from position 1 when fewer lie there, and the next
-piece begins at the point. So <code>&lt;n</code> reads again the text before the break that
-precedes it. It is not the same as <code>-n</code>, which leaves the preceding piece to
-run to the end of the source. When no break precedes it, the start is position
-1 and the targets before <code>&lt;n</code> receive the null string.</p>
+break, or the characters from position 1 when fewer lie there. The point
+then returns to the start of the previous break, so the next piece, and a
+string pattern after <code>&lt;n</code>, begin there and not at the point <code>n</code> characters
+back: <code>&lt;n</code> acts as <code>-n</code> followed by <code>+n</code>, except that the targets receive
+exactly the characters it passes over. So <code>&lt;n</code> reads again the text before the
+break that precedes it. It is not the same as <code>-n</code>, which leaves the preceding
+piece to run to the end of the source. When no break precedes it, the start is
+position 1 and the targets before <code>&lt;n</code> receive the null string.</p>
 <pre><code class="language-rexx">parse value 'abcdefghij' with u 'f' near &lt;3 rest
 say u'|'near'|'rest
 parse value 'abcdefghij' with u 5 near &lt;9 rest
@@ -451,12 +454,18 @@ parse value 'abcdefghij' with u &lt;2 v
 say '['u']['v']'
 parse value 'abcdefghij' with u 5 near -3 rest
 say u'|'near'|'rest
+parse value 'abcdefghij' with u 6 near &lt;2 two +1 rest
+say u'|'near'|'two'|'rest
+parse value 'a,b,c,d' with u 5 near &lt;3 item ',' rest
+say u'|'near'|'item'|'rest
 </code></pre>
-<pre><code class="language-output">abcde|cde|cdefghij
-abcd|abcd|abcdefghij
+<pre><code class="language-output">abcde|cde|fghij
+abcd|abcd|efghij
 abcd||efghij
 [][abcdefghij]
 abcd|efghij|bcdefghij
+abcde|de|f|ghij
+a,b,|,b,|c|d
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft has no <code>&gt;</code> or <code>&lt;</code> pattern: they are an addition

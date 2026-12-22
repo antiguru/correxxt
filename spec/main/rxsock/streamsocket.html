@@ -225,7 +225,7 @@ close: procedure
 <pre><code class="language-output">0 0
 0
 StreamSocket READY
-0
+7
 hello
 READY READY:
 1
@@ -237,12 +237,13 @@ READY READY:
 <p><code>lineOut(string)</code> sends <code>string</code> followed by a carriage return and a line feed,
 and <code>say(string)</code> does the same, though its string is required;
 <code>charOut(string)</code> sends <code>string</code> alone. Each sends all of the string, one send
-after another, and <code>lineOut</code> and <code>charOut</code> answer <code>0</code> once it has gone, which
-makes the stream <code>READY</code>. <code>lineOut</code> with no string sends the line end alone, and
+after another, and <code>lineOut</code> and <code>charOut</code> answer the number of characters sent,
+the line end of <code>lineOut</code> included, once it has gone, which makes the stream
+<code>READY</code>. <code>lineOut</code> with no string sends the line end alone and answers <code>2</code>, and
 <code>charOut</code> of the null string sends nothing and answers <code>0</code>. A send that fails
 makes the stream <code>NOTREADY</code> with the socket's <code>errno</code> in its <code>description</code>;
-<code>lineOut</code> then answers <code>1</code> and <code>charOut</code> the number of characters it did not
-send, and both raise <code>NOTREADY</code>, with an <code>ADDITIONAL</code> that is an Array holding
+<code>lineOut</code> and <code>charOut</code> then answer the number of characters sent before it
+failed, fewer than were asked for, and both raise <code>NOTREADY</code>, with an <code>ADDITIONAL</code> that is an Array holding
 the string <code>Socket</code>. <code>say</code> answers nothing and raises nothing. A stream that has
 been closed is not opened again, so a write after <code>close</code> fails with the <code>errno</code>
 <code>9</code>.</p>
@@ -275,11 +276,11 @@ syntax: say condition('o')~code
   return
 ::requires "streamsocket.cls"
 </code></pre>
-<pre><code class="language-output">0 0 0 0
+<pre><code class="language-output">5 2 0 2
 READY READY:
 abc|xy|z|
 READY:
-1 4 NOTREADY NOTREADY: 9
+0 0 NOTREADY NOTREADY: 9
 NOTREADY 1 Socket
 NOTREADY 1 Socket
 93.901
@@ -354,9 +355,8 @@ READY: READY: 0
 write, which opens it first; until then <code>chars</code> and <code>lines</code> answer <code>0</code>, and once
 it is open they answer <code>1</code>. Where the connection fails, <code>open</code> answers
 <code>NOTREADY:</code> followed by the socket's <code>errno</code>, and the stream is <code>NOTREADY</code> with
-that <code>description</code>. A write on a stream that cannot be opened answers as if
-nothing was sent, <code>1</code> for <code>lineOut</code> and the length of the string for <code>charOut</code>,
-a read answers the null string, and none of them raises <code>NOTREADY</code>.</p>
+that <code>description</code>. A write on a stream that cannot be opened sends nothing and answers <code>0</code>, a read
+answers the null string, and none of them raises <code>NOTREADY</code>.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(1)
 port = srv~getSockName~port
@@ -379,11 +379,11 @@ notready: say 'NOTREADY'
 check: return
 ::requires "streamsocket.cls"
 </code></pre>
-<pre><code class="language-output">0 0 0 1 1
+<pre><code class="language-output">0 0 4 1 1
 hi|
 NOTREADY: ECONNREFUSED
 NOTREADY NOTREADY: ECONNREFUSED
-1 3 [] []
+0 0 [] []
 READY: READY: 0 0 0
 </code></pre>
 <h2 id="state-and-closing"><a class="header" href="#state-and-closing">State and closing</a></h2>

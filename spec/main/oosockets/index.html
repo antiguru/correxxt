@@ -354,9 +354,10 @@ use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (<code>ECONNRESET</code>) and a write to one that cannot take output (<code>EPIPE</code>);
 <code>CERTIFICATE</code> where TLS refuses the other
-end's certificate, or finds none where one is required
+end's certificate, or finds none where one is required, and where the other
+end's alert says it refuses this end's
 (<a href="tlssocket.html#r-oosockets.tlssocket.failures.kind">the failure kinds of TLS</a>); <code>REVOKED</code>
-where the certificate refused is revoked; <code>PERMISSION</code> where the system does
+where the certificate refused is revoked, by this end or by the other; <code>PERMISSION</code> where the system does
 not allow the call; and <code>OTHER</code> for any other failure.</p>
 <pre><code class="language-rexx">t = .TCPServerSocket~new(0, "127.0.0.1")
 s = .TCPServerSocket~new(0, "127.0.0.1")
@@ -409,9 +410,10 @@ explicitly</a> only.</p>
 explicitly, the system decides whether its server's certificate is trusted,
 with the certificates it trusts and by its own rules: on Windows and macOS,
 the system's own verification; elsewhere, the certificates of the system's
-store. The package itself checks no revocation. Where the system's store holds
-no certificate, no server's certificate is trusted, and the handshake fails
-with the words <code>certificate is not trusted</code>. Any other failure of the system
+store. The package itself checks no revocation there, <a href="tlsoptions.html#r-oosockets.tlsoptions.revocationlist.check">revocation
+lists</a> given or not. Where the
+system's store holds no certificate, no server's certificate is trusted, and
+the handshake fails with the words <code>certificate is not trusted</code>. Any other failure of the system
 to make its verifier is a failure of the client, reported as a failure of the
 system (<a href="#r-oosockets.index.errors.what">the words rule</a>).</p>
 <div class="rule" id="r-oosockets.index.trust.explicit"><a href="#r-oosockets.index.trust.explicit">[oosockets.index.trust.explicit]</a></div>
@@ -440,8 +442,8 @@ its key usage, its basic constraints or an extension it marks critical.</p>
 of these words, the same on every system: <code>certificate has expired</code>,
 <code>certificate is not valid yet</code>, <code>certificate does not match the host name</code>,
 <code>certificate is not trusted</code>, <code>certificate is not for a TLS server</code>,
-<code>certificate is not for a TLS client</code>, <code>certificate is revoked</code>, <code>certificate is not one of those pinned</code>, and, for a server that requires a client's
-certificate, <code>the client sent no certificate</code>.</p>
+<code>certificate is not for a TLS client</code>, <code>certificate is revoked</code>, <code>certificate is not one of those pinned</code>, <code>revocation list is not valid</code>, and, for a server
+that requires a client's certificate, <code>the client sent no certificate</code>.</p>
 <h2 id="lookups"><a class="header" href="#lookups">Lookups</a></h2>
 <div class="rule" id="r-oosockets.index.lookups"><a href="#r-oosockets.index.lookups">[oosockets.index.lookups]</a></div>
 <p>A name is looked up by the system's resolver, off the activity that asked: the

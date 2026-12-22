@@ -811,12 +811,10 @@ SysClose calls answer EBADF for them. In ooRexx a program can close them
 prints an error and exits 9. ooRexx exits 0 and the lines go to a queue no
 later process reaches.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.rxqueue.deviation.93"><code>env.commands.rxqueue.deviation.93</code></a>.</p>
-<h2 id="deviation-94"><a class="header" href="#deviation-94">94. A null TRANSLATE input table</a></h2>
-<p>A <code>tablei</code> given as the null string is a table with no characters, however
-the null string was produced. ooRexx takes a null string from some builtins
-as an omitted <code>tablei</code>. The <a href="builtins/translate.html#r-bif.translate.deviation.94">TRANSLATE page</a>
-states it.</p>
-<p class="deviation-uses">Stated in <a href="builtins/translate.html#r-bif.translate.deviation.94"><code>bif.translate.deviation.94</code></a>.</p>
+<h2 id="deviation-94"><a class="header" href="#deviation-94">94. Withdrawn</a></h2>
+<p>A <code>tablei</code> given as the null string is an empty table on correxxt and on
+ooRexx r14230, however the null string was produced. See the <a href="builtins/translate.html#r-bif.translate.tablei.empty.produced">rule for
+TRANSLATE</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-95"><a class="header" href="#deviation-95">95. A native handle used after its object is collected</a></h2>
 <p>An extension may keep a local object reference past the native call that
 received it and use it in a later call: the reference names the same object
@@ -2001,14 +1999,12 @@ which then do what they do without it
 (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">rule</a>). Ruled by the owner on
 2026-12-15 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.223"><code>oosockets.dns.deviation.223</code></a>, <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223"><code>oosockets.tcpsocket.deviation.223</code></a>, <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223"><code>oosockets.tlsoptions.deviation.223</code></a>, <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.223"><code>oosockets.udpsocket.deviation.223</code></a>.</p>
-<h2 id="deviation-224"><a class="header" href="#deviation-224">224. A close from another activity leaves NOTREADY:closed</a></h2>
-<p>A read or a write of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package that waits
-while another activity closes the socket, by <code>close</code>, a <code>close</code> that lingers or
-<code>abort</code>, ends with <code>NOTREADY</code>, the description
-<code>NOTREADY:closed</code>, which the ooSockets book gives for a socket this program
-closed. ooRexx raises <code>NOTREADY</code> with the description <code>ERROR:EBADF socket is closed</code> there (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224">rule</a>). Ruled by the
-owner on 2026-12-15 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224"><code>oosockets.tcpsocket.deviation.224</code></a>.</p>
+<h2 id="deviation-224"><a class="header" href="#deviation-224">224. Withdrawn</a></h2>
+<p>A read or a write of a <code>TCPSocket</code> that waits while another activity closes
+the socket ends with the description <code>NOTREADY:closed</code> on correxxt and on
+ooRexx r14230. See the <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others.description">rule for
+TCPSocket</a>. Withdrawn on
+2026-12-21.</p>
 <h2 id="deviation-225"><a class="header" href="#deviation-225">225. bufferOutput takes no .nil</a></h2>
 <p>Setting <code>bufferOutput</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package to
 <code>.nil</code> raises <code>SYNTAX 88.917</code>, as any other value that is not <code>.true</code>,
@@ -2032,13 +2028,11 @@ returns only the bytes it had taken in
 (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227">rule</a>). Ruled by the owner on
 2026-12-16 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227"><code>oosockets.tcpsocket.deviation.227</code></a>.</p>
-<h2 id="deviation-228"><a class="header" href="#deviation-228">228. IP_TOS outside a byte raises</a></h2>
-<p>Setting the option <code>IP_TOS</code> of a socket of the <code>oosockets.cls</code> package to a
-value outside 0 to 255 raises <code>SYNTAX 48.3</code> with <code>EINVAL</code>. ooRexx keeps the
-value's low byte, so that 300 becomes 44
-(<a href="oosockets/options.html#r-oosockets.options.deviation.228">rule</a>). Ruled by the owner on 2026-12-16
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/options.html#r-oosockets.options.deviation.228"><code>oosockets.options.deviation.228</code></a>.</p>
+<h2 id="deviation-228"><a class="header" href="#deviation-228">228. Withdrawn</a></h2>
+<p>A value of <code>IP_TOS</code> outside 0 to 255 raises <code>SYNTAX 88.907</code> with the bounds on
+correxxt and on ooRexx r14230, as do values outside the bounds of
+<code>IPV6_TCLASS</code>, <code>IP_TTL</code> and <code>IPV6_UNICAST_HOPS</code>. See the <a href="oosockets/options.html#r-oosockets.options.range">rule for the
+bounds</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-229"><a class="header" href="#deviation-229">229. SO_LINGER takes a fraction of a second</a></h2>
 <p>The option <code>SO_LINGER</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package takes
 its seconds with a fraction, as the <code>linger</code> attribute does, so that what it
@@ -2071,24 +2065,14 @@ ooRexx writes them as hexadecimal groups (<code>::ffff:102:304</code>)
 (<a href="oosockets/dns.html#r-oosockets.dns.deviation.232">rule</a>). Ruled by the owner on 2026-12-16
 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.232"><code>oosockets.dns.deviation.232</code></a>.</p>
-<h2 id="deviation-233"><a class="header" href="#deviation-233">233. A socket on 0.0.0.0 answers from where the question came</a></h2>
-<p>A <code>UDPSocket</code> of the <code>oosockets.cls</code> package made with the address <code>0.0.0.0</code>
-or <code>::</code> sends a datagram to one of its recent senders from the machine's
-address that sender's datagram came to, as a socket made without an address
-does, while the datagrams it receives keep <code>0.0.0.0</code> or <code>::</code> as their
-<code>localAddress</code>. ooRexx sends from the address the system chooses, so that a
-sender that waits for the answer from where it sent the question never gets it
-(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233"><code>oosockets.udpsocket.deviation.233</code></a>.</p>
-<h2 id="deviation-234"><a class="header" href="#deviation-234">234. A UDP peek leaves a reported error</a></h2>
-<p><code>peek</code> of a <code>UDPSocket</code> of the <code>oosockets.cls</code> package raises an error the
-system reported for the socket, such as a refused connection, and leaves it,
-so that the next <code>receive</code> raises it as well and clears it. ooRexx's <code>peek</code>
-uses the error up, and the next <code>receive</code> waits for a datagram
-(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234"><code>oosockets.udpsocket.deviation.234</code></a>.</p>
+<h2 id="deviation-233"><a class="header" href="#deviation-233">233. Withdrawn</a></h2>
+<p>A <code>UDPSocket</code> made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the address
+its datagram came to on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.from.every">rule for
+UDPSocket</a>. Withdrawn on 2026-12-21.</p>
+<h2 id="deviation-234"><a class="header" href="#deviation-234">234. Withdrawn</a></h2>
+<p>A <code>UDPSocket</code>'s <code>peek</code> leaves an error the system reported for the next
+<code>receive</code> on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">rule for
+UDPSocket</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-235"><a class="header" href="#deviation-235">235. A blocked native call returns after a nested construct it let run</a></h2>
 <p>While a call into a native library that is not built in, or a wait for an
 answer of the API service, has kept an activity off the interpreter for longer
@@ -2295,16 +2279,11 @@ derivations together take more than 10,000,000 iterations of their hash, raises
 (<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.249">rule</a>). Ruled by the owner on
 2026-12-18 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.249"><code>oosockets.tlsoptions.deviation.249</code></a>.</p>
-<h2 id="deviation-250"><a class="header" href="#deviation-250">250. Names in SOA data are written out</a></h2>
-<p>The <code>rdata</code> and <code>data</code> of an <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> or <code>MINFO</code> record, and of
-the other types RFC 1035 defines with names, that <code>Network~lookup</code> of the
-<code>oosockets.cls</code> package returns hold, where the data can be read as the type's,
-each name written out in full, as RFC
-3597's section 4 says a reader of those types must take them. ooRexx leaves the
-compression pointers the server sent, which mean nothing outside the server's
-message (<a href="oosockets/dns.html#r-oosockets.dns.deviation.250">rule</a>). Ruled by the owner on
-2026-12-19 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.250"><code>oosockets.dns.deviation.250</code></a>.</p>
+<h2 id="deviation-250"><a class="header" href="#deviation-250">250. Withdrawn</a></h2>
+<p>The names in the data of an <code>SOA</code> record and the other types RFC 1035 defines
+with names are written out in full on correxxt and on ooRexx r14230. See the
+<a href="oosockets/dns.html#r-oosockets.dns.record.rdata.names">rule for DNSRecord</a>. Withdrawn on
+2026-12-21.</p>
 <h2 id="deviation-251"><a class="header" href="#deviation-251">251. A TLS name that is no host name is refused</a></h2>
 <p><code>startTLS</code> of the <code>oosockets.cls</code> package, given a name that is no host name
 or address, such as <code>""</code>, raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> before any handshake and closes the socket, and <code>TLSSocket~new</code> given

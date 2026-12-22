@@ -326,10 +326,10 @@
 <a href=#326 id=326 data-nosnippet>326</a>    }
 <a href=#327 id=327 data-nosnippet>327</a>}
 <a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a><span class="doccomment">/// One byte as the caseless comparison reads it: upcased, then taken as a signed
-<a href=#330 id=330 data-nosnippet>330</a>/// `char`, so a byte from `0x80` up orders below every ASCII byte.
-<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">fn </span>caseless_byte(byte: u8) -&gt; i8 {
-<a href=#332 id=332 data-nosnippet>332</a>    i8::from_ne_bytes([byte.to_ascii_uppercase()])
+<a href=#329 id=329 data-nosnippet>329</a><span class="doccomment">/// One byte as the caseless comparison reads it: upcased as an unsigned value,
+<a href=#330 id=330 data-nosnippet>330</a>/// so a byte from `0x80` up orders above every ASCII byte.
+<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">fn </span>caseless_byte(byte: u8) -&gt; u8 {
+<a href=#332 id=332 data-nosnippet>332</a>    byte.to_ascii_uppercase()
 <a href=#333 id=333 data-nosnippet>333</a>}
 <a href=#334 id=334 data-nosnippet>334</a>
 <a href=#335 id=335 data-nosnippet>335</a><span class="doccomment">/// Compares two byte runs of one length, case-sensitively as `memcmp` does or

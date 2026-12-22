@@ -24031,7 +24031,7 @@ length patterns, and the next two rules describe them.</p>
 parse value 'abcdefghij' with u &gt; 3 v &lt; (n) w
 say u'|'v'|'w
 </code></pre>
-<pre><code class="language-output">abc|bc|bcdefghij
+<pre><code class="language-output">abc|bc|defghij
 </code></pre>
 <div class="rule" id="r-parse.patterns.length.after"><a href="parsing/patterns.html#r-parse.patterns.length.after">[parse.patterns.length.after]</a></div>
 <p><code>&gt;n</code> puts the point <code>n</code> characters after the start of the previous break,
@@ -24055,18 +24055,21 @@ say u'|'near'|'rest'|'last
 [ab][][cdefghij]
 [ab][cdefghij][cdefghij]
 [abcdefghij][]
-abcde|de|de|fghij
+abcde|de|fg|hij
 </code></pre>
 <div class="rule" id="r-parse.patterns.length.before"><a href="parsing/patterns.html#r-parse.patterns.length.before">[parse.patterns.length.before]</a></div>
 <p><code>&lt;n</code> puts the point <code>n</code> characters before the start of the previous break,
 limited to position 1, and it does not leave the targets between the previous
 break and <code>&lt;n</code> the piece that the earlier triggers gave them. Those targets
 receive the <code>n</code> characters that lie just before the start of the previous
-break, or the characters from position 1 when fewer lie there, and the next
-piece begins at the point. So <code>&lt;n</code> reads again the text before the break that
-precedes it. It is not the same as <code>-n</code>, which leaves the preceding piece to
-run to the end of the source. When no break precedes it, the start is position
-1 and the targets before <code>&lt;n</code> receive the null string.</p>
+break, or the characters from position 1 when fewer lie there. The point
+then returns to the start of the previous break, so the next piece, and a
+string pattern after <code>&lt;n</code>, begin there and not at the point <code>n</code> characters
+back: <code>&lt;n</code> acts as <code>-n</code> followed by <code>+n</code>, except that the targets receive
+exactly the characters it passes over. So <code>&lt;n</code> reads again the text before the
+break that precedes it. It is not the same as <code>-n</code>, which leaves the preceding
+piece to run to the end of the source. When no break precedes it, the start is
+position 1 and the targets before <code>&lt;n</code> receive the null string.</p>
 <pre><code class="language-rexx">parse value 'abcdefghij' with u 'f' near &lt;3 rest
 say u'|'near'|'rest
 parse value 'abcdefghij' with u 5 near &lt;9 rest
@@ -24077,12 +24080,18 @@ parse value 'abcdefghij' with u &lt;2 v
 say '['u']['v']'
 parse value 'abcdefghij' with u 5 near -3 rest
 say u'|'near'|'rest
+parse value 'abcdefghij' with u 6 near &lt;2 two +1 rest
+say u'|'near'|'two'|'rest
+parse value 'a,b,c,d' with u 5 near &lt;3 item ',' rest
+say u'|'near'|'item'|'rest
 </code></pre>
-<pre><code class="language-output">abcde|cde|cdefghij
-abcd|abcd|abcdefghij
+<pre><code class="language-output">abcde|cde|fghij
+abcd|abcd|efghij
 abcd||efghij
 [][abcdefghij]
 abcd|efghij|bcdefghij
+abcde|de|f|ghij
+a,b,|,b,|c|d
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft has no <code>&gt;</code> or <code>&lt;</code> pattern: they are an addition
@@ -78547,8 +78556,8 @@ is the answer: the buffer takes the characters that the string method would
 answer for its characters as its new text, and the method answers the buffer
 itself, not a new string. A call that raises an error leaves the buffer as it
 was. The size grows as <a href="classes/mutablebuffer.html#r-class.mutablebuffer.size">the size rule</a> says. A
-<code>tablei</code> of <code>translate</code> that is the null string is the exception: <a href="classes/mutablebuffer.html#r-class.mutablebuffer.translate.null">the next
-rule</a> says what the buffer does with it.</p>
+<code>tablei</code> of <code>translate</code> that is the null string is an <a href="classes/mutablebuffer.html#r-class.mutablebuffer.translate.null">empty
+table</a>.</p>
 <pre><code class="language-rexx">t = 'Alpha beta  GAMMA delta'
 call chg "changeStr('a', 'AA')"
 call chg "caselessChangeStr('a', '-', 2)"
@@ -78599,16 +78608,14 @@ upper(1, 2, 3) =&gt; 93.902 &lt;Alpha beta  GAMMA delta&gt; 1
 lower('x') =&gt; 93.924 &lt;Alpha beta  GAMMA delta&gt; 1
 </code></pre>
 <div class="rule" id="r-class.mutablebuffer.translate.null"><a href="classes/mutablebuffer.html#r-class.mutablebuffer.translate.null">[class.mutablebuffer.translate.null]</a></div>
-<p><code>translate</code> with a <code>tablei</code> that is the null string reads it as if <code>tablei</code> were
-omitted, so that every character of the buffer is looked up in <a href="classes/../builtins/translate.html#r-bif.translate.tablei.default">the default
-table</a>: a character is replaced by the character
-of <code>tableo</code> at the position of its byte value plus one, or by the pad when
-<code>tableo</code> has no character there. This holds however the null string was made,
-and <code>pad</code>, <code>start</code> and <code>length</code> work as they do for any other table. The
-<code>translate</code> of <code>String</code> leaves its string as it was for the same arguments (<a href="classes/../builtins/translate.html#r-bif.translate.tablei.empty">the
-empty table rule</a>), so the two answer differently;
-the last line of the example shows it. The buffer is changed and answered as
-<a href="classes/mutablebuffer.html#r-class.mutablebuffer.changing">the changing rule</a> says.</p>
+<p><code>translate</code> with a <code>tablei</code> that is the null string takes it as an <a href="classes/../builtins/translate.html#r-bif.translate.tablei.empty">empty
+table</a>: no character of the buffer is found in
+it, so the buffer keeps its text, for every <code>tableo</code>, <code>pad</code>, <code>start</code> and
+<code>length</code> that pass their checks. Only an omitted <code>tablei</code> is <a href="classes/../builtins/translate.html#r-bif.translate.tablei.default">the default
+table</a>. This holds however the null string was
+made, and the buffer is changed and answered as <a href="classes/mutablebuffer.html#r-class.mutablebuffer.changing">the changing
+rule</a> says. The last line of the example shows
+the same call on a string.</p>
 <pre><code class="language-rexx">call chg "translate('xy', '')"
 call chg "translate('xy', '', '*')"
 call chg "translate('xy', left('abc', 0), '*')"
@@ -78629,13 +78636,13 @@ chg:
 bad: say arg(1) '=&gt;' condition('o')~code '&lt;' || b~string || '&gt;'
   return
 </code></pre>
-<pre><code class="language-output">translate('xy', '') =&gt; &lt;          &gt; 1
-translate('xy', '', '*') =&gt; &lt;**********&gt; 1
-translate('xy', left('abc', 0), '*') =&gt; &lt;**********&gt; 1
+<pre><code class="language-output">translate('xy', '') =&gt; &lt;Alpha beta&gt; 1
+translate('xy', '', '*') =&gt; &lt;Alpha beta&gt; 1
+translate('xy', left('abc', 0), '*') =&gt; &lt;Alpha beta&gt; 1
 translate(xrange(), '') =&gt; &lt;Alpha beta&gt; 1
-translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') =&gt; &lt;Zlpha beta&gt; 1
-translate(, '', '*', 3) =&gt; &lt;Al********&gt; 1
-translate('xy', '', '*', 3, 4) =&gt; &lt;Al****beta&gt; 1
+translate(xrange('00'x, '40'x) || 'Z' || xrange('42'x, 'ff'x), '') =&gt; &lt;Alpha beta&gt; 1
+translate(, '', '*', 3) =&gt; &lt;Alpha beta&gt; 1
+translate('xy', '', '*', 3, 4) =&gt; &lt;Alpha beta&gt; 1
 translate('xy', '', '*', 30) =&gt; &lt;Alpha beta&gt; 1
 translate('xy', '', 'ab') =&gt; 93.922 &lt;Alpha beta&gt;
 &lt;Alpha beta&gt;
@@ -121957,9 +121964,10 @@ comes before every lower case one, and the bytes between <code>Z</code> and <cod
 <code>[</code> and <code>_</code>, come between them. With <code>I</code>, the letters <code>a</code> to <code>z</code> are compared
 as the letters <code>A</code> to <code>Z</code>, so that an item and the same item in another case
 are equal and keep the order they had, and the bytes between
-<code>Z</code> and <code>a</code> come after every letter. With <code>I</code>, the bytes <code>80</code> to <code>FF</code> are less
-than the bytes <code>00</code> to <code>7F</code>, in the order of their values among themselves,
-whereas with <code>C</code> they are greater. With <code>D</code> the order of both is reversed.</p>
+<code>Z</code> and <code>a</code> come after every letter. With <code>I</code>, as with <code>C</code>, the bytes <code>80</code> to
+<code>FF</code> are greater than the bytes <code>00</code> to <code>7F</code> and are not folded, so they come
+in the order of their values after every ASCII byte. With <code>D</code> the order of both
+is reversed.</p>
 <pre><code class="language-rexx">call fill 'Zed', 'apple', 'Mango', '_x', '[y'
 call SysStemSort 's.'
 say dump()
@@ -121995,8 +122003,8 @@ dump: procedure expose s.
 [A] [a] [b] [B]
 [b] [B] [A] [a]
 61 7F 80 E9 FF
-80 E9 FF 61 7F
-7F 61 FF E9 80
+61 7F 80 E9 FF
+FF E9 80 7F 61
 </code></pre>
 <h2 id="columns"><a class="header" href="#columns">Columns</a></h2>
 <div class="rule" id="r-util.sysstemsort.cols"><a href="rexxutil/sysstemsort.html#r-util.sysstemsort.cols">[util.sysstemsort.cols]</a></div>
@@ -129974,7 +129982,7 @@ close: procedure
 <pre><code class="language-output">0 0
 0
 StreamSocket READY
-0
+7
 hello
 READY READY:
 1
@@ -129986,12 +129994,13 @@ READY READY:
 <p><code>lineOut(string)</code> sends <code>string</code> followed by a carriage return and a line feed,
 and <code>say(string)</code> does the same, though its string is required;
 <code>charOut(string)</code> sends <code>string</code> alone. Each sends all of the string, one send
-after another, and <code>lineOut</code> and <code>charOut</code> answer <code>0</code> once it has gone, which
-makes the stream <code>READY</code>. <code>lineOut</code> with no string sends the line end alone, and
+after another, and <code>lineOut</code> and <code>charOut</code> answer the number of characters sent,
+the line end of <code>lineOut</code> included, once it has gone, which makes the stream
+<code>READY</code>. <code>lineOut</code> with no string sends the line end alone and answers <code>2</code>, and
 <code>charOut</code> of the null string sends nothing and answers <code>0</code>. A send that fails
 makes the stream <code>NOTREADY</code> with the socket's <code>errno</code> in its <code>description</code>;
-<code>lineOut</code> then answers <code>1</code> and <code>charOut</code> the number of characters it did not
-send, and both raise <code>NOTREADY</code>, with an <code>ADDITIONAL</code> that is an Array holding
+<code>lineOut</code> and <code>charOut</code> then answer the number of characters sent before it
+failed, fewer than were asked for, and both raise <code>NOTREADY</code>, with an <code>ADDITIONAL</code> that is an Array holding
 the string <code>Socket</code>. <code>say</code> answers nothing and raises nothing. A stream that has
 been closed is not opened again, so a write after <code>close</code> fails with the <code>errno</code>
 <code>9</code>.</p>
@@ -130024,11 +130033,11 @@ syntax: say condition('o')~code
   return
 ::requires "streamsocket.cls"
 </code></pre>
-<pre><code class="language-output">0 0 0 0
+<pre><code class="language-output">5 2 0 2
 READY READY:
 abc|xy|z|
 READY:
-1 4 NOTREADY NOTREADY: 9
+0 0 NOTREADY NOTREADY: 9
 NOTREADY 1 Socket
 NOTREADY 1 Socket
 93.901
@@ -130103,9 +130112,8 @@ READY: READY: 0
 write, which opens it first; until then <code>chars</code> and <code>lines</code> answer <code>0</code>, and once
 it is open they answer <code>1</code>. Where the connection fails, <code>open</code> answers
 <code>NOTREADY:</code> followed by the socket's <code>errno</code>, and the stream is <code>NOTREADY</code> with
-that <code>description</code>. A write on a stream that cannot be opened answers as if
-nothing was sent, <code>1</code> for <code>lineOut</code> and the length of the string for <code>charOut</code>,
-a read answers the null string, and none of them raises <code>NOTREADY</code>.</p>
+that <code>description</code>. A write on a stream that cannot be opened sends nothing and answers <code>0</code>, a read
+answers the null string, and none of them raises <code>NOTREADY</code>.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(1)
 port = srv~getSockName~port
@@ -130128,11 +130136,11 @@ notready: say 'NOTREADY'
 check: return
 ::requires "streamsocket.cls"
 </code></pre>
-<pre><code class="language-output">0 0 0 1 1
+<pre><code class="language-output">0 0 4 1 1
 hi|
 NOTREADY: ECONNREFUSED
 NOTREADY NOTREADY: ECONNREFUSED
-1 3 [] []
+0 0 [] []
 READY: READY: 0 0 0
 </code></pre>
 <h2 id="state-and-closing"><a class="header" href="#state-and-closing">State and closing</a></h2>
@@ -131065,9 +131073,10 @@ use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (<code>ECONNRESET</code>) and a write to one that cannot take output (<code>EPIPE</code>);
 <code>CERTIFICATE</code> where TLS refuses the other
-end's certificate, or finds none where one is required
+end's certificate, or finds none where one is required, and where the other
+end's alert says it refuses this end's
 (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.failures.kind">the failure kinds of TLS</a>); <code>REVOKED</code>
-where the certificate refused is revoked; <code>PERMISSION</code> where the system does
+where the certificate refused is revoked, by this end or by the other; <code>PERMISSION</code> where the system does
 not allow the call; and <code>OTHER</code> for any other failure.</p>
 <pre><code class="language-rexx">t = .TCPServerSocket~new(0, "127.0.0.1")
 s = .TCPServerSocket~new(0, "127.0.0.1")
@@ -131120,9 +131129,10 @@ explicitly</a> only.</p>
 explicitly, the system decides whether its server's certificate is trusted,
 with the certificates it trusts and by its own rules: on Windows and macOS,
 the system's own verification; elsewhere, the certificates of the system's
-store. The package itself checks no revocation. Where the system's store holds
-no certificate, no server's certificate is trusted, and the handshake fails
-with the words <code>certificate is not trusted</code>. Any other failure of the system
+store. The package itself checks no revocation there, <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.revocationlist.check">revocation
+lists</a> given or not. Where the
+system's store holds no certificate, no server's certificate is trusted, and
+the handshake fails with the words <code>certificate is not trusted</code>. Any other failure of the system
 to make its verifier is a failure of the client, reported as a failure of the
 system (<a href="oosockets/index.html#r-oosockets.index.errors.what">the words rule</a>).</p>
 <div class="rule" id="r-oosockets.index.trust.explicit"><a href="oosockets/index.html#r-oosockets.index.trust.explicit">[oosockets.index.trust.explicit]</a></div>
@@ -131151,8 +131161,8 @@ its key usage, its basic constraints or an extension it marks critical.</p>
 of these words, the same on every system: <code>certificate has expired</code>,
 <code>certificate is not valid yet</code>, <code>certificate does not match the host name</code>,
 <code>certificate is not trusted</code>, <code>certificate is not for a TLS server</code>,
-<code>certificate is not for a TLS client</code>, <code>certificate is revoked</code>, <code>certificate is not one of those pinned</code>, and, for a server that requires a client's
-certificate, <code>the client sent no certificate</code>.</p>
+<code>certificate is not for a TLS client</code>, <code>certificate is revoked</code>, <code>certificate is not one of those pinned</code>, <code>revocation list is not valid</code>, and, for a server
+that requires a client's certificate, <code>the client sent no certificate</code>.</p>
 <h2 id="lookups"><a class="header" href="#lookups">Lookups</a></h2>
 <div class="rule" id="r-oosockets.index.lookups"><a href="oosockets/index.html#r-oosockets.index.lookups">[oosockets.index.lookups]</a></div>
 <p>A name is looked up by the system's resolver, off the activity that asked: the
@@ -131521,7 +131531,7 @@ done: c~close; srv~close
 <pre><code class="language-output">1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="networklookup-and-dnsrecord"><a class="header" href="#networklookup-and-dnsrecord">Network~lookup and DNSRecord</a></h1>
-<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-230">D230</a>, <a href="oosockets/../deviations.html#deviation-231">D231</a>, <a href="oosockets/../deviations.html#deviation-232">D232</a>, <a href="oosockets/../deviations.html#deviation-240">D240</a>, <a href="oosockets/../deviations.html#deviation-250">D250</a></p>
+<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-230">D230</a>, <a href="oosockets/../deviations.html#deviation-231">D231</a>, <a href="oosockets/../deviations.html#deviation-232">D232</a>, <a href="oosockets/../deviations.html#deviation-240">D240</a></p>
 <p><code>Network~lookup</code> of <a href="oosockets/index.html">the ooSockets package</a> asks the name servers for
 the records of a name of one type, and returns each as a <code>DNSRecord</code>. Unlike
 the <a href="oosockets/index.html#r-oosockets.index.lookups">other lookups</a>, it does not go through the
@@ -131930,9 +131940,52 @@ say r~strings~items r~text r~data
 <p>A name, a record's <code>name</code> and <code>host</code>, is written as zone files write it: its
 labels joined by dots, without the final dot, and <code>.</code> for the root; in a label,
 <code>\.</code> for a dot, <code>\\</code> for a backslash, and <code>\</code> and three decimal digits for a
-byte that is not a visible ASCII character (a blank is <code>\032</code>). The <code>name</code> is
-that of the record, which is the name asked for, or, where that name is an
-alias, the name the answer gives the record.</p>
+byte that is not a visible ASCII character (a blank is <code>\032</code>), but for the
+labels of a service instance (<a href="oosockets/dns.html#r-oosockets.dns.record.names.instance">the instance
+rule</a>). The <code>name</code> is that of the
+record, which is the name asked for, or, where that name is an alias, the name
+the answer gives the record.</p>
+<div class="rule" id="r-oosockets.dns.record.names.instance"><a href="oosockets/dns.html#r-oosockets.dns.record.names.instance">[oosockets.dns.record.names.instance]</a></div>
+<p>The labels of a name that come before a service and its protocol, a label of an
+underscore and at least one more byte followed by <code>_tcp</code> or <code>_udp</code> in any case
+(DNS service discovery, RFC 6763), are the name of an instance of the service,
+which is text in UTF-8, and are written as that text: in them <code>\.</code> is a dot,
+<code>\\</code> a backslash, and <code>\</code> and three decimal digits stand only for a byte that
+is not part of UTF-8 and for each byte of a character that is not seen: one of
+Unicode's general categories <code>Cc</code>, <code>Cf</code>, <code>Zl</code> and <code>Zp</code>, or of the blocks
+U+2060 to U+206F and U+E0000 to U+E007F. Where a name has several such pairs,
+every label before the last of them is so written. The service's label, the
+protocol's and the labels after them are written as any other.</p>
+<pre><code class="language-rexx">s = .Dns~new
+tail = "04"x"_ipp" || "04"x"_tcp" || "07"x"example" || "04"x"test" || "00"x
+do instance over .array~of("B" || "C3BC"x || "ro Drucker", "a" || "E2808B"x || "b", "a" || "FC"x)
+  rdata = instance~length~d2c || instance || tail
+  s~start("answer", 0, "C00C000C000100000E10"x || rdata~length~d2c(2) || rdata)
+  say .Network~lookup("_ipp._tcp.example.test", "PTR")[1]~host
+end
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+</code></pre>
+<pre><code class="language-output">Büro Drucker._ipp._tcp.example.test
+a\226\128\139b._ipp._tcp.example.test
+a\252._ipp._tcp.example.test
+</code></pre>
 <div class="rule" id="r-oosockets.dns.record.type"><a href="oosockets/dns.html#r-oosockets.dns.record.type">[oosockets.dns.record.type]</a></div>
 <p><code>type</code> is the type's name for one of the eight types, in upper case, and
 <code>TYPE</code> followed by its number for any other.</p>
@@ -131952,15 +132005,15 @@ the bytes in upper-case hexadecimal.</p>
 <p><code>rdata</code> is the record's data as bytes. A name in the data of one of the eight
 types is written out in full, label by label, however the server compressed it,
 so that the bytes are the record's own whichever server sent them. So is each
-name in the data of the other types that RFC 1035 defines with names, <code>MD</code>,
-<code>MF</code>, <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> and <code>MINFO</code> (3, 4, 6, 7, 8, 9 and 14), whose
-<code>data</code> is the generic form of those bytes (<a href="oosockets/dns.html#r-oosockets.dns.deviation.250">the deviation
-rule</a>). A record of one of those seven types
-whose data cannot be read as its type's, because a name is cut short or a byte
-is missing or left over, keeps the bytes as the server sent them and gives them
-in the generic form, as the data of a type with no layout here is, and it does
-not make the answer unreadable. A record of one of the eight types whose data is
-not its type's is still an answer that cannot be read.</p>
+name in the data of the other types that RFC 3597's section 4 names as holding
+names a server may compress: <code>MD</code>, <code>MF</code>, <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> and <code>MINFO</code>
+(3, 4, 6, 7, 8, 9 and 14), and <code>RP</code>, <code>AFSDB</code>, <code>RT</code>, <code>SIG</code>, <code>PX</code>, <code>NXT</code> and
+<code>NAPTR</code> (17, 18, 21, 24, 26, 30 and 35), whose <code>data</code> is the generic form of
+those bytes (<a href="oosockets/dns.html#r-oosockets.dns.record.rdata.names">the SOA rule</a>). In those,
+the bytes after the last name are kept as the server sent them, however many
+they are. Data of one of those types that ends before its last name does,
+because a name or a field before it is cut short, makes the answer one that
+cannot be read, as data of one of the eight types that is not its type's does.</p>
 <pre><code class="language-rexx">s = .Dns~new
 s~start("answer", 0, "C00C000F000100000E100009000A046D61696CC00C"x)
 r = .Network~lookup("example.test", 15)[1]
@@ -131969,9 +132022,16 @@ say r~rdata~c2x
 s~start("answer", 0, "C00C0101000100000E1000050005697373"x)
 r = .Network~lookup("example.test", 257)[1]
 say r~type r~data (r~rdata == "0005697373"x)
-s~start("answer", 0, "C00C0006000100000E1000020102"x)
-r = .Network~lookup("example.test", 6)[1]
+s~start("answer", 0, "C00C0011000100000E100006016DC00CC00C"x)
+r = .Network~lookup("example.test", 17)[1]
 say r~type r~data
+s~start("answer", 0, "C00C0006000100000E1000020102"x)
+.Network~nameServerAttempts = 1
+signal on syntax
+r = .Network~lookup("example.test", 6)[1]
+syntax:
+c = condition("o")
+say c~code c~additional[2]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -131994,7 +132054,38 @@ say r~type r~data
 <pre><code class="language-output">MX 10 mail.example.test
 000A046D61696C076578616D706C65047465737400
 TYPE257 \# 5 0005697373 1
-TYPE6 \# 2 0102
+TYPE17 \# 30 016D076578616D706C65047465737400076578616D706C65047465737400
+48.3 BADANSWER
+</code></pre>
+<div class="rule" id="r-oosockets.dns.record.rdata.names"><a href="oosockets/dns.html#r-oosockets.dns.record.rdata.names">[oosockets.dns.record.rdata.names]</a></div>
+<p>The names in the data of an <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> or <code>MINFO</code> record, and of
+the other types RFC 1035 defines with names, where the data can be read as the
+type's, are written out in full in its <code>rdata</code> and <code>data</code>, as RFC 3597's
+section 4 says a reader of those types must take them, not left as the
+pointers the server compressed them with.</p>
+<pre><code class="language-rexx">s = .Dns~new
+s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
+say .Network~lookup("example.test", 6)[1]~data
+::requires "oosockets.cls"
+::class Dns
+::method init
+  expose u
+  u = .UDPSocket~new(0, "127.0.0.1")
+  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
+::method answer unguarded
+  expose u
+  use arg code, record = ""
+  d = u~receive
+  q = d~data
+  pos = 13
+  do while q~subchar(pos) \== "00"x
+    pos += q~subchar(pos)~c2d + 1
+  end
+  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
+  head ||= (record \== "")~d2c(2) || "00000000"x
+  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
+</code></pre>
+<pre><code class="language-output">\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
 </code></pre>
 <h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
 <div class="rule" id="r-oosockets.dns.deviation.223"><a href="oosockets/dns.html#r-oosockets.dns.deviation.223">[oosockets.dns.deviation.223]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-223">Deviation 223</a></div>
@@ -132124,41 +132215,8 @@ syntax: say condition("o")~code
 </code></pre>
 <pre><code class="language-output">88.917
 </code></pre>
-<div class="rule" id="r-oosockets.dns.deviation.250"><a href="oosockets/dns.html#r-oosockets.dns.deviation.250">[oosockets.dns.deviation.250]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-250">Deviation 250</a></div>
-<p>The names in the data of an <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> or <code>MINFO</code> record, and of
-the other types RFC 1035 defines with names, where the data can be read as the
-type's, are written out in full in its
-<code>rdata</code> and <code>data</code>, as RFC 3597's section 4 says a reader of those types must
-take them. ooRexx leaves the pointers the server compressed them with, which
-mean nothing outside the server's message, so that the example below prints
-<code>\# 24 C00CC00C0000000100000002000000030000000400000005</code> there, the bytes
-as they came (<a href="oosockets/../deviations.html#deviation-250">Deviation 250</a>).</p>
-<pre><code class="language-rexx">s = .Dns~new
-s~start("answer", 0, "C00C0006000100000E100018C00CC00C0000000100000002000000030000000400000005"x)
-say .Network~lookup("example.test", 6)[1]~data
-::requires "oosockets.cls"
-::class Dns
-::method init
-  expose u
-  u = .UDPSocket~new(0, "127.0.0.1")
-  .Network~nameServers = .array~of("127.0.0.1" u~localPort)
-::method answer unguarded
-  expose u
-  use arg code, record = ""
-  d = u~receive
-  q = d~data
-  pos = 13
-  do while q~subchar(pos) \== "00"x
-    pos += q~subchar(pos)~c2d + 1
-  end
-  head = q~left(2) || "81"x || (128 + code)~d2c || "0001"x
-  head ||= (record \== "")~d2c(2) || "00000000"x
-  u~send(head || q~substr(13, pos - 8) || record, d~address, d~port)
-</code></pre>
-<pre><code class="language-output">\# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
-</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="tcpsocket"><a class="header" href="#tcpsocket">TCPSocket</a></h1>
-<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-224">D224</a>, <a href="oosockets/../deviations.html#deviation-225">D225</a>, <a href="oosockets/../deviations.html#deviation-227">D227</a></p>
+<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-225">D225</a>, <a href="oosockets/../deviations.html#deviation-227">D227</a></p>
 <p>A <code>TCPSocket</code> of <a href="oosockets/index.html">the ooSockets package</a> is one end of a TCP
 connection, and a stream: what one end writes, the other reads, in order. A
 program makes one by connecting to a server with <code>new</code>, and a
@@ -132641,10 +132699,10 @@ return
 <div class="rule" id="r-oosockets.tcpsocket.description"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.description">[oosockets.tcpsocket.description]</a></div>
 <p><code>description</code> returns the state the last read or write left: <code>READY:</code> where
 it succeeded; <code>NOTREADY:EOF</code> at the end of the stream; <code>NOTREADY:TIMEOUT</code>
-where a timeout ran out; <code>NOTREADY:closed</code> where <code>charOut</code>, <code>lineOut</code>, <code>say</code>
-or <code>shutdownInput</code> found the socket closed by this program, or where a read or
-write was waiting when another activity closed it (a read of a socket already
-closed gives <code>NOTREADY:EOF</code>, and <code>shutdownOutput</code> <code>ERROR:EBADF</code>);
+where a timeout ran out; <code>NOTREADY:closed</code> where a read, a write,
+<code>shutdownInput</code> or <code>shutdownOutput</code> found the socket closed by this program,
+at the end of its stream too, or where a read or write was waiting when
+another activity closed it;
 <code>ERROR:</code> then the error's name, a
 blank and what failed, where the connection failed; and <code>UNKNOWN:</code> once the
 socket is closed. <code>state</code> returns the word before the colon.</p>
@@ -132658,6 +132716,7 @@ say s~description s~state
 s~close
 say s~description s~state
 say s~lineOut("x") s~description
+say "["s~lineIn"]" s~description
 srv~close
 exit
 caught: return
@@ -132666,6 +132725,52 @@ caught: return
 <pre><code class="language-output">NOTREADY:EOF NOTREADY
 UNKNOWN: UNKNOWN
 1 NOTREADY:closed
+[] NOTREADY:closed
+</code></pre>
+<div class="rule" id="r-oosockets.tcpsocket.failure"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.failure">[oosockets.tcpsocket.failure]</a></div>
+<p><code>failure</code> returns why the last read, write or <code>close</code> that raised <code>NOTREADY</code>
+could not go on, as a new <code>Array</code> of the six items a <code>SYNTAX</code> condition's
+<code>ADDITIONAL</code> has (<a href="oosockets/index.html#r-oosockets.index.errors.additional">the items rule</a>),
+about the host and port the socket's <code>string</code> shows; it returns <code>.nil</code> where
+none has raised <code>NOTREADY</code>. A read or write that succeeds afterwards does not
+change it, and neither does <code>close</code>. At the end of the stream the name is
+<code>EOF</code>, and on a socket this program closed <code>EBADF</code>, both with the number <code>0</code>,
+no text and the kind <code>CLOSED</code>; after a timeout the name is <code>ETIMEDOUT</code> and the
+kind <code>TIMEOUT</code>; where the connection failed, the items are its failure's,
+those of TLS included (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.failures">the failures rule</a>).
+It takes no argument; one raises <code>SYNTAX 93.902</code>.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say (c~failure == .nil)
+c~readTimeout = 0.2
+call on notready name caught
+c~lineIn
+call show
+s~lineOut("hi")
+say c~lineIn c~description
+call show
+s~close
+c~lineIn
+call show
+c~close
+c~lineIn
+call show
+srv~close
+exit
+caught: return
+show:
+  f = c~failure
+  say f~items f[2] f[3] "["f[4]"]" f[5] f[6]
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">1
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+hi READY:
+6 ETIMEDOUT 0 [] SOCKET TIMEOUT
+6 EOF 0 [] SOCKET CLOSED
+6 EBADF 0 [] SOCKET CLOSED
 </code></pre>
 <h2 id="closing-1"><a class="header" href="#closing-1">Closing</a></h2>
 <div class="rule" id="r-oosockets.tcpsocket.close"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close">[oosockets.tcpsocket.close]</a></div>
@@ -132675,7 +132780,8 @@ raises <code>NOTREADY</code> and returns the description of the failure. Closing
 socket returns <code>READY:</code> and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which <code>chars</code> and <code>available</code> count, and then the null string with
-<code>NOTREADY</code>. A write fails with <code>NOTREADY</code> (<code>NOTREADY:closed</code>).</p>
+<code>NOTREADY</code> (<code>NOTREADY:closed</code>). A write fails with <code>NOTREADY</code>
+(<code>NOTREADY:closed</code>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -132711,11 +132817,37 @@ caught: return
 <div class="rule" id="r-oosockets.tcpsocket.close.others"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others">[oosockets.tcpsocket.close.others]</a></div>
 <p><code>close</code> does not wait for a read or a write that waits in another activity: it
 closes the socket, and that read or write ends with <code>NOTREADY</code>
-(<code>NOTREADY:closed</code>; <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224">the deviation rule</a>).
-<code>abort</code> ends them the same way. A write ended so answers as one that failed: a
+(<code>NOTREADY:closed</code>; <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others.description">the description
+rule</a>). <code>abort</code> ends them the
+same way. A write ended so answers as one that failed: a
 <code>charOut</code> the count of its bytes not written, a <code>lineOut</code>, <code>say</code> or
 <code>shutdownOutput</code> 1, and a <code>flush</code> or a <code>close</code> <code>NOTREADY:closed</code>, the bytes
 not sent being dropped.</p>
+<div class="rule" id="r-oosockets.tcpsocket.close.others.description"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others.description">[oosockets.tcpsocket.close.others.description]</a></div>
+<p>A read or a write that waits while another activity closes the socket, by
+<code>close</code>, a <code>close</code> that lingers, or <code>abort</code>, ends with <code>NOTREADY</code> and the
+description <code>NOTREADY:closed</code>.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Reader~new~start("read", s)
+call SysSleep 0.3
+s~close
+say m~result
+c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    s~lineIn
+  catch notready
+    return s~description
+  end
+  return "read a line"
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">NOTREADY:closed
+</code></pre>
 <div class="rule" id="r-oosockets.tcpsocket.abort"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.abort">[oosockets.tcpsocket.abort]</a></div>
 <p><code>abort</code> closes the socket without sending what was kept, and so that the peer
 learns of it as of a failure: its next read or write fails as reset. It
@@ -132793,33 +132925,6 @@ c~close; srv~close
 ::requires "oosockets.cls"
 </code></pre>
 <pre><code class="language-output">93.902
-</code></pre>
-<div class="rule" id="r-oosockets.tcpsocket.deviation.224"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224">[oosockets.tcpsocket.deviation.224]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-224">Deviation 224</a></div>
-<p>A read or a write that waits while another activity closes the socket, by
-<code>close</code>, a <code>close</code> that lingers, or <code>abort</code>, ends with <code>NOTREADY</code> and the
-description <code>NOTREADY:closed</code>. ooRexx's description
-there is <code>ERROR:EBADF socket is closed</code>, so that the example below prints that
-in place of <code>NOTREADY:closed</code> (<a href="oosockets/../deviations.html#deviation-224">Deviation 224</a>).</p>
-<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
-c = .TCPSocket~new("127.0.0.1", srv~localPort)
-s = srv~accept
-m = .Reader~new~start("read", s)
-call SysSleep 0.3
-s~close
-say m~result
-c~close; srv~close
-::class Reader
-::method read
-  use arg s
-  do
-    s~lineIn
-  catch notready
-    return s~description
-  end
-  return "read a line"
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">NOTREADY:closed
 </code></pre>
 <div class="rule" id="r-oosockets.tcpsocket.deviation.225"><a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.225">[oosockets.tcpsocket.deviation.225]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-225">Deviation 225</a></div>
 <p>Setting <code>bufferOutput</code> to <code>.nil</code> raises <code>SYNTAX 88.917</code>. ooRexx raises
@@ -133121,7 +133226,7 @@ c~close; s~close; srv~close
 [] [] 0 0 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="socket-options"><a class="header" href="#socket-options">Socket options</a></h1>
-<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-228">D228</a>, <a href="oosockets/../deviations.html#deviation-229">D229</a></p>
+<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-229">D229</a></p>
 <p>Every socket class of <a href="oosockets/index.html">the ooSockets package</a> has the same option
 names, asked and set with <code>option</code>, listed with <code>options</code>, and, for the
 options a program sets most, attributes. What value an option has on a new
@@ -133157,11 +133262,15 @@ IP: <code>IPV6_TCLASS</code>, <code>IPV6_UNICAST_HOPS</code>, <code>IPV6_V6ONLY<
 <code>SO_ERROR</code>, which it then clears. With a value, it sets the option first and
 returns what it is then, which the system may have changed: it may round a
 buffer size, for one. The name is required (<code>SYNTAX 93.901</code>) and must have a
-string value (<code>88.909</code>); a name that is not one of the names raises <code>88.917</code>.
+string value (<code>88.909</code>); a name that is not one of the names raises <code>88.917</code>
+(<a href="oosockets/options.html#r-oosockets.options.unknown">the unknown name rule</a>).
 A value must be a whole number (<code>88.903</code>), <code>0</code> or <code>1</code> for an option that is on
 or off (<code>88.927</code>), and more than 0 for <code>TCP_KEEPCNT</code>, <code>TCP_KEEPIDLE</code> and
-<code>TCP_KEEPINTVL</code> (<code>88.905</code>); <code>IP_TOS</code> takes 0 to 255
-(<a href="oosockets/options.html#r-oosockets.options.deviation.228">the deviation rule</a>). An option the system does not take raises
+<code>TCP_KEEPINTVL</code> (<code>88.905</code>); the options of the traffic class and the hop
+limit take the numbers <a href="oosockets/options.html#r-oosockets.options.range">the range rule</a> gives, and
+the buffer sizes those <a href="oosockets/options.html#r-oosockets.options.sizes">the sizes rule</a> gives.
+An
+option the system does not take raises
 <code>SYNTAX 48.3</code> with the option's name before the words of the error.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
@@ -133189,6 +133298,111 @@ bad: say condition("o")~code
 88.927
 88.905
 93.901
+</code></pre>
+<div class="rule" id="r-oosockets.options.range"><a href="oosockets/options.html#r-oosockets.options.range">[oosockets.options.range]</a></div>
+<p><code>IP_TOS</code> and <code>IPV6_TCLASS</code> take 0 to 255, <code>IP_TTL</code> takes 1 to 255, and
+<code>IPV6_UNICAST_HOPS</code> takes -1 to 255, where -1 sets the system's default; on
+an IPv4 socket it sets <code>IP_TTL</code> to -1, which a system that does not take it
+refuses with <code>SYNTAX 48.3</code>. The
+bounds are those of the name the program gives, whichever option of the
+socket's family it sets (<a href="oosockets/options.html#r-oosockets.options.family">the family rule</a>). A
+whole number outside them raises <code>SYNTAX 88.907</code> with the bounds and the value
+as given, before the socket is asked, so that a closed socket raises it too.</p>
+<pre><code class="language-rexx">u4 = .UDPSocket~new(0, "127.0.0.1")
+u6 = .UDPSocket~new(0, "::1")
+call try 'u4~option("IP_TOS", 300)'
+call try 'u4~option("IP_TTL", 0)'
+call try 'u6~option("IP_TTL", 0)'
+call try 'u6~option("IPV6_UNICAST_HOPS", 256)'
+say u4~option("IP_TOS", 40) (u6~option("IPV6_UNICAST_HOPS", -1) &gt; 0)
+u4~close; u6~close
+call try 'u4~option("IPV6_TCLASS", -1)'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">88.907 value 0 255 300
+88.907 value 1 255 0
+88.907 value 1 255 0
+88.907 value -1 255 256
+40 1
+88.907 value 0 255 -1
+</code></pre>
+<div class="rule" id="r-oosockets.options.sizes"><a href="oosockets/options.html#r-oosockets.options.sizes">[oosockets.options.sizes]</a></div>
+<p><code>SO_RCVBUF</code> and <code>SO_SNDBUF</code> of a server socket (a <code>TCPServerSocket</code>, a
+<code>TLSServerSocket</code> or a <code>UnixServerSocket</code>) and of a datagram socket (a
+<code>UDPSocket</code> or a <code>MulticastSocket</code>) take what <code>receiveBufferSize</code> and
+<code>sendBufferSize</code> take, a whole number more than 0. Any other value raises
+<code>SYNTAX 88.905</code> with the attribute's name and the value, before the socket is
+asked, so that a closed socket raises it too. A <code>TCPSocket</code>, a <code>TLSSocket</code> and
+a <code>UnixSocket</code> take any whole number there and give it to the system as it is,
+which makes it a size it has or refuses it as it refuses any option (<a href="oosockets/options.html#r-oosockets.options.option">the
+option rule</a>): Linux makes 0 and -1 a size, and
+macOS refuses 0.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+u = .UDPSocket~new(0, "127.0.0.1")
+call try 'u~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", "x")'
+call try 'srv~option("SO_SNDBUF", 1.5)'
+call asks 'c~option("SO_RCVBUF", 0)'
+say datatype(u~option("SO_RCVBUF", 4096), "W")
+u~close
+call try 'u~option("SO_SNDBUF", -1)'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">88.905 receiveBufferSize 0
+88.905 sendBufferSize x
+88.905 sendBufferSize 1.5
+asked the system
+1
+88.905 sendBufferSize -1
+</code></pre>
+<div class="rule" id="r-oosockets.options.unknown"><a href="oosockets/options.html#r-oosockets.options.unknown">[oosockets.options.unknown]</a></div>
+<p>The <code>SYNTAX 88.917</code> of a name that is not an option's names the class whose
+<code>options</code> lists the names: the nearest of the package's socket classes the
+socket is an instance of, so that a socket of a subclass the program defines
+names the package's class it inherits from.</p>
+<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
+m = .MulticastSocket~new(0)
+o = .Own~new(0, "127.0.0.1")
+do s over srv, m, o
+  do
+    s~option("NO_SUCH")
+  catch c = syntax
+    parse value c~additional[2] with " ." class "~"
+    say c~code class
+  end
+end
+m~close; o~close; srv~close
+::requires "oosockets.cls"
+::class Own subclass UDPSocket
+</code></pre>
+<pre><code class="language-output">88.917 TCPServerSocket
+88.917 MulticastSocket
+88.917 UDPSocket
 </code></pre>
 <div class="rule" id="r-oosockets.options.readonly"><a href="oosockets/options.html#r-oosockets.options.readonly">[oosockets.options.readonly]</a></div>
 <p><code>SO_TYPE</code>, <code>SO_ERROR</code>, <code>SO_REUSEADDR</code>, <code>SO_REUSEPORT</code> and <code>IPV6_V6ONLY</code> can
@@ -133375,7 +133589,7 @@ without the option's name, as does a failure of the system.</p>
 <p><code>noDelay</code> is <code>TCP_NODELAY</code>: <code>.true</code> when small writes are sent at once rather
 than gathered, <code>.false</code> once the socket is closed. It is set to <code>0</code> or <code>1</code>
 exactly (<code>SYNTAX 88.927</code>). Setting it on a closed socket raises <code>NOTREADY</code>, as
-a write does, and the description is then <code>ERROR:EBADF socket is closed</code>.</p>
+a write does, and the description is then <code>NOTREADY:closed</code>.</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~noDelay = 1
@@ -133395,7 +133609,7 @@ caught: return
 </code></pre>
 <pre><code class="language-output">1
 88.927
-0 ERROR:EBADF socket is closed
+0 NOTREADY:closed
 </code></pre>
 <div class="rule" id="r-oosockets.options.keepalive"><a href="oosockets/options.html#r-oosockets.options.keepalive">[oosockets.options.keepalive]</a></div>
 <p><code>keepAlive</code> is <code>SO_KEEPALIVE</code>, set to <code>0</code> or <code>1</code> exactly (<code>SYNTAX 88.927</code>).
@@ -133469,21 +133683,6 @@ caught: return
 READY:
 </code></pre>
 <h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
-<div class="rule" id="r-oosockets.options.deviation.228"><a href="oosockets/options.html#r-oosockets.options.deviation.228">[oosockets.options.deviation.228]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-228">Deviation 228</a></div>
-<p><code>IP_TOS</code> set to a value outside 0 to 255 raises <code>SYNTAX 48.3</code> with <code>EINVAL</code>, a
-value the option cannot hold. ooRexx keeps the value's low byte there, so that
-the example below prints <code>44</code> (<a href="oosockets/../deviations.html#deviation-228">Deviation 228</a>).</p>
-<pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
-c = .TCPSocket~new("127.0.0.1", srv~localPort)
-signal on syntax
-say c~option("IP_TOS", 300)
-signal done
-syntax: say condition("o")~code condition("o")~additional[2]
-done: c~close; srv~close
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">48.3 EINVAL
-</code></pre>
 <div class="rule" id="r-oosockets.options.deviation.229"><a href="oosockets/options.html#r-oosockets.options.deviation.229">[oosockets.options.deviation.229]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-229">Deviation 229</a></div>
 <p><code>SO_LINGER</code> takes seconds with a fraction, as <code>linger</code> does, so that the value
 it reads after <code>linger</code> was set to a fraction can be set again. ooRexx takes
@@ -133502,7 +133701,7 @@ done: c~close; srv~close
 <pre><code class="language-output">1 0.5 0.5
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="udpsocket"><a class="header" href="#udpsocket">UDPSocket</a></h1>
-<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-233">D233</a>, <a href="oosockets/../deviations.html#deviation-234">D234</a>, <a href="oosockets/../deviations.html#deviation-254">D254</a></p>
+<p class="deviations">Deviations: <a href="oosockets/../deviations.html#deviation-223">D223</a>, <a href="oosockets/../deviations.html#deviation-254">D254</a></p>
 <p>A <code>UDPSocket</code> of <a href="oosockets/index.html">the ooSockets package</a> sends and receives
 datagrams: each <code>send</code> sends one, which arrives whole or not at all, and each
 <code>receive</code> answers the next one as a <a href="oosockets/datagram.html"><code>Datagram</code></a>, with the
@@ -133515,7 +133714,8 @@ address and ports the system chooses.</p>
 <p><code>new([port] [, address])</code> makes a socket on the port, omitted or 0 for one the
 system chooses, and returns it. Without an address, or with the null string,
 the socket is on every address of the machine, IPv6 and IPv4 alike; with an
-address, on that one; with a name, on every address of the name, all on the
+address, on that one, <code>0.0.0.0</code> being every address of IPv4 and <code>::</code> every
+address of IPv6 alone; with a name, on every address of the name, all on the
 same port, as <a href="oosockets/tcpserversocket.html#r-oosockets.tcpserversocket.new"><code>TCPServerSocket~new</code></a> has it:
 an address of the name that is not the machine's, or of a family the machine
 does not have, is left out unless no address is left, and where one address
@@ -133534,6 +133734,16 @@ u~close
 </code></pre>
 <pre><code class="language-output">127.0.0.1 1
 48.3 EADDRINUSE
+</code></pre>
+<pre><code class="language-rexx">u = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~send("x", "127.0.0.1", u~localPort)
+d = u~receive
+say u~localAddress d~localAddress d~address
+u~close; c~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">0.0.0.0 127.0.0.1 127.0.0.1
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.several"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.several">[oosockets.udpsocket.several]</a></div>
 <p>A socket made with a name that has several addresses behaves as one socket:
@@ -133587,14 +133797,32 @@ a socket made with <code>0.0.0.0</code> or <code>::</code>, whose <code>Datagram
 address as <a href="oosockets/datagram.html#r-oosockets.datagram.localaddress">their <code>localAddress</code></a>. Where
 that datagram came to a group's or a broadcast address, or the system will
 not send from the address, the system chooses the address the answer leaves
-from, and the answer is sent all the same (<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233">the deviation
-rule</a> for <code>0.0.0.0</code> and <code>::</code>). A
+from, and the answer is sent all the same (<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.from.every">the rule for <code>0.0.0.0</code> and
+<code>::</code></a>). A
 datagram to anyone else leaves
 from the socket's address of the destination's family on a socket made with
 an address or a name, and from the address the system chooses on a socket on
 every address, made without an address or with <code>0.0.0.0</code> or <code>::</code>. On a system
-that does not tell where a datagram was sent to, the system chooses for a
-socket on every address.</p>
+other than Linux, the system chooses for a socket on every address, whether
+or not it tells where a datagram was sent to.</p>
+<div class="rule" id="r-oosockets.udpsocket.send.from.every"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.from.every">[oosockets.udpsocket.send.from.every]</a></div>
+<p>A socket made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the machine's
+address the sender's datagram came to, as a socket made without an address
+does: on Linux, where every <code>127.x.y.z</code> address is the machine's, the client
+below, connected to <code>127.0.0.2</code>, receives the answer from there.</p>
+<pre><code class="language-rexx">srv = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~connect("127.0.0.2", srv~localPort)
+c~send("question")
+d = srv~receive
+srv~send("answer", d~address, d~port)
+c~receiveTimeout = 1
+say d~localAddress c~receive
+srv~close; c~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">127.0.0.2 answer
+</code></pre>
 <div class="rule" id="r-oosockets.udpsocket.receive"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.receive">[oosockets.udpsocket.receive]</a></div>
 <p><code>receive</code> waits for the next datagram and returns it as a
 <a href="oosockets/datagram.html"><code>Datagram</code></a>; where <code>receiveTimeout</code> runs out first, it returns
@@ -133705,7 +133933,8 @@ The NIL object 0
 <code>receive</code> returns, without taking it: the next <code>receive</code> or <code>peek</code> returns that
 datagram again. Where the system reported an error that <code>receive</code> would raise,
 <code>peek</code> raises it and leaves it: the next <code>receive</code> or <code>peek</code> raises it again
-(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234">the deviation rule</a>).</p>
+(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">the error rule</a>). An error left so is
+the peer's: <code>connect</code> and <code>disconnect</code> drop it.</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
 b = .UDPSocket~new(0, "127.0.0.1")
 a~send("abc", "127.0.0.1", b~localPort)
@@ -133717,6 +133946,53 @@ a~close; b~close
 </code></pre>
 <pre><code class="language-output">abc abc abc
 The NIL object
+</code></pre>
+<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.3
+do
+  say u~peek
+catch c = syntax
+  say c~code c~additional[2] u~readable(0)
+end
+u~connect("127.0.0.1", port)
+say u~readable(0) u~receive
+u~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED 1
+0 The NIL object
+</code></pre>
+<div class="rule" id="r-oosockets.udpsocket.peek.error"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">[oosockets.udpsocket.peek.error]</a></div>
+<p>A <code>peek</code> that raises an error the system reported leaves it for the next
+<code>receive</code>, which raises it again: in the example below the peer has nothing on
+its port, and the <code>receive</code> after the <code>peek</code> raises the refusal too.</p>
+<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.5
+do i = 1 to 2
+  do
+    if i = 1 then say u~peek
+    else say u~receive
+  catch c = syntax
+    say c~code c~additional[2]
+  end
+end
+u~close
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">48.3 ECONNREFUSED
+48.3 ECONNREFUSED
 </code></pre>
 <div class="rule" id="r-oosockets.udpsocket.peek.activities"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.activities">[oosockets.udpsocket.peek.activities]</a></div>
 <p>A datagram that <code>peek</code>, <code>available</code>, <code>readable</code> or <code>select</code> found, or an
@@ -133964,53 +134240,6 @@ a~close; b~close
 <pre><code class="language-output">48.3 ECONNREFUSED
 0
 </code></pre>
-<div class="rule" id="r-oosockets.udpsocket.deviation.233"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233">[oosockets.udpsocket.deviation.233]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-233">Deviation 233</a></div>
-<p>A socket made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the machine's
-address the sender's datagram came to, as a socket made without an address
-does. ooRexx answers from the address the system chooses, so that on Linux,
-where every <code>127.x.y.z</code> address is the machine's, the client below, connected
-to <code>127.0.0.2</code>, receives nothing and the example prints <code>0.0.0.0 The NIL object</code> there (<a href="oosockets/../deviations.html#deviation-233">Deviation 233</a>).</p>
-<pre><code class="language-rexx">srv = .UDPSocket~new(0, "0.0.0.0")
-c = .UDPSocket~new(0, "127.0.0.1")
-c~connect("127.0.0.2", srv~localPort)
-c~send("question")
-d = srv~receive
-srv~send("answer", d~address, d~port)
-c~receiveTimeout = 1
-say d~localAddress c~receive
-srv~close; c~close
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">0.0.0.0 answer
-</code></pre>
-<div class="rule" id="r-oosockets.udpsocket.deviation.234"><a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234">[oosockets.udpsocket.deviation.234]</a> <a class="deviation-link" href="oosockets/../deviations.html#deviation-234">Deviation 234</a></div>
-<p>A <code>peek</code> that raises an error the system reported leaves it for the next
-<code>receive</code>, which raises it again. ooRexx's <code>peek</code> uses the error up, so that
-in the example below, where the peer has nothing on its port, the <code>receive</code>
-after the <code>peek</code> waits out its timeout and returns <code>.nil</code> there
-(<a href="oosockets/../deviations.html#deviation-234">Deviation 234</a>).</p>
-<pre><code class="language-rexx">p = .UDPSocket~new(0, "127.0.0.1")
-port = p~localPort
-p~close
-u = .UDPSocket~new(0, "127.0.0.1")
-u~connect("127.0.0.1", port)
-u~send("x")
-call SysSleep 0.2
-u~receiveTimeout = 0.5
-do i = 1 to 2
-  do
-    if i = 1 then say u~peek
-    else say u~receive
-  catch c = syntax
-    say c~code c~additional[2]
-  end
-end
-u~close
-::requires "oosockets.cls"
-</code></pre>
-<pre><code class="language-output">48.3 ECONNREFUSED
-48.3 ECONNREFUSED
-</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="multicastsocket"><a class="header" href="#multicastsocket">MulticastSocket</a></h1>
 <p>A <code>MulticastSocket</code> of <a href="oosockets/index.html">the ooSockets package</a> is a
 <a href="oosockets/udpsocket.html"><code>UDPSocket</code></a> that joins multicast groups, whose port other
@@ -134177,7 +134406,7 @@ a~close; b~close
 <p><code>localAddress</code> returns the address the datagram was sent to: of a socket made
 with an address, that address; of one made with a name that has several
 addresses, the one of them the datagram came to; of one made without an
-address, the machine's address it was sent to, and a group's address for a
+address, or with <code>0.0.0.0</code> or <code>::</code>, the machine's address it was sent to, and a group's address for a
 datagram sent to a group, as the system tells it, or <code>::</code> or <code>0.0.0.0</code>, the
 socket's own address, on a system that does not.</p>
 <pre><code class="language-rexx">a = .UDPSocket~new(0, "127.0.0.1")
@@ -134230,7 +134459,8 @@ the certificates are verified with them. No setting turns the verification off.<
 <div class="rule" id="r-oosockets.tlsoptions.new"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.new">[oosockets.tlsoptions.new]</a></div>
 <p><code>new</code> returns a <code>TLSOptions</code> that trusts no certificate explicitly, so that the
 system decides (<a href="oosockets/index.html#r-oosockets.index.trust.system">the system rule</a>), has no
-certificate of its own, pins nothing, speaks no application protocol, has
+certificate of its own, pins nothing, has no revocation list, speaks no
+application protocol, has
 <code>clientCertificate</code> <code>none</code>, <code>minVersion</code> <code>1.2</code> and <code>maxVersion</code> <code>1.3</code>. It
 takes no argument, and one raises <code>SYNTAX 93.902</code> (<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223">the deviation
 rule</a>).</p>
@@ -134243,12 +134473,11 @@ say o~trusted~items o~pins~items o~protocols~items
 0 0 0
 </code></pre>
 <div class="rule" id="r-oosockets.tlsoptions.copy"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.copy">[oosockets.tlsoptions.copy]</a></div>
-<p>A copy of a <code>TLSOptions</code> (<code>copy</code>) shares with the original the certificates
-trusted, the certificates of its own and the pins: what <code>trust</code>,
-<code>certificate</code> or <code>pin</code> adds to either, before the copy was made or after, is
-held by both. The copy has its own <code>clientCertificate</code>, <code>minVersion</code>,
-<code>maxVersion</code> and <code>protocols</code>: assigning one of them in the copy does not change
-the original, nor the other way round.</p>
+<p>A copy of a <code>TLSOptions</code> (<code>copy</code>) has the settings the original has when it
+is made, all of them its own: what <code>trust</code>, <code>certificate</code>, <code>pin</code> or
+<code>revocationList</code> adds to either afterwards is not in the other, and assigning <code>clientCertificate</code>,
+<code>minVersion</code>, <code>maxVersion</code> or <code>protocols</code> in the copy does not change the
+original, nor the other way round.</p>
 <pre><code class="language-rexx">o = .TLSOptions~new
 o~minVersion = "1.3"
 o~protocols = .array~of("h2")
@@ -134265,15 +134494,15 @@ say c~minVersion c~maxVersion c~protocols~items c~clientCertificate c~pins~items
 say c~pins[2]
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">1.3 1.3 1 none 3
-1.2 1.2 2 require 3
+<pre><code class="language-output">1.3 1.3 1 none 2
+1.2 1.2 2 require 2
 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 </code></pre>
 <h2 id="certificates-trusted"><a class="header" href="#certificates-trusted">Certificates trusted</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.trust"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.trust">[oosockets.tlsoptions.trust]</a></div>
 <p><code>trust(file [, password])</code> adds the certificates of a file to those trusted
-explicitly, in the file's order, and returns the receiver, so that calls can be
-chained. Once any is trusted so, only those count, and the system's trusted
+explicitly, in the file's order, and returns nothing: a cascading message
+(<code>~~</code>) sets it where the options are made. Once any is trusted so, only those count, and the system's trusted
 certificates do not (<a href="oosockets/index.html#r-oosockets.index.trust.explicit">the explicit rule</a>). A
 client verifies its server's certificate with them; a server that asks its
 clients for a certificate verifies theirs with them. A certificate trusted
@@ -134284,7 +134513,7 @@ error</a>. Fewer than one argument raise
 <code>SYNTAX 93.901</code>, more than two <code>93.902</code>.</p>
 <pre><code class="language-rexx">signal on syntax
 o = .TLSOptions~new
-say o~trust("no-such-file.pem") == o
+o~trust("no-such-file.pem")
 syntax:
 c = condition("o")
 say c~code c~additional[1]
@@ -134312,7 +134541,7 @@ pem = "-----BEGIN CERTIFICATE-----"nl ||,
   "-----END CERTIFICATE-----"nl
 call charout "ca.pem", pem
 call charout "ca.pem"
-o = .TLSOptions~new~trust("ca.pem")~trust("ca.pem")
+o = .TLSOptions~new~~trust("ca.pem")~~trust("ca.pem")
 t = o~trusted
 say t~items .Certificate~new(t[1])~subject
 ::requires "oosockets.cls"
@@ -134349,13 +134578,14 @@ for each. A DER file holds no key, and a password is not used for a file that
 is not encrypted.</p>
 <div class="rule" id="r-oosockets.tlsoptions.files.errors"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">[oosockets.tlsoptions.files.errors]</a></div>
 <p>A file that cannot be used raises <code>SYNTAX 48.4</code> with <code>cannot use</code>, the file
-name as it was given, a colon and what is wrong, as what failed: <code>no such file or directory</code>, <code>permission denied</code>, <code>not a certificate file (PEM, DER or PKCS#12)</code>, <code>no certificate in the file</code>, <code>no private key in the file</code>, <code>cannot read the private key</code>, <code>the private key is not the certificate's</code>, <code>wrong password for the PKCS#12 file</code>, <code>cannot read the PKCS#12 file</code>; where more
+name as it was given, a colon and what is wrong, as what failed: <code>no such file or directory</code>, <code>permission denied</code>, <code>not a certificate file (PEM, DER or PKCS#12)</code>, <code>no certificate in the file</code>, <code>no private key in the file</code>, <code>cannot read the private key</code>, <code>the private key is not the certificate's</code>, <code>wrong password for the PKCS#12 file</code>, <code>cannot read the PKCS#12 file</code>, and for
+<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.revocationlist"><code>revocationList</code></a> <code>no revocation list in the file</code>, <code>a delta revocation list is not taken</code>, <code>an indirect revocation list is not taken</code>, <code>cannot read the revocation list</code>; where more
 can be said, it follows after a colon, and the words after that colon are not
 specified. The condition's other items of <code>ADDITIONAL</code> are the null string,
 <code>0</code>, the null string, <code>TLS</code> and the <a href="oosockets/index.html#r-oosockets.index.errors.kind">kind</a>
 <code>OTHER</code>.</p>
 <pre><code class="language-rexx">signal on syntax
-o = .TLSOptions~new~certificate("")
+o = .TLSOptions~new~~certificate("")
 syntax:
 do item over condition("o")~additional
   say "["item"]"
@@ -134373,8 +134603,8 @@ end
 <div class="rule" id="r-oosockets.tlsoptions.certificate"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.certificate">[oosockets.tlsoptions.certificate]</a></div>
 <p><code>certificate(file [, password [, names]])</code> adds a certificate this end
 presents, with its private key and the certificates that issued it, read from a
-file as <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files">the files rule</a> says, and returns the
-receiver. A server needs one; a client presents one only to a server that asks.
+file as <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files">the files rule</a> says, and returns
+nothing. A server needs one; a client presents one only to a server that asks.
 A file that cannot be used, or whose key is not that of its first certificate,
 raises <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">the files' error</a>, before <code>names</code>
 is checked. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than three
@@ -134543,7 +134773,7 @@ say condition("o")~code
 <h2 id="pins"><a class="header" href="#pins">Pins</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.pin"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.pin">[oosockets.tlsoptions.pin]</a></div>
 <p><code>pin(fingerprint)</code> pins the SHA-256 fingerprint of a certificate and returns
-the receiver: a client then takes only a server whose certificate, verified as
+nothing: a client then takes only a server whose certificate, verified as
 ever, has one of the fingerprints pinned, and fails the handshake with the
 words <code>certificate is not one of those pinned</code> otherwise. The fingerprint is
 64 hexadecimal digits in either case once any blanks, tabs and colons are
@@ -134564,6 +134794,61 @@ say condition("o")~code o~pins~items
 <pre><code class="language-output">ABCD000000000000000000000000000000000000000000000000000000000000
 88.917 1
 </code></pre>
+<h2 id="revocation-lists"><a class="header" href="#revocation-lists">Revocation lists</a></h2>
+<div class="rule" id="r-oosockets.tlsoptions.revocationlist"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.revocationlist">[oosockets.tlsoptions.revocationlist]</a></div>
+<p><code>revocationList(file)</code> adds the revocation lists of a file to those the
+verification checks the other end's certificates against, and returns nothing.
+The file is PEM text, whose every <code>X509 CRL</code> block is a list, or the DER bytes
+of one list; a relative file name is taken from the current directory. Each
+list must be a complete one: a delta list, and an indirect list, which names
+certificates its issuer did not issue, are refused. A file that holds no list,
+or a list that cannot be read or is refused, raises <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.files.errors">the files'
+error</a>, and none of the file's lists is
+added. Fewer than one argument raise <code>SYNTAX 93.901</code>, more than one <code>93.902</code>.</p>
+<pre><code class="language-rexx">nl = "0a"x
+crl = "-----BEGIN X509 CRL-----"nl ||,
+  "MIGxMFkCAQEwCgYIKoZIzj0EAwIwGDEWMBQGA1UEAwwNZXhhbXBsZSBsaXN0cxcN"nl ||,
+  "MjYwMTAxMDAwMDAwWhgPMjEyNjExMjcxNDU4MjVaoA4wDDAKBgNVHRQEAwIBEDAK"nl ||,
+  "BggqhkjOPQQDAgNIADBFAiEAt9mDULJbsoWM3n6/OCocz1uXEII05MGSeLOMmznw"nl ||,
+  "HTECICARqZk19bZJDHYNDgjqIPYPal922j/dudfb/O9/RViZ"nl ||,
+  "-----END X509 CRL-----"nl
+call charout "lists.pem", crl
+call charout "lists.pem"
+o = .TLSOptions~new~~revocationList("lists.pem")
+say o
+signal on syntax
+o~revocationList("no-such-file.crl")
+syntax:
+say condition("o")~code condition("o")~additional[1]
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output">TLS 1.2-1.3, trust: system, 1 revocation list, stapling: request
+48.4 cannot use no-such-file.crl: no such file or directory
+</code></pre>
+<div class="rule" id="r-oosockets.tlsoptions.revocationlist.check"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.revocationlist.check">[oosockets.tlsoptions.revocationlist.check]</a></div>
+<p>The lists are checked where certificates are <a href="oosockets/index.html#r-oosockets.index.trust.explicit">trusted
+explicitly</a>: a client checks its server's
+chain against them, and a server that asks its clients for a certificate
+checks a client's. A certificate of the chain that a list of its issuer
+names is revoked: the handshake fails with the words <code>certificate is revoked</code>
+and the <a href="oosockets/index.html#r-oosockets.index.errors.kind">kind</a> <code>REVOKED</code>. A list of the
+issuer whose signature the issuer's key does not verify fails the handshake
+with the words <code>revocation list is not valid</code> and the kind <code>CERTIFICATE</code>. A
+certificate whose issuer has no list given is not revoked, and a list is used
+whatever its dates say. Where the system decides what is trusted (<a href="oosockets/index.html#r-oosockets.index.trust.system">the
+system rule</a>), and for a certificate taken as
+<a href="oosockets/index.html#r-oosockets.index.trust.exact">the other end's itself</a>, the lists are not
+checked.</p>
+<blockquote>
+<p>ooRexx's ooSockets documents more of revocation lists than this page
+specifies, and correxxt does not implement it (#1954): delta and indirect
+lists, with the certificates of an indirect list's issuers in the file;
+<code>RevocationList</code> objects, which <code>revocationList</code> also takes, and
+<code>revocationLists</code>, which returns them; a file read again when it changes; the
+refusal of a list that has expired, or whose issuer's certificate is at hand
+and does not verify its signature; the five items that <code>ADDITIONAL</code> adds for
+a certificate a list revokes; and the words of these failures.</p>
+</blockquote>
 <h2 id="the-settings-in-a-line"><a class="header" href="#the-settings-in-a-line">The settings in a line</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.string"><a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.string">[oosockets.tlsoptions.string]</a></div>
 <p><code>string</code> returns the settings in a line, for a message or a log, with no file
@@ -134573,9 +134858,11 @@ this order: <code>TLS</code> and the versions, <code>1.2-1.3</code> from <code>m
 where nothing is trusted explicitly, else <code>trust:</code> and the count of the
 certificates trusted; <code>own:</code> and the count of this end's certificates, where it
 has any; <code>client certificate:</code> and the <code>clientCertificate</code> setting, where it is
-not <code>none</code>; <code>stapling: request</code>; the count of the pins, where there are any;
+not <code>none</code>; the count of the calls of <code>revocationList</code>, where there are any;
+<code>stapling: request</code>; the count of the pins, where there are any;
 and <code>protocols:</code> and the application protocols separated by blanks, where there
-are any. A count is a number and <code>certificate</code> or <code>pin</code>, with an <code>s</code> after it
+are any. A count is a number and <code>certificate</code>, <code>revocation list</code> or <code>pin</code>,
+with an <code>s</code> after it
 for any count but one. It takes no argument; one raises <code>SYNTAX 93.902</code> (<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223">the
 deviation rule</a>).</p>
 <pre><code class="language-rexx">o = .TLSOptions~new
@@ -134583,7 +134870,7 @@ say o
 o~maxVersion = "1.2"
 o~clientCertificate = "require"
 o~protocols = .array~of("h2", "http/1.1")
-o~pin(copies("A", 64))~pin(copies("B", 64))
+o~~pin(copies("A", 64))~~pin(copies("B", 64))
 say o
 ::requires "oosockets.cls"
 </code></pre>
@@ -134639,7 +134926,7 @@ pem = ,
 call charout "legacy.pem", pem
 call charout "legacy.pem"
 signal on syntax
-o = .TLSOptions~new~certificate("legacy.pem", "test")
+o = .TLSOptions~new~~certificate("legacy.pem", "test")
 say "made"
 signal done
 syntax:
@@ -134690,7 +134977,7 @@ holds one certificate and its derivations take 10,000,001 iterations.</p>
 call charout "costly.p12", x2c(hex)
 call charout "costly.p12"
 signal on syntax
-o = .TLSOptions~new~trust("costly.p12", "test")
+o = .TLSOptions~new~~trust("costly.p12", "test")
 say "made" o~trusted~items
 signal done
 syntax:
@@ -134905,10 +135192,10 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 say srv~string~word(2)
 reply = .Server~new~start("echo", srv)
-options = .TLSOptions~new~trust("site.pem")
+options = .TLSOptions~new~~trust("site.pem")
 c = .TLSSocket~new("localhost", srv~localPort, options, 10)
 say c~secure c~protocol c~serverName
 say c~peerCertificate~subject (c~peerCertificate == c~peerCertificate)
@@ -134974,9 +135261,10 @@ connection before the handshake was made says <code>the peer closed the connecti
 connection says <code>connection reset by peer</code>, with the name <code>ECONNRESET</code>, the
 system's number and the place <code>SOCKET</code>, as for any <a href="oosockets/index.html#r-oosockets.index.errors.additional">system
 failure</a>. Any other
-failure says <code>handshake failed:</code> and words for what failed: <code>no application protocol in common</code>, <code>alert from the peer:</code> with the alert's name in words,
-<code>the peer does not speak TLS</code>, <code>the peer broke the protocol</code>, <code>no version or cipher in common</code>, or <code>the protocol failed</code>, with the name <code>TLS</code> and the
-number <code>0</code>. The fourth item's text, and words after a colon that follow those
+failure says <code>handshake failed:</code> and words for what failed: <code>no application protocol in common</code>, <code>alert from the peer:</code> with the alert's name in words
+(<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.failures.alerts">the alerts rule</a>), <code>the peer does not speak TLS</code>, <code>the peer broke the protocol</code>, <code>no version or cipher in common</code>,
+or <code>the protocol failed</code>, with the name <code>TLS</code> and the number <code>0</code> but for an
+alert. The fourth item's text, and words after a colon that follow those
 (<a href="oosockets/index.html#r-oosockets.index.errors.what">the words rule</a>), are not specified. A socket
 whose handshake failed shows <code>ERROR:TLS handshake failed:</code> and the same words
 in its <code>description</code>.</p>
@@ -134987,8 +135275,9 @@ in its <code>description</code>.</p>
 <code>X509_V_ERR_HOSTNAME_MISMATCH</code> and <code>62</code> for <code>certificate does not match the host name</code>, <code>X509_V_ERR_INVALID_PURPOSE</code> and <code>26</code> for one not for a TLS
 server or client, <code>X509_V_ERR_CERT_REVOKED</code> and <code>23</code> for <code>certificate is revoked</code>, and <code>X509_V_ERR_APPLICATION_VERIFICATION</code> and <code>50</code> for <code>certificate is not one of those pinned</code>. A certificate that is not trusted has
 <code>X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT</code> and <code>18</code> where it signs itself, and
-<code>X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY</code> and <code>20</code> otherwise. Any other
-has <code>TLS</code> and <code>0</code>.</p>
+<code>X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY</code> and <code>20</code> otherwise. A server
+that requires a client's certificate and is sent none has
+<code>TLS_NO_PEER_CERTIFICATE</code> and <code>199</code>. Any other has <code>TLS</code> and <code>0</code>.</p>
 <pre><code class="language-rexx">nl = "0a"x
 pem = ,
   "-----BEGIN CERTIFICATE-----"nl ||,
@@ -135015,7 +135304,7 @@ reply = .Server~new~start("serve", srv)
 s = .TCPSocket~new("127.0.0.1", srv~localPort)
 s~readTimeout = 10
 signal on syntax
-s~startTLS("other.example", .TLSOptions~new~trust("site.pem"))
+s~startTLS("other.example", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -135033,7 +135322,7 @@ exit
   s = srv~accept
   s~readTimeout = 10
   signal on syntax
-  s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+  s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   return "made"
 syntax:
   s~close
@@ -135047,10 +135336,11 @@ handshake failed:
 <p>The kind of a failed handshake, the sixth item of <code>ADDITIONAL</code> (<a href="oosockets/index.html#r-oosockets.index.errors.kind">the
 kinds</a>), is <code>CERTIFICATE</code> for a certificate
 that does not verify and for a client that sent none where the server
-requires one, but <code>REVOKED</code> for <code>certificate is revoked</code>. It is <code>CLOSED</code> for
-the other end's close or reset during the handshake, <code>TIMEOUT</code> for a handshake that
-runs out of time, and <code>OTHER</code> for any other failure, an alert from the other
-end included, whatever certificate the alert names. A refusal of the
+requires one, but <code>REVOKED</code> for <code>certificate is revoked</code>. An alert from the
+other end has the kind <a href="oosockets/tlssocket.html#r-oosockets.tlssocket.failures.alerts">the alerts rule</a>
+gives it. It is <code>CLOSED</code> for the other end's close or reset during the
+handshake, <code>TIMEOUT</code> for a handshake that runs out of time, and <code>OTHER</code> for any
+other failure. A refusal of the
 package's own, such as <code>data arrived before the TLS handshake</code> or a file that
 <code>TLSOptions</code> cannot use, is <code>OTHER</code> too.</p>
 <pre><code class="language-rexx">nl = "0a"x
@@ -135094,7 +135384,7 @@ exit
   use arg srv
   s = srv~accept
   do
-    s~startTLSServer(.TLSOptions~new~certificate("site.pem"))
+    s~startTLSServer(.TLSOptions~new~~certificate("site.pem"))
   catch syntax
   end
   s~close
@@ -135113,6 +135403,71 @@ exit
 a close: CLOSED [the peer closed the connection during the handshake]
 a close unread: CLOSED [the peer closed the connection during the handshake]
 a reset: CLOSED [connection reset by peer]
+</code></pre>
+<div class="rule" id="r-oosockets.tlssocket.failures.alerts"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.failures.alerts">[oosockets.tlssocket.failures.alerts]</a></div>
+<p>An alert by which the other end ended the handshake or the connection has the
+name <code>TLS_ALERT_</code> and the alert's name in upper case with underscores for its
+blanks, <code>TLS_ALERT_UNKNOWN_CA</code> for <code>unknown_ca</code>, and the number 1000 plus the
+alert's code, <code>1048</code> there; an alert this end does not know by name is
+<code>number</code> and its code in words, <code>TLS_ALERT_NUMBER_200</code>. Its kind says whether
+the other end refused this end's certificate: <code>REVOKED</code> for
+<code>certificate_revoked</code>; <code>CERTIFICATE</code> for <code>bad_certificate</code>,
+<code>unsupported_certificate</code>, <code>certificate_expired</code>, <code>certificate_unknown</code>,
+<code>unknown_ca</code> and <code>certificate_required</code>; and <code>OTHER</code> for any other alert.
+<code>certificate_required</code> is an alert of TLS 1.3 only: where TLS 1.2 was spoken it
+is <code>OTHER</code>, as the <code>handshake_failure</code> by which a server of that version
+refuses a client that sent no certificate. A TLS 1.3 client learns of a
+refusal of its certificate only at its first read after the handshake, which
+raises <code>NOTREADY</code>; <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.failure"><code>failure</code></a> then has the
+alert's items.</p>
+<pre><code class="language-rexx">nl = "0a"x
+pem = ,
+  "-----BEGIN CERTIFICATE-----"nl ||,
+  "MIIBvzCCAWWgAwIBAgIUOzztmY22YwEhADNqILHQYr+KKy4wCgYIKoZIzj0EAwIw"nl ||,
+  "FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MDEwMTAwMDAwMFoYDzIxMjYwMTAx"nl ||,
+  "MDAwMDAwWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO"nl ||,
+  "PQMBBwNCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0HlFKze9h4XUXlmM2pKjCHIII"nl ||,
+  "HEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LAo4GSMIGPMB0GA1UdDgQWBBRNOy53/BuD"nl ||,
+  "Ecog7DFO6RGdkm7FjjAfBgNVHSMEGDAWgBRNOy53/BuDEcog7DFO6RGdkm7FjjAa"nl ||,
+  "BgNVHREEEzARgglsb2NhbGhvc3SHBH8AAAEwDAYDVR0TAQH/BAIwADATBgNVHSUE"nl ||,
+  "DDAKBggrBgEFBQcDATAOBgNVHQ8BAf8EBAMCB4AwCgYIKoZIzj0EAwIDSAAwRQIh"nl ||,
+  "APSzHGqD1LU+EY2/0Dwuk2YmhPoFjA62Uw6upEy8v7FHAiAO23CYtlncXNNbFaZK"nl ||,
+  "znMPEv7sH4v1RBtISTcd88AxDw=="nl ||,
+  "-----END CERTIFICATE-----"nl ||,
+  "-----BEGIN PRIVATE KEY-----"nl ||,
+  "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBCGbCpJPCG6dStjP"nl ||,
+  "CbG4+PFJSsDI36ZfKTjpiwYKjSmhRANCAAQeq5xWkXk5PICjbZMhsITEzWvKOge0"nl ||,
+  "HlFKze9h4XUXlmM2pKjCHIIIHEJmKwd+pbIsX8NNcOQgNSKqOl1Ly1LA"nl ||,
+  "-----END PRIVATE KEY-----"nl
+call charout "site.pem", pem
+call charout "site.pem"
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
+reply = .Server~new~start("serve", srv)
+do
+  c = .TLSSocket~new("localhost", srv~localPort, , 10)
+catch syntax
+end
+say reply~result
+srv~close
+junk = .file~new("site.pem")~delete
+exit
+::requires "oosockets.cls"
+::class Server
+::method serve
+  use arg srv
+  s = srv~accept
+  s~readTimeout = 10
+  do
+    s~lineIn
+    return "read"
+  catch notready
+    f = s~failure
+    return f[2] f[3] f[5] f[6]
+  finally
+    s~close
+  end
+</code></pre>
+<pre><code class="language-output">TLS_ALERT_UNKNOWN_CA 1048 TLS CERTIFICATE
 </code></pre>
 <h2 id="what-the-handshake-agreed-on"><a class="header" href="#what-the-handshake-agreed-on">What the handshake agreed on</a></h2>
 <div class="rule" id="r-oosockets.tlssocket.secure"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.secure">[oosockets.tlssocket.secure]</a></div>
@@ -135172,9 +135527,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("echo", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hello")
 say c~lineIn
 c~close
@@ -135225,8 +135580,8 @@ answers TLS's closing message with as the other end's close.</p>
 <h2 id="starttls"><a class="header" href="#starttls">startTLS</a></h2>
 <div class="rule" id="r-oosockets.tlssocket.starttls"><a href="oosockets/tlssocket.html#r-oosockets.tlssocket.starttls">[oosockets.tlssocket.starttls]</a></div>
 <p><code>startTLS([serverName] [, options])</code> makes a connected <code>TCPSocket</code> or
-<code>UnixSocket</code> TLS's client and returns the socket, once the handshake is made
-within <code>readTimeout</code>. <code>serverName</code> is the name the client asks for and
+<code>UnixSocket</code> TLS's client, once the handshake is made within <code>readTimeout</code>, and
+returns nothing. <code>serverName</code> is the name the client asks for and
 verifies by (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.name">the name rule</a>); where it is omitted
 or <code>.nil</code>, it is the host the socket was connected to, as <code>string</code> shows it,
 or a <code>UnixSocket</code>'s path. A name that is no host name or address raises
@@ -135273,7 +135628,7 @@ s~readTimeout = 10
 say s~lineIn
 call syssleep 0.2
 signal on syntax
-s~startTLS("localhost", .TLSOptions~new~trust("site.pem"))
+s~startTLS("localhost", .TLSOptions~new~~trust("site.pem"))
 syntax:
 c = condition("o")
 parse value c~additional[1] with what " ("
@@ -135364,9 +135719,9 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 reply = .Server~new~start("serve", srv)
-c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust("site.pem"), 10)
+c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust("site.pem"), 10)
 c~lineOut("hi")
 c~writeTimeout = 0.5
 say "charOut" (c~charOut(copies("x", 8000000)) &gt; 0) c~description
@@ -135429,10 +135784,10 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 say srv~string == "a TLSServerSocket on port" srv~localPort
 srv~close
-pinned = .TLSOptions~new~certificate("site.pem")~pin(copies("A", 64))
+pinned = .TLSOptions~new~~certificate("site.pem")~~pin(copies("A", 64))
 do options over .array~of(.TLSOptions~new, "site.pem", pinned)
   say try(options)
 end
@@ -135480,7 +135835,7 @@ call charout "site.pem", pem
 call charout "site.pem"
 first = .TCPServerSocket~new(0, "127.0.0.1")
 signal on syntax
-srv = .TLSServerSocket~new(first~localPort, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(first~localPort, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 syntax:
 c = condition("o")
 say c~code c~additional[2] c~additional[5]
@@ -135526,7 +135881,7 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
 say s~class~id s~secure
@@ -135545,8 +135900,8 @@ ERROR []
 </code></pre>
 <div class="rule" id="r-oosockets.tlsserversocket.starttlsserver"><a href="oosockets/tlsserversocket.html#r-oosockets.tlsserversocket.starttlsserver">[oosockets.tlsserversocket.starttlsserver]</a></div>
 <p><code>startTLSServer(options)</code> makes a connected <code>TCPSocket</code> or <code>UnixSocket</code> TLS's
-server and returns the socket, once the handshake is made within
-<code>readTimeout</code>. <code>options</code> are required and refused as <code>TLSServerSocket~new</code>
+server, once the handshake is made within <code>readTimeout</code>, and returns
+nothing. <code>options</code> are required and refused as <code>TLSServerSocket~new</code>
 refuses them, before anything changes, so that the connection stays in clear.
 TLS cannot start where <code>startTLS</code> could not (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.starttls">the rule</a>),
 nor on bytes no <code>peek</code> answered (<a href="oosockets/tlssocket.html#r-oosockets.tlssocket.starttls.before">the rule</a>).
@@ -135576,7 +135931,7 @@ pem = ,
 call charout "site.pem", pem
 call charout "site.pem"
 srv = .TCPServerSocket~new(0, "127.0.0.1")
-options = .TLSOptions~new~certificate("site.pem")
+options = .TLSOptions~new~~certificate("site.pem")
 do client over .Client, .Plain
   reply = client~new~start("talk", srv~localPort)
   s = srv~accept
@@ -135593,7 +135948,7 @@ junk = .file~new("site.pem")~delete
 ::class Client
 ::method talk
   use arg port
-  c = .TLSSocket~new("localhost", port, .TLSOptions~new~trust("site.pem"), 10)
+  c = .TLSSocket~new("localhost", port, .TLSOptions~new~~trust("site.pem"), 10)
   c~lineOut("over TLS")
   r = c~lineIn
   c~close
@@ -135642,7 +135997,7 @@ pem = ,
   "-----END PRIVATE KEY-----"nl
 call charout "site.pem", pem
 call charout "site.pem"
-srv = .TLSServerSocket~new(0, .TLSOptions~new~certificate("site.pem"), "127.0.0.1")
+srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate("site.pem"), "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 c~lineOut("GET / HTTP/1.0")
 s = srv~accept
@@ -147938,7 +148293,9 @@ a directory that does not exist, cannot be opened, and the stream is then not
 open: its state is <code>UNKNOWN</code>. With no option the stream is opened for reading
 and writing, and the <code>OPEN</code> of a file that does not allow both fails, where a
 read alone would open it. A file that does not exist is created by <code>OPEN</code>,
-unless it is opened for reading only. What follows <code>OPEN</code> is a list of
+unless it is opened for reading only. Opened for reading only, it creates
+nothing and opens whatever is there by the name but a directory, a named pipe
+(a FIFO) and a character device among them. What follows <code>OPEN</code> is a list of
 options, <a href="builtins/stream.html#r-bif.stream.open.mode">the next rules</a> give them. The words
 <code>SHARED</code>, <code>SHAREREAD</code>, <code>SHAREWRITE</code> and <code>NOBUFFER</code> are accepted, and what they
 do is not specified; so are their shortenings as far as <code>SHARER</code>, <code>SHAREW</code> and
@@ -147978,6 +148335,18 @@ ERROR:2
 3
 UNKNOWN UNKNOWN
 93.0
+</code></pre>
+<pre><code class="language-rexx">f = 'spec-stream-open-fifo.tmp'
+address system 'rm -f' f '; mkfifo' f
+address system '(sleep 0.3; printf "one\n") &gt;' f '&amp;'
+say stream('/dev/null', 'c', 'open read') stream('/dev/null', 'c', 'query streamtype') chars('/dev/null')
+say stream(f, 'c', 'open read') linein(f)
+say stream(f, 'c', 'close') stream('/dev/null', 'c', 'close')
+address system 'rm -f' f
+</code></pre>
+<pre><code class="language-output">READY: TRANSIENT 0
+READY: one
+READY: READY:
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The numbers are those of a Unix-like system: 2 for a file that
@@ -150646,7 +151015,7 @@ not in the function, which matches the rule above.</p>
 <pre><code>TRANSLATE(string [, tableo] [, tablei] [, pad] [, pos] [, length])
 </code></pre>
 <p class="references">ANSI: 9.3.23; rexxref: Functions &gt; Built-in Functions &gt; TRANSLATE</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-4">D4</a>, <a href="builtins/../deviations.html#deviation-94">D94</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-4">D4</a></p>
 <p>TRANSLATE replaces characters of a string, or of a run of its characters,
 through a pair of tables: a character found in the input table <code>tablei</code> is
 replaced by the character at the same position in the output table
@@ -150791,10 +151160,16 @@ the result is <code>string</code> unchanged, for every <code>tableo</code>, <cod
 </code></pre>
 <pre><code class="language-output">abc abc abc
 </code></pre>
-<blockquote>
-<p><strong>Note.</strong> This holds however the null string was produced, which ooRexx does
-not do: see <a href="builtins/translate.html#r-bif.translate.deviation.94">Deviation 94</a>.</p>
-</blockquote>
+<div class="rule" id="r-bif.translate.tablei.empty.produced"><a href="builtins/translate.html#r-bif.translate.tablei.empty.produced">[bif.translate.tablei.empty.produced]</a></div>
+<p>A <code>tablei</code> that is the null string is an empty table however the null string
+was produced: written as <code>''</code>, or answered by an expression such as
+<code>LEFT(s, 0)</code>, <code>COPIES(s, 0)</code> or <code>STRIP</code> of a string of blanks. The same holds
+for the String method's <code>tablei</code>.</p>
+<pre><code class="language-rexx">z = left('abc', 0)
+say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
+</code></pre>
+<pre><code class="language-output">[abc] abc ab
+</code></pre>
 <div class="rule" id="r-bif.translate.past-end"><a href="builtins/translate.html#r-bif.translate.past-end">[bif.translate.past-end]</a></div>
 <p>When <code>pos</code> is greater than <code>LENGTH(string)</code>, no character is translated and
 the result is <code>string</code>, for every <code>pos</code> past the end that passes its check.
@@ -150847,21 +151222,6 @@ existing one.</p>
 say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')
 </code></pre>
 <pre><code class="language-output">1 1
-</code></pre>
-<div class="rule" id="r-bif.translate.deviation.94"><a href="builtins/translate.html#r-bif.translate.deviation.94">[bif.translate.deviation.94]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-94">Deviation 94</a></div>
-<p>A <code>tablei</code> given as the null string is an <a href="builtins/translate.html#r-bif.translate.tablei.empty">empty
-table</a> whether it was written as <code>''</code> or
-answered by an expression, such as <code>LEFT(s, 0)</code>, <code>COPIES(s, 0)</code> or <code>STRIP</code> of
-a string of blanks. ooRexx differs: a null string that some of its builtins
-answer counts as given, so it does not uppercase, but it is searched as if it
-were the <a href="builtins/translate.html#r-bif.translate.tablei.default">default <code>tablei</code></a>, so every
-character of the run is translated. There <code>translate('abc', , LEFT('abc', 0))</code>
-answers three blanks. The same holds for the String method's <code>tablei</code>. A null
-<code>tableo</code> produced the same way agrees on both.</p>
-<pre><code class="language-rexx">z = left('abc', 0)
-say '['translate('abc', , z)']' translate('abc', , z, '*') 'ab'~translate(z, z)
-</code></pre>
-<pre><code class="language-output">[abc] abc ab
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="trunc"><a class="header" href="#trunc">TRUNC</a></h1>
 <pre><code>TRUNC(number [, n])
@@ -153823,12 +154183,10 @@ SysClose calls answer EBADF for them. In ooRexx a program can close them
 prints an error and exits 9. ooRexx exits 0 and the lines go to a queue no
 later process reaches.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.rxqueue.deviation.93"><code>env.commands.rxqueue.deviation.93</code></a>.</p>
-<h2 id="deviation-94"><a class="header" href="#deviation-94">94. A null TRANSLATE input table</a></h2>
-<p>A <code>tablei</code> given as the null string is a table with no characters, however
-the null string was produced. ooRexx takes a null string from some builtins
-as an omitted <code>tablei</code>. The <a href="builtins/translate.html#r-bif.translate.deviation.94">TRANSLATE page</a>
-states it.</p>
-<p class="deviation-uses">Stated in <a href="builtins/translate.html#r-bif.translate.deviation.94"><code>bif.translate.deviation.94</code></a>.</p>
+<h2 id="deviation-94"><a class="header" href="#deviation-94">94. Withdrawn</a></h2>
+<p>A <code>tablei</code> given as the null string is an empty table on correxxt and on
+ooRexx r14230, however the null string was produced. See the <a href="builtins/translate.html#r-bif.translate.tablei.empty.produced">rule for
+TRANSLATE</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-95"><a class="header" href="#deviation-95">95. A native handle used after its object is collected</a></h2>
 <p>An extension may keep a local object reference past the native call that
 received it and use it in a later call: the reference names the same object
@@ -155013,14 +155371,12 @@ which then do what they do without it
 (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223">rule</a>). Ruled by the owner on
 2026-12-15 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.223"><code>oosockets.dns.deviation.223</code></a>, <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.223"><code>oosockets.tcpsocket.deviation.223</code></a>, <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.223"><code>oosockets.tlsoptions.deviation.223</code></a>, <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.223"><code>oosockets.udpsocket.deviation.223</code></a>.</p>
-<h2 id="deviation-224"><a class="header" href="#deviation-224">224. A close from another activity leaves NOTREADY:closed</a></h2>
-<p>A read or a write of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package that waits
-while another activity closes the socket, by <code>close</code>, a <code>close</code> that lingers or
-<code>abort</code>, ends with <code>NOTREADY</code>, the description
-<code>NOTREADY:closed</code>, which the ooSockets book gives for a socket this program
-closed. ooRexx raises <code>NOTREADY</code> with the description <code>ERROR:EBADF socket is closed</code> there (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224">rule</a>). Ruled by the
-owner on 2026-12-15 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.224"><code>oosockets.tcpsocket.deviation.224</code></a>.</p>
+<h2 id="deviation-224"><a class="header" href="#deviation-224">224. Withdrawn</a></h2>
+<p>A read or a write of a <code>TCPSocket</code> that waits while another activity closes
+the socket ends with the description <code>NOTREADY:closed</code> on correxxt and on
+ooRexx r14230. See the <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.close.others.description">rule for
+TCPSocket</a>. Withdrawn on
+2026-12-21.</p>
 <h2 id="deviation-225"><a class="header" href="#deviation-225">225. bufferOutput takes no .nil</a></h2>
 <p>Setting <code>bufferOutput</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package to
 <code>.nil</code> raises <code>SYNTAX 88.917</code>, as any other value that is not <code>.true</code>,
@@ -155044,13 +155400,11 @@ returns only the bytes it had taken in
 (<a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227">rule</a>). Ruled by the owner on
 2026-12-16 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tcpsocket.html#r-oosockets.tcpsocket.deviation.227"><code>oosockets.tcpsocket.deviation.227</code></a>.</p>
-<h2 id="deviation-228"><a class="header" href="#deviation-228">228. IP_TOS outside a byte raises</a></h2>
-<p>Setting the option <code>IP_TOS</code> of a socket of the <code>oosockets.cls</code> package to a
-value outside 0 to 255 raises <code>SYNTAX 48.3</code> with <code>EINVAL</code>. ooRexx keeps the
-value's low byte, so that 300 becomes 44
-(<a href="oosockets/options.html#r-oosockets.options.deviation.228">rule</a>). Ruled by the owner on 2026-12-16
-(#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/options.html#r-oosockets.options.deviation.228"><code>oosockets.options.deviation.228</code></a>.</p>
+<h2 id="deviation-228"><a class="header" href="#deviation-228">228. Withdrawn</a></h2>
+<p>A value of <code>IP_TOS</code> outside 0 to 255 raises <code>SYNTAX 88.907</code> with the bounds on
+correxxt and on ooRexx r14230, as do values outside the bounds of
+<code>IPV6_TCLASS</code>, <code>IP_TTL</code> and <code>IPV6_UNICAST_HOPS</code>. See the <a href="oosockets/options.html#r-oosockets.options.range">rule for the
+bounds</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-229"><a class="header" href="#deviation-229">229. SO_LINGER takes a fraction of a second</a></h2>
 <p>The option <code>SO_LINGER</code> of a <code>TCPSocket</code> of the <code>oosockets.cls</code> package takes
 its seconds with a fraction, as the <code>linger</code> attribute does, so that what it
@@ -155083,24 +155437,14 @@ ooRexx writes them as hexadecimal groups (<code>::ffff:102:304</code>)
 (<a href="oosockets/dns.html#r-oosockets.dns.deviation.232">rule</a>). Ruled by the owner on 2026-12-16
 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.232"><code>oosockets.dns.deviation.232</code></a>.</p>
-<h2 id="deviation-233"><a class="header" href="#deviation-233">233. A socket on 0.0.0.0 answers from where the question came</a></h2>
-<p>A <code>UDPSocket</code> of the <code>oosockets.cls</code> package made with the address <code>0.0.0.0</code>
-or <code>::</code> sends a datagram to one of its recent senders from the machine's
-address that sender's datagram came to, as a socket made without an address
-does, while the datagrams it receives keep <code>0.0.0.0</code> or <code>::</code> as their
-<code>localAddress</code>. ooRexx sends from the address the system chooses, so that a
-sender that waits for the answer from where it sent the question never gets it
-(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.233"><code>oosockets.udpsocket.deviation.233</code></a>.</p>
-<h2 id="deviation-234"><a class="header" href="#deviation-234">234. A UDP peek leaves a reported error</a></h2>
-<p><code>peek</code> of a <code>UDPSocket</code> of the <code>oosockets.cls</code> package raises an error the
-system reported for the socket, such as a refused connection, and leaves it,
-so that the next <code>receive</code> raises it as well and clears it. ooRexx's <code>peek</code>
-uses the error up, and the next <code>receive</code> waits for a datagram
-(<a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234">rule</a>). Ruled by the owner on
-2026-12-16 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.deviation.234"><code>oosockets.udpsocket.deviation.234</code></a>.</p>
+<h2 id="deviation-233"><a class="header" href="#deviation-233">233. Withdrawn</a></h2>
+<p>A <code>UDPSocket</code> made with <code>0.0.0.0</code> or <code>::</code> answers a sender from the address
+its datagram came to on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.send.from.every">rule for
+UDPSocket</a>. Withdrawn on 2026-12-21.</p>
+<h2 id="deviation-234"><a class="header" href="#deviation-234">234. Withdrawn</a></h2>
+<p>A <code>UDPSocket</code>'s <code>peek</code> leaves an error the system reported for the next
+<code>receive</code> on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">rule for
+UDPSocket</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-235"><a class="header" href="#deviation-235">235. A blocked native call returns after a nested construct it let run</a></h2>
 <p>While a call into a native library that is not built in, or a wait for an
 answer of the API service, has kept an activity off the interpreter for longer
@@ -155307,16 +155651,11 @@ derivations together take more than 10,000,000 iterations of their hash, raises
 (<a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.249">rule</a>). Ruled by the owner on
 2026-12-18 (#1245).</p>
 <p class="deviation-uses">Stated in <a href="oosockets/tlsoptions.html#r-oosockets.tlsoptions.deviation.249"><code>oosockets.tlsoptions.deviation.249</code></a>.</p>
-<h2 id="deviation-250"><a class="header" href="#deviation-250">250. Names in SOA data are written out</a></h2>
-<p>The <code>rdata</code> and <code>data</code> of an <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> or <code>MINFO</code> record, and of
-the other types RFC 1035 defines with names, that <code>Network~lookup</code> of the
-<code>oosockets.cls</code> package returns hold, where the data can be read as the type's,
-each name written out in full, as RFC
-3597's section 4 says a reader of those types must take them. ooRexx leaves the
-compression pointers the server sent, which mean nothing outside the server's
-message (<a href="oosockets/dns.html#r-oosockets.dns.deviation.250">rule</a>). Ruled by the owner on
-2026-12-19 (#1245).</p>
-<p class="deviation-uses">Stated in <a href="oosockets/dns.html#r-oosockets.dns.deviation.250"><code>oosockets.dns.deviation.250</code></a>.</p>
+<h2 id="deviation-250"><a class="header" href="#deviation-250">250. Withdrawn</a></h2>
+<p>The names in the data of an <code>SOA</code> record and the other types RFC 1035 defines
+with names are written out in full on correxxt and on ooRexx r14230. See the
+<a href="oosockets/dns.html#r-oosockets.dns.record.rdata.names">rule for DNSRecord</a>. Withdrawn on
+2026-12-21.</p>
 <h2 id="deviation-251"><a class="header" href="#deviation-251">251. A TLS name that is no host name is refused</a></h2>
 <p><code>startTLS</code> of the <code>oosockets.cls</code> package, given a name that is no host name
 or address, such as <code>""</code>, raises <code>SYNTAX 48.4</code> with <code>not a host name or address</code> before any handshake and closes the socket, and <code>TLSSocket~new</code> given
