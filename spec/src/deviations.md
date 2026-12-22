@@ -2154,13 +2154,12 @@ returns only the bytes it had taken in
 ([rule](r:oosockets.tcpsocket.deviation.227)). Ruled by the owner on
 2026-12-16 (#1245).
 
-## 228. IP_TOS outside a byte raises
+## 228. Withdrawn
 
-Setting the option `IP_TOS` of a socket of the `oosockets.cls` package to a
-value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`. ooRexx keeps the
-value's low byte, so that 300 becomes 44
-([rule](r:oosockets.options.deviation.228)). Ruled by the owner on 2026-12-16
-(#1245).
+A value of `IP_TOS` outside 0 to 255 raises `SYNTAX 88.907` with the bounds on
+correxxt and on ooRexx r14230, as do values outside the bounds of
+`IPV6_TCLASS`, `IP_TTL` and `IPV6_UNICAST_HOPS`. See the [rule for the
+bounds](r:oosockets.options.range). Withdrawn on 2026-12-21.
 
 ## 229. SO_LINGER takes a fraction of a second
 

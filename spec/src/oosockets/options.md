@@ -1,7 +1,7 @@
 ---
 element: "socket options"
 kind: concept
-deviations: [228, 229]
+deviations: [229]
 ---
 
 # Socket options
@@ -50,8 +50,9 @@ buffer size, for one. The name is required (`SYNTAX 93.901`) and must have a
 string value (`88.909`); a name that is not one of the names raises `88.917`.
 A value must be a whole number (`88.903`), `0` or `1` for an option that is on
 or off (`88.927`), and more than 0 for `TCP_KEEPCNT`, `TCP_KEEPIDLE` and
-`TCP_KEEPINTVL` (`88.905`); `IP_TOS` takes 0 to 255
-([the deviation rule](r:oosockets.options.deviation.228)). An option the system does not take raises
+`TCP_KEEPINTVL` (`88.905`); the options of the traffic class and the hop
+limit take the numbers [the range rule](r:oosockets.options.range) gives. An
+option the system does not take raises
 `SYNTAX 48.3` with the option's name before the words of the error.
 
 ```rexx
@@ -83,6 +84,45 @@ STREAM 0
 88.927
 88.905
 93.901
+```
+
+r[oosockets.options.range]
+`IP_TOS` and `IPV6_TCLASS` take 0 to 255, `IP_TTL` takes 1 to 255, and
+`IPV6_UNICAST_HOPS` takes -1 to 255, where -1 sets the system's default; on
+an IPv4 socket it sets `IP_TTL` to -1, which a system that does not take it
+refuses with `SYNTAX 48.3`. The
+bounds are those of the name the program gives, whichever option of the
+socket's family it sets ([the family rule](r:oosockets.options.family)). A
+whole number outside them raises `SYNTAX 88.907` with the bounds and the value
+as given, before the socket is asked, so that a closed socket raises it too.
+
+```rexx
+u4 = .UDPSocket~new(0, "127.0.0.1")
+u6 = .UDPSocket~new(0, "::1")
+call try 'u4~option("IP_TOS", 300)'
+call try 'u4~option("IP_TTL", 0)'
+call try 'u6~option("IP_TTL", 0)'
+call try 'u6~option("IPV6_UNICAST_HOPS", 256)'
+say u4~option("IP_TOS", 40) (u6~option("IPV6_UNICAST_HOPS", -1) > 0)
+u4~close; u6~close
+call try 'u4~option("IPV6_TCLASS", -1)'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls"
+```
+
+```output
+88.907 value 0 255 300
+88.907 value 1 255 0
+88.907 value 1 255 0
+88.907 value -1 255 256
+40 1
+88.907 value 0 255 -1
 ```
 
 r[oosockets.options.readonly]
@@ -414,26 +454,6 @@ READY:
 ```
 
 ## Deviations
-
-r[oosockets.options.deviation.228]
-`IP_TOS` set to a value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`, a
-value the option cannot hold. ooRexx keeps the value's low byte there, so that
-the example below prints `44` (Deviation 228).
-
-```rexx
-srv = .TCPServerSocket~new(0, "127.0.0.1")
-c = .TCPSocket~new("127.0.0.1", srv~localPort)
-signal on syntax
-say c~option("IP_TOS", 300)
-signal done
-syntax: say condition("o")~code condition("o")~additional[2]
-done: c~close; srv~close
-::requires "oosockets.cls"
-```
-
-```output
-48.3 EINVAL
-```
 
 r[oosockets.options.deviation.229]
 `SO_LINGER` takes seconds with a fraction, as `linger` does, so that the value

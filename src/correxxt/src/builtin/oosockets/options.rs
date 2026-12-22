@@ -458,13 +458,31 @@ fn sys_write(name: Name, socket: &OwnedFd, value: i64) -> Result<(), Sys> {
         Name::KeepCnt => set_keep_count(socket, in_range(value)?),
         Name::IpTos => set_ip_tos(socket, value),
         Name::Ipv6Tclass => set_ipv6_tclass(socket, in_range(value)?),
+        Name::IpTtl if value == -1 => default_ttl(socket),
         Name::IpTtl => rustix::net::sockopt::set_ip_ttl(socket, in_range(value)?).map_err(os),
         Name::Ipv6UnicastHops => {
-            let hops = u8::try_from(value).map_err(|_| Sys::Os(einval()))?;
-            rustix::net::sockopt::set_ipv6_unicast_hops(socket, Some(hops)).map_err(os)
+            // -1 is the system's default, which `None` asks for.
+            let hops = match value {
+                -1 => None,
+                _ => Some(u8::try_from(value).map_err(|_| Sys::Os(einval()))?),
+            };
+            rustix::net::sockopt::set_ipv6_unicast_hops(socket, hops).map_err(os)
         }
         _ => Err(Sys::Absent),
     }
+}
+
+/// `IP_TTL` set to -1, as `IPV6_UNICAST_HOPS` of -1 asks of an IPv4 socket:
+/// the system's default where the system takes -1 for it.
+#[cfg(unix)]
+fn default_ttl(socket: &OwnedFd) -> Result<(), Sys> {
+    crate::builtin::rxsock_sys::set_int(transport::raw(socket), libc::IPPROTO_IP, libc::IP_TTL, -1)
+        .map_err(Sys::Os)
+}
+
+#[cfg(windows)]
+fn default_ttl(_socket: &OwnedFd) -> Result<(), Sys> {
+    Err(Sys::Os(einval()))
 }
 
 #[cfg(not(any(target_os = "haiku", target_os = "nto", target_os = "openbsd")))]
@@ -854,8 +872,24 @@ fn number_value(name: Name, text: &[u8]) -> Result<i64, Failure> {
                 Err(Raised::syntax(88, 927, vec![b"value".to_vec(), text.to_vec()]).into())
             }
         }
+        Name::IpTos | Name::Ipv6Tclass => bounded_value(text, 0, 255),
+        Name::IpTtl => bounded_value(text, 1, 255),
+        Name::Ipv6UnicastHops => bounded_value(text, -1, 255),
         _ => whole_value("value", text),
     }
+}
+
+/// A whole number from `low` to `high` (88.907 outside them), by the name
+/// the program gave, whichever family's option it then sets
+/// (`r[oosockets.options.range]`).
+fn bounded_value(text: &[u8], low: i64, high: i64) -> Result<i64, Failure> {
+    let number = whole_value("value", text)?;
+    if (low..=high).contains(&number) {
+        return Ok(number);
+    }
+    let bounds = [low, high].map(|bound| bound.to_string().into_bytes());
+    let [low, high] = bounds;
+    Err(Raised::syntax(88, 907, vec![b"value".to_vec(), low, high, text.to_vec()]).into())
 }
 
 /// Sets the system's option `name` to `number` on every descriptor of

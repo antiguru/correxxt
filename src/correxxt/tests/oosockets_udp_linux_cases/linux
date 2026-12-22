@@ -1,10 +1,11 @@
 # spec: oosockets.udpsocket.send.from oosockets.multicastsocket.joined
 # spec: oosockets.udpsocket.connect oosockets.udpsocket.peek oosockets.udpsocket.disconnect
 # spec: oosockets.multicastsocket.interface oosockets.datagram.localaddress
+# spec: oosockets.options.range
 # What needs Linux: every 127.x.y.z address is the machine's, 127.255.255.255
 # is a broadcast address, the loopback interface is "lo", a group's datagrams
-# sent on it come back, and a connected socket hears of a port with nothing
-# on it.
+# sent on it come back, a connected socket hears of a port with nothing on
+# it, and IP_TTL takes -1 for the default.
 
 # an answer leaves from the address the question was sent to, so that a
 # client connected to that address takes it
@@ -184,3 +185,15 @@ rc> 0
 out> 48.3 ECONNREFUSED 1
 out> 48.3 ECONNREFUSED 1
 out> 0 The NIL object
+
+# IPV6_UNICAST_HOPS of -1 on an IPv4 socket sets IP_TTL to the system's default
+program
+u4 = .UDPSocket~new(0, "127.0.0.1")
+say u4~option("IP_TTL", 7)
+say (u4~option("IPV6_UNICAST_HOPS", -1) \= 7) (u4~option("IP_TTL") \= 7)
+u4~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 7
+out> 1 1

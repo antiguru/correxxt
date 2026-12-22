@@ -2,6 +2,7 @@
 # spec: oosockets.options.readonly oosockets.options.absent oosockets.options.server
 # spec: oosockets.options.options oosockets.options.attributes oosockets.options.keepalive
 # spec: oosockets.options.linger.attribute oosockets.options.closed oosockets.options.nodelay
+# spec: oosockets.options.range
 # The options of the socket classes: the names, what each class has, what a
 # closed socket answers, and the attributes.
 
@@ -262,3 +263,53 @@ rc> 0
 out> 1 1
 out> NOTREADY 1
 out> after 0 NOTREADY
+
+# each name of the traffic class and the hop limit takes its own bounds, checked before a closed socket is
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+call try 'c~option("IP_TOS", -1)'
+call try 'c~option("IP_TOS", 256)'
+call try 'c~option("IP_TOS", 0)'
+call try 'c~option("IPV6_TCLASS", -1)'
+call try 'c~option("IPV6_TCLASS", 256)'
+call try 'c~option("IP_TTL", 0)'
+call try 'c~option("IP_TTL", 1)'
+call try 'c~option("IP_TTL", 255)'
+call try 'c~option("IP_TTL", 256)'
+call try 'c~option("IPV6_UNICAST_HOPS", -2)'
+call try 'c~option("IPV6_UNICAST_HOPS", 256)'
+call try 'c~option("IPV6_UNICAST_HOPS", 9)'
+call try 'c~option("IP_TOS", "0300")'
+call try 'c~option("IP_TOS", 1.5)'
+c~close; srv~close
+call try 'c~option("IP_TOS", 300)'
+call try 'c~option("IP_TOS", 40)'
+exit
+try:
+  signal on syntax name bad
+  interpret "say" arg(1)
+  return
+bad: o = condition("o")
+  if o~code == 48.3 then say o~code o~additional[2]
+  else say o~code o~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.907 value 0 255 -1
+out> 88.907 value 0 255 256
+out> 0
+out> 88.907 value 0 255 -1
+out> 88.907 value 0 255 256
+out> 88.907 value 1 255 0
+out> 1
+out> 255
+out> 88.907 value 1 255 256
+out> 88.907 value -1 255 -2
+out> 88.907 value -1 255 256
+out> 9
+out> 88.907 value 0 255 0300
+out> 88.903 value 1.5
+out> 88.907 value 0 255 300
+out> 48.3 EBADF
