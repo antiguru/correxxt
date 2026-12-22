@@ -8,6 +8,7 @@
 //   SPEC_FIXTURE_CLASSIC  libspecclassic.so: classic function handlers only, no package entry.
 //   SPEC_FIXTURE_NEWER    libspecnewer.so:   asks for a newer interpreter. Its loader marks .local.
 //   SPEC_FIXTURE_RAISING  libspecraising.so: a package entry whose loader raises.
+//   SPEC_FIXTURE_CALLING  libspeccalling.so: a package entry whose loader calls routines.
 //
 // The entries are described, by their Rexx-side behaviour, in `spec/src/native/index.md`. No
 // entry keeps state of its own between calls: an interpreter may load the library once for
@@ -567,6 +568,25 @@ RexxRoutine1(RexxObjectPtr, FxAddHandler, CSTRING, name)
     return NULLOBJECT;
 }
 
+// Calls the routine object `routine` with the items of `arguments`: its answer, `no result`, or
+// `condition` and the code of a condition it raised, which is cleared.
+// Serves r[native.calls.no-caller].
+RexxRoutine2(RexxObjectPtr, FxCallRoutine, RexxObjectPtr, routine, RexxArrayObject, arguments)
+{
+    RexxObjectPtr answer = context->CallRoutine((RexxRoutineObject)routine, arguments);
+    if (context->CheckCondition())
+    {
+        RexxCondition condition;
+        context->DecodeConditionInfo(context->GetConditionInfo(), &condition);
+        context->ClearCondition();
+        char text[40];
+        snprintf(text, sizeof text, "condition %d.%d", (int)(condition.code / 1000),
+                 (int)(condition.code % 1000));
+        return context->String(text);
+    }
+    return answer == NULLOBJECT ? context->String("no result") : answer;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Methods.
 
@@ -671,6 +691,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
     REXX_TYPED_ROUTINE(FxConditionRc, FxConditionRc),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
+    REXX_TYPED_ROUTINE(FxCallRoutine, FxCallRoutine),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),
     REXX_TYPED_ROUTINE(FxDropVar, FxDropVar),
@@ -785,6 +806,58 @@ static RexxPackageEntry raising_package_entry =
 
 OOREXX_GET_PACKAGE(raising);
 
+#elif defined(SPEC_FIXTURE_CALLING)
+
+// Calls the library routine `procedure` of a package it makes, with the one argument `argument`,
+// and leaves its answer, or the code of a condition it raised, in `.local` under `entry`. The
+// package has the name `entry`, as a second one loaded under a name would be the first again.
+static void callFromLoader(RexxThreadContext *context, const char *procedure, const char *argument,
+                           const char *entry)
+{
+    char source[100];
+    int length = snprintf(source, sizeof source, "::routine r public external 'LIBRARY %s'\n",
+                          procedure);
+    RexxPackageObject package = context->LoadPackageFromData(entry, source, (size_t)length);
+    RexxObjectPtr routine = context->DirectoryAt(context->GetPackagePublicRoutines(package), "R");
+    RexxObjectPtr answer = context->CallRoutine(
+        (RexxRoutineObject)routine, context->ArrayOfOne(context->String(argument)));
+    if (context->CheckCondition())
+    {
+        RexxCondition condition;
+        context->DecodeConditionInfo(context->GetConditionInfo(), &condition);
+        context->ClearCondition();
+        answer = context->WholeNumberToObject(condition.code);
+    }
+    context->DirectoryPut(context->GetLocalEnvironment(), answer, entry);
+}
+
+// Serves r[native.calls.no-caller].
+static void RexxEntry callingLoader(RexxThreadContext *context)
+{
+    callFromLoader(context, "rxmath RxCalcSqrt", "2", "SPECCALLING.SQRT");
+    callFromLoader(context, "rexxutil SysStemSort", "x.", "SPECCALLING.STEM");
+}
+
+static RexxRoutineEntry callingRoutines[] =
+{
+    REXX_CLASSIC_ROUTINE(FxClassicJoin, FxClassicJoin),
+    REXX_LAST_ROUTINE()
+};
+
+static RexxPackageEntry calling_package_entry =
+{
+    STANDARD_PACKAGE_HEADER
+    REXX_INTERPRETER_4_0_0,
+    "speccalling",
+    "1.0.0",
+    callingLoader,
+    NULL,
+    callingRoutines,
+    NULL
+};
+
+OOREXX_GET_PACKAGE(calling);
+
 #elif !defined(SPEC_FIXTURE_CLASSIC)
-#error "define one of SPEC_FIXTURE_PACKAGE, SPEC_FIXTURE_CLASSIC, SPEC_FIXTURE_NEWER or SPEC_FIXTURE_RAISING"
+#error "define one of SPEC_FIXTURE_PACKAGE, SPEC_FIXTURE_CLASSIC, SPEC_FIXTURE_NEWER, SPEC_FIXTURE_RAISING or SPEC_FIXTURE_CALLING"
 #endif

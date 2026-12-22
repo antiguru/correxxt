@@ -6,10 +6,11 @@
 #
 # --out  where the libraries go. Default: target/spec-fixture.
 #
-# The products are libspecfixture, libspecclassic, libspecnewer and libspecraising, with the
-# host's suffix (.so, or .dylib on macOS). They link nothing from an interpreter, so the same files
-# load into correxxt and into the oracle; the build fails if the loader's listing (ldd, or otool
-# -L on macOS) shows either interpreter library among a product's dependencies.
+# The products are libspecfixture, libspecclassic, libspecnewer, libspecraising and
+# libspeccalling, with the host's suffix (.so, or .dylib on macOS). They link nothing from an
+# interpreter, so the same files load into correxxt and into the oracle; the build fails if the
+# loader's listing (ldd, or otool -L on macOS) shows either interpreter library among a product's
+# dependencies.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,7 +42,8 @@ if [ -f "$out/.stamp" ] && [ "$(cat "$out/.stamp")" = "$stamp" ]; then
 fi
 rm -f "$out/.stamp"
 
-for variant in PACKAGE:specfixture CLASSIC:specclassic NEWER:specnewer RAISING:specraising; do
+for variant in PACKAGE:specfixture CLASSIC:specclassic NEWER:specnewer RAISING:specraising \
+    CALLING:speccalling; do
     define=${variant%%:*}
     name=${variant#*:}
     "$api_cxx" -shared -o "$out/lib$name.$api_dylib.tmp" "$src" "${api_flags[@]}" -pthread \

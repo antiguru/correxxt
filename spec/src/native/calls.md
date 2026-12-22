@@ -1427,6 +1427,36 @@ say fxnumeric()
 20 2 ENGINEERING
 ```
 
+r[native.calls.no-caller]
+A routine that native code calls through `CallRoutine` has no caller. The
+settings it reads are the defaults, so its NUMERIC DIGITS is 9 whatever the
+clause that the native code runs from has set, and it reaches no variables: a
+stem that it is given by name is not found, and SYSDUMPVARIABLES lists nothing.
+This holds for the routines of the libraries that come with the interpreter as
+for any other, and also where no program runs yet, as in a package loader. A
+stem object that it is given is that stem.
+
+```rexx
+numeric digits 5
+x.0 = 2; x.1 = 'b'; x.2 = 'a'
+say rxcalcsqrt(2) fxcallroutine(.routines~sqrt, .array~of(2))
+say fxcallroutine(.routines~sort, .array~of('x.')) x.1 x.2
+say fxcallroutine(.routines~sort, .array~of(x.)) x.1 x.2
+say .local~speccalling.sqrt .local~speccalling.stem
+::routine sqrt external 'LIBRARY rxmath RxCalcSqrt'
+::routine sort external 'LIBRARY rexxutil SysStemSort'
+::requires 'rxmath' LIBRARY
+::requires 'specfixture' LIBRARY
+::requires 'speccalling' LIBRARY
+```
+
+```output
+1.4142 1.41421356
+condition 40.919 b a
+0 a b
+1.41421356 40919
+```
+
 ## Methods
 
 r[native.calls.method]
