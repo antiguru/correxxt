@@ -21,6 +21,19 @@
 //! every borrow into the interpreter ends before it, and only the `&mut
 //! Interp` of the frames outlive it.
 //!
+//! Two rules are left to the code that waits, as neither the marker nor the
+//! borrow checker keeps them:
+//!
+//! * Besides `&mut Interp`, a frame keeps across a wait only pointers and
+//!   borrows into memory that no other activity writes, such as its own
+//!   activity's frame arena and slots, or a program's shared text. Memory
+//!   behind an `Rc` or a raw pointer lies outside `Interp`, so the marker does
+//!   not cover it.
+//! * What a frame pushes on an interpreter-wide stack before a wait and pops
+//!   after it, or saves and puts back, assumes that waits end last in, first
+//!   out. Threads that take turns end them in another order, so such state
+//!   belongs to the activity, or to the thread that waits.
+//!
 //! `tests::threads_taking_turns_keep_their_borrows` is a model of this that
 //! the `miri` CI job runs under Stacked Borrows and Tree Borrows.
 
