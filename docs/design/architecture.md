@@ -155,7 +155,11 @@ table, not guessed.
   The baton is released only at a driver exit, around native calls and blocking operations, where
   the releasing thread holds no interpreter value. The off-baton operation posts a typed completion
   to the interpreter's inbox, and the activity finishes it when it next runs. A C callback from off
-  the baton requests it, or is delegated to the holder.
+  the baton requests it, or is delegated to the holder. A thread that waits for the baton in the
+  middle of a run keeps a `&mut Interp` in each Rust frame of that run, and threads may take turns
+  with it in any order: `Interp` holds a `PhantomPinned`, so its `&mut` claims no exclusive access,
+  and a wait takes `&mut Interp`, so no other borrow into the interpreter outlives one
+  (`src/correxxt/src/island.rs`).
 * **Pinning.** An activity with Rust frames between the scheduler and its driver (a native
   re-entry, a sort comparator, a trap handler, `INTERPRET`) is pinned and waits on a nested
   scheduler on its own stack. A wait that inverts that nesting is refused loudly until an external
