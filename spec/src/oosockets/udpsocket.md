@@ -129,8 +129,8 @@ datagram to anyone else leaves
 from the socket's address of the destination's family on a socket made with
 an address or a name, and from the address the system chooses on a socket on
 every address, made without an address or with `0.0.0.0` or `::`. On a system
-that does not tell where a datagram was sent to, the system chooses for a
-socket on every address.
+other than Linux, the system chooses for a socket on every address, whether
+or not it tells where a datagram was sent to.
 
 r[oosockets.udpsocket.send.from.every]
 A socket made with `0.0.0.0` or `::` answers a sender from the machine's
