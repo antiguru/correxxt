@@ -674,21 +674,50 @@ pub unsafe extern "C" fn RexxPullQueue(
             valid: 1,
         };
         #[cfg(windows)]
-        let older = RexxLegacyQueueTime {
-            year: stamp.year,
-            month: stamp.month,
-            weekday: stamp.weekday,
-            day: stamp.day,
-            hours: stamp.hours,
-            minutes: stamp.minutes,
-            seconds: stamp.seconds,
-            milliseconds: u16::try_from(stamp.microseconds / 1000)
-                .expect("`queue_time` sets no microseconds"),
+        let older = {
+            let [
+                year,
+                month,
+                weekday,
+                day,
+                hours,
+                minutes,
+                seconds,
+                milliseconds,
+            ] = system_time(&stamp);
+            RexxLegacyQueueTime {
+                year,
+                month,
+                weekday,
+                day,
+                hours,
+                minutes,
+                seconds,
+                milliseconds,
+            }
         };
         // SAFETY: the caller's guarantee.
         unsafe { time.write(older) };
     }
     status
+}
+
+/// The members of the Windows `SYSTEMTIME` that `RexxPullQueue` writes for `stamp`, in their
+/// order: the whole year, the month from 1 for January, the weekday from 0 for Sunday, the day,
+/// the hour, minute and second, and the milliseconds. `stamp` counts the month from 0 and the
+/// year from 1900, as C's `struct tm` does.
+#[cfg(any(windows, test))]
+fn system_time(stamp: &RexxQueueTime) -> [u16; 8] {
+    [
+        stamp.year + 1900,
+        stamp.month + 1,
+        stamp.weekday,
+        stamp.day,
+        stamp.hours,
+        stamp.minutes,
+        stamp.seconds,
+        u16::try_from(stamp.microseconds / 1000).expect("`queue_time` sets no microseconds"),
+    ]
 }
 
 /// `RexxClearQueue`.
@@ -776,3 +805,27 @@ const _: () = {
     let _: declared::RexxAllocateMemory = RexxAllocateMemory;
     let _: declared::RexxFreeMemory = RexxFreeMemory;
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An item queued on Thursday 17 December 2026 at 13:05:09 reads as that date in a
+    /// `SYSTEMTIME`, though the stamp counts the month from 0 and the year from 1900.
+    // spec: native.header.queue-time
+    // spec: native.header.deviation.257
+    #[test]
+    fn a_system_time_counts_the_month_from_1_and_the_whole_year() {
+        let stamp = queue_time(Timestamp {
+            year: 126,
+            month: 11,
+            day: 17,
+            weekday: 4,
+            yearday: 350,
+            hours: 13,
+            minutes: 5,
+            seconds: 9,
+        });
+        assert_eq!(system_time(&stamp), [2026, 12, 4, 17, 13, 5, 9, 0]);
+    }
+}
