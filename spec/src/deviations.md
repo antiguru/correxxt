@@ -2655,6 +2655,44 @@ system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
 
+## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
+
+`**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
+rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
+0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+
+## 267. A power within the exponent range is answered however its base is written
+
+A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902.
+`'5E-333333331' ** 3` is 1.25E-999999991 on both, and `'5000E-333333334' ** 3`,
+the same power, is 1.25E-999999991 here and raises 42.902 on ooRexx. So does,
+under NUMERIC DIGITS 2, `'9.9E-333333333' ** 3`, which is 9.7E-999999997 here.
+Ruled by the owner on 2026-12-23 (#2103).
+
+Of the powers that are too small for the range, a few raise another error than on
+ooRexx: under NUMERIC DIGITS 12, `'4E9900990' ** '-101'` raises 42.901, as [the
+error rule](r:num.arithmetic.power.error) says, and 42.902 on ooRexx.
+
+## 268. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 269. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).
+
 ## 271. More than 65,535 arguments in one call
 
 A clause that holds more than 65,535 values at once while it runs raises

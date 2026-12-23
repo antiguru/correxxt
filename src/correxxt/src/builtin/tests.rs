@@ -393,7 +393,7 @@ fn quiet_state(interp: &mut Interp) -> String {
     let settings = (
         activation.settings.digits(),
         activation.settings.fuzz(),
-        activation.clock_stale,
+        activation.clock,
         activation.exposed.is_some(),
     );
     let mode = interp.trace_mode();

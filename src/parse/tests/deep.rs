@@ -37,10 +37,10 @@ fn a_paren_nesting_past_the_native_cliff_raises_11_1_instead_of_aborting() {
     assert_eq!((err.code(), err.sub()), (11, 1));
 }
 
-/// Documents, rather than fixes, a gap: `MAX_EXPR_DEPTH` is sized for the
-/// 512 MiB thread, and a default-stack thread overflows natively far below
-/// it. A caller on a small thread is not protected by the counter, only a
-/// sized thread is. Shallow nesting still parses there.
+/// Documents, rather than fixes, a gap: `MAX_EXPR_DEPTH` is chosen for a
+/// thread of `PARSER_STACK_BYTES`, and a default-stack thread overflows
+/// natively far below it. A caller on a small thread is not protected by the
+/// counter, only a sized thread is. Shallow nesting still parses there.
 #[test]
 fn a_shallow_paren_nesting_still_parses_on_a_default_stack_thread() {
     let program = parse_program(deep_paren_program(300)).expect("parses");

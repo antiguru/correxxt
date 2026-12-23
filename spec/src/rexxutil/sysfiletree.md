@@ -219,19 +219,22 @@ r[util.sysfiletree.spec]
 `filespec` is a path whose last component is the pattern. `*` matches any run
 of characters, including none and including a leading period, `?` matches one
 character, `[ ]` matches one of the characters listed in it or in one of its
-ranges such as `a-o`, and `[! ]` or `[^ ]` one that is not. The entries `.`
-and `..` that every directory holds are never matches. In a class, a `]` that
-comes first and a `-` that comes first or last stand for themselves, a range
-whose ends are in the wrong order matches nothing, and a name such as
-`[:upper:]` or `[:digit:]` stands for the characters of that kind. A `\` is an
-ordinary character: nothing in a pattern is escaped. So is a `[` with no `]`
-after it on Linux, where on macOS such a pattern matches nothing. Only the last
-component is a pattern. In an earlier component `*`, `?` and `[` are ordinary
-characters of a directory's name, so `s*/x` looks in a directory whose name is
-`s*`. The match is case-sensitive, and the option letter `I` makes it ignore
-case for the last component only: the directory part of a path always has to be
-spelled as the directory is. On macOS, with `I`, `[:upper:]` matches no letter.
-A pattern with no wildcards matches the entry of that name.
+ranges such as `a-o`, and `[! ]` or `[^ ]` one that is not. The entries `.` and
+`..` that every directory holds are never matches. In a class, a `]` that comes
+first and a `-` that comes first or last stand for themselves, a range whose
+ends are in the wrong order matches nothing, and a name such as `[:upper:]` or
+`[:digit:]` stands for the characters of that kind. A `\` is an ordinary
+character: nothing in a pattern is escaped. So is a `[` with no `]` after it on
+Linux, where on macOS such a pattern matches nothing. Only the last component
+is a pattern. In an earlier component `*`, `?` and `[` are ordinary characters
+of a directory's name, so `s*/x` looks in a directory whose name is `s*`. The
+match is case-sensitive, and the option letter `I` makes it ignore case for the
+last component only: the directory part of a path always has to be spelled as
+the directory is. On macOS, with `I`, `[:upper:]` matches no letter. A pattern
+with no wildcards matches the entry of that name. In the `rexx` command each
+byte of a name is one character. Where a program that embeds the interpreter
+has set a locale, the characters are those of its locale, so with UTF-8 `?`
+matches `é`.
 
 ```rexx
 d = 'c2zqft05'

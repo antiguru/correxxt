@@ -101,6 +101,37 @@ v1 v2
 second
 ```
 
+r[instr.use.trace.compound]
+Under `TRACE I` a compound target that takes an argument or its default is
+traced as an assignment to the symbol is: after the value's `>>>` line, a
+`>C>` line gives its name as written and the name its tail resolved to, and
+the `>=>` line gives the name as written. A target whose argument is omitted
+and that has no default writes no line.
+
+```rexx
+.traceoutput~destination(.output)
+call fill 5
+exit
+fill:
+  trace i
+  k = 1
+  use arg t.k
+  trace n
+  return
+```
+
+```output
+     6 *-*   k = 1
+       >L>     "1"
+       >>>     "1"
+       >=>     K <= "1"
+     7 *-*   use arg t.k
+       >>>     "5"
+       >C>     T.K => "T.1"
+       >=>     T.K <= "5"
+     8 *-*   trace n
+```
+
 r[instr.use.stem]
 A stem symbol as a target receives the argument as the stem. When the caller
 passed a stem, as in `call s st.`, the target is that stem, not a copy, so
