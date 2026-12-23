@@ -179,9 +179,8 @@ against the oracle in `src/correxxt/tests/input_oracle.rs`, which drives the
   missing or unnamed probe does. The determinism rule still binds them, because
   `rexx-diff`'s walk is recursive and its self-test reads every `.rex` under
   `corpus/`; agreement between the two interpreters does not.
-* `model/` -- the executable numeric and stream models, checked against the
-  native implementations by `src/correxxt/tests/numeric_model.rs` and
-  `stream_model.rs`.
+* `model/` -- the executable stream model, checked against the native
+  implementation by `src/correxxt/tests/stream_model.rs`.
 * `docs/` -- tables extracted from the reference documentation (class set,
   class methods, directive options, hierarchy edges, `provide` sections).
 * `sim-oracle/` -- the committed oracle outcome sets of the scheduler-simulation

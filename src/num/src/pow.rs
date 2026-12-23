@@ -1,9 +1,9 @@
 //! The `**` operator.
 
+use crate::digits::can_reserve;
+use crate::muldiv::{WORD_DIGITS, Word, long_quotient, rounded_product, word_quotient};
+use crate::{ArithError, Digits, MAX_EXPONENT, Number, range_error, signed_len, working_length};
 use correxxt_cast::CastFrom;
-
-use crate::muldiv::{strip_leading, subtract_multiple};
-use crate::{ArithError, Digits, MAX_EXPONENT, Number};
 
 impl Number {
     /// The value one.
@@ -15,236 +15,122 @@ impl Number {
         }
     }
 
-    /// Interprets this number as a whole number expressible within `digits`
-    /// significant digits, which is what `**` requires of its exponent.
-    fn as_whole(&self, digits: u64) -> Option<i64> {
-        let rounded = self.round_to(digits);
-        let self_ = &rounded;
-        if self_.is_zero() {
-            return Some(0);
-        }
-        // Compared in i64, with `digits` saturated into it: a narrowing
-        // (`as i32` originally, `as i64` for a bare u64 now) wraps negative
-        // and inverts this comparison rather than panicking -- a silently
-        // wrong answer, in release and debug alike. Saturation is exact:
-        // the left side is a digit count plus an exponent, nowhere near
-        // i64::MAX.
-        if crate::signed_len(self_.digits.len()) + i64::from(self_.exponent)
-            > i64::try_from(digits).unwrap_or(i64::MAX)
-        {
-            return None;
-        }
-        if self_.exponent < 0 {
-            // Any digit past the decimal point makes it non-whole.
-            let frac = usize::cast_from(self_.exponent.unsigned_abs());
-            if frac >= self_.digits.len()
-                || self_.digits[self_.digits.len() - frac..]
-                    .iter()
-                    .any(|d| *d != 0)
-            {
-                return None;
-            }
-        }
-        if self_.exponent >= 0 {
-            self_.plain_integer(u64::cast_from(crate::ARGUMENT_DIGITS))
-        } else {
-            self_.whole_value(crate::ARGUMENT_DIGITS)
-        }
-    }
-
+    /// `self ** exponent` at `digits`: num.arithmetic.exponent,
+    /// num.arithmetic.power, num.arithmetic.power.error, num.limits.power,
+    /// num.limits.underflow.
     pub fn pow(&self, exponent: &Number, digits: u64) -> Result<Number, ArithError> {
-        // `additional()` renders 26.008's substitution from `exponent` at
-        // its own full precision, which is the closest this crate can get
-        // to the interpreter's "as originally written" text -- see
-        // `ArithError::message`'s doc comment.
+        let precision = usize::try_from(digits.max(1)).unwrap_or(usize::MAX);
         let power = exponent
-            .as_whole(digits)
+            .whole_value(precision)
+            // A fraction that rounds to one has no sign there, and keeps it here.
+            .map(|value| {
+                if exponent.negative {
+                    -value.abs()
+                } else {
+                    value
+                }
+            })
             .ok_or_else(|| ArithError::PowerExponentNotWhole {
                 exponent: exponent.clone(),
             })?;
-        let negative_power = power < 0;
-        let power = power.unsigned_abs();
-
-        let left = self.truncated_to(crate::working_length(digits));
-
-        if left.is_zero() {
-            // Zero to a negative power is an underflow, not infinity. Error
-            // 42.903, no substitution -- confirmed with `0 ** -1`.
-            if negative_power {
-                return Err(ArithError::ZeroToNegativePower);
-            }
-            // Rexx defines 0**0 as 1, though mathematically it is undefined.
-            return Ok(if power == 0 {
-                Number::one()
-            } else {
-                Number::zero()
-            });
+        if self.is_zero() {
+            return match power {
+                0 => Ok(Number::one()),
+                1.. => Ok(Number::zero()),
+                _ => Err(ArithError::ZeroToNegativePower),
+            };
         }
-
-        // The magnitude of the result is knowable up front, so a hopeless
-        // computation is refused before it is attempted. Error 42.001,
-        // substituting the base, the literal "**", and the exponent --
-        // confirmed with `100 ** 999999999` and, to catch the base/exponent
-        // getting rounded to this crate's default precision instead of
-        // their own, `123456789012345678 ** 999999999` at DIGITS 15 (which
-        // still reports the base at its full 18-digit precision).
-        let magnitude = u64::from(left.adjusted_exponent().unsigned_abs()).saturating_mul(power);
-        if magnitude > u64::from(MAX_EXPONENT.unsigned_abs()) {
+        let first = i64::from(self.adjusted_exponent());
+        if (i128::from(first) * i128::from(power)).abs() > i128::from(MAX_EXPONENT) {
             return Err(ArithError::PowerOverflow {
                 base: self.clone(),
                 exponent: exponent.clone(),
             });
         }
-
-        if power == 0 {
+        let times = power.unsigned_abs();
+        if times == 0 {
             return Ok(Number::one());
         }
+        // The reciprocal is a division, which needs storage as `/` does.
+        if power < 0 && !can_reserve(precision) {
+            return Err(ArithError::SystemResources);
+        }
 
-        // Working precision is raised by the number of decimal digits in the
-        // exponent, plus one, so the repeated squaring does not accumulate
-        // visible error. Saturating: `digits` is a bare u64, and precision
-        // must stay huge rather than wrap.
-        let extra = u64::cast_from(power.to_string().len());
-        let work = digits.saturating_add(extra + 1);
+        // The zeros that end the base are left out of the products, where they
+        // would change neither a digit nor a place, and end the result, from which
+        // they are removed.
+        let length = self.digits.len();
+        let keep = length.min(working_length(digits));
+        let mut base = Digits::from_slice(&self.digits[..keep]);
+        let place = i64::from(self.exponent) + signed_len(length - keep + base.strip_zeros());
+        let negative = self.negative && times % 2 == 1;
 
-        // Square and multiply, high bit first, exactly as the interpreter
-        // sequences it: the accumulator starts as the base itself, which
-        // consumes the power's leading 1-bit, and each remaining bit squares
-        // the accumulator and multiplies the base back in when set. The
-        // order matters: it changes where the intermediate roundings fall,
-        // and the reciprocal below exposes the accumulator's last working
-        // digits, not just the rounded result.
-        let mut acc = Number::clone(&left);
-        let top = 63 - power.leading_zeros();
-        for i in (0..top).rev() {
-            acc = acc.mul_intermediate(&acc, work)?;
-            if (power >> i) & 1 == 1 {
-                acc = acc.mul_intermediate(&left, work)?;
+        // The products are rounded to DIGITS, the digits of the exponent and one.
+        let working = precision
+            .saturating_add(usize::cast_from(times.ilog10()))
+            .saturating_add(2);
+        let (product, place) = if working <= WORD_DIGITS {
+            let (product, place) = raise(times, (base.as_word(), place), |left, right| {
+                let (product, dropped) = left
+                    .times(*right, working)
+                    .expect("two factors of at most the precision drop at most it");
+                (product, product.length, dropped)
+            })?;
+            if power < 0
+                && let Some(quotient) = word_quotient(Word::ONE, product, precision)
+            {
+                return quotient.finish(negative, -place);
             }
+            (Digits::from_word(product.value, product.length), place)
+        } else {
+            raise(times, (base, place), |left, right| {
+                let (mut product, dropped) = rounded_product(left, right, working);
+                let ending = product.strip_zeros();
+                let length = product.len();
+                (product, length, dropped + ending)
+            })?
+        };
+        if power < 0 {
+            return long_quotient(&[1], &product, precision).finish(negative, -place);
         }
-
-        if negative_power {
-            // The reciprocal has its own division, not the general one: it
-            // neither rounds nor range-checks its quotient. Both are
-            // observable -- the only rounding the reciprocal ever sees is the
-            // final one below, where going through `div` would round twice
-            // and flip a knife-edge last digit; and a reciprocal near the
-            // exponent limit is out of range at working precision until that
-            // same rounding brings it back.
-            acc = divide_power(&acc, work);
+        let mut result = product;
+        let dropped = result.round_off(precision);
+        let place = place + signed_len(dropped);
+        if let Some(error) = range_error(result.len(), place) {
+            return Err(error);
         }
-
-        let mut result = acc.into_round(digits);
-        result.check_range()?;
-        // Trailing zeros come off, by the same rule division uses.
-        while result.digits.len() > 1 && *result.digits.last().unwrap() == 0 {
-            result.digits.pop();
-            result.exponent += 1;
-        }
-        Ok(Number::assemble(
-            result.negative,
-            result.digits,
-            result.exponent,
-        ))
+        let ending = result.strip_zeros();
+        Number::in_range_or_error(negative, result, place + signed_len(ending))
     }
 }
 
-/// A digit of the reciprocal: the remainder enters each step below ten times
-/// the divisor, so its guesses add up to at most nine.
-fn quotient_digit(digit: i32) -> u8 {
-    u8::try_from(digit).expect("a quotient digit")
-}
+/// A positive magnitude and the place of its last digit.
+type Placed<T> = (T, i64);
 
-/// The reciprocal `1 / accum` for a negative power.
-fn divide_power(accum: &Number, digits: u64) -> Number {
-    debug_assert!(!accum.is_zero(), "pow never inverts a zero accumulator");
-    let divisor = &accum.digits;
-    let n = divisor.len();
-
-    // The dividend is a 1 padded with zeros to the divisor's length.
-    let mut left: Vec<u8> = vec![0; n];
-    left[0] = 1;
-
-    // The expected exponent of the result's last digit; every extension of the
-    // dividend below moves it down one. Carried wide, as a 64-bit whole number.
-    let mut calc_exp = -i64::from(accum.exponent) - crate::signed_len(n) + 1;
-
-    // Digit guesses divide by the divisor's first two digits plus one, so a
-    // guess is either correct or errs low, never high.
-    let mut div_char = i32::from(divisor[0]) * 10;
-    if n > 1 {
-        div_char += i32::from(divisor[1]);
-    }
-    div_char += 1;
-
-    // The reciprocal's digits become the returned number's, so they are built
-    // in the same representation; `left` above is the working dividend and
-    // never leaves this function.
-    let mut result = Digits::new();
-    let mut this_digit: i32 = 0;
-
-    // The outer loop yields one quotient digit per pass; the inner loop
-    // builds that digit by accumulating guesses until the remainder drops
-    // below the divisor.
-    'outer: loop {
-        loop {
-            let multiplier;
-            if left.len() == n {
-                // Equal lengths: a direct comparison tells us where we are.
-                match left[..].cmp(&divisor[..]) {
-                    // The remainder is smaller: this digit is complete.
-                    std::cmp::Ordering::Less => break,
-                    // Exactly equal: the current digit is one too small.
-                    // Adjust it and the entire division is done.
-                    std::cmp::Ordering::Equal => {
-                        result.push(quotient_digit(this_digit + 1));
-                        break 'outer;
-                    }
-                    std::cmp::Ordering::Greater => multiplier = i32::from(left[0]),
-                }
-            } else if left.len() > n {
-                // The remainder is longer, so it has at least two digits.
-                multiplier = i32::from(left[0]) * 10 + i32::from(left[1]);
-            } else {
-                break;
-            }
-
-            // A zero guess gets wrapped to 1.
-            let m = (multiplier * 10 / div_char).max(1);
-            this_digit += m;
-            subtract_multiple(&mut left, divisor, m);
-            strip_leading(&mut left);
+/// `base` to the power `times`, at least 1, by the left-to-right binary method:
+/// for every bit of `times` after its first, the product so far is squared, and is
+/// multiplied by the base where the bit is set. `multiply` answers a rounded
+/// product, how many digits it has and how many places it dropped. Only a product
+/// above the range is an error here.
+fn raise<T: Clone>(
+    times: u64,
+    base: Placed<T>,
+    multiply: impl Fn(&T, &T) -> (T, usize, usize),
+) -> Result<Placed<T>, ArithError> {
+    let step = |left: &Placed<T>, right: &Placed<T>| {
+        let (product, length, dropped) = multiply(&left.0, &right.0);
+        let place = left.1 + right.1 + signed_len(dropped);
+        match range_error(length, place) {
+            Some(error @ ArithError::Overflow { .. }) => Err(error),
+            _ => Ok((product, place)),
         }
-
-        // A non-zero digit always joins the result; zeros only follow a
-        // previous non-zero.
-        if !result.is_empty() || this_digit != 0 {
-            result.push(quotient_digit(this_digit));
-            this_digit = 0;
-            // Done once the remainder is zero or the result has grown to
-            // digits + 1, leaving one digit for the caller's rounding.
-            // (Saturated rather than narrowed: wrapping a bare huge
-            // `digits` around to a tiny cap would silently truncate the
-            // quotient.)
-            if left[0] == 0 || result.len() > usize::try_from(digits).unwrap_or(usize::MAX) {
-                break;
-            }
+    };
+    let mut product = base.clone();
+    for bit in (0..times.ilog2()).rev() {
+        product = step(&product, &product)?;
+        if times >> bit & 1 == 1 {
+            product = step(&product, &base)?;
         }
-        // Reduced to exactly zero before the first significant digit.
-        if left.len() == 1 && left[0] == 0 {
-            break;
-        }
-        calc_exp -= 1;
-        left.push(0);
     }
-
-    // An exponent beyond i32 cannot be in range anyway; saturate and let the
-    // caller's range check reject it.
-    let exponent = i32::try_from(calc_exp.clamp(i64::from(i32::MIN), i64::from(i32::MAX)))
-        .expect("clamped to the i32 range");
-    Number {
-        negative: accum.negative,
-        digits: result,
-        exponent,
-    }
+    Ok(product)
 }

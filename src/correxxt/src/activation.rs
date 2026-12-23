@@ -377,23 +377,15 @@ pub(crate) struct Activation {
     /// The conditions, `RANDOM` seed and `SETLOCAL` list, allocated on the
     /// first write or inherited from the caller ([`ActivationCold::inherited`]).
     pub(crate) cold: Option<Box<ActivationCold>>,
-    /// `DATE`/`TIME`'s clock reading, in `builtin::datetime`'s own
-    /// microseconds-since-0001-01-01 unit -- the last value this activation
-    /// ever read, or [`NO_CLOCK`] before its first one. **This is not itself
-    /// the per-clause cache** -- see [`clock_stale`](Self::clock_stale) for that half -- because
-    /// the lazy `TIME('R')` reset needs the *stale* value still readable one
-    /// call after the clause that produced it stopped being current, to
-    /// anchor the reset to.
+    /// The last clock reading that `DATE` or `TIME` made in this activation, in
+    /// microseconds since 0001-01-01, or [`NO_CLOCK`] before the first one.
     pub(crate) cached_clock: i64,
-    /// `TIME('E')`/`TIME('R')`'s anchor, `settings.elapsedTime`: the reading
-    /// elapsed time is measured from, in [`cached_clock`](Self::cached_clock)'s unit, or
-    /// [`NO_CLOCK`] before this activation's first `E` or `R`.
+    /// The reading that elapsed time is measured from, in the unit of
+    /// [`cached_clock`](Self::cached_clock), or [`NO_CLOCK`] before the first `TIME('E')` or
+    /// `TIME('R')`.
     pub(crate) elapsed_anchor: i64,
-    /// Whether [`cached_clock`](Self::cached_clock) needs a fresh read before this activation's
-    /// clause may trust it -- the per-clause half [`cached_clock`](Self::cached_clock)'s own doc
-    /// names, set `true` once per instruction by `Op::Clause`'s region on
-    /// whichever activation is executing at the time, so the time stamp is
-    /// invalidated right after each instruction returns.
+    /// Whether the clause that runs has yet to read the clock, set `true` once
+    /// per instruction on the activation that executes it.
     pub(crate) clock_stale: bool,
     /// The `RexxContext` this activation's `.CONTEXT` answers, built on the
     /// first ask and kept for the rest of the activation.
@@ -580,8 +572,7 @@ impl ActivationFlags {
         self.set(Self::RESERVED, reserved);
     }
 
-    /// Whether a `TIME('R')`, or a clock read going backward, waits to move
-    /// the elapsed anchor at the next fresh clock read.
+    /// Whether a reset of the elapsed-time clock waits for the next clause.
     pub(crate) fn elapsed_reset(self) -> bool {
         self.0 & Self::ELAPSED_RESET != 0
     }

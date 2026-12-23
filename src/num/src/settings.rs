@@ -1,7 +1,5 @@
 //! The `NUMERIC` settings, and the errors that changing them can raise.
 
-use correxxt_cast::CastFrom;
-
 use crate::Number;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -12,20 +10,11 @@ pub enum Form {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SettingsError {
-    /// `DIGITS` was not a positive whole number *expressible within the
-    /// DIGITS currently in force* -- not-a-number, zero, negative,
-    /// fractional, and too-many-digits all land here alike. Error 26.005;
-    /// `additional()` is `[found]`. Confirmed with `NUMERIC DIGITS abc`, and
-    /// with `NUMERIC DIGITS 1000` at DIGITS 3.
+    /// `DIGITS` was not a positive whole number that fits in the DIGITS in force.
+    /// Error 26.5; `additional()` is `[found]`.
     DigitsNotWhole { found: String },
-    /// `FUZZ` was negative, not a whole number, or not expressible within
-    /// the DIGITS currently in force -- the same code as `DigitsNotWhole`
-    /// (26) but a different sub-message (26.006 vs 26.005), which is exactly
-    /// why this is its own variant rather than one shared `NotWholeNumber`
-    /// with no way to tell the two apart. `additional()` is `[found]`.
-    /// Confirmed with `NUMERIC FUZZ -1`, and with `NUMERIC FUZZ 12345` at
-    /// DIGITS 3 (26.006, *not* 33.001: the conversion fails before the
-    /// fuzz-below-digits comparison is ever reached).
+    /// `FUZZ` was negative, or not a whole number that fits in the DIGITS in
+    /// force. Error 26.6; `additional()` is `[found]`.
     FuzzNotWhole { found: String },
     /// `FUZZ` would not be strictly less than `DIGITS`. Raised whichever of
     /// the two is the one being set. Error 33.001; `additional()` is
@@ -40,8 +29,7 @@ pub enum SettingsError {
 }
 
 impl SettingsError {
-    /// The interpreter's error number. These are part of the contract, not an
-    /// implementation detail -- programs trap on them.
+    /// The major error number.
     pub fn code(&self) -> u16 {
         match self {
             SettingsError::InvalidForm { .. } => 25,
@@ -50,9 +38,7 @@ impl SettingsError {
         }
     }
 
-    /// The `(major, sub)` pair identifying this failure's exact table row --
-    /// see `ArithError::sub_code`'s doc comment for why `code()` alone
-    /// isn't enough.
+    /// The `(major, sub)` pair of this failure.
     fn sub_code(&self) -> (u16, u16) {
         match self {
             SettingsError::InvalidForm { .. } => (25, 11),
@@ -62,8 +48,7 @@ impl SettingsError {
         }
     }
 
-    /// The substitution values in the interpreter's own order -- what
-    /// `condition('o')~additional` would return for this failure.
+    /// The substitution values, as `condition('o')~additional` answers them.
     pub fn additional(&self) -> Vec<String> {
         match self {
             SettingsError::DigitsNotWhole { found }
@@ -75,8 +60,7 @@ impl SettingsError {
         }
     }
 
-    /// The interpreter's message text, rendered from the generated table on
-    /// demand.
+    /// The message text, from the generated table.
     pub fn message(&self) -> String {
         let (major, sub) = self.sub_code();
         let subs = self.additional();
@@ -85,12 +69,7 @@ impl SettingsError {
     }
 }
 
-/// The largest value any whole-number conversion can produce on 64-bit, and
-/// therefore the absolute ceiling on `DIGITS` itself (confirmed: `NUMERIC DIGITS
-/// 999999999999999999` succeeds from DIGITS 18, and 10^18 fails even from DIGITS
-/// 30). Unrelated to `crate::MAX_EXPONENT`, which bounds a number's
-/// *exponent* -- conflating the two was exactly the defect this rule
-/// replaces.
+/// The largest whole number, and so the ceiling on `DIGITS`.
 const MAX_WHOLENUMBER: u64 = 999_999_999_999_999_999;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -116,86 +95,22 @@ fn max_value_for_digits(digits: u64) -> u64 {
     if digits >= 18 {
         MAX_WHOLENUMBER
     } else {
-        // `digits < 18`, so the power fits.
         10u64.pow(u32::try_from(digits).expect("below 18")) - 1
     }
 }
 
-/// Converts `text` the way the interpreter converts a NUMERIC DIGITS/FUZZ
-/// operand: an unsigned-number request at the current precision
-/// -- i.e. an unsigned whole number
-/// **within the DIGITS setting currently in force** -- there is no fixed
-/// cap. The value is rounded at that DIGITS boundary first (half-up on the
-/// first dropped digit), every decimal digit that remains must reduce to
-/// zero -- literal zeros, or all nines consumed by the carry -- and the
-/// result must be at most `max_value_for_digits(digits)`.
+/// The operand of `NUMERIC DIGITS` or `NUMERIC FUZZ` as a whole number under
+/// `digits`, the setting in force, or `None` where the instruction refuses it:
+/// num.settings.digits, num.settings.fuzz. A value of 0 is answered as 0.
 fn unsigned_whole_number(text: &str, digits: u64) -> Option<u64> {
-    let n = Number::parse(text)?;
-    if n.is_zero() {
-        return Some(0);
-    }
-    if n.negative {
+    let number = Number::parse(text)?;
+    if number.signum() < 0 {
         return None;
     }
-
-    let mut exponent = i64::from(n.exponent);
-    let mut length = n.digits.len();
-    let mut carry = false;
-    // More stored digits than the DIGITS in force: the value is rounded at
-    // that boundary, and the first dropped digit decides the carry.
-    if u64::cast_from(length) > digits {
-        let keep = usize::try_from(digits).expect("below the length");
-        exponent += crate::signed_len(length - keep);
-        carry = n.digits[keep] >= 5;
-        length = keep;
-    }
-    let kept = &n.digits[..length];
-    let max_value = max_value_for_digits(digits);
-
-    if exponent >= 0 {
-        return create_unsigned_value(kept, carry, exponent, max_value);
-    }
-
-    // Some kept digits sit below the decimal point. They must all reduce to
-    // zero for the value to be whole.
-    let decimals = exponent.unsigned_abs();
-    if carry && decimals > u64::cast_from(length) {
-        // The carry lands below the lowest stored digit; the padding zeros
-        // in between can never ripple it up to the integer part.
-        return None;
-    }
-    let required = if carry { 9 } else { 0 };
-    let checked =
-        usize::try_from(decimals.min(u64::cast_from(length))).expect("at most the length");
-    if kept[length - checked..].iter().any(|d| *d != required) {
-        return None;
-    }
-    if decimals >= u64::cast_from(length) {
-        // Nothing left of the point: the value truncates to 0, or to 1 when
-        // the all-nines carry ripples all the way up.
-        return Some(u64::from(carry));
-    }
-    let decimals = usize::try_from(decimals).expect("below the length");
-    create_unsigned_value(&kept[..length - decimals], carry, 0, max_value)
-}
-
-/// The unsigned-value conversion: accumulate the integer digits, add the
-/// rounding carry, scale by the exponent's trailing zeros, and reject anything
-/// past `max_value`. The checked u64 arithmetic stands in for wrap tests, and
-/// bounds the scaling loop the same way, since any nonzero value overflows u64
-/// within twenty scalings however large `exponent` is.
-fn create_unsigned_value(digits: &[u8], carry: bool, exponent: i64, max_value: u64) -> Option<u64> {
-    let mut value: u64 = 0;
-    for &d in digits {
-        value = value.checked_mul(10)?.checked_add(u64::from(d))?;
-    }
-    if carry {
-        value = value.checked_add(1)?;
-    }
-    for _ in 0..exponent {
-        value = value.checked_mul(10)?;
-    }
-    (value <= max_value).then_some(value)
+    // More digits than an index counts round nothing that memory holds.
+    let precision = usize::try_from(digits).unwrap_or(usize::MAX);
+    let value = number.whole_value(precision)?.unsigned_abs();
+    (value <= max_value_for_digits(digits)).then_some(value)
 }
 
 impl Settings {
@@ -219,15 +134,9 @@ impl Settings {
     }
 
     pub fn set_digits_str(&mut self, text: &str) -> Result<(), SettingsError> {
-        // `found` is the raw text the caller passed, unmodified -- confirmed
-        // with a lowercase variable (`x = "abc"`) that the interpreter
-        // echoes back without uppercasing it.
         let not_whole = || SettingsError::DigitsNotWhole {
             found: text.to_string(),
         };
-        // The candidate is judged against the DIGITS *currently in force*:
-        // `numeric digits 1000000000` is 26.005 at DIGITS 9 and legal at
-        // DIGITS 10. There is no fixed cap short of `MAX_WHOLENUMBER`.
         let value = unsigned_whole_number(text, self.digits).ok_or_else(not_whole)?;
         self.set_digits_checked(value, not_whole)
     }
@@ -266,11 +175,6 @@ impl Settings {
             return Err(not_whole());
         }
         if value <= self.fuzz {
-            // The pending DIGITS/FUZZ pair, not necessarily either's stored
-            // value: the candidate here (not yet committed to `self.digits`)
-            // and the unchanged `self.fuzz` -- confirmed with `NUMERIC FUZZ
-            // 5` then `NUMERIC DIGITS 3`, which reports "(\"3\") ...
-            // (\"5\")".
             return Err(SettingsError::FuzzNotBelowDigits {
                 digits: value,
                 fuzz: self.fuzz,
@@ -284,11 +188,6 @@ impl Settings {
         let not_whole = || SettingsError::FuzzNotWhole {
             found: text.to_string(),
         };
-        // Same conversion as DIGITS, against the same in-force DIGITS
-        // setting -- so `numeric fuzz 12345` at DIGITS 3 is 26.006, not
-        // 33.001: the conversion fails before the comparison below is ever
-        // reached. (Negatives fail the conversion too; there is no separate
-        // sign check.)
         let value = unsigned_whole_number(text, self.digits).ok_or_else(not_whole)?;
         self.set_fuzz_checked(value)
     }
@@ -316,10 +215,6 @@ impl Settings {
     /// reports numbers rather than the text it was given.
     fn set_fuzz_checked(&mut self, value: u64) -> Result<(), SettingsError> {
         if value >= self.digits {
-            // Same substitution rule as `set_digits_str`, mirrored: the
-            // unchanged `self.digits` and the rejected candidate fuzz --
-            // confirmed with `NUMERIC DIGITS 5` then `NUMERIC FUZZ 10`,
-            // which reports "(\"5\") ... (\"10\")".
             return Err(SettingsError::FuzzNotBelowDigits {
                 digits: self.digits,
                 fuzz: value,
@@ -330,17 +225,9 @@ impl Settings {
     }
 
     pub fn set_form_str(&mut self, text: &str) -> Result<(), SettingsError> {
-        // Only the two exact uppercase spellings: the runtime VALUE path --
-        // which a `&str` setter models -- does no uppercasing, no trimming,
-        // and no abbreviation. `engineering`, `Engineering`, `ENG`, and
-        // `' ENGINEERING'` are all 25.011, confirmed against
-        // `build/bin/rexx`. The *keyword* form written in source only looks
-        // case-insensitive because the tokenizer uppercases the token
-        // before the instruction ever sees it.
         self.form = match text {
             "SCIENTIFIC" => Form::Scientific,
             "ENGINEERING" => Form::Engineering,
-            // `found` substitutes the raw text too, same rule as DIGITS/FUZZ.
             _ => {
                 return Err(SettingsError::InvalidForm {
                     found: text.to_string(),
@@ -416,9 +303,6 @@ mod tests {
             settings
         };
 
-        // DIGITS' reset cannot run from this state -- the default sits under
-        // the FUZZ in force -- so the pair it would have to leave alone is
-        // measured from a state where it succeeds.
         let mut digits_reset = start();
         digits_reset
             .set_fuzz_str("5")

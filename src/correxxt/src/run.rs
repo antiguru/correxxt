@@ -2372,10 +2372,8 @@ impl Interp {
         // read gets a fresh one, any further read of the same clause sees the
         // value that read cached, and a callee's own instructions invalidate
         // only the callee's own cache rather than reaching back into the
-        // caller's. The cached *value* itself (`Activation::cached_clock`) is
-        // left untouched here -- `TIME('R')`'s own lazy reset needs it still
-        // readable one call later, and clearing it here is what an earlier
-        // version of this did instead.
+        // caller's. The last reading itself stays in
+        // `Activation::cached_clock`.
         let activation = self.activation_mut();
         activation.clock_stale = true;
         // `>I>`'s own "am I still on the first instruction" decay
