@@ -422,21 +422,6 @@ impl Interp {
         self.activity.frames.guards_open()
     }
 
-    /// The activation of the innermost guard that is open.
-    pub(crate) fn innermost_guard_owner(&self) -> Option<ActivationId> {
-        if !self.guards_open() {
-            return None;
-        }
-        self.activity
-            .frames
-            .iter()
-            .rev()
-            .find_map(|frame| match &frame.kind {
-                FrameKind::Guard(guard) => Some(guard.activation),
-                _ => None,
-            })
-    }
-
     /// The code variable `name`'s value in `activation`: its own name where
     /// it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
     fn code_variable(&self, activation: &Activation, name: &[u8]) -> VariableValue {

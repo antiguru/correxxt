@@ -52,31 +52,68 @@ fn a_finally_clause_in_every_level_runs_in_time() {
 // spec: instr.raise.propagate
 #[test]
 fn a_condition_propagated_by_every_level_arrives_in_time() {
-    assert_prints(&passed_on_by_every_level("raise"), "42.3 32002\n");
+    assert_prints(&passed_on_by_every_trap("raise"), "42.3 32002\n");
 }
 
 // spec: instr.throw.propagate
 #[test]
 fn a_condition_thrown_on_by_every_level_arrives_in_time() {
-    assert_prints(&passed_on_by_every_level("throw"), "42.3 32002\n");
+    assert_prints(&passed_on_by_every_trap("throw"), "42.3 32002\n");
+}
+
+// spec: instr.raise.propagate
+#[test]
+fn a_condition_propagated_by_every_catch_clause_arrives_in_time() {
+    assert_prints(&passed_on_by_every_catch_clause("raise"), "42.3 24002\n");
+}
+
+// spec: instr.throw.propagate
+#[test]
+fn a_condition_thrown_on_by_every_catch_clause_arrives_in_time() {
+    assert_prints(&passed_on_by_every_catch_clause("throw"), "42.3 24002\n");
 }
 
 /// A program whose condition leaves 32,000 routines, each of which traps it
 /// and passes it on with `verb`. It prints how many levels the traceback has.
-fn passed_on_by_every_level(verb: &str) -> String {
+fn passed_on_by_every_trap(verb: &str) -> String {
+    passed_on_by_every_level(
+        32_000,
+        &format!(
+            "signal on syntax\n\
+         if n = 0 then x = 1 / 0\n\
+         call r n - 1\n\
+         return\n\
+         syntax: {verb} propagate\n"
+        ),
+    )
+}
+
+/// [`passed_on_by_every_trap`], with 24,000 routines and a CATCH clause in
+/// place of each trap.
+fn passed_on_by_every_catch_clause(verb: &str) -> String {
+    passed_on_by_every_level(
+        24_000,
+        &format!(
+            "do\n\
+           if n = 0 then x = 1 / 0\n\
+           call r n - 1\n\
+         catch syntax\n\
+           {verb} propagate\n\
+         end\n"
+        ),
+    )
+}
+
+fn passed_on_by_every_level(levels: usize, routine: &str) -> String {
     format!(
         "signal on syntax\n\
-         call r 32000\n\
+         call r {levels}\n\
          exit\n\
          syntax: say condition('o')~code condition('o')~traceback~items\n\
          exit\n\
          ::routine r\n\
          use arg n\n\
-         signal on syntax\n\
-         if n = 0 then x = 1 / 0\n\
-         call r n - 1\n\
-         return\n\
-         syntax: {verb} propagate\n"
+         {routine}"
     )
 }
 

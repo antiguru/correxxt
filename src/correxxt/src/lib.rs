@@ -1458,9 +1458,7 @@ enum Novalue {
 struct ActiveCondition {
     raised: Raised,
     site: Option<FailureSite>,
-    /// Moved out by the last raise that passes the condition on
-    /// ([`Interp::pass_sites_on`]).
-    sites: std::cell::RefCell<FailureSites>,
+    sites: FailureSites,
     /// Whether the trapping activation had replied when its trap fired.
     replied: bool,
 }
@@ -5502,6 +5500,7 @@ fn execute_kept(
     if let Err(Failure::Raised(raised)) = &result {
         interp.show_kept_traceback(&mut failure_sites, raised);
     }
+    let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
     // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of

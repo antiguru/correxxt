@@ -3643,20 +3643,24 @@ impl Interp {
         let Ok(lines) = self.traceback_lines(object) else {
             return;
         };
-        let position = sites.iter().find(|site| site.positions()).and_then(|site| {
-            let name = site.reported_name().map(<[u8]>::to_vec);
-            match site {
-                // An object with no `POSITION` names its program with no line
-                // (`r[instr.throw.propagate.position]`).
-                FailureSite::Reraised { line: None, .. } => {
-                    Some(FailureSite::Reraised { line: None, name })
+        let position = sites
+            .outward()
+            .into_iter()
+            .find(|site| site.positions())
+            .and_then(|site| {
+                let name = site.reported_name().map(<[u8]>::to_vec);
+                match site {
+                    // An object with no `POSITION` names its program with no line
+                    // (`r[instr.throw.propagate.position]`).
+                    FailureSite::Reraised { line: None, .. } => {
+                        Some(FailureSite::Reraised { line: None, name })
+                    }
+                    _ => Some(FailureSite::Reraised {
+                        line: Some(site.line()?),
+                        name,
+                    }),
                 }
-                _ => Some(FailureSite::Reraised {
-                    line: Some(site.line()?),
-                    name,
-                }),
-            }
-        });
+            });
         *sites = lines
             .into_iter()
             .map(|text| FailureSite::Rendered { text })
@@ -4355,7 +4359,11 @@ impl Interp {
                 if let Some((replaced, _)) = previous {
                     levels.keep_replaced(replaced);
                     if let Failure::Raised(raised) = &mut failure
-                        && let Some(line) = levels.sites.iter().find_map(FailureSite::line)
+                        && let Some(line) = levels
+                            .sites
+                            .outward()
+                            .into_iter()
+                            .find_map(FailureSite::line)
                     {
                         raised.position = u32::try_from(line).unwrap_or(0);
                     }
