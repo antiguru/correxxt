@@ -72,3 +72,32 @@ fn say_after_a_reopen_writes_every_line() {
     assert!(lines[2..1002].iter().all(|line| *line == "out> yyyyyyyyy"));
     assert_eq!(lines[1002], "out> end");
 }
+
+/// Asking a program's own stream on standard output for its line reads the file that standard output
+/// is, and the next write still lands after everything written before (`r[bif.stream.std]`).
+#[cfg(unix)]
+#[test]
+fn a_line_asked_of_standard_output_on_a_file_loses_nothing() {
+    let name = format!("standard-output-line-{}", std::process::id());
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&dir).expect("the probe directory");
+    let program = dir.join("p.rex");
+    std::fs::write(
+        &program,
+        "s = .stream~new('STDOUT'); x = s~open('nobuffer')\n\
+         x = s~charout('one'); line = s~query('position write line'); x = s~charout('two')\n\
+         say line\n",
+    )
+    .expect("the probe");
+    let written = dir.join("out");
+    let status = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .arg(&program)
+        .stdin(Stdio::null())
+        .stdout(std::fs::File::create(&written).expect("the output"))
+        .status()
+        .expect("rexx runs");
+    let written = std::fs::read_to_string(&written).expect("the output");
+    std::fs::remove_dir_all(&dir).expect("the probe directory is removed");
+    assert!(status.success());
+    assert_eq!(written, "onetwo1\n");
+}

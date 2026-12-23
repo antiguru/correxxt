@@ -139,3 +139,28 @@ address system 'rm' f
     );
     assert_eq!(out, "READY: 0 TRANSIENT\n1 1 1\nREADY:\n");
 }
+
+/// A record that starts beyond 63 bits is neither written nor read, and nothing moves. The products
+/// of these lines and the length of a record come out as 3, 0 and -2 where only 64 bits are kept.
+#[test]
+fn a_record_beyond_63_bits_is_refused() {
+    let out = printed(
+        "far-record",
+        "do line over 6148914691236517207, 6148914691236517206, 9223372036854775807
+  call sysfiledelete f; call charout f, 'abcdef'; call stream f, 'c', 'close'
+  s = .stream~new(f); s~open('both binary reclength 3'); s~linein
+  call on notready
+  hit = 0; w = s~lineout('x', line); say w s~state hit s~query('position write')
+  hit = 0; r = s~linein(line); say '['r']' s~state hit s~query('position read') s~linein
+  call off notready
+  s~close; say charin(f, 1, 9); call stream f, 'c', 'close'
+end
+exit
+notready: hit = 1; return
+",
+    );
+    assert_eq!(
+        out,
+        "1 NOTREADY 1 7\n[] NOTREADY 1 4 def\nabcdef\n".repeat(3)
+    );
+}

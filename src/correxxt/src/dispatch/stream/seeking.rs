@@ -4,7 +4,7 @@ use correxxt_core::{OpenFile, OpenMode, StreamStatus};
 
 use super::options::{Origin, SeekOptions, Side, Unit};
 use super::{refused_position, within_append_extent};
-use crate::lines::{as_position, line_count, line_of, read_from, seek_line};
+use crate::lines::{as_position, line_count, line_of, read_from, record_start, seek_line};
 
 /// A stream as a SEEK finds it.
 pub(super) struct Seekable<'a> {
@@ -101,9 +101,7 @@ impl Seekable<'_> {
         })?;
         if record_length > 0 {
             // A record starts where its number says, whether or not the data reaches it.
-            let start = (line - 1)
-                .checked_mul(as_position(record_length))
-                .and_then(|before| before.checked_add(1));
+            let start = record_start(line, record_length);
             return Ok((line, start.ok_or(StreamStatus::NotReady)?));
         }
         // The walk takes a read that fails for the end of the data. So a file that can't be read at
