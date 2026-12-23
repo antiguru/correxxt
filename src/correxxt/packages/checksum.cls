@@ -105,7 +105,7 @@
 /* stream is closed in the end.                                               */
 ::method addStream private
   use strict arg sum, stream
-  if stream~state \== 'READY' then do
+  if stream~state == 'UNKNOWN' then do
     answer = stream~open('read')
     if answer \== 'READY:' then
       raise syntax 98.999 array (stream~qualify, answer)

@@ -56,13 +56,13 @@ r[pkg.yaml.read.plain]
 A plain scalar that is no key is `.nil` for `null` and `~` and where there is
 nothing at all. It is one of the two instances of `YamlBoolean`, a subclass of
 [`LogicalWrapper`](r:pkg.logicalwrapper.instances), for `true`, `yes` and `on` and
-for `false`, `no` and `off`. Each of these words counts in lower case, in
-uppercase, and with only its first letter in uppercase. A Rexx number is its
-value, as adding 0 with enough digits for all of the scalar makes it, so `012` is
-12, `1e3` is 1000 and `1.10` stays as it is. Underscores between its digits are
-left out. `0x` with hexadecimal digits and `0o` with octal digits are the whole
-number they write. `.inf`, `-.inf` and `.nan`, in any case, are these strings in
-lower case. Everything else is the string itself, a date, a time or a number with
+for `false`, `no` and `off`. Each of these words counts in lower case, in uppercase,
+and with only its first letter in uppercase. A Rexx number is its value, as adding 0
+with enough digits for all of the scalar makes it, so `012` is 12, `1e3` is 1000 and
+`1.10` stays as it is. Underscores between its digits are left out. `0x` with
+hexadecimal digits and `0o` with octal digits, the letter in either case, are the
+whole number they write. `.inf`, `-.inf` and `.nan`, in any case, are these strings
+in lower case. Everything else is the string itself, a date, a time or a number with
 a comma among them.
 
 ```rexx
@@ -72,7 +72,7 @@ do text over 'null', '~', '', 'yes', 'Off', 'TRUE', 'tRUE', 'NO'
   else say '['text']' value value~class~id
 end
 line = ''
-do text over '012', '+5', '1e3', '1.10', '-0.5', '1_000', '0x1F', '0o17', -
+do text over '012', '+5', '1e3', '1.10', '-0.5', '1_000', '0x1F', '0o17', '0O17', -
     '.INF', '+.inf', '.NaN', '12:30', '2026-12-24', '1,000', '1.2.3'
   line = line .Yaml~new~parseString('-' text)[1]
 end
@@ -89,7 +89,7 @@ say line~strip
 [TRUE] 1 YamlBoolean
 [tRUE] tRUE String
 [NO] 0 YamlBoolean
-12 5 1000 1.10 -0.5 1000 31 15 .inf .inf .nan 12:30 2026-12-24 1,000 1.2.3
+12 5 1000 1.10 -0.5 1000 31 15 15 .inf .inf .nan 12:30 2026-12-24 1,000 1.2.3
 ```
 
 r[pkg.yaml.read.keys]
@@ -317,21 +317,30 @@ say parser~resolveTagHandle('!y', directives['tagHandles'])
 ```
 
 r[pkg.yaml.deviation.259]
-`yaml.cls` reads a text as the YAML 1.2.2 specification says where ooRexx's
-class reads valid YAML as something else, and keeps every digit of a number.
-These are the kinds of text that differ. A flow collection with an anchor or a
-tag is a collection, not a string. So are a pair in a flow sequence, `[a: 1]`,
-and a key without a value in a flow mapping, `{a, b: 1}`. The lines of a folded
-block are joined as the specification says also at its start and around lines
-that are indented further. `!!str`, and any tag that is not of the core schema,
-leaves a scalar the string that is written, and the tags of the core schema read
-a scalar in quotes as well. Of several mappings that are merged, the first with
-a key counts, a merge works in a flow mapping, and `"<<"` in quotes is an
-ordinary key. A number longer than nine digits is not rounded, nor is a `0x` or
-`0o` number too long to read. A document that is null is `.nil`, not an empty
-`Table`. The marks `---` and `...` on the last line are marks and not text. Flow
-collections that are more than 255 deep raise `SYNTAX 88.941`, and ooRexx reads
-them. The example is not run on ooRexx.
+`yaml.cls` reads a text as the YAML 1.2.2 specification says where ooRexx's class
+reads valid YAML as something else, and keeps every digit of a number. These are the
+kinds of text that differ. A flow collection with an anchor or a tag is a
+collection, not a string. So are a pair in a flow sequence, `[a: 1]`, and a key
+without a value in a flow mapping, `{a, b: 1}`. The lines of a folded block are
+joined as the specification says also at its start and around lines that are
+indented further. `!!str`, and any tag that is not of the core schema, leaves a
+scalar the string that is written, and the tags of the core schema read a scalar in
+quotes as well. Of several mappings that are merged, the first with a key counts, a
+merge works in a flow mapping, and `"<<"` in quotes is an ordinary key. A number
+longer than nine digits is not rounded, nor is a `0x` or `0o` number too long to
+read. A document that is null is `.nil`, not an empty `Table`. The marks `---` and
+`...` on the last line are marks and not text. Flow collections that are more than
+255 deep raise `SYNTAX 88.941`, and ooRexx reads them. A text that is no YAML raises
+`SYNTAX 88.941` also where ooRexx's class answers what comes before the fault. A tab
+can be behind the mark of any key, a comment behind a tab is a comment, a collection
+can be a key without a question mark, and a byte order mark in front of a text is no
+part of it. `\x` stands for the character of its number in UTF-8, and not for a byte.
+A plain scalar in a flow collection can go on at the left edge, which the
+specification and ooRexx's class refuse. A text that is not in UTF-8 and has a
+character of each of the 510 blocks of 256 in the planes 15 and 16 raises `SYNTAX
+88.941`. In the XML form, `&#65;` is the character with that number, and an `&`
+that begins no reference or entity of XML raises `SYNTAX 88.941`. The example is not
+run on ooRexx.
 
 ```rexx
 lines = .Array~of('a: &x {k: 1}', 'b: [p: 1, q]', 'c: !!str 012', -
@@ -343,9 +352,19 @@ say value['c'] value['d'] value['e']['m'] value['f'] value['g'] value['h']
 say value~hasIndex('n') value['<<']['n']
 say (.Yaml~new~parseString('~') == .nil) .Yaml~new~parseAll(.Array~of('a', '---'))~items
 say .Yaml~new~parseString(copies('[', 255) || copies(']', 255))~items
-signal on syntax
-value = .Yaml~new~parseString(copies('[', 256) || copies(']', 256))
-syntax: say condition('o')~code
+say .Yaml~new~parseString('"\xE9"')~c2x .Yaml~new~parseString(.Array~of('k: [a', 'b]'))['k'][1]
+tab = '09'x
+say .Yaml~new~parseString('{a:' || tab || '1' tab || '# c' || '0a'x || '}')['a']
+do text over copies('[', 256) || copies(']', 256), 'a: 1' || '0a'x || '- b', '[a] b'
+  call try text
+end
+exit
+try:
+  signal on syntax
+  value = .Yaml~new~parseString(arg(1))
+syntax:
+  say condition('o')~code
+  return
 ::requires "yaml.cls"
 ```
 
@@ -355,21 +374,25 @@ Table Table 1 q
 0 1
 1 2
 1
+C3A9 a b
+1
+88.941
+88.941
 88.941
 ```
 
 ## Writing
 
 r[pkg.yaml.write.values]
-The class method `toYaml` takes an object and answers it as YAML text that ends
-with a line feed. An ordered collection is a sequence of its items, and a map
-collection or a set a mapping. `.nil` is `null`, and a `LogicalWrapper`, so a
-`YamlBoolean`, is `true` or `false`, while a logical value that is a plain `1` or
-`0` is a number. The class methods `true` and `false` answer the two
-`YamlBoolean`s, whose method `makeYAML` answers the word. A Rexx number is written
-as it stands, and a string that would be read as another value is in quotes. Any
-other object is written as its string value. A `YamlTagged` is its value with its
-tag in front.
+The class method `toYaml` takes an object and answers it as YAML text that ends with
+a line feed. An ordered collection is a sequence of its items, and a map collection
+or a set a mapping. `.nil` is `null`, and a `LogicalWrapper`, so a `YamlBoolean`, is
+`true` or `false`, while a logical value that is a plain `1` or `0` is a number. The
+class methods `true` and `false` answer the two `YamlBoolean`s and ignore arguments;
+the method `makeYAML` of these answers the word. A Rexx number is written as it
+stands, and a string that would be read as another value is in quotes. Any other
+object is written as its string value. A `YamlTagged` is its value with its tag in
+front.
 
 ```rexx
 say .Yaml~toYaml(.Array~of(1, 1.50, .nil, .Yaml~true, 1 = 1, 'true', 'x y'))
@@ -400,13 +423,15 @@ false
 ```
 
 r[pkg.yaml.write.back]
-What `toYaml` writes is read back by `parseString` as an equal object, with a
-number as [its value](r:pkg.yaml.read.plain). The layout, the choice of quotes and
-blocks, and the order of the entries of a mapping are not specified beyond that.
-The routine `yaml.deepEqual` answers whether two objects are equal in this sense:
-`Table`s with equal indexes and values, `Array`s with equal items at the same
-indexes, `YamlTagged`s with the same tag and equal values, and any other two
-objects that are equal with `==`.
+What `toYaml` writes is read back by `parseString` as an equal object, with a number
+as [its value](r:pkg.yaml.read.plain). The layout, the choice of quotes and blocks,
+and the order of the entries of a mapping are not specified beyond that. The routine
+`yaml.deepEqual` answers whether two objects are equal in this sense: `Table`s with
+equal indexes and values, `Array`s with as many items, which are equal at the indexes
+from 1 to that number,
+`YamlTagged`s with the same tag and equal values, and any other two objects that are
+equal with `==`. How long an array was made does not count. Nothing is equal to an
+argument that is omitted, and a third one is ignored.
 
 ```rexx
 text = 'two' || '0a'x || ' lines' || '0a'x
@@ -416,6 +441,12 @@ value[9] = 7
 say yaml.deepEqual(.Yaml~new~parseString(.Yaml~toYaml(value)), value)
 say yaml.deepEqual(.Table~of(('a', .Array~of(1))), .Table~of(('a', .Array~of(1))))
 say yaml.deepEqual(.Array~of(1, 2), .Array~of(2, 1)) yaml.deepEqual('1', '1.0')
+say yaml.deepEqual(.Array~new, .Array~new(3)) yaml.deepEqual(1, 1, 2) yaml.deepEqual()
+say yaml.deepEqual(.Array~of('x', , , 'y'), .Array~of('x', , , 'z'))
+square = .Array~new(2, 2)~~put(1, 1, 1)
+signal on syntax
+call yaml.deepEqual square, square
+syntax: say condition('o')~code
 ::requires "yaml.cls"
 ```
 
@@ -424,6 +455,9 @@ say yaml.deepEqual(.Array~of(1, 2), .Array~of(2, 1)) yaml.deepEqual('1', '1.0')
 1
 1
 0 0
+1 1 0
+1
+93.925
 ```
 
 r[pkg.yaml.write.maps]
@@ -645,13 +679,16 @@ syntax: say condition('o')~code
 ```
 
 r[pkg.yaml.xml.read]
-The instance method `parseXml` reads such a text back into the object, and sets
-the maps of the parser as reading a YAML text does. A `merge` can name a mapping
-that comes later in the text. It is no reader for XML in general, and a text with
-other elements raises `SYNTAX 88.941`. `YamlXmlEmitter`, which takes the schema and
-the maps when it is made, and `YamlXmlParser` do the same with their methods `emit`
-and `parse`. The attribute `xmlAnchors` of `YamlXmlParser` is a `Table` from the
-name of each anchor to the object.
+The instance method `parseXml` reads such a text back into the object, and sets the
+maps of the parser as reading a YAML text does. A `merge` can name a mapping that
+comes later in the text. It is no reader for XML in general, and a text with other
+elements raises `SYNTAX 88.941`. A `scalar` whose type is `int` or `float` and whose
+text is no Rexx number raises `SYNTAX 41.1`, but `float` has `.inf`, `-.inf` and
+`.nan` too. The class methods `true` and `false` of `Yaml` answer the two
+`YamlBoolean`s and ignore arguments. `YamlXmlEmitter`, which takes the schema and the maps when it is made,
+and `YamlXmlParser` do the same with their methods `emit` and `parse`. The attribute
+`xmlAnchors` of `YamlXmlParser` is a `Table` from the name of each anchor to the
+object.
 
 ```rexx
 parser = .Yaml~new
@@ -661,14 +698,35 @@ xml = .Yaml~yamlToXml(value)
 say yaml.deepEqual(.Yaml~new~parseXml(xml), value)
 xml = .YamlXmlEmitter~new('dtd')~emit(value)
 say yaml.deepEqual(.YamlXmlParser~new~parse(xml), value)
-signal on syntax
-value = .Yaml~new~parseXml('<yaml><other/></yaml>')
-syntax: say condition('o')~code
+say .Yaml~true('an argument') .Yaml~false(1)
+do type over 'bool', 'int', 'float', 'str'
+  text = '<yaml><document><sequence><item><scalar type="'type'">TRUE</scalar></item>' -
+    || '<item><scalar type="'type'"/></item></sequence></document></yaml>'
+  if 'int float'~wordPos(type) > 0 then text = text~changeStr('TRUE', 7)
+  value = .Yaml~new~parseXml(text)
+  say type '['value[1]'] ['value[2]']' value[1]~class~id
+end
+do text over '<other/>', xml~changeStr('>2<', '>x<')~changeStr('"str"', '"int"')
+  call try text
+end
+exit
+try:
+  signal on syntax
+  value = .Yaml~new~parseXml(arg(1))
+syntax:
+  say condition('o')~code
+  return
 ::requires "yaml.cls"
 ```
 
 ```output
 1
 1
+1 0
+bool [1] [] YamlBoolean
+int [7] [] String
+float [7] [] String
+str [TRUE] [] String
 88.941
+41.1
 ```
