@@ -5611,15 +5611,17 @@ fn halt_owes_a_wait(activity: &Activity) -> bool {
         .any(|pending| pending.request && pending.wakes && pending.activation == here)
 }
 
-/// Queues a halt request for `target`'s running activation: `None` where it
-/// has none, `Some(false)` where one is already queued, else `Some(true)`.
+/// Queues a halt request for `target`'s running activation, or for the code
+/// that issued the command it hands to a handler ([`halt_target`]): `None`
+/// where it has none, `Some(false)` where one is already queued, else
+/// `Some(true)`.
 fn request_halt(
     target: &mut Activity,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
     polled: bool,
 ) -> Option<bool> {
-    let activation = target.running.as_ref()?.id;
+    let (activation, fragment_depth) = halt_target(target)?;
     if target.pending_traps.iter().any(|pending| pending.request) {
         return Some(false);
     }
@@ -5633,10 +5635,21 @@ fn request_halt(
         request: true,
         polled,
         wakes: false,
-        fragment_depth: target.fragment_depth,
+        fragment_depth,
         trace_failure: None,
     });
     Some(true)
+}
+
+/// The activation a halt asked of `activity` is queued for, with the
+/// [`Activity::fragment_depth`] it is queued at: its running one, or the code
+/// that issued a command while the command is handed to a handler
+/// ([`Activity::halt_owner`]).
+fn halt_target(activity: &Activity) -> Option<(crate::activation::ActivationId, usize)> {
+    if let Some(owner) = activity.halt_owner {
+        return Some(owner);
+    }
+    Some((activity.running.as_ref()?.id, activity.fragment_depth))
 }
 
 #[cfg(test)]
