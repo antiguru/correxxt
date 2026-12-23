@@ -43,3 +43,12 @@ jobs:
       - run: cargo deny check licenses
       # The `jit` feature's dependencies (Cranelift) are outside the default graph.
       - run: cargo deny --features correxxt/jit check licenses
+      # What the release files credit (scripts/third_party_notices.py): a dependency whose package
+      # holds no licence text fails here, not at the release.
+      - name: Write the third-party notices of every release platform
+        run: |
+          python3 scripts/third_party_notices_tests.py
+          for target in x86_64-unknown-linux-gnu i686-unknown-linux-gnu aarch64-apple-darwin \
+              x86_64-pc-windows-msvc; do
+            python3 scripts/third_party_notices.py --target "$target" --out "$RUNNER_TEMP/$target.txt"
+          done
