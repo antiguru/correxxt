@@ -115,7 +115,10 @@ base/class/Object.testGroup TEST_STARTWITH_OVERRIDE_FROM_NONSELF_METHOD_NOT_IN_S
 base/class/Object.testGroup TEST_STARTWITH_OVERRIDE_AMONG_MIXINCLASSES ~start
 base/class/RexxContext.testGroup TEST_INTERPRETER_THREAD_INVOCATION .context~thread,REPLY,SysSleep,TraceObject field,~start
 base/class/Stem.testGroup TEST_STRING_ARGUMENT_EXTERNAL SysSleep
+base/class/Stream.testGroup TEST_WRITE_FIFO SysSleep
 base/class/Stream.testGroup TEST_NAMED_PIPE_OPEN_READ SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_LINES_CHARS SysSleep
+base/class/Stream.testGroup TEST_NAMED_PIPE_LINES_LOOP SysSleep
 base/class/Stream.testGroup TEST_NAMED_PIPE_LINEIN SysSleep
 base/class/Stream.testGroup TEST_NAMED_PIPE_FORWARD_SLASHES SysSleep
 base/class/Stream.testGroup TEST_NAMED_PIPE_OPEN_WRITE SysSleep
@@ -155,6 +158,7 @@ base/directives/ATTRIBUTE.testGroup TESTDELEGATE TraceObject field
 base/directives/CONSTANT.testGroup TEST_CONSTANT_METHOD_PROPERTIES TraceObject field
 base/directives/METHOD.testGroup TESTGUARDEDACCESS REPLY,SysSleep
 base/directives/METHOD.testGroup TESTDELEGATE TraceObject field
+base/keyword/ADDRESS.testGroup TEST_WITH_INPUT_NOT_INHERITED_BY_OTHER_COMMAND SysSleep,~start
 base/keyword/CALL.testGroup TEST_STACKSIZE_START_THREAD ~start
 base/keyword/CALL.testGroup TEST_STACKSIZE_REPLY_THREAD GUARD,REPLY
 base/keyword/CALL.testGroup TEST_4 SysSleep
