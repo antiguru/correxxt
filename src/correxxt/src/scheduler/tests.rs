@@ -1677,10 +1677,10 @@ const SORTED: &str = "b = .t~new~start('other')\narr = .array~of(3, 1, 2)\n\
 /// A slice that ends inside the comparator, where the sort pins the
 /// activity, is deferred to the first clause after the sort: the other
 /// activity's line follows the sort's, whichever comparator clause it fell
-/// on. Clauses 4 to 12 are the comparator's.
+/// on. Clauses 4 to 15 are the comparator's.
 #[test]
 fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
-    for clause in 4..=12 {
+    for clause in 4..=15 {
         let outcome = run_with(
             SORTED,
             Invocation::none()
@@ -1689,7 +1689,7 @@ fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
         );
         assert_eq!(
             stdout(&outcome),
-            "cmp 1 3\ncmp 2 3\ncmp 2 1\nother ran\nsorted 1 2 3\n",
+            "cmp 1 3\ncmp 2 1\ncmp 2 1\ncmp 2 3\nother ran\nsorted 1 2 3\n",
             "a slice at clause {clause}"
         );
     }
@@ -1701,7 +1701,7 @@ fn a_slice_inside_a_sort_comparator_waits_for_the_sort() {
     );
     assert_eq!(
         stdout(&outcome),
-        "other ran\ncmp 1 3\ncmp 2 3\ncmp 2 1\nsorted 1 2 3\n"
+        "other ran\ncmp 1 3\ncmp 2 1\ncmp 2 1\ncmp 2 3\nsorted 1 2 3\n"
     );
 }
 
