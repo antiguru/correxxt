@@ -353,104 +353,113 @@
 <a href=#353 id=353 data-nosnippet>353</a>        })
 <a href=#354 id=354 data-nosnippet>354</a>    }
 <a href=#355 id=355 data-nosnippet>355</a>
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// The external trace of the innermost frame that is the program's own, `TRACE ?R` on and
-<a href=#357 id=357 data-nosnippet>357</a>    /// `TRACE O` off. A request is served at a clause boundary wherever the activity is, which
-<a href=#358 id=358 data-nosnippet>358</a>    /// can be a library method that a trace line's delivery or a send is running; that code
-<a href=#359 id=359 data-nosnippet>359</a>    /// keeps its own setting, and the program's takes the request. An idle activity's frame is
-<a href=#360 id=360 data-nosnippet>360</a>    /// not reached.
-<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_external_trace(<span class="kw-2">&amp;mut </span><span class="self">self</span>, on: bool) {
-<a href=#362 id=362 data-nosnippet>362</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(depth) = <span class="self">self</span>.program_frame_depth() <span class="kw">else </span>{
-<a href=#363 id=363 data-nosnippet>363</a>            <span class="kw">return</span>;
-<a href=#364 id=364 data-nosnippet>364</a>        };
-<a href=#365 id=365 data-nosnippet>365</a>        <span class="kw">let </span>mode = <span class="kw">if </span>on {
-<a href=#366 id=366 data-nosnippet>366</a>            <span class="kw">crate</span>::trace::TraceMode {
-<a href=#367 id=367 data-nosnippet>367</a>                debug: <span class="bool-val">true</span>,
-<a href=#368 id=368 data-nosnippet>368</a>                ..<span class="kw">crate</span>::trace::TraceMode::RESULTS
-<a href=#369 id=369 data-nosnippet>369</a>            }
-<a href=#370 id=370 data-nosnippet>370</a>        } <span class="kw">else </span>{
-<a href=#371 id=371 data-nosnippet>371</a>            <span class="kw">crate</span>::trace::TraceMode::OFF
-<a href=#372 id=372 data-nosnippet>372</a>        };
-<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">let </span>frame = <span class="kw">if </span>depth == <span class="number">0 </span>{
-<a href=#374 id=374 data-nosnippet>374</a>            <span class="self">self</span>.set_trace_mode(mode);
-<a href=#375 id=375 data-nosnippet>375</a>            <span class="self">self</span>.activation_mut()
-<a href=#376 id=376 data-nosnippet>376</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>(frame) = <span class="self">self</span>.frame_at_mut(depth) {
-<a href=#377 id=377 data-nosnippet>377</a>            <span class="comment">// The running frame's cache is its own; resuming this one reads its mode.
-<a href=#378 id=378 data-nosnippet>378</a>            </span>frame.trace_mode = mode;
-<a href=#379 id=379 data-nosnippet>379</a>            frame
-<a href=#380 id=380 data-nosnippet>380</a>        } <span class="kw">else </span>{
-<a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">return</span>;
-<a href=#382 id=382 data-nosnippet>382</a>        };
-<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">if </span>frame.entry == Entry::Routine {
-<a href=#384 id=384 data-nosnippet>384</a>            frame.trace_entry = <span class="kw">match </span>(on, frame.trace_entry) {
-<a href=#385 id=385 data-nosnippet>385</a>                (<span class="bool-val">true</span>, TraceEntry::Allowed) =&gt; TraceEntry::External,
-<a href=#386 id=386 data-nosnippet>386</a>                (<span class="bool-val">false</span>, TraceEntry::External) =&gt; TraceEntry::Spent,
-<a href=#387 id=387 data-nosnippet>387</a>                (<span class="kw">_</span>, entry) =&gt; entry,
-<a href=#388 id=388 data-nosnippet>388</a>            };
-<a href=#389 id=389 data-nosnippet>389</a>        }
-<a href=#390 id=390 data-nosnippet>390</a>    }
-<a href=#391 id=391 data-nosnippet>391</a>
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="doccomment">/// The halt exit's clear, once a trap or a CATCH clause has taken a halt request or a `HALT`
-<a href=#393 id=393 data-nosnippet>393</a>    /// a `RAISE` offered its caller, unless the trap is the instance root's own.
-<a href=#394 id=394 data-nosnippet>394</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>halt_clear_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">let </span>root = <span class="self">self
-<a href=#396 id=396 data-nosnippet>396</a>            </span>.running_activation()
-<a href=#397 id=397 data-nosnippet>397</a>            .is_some_and(|running| <span class="self">self</span>.is_instance_root(running.program_id));
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw">if </span>root {
-<a href=#399 id=399 data-nosnippet>399</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
-<a href=#400 id=400 data-nosnippet>400</a>        }
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="self">self</span>.exit_call(ExitRequest::HaltClear).map(drop)
-<a href=#402 id=402 data-nosnippet>402</a>    }
-<a href=#403 id=403 data-nosnippet>403</a>
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="doccomment">/// The initialization exit, before a program or routine's first clause.
-<a href=#405 id=405 data-nosnippet>405</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>initialization_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#406 id=406 data-nosnippet>406</a>        <span class="self">self</span>.exit_call(ExitRequest::Initialization).map(drop)
-<a href=#407 id=407 data-nosnippet>407</a>    }
-<a href=#408 id=408 data-nosnippet>408</a>
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="doccomment">/// The termination exit, once a program or routine has returned or exited.
-<a href=#410 id=410 data-nosnippet>410</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>termination_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#411 id=411 data-nosnippet>411</a>        <span class="self">self</span>.exit_call(ExitRequest::Termination).map(drop)
-<a href=#412 id=412 data-nosnippet>412</a>    }
-<a href=#413 id=413 data-nosnippet>413</a>
-<a href=#414 id=414 data-nosnippet>414</a>    <span class="doccomment">/// The `NOVALUE` exit: the value a handler gave the variable `name`.
-<a href=#415 id=415 data-nosnippet>415</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>novalue_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;, Failure&gt; {
-<a href=#416 id=416 data-nosnippet>416</a>        <span class="prelude-val">Ok</span>(<span class="self">self
-<a href=#417 id=417 data-nosnippet>417</a>            </span>.exit_call(ExitRequest::Novalue { name: <span class="prelude-val">Some</span>(name) })<span class="question-mark">?
-<a href=#418 id=418 data-nosnippet>418</a>            </span>.map(|reply| reply.object))
-<a href=#419 id=419 data-nosnippet>419</a>    }
-<a href=#420 id=420 data-nosnippet>420</a>
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="doccomment">/// The `VALUE` exit, for a selector nothing else knows: the old value a handler returned.
-<a href=#422 id=422 data-nosnippet>422</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_exit(
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#424 id=424 data-nosnippet>424</a>        selector: ObjRef,
-<a href=#425 id=425 data-nosnippet>425</a>        name: ObjRef,
-<a href=#426 id=426 data-nosnippet>426</a>        value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#427 id=427 data-nosnippet>427</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;, Failure&gt; {
-<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">let </span>request = ExitRequest::Value {
-<a href=#429 id=429 data-nosnippet>429</a>            selector: <span class="prelude-val">Some</span>(selector),
-<a href=#430 id=430 data-nosnippet>430</a>            name: <span class="prelude-val">Some</span>(name),
-<a href=#431 id=431 data-nosnippet>431</a>            value,
-<a href=#432 id=432 data-nosnippet>432</a>        };
-<a href=#433 id=433 data-nosnippet>433</a>        <span class="prelude-val">Ok</span>(<span class="self">self</span>.exit_call(request)<span class="question-mark">?</span>.map(|reply| reply.object))
-<a href=#434 id=434 data-nosnippet>434</a>    }
-<a href=#435 id=435 data-nosnippet>435</a>}
-<a href=#436 id=436 data-nosnippet>436</a>
-<a href=#437 id=437 data-nosnippet>437</a><span class="doccomment">/// What a function exit that handled a call answers: `rxfferr` is 40.1, `rxffnfnd` 43.1, and a
-<a href=#438 id=438 data-nosnippet>438</a>/// function given no value 44.1.
-<a href=#439 id=439 data-nosnippet>439</a></span><span class="kw">fn </span>function_answer(
-<a href=#440 id=440 data-nosnippet>440</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#441 id=441 data-nosnippet>441</a>    subroutine: bool,
-<a href=#442 id=442 data-nosnippet>442</a>    flags: u32,
-<a href=#443 id=443 data-nosnippet>443</a>    value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
-<a href=#444 id=444 data-nosnippet>444</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#445 id=445 data-nosnippet>445</a>    <span class="kw">if </span>flags &amp; FIRST != <span class="number">0 </span>{
-<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_failed(name).into());
-<a href=#447 id=447 data-nosnippet>447</a>    }
-<a href=#448 id=448 data-nosnippet>448</a>    <span class="kw">if </span>flags &amp; SECOND != <span class="number">0 </span>{
-<a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_not_found(name).into());
-<a href=#450 id=450 data-nosnippet>450</a>    }
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="kw">if </span>value.is_none() &amp;&amp; !subroutine {
-<a href=#452 id=452 data-nosnippet>452</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::no_data_returned(name).into());
-<a href=#453 id=453 data-nosnippet>453</a>    }
-<a href=#454 id=454 data-nosnippet>454</a>    <span class="prelude-val">Ok</span>(value)
-<a href=#455 id=455 data-nosnippet>455</a>}
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// Asks for the external trace of the running activity from its next clause
+<a href=#357 id=357 data-nosnippet>357</a>    /// on: the running clause ends under the setting it started with
+<a href=#358 id=358 data-nosnippet>358</a>    /// (`r[native.threads.trace]`).
+<a href=#359 id=359 data-nosnippet>359</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>trace_from_next_clause(<span class="kw-2">&amp;mut </span><span class="self">self</span>, on: bool) {
+<a href=#360 id=360 data-nosnippet>360</a>        <span class="self">self</span>.make_trace_switchable();
+<a href=#361 id=361 data-nosnippet>361</a>        <span class="self">self</span>.activity.trace_request = <span class="prelude-val">Some</span>((on, <span class="self">self</span>.activation_depth()));
+<a href=#362 id=362 data-nosnippet>362</a>        <span class="self">self</span>.clause_exits = <span class="bool-val">true</span>;
+<a href=#363 id=363 data-nosnippet>363</a>    }
+<a href=#364 id=364 data-nosnippet>364</a>
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="doccomment">/// The external trace of the innermost frame that is the program's own, `TRACE ?R` on and
+<a href=#366 id=366 data-nosnippet>366</a>    /// `TRACE O` off. A request is served at a clause boundary wherever the activity is, which
+<a href=#367 id=367 data-nosnippet>367</a>    /// can be a library method that a trace line's delivery or a send is running; that code
+<a href=#368 id=368 data-nosnippet>368</a>    /// keeps its own setting, and the program's takes the request. An idle activity's frame is
+<a href=#369 id=369 data-nosnippet>369</a>    /// not reached.
+<a href=#370 id=370 data-nosnippet>370</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_external_trace(<span class="kw-2">&amp;mut </span><span class="self">self</span>, on: bool) {
+<a href=#371 id=371 data-nosnippet>371</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(depth) = <span class="self">self</span>.program_frame_depth() <span class="kw">else </span>{
+<a href=#372 id=372 data-nosnippet>372</a>            <span class="kw">return</span>;
+<a href=#373 id=373 data-nosnippet>373</a>        };
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">let </span>mode = <span class="kw">if </span>on {
+<a href=#375 id=375 data-nosnippet>375</a>            <span class="kw">crate</span>::trace::TraceMode {
+<a href=#376 id=376 data-nosnippet>376</a>                debug: <span class="bool-val">true</span>,
+<a href=#377 id=377 data-nosnippet>377</a>                ..<span class="kw">crate</span>::trace::TraceMode::RESULTS
+<a href=#378 id=378 data-nosnippet>378</a>            }
+<a href=#379 id=379 data-nosnippet>379</a>        } <span class="kw">else </span>{
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="kw">crate</span>::trace::TraceMode::OFF
+<a href=#381 id=381 data-nosnippet>381</a>        };
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="kw">let </span>frame = <span class="kw">if </span>depth == <span class="number">0 </span>{
+<a href=#383 id=383 data-nosnippet>383</a>            <span class="self">self</span>.set_trace_mode(mode);
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="self">self</span>.activation_mut()
+<a href=#385 id=385 data-nosnippet>385</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>(frame) = <span class="self">self</span>.frame_at_mut(depth) {
+<a href=#386 id=386 data-nosnippet>386</a>            <span class="comment">// The running frame's cache is its own; resuming this one reads its mode.
+<a href=#387 id=387 data-nosnippet>387</a>            </span>frame.trace_mode = mode;
+<a href=#388 id=388 data-nosnippet>388</a>            frame
+<a href=#389 id=389 data-nosnippet>389</a>        } <span class="kw">else </span>{
+<a href=#390 id=390 data-nosnippet>390</a>            <span class="kw">return</span>;
+<a href=#391 id=391 data-nosnippet>391</a>        };
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">if </span>frame.entry == Entry::Routine {
+<a href=#393 id=393 data-nosnippet>393</a>            frame.trace_entry = <span class="kw">match </span>(on, frame.trace_entry) {
+<a href=#394 id=394 data-nosnippet>394</a>                (<span class="bool-val">true</span>, TraceEntry::Allowed) =&gt; TraceEntry::External,
+<a href=#395 id=395 data-nosnippet>395</a>                (<span class="bool-val">false</span>, TraceEntry::External) =&gt; TraceEntry::Spent,
+<a href=#396 id=396 data-nosnippet>396</a>                (<span class="kw">_</span>, entry) =&gt; entry,
+<a href=#397 id=397 data-nosnippet>397</a>            };
+<a href=#398 id=398 data-nosnippet>398</a>        }
+<a href=#399 id=399 data-nosnippet>399</a>    }
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// The halt exit's clear, once a trap or a CATCH clause has taken a halt request or a `HALT`
+<a href=#402 id=402 data-nosnippet>402</a>    /// a `RAISE` offered its caller, unless the trap is the instance root's own.
+<a href=#403 id=403 data-nosnippet>403</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>halt_clear_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">let </span>root = <span class="self">self
+<a href=#405 id=405 data-nosnippet>405</a>            </span>.running_activation()
+<a href=#406 id=406 data-nosnippet>406</a>            .is_some_and(|running| <span class="self">self</span>.is_instance_root(running.program_id));
+<a href=#407 id=407 data-nosnippet>407</a>        <span class="kw">if </span>root {
+<a href=#408 id=408 data-nosnippet>408</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#409 id=409 data-nosnippet>409</a>        }
+<a href=#410 id=410 data-nosnippet>410</a>        <span class="self">self</span>.exit_call(ExitRequest::HaltClear).map(drop)
+<a href=#411 id=411 data-nosnippet>411</a>    }
+<a href=#412 id=412 data-nosnippet>412</a>
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="doccomment">/// The initialization exit, before a program or routine's first clause.
+<a href=#414 id=414 data-nosnippet>414</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>initialization_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#415 id=415 data-nosnippet>415</a>        <span class="self">self</span>.exit_call(ExitRequest::Initialization).map(drop)
+<a href=#416 id=416 data-nosnippet>416</a>    }
+<a href=#417 id=417 data-nosnippet>417</a>
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// The termination exit, once a program or routine has returned or exited.
+<a href=#419 id=419 data-nosnippet>419</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>termination_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="self">self</span>.exit_call(ExitRequest::Termination).map(drop)
+<a href=#421 id=421 data-nosnippet>421</a>    }
+<a href=#422 id=422 data-nosnippet>422</a>
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// The `NOVALUE` exit: the value a handler gave the variable `name`.
+<a href=#424 id=424 data-nosnippet>424</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>novalue_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;, Failure&gt; {
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="prelude-val">Ok</span>(<span class="self">self
+<a href=#426 id=426 data-nosnippet>426</a>            </span>.exit_call(ExitRequest::Novalue { name: <span class="prelude-val">Some</span>(name) })<span class="question-mark">?
+<a href=#427 id=427 data-nosnippet>427</a>            </span>.map(|reply| reply.object))
+<a href=#428 id=428 data-nosnippet>428</a>    }
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// The `VALUE` exit, for a selector nothing else knows: the old value a handler returned.
+<a href=#431 id=431 data-nosnippet>431</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_exit(
+<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#433 id=433 data-nosnippet>433</a>        selector: ObjRef,
+<a href=#434 id=434 data-nosnippet>434</a>        name: ObjRef,
+<a href=#435 id=435 data-nosnippet>435</a>        value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#436 id=436 data-nosnippet>436</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;, Failure&gt; {
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="kw">let </span>request = ExitRequest::Value {
+<a href=#438 id=438 data-nosnippet>438</a>            selector: <span class="prelude-val">Some</span>(selector),
+<a href=#439 id=439 data-nosnippet>439</a>            name: <span class="prelude-val">Some</span>(name),
+<a href=#440 id=440 data-nosnippet>440</a>            value,
+<a href=#441 id=441 data-nosnippet>441</a>        };
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="prelude-val">Ok</span>(<span class="self">self</span>.exit_call(request)<span class="question-mark">?</span>.map(|reply| reply.object))
+<a href=#443 id=443 data-nosnippet>443</a>    }
+<a href=#444 id=444 data-nosnippet>444</a>}
+<a href=#445 id=445 data-nosnippet>445</a>
+<a href=#446 id=446 data-nosnippet>446</a><span class="doccomment">/// What a function exit that handled a call answers: `rxfferr` is 40.1, `rxffnfnd` 43.1, and a
+<a href=#447 id=447 data-nosnippet>447</a>/// function given no value 44.1.
+<a href=#448 id=448 data-nosnippet>448</a></span><span class="kw">fn </span>function_answer(
+<a href=#449 id=449 data-nosnippet>449</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#450 id=450 data-nosnippet>450</a>    subroutine: bool,
+<a href=#451 id=451 data-nosnippet>451</a>    flags: u32,
+<a href=#452 id=452 data-nosnippet>452</a>    value: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
+<a href=#453 id=453 data-nosnippet>453</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="kw">if </span>flags &amp; FIRST != <span class="number">0 </span>{
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_failed(name).into());
+<a href=#456 id=456 data-nosnippet>456</a>    }
+<a href=#457 id=457 data-nosnippet>457</a>    <span class="kw">if </span>flags &amp; SECOND != <span class="number">0 </span>{
+<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_not_found(name).into());
+<a href=#459 id=459 data-nosnippet>459</a>    }
+<a href=#460 id=460 data-nosnippet>460</a>    <span class="kw">if </span>value.is_none() &amp;&amp; !subroutine {
+<a href=#461 id=461 data-nosnippet>461</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::no_data_returned(name).into());
+<a href=#462 id=462 data-nosnippet>462</a>    }
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="prelude-val">Ok</span>(value)
+<a href=#464 id=464 data-nosnippet>464</a>}
 </code></pre></div></section></main></body></html>
