@@ -430,6 +430,128 @@ fn a_compared_method_lists_its_level_during_an_items_request() {
     assert_eq!(run_source(source), (0, out.to_string(), String::new()));
 }
 
+/// `Array~items`, `Array~isEmpty` and `Queue~items` answer a count the slots
+/// keep, so each way of changing an array or a queue has to keep it: every
+/// line compares the two answers with a count of `allItems`, and a debug build
+/// also compares the kept count with the slots each time it is read (#2072).
+#[test]
+fn items_and_is_empty_follow_every_write() {
+    let source = "a = .array~new;            call c 'new', a\n\
+a~append('x');             call c 'append', a\n\
+a[3] = 'y';                call c 'bracket past the end', a\n\
+a[3] = 'z';                call c 'bracket rewrite', a\n\
+a~put('w', 2);             call c 'put', a\n\
+a~put(.nil, 2);            call c 'put nil', a\n\
+a~insert('i', 1);          call c 'insert after 1', a\n\
+a~insert('j', .nil);       call c 'insert first', a\n\
+a~delete(2);               call c 'delete', a\n\
+a~remove(1);               call c 'remove', a\n\
+a~remove(1);               call c 'remove again', a\n\
+a~removeItem('z');         call c 'removeItem', a\n\
+s = a~section(1, 2);       call c 'section source', a; call c 'section', s\n\
+b = a~copy; b~append('k'); call c 'copy source', a; call c 'copy', b\n\
+a~empty;                   call c 'empty', a\n\
+a~fill('f');               call c 'fill', a\n\
+a = .array~of('b', 'a', , 'c'); call c 'of with a gap', a\n\
+a = .array~of('b', 'a', 'c'); a~sort; call c 'sort', a\n\
+a~stableSortWith(.DescendingComparator~new); call c 'stableSortWith', a\n\
+a = .array~new(10);        call c 'sized', a\n\
+a[10] = 1; a[5] = 2;       call c 'sparse', a\n\
+a[5] = .nil;               call c 'sparse nil', a\n\
+a~delete(10);              call c 'sparse delete', a\n\
+m = .array~new(3, 3);      call c 'two dimensions', m\n\
+m[2, 2] = 'x'; m[3, 3] = 'y'; call c 'two dimensions put', m\n\
+m[4, 1] = 'z';             call c 'two dimensions grown', m\n\
+m~remove(2, 2);            call c 'two dimensions remove', m\n\
+a = .array~new; do i = 1 to 50; a~append(i); end; call c 'appended 50', a\n\
+do while \\a~isEmpty; a~delete(a~last); end; call c 'drained', a\n\
+a = 'one two three'~makeArray(' '); call c 'makeArray', a\n\
+a = .array~new; a[1] = 1; a~put(2, 100000); a~put(3, 1); call c 'far put', a\n\
+q = .queue~new;            call c 'queue new', q\n\
+q~queue(1); q~queue(2); q~push(0); call c 'queue and push', q\n\
+q~pull;                    call c 'pull', q\n\
+q~insert('i');             call c 'queue insert', q\n\
+q~remove(1);               call c 'queue remove', q\n\
+q~append(9); q~delete(2);  call c 'queue append delete', q\n\
+q~empty;                   call c 'queue empty', q\n\
+r = .circularQueue~new(2); r~queue(1); r~queue(2); r~queue(3); call c 'circular overflow', r\n\
+r~resize(1);               call c 'circular resize', r\n\
+exit\n\
+c: procedure\n\
+  use arg label, coll\n\
+  real = coll~allItems~size\n\
+  if coll~items \\== real | coll~isEmpty \\== (real = 0) then say 'MISMATCH' label coll~items real coll~isEmpty\n\
+  say label coll~items coll~isEmpty\n\
+  return\n\
+";
+    let out = "new 0 1\n\
+append 1 0\n\
+bracket past the end 2 0\n\
+bracket rewrite 2 0\n\
+put 3 0\n\
+put nil 3 0\n\
+insert after 1 4 0\n\
+insert first 5 0\n\
+delete 4 0\n\
+remove 3 0\n\
+remove again 3 0\n\
+removeItem 2 0\n\
+section source 2 0\n\
+section 1 0\n\
+copy source 2 0\n\
+copy 3 0\n\
+empty 0 1\n\
+fill 4 0\n\
+of with a gap 3 0\n\
+sort 3 0\n\
+stableSortWith 3 0\n\
+sized 0 1\n\
+sparse 2 0\n\
+sparse nil 2 0\n\
+sparse delete 1 0\n\
+two dimensions 0 1\n\
+two dimensions put 2 0\n\
+two dimensions grown 3 0\n\
+two dimensions remove 2 0\n\
+appended 50 50 0\n\
+drained 0 1\n\
+makeArray 3 0\n\
+far put 2 0\n\
+queue new 0 1\n\
+queue and push 3 0\n\
+pull 2 0\n\
+queue insert 3 0\n\
+queue remove 2 0\n\
+queue append delete 2 0\n\
+queue empty 0 1\n\
+circular overflow 2 0\n\
+circular resize 1 0\n\
+";
+    assert_eq!(run_source(source), (0, out.to_string(), String::new()));
+}
+
+/// `Array~items`, `Array~isEmpty` and `Queue~items` take the same time on
+/// 100,000 items as on 100, where counting the slots on each call takes about
+/// a thousand times as long (#2072). Release builds only: a debug build counts
+/// the slots on every read to check the kept count.
+#[test]
+#[cfg(not(debug_assertions))]
+fn items_and_is_empty_take_constant_time() {
+    let source = "\
+t. = 0
+do n over 100, 100000
+  a = .array~new; q = .queue~new
+  do i = 1 to n; a~append(i); q~queue(i); end
+  call time 'R'
+  do 20000; x = a~isEmpty; x = a~items; x = q~items; end
+  t.n = time('R')
+end
+say t.100000 < 10 * t.100 + 0.05
+";
+    let (code, out, err) = run_source(source);
+    assert_eq!((code, out.as_str(), err.as_str()), (0, "1\n", ""));
+}
+
 /// Runs `source` and hands back `(exit code, stdout, stderr)`.
 fn run_source(source: &str) -> (i32, String, String) {
     let outcome = crate::run_program(

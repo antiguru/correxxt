@@ -60,7 +60,7 @@ fn native_array_is_empty(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let empty = read_slots(interp, receiver, |slots| slots.iter().flatten().count())? == 0;
+    let empty = super::array_item_count(interp, receiver)? == 0;
     Ok(Some(crate::eval::logical(empty)))
 }
 
