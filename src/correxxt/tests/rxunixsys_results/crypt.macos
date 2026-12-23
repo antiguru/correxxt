@@ -1,6 +1,7 @@
-# SysCrypt with the traditional hashes, the only ones that macOS's crypt makes
-# for a setting of two characters: the answers are those crypt.linux has for the
-# same calls, and the oracle has not been run on macOS.
+# SysCrypt with the traditional hashes, the only ones that macOS's crypt makes:
+# the answers are those crypt.linux has for the same calls, but for the two
+# settings that name another format, whose first two characters macOS takes as
+# the salt. The oracle has not been run on macOS.
 program
 say rxfuncquery('SysCrypt')
 say rxfuncadd('SysCrypt', 'rxunixsys') rxfuncquery('SysCrypt') rxfuncquery('SysGetpid')
@@ -18,6 +19,8 @@ SysCrypt('abcdefgh','ab')
 SysCrypt('abcdefghi','ab')
 SysCrypt('abc','abFZSxKKdq5s6')
 SysCrypt(12,'ab')
+SysCrypt('abc','$1$ab$')
+SysCrypt('abc','$6$salt$')
 SysCrypt('','ab')
 SysCrypt('abc','')
 SysCrypt('abc')
@@ -29,6 +32,8 @@ SysCrypt(.nil,'ab')
 "abYH7TYgEKz2Q"
 "abFZSxKKdq5s6"
 "abxNHGTkNV.B6"
+"$1DZtVSdc0si6"
+"$6G/aJp5H5PCs"
 ERR 40.21
 ERR 40.21
 ERR 88.901

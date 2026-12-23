@@ -64,4 +64,5 @@ r[rxunixsys.syscrypt.library]
 loads and no other function needs. On a system without the library a call raises
 `SYNTAX 43.1`, as it does on an ooRexx that was built without one. macOS has
 `crypt` in place of `crypt_r`, and SysCrypt calls that: it knows the traditional
-method, so a format such as SHA-512 (`$6$`) does not work there.
+method, so a format such as SHA-512 (`$6$`) does not work there. Such a setting is
+no error: its first two characters are taken as the salt of a traditional hash.

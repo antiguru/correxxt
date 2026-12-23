@@ -18,7 +18,9 @@
 //! storage is a data area that is zeroed, as its first use asks, aligned for any
 //! type, writable, used by one call alone and at least as large as any known
 //! `struct crypt_data` (`DATA_SIZE`). For `crypt` a lock is held from the call
-//! until the answer is copied; nothing else in this process calls it.
+//! until the answer is copied. It keeps apart the calls made here alone: nothing
+//! else in correxxt calls `crypt`, and a native library that calls it on another
+//! thread at the same moment could still change the answer while it is copied.
 
 use std::ffi::{CStr, CString, c_char};
 
