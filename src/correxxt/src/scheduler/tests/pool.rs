@@ -643,8 +643,8 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
 /// pinned `AWAITTHENSEND` waits for a file a started writer writes, then sends `INNER`, which
 /// naps ten times; meanwhile the forcer, which waits for the naps under a guard so that the
 /// callback stops neither it nor a wait of its, runs a `GC('FORCE')` whose `UNINIT` waits for
-/// `INNER` to set a flag. Once a `NAP` has returned, `INNER` goes on only when the `UNINIT` has ended, its wait for
-/// the flag having run out.
+/// `INNER` to set a flag. Once a `NAP` has returned, `INNER` goes on only when the `UNINIT` has
+/// ended, its wait for the flag having run out.
 // spec: native.threads.blocking.deviation.235
 #[test]
 fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
