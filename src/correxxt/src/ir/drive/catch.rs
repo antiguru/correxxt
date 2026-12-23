@@ -13,7 +13,7 @@ use super::finally::Pending;
 use super::{Frame, FrameKind};
 use crate::activation::{Activation, ActivationId, Entry, Trap};
 use crate::error::Search;
-use crate::run::{Flow, LeaveOrigin};
+use crate::run::{Flow, LeaveOrigin, TrapInForce, trap_in_force};
 use crate::{Code, Failure, Interp, Loud, Raised};
 
 /// One block with CATCH clauses, as the chunk it compiled into records it.
@@ -285,6 +285,8 @@ pub(crate) enum Caught {
 pub(crate) struct CallersCaught {
     condition: Box<[u8]>,
     code: CaughtCode,
+    /// The trap in force at the level that asked.
+    trap: Option<Trap>,
     /// The level that asked.
     from: ActivationId,
     /// The level the walk ended at: the one whose CATCH clause takes the
@@ -674,13 +676,25 @@ impl Interp {
 
     /// The trap that takes `condition`, raised now with `code`, or
     /// [`Trap::caught`] where an active CATCH clause takes it first
-    /// (`r[instr.catch.precedence]`). A CATCH clause of the raising
-    /// activation comes before its traps. An internal routine's trap it set
-    /// itself comes before the CATCH clauses of its callers; one it inherited
-    /// comes after them, up to the first caller that is not an internal
-    /// routine.
+    /// (`r[instr.catch.precedence]`): one of the raising activation, or one
+    /// that [`Interp::callers_catch`] finds.
     pub(crate) fn trap_or_catch_for(&self, condition: &[u8], code: RaisedCode<'_>) -> Option<Trap> {
-        let trap = self.trap_for(condition);
+        self.trap_or_catch(condition, code, true)
+    }
+
+    /// [`Interp::trap_or_catch_for`] for a condition that is leaving the
+    /// raising activation already. A `CALL ON` trap can't take it, and doesn't
+    /// come before a CATCH clause either.
+    pub(crate) fn signal_or_catch_for(
+        &self,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> Option<Trap> {
+        self.trap_or_catch(condition, code, false)
+    }
+
+    fn trap_or_catch(&self, condition: &[u8], code: RaisedCode<'_>, calls: bool) -> Option<Trap> {
+        let trap = self.trap_for(condition).filter(|trap| calls || !trap.call);
         if !self.guards_open() {
             return trap;
         }
@@ -693,22 +707,27 @@ impl Interp {
             }
             return trap;
         }
-        if self.guards_take(frame, condition, code) || self.callers_catch(frame, condition, code) {
+        let held = trap_in_force(frame, condition).filter(|held| calls || !held.trap.call);
+        if self.guards_take(frame, condition, code)
+            || self.callers_catch(frame, condition, code, held)
+        {
             return Some(Trap::caught());
         }
         trap
     }
 
     /// Whether a CATCH clause of a caller of `frame`, an internal routine,
-    /// takes `condition` before a trap does: walking up the internal calls,
-    /// a trap a level set itself comes first, and the walk ends at the first
-    /// level that is not an internal routine (`r[instr.catch.precedence]`).
-    /// The CATCH clauses of `frame` itself are the caller's to ask about.
+    /// takes `condition` before a trap does. The walk up the internal calls
+    /// ends at the level that set `trap`, the one in force at `frame`, and at
+    /// the first level that is not an internal routine. The other traps the
+    /// levels set don't end it (`r[instr.catch.precedence.callers]`). The CATCH
+    /// clauses of `frame` itself are the caller's to ask about.
     pub(crate) fn callers_catch(
         &self,
         frame: &Activation,
         condition: &[u8],
         code: RaisedCode<'_>,
+        trap: Option<TrapInForce<'_>>,
     ) -> bool {
         if !self.guards_open() {
             return false;
@@ -726,10 +745,11 @@ impl Interp {
             let (until, caught) = match caller {
                 Some(caller)
                     if level.entry == Entry::InternalCall
-                        && !own_trap(level, Some(caller), condition) =>
+                        && trap.is_none_or(|trap| trap.inherited_from(caller)) =>
                 {
                     if level.id == frame.id
-                        && let Some(caught) = self.kept_callers_caught(level.id, condition, code)
+                        && let Some(caught) =
+                            self.kept_callers_caught(level.id, condition, code, trap)
                     {
                         return caught;
                     }
@@ -752,6 +772,7 @@ impl Interp {
                 *self.activity.callers_caught.borrow_mut() = Some(CallersCaught {
                     condition: condition.into(),
                     code,
+                    trap: trap.map(|trap| trap.trap.clone()),
                     from: frame.id,
                     until,
                     caught,
@@ -769,13 +790,19 @@ impl Interp {
         level: ActivationId,
         condition: &[u8],
         code: RaisedCode<'_>,
+        trap: Option<TrapInForce<'_>>,
     ) -> Option<bool> {
         let kept = self.activity.callers_caught.borrow();
         let kept = kept.as_ref()?;
         (kept.until < level
             && level <= kept.from
             && *kept.condition == *condition
-            && kept.code.is(code))
+            && kept.code.is(code)
+            && match (&kept.trap, trap) {
+                (None, None) => true,
+                (Some(kept), Some(trap)) => trap.is(kept),
+                _ => false,
+            })
         .then_some(kept.caught)
     }
 
@@ -955,12 +982,20 @@ impl Interp {
         // raised at the stopped clause is first offered to them once the
         // first FINALLY clause it reaches has run, and from there goes on as
         // any error does (`r[env.debugging.input.raise]`).
+        // The trap of a level that the condition passes on its way to a CATCH
+        // clause of a caller is offered it after the clauses as well, as they
+        // leave the traps (`r[instr.catch.precedence.callers]`).
         let mut failure = failure;
-        if stopped && let Failure::Raised(raised) = &mut failure {
-            raised.delivery.marks.clear_stopped_clause();
+        let mut passing = false;
+        if let Failure::Raised(raised) = &mut failure {
+            if stopped {
+                raised.delivery.marks.clear_stopped_clause();
+            }
+            passing = raised.delivery.marks.passes_traps();
+            raised.delivery.marks.set_passes_traps(false);
         }
         let claim = match claimed {
-            false if offered && !stopped => match self.claim_trap(&mut failure) {
+            false if offered && !stopped && !passing => match self.claim_trap(&mut failure) {
                 Ok(claim) => claim,
                 Err(replaced) => return self.catch_failure(code, source, base, replaced),
             },
@@ -1200,6 +1235,13 @@ impl Interp {
                 // it goes on as it was raised
                 // (`r[env.security.stream.close.kept]`).
                 let mut failure = self.restore_failure(held);
+                if self.call_trap_takes(&failure)? {
+                    let indent = self.printed_indent(code, end);
+                    return Ok(Some(match self.run_unwound_call(&failure, indent)? {
+                        Some(exit) => Flow::Exit(exit.value()),
+                        None => ended,
+                    }));
+                }
                 if self.activation().entry != Entry::InternalCall
                     && self.fragments_within(0) == 0
                     && let Failure::Raised(raised) = &mut failure
@@ -1237,25 +1279,4 @@ impl Interp {
         let indent = self.activity.clause_state.current_value_indent + 2;
         self.assign_expr_target(code, code.body.expr(target), copy, indent, None)
     }
-}
-
-/// Whether `level`, an internal routine, holds a trap for `condition` it set
-/// itself rather than one it inherited from `caller`, its caller.
-fn own_trap(level: &Activation, caller: Option<&Activation>, condition: &[u8]) -> bool {
-    let trap = level
-        .traps
-        .get(condition)
-        .or_else(|| level.traps.get(b"ANY".as_slice()));
-    let Some(trap) = trap else {
-        return false;
-    };
-    let inherited = caller.and_then(|caller| {
-        caller
-            .traps
-            .get(condition)
-            .or_else(|| caller.traps.get(b"ANY".as_slice()))
-    });
-    !inherited.is_some_and(|inherited| {
-        Rc::ptr_eq(&inherited.label, &trap.label) && inherited.call == trap.call
-    })
 }

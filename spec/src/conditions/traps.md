@@ -144,7 +144,8 @@ after 4
 r[cond.traps.catch]
 While a block with CATCH clauses runs, a condition raised in it is settled
 before the levels it is raised in end. A trap that an internal routine below
-the block set itself, in that routine or in a routine it calls, answers first.
+the block set itself, and that is in force where the condition is raised,
+answers first.
 Otherwise the CATCH clauses of the running blocks are tried, innermost first,
 in the level that raised the condition and in the levels that called it
 through internal routines and INTERPRET, and the first that matches catches it

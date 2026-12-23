@@ -209,6 +209,69 @@ x: return condition("O")~code condition("O")~additional~makeString('l', ',')
     assert_eq!(output.status.code(), Some(0), "the exit status");
 }
 
+/// The end of the programs below: a handler `PASSON` that forwards each
+/// command it gets to `sh`.
+#[cfg(unix)]
+const PASS_ON: &str = "::class passon inherit CommandHandler\n::method command unguarded\n\
+                       \x20 use arg command, caller\n\
+                       \x20 return .commandhandler~handler('sh')~command(command, caller)\n";
+
+/// Runs `program` followed by [`PASS_ON`], which writes `expected` and nothing
+/// to standard error, and ends with 0.
+#[cfg(unix)]
+#[track_caller]
+fn passes_on(name: &str, program: &str, expected: &str) {
+    let run = scratch(name);
+    let program =
+        format!("x = .commandhandler~register('passon', .passon~new)\n{program}{PASS_ON}");
+    std::fs::write(run.join("program.rex"), program).expect("the program");
+    let output = run_rexx(&["program.rex"], &run, None);
+    let (out, err) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert_eq!((&*out, &*err), (expected, ""));
+    assert_eq!(output.status.code(), Some(0), "the exit status");
+}
+
+/// Another activity runs while a forwarded command does, so a command can
+/// wait for what that activity does: `cat` for the text it writes to the
+/// FIFO. A forward that keeps the others from running never ends. The bytes
+/// are the oracle's.
+// spec: class.nativecommandhandler.command.wait
+#[cfg(unix)]
+#[test]
+fn a_forwarded_command_can_wait_for_another_activity() {
+    passes_on(
+        "forward-fifo",
+        "address sh 'mkfifo fifo'\nm = .other~new~start('write')\n\
+         address passon 'cat fifo'\nsay 'rc' rc\n\
+         ::class other\n::method write\n  call SysSleep 0.2\n\
+         \x20 address sh 'echo written >fifo'\n",
+        "written\nrc 0\n",
+    );
+}
+
+/// A forwarded command keeps its redirected output and error where a command
+/// another activity began before it ends while it runs. The bytes are the
+/// oracle's.
+// spec: class.nativecommandhandler.command.wait
+#[cfg(unix)]
+#[test]
+fn a_forwarded_command_keeps_its_output_as_an_earlier_one_ends() {
+    passes_on(
+        "forward-overlap",
+        "m = .other~new~start('first')\ncall SysSleep 0.5\n\
+         address passon 'echo one; sleep 2; echo two; echo bad >&2; exit 3',\n\
+         \x20 with output stem o. error stem e.\n\
+         say rc o.0 o.1 o.2 e.0 e.1\nsay m~result\n\
+         ::class other\n::method first\n\
+         \x20 address passon 'echo early; sleep 1; echo late' with output stem s.\n\
+         \x20 return rc s.0 s.1 s.2\n",
+        "3 2 one two 1 bad\n0 2 early late\n",
+    );
+}
+
 /// A `.CommandHandler` native sent without a required argument raises 88.901, numbered and at
 /// the sending clause's line, as the oracle's native signature check does; ours raised 93.903.
 #[test]
