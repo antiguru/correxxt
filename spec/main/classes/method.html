@@ -1047,7 +1047,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 method is guarded unless <code>UNGUARDED</code> was declared, a <code>::CONSTANT</code> directive
 made it, or <a href="#r-class.method.setunguarded"><code>setUnguarded</code></a> was sent; a method
 made by <code>new</code> is guarded, and so are an attribute method and an abstract
-method. What guarding does when messages run at the same time is specified by
+method. The methods of <a href="eventsemaphore.html#r-class.eventsemaphore.unguarded"><code>EventSemaphore</code></a> and
+<a href="mutexsemaphore.html#r-class.mutexsemaphore.unguarded"><code>MutexSemaphore</code></a> that work on the semaphore
+are unguarded. What guarding does when messages run at the same time is specified by
 <a href="../concurrency/locks.html#r-conc.locks.default">the locks page</a> of the concurrency chapter. The method
 takes no argument (<code>SYNTAX 93.902</code>).</p>
 <pre><code class="language-rexx">say .k~method('g')~isGuarded .k~method('u')~isGuarded

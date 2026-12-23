@@ -348,6 +348,29 @@ bad: say condition('o')~code
 0
 93.902
 </code></pre>
+<div class="rule" id="r-class.mutexsemaphore.unguarded"><a href="#r-class.mutexsemaphore.unguarded">[class.mutexsemaphore.unguarded]</a></div>
+<p><code>acquire</code> and <code>release</code> are unguarded, so
+<a href="method.html#r-class.method.isguarded"><code>isGuarded</code></a> answers <code>0</code> for each. An activity that
+waits in <code>acquire</code> therefore does not keep the owner from the <code>release</code> that
+ends the wait. The methods that a subclass inherits and the copies of the
+method objects are unguarded too, and
+<a href="method.html#r-class.method.setguarded"><code>setGuarded</code></a> on a copy leaves the method of the
+class as it is.</p>
+<pre><code class="language-rexx">do name over .array~of('ACQUIRE', 'RELEASE')
+  m = .mutexsemaphore~method(name)
+  c = m~copy
+  say name m~isGuarded c~isGuarded,
+    .turnstile~new~instanceMethod(name)~isGuarded
+  c~setGuarded
+  say c~isGuarded m~isGuarded
+end
+::class turnstile subclass MutexSemaphore
+</code></pre>
+<pre><code class="language-output">ACQUIRE 0 0 0
+1 0
+RELEASE 0 0 0
+1 0
+</code></pre>
 <div class="rule" id="r-class.mutexsemaphore.copy"><a href="#r-class.mutexsemaphore.copy">[class.mutexsemaphore.copy]</a></div>
 <p><code>copy</code> answers a new semaphore that no activity owns, whatever the state of the
 original: the copy of a free semaphore is free, and so is the copy of one that

@@ -305,5 +305,14 @@
 <a href=#305 id=305 data-nosnippet>305</a>            .and_then(|method| <span class="self">self</span>.special_methods.get(method))
 <a href=#306 id=306 data-nosnippet>306</a>            .is_some_and(|scope| scope.protected)
 <a href=#307 id=307 data-nosnippet>307</a>    }
-<a href=#308 id=308 data-nosnippet>308</a>}
+<a href=#308 id=308 data-nosnippet>308</a>
+<a href=#309 id=309 data-nosnippet>309</a>    <span class="doccomment">/// Whether the method `object` stands for is an unguarded primitive of the
+<a href=#310 id=310 data-nosnippet>310</a>    /// class table, or a copy of one.
+<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>installed_is_unguarded(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; bool {
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="self">self</span>.executable_sources
+<a href=#313 id=313 data-nosnippet>313</a>            .get(<span class="kw-2">&amp;</span>object)
+<a href=#314 id=314 data-nosnippet>314</a>            .and_then(|record| record.installed)
+<a href=#315 id=315 data-nosnippet>315</a>            .is_some_and(|method| <span class="self">self</span>.native_is_unguarded(method))
+<a href=#316 id=316 data-nosnippet>316</a>    }
+<a href=#317 id=317 data-nosnippet>317</a>}
 </code></pre></div></section></main></body></html>

@@ -43598,7 +43598,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 method is guarded unless <code>UNGUARDED</code> was declared, a <code>::CONSTANT</code> directive
 made it, or <a href="classes/method.html#r-class.method.setunguarded"><code>setUnguarded</code></a> was sent; a method
 made by <code>new</code> is guarded, and so are an attribute method and an abstract
-method. What guarding does when messages run at the same time is specified by
+method. The methods of <a href="classes/eventsemaphore.html#r-class.eventsemaphore.unguarded"><code>EventSemaphore</code></a> and
+<a href="classes/mutexsemaphore.html#r-class.mutexsemaphore.unguarded"><code>MutexSemaphore</code></a> that work on the semaphore
+are unguarded. What guarding does when messages run at the same time is specified by
 <a href="classes/../concurrency/locks.html#r-conc.locks.default">the locks page</a> of the concurrency chapter. The method
 takes no argument (<code>SYNTAX 93.902</code>).</p>
 <pre><code class="language-rexx">say .k~method('g')~isGuarded .k~method('u')~isGuarded
@@ -89432,6 +89434,33 @@ bad2: say condition('o')~code
 91.999
 93.902
 </code></pre>
+<div class="rule" id="r-class.eventsemaphore.unguarded"><a href="classes/eventsemaphore.html#r-class.eventsemaphore.unguarded">[class.eventsemaphore.unguarded]</a></div>
+<p><code>isPosted</code>, <code>post</code>, <code>reset</code> and <code>wait</code> are unguarded, so
+<a href="classes/method.html#r-class.method.isguarded"><code>isGuarded</code></a> answers <code>0</code> for each. An activity in
+<code>wait</code> therefore keeps no other from a method of the semaphore: a guarded
+<code>wait</code> would keep out the <code>post</code> that ends it. The methods that a subclass
+inherits and the copies of the method objects are unguarded too, and
+<a href="classes/method.html#r-class.method.setguarded"><code>setGuarded</code></a> on a copy leaves the method of the
+class as it is.</p>
+<pre><code class="language-rexx">do name over .array~of('ISPOSTED', 'POST', 'RESET', 'WAIT')
+  m = .eventsemaphore~method(name)
+  c = m~copy
+  say name m~isGuarded c~isGuarded,
+    .signal~new~instanceMethod(name)~isGuarded
+  c~setGuarded
+  say c~isGuarded m~isGuarded
+end
+::class signal subclass EventSemaphore
+</code></pre>
+<pre><code class="language-output">ISPOSTED 0 0 0
+1 0
+POST 0 0 0
+1 0
+RESET 0 0 0
+1 0
+WAIT 0 0 0
+1 0
+</code></pre>
 <div class="rule" id="r-class.eventsemaphore.copy"><a href="classes/eventsemaphore.html#r-class.eventsemaphore.copy">[class.eventsemaphore.copy]</a></div>
 <p><code>copy</code> answers a new semaphore in the state the original is in: posted when it
 is posted, cleared when it is cleared. From then on the two are separate: a
@@ -89880,6 +89909,29 @@ bad: say condition('o')~code
 1
 0
 93.902
+</code></pre>
+<div class="rule" id="r-class.mutexsemaphore.unguarded"><a href="classes/mutexsemaphore.html#r-class.mutexsemaphore.unguarded">[class.mutexsemaphore.unguarded]</a></div>
+<p><code>acquire</code> and <code>release</code> are unguarded, so
+<a href="classes/method.html#r-class.method.isguarded"><code>isGuarded</code></a> answers <code>0</code> for each. An activity that
+waits in <code>acquire</code> therefore does not keep the owner from the <code>release</code> that
+ends the wait. The methods that a subclass inherits and the copies of the
+method objects are unguarded too, and
+<a href="classes/method.html#r-class.method.setguarded"><code>setGuarded</code></a> on a copy leaves the method of the
+class as it is.</p>
+<pre><code class="language-rexx">do name over .array~of('ACQUIRE', 'RELEASE')
+  m = .mutexsemaphore~method(name)
+  c = m~copy
+  say name m~isGuarded c~isGuarded,
+    .turnstile~new~instanceMethod(name)~isGuarded
+  c~setGuarded
+  say c~isGuarded m~isGuarded
+end
+::class turnstile subclass MutexSemaphore
+</code></pre>
+<pre><code class="language-output">ACQUIRE 0 0 0
+1 0
+RELEASE 0 0 0
+1 0
 </code></pre>
 <div class="rule" id="r-class.mutexsemaphore.copy"><a href="classes/mutexsemaphore.html#r-class.mutexsemaphore.copy">[class.mutexsemaphore.copy]</a></div>
 <p><code>copy</code> answers a new semaphore that no activity owns, whatever the state of the
@@ -91442,7 +91494,7 @@ and then sleeps, so that the signal comes while <code>command</code> waits for i
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandcontext"><a class="header" href="#commandcontext">CommandContext</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandContext Class; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; [ ]=; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; dropVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; environment; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; error; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; getVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; hasVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; input; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isRedirected; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; isValid; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; output; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raise; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseError; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; raiseFailure; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; setVar; Builtin Classes &gt; Utility Classes &gt; CommandContext Class &gt; variables</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-109">D109</a>, <a href="classes/../deviations.html#deviation-183">D183</a>, <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-239">D239</a>, <a href="classes/../deviations.html#deviation-264">D264</a></p>
 <p>When a command reaches a handler written in Rexx, the interpreter makes a
 <code>CommandContext</code> for that one command and passes it to the method <code>command</code> of
 the <a href="classes/commandhandler.html"><code>CommandHandler</code></a> as the second argument. The context
@@ -93313,6 +93365,24 @@ bad:
 <pre><code class="language-output">CommandInput CommandOutput CommandOutput caller 40.1
 34.901 34.901 34.901 handler 34.901
 34.901 34.901 34.901 handler 34.901
+</code></pre>
+<div class="rule" id="r-class.commandcontext.deviation.264"><a href="classes/commandcontext.html#r-class.commandcontext.deviation.264">[class.commandcontext.deviation.264]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-264">Deviation 264</a></div>
+<p><code>isRedirected</code>, <code>isValid</code> and <code>variables</code> are guarded, as the other methods on
+this page are, so <a href="classes/method.html#r-class.method.isguarded"><code>isGuarded</code></a> answers <code>1</code> for them.
+On ooRexx the three are unguarded and it answers <code>0</code>. None of the three waits
+for another activity while it holds the lock.</p>
+<pre><code class="language-rexx">do name over .array~of('GETVAR', 'SETVAR', 'HASVAR', 'DROPVAR', 'ISREDIRECTED',,
+    'ISVALID', 'VARIABLES')
+  say name .commandcontext~method(name)~isGuarded
+end
+</code></pre>
+<pre><code class="language-output">GETVAR 1
+SETVAR 1
+HASVAR 1
+DROPVAR 1
+ISREDIRECTED 1
+ISVALID 1
+VARIABLES 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandinput"><a class="header" href="#commandinput">CommandInput</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandInput Class</p>
@@ -160119,6 +160189,13 @@ says of an error, and raise nothing. A refused account answers -1 and not 0. The
 of a listing needs no line end. A doubled quote in the reply to <code>PWD</code> stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).</p>
 <p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>.</p>
+<h2 id="deviation-264"><a class="header" href="#deviation-264">264. The methods of CommandContext are guarded alike</a></h2>
+<p><code>isRedirected</code>, <code>isValid</code> and <code>variables</code> of <code>CommandContext</code> are guarded on
+correxxt, like the class's other documented methods
+(<a href="classes/commandcontext.html#r-class.commandcontext.deviation.264">rule</a>). On ooRexx these three are
+unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing they do needs that, and
+it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
+<p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
 
                     </main>
 
