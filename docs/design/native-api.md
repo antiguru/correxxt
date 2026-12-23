@@ -233,7 +233,8 @@ Raising and throwing differ, as in ooRexx:
   which turns off the refusal of waits nothing can end (see `architecture.md`, Concurrency). The
   `rexx` executable and the in-process test harnesses do not set the mark.
 * `hostemu` and `orxncurses` are built unmodified against these two libraries by
-  `scripts/build-extensions.sh` and run without ooRexx's libraries on the search path.
+  `scripts/build-extensions.sh` and run without ooRexx's libraries on the search path. The name
+  `hostemu` is that of correxxt's own library, so the tests load the built one under another name.
 
 ## Attached threads
 

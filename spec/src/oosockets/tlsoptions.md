@@ -536,8 +536,20 @@ TLS 1.2, trust: system, client certificate: require, stapling: request, 2 pins, 
 ## The TLS library
 
 r[oosockets.tlsoptions.opensslversion]
-The class method `openSSLVersion` returns `.nil`: the package uses no OpenSSL.
-It takes no argument; one raises `SYNTAX 93.902`.
+The class method `openSSLVersion` returns the version of the OpenSSL that the
+package runs with, and `.nil` when it runs without OpenSSL. correxxt's TLS is
+its own, so that it returns `.nil`. It takes no argument; one raises
+`SYNTAX 93.902`. The wording of a text of the package that names the TLS
+library is unspecified, as [the text of an error](r:conv.error.text) is.
+
+```rexx
+say .TLSOptions~openSSLVersion == .nil
+::requires "oosockets.cls"
+```
+
+```output no-oracle
+1
+```
 
 ## Deviations
 

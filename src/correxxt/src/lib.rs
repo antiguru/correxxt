@@ -2212,6 +2212,9 @@ struct Interp {
     /// what that program's own `PARSE SOURCE`, `~package~name` and traceback
     /// report in place of [`Interp::program_path`].
     required_paths: FxHashMap<ProgramId, Box<[u8]>>,
+    /// The programs that are packages this crate ships, loaded from its own
+    /// copy: their `::REQUIRES` finds another shipped package before a file.
+    shipped_programs: rustc_hash::FxHashSet<ProgramId>,
     /// The package each `::REQUIRES` name has already loaded, keyed both by
     /// the name as written and by the file it resolved to. An entry goes when
     /// its package object is collected.
@@ -3025,6 +3028,7 @@ impl Interp {
             lostdigits_armed: false,
             program_path: Vec::new(),
             required_paths: FxHashMap::default(),
+            shipped_programs: rustc_hash::FxHashSet::default(),
             required_packages: FxHashMap::default(),
             data_packages: Vec::new(),
             untranslated: rustc_hash::FxHashSet::default(),
@@ -4233,6 +4237,7 @@ impl Interp {
             lostdigits_armed: _,
             program_path: _,
             required_paths: _,
+            shipped_programs: _,
             // Weak: pruned in `Interp::collect_now`.
             required_packages: _,
             data_packages,
@@ -4556,6 +4561,7 @@ impl Interp {
         self.compiled_method_names
             .retain(|program, _| !dead(program));
         self.required_paths.retain(|program, _| !dead(program));
+        self.shipped_programs.retain(|program| !dead(program));
         self.untranslated.retain(|program| !dead(program));
         self.required_packages.retain(|_, program| !dead(program));
         let mut methods = rustc_hash::FxHashSet::default();

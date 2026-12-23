@@ -6,8 +6,9 @@
 # unspecified, or `conditions LINES as EXPRESSION; `, IF lines whose condition
 # tests such a thing and that the test runs with EXPRESSION as their condition,
 # or both in that order; it then cites the rule as `r[ID]`. The test's other
-# assertions are gated. LINES are line numbers and FIRST-LAST ranges, separated
-# by spaces.
+# assertions are gated. An assertion can be an expectSyntax with inserts, which
+# then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
+# separated by spaces.
 # ootest revision 14231
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
@@ -117,6 +118,8 @@ base/security.manager/SecurityManager	TEST_STREAM_REPLACE_CLOSE_FAILS	Deviation 
 base/security.manager/SecurityManager	TEST_STREAM_REPLACE_NO_CLOSE	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects
 base/source.file/SourceFile	TEST_LOGICALNOT08	Unspecified	assertions 297; the call compares the 35.1 line of the error report, code and wording in one string, and the wording is unspecified, r[conv.error.text]; the line count, the word Error on the third line and exit status 221 stay gated
 base/source.file/incorrectCharacters	TEST_INCORRECT_CHARACTERS	Unspecified	assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated
+extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS	Unspecified	assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
+extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS_ARGUMENT_NUMBER	Unspecified	assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
 extensions/parser/FencedCode	TEST_BAD_DEFAULT_OPTIONS	Unspecified	assertions 322; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
 extensions/parser/FencedCode	TEST_BAD_MENTION_SAYS_WHERE	Unspecified	assertions 315; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
 extensions/parser/FencedCode	TEST_BAD_OPTION	Unspecified	assertions 275; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
@@ -138,6 +141,10 @@ extensions/platform/unix/rxunixsys/SysUnix	TEST_WORDEXP	Deviation 90	SysWordexp 
 extensions/sockets/Certificates	TEST_A_SERVER_THAT_ASKS_MUST_TRUST	Unspecified	assertions 563; the test compares the message text of error 88.938, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 562
 extensions/sockets/DNS	TEST_A_NAME_THAT_DOES_NOT_EXIST	Unspecified	assertions 467; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated
 extensions/sockets/UDPSocket	TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE	Unspecified	assertions 1234; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated
+extensions/yaml/yaml	TEST51_ERRORLINENUMBERS	Unspecified	assertions 3337; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
+extensions/yaml/yaml	TEST52_RESERVEDINDICATORS	Unspecified	assertions 3365; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of that rule check that such texts are faults
+extensions/yaml/yaml	TEST53_COMPACTNESTEDMAPPING	Unspecified	assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
+extensions/yaml/yaml	TEST54_UNDECLAREDTAGHANDLE	Unspecified	assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked
 utilities/rexx/rexx_command	TEST_PASSINGARGS7	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over
 utilities/rxapi	TEST_RXAPI_LOCKED	Deviation 86	the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi
 utilities/rxapi	TEST_RXAPI_WAIT_RELEASES_KERNEL_LOCK	Deviation 86	the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672

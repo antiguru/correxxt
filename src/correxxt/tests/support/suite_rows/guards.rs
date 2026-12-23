@@ -156,12 +156,31 @@ pub fn starts_assertion(line: &[u8]) -> bool {
     clause.starts_with(b"self~assert") || clause.starts_with(b"self~fail")
 }
 
+/// The error code of a source line that expects a SYNTAX condition with that
+/// code and with inserts, `self~expectSyntax((CODE, INSERTS))`, `None` for any
+/// other line.
+pub fn expected_code(line: &[u8]) -> Option<&str> {
+    const EXPECTS: &[u8] = b"self~expectsyntax((";
+    let clause = clause_of(line);
+    let start = clause.get(..EXPECTS.len())?;
+    if !start.eq_ignore_ascii_case(EXPECTS) {
+        return None;
+    }
+    let code = std::str::from_utf8(&clause[EXPECTS.len()..])
+        .ok()?
+        .split(',')
+        .next()?;
+    code.bytes()
+        .all(|byte| byte.is_ascii_digit() || byte == b'.')
+        .then_some(code)
+}
+
 /// Whether a guard may go in front of the source line `line`, followed by
-/// `next`: the line starts an assertion, or it is an IF that ends in THEN and
-/// `next` starts an assertion, so the IF's condition is part of what the
-/// assertion checks.
+/// `next`: the line starts an assertion or expects an error with inserts, or it
+/// is an IF that ends in THEN and `next` starts an assertion, so the IF's
+/// condition is part of what the assertion checks.
 pub fn guardable(line: &[u8], next: Option<&[u8]>) -> bool {
-    if starts_assertion(line) {
+    if starts_assertion(line) || expected_code(line).is_some() {
         return true;
     }
     let clause = clause_of(line).trim_ascii_end().to_ascii_lowercase();
@@ -219,7 +238,8 @@ pub fn enclosing(text: &str, line: usize) -> Option<(String, String)> {
 /// Rewrites each line of the copied `group_file` that `guards` names so that
 /// its clause, an assertion or an IF of one ([`guardable`]), does not run
 /// while one of the line's tests runs, by [`RUNNING_TEST`], and runs as before
-/// otherwise. The guard goes in front of the clause on the same line, so no
+/// otherwise. A line that expects an error with inserts expects its code alone
+/// for these tests ([`expected_code`]). The guard goes in front of the clause on the same line, so no
 /// line number changes, and it is an IF with its own ELSE, so an ELSE on a
 /// later line binds as before.
 pub fn guard_assertions(group_file: &Path, guards: &BTreeMap<usize, BTreeSet<String>>) {
@@ -251,9 +271,13 @@ pub fn guard_assertions(group_file: &Path, guards: &BTreeMap<usize, BTreeSet<Str
         );
         let indent = line.len() - clause_of(line).len();
         rewritten.extend_from_slice(&line[..indent]);
+        let instead = match expected_code(line) {
+            Some(code) => format!("self~expectSyntax({code})"),
+            None => "nop".to_string(),
+        };
         rewritten.extend_from_slice(
             format!(
-                "if wordpos(.{RUNNING_TEST}, '{}') > 0 then nop; else ",
+                "if wordpos(.{RUNNING_TEST}, '{}') > 0 then {instead}; else ",
                 names.join(" ")
             )
             .as_bytes(),
