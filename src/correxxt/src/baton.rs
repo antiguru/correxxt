@@ -1596,6 +1596,53 @@ mod tests {
         baton.release();
     }
 
+    /// A callback's thread vacates the baton above the lend it holds it by,
+    /// and its lender serves the vacancy: the callback's strand may not go on
+    /// meanwhile, as the lender would not be waiting where its lend ends,
+    /// until the lender goes back to that wait as it hands the baton on.
+    #[test]
+    fn a_callbacks_strand_may_not_go_on_while_its_lender_serves_above_it() {
+        let owned = Baton::<u8>::new();
+        let baton = &owned;
+        baton.acquire();
+        let main = std::thread::current().id();
+        let (vacated, open) = std::sync::mpsc::channel();
+        let (claimed, held) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let callback = scope.spawn(move || {
+                assert_eq!(baton.await_lend(), 1);
+                let vacancy = baton.vacate(2);
+                vacated.send(()).expect("the claimer waits");
+                held.recv().expect("the vacancy is claimed");
+                assert_eq!(baton.await_return(vacancy), Returned::Back);
+                baton.give_back();
+            });
+            let callback = callback.thread().id();
+            scope.spawn(move || {
+                open.recv().expect("the callback vacates");
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(2)
+                ));
+                claimed.send(()).expect("the callback waits");
+                assert_eq!(baton.lender_serving_below(), Some(main));
+                baton.hand_vacancy(main);
+            });
+            let mut served = Vec::new();
+            baton.lend_serving(callback, 1, |lent| {
+                served.push((
+                    lent,
+                    baton.may_go_on(callback, None),
+                    baton.may_go_on(callback, Some(main)),
+                ));
+                baton.give_back();
+            });
+            assert_eq!(served, [(2, false, true)]);
+        });
+        assert!(baton.held_here());
+        baton.release();
+    }
+
     /// A thread whose strand two handed vacancies set aside, one of its call
     /// and one of a callback of that call lent the baton above the first, goes
     /// on with the strand the vacancy given back set aside: the second's

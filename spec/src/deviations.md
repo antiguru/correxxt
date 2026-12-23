@@ -2223,7 +2223,7 @@ A `UDPSocket`'s `peek` leaves an error the system reported for the next
 `receive` on correxxt and on ooRexx r14230. See the [rule for
 UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
 
-## 235. A blocked native call runs the others only after a slice
+## 235. A blocked native call runs the others after a slice, and a callback's may return late
 
 While a call into a native library that is not built in, or a wait for an
 answer of the API service, keeps an activity off the interpreter, the other
@@ -2236,9 +2236,10 @@ the thread running the others is inside a nested construct, such as INTERPRET,
 a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
 lets it go on at once. A call made by a callback, where the thread that lent the
 baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#1701). Ruled by the owner on
-2026-12-16 (#1701). It held every call's activity back until such a construct
-ended, until the redesign that ruling called for narrowed it.
+each nested construct it entered meanwhile (#1701); one there that waits for
+that activity waits until its wait ends some other way, or for ever. Ruled by
+the owner on 2026-12-16 (#1701). It held every call's activity back until such a
+construct ended, until the redesign that ruling called for narrowed it.
 
 ## 236. A macro package that two activities load at once is installed once
 
