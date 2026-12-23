@@ -5,6 +5,7 @@ use correxxt_core::{Bytes, ObjRef};
 use correxxt_num::{ArithError, FormatError};
 use correxxt_parse::{ParseError, ProgramSource};
 use std::borrow::Cow;
+use std::rc::Rc;
 
 /// Which activations may trap one raise, walking outward from the one that
 /// raised it.
@@ -2468,6 +2469,20 @@ pub(crate) enum FailureSite {
 }
 
 impl FailureSite {
+    /// Turns a level that names a line or a package into its echoed line
+    /// alone, so that it is not the line the report names.
+    pub(crate) fn render(&mut self) {
+        if let FailureSite::Packaged { text, .. } = self {
+            *self = FailureSite::Rendered {
+                text: std::mem::take(text),
+            };
+        } else if self.line().is_some() && !matches!(self, FailureSite::Reraised { .. }) {
+            let mut text = Vec::new();
+            self.push_trace_line(&mut text);
+            *self = FailureSite::Rendered { text };
+        }
+    }
+
     /// The source line this site echoes under, or `None` for a site that has
     /// no clause of its own.
     pub(crate) fn line(&self) -> Option<usize> {
@@ -2563,6 +2578,116 @@ impl FailureSite {
             | FailureSite::Packaged { .. }
             | FailureSite::Reraised { .. } => None,
         }
+    }
+}
+
+/// The levels a failure has left. A copy shares them, and costs the same
+/// however many there are: a condition that every level takes and passes on is
+/// copied at each of them.
+#[derive(Clone, Default)]
+pub(crate) struct FailureSites {
+    outermost: Option<Rc<LeftLevel>>,
+    len: usize,
+    /// How many of the innermost [`FailureSites::render`] is done with.
+    rendered: usize,
+}
+
+struct LeftLevel {
+    site: FailureSite,
+    /// The level left before this one.
+    inner: Option<Rc<LeftLevel>>,
+}
+
+impl FailureSites {
+    pub(crate) fn push(&mut self, site: FailureSite) {
+        let inner = self.outermost.take();
+        self.outermost = Some(Rc::new(LeftLevel { site, inner }));
+        self.len += 1;
+    }
+
+    /// Takes off the outermost level.
+    fn pop(&mut self) -> Option<FailureSite> {
+        let (site, inner) = match Rc::try_unwrap(self.outermost.take()?) {
+            Ok(level) => (level.site, level.inner),
+            Err(shared) => (shared.site.clone(), shared.inner.clone()),
+        };
+        self.outermost = inner;
+        self.len -= 1;
+        Some(site)
+    }
+
+    pub(crate) fn clear(&mut self) {
+        *self = FailureSites::default();
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Turns every level into its echoed line alone ([`FailureSite::render`]).
+    pub(crate) fn render(&mut self) {
+        let mut fresh = Vec::new();
+        while self.len > self.rendered
+            && let Some(mut site) = self.pop()
+        {
+            site.render();
+            fresh.push(site);
+        }
+        self.extend(fresh.into_iter().rev());
+        self.rendered = self.len;
+    }
+
+    /// The levels, outermost first.
+    pub(crate) fn inward(&self) -> impl Iterator<Item = &FailureSite> {
+        std::iter::successors(self.outermost.as_deref(), |level| level.inner.as_deref())
+            .map(|level| &level.site)
+    }
+
+    /// The levels, innermost first.
+    pub(crate) fn outward(&self) -> Vec<&FailureSite> {
+        let mut sites: Vec<&FailureSite> = self.inward().collect();
+        sites.reverse();
+        sites
+    }
+}
+
+/// Lets go of the levels one by one: there can be more of them than the native
+/// stack has room for.
+impl Drop for FailureSites {
+    fn drop(&mut self) {
+        while let Some(mut level) = self.outermost.take().and_then(Rc::into_inner) {
+            self.outermost = level.inner.take();
+        }
+    }
+}
+
+impl Extend<FailureSite> for FailureSites {
+    fn extend<T: IntoIterator<Item = FailureSite>>(&mut self, sites: T) {
+        for site in sites {
+            self.push(site);
+        }
+    }
+}
+
+impl FromIterator<FailureSite> for FailureSites {
+    fn from_iter<T: IntoIterator<Item = FailureSite>>(sites: T) -> FailureSites {
+        let mut levels = FailureSites::default();
+        levels.extend(sites);
+        levels
+    }
+}
+
+/// Innermost first.
+impl IntoIterator for FailureSites {
+    type Item = FailureSite;
+    type IntoIter = std::iter::Rev<std::vec::IntoIter<FailureSite>>;
+
+    fn into_iter(mut self) -> Self::IntoIter {
+        let mut sites = Vec::with_capacity(self.len);
+        while let Some(site) = self.pop() {
+            sites.push(site);
+        }
+        sites.into_iter().rev()
     }
 }
 
@@ -2794,6 +2919,55 @@ mod tests {
         let raised = Raised::from(&error);
         assert_eq!(raised.message(36, 901), error.message());
         assert_eq!(raised.additional, error.inserts());
+    }
+
+    /// Levels added after a [`FailureSites::render`] are rendered by the next
+    /// one, which leaves the others where they are, and a copy taken before
+    /// keeps its own.
+    #[test]
+    fn only_the_levels_since_the_last_render_are_rendered() {
+        let rendered = |sites: &FailureSites| {
+            let sites = sites.outward();
+            let count = |site: &&&FailureSite| matches!(site, FailureSite::Rendered { .. });
+            (sites.iter().filter(count).count(), sites.len())
+        };
+        let mut sites: FailureSites = one(1, b"nop", 0).into_iter().collect();
+        sites.render();
+        let first = sites.clone();
+        sites.extend(one(2, b"say", 0));
+        let unrendered = sites.clone();
+        sites.render();
+        assert_eq!(rendered(&sites), (2, 2));
+        assert_eq!(rendered(&unrendered), (1, 2));
+        let inner = sites
+            .outermost
+            .as_ref()
+            .and_then(|level| level.inner.as_ref());
+        assert!(Rc::ptr_eq(
+            inner.unwrap(),
+            first.outermost.as_ref().unwrap()
+        ));
+        sites.clear();
+        sites.extend(one(3, b"nop", 0));
+        sites.render();
+        assert_eq!(rendered(&sites), (1, 1));
+    }
+
+    /// Dropping more levels than the stack has room for frames ends, whether a
+    /// copy shares some of them or not.
+    #[test]
+    fn many_levels_are_dropped() {
+        let mut sites = FailureSites::default();
+        for line in 1..=300_000 {
+            sites.extend(one(line, b"", 0));
+        }
+        let shared = sites.clone();
+        sites.extend(one(0, b"", 0));
+        drop(sites);
+        assert_eq!(shared.len(), 300_000);
+        let lines = shared.outward().into_iter().filter_map(FailureSite::line);
+        assert!(lines.eq(1..=300_000));
+        drop(shared);
     }
 
     /// One `FailureSite`, for the tests that predate the stack.

@@ -205,7 +205,7 @@ use activity::Activity;
 // `Loud` not-implemented marker or a `Raised` condition, the one type
 // `step` and everything above it propagate).
 mod error;
-use error::{ClauseSite, Failure, FailureSite, Raised};
+use error::{ClauseSite, Failure, FailureSite, FailureSites, Raised};
 
 // The operators, the symbol reads and the value trace lines the compiled ops
 // share, and the call-level count behind `StackSpan`.
@@ -1460,7 +1460,7 @@ enum Novalue {
 struct ActiveCondition {
     raised: Raised,
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     /// Whether the trapping activation had replied when its trap fired.
     replied: bool,
 }
@@ -1680,6 +1680,9 @@ struct Interp {
     /// not known.
     stack_base: usize,
     stack_room: usize,
+    /// The [`Interp::stack_base`] of the stack that
+    /// [`Interp::within_stack_margin`] has widened the room of, if any.
+    widened_stack: Option<usize>,
     /// This interpreter's entry in the live-interpreter registry, with the
     /// inbox and the request word the timer sets.
     timer: crate::timer::Registration,
@@ -2868,6 +2871,7 @@ impl Interp {
             failure_level_roots: 0,
             stack_base: 0,
             stack_room: usize::MAX,
+            widened_stack: None,
             timer,
             _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
@@ -4020,6 +4024,7 @@ impl Interp {
                 failure_level_roots: _,
             stack_base: _,
             stack_room: _,
+            widened_stack: _,
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.
@@ -5503,6 +5508,7 @@ fn execute_kept(
     if let Err(Failure::Raised(raised)) = &result {
         interp.show_kept_traceback(&mut failure_sites, raised);
     }
+    let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
     // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of

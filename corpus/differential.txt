@@ -1610,3 +1610,4 @@ lang/started_propagate_condition_unpositioned.rex
 lang/raise_propagate_return_compiled.rex
 lang/raise_propagate_return_required.rex
 lang/names_not_utf8.rex
+lang/condition_taken_survives_collection.rex
