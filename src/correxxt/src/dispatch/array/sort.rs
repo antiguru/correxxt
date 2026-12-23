@@ -1,6 +1,7 @@
 //! `Array`'s sort family: `sort`, `sortWith` and their stable twins.
 
 mod merge;
+mod strings;
 
 use super::collection::{item_argument, read_slots, store_of};
 use super::{
@@ -80,6 +81,9 @@ fn order_of(
 /// `items` in the order that `order` gives (`class.array.sort`). The caller holds every item for
 /// the time of the call.
 fn sorted(interp: &mut Interp, order: &Order, items: Vec<ObjRef>) -> Result<Vec<ObjRef>, Failure> {
+    if let Some(sorted) = strings::sorted(interp, order, &items) {
+        return Ok(sorted);
+    }
     // The later of two items is the one that is sent `compareTo`, or is the comparator's first
     // argument.
     merge::sort(items, |later, earlier| {
