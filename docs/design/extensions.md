@@ -6,14 +6,14 @@ packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, 
 `smtp.cls`, `oosockets.cls`) are written for correxxt and compiled into the interpreter
 (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has missed,
 so a file of that name on the search path is loaded in its place, but where one of these packages
-requires another, it finds that one before any file. `logicalwrapper.cls`, `json.cls`, `yaml.cls`
-and `checksum.cls` are written for correxxt in the same way and belong to no library. The Rust
-routines such a package calls are in one internal library, `correxxt_packages`, whose name no
-library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable build has
-neither, though their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu`
-and `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
-`scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the tests
-builds them.
+requires another, it finds that one before any file. `logicalwrapper.cls`, `json.cls`, `yaml.cls`,
+`csvStream.cls` and `checksum.cls` are written for correxxt in the same way and belong to no
+library. The Rust routines such a package calls are in one internal library, `correxxt_packages`,
+whose name no library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable
+build has neither, though their code is compiled into it (`experimental.md`, Nightly-only packages).
+`hostemu` and `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against
+`include/` by `scripts/build-extensions.sh` and loaded through the native API. Only the upstream
+tier of the tests builds them.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
 `unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
@@ -244,6 +244,9 @@ see; `Network`'s are class methods and unguarded.
   character. The crate knows only the last of several `%TAG` directives and counts the bytes of a
   block scalar as characters, so the native checks the handles and works out the positions itself.
   Writing and the XML form are Rexx.
+* **`csvStream.cls`**: `csvStream`, all in Rexx. It reads the header through the stream itself, or
+  through a second one where the stream is open only for writing, and remembers where it ends.
+  `close` writes the file again when the header changed, as ooRexx's does.
 * **`checksum.cls`**: `Checksum` over the native `ChecksumCrc32`, which is the `crc32fast` crate
   (`src/correxxt/src/builtin/checksum.rs`). The native takes and answers a checksum as text, so an
   instance holds a string and `append` can compute the new value aside and keep the old one after
