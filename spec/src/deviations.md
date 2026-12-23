@@ -2608,3 +2608,11 @@ chapter 2, "EXECIO".
   same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
   for a full disk and 3 for an input or output error. The owner chose CMS's on
   2026-12-23.
+
+## 264. The methods of CommandContext are guarded alike
+
+`isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
+correxxt, like the class's other documented methods
+([rule](r:class.commandcontext.deviation.264)). On ooRexx these three are
+unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
+it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).

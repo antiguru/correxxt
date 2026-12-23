@@ -79,7 +79,9 @@ fn replay(
             Op::AddClassMethod(name) => {
                 registry.add_class_method(class, name);
             }
-            Op::AddInstanceMethod(name) | Op::AddProtectedInstanceMethod(name) => {
+            Op::AddInstanceMethod(name)
+            | Op::AddUnguardedInstanceMethod(name)
+            | Op::AddProtectedInstanceMethod(name) => {
                 if !keep_setup_methods
                     && def.name == "Class"
                     && REMOVED_BY_IMAGE_SAVE.contains(name)
@@ -88,8 +90,10 @@ fn replay(
                 }
                 let method = registry.mint_method_id();
                 pending.push(((*name).to_owned(), method));
-                if matches!(op, Op::AddProtectedInstanceMethod(_)) {
-                    registry.mark_protected_native(method);
+                match op {
+                    Op::AddProtectedInstanceMethod(_) => registry.mark_protected_native(method),
+                    Op::AddUnguardedInstanceMethod(_) => registry.mark_unguarded_native(method),
+                    _ => {}
                 }
             }
             Op::AddProtectedClassMethod(name) => {

@@ -122,7 +122,8 @@ fn flag(interp: &mut Interp, receiver: ObjRef, which: Flag) -> Result<bool, Fail
     let source = source_of(interp, receiver)?;
     let declared = declared_flag(interp, source, which)
         || (which == Flag::Protected && interp.installed_is_protected(receiver))
-        || (which == Flag::Private && interp.installed_is_private(receiver));
+        || (which == Flag::Private && interp.installed_is_private(receiver))
+        || (which == Flag::Unguarded && interp.installed_is_unguarded(receiver));
     let written = interp.method_flag_writes.get(&receiver).copied();
     Ok(match (which, written) {
         (Flag::Unguarded, Some(writes)) => writes.unguarded.unwrap_or(declared),
@@ -137,8 +138,9 @@ fn declared_flag(interp: &Interp, source: ExecutableSource, which: Flag) -> bool
     let (ExecutableSource::Directive { program, directive }
     | ExecutableSource::External { program, directive }) = source
     else {
-        // A primitive carries the flag word `new MethodClass` left it: every
-        // bit clear, which `isGuarded` reads as guarded. For example,
+        // A primitive declares nothing here: every flag is clear, which
+        // `isGuarded` reads as guarded. `flag` adds what the class table marks
+        // private, protected or unguarded. For example,
         // `.Object~method('objectName')` answers `0 0 0 1 0 0 0` for the seven
         // readers in the order they are declared here.
         return false;
