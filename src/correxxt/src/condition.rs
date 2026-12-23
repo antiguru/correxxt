@@ -640,6 +640,31 @@ impl Interp {
         object
     }
 
+    /// The condition object of `raised` for a `CALL ON` trap of the running
+    /// activation, which it has unwound to: the one it was raised again with,
+    /// or one of the levels it has left.
+    pub(crate) fn call_trap_object_of_unwound(
+        &mut self,
+        raised: &Raised,
+    ) -> Result<ObjRef, Failure> {
+        if let Some(object) = self.activity.reraised_object {
+            match raised.delivery.held {
+                true => self.call_trap_condition_object(object)?,
+                false => self.propagate_to_call_trap(object)?,
+            }
+            return Ok(object);
+        }
+        let sites = self.activity.failure_sites.clone();
+        let unwound = Unwound {
+            sites: &sites,
+            frames: self.activity.failure_frames.clone(),
+            origin: self.activity.failure_origin,
+            propagated: self.activity.failure_propagated.level,
+            reraised: self.activity.failure_reraised,
+        };
+        self.build_condition_object_from(raised, Some(true), false, Some(&unwound))
+    }
+
     /// [`Interp::build_native_condition_object`] for a `CALL ON` trap, which
     /// names its instruction.
     pub(crate) fn build_trapped_native_condition_object(

@@ -478,36 +478,77 @@ fn rc_is_set_from_the_condition_when_a_trap_fires() {
     }
 }
 
-/// **Inherited item I16, re-verified against a real trap rather than
-/// argued.** I16 concluded that `SIGNAL ON SYNTAX` cannot accumulate a
-/// temps leak, resting entirely on `Op::Clause`'s region being the single
-/// chokepoint that heals the `?`-skipped `pop_frame` sites in
-/// `eval.rs`. The conclusion is measured here rather than inherited: two
-/// hundred trap-and-resume cycles and
-/// four hundred must leave the same number of live temps, and a leak of
-/// even one root per cycle would make the second number two hundred
-/// larger.
+/// A condition that a level takes and goes on from roots nothing past the
+/// taking: the most temporaries live at once is the same for a long loop as
+/// for a short one, however the condition is taken and however a `CALL ON`
+/// handler that the taking runs ends.
 #[test]
-fn a_trap_that_resumes_does_not_accumulate_temps_frames() {
-    fn live_temps_after(cycles: usize) -> usize {
-        let source = format!(
-            "signal on novalue name h\nzcount = 0\ntop:\nzcount = zcount + 1\nsay ((zprobe))\nh:\nsignal on novalue name h\nif zcount < {cycles} then signal top\nsay 'done' zcount\n"
-        );
+fn taken_conditions_do_not_accumulate_temps() {
+    fn high_water(source: &str, passes: usize) -> usize {
         let mut interp = Interp::new();
+        let source = source.replace("PASSES", &passes.to_string());
         let out = say_output(&mut interp, source.as_bytes());
         assert_eq!(
-            out,
-            format!("done {cycles}\n").into_bytes(),
-            "the loop must actually have trapped {cycles} times"
+            String::from_utf8_lossy(&out),
+            format!("{passes}\n"),
+            "each pass takes one condition: {source}"
         );
-        interp.roots.activity().temps_len()
+        interp.roots.activity().temps_capacity()
     }
-    assert_eq!(
-        live_temps_after(200),
-        live_temps_after(400),
-        "a temps root retained per trapped-and-resumed cycle would make \
-         the four-hundred-cycle run exactly two hundred larger"
-    );
+    let paths = [
+        (
+            "SIGNAL ON",
+            "n = 0\ntop:\nif n = PASSES then do; say n; exit; end\nsignal on syntax name h\n\
+             x = 1/0\nh: n = n + 1\nsignal top\n",
+        ),
+        (
+            "CATCH",
+            "n = 0\ndo i = 1 to PASSES\ndo\nx = 1/0\ncatch syntax\nn = n + 1\nend\nend\nsay n\n",
+        ),
+        (
+            "CATCH of a thrown condition",
+            "n = 0\ndo i = 1 to PASSES\ndo\ncall t\ncatch user boom\nn = n + 1\nend\nend\nsay n\n\
+             exit\nt: throw user boom additional ('a')\n",
+        ),
+        (
+            "a handler that returns",
+            "call on user u name h\nn = 0\ndo i = 1 to PASSES\ndo\nx = f() + 1/0\ncatch syntax\n\
+             nop\nend\nend\nsay n\nexit\nf: raise user u return 1\nh: n = n + 1\nreturn\n",
+        ),
+        (
+            "a handler that exits, which an error in FINALLY takes the place of",
+            "n = 0\ndo i = 1 to PASSES\ncall on user u name h\ndo\ndo\nx = f() + 1/0\n\
+             catch syntax\nn = 'not reached'\nfinally\ny = 1/0\nend\ncatch syntax\nnop\nend\nend\n\
+             say n\nexit\nf: raise user u return 1\nh: n = n + 1\nexit 'value' n\n",
+        ),
+        (
+            "a handler that fails",
+            "n = 0\ndo i = 1 to PASSES\ncall on user u name h\ndo\ndo\nx = f() + 1/0\n\
+             catch syntax\nn = 'not reached'\nend\ncatch syntax\nnop\nend\nend\nsay n\nexit\n\
+             f: raise user u return 1\nh: n = n + 1\ny = 1 + 'a'\nreturn\n",
+        ),
+        (
+            "CALL ON alone",
+            "call on user u name h\nn = 0\ndo i = 1 to PASSES\nx = f()\nend\nsay n\nexit\n\
+             f: raise user u return 1\nh: n = n + 1\nreturn\n",
+        ),
+        (
+            "a condition that FINALLY sees pass",
+            "n = 0\ndo i = 1 to PASSES\ndo\ndo\nx = 1/0\nfinally\nn = n + 1\nend\n\
+             catch syntax\nnop\nend\nend\nsay n\n",
+        ),
+        (
+            "THROW PROPAGATE",
+            "n = 0\ndo i = 1 to PASSES\ndo\ncall t\ncatch syntax\nn = n + 1\nend\nend\nsay n\n\
+             exit\nt: do\nx = 1/0\ncatch syntax\nthrow propagate\nend\n",
+        ),
+    ];
+    let growing: Vec<&str> = paths
+        .iter()
+        .filter(|(_, source)| high_water(source, 100) != high_water(source, 4000))
+        .map(|(path, _)| *path)
+        .collect();
+    assert_eq!(growing, [""; 0], "a loop that takes conditions this way");
 }
 
 /// `RAISE PROPAGATE` re-raises the condition whose handler is running,
