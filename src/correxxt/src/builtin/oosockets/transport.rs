@@ -264,7 +264,7 @@ impl Transport {
 }
 
 /// The most bytes [`discard_unread`] takes in.
-const DISCARD_AT_MOST: usize = 1024 * 1024;
+pub(crate) const DISCARD_AT_MOST: usize = 1024 * 1024;
 
 /// Takes in and drops what has come and was not read, without waiting. A
 /// socket closed with bytes unread makes the system reset the connection,

@@ -1042,8 +1042,9 @@ pub(crate) fn unix_init(
         rxsock_sys::prepare_socket(socket.as_fd()).map_err(|e| e.raw_os_error())?;
         match rustix::net::connect(&socket, &address) {
             Ok(()) => Ok((socket, true)),
-            // A server whose queue is full refuses at once, as on every
-            // system (`r[oosockets.unixsocket.new.full]`).
+            // A server whose queue is full refuses at once. Linux says so
+            // with EAGAIN; macOS answers ECONNREFUSED, as for a socket file
+            // with no server (`r[oosockets.unixsocket.new.full]`).
             Err(rustix::io::Errno::AGAIN) => Err(-1),
             Err(error) if under_way(error.raw_os_error()) => Ok((socket, false)),
             Err(error) => Err(error.raw_os_error()),

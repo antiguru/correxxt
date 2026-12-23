@@ -6,7 +6,7 @@ use correxxt_core::ObjRef;
 
 use crate::Interp;
 use crate::dispatch::context::LiveLevel;
-use crate::error::{Failure, FailureSite, Raised};
+use crate::error::{Failure, FailureSite, FailureSites, Raised};
 use crate::plan::Package;
 
 /// What the levels a trapped failure left contribute to its condition object:
@@ -16,7 +16,7 @@ pub(crate) struct Unwound<'a> {
     /// Innermost first, as [`Activity::failure_sites`] holds them.
     ///
     /// [`Activity::failure_sites`]: crate::activity::Activity::failure_sites
-    pub(crate) sites: &'a [FailureSite],
+    pub(crate) sites: &'a FailureSites,
     /// The `StackFrame`s of those levels, innermost first; each is rooted by
     /// the caller.
     pub(crate) frames: Vec<ObjRef>,
@@ -31,7 +31,7 @@ pub(crate) struct Unwound<'a> {
 /// An unwinding failure's record on [`crate::activity::Activity`].
 struct Unwinding {
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
@@ -649,7 +649,22 @@ impl Interp {
         self.build_condition_object_from(raised, Some(true), true, None)
     }
 
+    /// The condition object of `raised`, built with room for its sends where
+    /// `raised` is the 11.1 of a stack used up: one of them failing for want
+    /// of stack would raise 11.1 in its place, for the same trap to take.
     fn build_condition_object_from(
+        &mut self,
+        raised: &Raised,
+        call: Option<bool>,
+        native: bool,
+        unwound: Option<&Unwound<'_>>,
+    ) -> Result<ObjRef, Failure> {
+        self.within_stack_margin(|interp| {
+            interp.build_condition_object_in_room(raised, call, native, unwound)
+        })
+    }
+
+    fn build_condition_object_in_room(
         &mut self,
         raised: &Raised,
         call: Option<bool>,
@@ -703,7 +718,7 @@ impl Interp {
         // package, and none is running) has no Rexx frame to describe, so the
         // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`.
         let frameless = unwound.is_some_and(|unwound| {
-            unwound.origin.is_none() && unwound.sites.iter().all(|site| site.line().is_none())
+            unwound.origin.is_none() && unwound.sites.inward().all(|site| site.line().is_none())
         }) && self.running_program().is_none();
         // A failure that no level positions, with no level running, as for
         // a `RAISE PROPAGATE` out of the last level of an activity or a body
@@ -714,7 +729,7 @@ impl Interp {
         let unpositioned = !frameless
             && self.running_program().is_none()
             && unwound.is_some_and(|unwound| {
-                raised.delivery.positionless || !unwound.sites.iter().any(FailureSite::positions)
+                raised.delivery.positionless || !unwound.sites.inward().any(FailureSite::positions)
             });
         let placed = placed && !unpositioned;
         if !frameless && placed {
@@ -980,7 +995,7 @@ impl Interp {
                 let caller = self.caller();
                 self.send_message(frames, b"APPEND", None, &[Some(frame)], caller)?;
             }
-            for site in unwound.sites {
+            for site in unwound.sites.outward() {
                 let mut text = Vec::new();
                 site.push_trace_line(&mut text);
                 let line = self.text_built(text);

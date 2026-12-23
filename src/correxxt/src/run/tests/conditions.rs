@@ -137,7 +137,8 @@ fn a_second_raise_after_a_trapped_one_reports_its_own_site() {
     let mut sites = std::mem::take(&mut interp.activity.failure_sites);
     sites.extend(interp.activity.failure_site.take());
     let lines: Vec<usize> = sites
-        .iter()
+        .outward()
+        .into_iter()
         .map(|site| site.line().expect("a clause site"))
         .collect();
     assert_eq!(
@@ -146,7 +147,7 @@ fn a_second_raise_after_a_trapped_one_reports_its_own_site() {
         "exactly one echo, naming the second raise's own clause -- the \
          first raise's site (line 2) must not have survived being trapped"
     );
-    assert_eq!(sites[0].text(), b"say 2/0");
+    assert_eq!(sites.outward()[0].text(), b"say 2/0");
 }
 
 /// `SIGNAL ON NOVALUE` fires for a simple variable and for a compound,
@@ -534,7 +535,8 @@ fn raise_propagate_re_raises_the_original_condition_and_its_site() {
     let mut sites = std::mem::take(&mut interp.activity.failure_sites);
     sites.extend(interp.activity.failure_site.take());
     let lines: Vec<usize> = sites
-        .iter()
+        .outward()
+        .into_iter()
         .map(|site| site.line().expect("a clause site"))
         .collect();
     assert_eq!(
@@ -1123,10 +1125,11 @@ fn a_handler_that_fails_at_a_clause_boundary_blames_that_clause() {
     let mut sites = std::mem::take(&mut interp.activity.failure_sites);
     sites.extend(interp.activity.failure_site.take());
     assert!(
-        sites.iter().any(|site| site.text() == b"call sub"),
+        sites.inward().any(|site| site.text() == b"call sub"),
         "expected the `call sub` clause among the echoes, got {:?}",
         sites
-            .iter()
+            .outward()
+            .into_iter()
             .map(|site| String::from_utf8_lossy(site.text()).into_owned())
             .collect::<Vec<_>>()
     );

@@ -288,7 +288,24 @@ impl Frames {
         usize::from(matches!(frame.kind, FrameKind::Guard(_)))
     }
 
+    /// Pushes `frame`. A guard is one of the running activation, so the
+    /// guards are in the order of their activations, outermost first.
     pub(crate) fn push(&mut self, frame: Frame) {
+        debug_assert!(
+            match &frame.kind {
+                FrameKind::Guard(pushed) => self
+                    .stack
+                    .iter()
+                    .rev()
+                    .find_map(|open| match &open.kind {
+                        FrameKind::Guard(guard) => Some(guard.activation <= pushed.activation),
+                        _ => None,
+                    })
+                    .unwrap_or(true),
+                _ => true,
+            },
+            "the guards are in the order of their activations"
+        );
         self.guards += Self::counted(&frame);
         self.stack.push(frame);
     }
@@ -6094,7 +6111,7 @@ impl Interp {
 pub(crate) mod jit_host;
 
 mod catch;
-pub(crate) use catch::{CatchCompares, Caught, GuardInfo, RaisedCode};
+pub(crate) use catch::{CallersCaught, CatchCompares, Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;
 

@@ -139,13 +139,13 @@ CBF43926 CBF43926
 
 r[pkg.checksum.streams]
 A [`File`](r:class.file.creation) stands for the characters of the file. A
-[`Stream`](r:class.stream.creation) stands for its characters from its read
-position to its end. It is opened where it is not open, and closed after it was
-read, so when it is given again it is read from the beginning. For a `Monitor`,
-and an `InputStream` that is no `Stream`, the data is what its method `charIn`
-answers for as long as its method `chars` answers more than 0. A `Stream` that
-is open only for writing raises `SYNTAX 98.974`, as [it reads
-nothing](r:class.stream.deviation.55).
+[`Stream`](r:class.stream.creation) stands for its characters from its read position
+to its end. It is opened where it is not open, and closed after it was read, so when
+it is given again it is read from the beginning. One that is open and was read to
+its end stands for no characters. For a `Monitor`, and an `InputStream` that is no
+`Stream`, the data is what its method `charIn` answers for as long as its method
+`chars` answers more than 0. A `Stream` that is open only for writing raises `SYNTAX
+98.974`, as [it reads nothing](r:class.stream.deviation.55).
 
 ```rexx
 name = 'checksum.dat'
@@ -156,6 +156,10 @@ say crc~for(.File~new(name)) crc~for('abc123456789')
 file~open('read')
 file~charIn( , 3)
 say crc~for(file) file~state crc~for(file)
+file~open('read')
+file~charIn( , 12)
+file~charIn
+say file~state crc~for(file)
 call SysFileDelete name
 ::requires "checksum.cls"
 ```
@@ -163,6 +167,7 @@ call SysFileDelete name
 ```output
 D7B75B0A D7B75B0A
 CBF43926 UNKNOWN D7B75B0A
+NOTREADY 00000000
 ```
 
 r[pkg.checksum.errors]
