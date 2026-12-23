@@ -562,6 +562,142 @@ fn installs_that_take_turns_keep_their_callers_settings() {
     assert_eq!(ran.stdout(), "napper 4\nwaiter 7\nend napping\n");
 }
 
+/// Two activities install packages that inherit `NUMERIC` settings at once, one a package made
+/// from source and one a called program, each of which requires a file that waits and then one
+/// that says its `DIGITS`. The first one's wait is `NAP`, which outlasts a slice, so another
+/// thread installs the second's package meanwhile, and the first goes on while that one waits:
+/// the prologue of each last file starts from the settings of its own package's caller, and the
+/// first package's constant sees a level named for that package, as a called program's is not.
+// spec: native.threads.blocking
+#[test]
+fn installs_that_take_turns_run_their_prologues_with_their_own_callers_settings() {
+    let directory =
+        std::env::temp_dir().join(format!("correxxt-turned-installs-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("a directory");
+    let at = directory.display();
+    for (name, text) in [
+        (
+            "napper",
+            ".environment~napping = .true\ncall NAP\n::requires 'pooltest' LIBRARY\n".to_owned(),
+        ),
+        (
+            "waiter",
+            ".environment~waited = .environment~napping\n\
+             do 3000 while .environment~wait\n  call syssleep 0.01\nend\n"
+                .to_owned(),
+        ),
+        (
+            "nappersays",
+            "say 'napper' digits()\n::options numeric inherit\n".to_owned(),
+        ),
+        (
+            "waitersays",
+            "say 'waiter' digits()\n::options numeric inherit\n".to_owned(),
+        ),
+        (
+            "waiting",
+            format!(
+                "::options numeric inherit\n\
+                 ::requires '{at}/waiter.rex'\n::requires '{at}/waitersays.rex'\n"
+            ),
+        ),
+    ] {
+        std::fs::write(directory.join(format!("{name}.rex")), text).expect("a file");
+    }
+    let ran = run(
+        &format!(
+            ".environment~wait = .true\n\
+             napper = .worker~new~start('napper')\n\
+             waiter = .worker~new~start('waiter')\n\
+             napper~wait\n\
+             .environment~wait = .false\n\
+             waiter~wait\n\
+             say 'end' .environment~waited\n\
+             ::class worker\n\
+             ::method napper unguarded\n\
+               numeric digits 4\n\
+               package = .package~new('napping', .array~of('::options numeric inherit',,\n\
+                 '::requires \"{at}/napper.rex\"', '::requires \"{at}/nappersays.rex\"',,\n\
+                 '::class c public', '::constant level (.context~stackframes[2]~name)'))\n\
+               say package~findClass('c')~level\n\
+             ::method waiter unguarded\n\
+               numeric digits 7\n\
+               call '{at}/waiting.rex'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "napper 4\nnapping\nwaiter 7\nend 1\n");
+}
+
+/// Two activities deliver a trace line at once. The first one's line waits in the `NOTIFY`
+/// object, before its destination is sent `LINEOUT`, for `NAP`, which outlasts a slice, so
+/// another thread runs the others meanwhile: the second activity, whose line waits in the
+/// destination, and one that counts without waiting. The first goes on during that wait and runs
+/// clauses for many slices: as its own line has not reached its destination, the count stays as
+/// it is until it has.
+// spec: native.threads.blocking, instr.trace.delivery.thread
+#[test]
+fn a_delivery_that_takes_turns_with_another_keeps_the_others_waiting_until_its_lineout() {
+    let ran = run(
+        ".environment~wait = .true\n\
+         .environment~waiting = .false\n\
+         .environment~turns = 0\n\
+         .environment~worker = .worker\n\
+         .traceoutput~destination(.sink~new)\n\
+         .traceobject~notify = .watcher~new\n\
+         napper = .worker~new~start('napper')\n\
+         napper~wait\n\
+         .environment~wait = .false\n\
+         .environment~waiter~wait\n\
+         .traceoutput~destination(.output)\n\
+         say .environment~before .environment~during\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method napper unguarded\n\
+           trace r\n\
+           call napped\n\
+           trace off\n\
+           return\n\
+           napped: return\n\
+         ::method waiter unguarded\n\
+           trace r\n\
+           call waited\n\
+           trace off\n\
+           return\n\
+           waited: return\n\
+         ::method counter unguarded\n\
+           do while .environment~wait\n\
+             .environment~turns += 1\n\
+           end\n\
+         ::class watcher\n\
+         ::method append unguarded\n\
+           use arg line\n\
+           if pos('call napped', line['TRACELINE']) = 0 then return\n\
+           .environment~waiter = .environment~worker~new~start('waiter')\n\
+           .environment~worker~new~start('counter')\n\
+           call NAP\n\
+           .environment~before = .environment~waiting (.environment~turns > 0)\n\
+           turns = .environment~turns\n\
+           call time 'r'\n\
+           do until time('e') > 0.3\n\
+           end\n\
+           .environment~during = .environment~turns - turns\n\
+         ::class sink\n\
+         ::method lineout unguarded\n\
+           use arg line\n\
+           if pos('call waited', line['TRACELINE']) > 0 then do 3000 while .environment~wait\n\
+             .environment~waiting = .true\n\
+             call syssleep 0.01\n\
+           end\n\
+           return 0\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "1 1 0\n");
+}
+
 /// Main's pinned `NAP` outlasts a slice, so a thread runs the forcer meanwhile, whose
 /// `GC('FORCE')` runs an `UNINIT` that waits for main to set a flag. Once `NAP` has returned,
 /// main's thread is handed a turn at the `UNINIT`'s next wait, rather than waiting until the

@@ -1489,6 +1489,44 @@ mod tests {
         baton.release();
     }
 
+    /// A thread that gives the baton back by the vacancy it serves, once the
+    /// vacating thread has gone on past its call and handed it a turn, hands
+    /// that thread the baton: its strand is the one set aside last, though
+    /// not below the vacancy any longer.
+    #[test]
+    fn a_served_vacancy_given_back_after_its_maker_went_on_hands_the_maker_the_baton() {
+        let owned = Baton::<u8>::new();
+        let baton = &owned;
+        baton.acquire();
+        let main = std::thread::current().id();
+        let vacancy = baton.vacate(1);
+        let (handed, served) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let server = scope.spawn(move || {
+                assert_eq!(baton.await_lend(), 1);
+                handed.send(()).expect("the vacating thread waits");
+                assert_eq!(baton.hand_turn(main, 7), 8);
+                baton.give_back();
+                assert!(!baton.held_here());
+            });
+            let to = server.thread().id();
+            scope.spawn(move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                baton.hand_vacancy(to);
+            });
+            served.recv().expect("the vacancy is handed on");
+            assert_eq!(baton.await_return(vacancy), Returned::Turn(7));
+            assert_eq!(baton.hand_turn(to, 8), 1);
+            assert!(baton.held_here());
+            assert_eq!(baton.lent(), None);
+            assert!(!baton.has_vacancy(vacancy));
+        });
+        baton.release();
+    }
+
     /// A callback's thread vacates the baton above the lend it holds it by,
     /// and its lender serves the vacancy: the callback's strand may not go on
     /// meanwhile, as the lender would not be waiting where its lend ends,
