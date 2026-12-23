@@ -2698,13 +2698,13 @@ fn the_extension_check_refuses_the_oracles_librexx() {
 }
 
 /// The `rxunixsys` group on this crate's Rust library: the oracle's counts and failing tests,
-/// recorded from the full checkout. `TEST_SYSCRYPT`
-/// fails on both, which provide no `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
+/// recorded from the full checkout. An oracle built without a crypt library fails
+/// `TEST_SYSCRYPT`, for want of `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
 /// the group's `socket` constant, `$XDG_RUNTIME_DIR/.ooRexx-...service`: the oracle's `rxapi`
 /// socket, which this crate's service, under `REXX_API_DIR`, does not create. The run is given
 /// an empty `XDG_RUNTIME_DIR` so that the path is absent whatever the host runs; measured, with
 /// a socket there both engines pass those six, 30 / 176 / 0 + 1. `TEST_WORDEXP` passes on the
-/// oracle and fails here, where `SysWordexp("*")` is refused (Deviation 90): 30 / 139 / 8
+/// oracle and fails here, where `SysWordexp("*")` is refused (Deviation 90): 30 / 140 / 7
 /// here at r13532.
 #[test]
 fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
@@ -2722,9 +2722,8 @@ fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
         (outcome.ran, outcome.assertions, failed),
         (
             30,
-            139,
+            140,
             vec![
-                "TEST_SYSCRYPT",
                 "TEST_SYSSTAT_DEVICE",
                 "TEST_SYSSTAT_IDS",
                 "TEST_SYSSTAT_INODE",

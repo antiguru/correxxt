@@ -7,8 +7,7 @@
 //! call's `errno` is kept on the activity for `SysGeterrno`
 //! (`Activity::rxunixsys_errno`); a success leaves it as it was, as C's `errno`
 //! is left. The user, group and service lookups set it to 0 first. A relative
-//! path is the interpreter's own directory's, not the process's. `SysCrypt` is
-//! not provided (Rulings).
+//! path is the interpreter's own directory's, not the process's.
 
 mod tzname;
 mod wordexp;
@@ -781,6 +780,39 @@ pub(crate) fn getservbyport(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
     }
     let found = service(&protocol, |found| i32::from(found.port) == port);
     service_answer(interp, found, &which)
+}
+
+/// `SysCrypt(text, setting)`: the system's `crypt_r`
+/// ([`correxxt_api::crypt`]). A setting can ask for a hash that takes long, so
+/// the other activities run meanwhile. Where the system has no `crypt_r`, the
+/// call is one of a routine that does not exist
+/// (`r[rxunixsys.syscrypt.library]`).
+#[cfg(target_os = "linux")]
+pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
+    use correxxt_api::crypt::{Crypted, crypt};
+
+    check_arity(args, 2)?;
+    let text = c_string(interp, args, 1)?;
+    let setting = c_string(interp, args, 2)?;
+    for (index, argument) in [&text, &setting].into_iter().enumerate() {
+        if argument.is_empty() {
+            return Err(Raised::routine_null_argument("SYSCRYPT", index + 1).into());
+        }
+    }
+    let hash = || crypt(&text, &setting);
+    let hashed = if interp.others_live() {
+        interp.wait_vacated_holding(&[], hash)
+    } else {
+        hash()
+    };
+    match hashed {
+        None => Err(Raised::routine_not_found(b"SYSCRYPT").into()),
+        Some(Crypted::Hash(answer)) => Ok(string(interp, &answer)),
+        Some(Crypted::Refused { answer, errno }) => {
+            interp.activity.rxunixsys_errno = errno;
+            Ok(string(interp, &answer))
+        }
+    }
 }
 
 // --- System ------------------------------------------------------------------

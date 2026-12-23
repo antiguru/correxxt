@@ -265,6 +265,9 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
 * **A `POINTERSTRING` argument is read by the host's `sscanf`** (2026-12-08, #1183). The one
   `unsafe` call this needs is granted to `src/api/src/scan.rs` (D-U6), so a pointer string reads
   as ooRexx reads it on the same host, rather than as one measured C library does.
+* **`SysCrypt` calls the system's `crypt_r`** (2026-12-23, #2107), from the system's crypt library,
+  loaded at the first call, rather than hashing in Rust. The `unsafe` this needs is granted to
+  `src/api/src/crypt.rs` (D-U7).
 
 ## Interactive RAISE and FINALLY (#1525)
 

@@ -809,7 +809,6 @@ static LIBRARIES: &[RustLibrary] = &[
         environment: None,
         opened: || {},
         nightly_only: false,
-        // The table order. `SysCrypt` is not provided (Rulings).
         routines: &[
             ("SysSignal", crate::builtin::rxunixsys::signal),
             ("SysUname", crate::builtin::rxunixsys::uname),
@@ -849,6 +848,9 @@ static LIBRARIES: &[RustLibrary] = &[
             ("SysGetservbyname", crate::builtin::rxunixsys::getservbyname),
             ("SysGetservbyport", crate::builtin::rxunixsys::getservbyport),
             ("SysWordexp", crate::builtin::rxunixsys::wordexp),
+            // macOS has no `crypt_r`.
+            #[cfg(target_os = "linux")]
+            ("SysCrypt", crate::builtin::rxunixsys::crypt),
             ("SysSetxattr", crate::builtin::rxunixsys::setxattr),
             ("SysGetxattr", crate::builtin::rxunixsys::getxattr),
             ("SysListxattr", crate::builtin::rxunixsys::listxattr),
