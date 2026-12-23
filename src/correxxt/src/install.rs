@@ -2483,6 +2483,9 @@ impl Interp {
         }
         // An extension library this crate runs in Rust, ahead of any search.
         if let Some(library) = crate::extensions::library(name) {
+            if let Some((environment, body)) = library.environment() {
+                self.environments.add_library(environment, body);
+            }
             return self.settle_library(name, Ok(Some(library.open())));
         }
         #[cfg(test)]

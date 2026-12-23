@@ -29,6 +29,7 @@ pub fn prefix_for(relative: &Path) -> Option<String> {
         "numbers" => "num",
         "directives" => "dir",
         "rexxutil" => "util",
+        "hostemu" => "hostemu",
         "rxmath" => "rxmath",
         "rxsock" => "rxsock",
         "oosockets" => "oosockets",
