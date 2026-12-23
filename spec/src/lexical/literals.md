@@ -279,6 +279,39 @@ f: say condition('o')~code
 15.4
 ```
 
+r[lex.literals.digit.quote]
+Two quote marks that stand for one, as [in a string](r:lex.literals.string), are
+neither digits nor a separator, so a hexadecimal or binary string that has them
+is always an error. They count as two characters: for the position that the
+message of `SYNTAX 15.1` and `15.2` names, and for the size of a group.
+
+```rexx
+call try "x = '41'' 'x"
+call try "x = '1010'' 'b"
+call try "x = '41 '''x"
+call try "x = '41 a'''x"
+call try "x = '1010 10'''b"
+call try "x = '1010 101'''b"
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  say 'ok' arg(1)
+  return
+e: o = condition('o')
+  say o~code '['o~additional~makestring('l', ',')']' '<=' arg(1)
+  return
+```
+
+```output
+15.1 [5] <= x = '41'' 'x
+15.2 [7] <= x = '1010'' 'b
+15.3 ['] <= x = '41 '''x
+15.5 [] <= x = '41 a'''x
+15.4 ['] <= x = '1010 10'''b
+15.6 [] <= x = '1010 101'''b
+```
+
 ## Next to other tokens
 
 r[lex.literals.suffix]
