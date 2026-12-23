@@ -1678,9 +1678,9 @@ pub(super) fn lineout(
     if data.is_none() && line.is_none() {
         // A record the close could not complete is reported, and the stream
         // is closed all the same, so a later LINEOUT does not meet it again.
-        if let Some(errno) = complete_record(interp, receiver)? {
+        if complete_record(interp, receiver)?.is_some() {
             close_stream(interp, receiver)?;
-            return notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec());
+            return notready(interp, receiver, StreamStatus::Unknown, b"1".to_vec());
         }
         return close_for_write(interp, receiver, b"1");
     }
@@ -1819,13 +1819,8 @@ fn close_for_write(
             return Ok(Some(interp.text_built(answer.to_vec())));
         }
     }
-    if let (_, Some(errno)) = close_stream(interp, receiver)? {
-        return notready(
-            interp,
-            receiver,
-            StreamStatus::Error(errno),
-            answer.to_vec(),
-        );
+    if let (_, Some(_)) = close_stream(interp, receiver)? {
+        return notready(interp, receiver, StreamStatus::Unknown, answer.to_vec());
     }
     Ok(Some(interp.text(b"0")))
 }
@@ -2498,7 +2493,7 @@ pub(super) fn close(
     let (was_open, failed) = close_stream(interp, receiver)?;
     if let Some(errno) = failed {
         let answer = format!("ERROR:{errno}").into_bytes();
-        return notready(interp, receiver, StreamStatus::Error(errno), answer);
+        return notready(interp, receiver, StreamStatus::Unknown, answer);
     }
     let answer: &[u8] = if was_open { b"READY:" } else { b"" };
     Ok(Some(interp.text(answer)))

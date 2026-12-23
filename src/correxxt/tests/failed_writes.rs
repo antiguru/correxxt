@@ -121,8 +121,8 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
         // and here it is given none.
         (
             "close-charout",
-            "answer = charout(f) '['stream(f, 'c', 'close')']'",
-            "0 []",
+            "answer = charout(f) stream(f) stream(f, 'd') '['stream(f, 'c', 'close')']'",
+            "0 UNKNOWN UNKNOWN: []",
         ),
         (
             "close-command",
@@ -132,7 +132,7 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
         (
             "close-method",
             "answer = s~close s~description '['s~close']' s~state",
-            "ERROR:27 ERROR:27 File too large [] UNKNOWN",
+            "ERROR:27 UNKNOWN: [] UNKNOWN",
         ),
         (
             "close-reopen",
@@ -237,7 +237,7 @@ fn the_close_of_a_standard_output_stream_reports_a_refused_write() {
         .expect("rexx starts");
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "0 ERROR:32 [READY:] 1 0\n"
+        "0 ERROR:32 [] 1 0\n"
     );
 }
 
