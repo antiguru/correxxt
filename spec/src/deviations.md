@@ -2243,10 +2243,11 @@ the thread running the others is inside a nested construct, such as INTERPRET,
 a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
 lets it go on at once. A call made by a callback, where the thread that lent the
 baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#1701); one there that waits for
+each nested construct it entered meanwhile (#2080); one there that waits for
 that activity waits until its wait ends some other way, or for ever. Ruled by
 the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it.
+construct ended, until the redesign that ruling called for narrowed it; the
+owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).
 
 ## 236. A macro package that two activities load at once is installed once
 
@@ -2296,7 +2297,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; Deviation
 14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
 revisit it.
 
 ## 239. An answer used as a truth value is read as an IF reads it
