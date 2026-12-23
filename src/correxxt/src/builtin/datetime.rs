@@ -544,6 +544,7 @@ pub(crate) fn date(
     if string.is_none() && (arg(args, INFORMAT).is_some() || arg(args, INPUT_SEPARATOR).is_some()) {
         return Err(Raised::missing_argument(name, STRING).into());
     }
+    let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
     let output_separator = separator_for(interp, name, args, OUTPUT_SEPARATOR, (OPTION, option))?;
 
     let base = match string {
@@ -556,7 +557,6 @@ pub(crate) fn date(
             local_base_time(interp)
         }
         Some(string) => {
-            let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
             if !DATE_OPTIONS1.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
@@ -696,6 +696,7 @@ pub(crate) fn time(
     if string.is_none() && arg(args, INFORMAT).is_some() {
         return Err(Raised::missing_argument(name, STRING).into());
     }
+    let informat = format_letter(interp, name, args, INFORMAT, TIME_OPTIONS2)?;
     // The offset that the informat O gave, which the option O answers.
     let mut given_offset = None;
     let base = match string {
@@ -715,7 +716,6 @@ pub(crate) fn time(
             if matches!(option, b'E' | b'R') {
                 return Err(Raised::invalid_conversion(name, option).into());
             }
-            let informat = format_letter(interp, name, args, INFORMAT, TIME_OPTIONS2)?;
             if !TIME_OPTIONS2.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,

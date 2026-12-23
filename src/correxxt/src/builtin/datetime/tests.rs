@@ -428,7 +428,7 @@ fn the_empty_option_renders_as_the_empty_string_not_a_placeholder() {
 
 /// A null option answers 40.904 before anything else that is wrong with the call. An
 /// omitted string with an argument after it, 40.5, comes next, and then a null
-/// informat, again 40.904, before a string or an option that names nothing.
+/// informat, again 40.904, before a separator, a string or an option that is wrong.
 #[test]
 fn a_null_option_a_missing_string_and_a_null_informat_are_refused_in_that_order() {
     let answers = output(
@@ -445,12 +445,8 @@ do option over formats
         when string == '' then fault = '40.5 2'
         otherwise fault = '40.904 3'
       end
-      last = fault == '40.904 3'
-      -- TIME refuses the option E for any string.
-      if \\last | option \\== \"'E'\" then call check 'TIME', option','string','informat, fault
+      call check 'TIME', option','string','informat, fault
       do osep over separators
-        -- An output separator is checked before the informat.
-        if last, osep \\== '' then iterate
         do isep over separators
           call check 'DATE', option','string','informat','osep','isep, fault
         end
@@ -474,7 +470,7 @@ syntax:
 ",
     );
     // For a null option, for an omitted string, and for a null informat.
-    let calls = 6 * 5 * (1 + 16) + 5 * (1 + 16) + 4 * (4 + 5 * 4);
+    let calls = (6 * 5 + 5 + 5 * 4) * (1 + 16);
     assert_eq!(answers, format!("{calls}\n"));
 }
 
@@ -492,6 +488,19 @@ fn faults_of_one_call_are_reported_in_their_order() {
         ("date(,'x','')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
         ("time('x','y','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
         ("time('N','x','q')", "40.904¦TIME¦3¦CFHLMNOST¦Q"),
+        ("date('W','x','','-')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("time('E','x','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("time('R','x','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("date('S','x','','--')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('S','x','','-','--')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('x','x','','-')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('W','x','q','-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W','x','N','-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('S','x','W','-','-')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','x','q','--')", "40.43¦DATE¦4¦--"),
+        ("time('E','x','q')", "40.29¦TIME¦E"),
+        ("time('E','x')", "40.29¦TIME¦E"),
+        ("time('E',,'')", "40.5¦TIME¦2"),
         ("date('x','y')", "40.19¦DATE¦y¦N"),
         ("date('x','')", "40.19¦DATE¦¦N"),
         ("date('S','x','N','')", "40.19¦DATE¦x¦N"),
