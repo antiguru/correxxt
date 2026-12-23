@@ -461,16 +461,13 @@ another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
 and run its prologue once ([the rule of Deviation
 236](r:env.search.required.deviation.236)). While an activity installs a package
-and runs its prologue, a load of that package by `new` or `loadPackage` in
-another activity, from a clause that is not inside a nested construct such as
-INTERPRET or the prologue of a package, waits until the prologue has ended,
-whether it returned or raised ([the waits](r:conc.activities.waiting)), and then
-answers the package, which is not run again; a subclass of `Package` makes the
-package its instance and sends it `INIT` after the wait. Such a load inside a
-nested construct, and the installation of a `::REQUIRES` that names the
-package, wait for a prologue that runs beneath them, and the wait is refused as
-[Deviation 14](r:conc.locks.deviation.14) says. A load of the package from
-inside its own prologue, in the activity that runs it, is answered at once.
+and runs its prologue, a load of that package in another activity, by `new`,
+`loadPackage` or the installation of a `::REQUIRES`, waits until the prologue
+has ended, whether it returned or raised
+([the waits](r:conc.activities.waiting)), and then answers the package, which
+is not run again; a subclass of `Package` makes the package its instance and
+sends it `INIT` after the wait. A load of the package from inside its own
+prologue, in the activity that runs it, is answered at once.
 A load of the package that native code makes through the interface's
 `LoadPackage` or `LoadPackageFromData` does not wait either: it answers the
 package at once, while the prologue may still run ([the rule of Deviation

@@ -78,20 +78,27 @@ call blocks runs on that thread, and a callback of the blocked call itself,
 made while that callback waits in a native call of its own, runs then too. A
 further known limit holds there: a callback sent again for a guard lock that
 another activity holds runs only once a thread can be had to run that
-activity, or once the call has returned (#1752, #1791). The tests of this
+activity, or once the call has returned (#1752, #1791). Once the call has
+returned, its activity goes on as a ready activity does, also while an
+activity that ran meanwhile is inside a nested construct. The tests of this
 rule need a call that blocks until another activity acts, or an API service
 that does not answer, so they run outside this page.
 
 r[native.threads.blocking.deviation.235]
 A call or a wait for the service that has blocked for longer than a scheduling
 slice has the other activities run on another thread meanwhile; one that
-returns within the slice runs none. Once the blocked call has returned, its
-activity goes on only when the activity running on that thread has left every
-nested construct it entered, such as INTERPRET, a method that `run` runs or an
-`UNINIT` method that a collection runs (Deviation
+returns within the slice runs none (Deviation
 235).
-ooRexx lets it go on at once. The tests of this rule need a call that blocks,
-so they run outside this page.
+ooRexx runs them throughout the call. Once the blocked call has returned, its
+activity goes on as a ready activity does, also where the activity running on
+that thread is inside a nested construct, such as INTERPRET, a method that
+`run` runs or an `UNINIT` method that a collection runs. A call made by a
+callback, where the thread that lent the baton for the callback runs the
+others, is the exception: its activity goes on only once that thread has left
+each nested construct it entered meanwhile (#1701). A construct there that
+waits for that activity waits until its wait ends some other way, or for ever.
+ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
+they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was

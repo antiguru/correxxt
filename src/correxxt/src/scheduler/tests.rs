@@ -10,6 +10,23 @@ fn run(source: &str) -> Outcome {
     run_with(source, Invocation::none().with_deadline(RUN_DEADLINE))
 }
 
+/// [`run_with`] where the system gives no thread, as on a platform without
+/// them: a wait inside a nested construct runs the other activities on its own
+/// stack, so their frames come to lie above its own.
+fn run_without_threads(source: &str, invocation: Invocation) -> Outcome {
+    finished(run_without_threads_until_its_deadline(source, invocation))
+}
+
+/// [`run_without_threads`] for a test that waits for the deadline on purpose.
+fn run_without_threads_until_its_deadline(source: &str, invocation: Invocation) -> Outcome {
+    crate::run_program_without_threads(source, invocation, crate::INTERPRETER_STACK_BYTES)
+}
+
+/// The simulation's switch mode, with a seed.
+fn sim_mode() -> SwitchMode {
+    SwitchMode::Sim(crate::SimConfig::parse("sim:1").expect("a sim spec"))
+}
+
 /// Fails, showing what the run printed, where `outcome` is a run stopped at
 /// its deadline: what it printed before it stopped is where it stopped, never
 /// an answer, however much of the expected one it is.
@@ -194,16 +211,54 @@ const HIDDEN_INVERSION: &str = "c = .w~new\n\
     \x20 .w~new~start('s2', m1, m2)\n\
     ::method s2 unguarded\n  use arg m1, m2\n  interpret 'say \"S2 got\" m2~result'\n  m1~send\n";
 
-/// A pinned wait whose loop finds nothing to run while an activity is ready
-/// below it on the stack is refused as inverted, loudly and with no owner:
-/// main waits pinned inside `INTERPRET`, so `s1`'s loop sets it aside. The
-/// oracle completes this program.
+/// Activities that wait inside nested constructs each go on once what they
+/// wait for has happened, whichever waited first: main waits inside
+/// `INTERPRET`, and `s1` and `s2` after it. The oracle prints the same lines.
+// spec: conc.activities.waiting
 #[test]
-fn an_inverted_pinned_wait_is_refused() {
-    let outcome = run(&HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\""));
-    assert_eq!(outcome.exit_code, 120);
-    assert_eq!(stdout(&outcome), "s3 sent m0\n");
-    assert_eq!(stderr(&outcome), INVERTED);
+fn a_pinned_wait_ends_whatever_waits_after_it() {
+    let source = HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\"");
+    for mode in [None, Some(SwitchMode::EveryOpportunity), Some(sim_mode())] {
+        let mut invocation = Invocation::none().with_deadline(RUN_DEADLINE);
+        if let Some(mode) = mode {
+            invocation = invocation.with_switch_mode(mode);
+        }
+        let outcome = run_with(&source, invocation);
+        assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
+        let mut lines: Vec<String> = stdout(&outcome).lines().map(str::to_string).collect();
+        lines.sort();
+        assert_eq!(
+            lines,
+            [
+                "S1 got 10",
+                "S2 got 20",
+                "done",
+                "main got 0",
+                "main sent m2",
+                "s3 sent m0"
+            ]
+        );
+    }
+}
+
+/// Without threads, a pinned wait whose loop finds nothing to run while an
+/// activity is ready below it on the stack is refused as inverted, loudly and
+/// with no owner: main waits pinned inside `INTERPRET`, so `s1`'s loop sets it
+/// aside.
+// spec: conc.locks.deviation.14
+#[test]
+fn an_inverted_pinned_wait_is_refused_without_threads() {
+    let source = HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\"");
+    for mode in [None, Some(SwitchMode::EveryOpportunity)] {
+        let mut invocation = Invocation::none().with_deadline(RUN_DEADLINE);
+        if let Some(mode) = mode {
+            invocation = invocation.with_switch_mode(mode);
+        }
+        let outcome = run_without_threads(&source, invocation);
+        assert_eq!(outcome.exit_code, 120);
+        assert_eq!(stdout(&outcome), "s3 sent m0\n");
+        assert_eq!(stderr(&outcome), INVERTED);
+    }
 }
 
 /// The same waits with main parked at its root driver, unpinned: its state
@@ -232,33 +287,58 @@ fn a_wait_main_can_end_from_its_root_is_satisfied() {
 const INVERTED: &str = "correxxt: a pinned wait for a message's completion that only an \
                         activity pinned below it can end is not implemented\n";
 
-/// The inversion where the refusing loop itself set the ready activity
-/// aside: main waits pinned in a comparator on `m1`; a started activity sends
-/// `m1` and waits pinned on `m2`, which main sends once its comparator
-/// returns. The oracle completes this program.
-#[test]
-fn an_inversion_the_refusing_loop_set_aside_is_refused_as_inverted() {
-    let outcome = run(
-        "m1 = .message~new('abc', 'length')\nm2 = .message~new('de', 'length')\n\
+/// Two sorts wait inside their comparators: main's on `m1`, which a started
+/// activity sends, whose own waits on `m2`, which main sends once its sort is
+/// over.
+const CROSSED_SORTS: &str = "m1 = .message~new('abc', 'length')\nm2 = .message~new('de', 'length')\n\
          t = .s~new~start('RUN', m1, m2)\n\
          a = .array~of(2, 1)\na~sortWith(.c~new(m1))\nsay 'main sorted'\nm2~send\nsay t~result\n\
          ::class s\n::method run\n  use arg m1, m2\n  m1~send\n\
          \x20 b = .array~of(2, 1)\n  b~sortWith(.c~new(m2))\n  return 'done'\n\
          ::class c\n::method init\n  expose m\n  use arg m\n\
-         ::method compare\n  expose m\n  use arg l, r\n  say m~result\n  return l - r\n",
+         ::method compare\n  expose m\n  use arg l, r\n  say m~result\n  return l - r\n";
+
+/// Each of two sorts whose comparators wait for each other's activity ends.
+/// The oracle prints the same.
+// spec: conc.activities.waiting
+#[test]
+fn sorts_that_wait_for_each_other_both_end() {
+    let outcome = run(CROSSED_SORTS);
+    assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
+    assert_eq!(stdout(&outcome), "3\nmain sorted\n2\ndone\n");
+}
+
+/// Without threads, the inversion where the refusing loop itself set the
+/// ready activity aside.
+// spec: conc.locks.deviation.14
+#[test]
+fn an_inversion_the_refusing_loop_set_aside_is_refused_without_threads() {
+    let outcome = run_without_threads(
+        CROSSED_SORTS,
+        Invocation::none().with_deadline(RUN_DEADLINE),
     );
     assert_eq!(outcome.exit_code, 120);
     assert_eq!(stdout(&outcome), "");
     assert_eq!(stderr(&outcome), INVERTED);
 }
 
-/// The same stack state where the oracle runs main on to a second wait that
-/// nothing ends (two more lines, then a block for ever): `s2` wakes main and
-/// nothing sends `s1`'s message. Main is ready below the refusing loop, so the
-/// refusal is the inverted one.
+/// Main goes on to a second wait that nothing ends, `s1` still in its own:
+/// the run is refused there, where the oracle blocks for ever (Deviation 20).
+/// Without threads main is ready below the refusing loop, so its first wait is
+/// refused as inverted.
 #[test]
-fn a_deadlock_with_a_buried_activity_ready_is_refused_as_inverted() {
+fn a_deadlock_with_a_nested_wait_is_refused() {
     let outcome = run(BURIED_DEADLOCK);
+    assert_eq!(outcome.exit_code, 120);
+    assert_eq!(stdout(&outcome), "main got 10\nmain waits m3\n");
+    assert_eq!(
+        stderr(&outcome),
+        "correxxt: a wait that nothing left to run can end is not implemented\n"
+    );
+    let outcome = run_without_threads(
+        BURIED_DEADLOCK,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
     assert_eq!(outcome.exit_code, 120);
     assert_eq!(stdout(&outcome), "");
     assert_eq!(stderr(&outcome), INVERTED);
@@ -327,9 +407,8 @@ fn a_started_wait_nothing_can_end_is_refused_at_the_programs_end() {
 }
 
 /// Main waits inside INTERPRET, with `$WAIT`, for a line of the session queue
-/// that a started activity queues once its own pinned sleep ends. Main's wait
-/// runs on top of that sleep, so the activity is suspended beneath the wait.
-/// The oracle prints `main got fed` and `fed`.
+/// that a started activity queues once its own pinned sleep, which began
+/// first, ends. The oracle prints `main got fed` and `fed`.
 const BURIED_FEEDER: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
     interpret \"$WAIT\"\nsay 'main got' x\nsay t~result\n\
     ::class feeder\n::method go\n  interpret 'call SysSleep 1; queue \"fed\"'\n  return 'fed'\n";
@@ -338,16 +417,14 @@ const BURIED_FEEDER: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay
 /// `LINEIN` of `QUEUE:`, which sends it.
 const QUEUE_WAITS: [&str; 2] = ["x = .rexxqueue~new~lineIn", "x = linein('QUEUE:')"];
 
-/// A pinned wait for a line of the session queue that only an activity
-/// suspended beneath it can queue is refused as inverted, exit code 120, as
-/// the other inverted waits are (Deviation 14), on the plain schedule and the
-/// simulation's.
-// spec: conc.locks.deviation.14
+/// A pinned wait for a line of the session queue ends with the line that an
+/// activity queues whose own pinned wait began first, on the plain schedule
+/// and the simulation's, as on the oracle.
+// spec: conc.activities.waiting
 #[test]
-fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused() {
-    let sim = SwitchMode::Sim(crate::SimConfig::parse("sim:1").expect("a sim spec"));
+fn a_pinned_queue_wait_gets_the_line_of_an_activity_that_waited_before_it() {
     for wait in QUEUE_WAITS {
-        for mode in [None, Some(sim.clone())] {
+        for mode in [None, Some(sim_mode())] {
             let mut invocation =
                 Invocation::none().with_deadline(std::time::Duration::from_secs(30));
             if let Some(mode) = mode {
@@ -357,15 +434,38 @@ fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused() {
             assert_eq!(
                 (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
                 (
-                    120,
-                    "main waits\n".to_owned(),
-                    "correxxt: a pinned wait for a queue's line that only an activity pinned \
-                     below it can end is not implemented\n"
-                        .to_owned()
+                    0,
+                    "main waits\nmain got fed\nfed\n".to_owned(),
+                    String::new()
                 ),
                 "{wait}"
             );
         }
+    }
+}
+
+/// Without threads, a pinned wait for a line of the session queue that only an
+/// activity suspended beneath it can queue is refused as inverted, exit code
+/// 120, as the other inverted waits are (Deviation 14).
+// spec: conc.locks.deviation.14
+#[test]
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused_without_threads() {
+    for wait in QUEUE_WAITS {
+        let outcome = run_without_threads(
+            &BURIED_FEEDER.replace("$WAIT", wait),
+            Invocation::none().with_deadline(std::time::Duration::from_secs(30)),
+        );
+        assert_eq!(
+            (outcome.exit_code, stdout(&outcome), stderr(&outcome)),
+            (
+                120,
+                "main waits\n".to_owned(),
+                "correxxt: a pinned wait for a queue's line that only an activity pinned \
+                 below it can end is not implemented\n"
+                    .to_owned()
+            ),
+            "{wait}"
+        );
     }
 }
 
@@ -516,18 +616,20 @@ fn run_loading(source: &str, library: &str) -> Outcome {
 /// [`run_loading`] for a test that waits for the deadline on purpose: a run
 /// stopped at it is handed back, not failed.
 fn run_loading_until_its_deadline(source: &str, library: &str) -> Outcome {
-    run_until_its_deadline(
-        &format!("{source}{library}"),
-        Invocation::none()
-            .with_environment(vec![(
-                b"LD_LIBRARY_PATH".to_vec(),
-                build_libraries().into_os_string().into_encoded_bytes(),
-            )])
-            .with_deadline(std::time::Duration::from_secs(10)),
-    )
+    run_until_its_deadline(&format!("{source}{library}"), finding_libraries())
 }
 
-/// [`a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused`] with an
+/// An invocation with `build/lib` on the library path and a deadline.
+fn finding_libraries() -> Invocation {
+    Invocation::none()
+        .with_environment(vec![(
+            b"LD_LIBRARY_PATH".to_vec(),
+            build_libraries().into_os_string().into_encoded_bytes(),
+        )])
+        .with_deadline(std::time::Duration::from_secs(10))
+}
+
+/// [`a_pinned_queue_wait_only_a_buried_activity_can_end_is_refused_without_threads`] with an
 /// external native library loaded: the wait goes on (Deviation 14), and once
 /// it has waited five seconds with nothing else left to run, stderr says so,
 /// naming the activity it keeps from running. The run then lasts until its
@@ -538,11 +640,15 @@ fn run_loading_until_its_deadline(source: &str, library: &str) -> Outcome {
     clippy::disallowed_methods,
     reason = "the run must last until its deadline"
 )]
-fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_with_a_library_loaded() {
+fn a_pinned_queue_wait_only_a_buried_activity_can_end_is_reported_without_threads() {
     let began = std::time::Instant::now();
-    let outcome = run_loading_until_its_deadline(
-        &BURIED_FEEDER.replace("$WAIT", QUEUE_WAITS[0]),
-        LOADED_OR_NOT[0],
+    let outcome = run_without_threads_until_its_deadline(
+        &format!(
+            "{}{}",
+            BURIED_FEEDER.replace("$WAIT", QUEUE_WAITS[0]),
+            LOADED_OR_NOT[0]
+        ),
+        finding_libraries(),
     );
     assert!(
         began.elapsed() >= std::time::Duration::from_secs(10),
@@ -668,33 +774,46 @@ fn run_polling_sockets(source: &str, invocation: Invocation) -> Outcome {
         .expect("the run answers")
 }
 
-/// A pinned wait on something outside the process, a socket or a command's
-/// end, that only an activity suspended beneath it would end in the process
-/// goes on, as another process may end it, even where waits are refused as
-/// unending (Deviation 14); once it has waited five seconds with nothing else
-/// left to run, stderr says so, naming the activity it keeps from running.
-/// What the other process does later ends it, and the activity beneath goes
-/// on. The oracle ends the command's wait at once, as its activities run on
-/// threads of their own.
+/// Main waits inside `INTERPRET` for something outside the process, which the
+/// feeder, whose own wait inside `INTERPRET` began first, ends in the process.
+const NESTED_OUTSIDE_WAIT: &str = "t = .feeder~new~start('go')\ncall SysSleep 0.3\n\
+    say 'main waits'\ninterpret \"$WAIT\"\nsay 'main got' x\nsay t~result";
+
+/// A pinned wait on something outside the process ends once an activity whose
+/// own pinned wait began first ends it, as on the oracle.
+// spec: conc.activities.waiting
+#[cfg(unix)]
+#[test]
+fn a_pinned_outside_wait_is_ended_by_an_activity_that_waited_before_it() {
+    for index in 0..OUTSIDE_WAITS.len() {
+        let (source, outcome) = run_outside_wait(index, None, NESTED_OUTSIDE_WAIT);
+        assert_eq!(
+            (stdout(&outcome), stderr(&outcome), outcome.exit_code),
+            ("main waits\nmain got 1\nfed\n".to_owned(), String::new(), 0),
+            "{source}"
+        );
+    }
+}
+
+/// Without threads, a pinned wait for a socket that only an activity suspended
+/// beneath it would end in the process goes on, as another process may end it,
+/// even where waits are refused as unending (Deviation 14); once it has waited
+/// five seconds with nothing else left to run, stderr says so, naming the
+/// activity it keeps from running. What the other process does later ends it,
+/// and the activity beneath goes on.
 // spec: conc.locks.deviation.14
 #[cfg(unix)]
 #[test]
 fn a_pinned_outside_wait_only_a_buried_activity_would_end_is_reported_and_goes_on() {
-    for (index, &(.., waits_for)) in OUTSIDE_WAITS.iter().enumerate() {
-        let (source, outcome) = run_outside_wait(
-            index,
-            Some(7),
-            "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-             interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        );
-        assert_eq!(
-            (stdout(&outcome), outcome.exit_code),
-            ("main waits\nmain got 1\nfed\n".to_owned(), 0),
-            "{source}\n{}",
-            stderr(&outcome)
-        );
-        assert_pinned_stall(&stderr(&outcome), waits_for);
-    }
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(7), NESTED_OUTSIDE_WAIT, run_without_threads);
+    assert_eq!(
+        (stdout(&outcome), outcome.exit_code),
+        ("main waits\nmain got 1\nfed\n".to_owned(), 0),
+        "{source}\n{}",
+        stderr(&outcome)
+    );
+    assert_pinned_stall(&stderr(&outcome), "a socket");
 }
 
 /// Asserts that `stderr` is the one line that reports a pinned wait for
@@ -726,13 +845,8 @@ fn assert_pinned_stall(stderr: &str, waits_for: &str) {
 #[cfg(unix)]
 #[test]
 fn a_pinned_socket_wait_that_polls_is_reported_and_goes_on() {
-    let (source, outcome) = run_outside_wait_by(
-        0,
-        Some(7),
-        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        run_polling_sockets,
-    );
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(7), NESTED_OUTSIDE_WAIT, run_polling_sockets);
     assert_eq!(
         (stdout(&outcome), outcome.exit_code),
         ("main waits\nmain got 1\nfed\n".to_owned(), 0),
@@ -758,6 +872,7 @@ fn run_switching_to_polling_after(seconds: u64, source: &str, invocation: Invoca
     std::thread::Builder::new()
         .stack_size(crate::INTERPRETER_STACK_BYTES)
         .spawn(move || {
+            crate::set_pool_bound(0);
             crate::set_lapse_socket_helper(std::time::Duration::from_secs(seconds));
             crate::execute_on(
                 b"/tmp/scheduler.rex",
@@ -781,13 +896,8 @@ fn run_switching_to_polling_after(seconds: u64, source: &str, invocation: Invoca
 #[cfg(unix)]
 #[test]
 fn a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start() {
-    let (source, outcome) = run_outside_wait_by(
-        0,
-        Some(7),
-        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        run_switching_to_polling,
-    );
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(7), NESTED_OUTSIDE_WAIT, run_switching_to_polling);
     assert_eq!(
         (stdout(&outcome), outcome.exit_code),
         ("main waits\nmain got 1\nfed\n".to_owned(), 0),
@@ -805,13 +915,10 @@ fn a_pinned_socket_wait_that_switches_to_polling_is_reported_from_its_start() {
 #[cfg(unix)]
 #[test]
 fn a_pinned_socket_wait_reported_before_it_switches_to_polling_is_reported_once() {
-    let (source, outcome) = run_outside_wait_by(
-        0,
-        Some(10),
-        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        |source, invocation| run_switching_to_polling_after(7, source, invocation),
-    );
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(10), NESTED_OUTSIDE_WAIT, |source, invocation| {
+            run_switching_to_polling_after(7, source, invocation)
+        });
     assert_eq!(
         (stdout(&outcome), outcome.exit_code),
         ("main waits\nmain got 1\nfed\n".to_owned(), 0),
@@ -834,6 +941,7 @@ fn run_replacing_socket_helper_after(
     std::thread::Builder::new()
         .stack_size(crate::INTERPRETER_STACK_BYTES)
         .spawn(move || {
+            crate::set_pool_bound(0);
             crate::set_lapse_socket_helper_replaced(std::time::Duration::from_secs(seconds));
             crate::execute_on(
                 b"/tmp/scheduler.rex",
@@ -857,13 +965,10 @@ fn run_replacing_socket_helper_after(
 #[cfg(unix)]
 #[test]
 fn a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start() {
-    let (source, outcome) = run_outside_wait_by(
-        0,
-        Some(7),
-        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        |source, invocation| run_replacing_socket_helper_after(3, source, invocation),
-    );
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(7), NESTED_OUTSIDE_WAIT, |source, invocation| {
+            run_replacing_socket_helper_after(3, source, invocation)
+        });
     assert_eq!(
         (stdout(&outcome), outcome.exit_code),
         ("main waits\nmain got 1\nfed\n".to_owned(), 0),
@@ -881,13 +986,10 @@ fn a_pinned_socket_wait_whose_helper_is_replaced_is_reported_from_its_start() {
 #[cfg(unix)]
 #[test]
 fn a_pinned_socket_wait_reported_before_its_helper_is_replaced_is_reported_once() {
-    let (source, outcome) = run_outside_wait_by(
-        0,
-        Some(13),
-        "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
-         interpret \"$WAIT\"\nsay 'main got' x\nsay t~result",
-        |source, invocation| run_replacing_socket_helper_after(6, source, invocation),
-    );
+    let (source, outcome) =
+        run_outside_wait_by(0, Some(13), NESTED_OUTSIDE_WAIT, |source, invocation| {
+            run_replacing_socket_helper_after(6, source, invocation)
+        });
     assert_eq!(
         (stdout(&outcome), outcome.exit_code),
         ("main waits\nmain got 1\nfed\n".to_owned(), 0),
@@ -942,17 +1044,18 @@ fn an_outside_wait_another_process_ends_is_not_refused() {
 }
 
 /// A pinned socket wait with a timeout ends by itself, so it is not watched
-/// as stalled however long it lasts, even with only an activity suspended
-/// beneath it left to run.
+/// as stalled however long it lasts, even, without threads, with only an
+/// activity suspended beneath it left to run.
 #[cfg(unix)]
 #[test]
 fn a_pinned_timed_socket_wait_is_not_reported_as_stalled() {
-    let (source, outcome) = run_outside_wait(
+    let (source, outcome) = run_outside_wait_by(
         0,
         None,
         "t = .feeder~new~start('go')\ncall SysSleep 0.3\nsay 'main waits'\n\
          interpret \"r.0 = 1; r.1 = s; w.0 = 0; e.0 = 0; x = SockSelect('r.', 'w.', 'e.', 6)\"\n\
          say 'main got' x\nsay t~result",
+        run_without_threads,
     );
     assert_eq!(
         (stdout(&outcome), stderr(&outcome), outcome.exit_code),
@@ -1664,13 +1767,13 @@ fn a_message_halt_inside_its_handler_runs_it_again_on_return() {
     );
 }
 
-/// A `Message~halt` of an activity buried below another's pinned region is
-/// taken only once that region ends: `a` spins inside `INTERPRET`, `b` runs
-/// in its pinned yields and spins there until main has halted `a`. The
-/// oracle takes the halt at `a`'s next clause and prints `A halted` before
-/// `B done` (30 of 30 runs).
+/// A `Message~halt` of an activity inside a pinned region is taken at its next
+/// clause, whatever another activity runs meanwhile: `a` spins inside
+/// `INTERPRET`, and `b` spins in one of its own until main has halted `a`. The
+/// oracle prints the same (30 of 30 runs).
+// spec: conc.halt.pending
 #[test]
-fn a_halt_of_an_activity_below_a_pinned_region_waits_for_the_region() {
+fn a_halt_of_an_activity_in_a_pinned_region_does_not_wait_for_anothers() {
     let outcome = run_with(
         "g = .gate~new\na = .t~new~start('a')\nb = .t~new~start('b', g)\n\
          do while \\g~started; end\na~halt\ng~sent = 1\nsay 'halt sent'\n\
@@ -1686,7 +1789,7 @@ fn a_halt_of_an_activity_below_a_pinned_region_waits_for_the_region() {
             .with_switch_mode(SwitchMode::EveryOpportunity),
     );
     assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
-    assert_eq!(stdout(&outcome), "halt sent\nB done\nA halted\n");
+    assert_eq!(stdout(&outcome), "halt sent\nA halted\nB done\n");
 }
 
 /// The stress mode collects at every countdown visit and every switch as
@@ -1783,9 +1886,8 @@ const TWO_PINNED_WAITERS: &str = "g = .flag~new\na = g~start('wait', 'A')\nb = g
     interpret \"do while \\self~done; end\"\n  say tag 'ended'\n\
     ::method setFlag unguarded\n  say 'set'\n  self~done = 1\n";
 
-/// Two pinned busy-waiters on a flag a third activity sets: the second runs
-/// on the first's stack and, pinned in turn, runs the setter on its own; both
-/// end, the inner first, with no livelock between their yields.
+/// Two pinned busy-waiters on a flag a third activity sets both end, in the
+/// order they started, with no livelock between their yields.
 #[test]
 fn two_pinned_busy_waiters_both_end() {
     let source = TWO_PINNED_WAITERS;
@@ -1797,7 +1899,7 @@ fn two_pinned_busy_waiters_both_end() {
     ] {
         let outcome = run_with(source, invocation);
         assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
-        assert_eq!(stdout(&outcome), "set\nB ended\nA ended\nmain ended\n");
+        assert_eq!(stdout(&outcome), "set\nA ended\nB ended\nmain ended\n");
     }
 }
 
@@ -1985,34 +2087,27 @@ fn a_deadline_ends_the_programs_wait_on_a_started_sleeper() {
     assert_eq!(stdout(&outcome), "main\n");
 }
 
-/// An inverted pinned wait is refused naming the kind of its wait under the
-/// switch mode too, whose pinned yields run the same activities.
-#[test]
-fn an_inverted_pinned_wait_is_refused_under_every_opportunity() {
-    let outcome = run_with(
-        &HIDDEN_INVERSION.replace("$MAIN", "interpret \"say 'main got' m0~result\""),
-        Invocation::none()
-            .with_deadline(RUN_DEADLINE)
-            .with_switch_mode(SwitchMode::EveryOpportunity),
-    );
-    assert_eq!(outcome.exit_code, 120);
-    assert_eq!(stdout(&outcome), "s3 sent m0\n");
-    assert_eq!(stderr(&outcome), INVERTED);
-}
-
-/// Nested pinned waits share one Rust stack, so the stack remaining bounds
-/// their depth with 11.1: each started method waits pinned on the next, on
-/// an interpreter thread small enough for the bound to fire.
-// Its ten thousand activities exhaust a 32-bit address space before the stack.
+/// More activities than [`crate::scheduler::pool::STRAND_BOUND`], each started
+/// method waiting pinned on the next, all end; the oracle answers the same.
+/// Without threads the waits share one Rust stack, and the stack remaining
+/// bounds their depth with 11.1.
+// Ten thousand activities exhaust a 32-bit address space before the stack.
 #[cfg(target_pointer_width = "64")]
 #[test]
-fn nested_pinned_waits_are_bounded_by_the_stack_remaining() {
-    let outcome = crate::run_program_on_stack(
-        "/tmp/scheduler.rex",
-        b"say .w~new~chain(10500)\n::class w\n::method chain unguarded\n  use arg n\n  \
-          if n = 0 then return 0\n  m = .w~new~start('chain', n - 1)\n  \
-          interpret 'r = m~result'\n  return r + 1\n"
-            .to_vec(),
+fn deeply_nested_pinned_waits_end() {
+    let source = |depth: usize| {
+        format!(
+            "say .w~new~chain({depth})\n::class w\n::method chain unguarded\n  use arg n\n  \
+             if n = 0 then return 0\n  m = .w~new~start('chain', n - 1)\n  \
+             interpret 'r = m~result'\n  return r + 1\n"
+        )
+    };
+    let outcome = run(&source(1000));
+    assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
+    assert_eq!(stdout(&outcome), "1000\n");
+    // A stack small enough for the bound to fire.
+    let outcome = crate::run_program_without_threads(
+        &source(10_500),
         Invocation::none().with_deadline(RUN_DEADLINE),
         64 * 1024 * 1024,
     );
@@ -2434,12 +2529,11 @@ fn notifier_failures_in_several_started_activities_each_end_their_own() {
     assert_eq!(stderr(&outcome).matches("Error 42.3:").count(), 3);
 }
 
-/// A notifier that fails in a started activity run inside main's pinned
-/// notifier wait replaces the message's outcome before main reads it:
-/// main is buried below that round. The oracle mostly lets main
-/// read first: `outer waited 1 42.3`, and `outer waited 3` at rc 0.
+/// A notifier that fails in a started activity while main waits inside a
+/// notifier of its own replaces the message's outcome once it has unwound: main
+/// reads the message's own outcome first, as the oracle mostly does.
 #[test]
-fn a_notifier_failing_inside_a_pinned_notifier_wait_replaces_the_outcome() {
+fn a_waiter_in_a_notifier_reads_the_outcome_before_a_failing_notifier_replaces_it() {
     let outer = |body: &str, bad: &str| {
         run(&format!(
             "m0 = .message~new('a', 'length')\nm0~notify(.outer~new)\nm0~send\n\
@@ -2457,21 +2551,21 @@ fn a_notifier_failing_inside_a_pinned_notifier_wait_replaces_the_outcome() {
     assert_eq!(replaced.exit_code, 0, "{}", stderr(&replaced));
     assert_eq!(
         stdout(&replaced),
-        "notifier sees 42.3\nouter waited 1 97.1\nmain end\n"
+        "notifier sees 42.3\nouter waited 1 42.3\nmain end\n"
     );
     let raised = outer(
         "  m = .message~new('abc', 'length')\n  m~notify(.bad~new)\n  m~start\n  m~wait\n  \
          say 'outer waited' m~result\n",
         "  say 'in notifier'\n  return 1/0\n",
     );
-    assert_eq!(raised.exit_code, 214, "{}", stderr(&raised));
-    assert_eq!(stdout(&raised), "in notifier\n");
+    assert_eq!(raised.exit_code, 0, "{}", stderr(&raised));
+    assert_eq!(stdout(&raised), "in notifier\nouter waited 3\nmain end\n");
 }
 
-/// Notifier failures in more started activities than an interpreter stack
-/// of 33 MiB has room to nest the yields of: the yields stop nesting, so no
-/// Error 11 reaches main or another activity, and every notifier failure is
-/// reported.
+/// Notifier failures in more started activities than stacks of 33 MiB, the
+/// interpreter's and each strand's, have room to nest the yields of: the
+/// yields stop nesting, so no Error 11 reaches main or another activity, and
+/// every notifier failure is reported.
 #[test]
 fn notifier_failures_too_many_to_nest_are_each_reported() {
     for (starts, waits) in [
@@ -2493,6 +2587,7 @@ fn notifier_failures_too_many_to_nest_are_each_reported() {
                  ::class bad inherit MessageNotification\n::method messageComplete\n  return 1/0\n"
             ),
             pool::Shape {
+                stack: Some(33 * 1024 * 1024),
                 interpreter_stack: 33 * 1024 * 1024,
                 ..pool::SHAPE
             },

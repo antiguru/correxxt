@@ -194,7 +194,7 @@ impl Interp {
             line.pop();
         }
         self.activity.routing_trace = true;
-        self.deliveries.push(crate::activity::Delivery::default());
+        self.activity.delivery = Some(Box::default());
         // **The nested-send protocol, not a bare send**, and around the whole
         // delivery because `NEW`, each `PUT` and the `LINEOUT` all run Rexx
         // clauses. A clause boundary clears the shared argument stack, so
@@ -225,7 +225,7 @@ impl Interp {
             self.activity.region_procedure_permitted,
         ) = permitted;
         self.activity.routing_trace = false;
-        self.deliveries.pop();
+        self.activity.delivery = None;
         let to_standard_error = delivered.is_err() && self.routes_to_standard_error();
         let queued =
             delivered.is_err() && !to_standard_error && self.running_activation().is_some();
@@ -589,7 +589,7 @@ impl Interp {
             };
             let floor =
                 Some(self.activity.suspended.len() + usize::from(self.activity.running.is_some()));
-            if let Some(delivery) = self.deliveries.last_mut() {
+            if let Some(delivery) = self.activity.delivery.as_deref_mut() {
                 delivery.floor = floor;
             }
             self.deliver_on_own_activity(route, object)

@@ -38,6 +38,43 @@ pub(crate) fn wait<'a, T>(condvar: &Condvar, guard: MutexGuard<'a, T>) -> MutexG
     condvar.wait(guard).unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A bounded watch for what another thread is about to do, before a thread
+/// blocks for it. It lasts [`Watch::ROUNDS`] in all, some microseconds, and is
+/// over from the start where the process has one processor, which the other
+/// thread then needs.
+pub(crate) struct Watch {
+    left: u32,
+}
+
+impl Watch {
+    const ROUNDS: u32 = 1000;
+
+    pub(crate) fn new() -> Watch {
+        static SHARED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let shared = *SHARED.get_or_init(|| {
+            std::thread::available_parallelism().map_or(true, |processors| processors.get() == 1)
+        });
+        Watch {
+            left: if shared { 0 } else { Watch::ROUNDS },
+        }
+    }
+
+    /// Whether the watch has lasted its time.
+    #[cfg(not(all(loom, test)))]
+    pub(crate) fn over(&self) -> bool {
+        self.left == 0
+    }
+
+    /// Watches until `happened`, or until the watch is over.
+    #[cfg(not(all(loom, test)))]
+    pub(crate) fn until(&mut self, happened: impl Fn() -> bool) {
+        while self.left > 0 && !happened() {
+            self.left -= 1;
+            std::hint::spin_loop();
+        }
+    }
+}
+
 /// The timer thread's wake source: a socket pair and, on Linux, a timerfd.
 /// The timer thread polls the socket's read end and the timerfd, armed for
 /// its next deadline; on other unix targets the deadline is the poll's

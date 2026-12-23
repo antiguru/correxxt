@@ -1,8 +1,11 @@
 //! An interpreter's pool of threads, which run native calls and blocking
 //! operations while the baton's holder runs other activities.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{JoinHandle, ThreadId};
+
+use crate::sync::Watch;
 
 /// A pool thread's stack: the interpreter thread's, since a callback runs
 /// Rexx code there, and the translator's and the collector's depth limits
@@ -13,6 +16,31 @@ pub(crate) const POOL_STACK_BYTES: usize = crate::INTERPRETER_STACK_BYTES;
 /// thread busy gets a thread beyond the bound, which ends once the pool is
 /// back within it, so a blocking call never waits for a busy thread.
 pub(crate) const POOL_BOUND: usize = 64;
+
+/// The most strands that may be set aside where a wait inside a nested
+/// construct begins one more for the other activities
+/// ([`crate::Interp::start_strand`]): each keeps a thread, and that thread's
+/// stack takes address space.
+pub(crate) const STRAND_BOUND: usize = if cfg!(target_pointer_width = "64") {
+    256
+} else {
+    4
+};
+
+/// [`STRAND_BOUND`], or fewer where the process may not use the address space
+/// for that many stacks of `stack` bytes: their share stays at a quarter of
+/// what it may use, so that the threads of native calls and the heap keep
+/// room.
+fn strand_bound(stack: usize) -> usize {
+    #[cfg(target_os = "linux")]
+    if let Some(limit) = rustix::process::getrlimit(rustix::process::Resource::As).current {
+        let fit = usize::try_from(limit).unwrap_or(usize::MAX) / 4 / stack.max(1);
+        return fit.min(STRAND_BOUND);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = stack;
+    STRAND_BOUND
+}
 
 /// What a pool thread runs.
 pub(crate) type Job = Box<dyn FnOnce() + Send>;
@@ -76,6 +104,8 @@ fn mark_unwinding(payload: &(dyn std::any::Any + Send)) {
 pub(crate) struct Pool {
     shared: Arc<Shared>,
     stack: usize,
+    /// [`strand_bound`] of the stack.
+    strands: usize,
 }
 
 struct Shared {
@@ -83,11 +113,14 @@ struct Shared {
     returned: Condvar,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// What runs on the pool, the least restricted first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Mode {
     Normal,
-    SimInline,
+    /// Simulation with native calls on the pool.
     SimNative,
+    /// Simulation with every call inline.
+    SimInline,
 }
 
 struct State {
@@ -128,10 +161,15 @@ pub(crate) struct Worker {
 struct Mailbox {
     mail: Mutex<Option<Mail>>,
     arrived: Condvar,
+    /// Whether `mail` holds something, for a thread that watches for it
+    /// without the lock ([`work`]).
+    full: AtomicBool,
 }
 
 enum Mail {
     Run(Job),
+    /// A strand of the baton ([`Worker::run_strand`]).
+    Strand(Job),
     End,
 }
 
@@ -161,10 +199,16 @@ impl Pool {
                 }),
             }),
             stack,
+            strands: strand_bound(stack),
         };
         #[cfg(test)]
         LAST_POOL.with_borrow_mut(|last| *last = Some(Arc::downgrade(&pool.shared)));
         pool
+    }
+
+    /// How many strands may be set aside where one more begins.
+    pub(crate) fn strand_bound(&self) -> usize {
+        self.strands
     }
 
     /// The stack each thread gets.
@@ -198,12 +242,18 @@ impl Pool {
     /// every thread is busy. `Ok(None)` selects configured inline execution.
     /// An OS thread creation failure is returned without running the job.
     pub(crate) fn reserve(&self) -> Result<Option<Worker>, crate::Failure> {
-        self.reserve_for(false)
+        self.reserve_for(Mode::Normal)
     }
 
     /// Reserves a native-call worker where simulation permits it.
     pub(crate) fn reserve_native(&self) -> Result<Option<Worker>, crate::Failure> {
-        self.reserve_for(true)
+        self.reserve_for(Mode::SimNative)
+    }
+
+    /// Reserves a worker for a strand of the baton, which runs only while it
+    /// holds the baton, so that simulation permits it too.
+    pub(crate) fn reserve_strand(&self) -> Result<Option<Worker>, crate::Failure> {
+        self.reserve_for(Mode::SimInline)
     }
 
     /// Waits for a completed simulation worker to become idle or retire.
@@ -229,12 +279,10 @@ impl Pool {
         lock(&self.shared.state).refusals = reservations;
     }
 
-    fn reserve_for(&self, native: bool) -> Result<Option<Worker>, crate::Failure> {
+    /// Reserves a worker for work that the modes up to `most` permit.
+    fn reserve_for(&self, most: Mode) -> Result<Option<Worker>, crate::Failure> {
         let mut state = lock(&self.shared.state);
-        if state.bound == 0
-            || state.mode == Mode::SimInline
-            || (state.mode == Mode::SimNative && !native)
-        {
+        if state.bound == 0 || state.mode > most {
             return Ok(None);
         }
         #[cfg(test)]
@@ -255,6 +303,7 @@ impl Pool {
         let mailbox = Arc::new(Mailbox {
             mail: Mutex::new(None),
             arrived: Condvar::new(),
+            full: AtomicBool::new(false),
         });
         let spawned = std::thread::Builder::new()
             .name("rexx-pool".to_string())
@@ -311,8 +360,18 @@ impl Worker {
         self.send(Mail::Run(job));
     }
 
+    /// Runs `job`, a strand of the baton, on the thread, which then watches
+    /// for its next job a while before it blocks: where two activities wait
+    /// for each other, the next strand begins a few clauses later.
+    pub(crate) fn run_strand(self, job: Job) {
+        self.send(Mail::Strand(job));
+    }
+
     fn send(&self, mail: Mail) {
-        *lock(&self.mailbox.mail) = Some(mail);
+        let mut slot = lock(&self.mailbox.mail);
+        *slot = Some(mail);
+        self.mailbox.full.store(true, Ordering::Relaxed);
+        drop(slot);
         self.mailbox.arrived.notify_one();
     }
 }
@@ -353,11 +412,16 @@ pub(crate) fn threads_beyond_bound() -> u64 {
 /// or ends where the pool holds more threads than its bound.
 fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
     crate::signal::block();
+    let mut strand = false;
     loop {
+        if strand {
+            Watch::new().until(|| mailbox.full.load(Ordering::Relaxed));
+        }
         let mail = {
             let mut mail = lock(&mailbox.mail);
             loop {
                 if let Some(arrived) = mail.take() {
+                    mailbox.full.store(false, Ordering::Relaxed);
                     break arrived;
                 }
                 mail = mailbox
@@ -366,8 +430,11 @@ fn work(shared: &Arc<Shared>, mailbox: &Arc<Mailbox>) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let Mail::Run(job) = mail else {
-            return;
+        let job;
+        (job, strand) = match mail {
+            Mail::Run(job) => (job, false),
+            Mail::Strand(job) => (job, true),
+            Mail::End => return,
         };
         job();
         let mut state = lock(&shared.state);

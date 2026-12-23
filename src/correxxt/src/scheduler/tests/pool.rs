@@ -382,13 +382,12 @@ fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
     );
 }
 
-/// The leftover of a served vacancy (Deviation 235): main's pinned `NAP` outlasts a slice, so a
-/// thread runs the forcer meanwhile, whose `GC('FORCE')` runs an `UNINIT` that waits for main to
-/// set a flag. Once `NAP` has returned, main goes on only when the `UNINIT` has ended, its wait
-/// for the flag having run out.
-// spec: native.threads.blocking.deviation.235
+/// As [`a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_waits`], with an
+/// `UNINIT` that waits for the flag in a loop of clauses with no wait in it: main's thread is
+/// handed a turn at the end of the `UNINIT`'s slice.
+// spec: native.threads.blocking
 #[test]
-fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
+fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_loops() {
     let ran = run(
         ".environment~log = .array~new\n\
          .environment~go = .false\n\
@@ -413,7 +412,284 @@ fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
          ::method uninit\n\
            .environment~log~append('uninit starts')\n\
            .environment~started += 1\n\
-           do 50 until .environment~go\n\
+           do 20000000 until .environment~go\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
+    );
+}
+
+/// A started activity's `NAP`, called inside `INTERPRET`, outlasts a slice, so a thread runs
+/// another activity meanwhile, which waits inside an `INTERPRET` of its own. Once `NAP` has
+/// returned its activity goes on and ends, and others take its handle, while that thread still
+/// holds the waiting activity's frames: it runs on once the wait is over.
+// spec: native.threads.blocking
+#[test]
+fn the_thread_that_served_a_call_outlives_the_activity_that_made_it() {
+    let ran = run(
+        ".environment~go = .false\n\
+         .environment~waits = .false\n\
+         caller = .worker~new~start('caller')\n\
+         waiter = .worker~new~start('waiter')\n\
+         do 600 until caller~completed\n\
+           call syssleep 0.01\n\
+         end\n\
+         say 'caller ended' .environment~waits\n\
+         do 5\n\
+           .worker~new~start('nothing')~wait\n\
+         end\n\
+         .environment~go = .true\n\
+         waiter~wait\n\
+         say 'end'\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method caller unguarded\n\
+           interpret 'call NAP'\n\
+           say 'NAP returned'\n\
+         ::method waiter unguarded\n\
+           interpret '.environment~waits = .true;',\n\
+             'do 3000 until .environment~go; call syssleep 0.01; end'\n\
+           say 'waiter done'\n\
+         ::method nothing unguarded\n\
+           return\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "NAP returned\ncaller ended 1\nwaiter done\nend\n"
+    );
+}
+
+/// Another thread runs `outer` and, above it, `inner`, each asleep inside an `INTERPRET`, while
+/// main's pinned `NAP` outlasts a slice. Main then waits for `outer`, whose sleep ends first, while
+/// `inner`'s frames still lie above its own: it goes on once `inner` has.
+// spec: native.threads.blocking
+#[test]
+fn an_activity_woken_below_another_on_a_serving_thread_goes_on_after_it() {
+    let ran = run(
+        "outer = .worker~new~start('nap', 'outer', 0.5)\n\
+         inner = .worker~new~start('nap', 'inner', 0.8)\n\
+         interpret 'call NAP'\n\
+         say 'main waits'\n\
+         outer~wait\n\
+         inner~wait\n\
+         say 'end'\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method nap unguarded\n\
+           use arg name, seconds\n\
+           interpret 'call syssleep' seconds\n\
+           say name\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    let printed = ran.stdout();
+    let mut lines: Vec<_> = printed.lines().collect();
+    assert_eq!(lines.len(), 4, "{printed}");
+    // Which of the two ends first is the server's nesting to say.
+    lines[1..3].sort_unstable();
+    assert_eq!(lines, ["main waits", "inner", "outer", "end"]);
+}
+
+/// Main's sleep, outside any nested construct, lets a started activity run on main's thread, whose
+/// `NAP`, called inside `INTERPRET`, outlasts a slice. Another thread runs main on meanwhile, into
+/// an `INTERPRET` of its own. Once `NAP` has returned and the started activity has ended, main's
+/// thread finds main ready, whose frames are on the other thread: main goes on there.
+// spec: native.threads.blocking
+#[test]
+fn main_goes_on_where_its_nested_construct_runs() {
+    let ran = run(
+        ".environment~go = .false\n\
+         napper = .worker~new~start('nap')\n\
+         call syssleep 0.05\n\
+         interpret 'do 3000 until .environment~go; call syssleep 0.01; end'\n\
+         say 'main goes on' .environment~go napper~result\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method nap unguarded\n\
+           interpret 'call NAP'\n\
+           .environment~go = .true\n\
+           return 'napped'\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main goes on 1 napped\n");
+}
+
+/// Two activities install packages that inherit `NUMERIC` settings at once, one a package made
+/// from source and one a called program, each of which requires a file that waits and then one
+/// that says its `DIGITS`. The first one's wait is `NAP`, which outlasts a slice, so another
+/// thread installs the second's package meanwhile, and the first goes on while that one waits:
+/// the prologue of each last file starts from the settings of its own package's caller, and the
+/// first package's constant sees a level named for that package, as a called program's is not.
+// spec: native.threads.blocking
+#[test]
+fn installs_that_take_turns_keep_their_callers_settings() {
+    let directory =
+        std::env::temp_dir().join(format!("correxxt-turned-installs-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("a directory");
+    let at = directory.display();
+    for (name, text) in [
+        (
+            "napper",
+            ".environment~napping = .true\ncall NAP\n::requires 'pooltest' LIBRARY\n".to_owned(),
+        ),
+        (
+            "waiter",
+            ".environment~waited = .environment~napping\n\
+             do 3000 while .environment~wait\n  call syssleep 0.01\nend\n"
+                .to_owned(),
+        ),
+        (
+            "nappersays",
+            "say 'napper' digits()\n::options numeric inherit\n".to_owned(),
+        ),
+        (
+            "waitersays",
+            "say 'waiter' digits()\n::options numeric inherit\n".to_owned(),
+        ),
+        (
+            "waiting",
+            format!(
+                "::options numeric inherit\n\
+                 ::requires '{at}/waiter.rex'\n::requires '{at}/waitersays.rex'\n"
+            ),
+        ),
+    ] {
+        std::fs::write(directory.join(format!("{name}.rex")), text).expect("a file");
+    }
+    let ran = run(
+        &format!(
+            ".environment~wait = .true\n\
+             napper = .worker~new~start('napper')\n\
+             waiter = .worker~new~start('waiter')\n\
+             napper~wait\n\
+             .environment~wait = .false\n\
+             waiter~wait\n\
+             say 'end' .environment~waited\n\
+             ::class worker\n\
+             ::method napper unguarded\n\
+               numeric digits 4\n\
+               package = .package~new('napping', .array~of('::options numeric inherit',,\n\
+                 '::requires \"{at}/napper.rex\"', '::requires \"{at}/nappersays.rex\"',,\n\
+                 '::class c public', '::constant level (.context~stackframes[2]~name)'))\n\
+               say package~findClass('c')~level\n\
+             ::method waiter unguarded\n\
+               numeric digits 7\n\
+               call '{at}/waiting.rex'\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "napper 4\nnapping\nwaiter 7\nend 1\n");
+}
+
+/// Two activities deliver a trace line at once. The first one's line waits in the `NOTIFY`
+/// object, before its destination is sent `LINEOUT`, for `NAP`, which outlasts a slice, so
+/// another thread runs the others meanwhile: the second activity, whose line waits in the
+/// destination, and one that counts without waiting. The first goes on during that wait and runs
+/// clauses for many slices: as its own line has not reached its destination, the count stays as
+/// it is until it has.
+// spec: native.threads.blocking, instr.trace.delivery.thread
+#[test]
+fn a_delivery_that_takes_turns_with_another_keeps_the_others_waiting_until_its_lineout() {
+    let ran = run(
+        ".environment~wait = .true\n\
+         .environment~waiting = .false\n\
+         .environment~turns = 0\n\
+         .environment~worker = .worker\n\
+         .traceoutput~destination(.sink~new)\n\
+         .traceobject~notify = .watcher~new\n\
+         napper = .worker~new~start('napper')\n\
+         napper~wait\n\
+         .environment~wait = .false\n\
+         .environment~waiter~wait\n\
+         .traceoutput~destination(.output)\n\
+         say .environment~before .environment~during\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method napper unguarded\n\
+           trace r\n\
+           call napped\n\
+           trace off\n\
+           return\n\
+           napped: return\n\
+         ::method waiter unguarded\n\
+           trace r\n\
+           call waited\n\
+           trace off\n\
+           return\n\
+           waited: return\n\
+         ::method counter unguarded\n\
+           do while .environment~wait\n\
+             .environment~turns += 1\n\
+           end\n\
+         ::class watcher\n\
+         ::method append unguarded\n\
+           use arg line\n\
+           if pos('call napped', line['TRACELINE']) = 0 then return\n\
+           .environment~waiter = .environment~worker~new~start('waiter')\n\
+           .environment~worker~new~start('counter')\n\
+           call NAP\n\
+           .environment~before = .environment~waiting (.environment~turns > 0)\n\
+           turns = .environment~turns\n\
+           call time 'r'\n\
+           do until time('e') > 0.3\n\
+           end\n\
+           .environment~during = .environment~turns - turns\n\
+         ::class sink\n\
+         ::method lineout unguarded\n\
+           use arg line\n\
+           if pos('call waited', line['TRACELINE']) > 0 then do 3000 while .environment~wait\n\
+             .environment~waiting = .true\n\
+             call syssleep 0.01\n\
+           end\n\
+           return 0\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "1 1 0\n");
+}
+
+/// Main's pinned `NAP` outlasts a slice, so a thread runs the forcer meanwhile, whose
+/// `GC('FORCE')` runs an `UNINIT` that waits for main to set a flag. Once `NAP` has returned,
+/// main's thread is handed a turn at the `UNINIT`'s next wait, rather than waiting until the
+/// `UNINIT` has ended, and sets the flag within the method's wait.
+// spec: native.threads.blocking, native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_vacated_call_goes_on_while_the_uninit_its_server_ran_waits() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         interpret 'call NAP'\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
              call syssleep 0.01\n\
            end\n\
            .environment~log~append('uninit ends')\n",
@@ -422,7 +698,7 @@ fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(
         ran.stdout(),
-        "worker done\nuninit starts|uninit ends|GC returns|main goes on\n"
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
     );
 }
 
@@ -456,6 +732,79 @@ fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "main 0 other\n");
     assert_eq!(MEETINGS[3].outcome(), (2, 0));
+}
+
+/// The exception of Deviation 235: a native call that blocks, made by a callback of main's
+/// vacated call, whose vacancy the thread that lent the baton for the callback serves. Main's
+/// pinned `AWAITTHENSEND` waits for a file a started writer writes, then sends `INNER`, which
+/// naps ten times; meanwhile the forcer, which waits for the naps under a guard so that the
+/// callback stops neither it nor a wait of its, runs a `GC('FORCE')` whose `UNINIT` waits for
+/// `INNER` to set a flag. Once a `NAP` has returned, `INNER` goes on only when the `UNINIT` has
+/// ended, its wait for the flag having run out.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
+    let path = awaited_file("lender-serves-uninit");
+    let ran = run(
+        &format!(
+            ".environment~log = .array~new\n\
+             .environment~go = .false\n\
+             .environment~w = .w~new\n\
+             .environment~started = 0\n\
+             x = .blocker~new\n\
+             drop x\n\
+             m = .worker~new~start('forcer')\n\
+             .worker~new~start('writer')\n\
+             interpret \"call AWAITTHENSEND '{path}', .k~new, 'INNER'\"\n\
+             say m~result\n\
+             say .environment~log~makeString('l', '|')\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class k\n\
+             ::method inner\n\
+               .environment~w~raise\n\
+               do 10\n\
+                 call NAP\n\
+               end\n\
+               .environment~log~append('inner goes on')\n\
+               .environment~go = .true\n\
+             ::class worker\n\
+             ::method writer unguarded\n\
+               call lineout '{path}', 'x'\n\
+               call lineout '{path}'\n\
+             ::method forcer unguarded\n\
+               .environment~w~awaitnap\n\
+               do 600 until .environment~started > 0\n\
+                 call gc 'force'\n\
+               end\n\
+               .environment~log~append('GC returns')\n\
+               return 'worker done'\n\
+             ::class w\n\
+             ::method init\n\
+               expose napping\n\
+               napping = 0\n\
+             ::method raise\n\
+               expose napping\n\
+               napping = 1\n\
+             ::method awaitnap\n\
+               expose napping\n\
+               guard on when napping = 1\n\
+             ::class blocker\n\
+             ::method uninit\n\
+               .environment~log~append('uninit starts')\n\
+               .environment~started += 1\n\
+               do 300 until .environment~go\n\
+                 call syssleep 0.01\n\
+               end\n\
+               .environment~log~append('uninit ends')\n"
+        ),
+        None,
+    );
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|uninit ends|GC returns|inner goes on\n"
+    );
 }
 
 /// A native call that blocks, made by a callback of another native call whose vacancy a thread
@@ -1082,10 +1431,10 @@ fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
 }
 
 /// A pinned waiter whose wait an activity's native call satisfies: the call
-/// runs on a pool thread, the nested loop blocks on the inbox until it
-/// completes, and the pinned frames resume on the interpreter's thread.
+/// runs on a pool thread, and once it completes the pinned frames resume on
+/// the interpreter's thread.
 #[test]
-fn a_pinned_wait_blocks_on_the_inbox_while_a_pool_thread_runs_the_call() {
+fn pinned_frames_resume_on_their_own_thread_once_a_pool_thread_ran_the_call() {
     let ran = run(
         "m = .t~new~start('work')\na = .array~of(2, 1)\na~sortWith(.c~new(m))\n\
          say 'sorted' a~toString('L', ',')\n\
@@ -1097,7 +1446,6 @@ fn a_pinned_wait_blocks_on_the_inbox_while_a_pool_thread_runs_the_call() {
     );
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "7\nsorted 1,2\n");
-    assert_eq!(ran.exits, 1);
     let threads = THREADS.lock().expect("unpoisoned");
     let napped = threads.iter().filter(|(name, _)| *name == "nap").count();
     assert!(napped >= 1);
