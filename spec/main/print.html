@@ -97394,7 +97394,9 @@ each <code>|</code> being a level. A pattern that nests deeper raises <code>SYNT
 is no compile error of the pattern: <code>parse</code> leaves the expression and <code>!POS</code>
 as they were, and <code>new</code> makes no expression. ooRexx runs out of stack and
 crashes on such a pattern, and already on one of about 50000 groups
-(<a href="classes/../deviations.html#deviation-88">Deviation 88</a>).</p>
+(<a href="classes/../deviations.html#deviation-88">Deviation 88</a>). The limit holds in optimised builds, which releases are: a
+correxxt that a plain <code>cargo build</code> makes also runs out of stack and crashes,
+on a pattern nested somewhat less deep than that.</p>
 <pre><code class="language-rexx">re = .RegularExpression~new('b')
 deep = copies('(', 99999) || 'a' || copies(')', 99999)
 say re~parse(deep) re~position re~match('a')
