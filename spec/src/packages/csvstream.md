@@ -512,9 +512,9 @@ once, not twice. It writes a row right behind the last line of a file where that
 no line end, and loses the row where that line is the header. After a field with a
 line end in it, its state is `ERROR`, though the field is right, and of a header
 with a line end in a name it reads only the first line. A stream object that opens
-its file again writes the header again. With a header, `close` and `csvLineOut` without
-an argument raise `SYNTAX 97.1` on a stream that was never opened, and here they do
-nothing to it. Where a qualifier has no partner up to the
+its file again, or is closed a second time, writes the header again. With a header,
+`close` and `csvLineOut` without an argument raise `SYNTAX 97.1` on a stream that was
+never opened, and here they do nothing to it. Where a qualifier has no partner up to the
 end of the file, the state is `ERROR` on both, but ooRexx's class drops the field,
 or raises `SYNTAX 97.1` where the header begins with that qualifier, and here the
 field has the rest of the file.
@@ -546,6 +546,13 @@ file~~open('write replace')~~lineOut('a,"b')~close
 csv~open('read')
 say csv~csvLineIn[1] csv~state
 csv~close
+csv = .csvStream~new(name, .true)
+csv~open('write replace')
+csv~csvLineOut(.Table~of(('n', 1)))
+csv~~close~close
+file~open('read')
+say file~makeArray~toString('L', '/')
+file~close
 call SysFileDelete name
 csv = .csvStream~new(name, .true)
 csv~csvLineOut
@@ -560,5 +567,6 @@ say csv~state .File~new(name)~exists
 size "m"
 a,1 "b",""""
 a ERROR
+"n"/1
 UNKNOWN 0
 ```
