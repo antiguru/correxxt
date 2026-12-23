@@ -6,8 +6,9 @@
 # unspecified, or `conditions LINES as EXPRESSION; `, IF lines whose condition
 # tests such a thing and that the test runs with EXPRESSION as their condition,
 # or both in that order; it then cites the rule as `r[ID]`. The test's other
-# assertions are gated. LINES are line numbers and FIRST-LAST ranges, separated
-# by spaces.
+# assertions are gated. An assertion can be an expectSyntax with inserts, which
+# then expects the code alone. LINES are line numbers and FIRST-LAST ranges,
+# separated by spaces.
 # ootest revision 14231
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/FUNCTION	TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT	Unspecified	assertions 1393; the test compares the message text of error 4.901, whose wording is unspecified, r[conv.error.text]
@@ -117,6 +118,8 @@ base/security.manager/SecurityManager	TEST_STREAM_REPLACE_CLOSE_FAILS	Deviation 
 base/security.manager/SecurityManager	TEST_STREAM_REPLACE_NO_CLOSE	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over, so the error report comes before `wrote`, the first line the test expects
 base/source.file/SourceFile	TEST_LOGICALNOT08	Unspecified	assertions 297; the call compares the 35.1 line of the error report, code and wording in one string, and the wording is unspecified, r[conv.error.text]; the line count, the word Error on the third line and exit status 221 stay gated
 base/source.file/incorrectCharacters	TEST_INCORRECT_CHARACTERS	Unspecified	assertions 86; each call compares one line of an error report, so it checks the wording of the 13 and 13.1 lines and of the built-in method's traceback line, r[conv.error.text], together with the clause lines and the codes; the count of lines stays gated
+extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS	Unspecified	assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
+extensions/checksum/checksum	TEST_ERROR_WRONG_CLASS_ARGUMENT_NUMBER	Unspecified	assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked
 extensions/parser/FencedCode	TEST_BAD_DEFAULT_OPTIONS	Unspecified	assertions 322; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
 extensions/parser/FencedCode	TEST_BAD_MENTION_SAYS_WHERE	Unspecified	assertions 315; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
 extensions/parser/FencedCode	TEST_BAD_OPTION	Unspecified	assertions 275; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text]
