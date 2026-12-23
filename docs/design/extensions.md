@@ -16,11 +16,11 @@ from `third_party/ooRexx` against `include/` by `scripts/build-extensions.sh` an
 native API. Only the upstream tier of the tests builds it, and ooRexx's `hostemu` with it, which the
 tests load under another name to check the classic API with it.
 
-OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
-`unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
-`set_disposition` and `send` in `correxxt/src/signal.rs` for `SysSignal` and `SysKill`, and
-`correxxt/src/host/sys.rs` for `SysSetuid`'s `setgroups` and `SockSelect`'s descriptor table
-on macOS.
+OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted `unsafe`
+is `api/src/crypt.rs` (`SysCrypt`'s call of the system), `correxxt/src/builtin/rxsock_sys.rs` (raw
+socket options on a borrowed descriptor), `set_disposition` and `send` in `correxxt/src/signal.rs`
+for `SysSignal` and `SysKill`, and `correxxt/src/host/sys.rs` for `SysSetuid`'s `setgroups` and
+`SockSelect`'s descriptor table on macOS.
 
 ## Shared conventions
 
@@ -113,7 +113,12 @@ and `SysGeterrno`/`SysGeterrnomsg`.
 * `SysSignal` with SIGCHLD ignored makes a command's return code −10.
 * `SysWordexp` reads quoted word lists and expands simple environment variables inside double
   quotes. Other expansions, including command substitution, raise 40.1 (Deviation 90).
-* `SysCrypt` is absent, as on the ooRexx build it is compared with.
+* `SysCrypt` calls the system's `crypt_r`, whose library (`libcrypt.so.2`, then `libcrypt.so.1`) is
+  loaded with `rxunixsys`: a release binary does not need it to start. The other activities run
+  while it hashes. Without the library `rxunixsys` loads without `SysCrypt`, as an ooRexx built
+  without one has it. macOS has no `crypt_r`, so the call there is `crypt`, one at a
+  time; it makes the DES hashes alone, so formats such as SHA-512 do not work there. A comparison
+  needs an ooRexx built with `crypt.h` and the crypt library there.
 
 ## rxsock
 

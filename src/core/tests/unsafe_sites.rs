@@ -74,6 +74,7 @@ fn only_the_granted_module_may_say_unsafe() {
     assert_eq!(
         granted,
         vec![
+            "src/api/src/crypt.rs".to_string(),
             "src/api/src/ffi.rs".to_string(),
             "src/api/src/load.rs".to_string(),
             "src/api/src/scan.rs".to_string(),
@@ -107,6 +108,7 @@ fn only_the_granted_module_may_say_unsafe() {
     assert_eq!(
         uses,
         vec![
+            "src/api/src/crypt.rs".to_string(),
             "src/api/src/ffi.rs".to_string(),
             "src/api/src/load.rs".to_string(),
             "src/api/src/scan.rs".to_string(),
