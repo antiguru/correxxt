@@ -1,5 +1,6 @@
 //! Stream metadata and logical or descriptor position queries.
 
+use super::options::{PositionQuery, Side, Unit};
 use super::*;
 use crate::builtin::rexxutil::timezone::program_zone;
 use correxxt_cast::CastFrom;
@@ -19,14 +20,10 @@ pub(in crate::dispatch) fn query_exists(
     if state.handle.is_some() || state.descriptor {
         return Ok(Some(interp.text(b"")));
     }
-    // An open standard stream's qualified name is its name as written
-    // (`StreamInfo::openStd`), which it answers without a lookup.
     if state.standard.is_some() && state.status != StreamStatus::Unknown {
         let answer = state.name.clone();
         return Ok(Some(interp.text_built(answer)));
     }
-    // `StreamInfo::streamExists`: an open stream answers without a lookup, a
-    // device by the name as written and anything else by its qualified name.
     if let Some(open) = state
         .open
         .as_ref()
@@ -68,11 +65,6 @@ pub(super) fn owned_standard_output(interp: &Interp, receiver: ObjRef) -> Result
     )
 }
 
-/// `query_size`: the byte count for a regular file, `0` for anything else
-/// that stats, and the null string when nothing does. Measured: a directory
-/// answers `0` here where `query_exists` answers nothing. An open stream
-/// answers from its descriptor, once its held writes are in it
-/// (`StreamInfo::getStreamSize`).
 pub(in crate::dispatch) fn query_size(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -248,7 +240,7 @@ pub(in crate::dispatch) fn query_streamtype(
 
 /// `query_handle`: the descriptor a standard stream stands for, the
 /// descriptor of an open stream, and the null string for an unopened one.
-/// Measured, the standard three answer `0`, `1` and `2` whatever the
+/// The standard three answer `0`, `1` and `2` whatever the
 /// descriptors are redirected to.
 pub(in crate::dispatch) fn query_handle(
     interp: &mut Interp,
@@ -321,141 +313,131 @@ pub(in crate::dispatch) fn supplier_mid_line(
     Ok(Some(interp.text(if inside { b"1" } else { b"0" })))
 }
 
-/// `stream_query_position`: `SYS` answers the descriptor's own offset, and
-/// the rest answer a logical position. An unopened stream answers the null
-/// string, a transient one answers `1`.
+/// Where the program's standard output stands, for a stream that has no file of its own there: the
+/// offset of the descriptor, counted from 0, with `sys`, and otherwise the position of the next
+/// character, counted from 1. `None` where the host can't say.
+fn standard_output_position(interp: &mut Interp, sys: bool) -> Option<u64> {
+    if sys {
+        interp.hand_over_stdout();
+    }
+    #[cfg(unix)]
+    let at = rustix::fs::seek(std::io::stdout(), rustix::fs::SeekFrom::Current(0)).ok()?;
+    #[cfg(windows)]
+    let at = {
+        use std::io::Seek as _;
+        let mut file = crate::host::standard_file(1).ok()?;
+        file.stream_position().ok()?
+    };
+    if sys {
+        return Some(at);
+    }
+    Some(
+        at.saturating_add(u64::cast_from(interp.out.len()))
+            .saturating_add(1),
+    )
+}
+
+/// `query('position' options)` and its command (`bif.stream.query.position`).
 pub(in crate::dispatch) fn query_position(
     interp: &mut Interp,
     _cleared: Cleared,
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let options = match args.first().copied().flatten() {
-        Some(value) => interp.to_text(value).into_owned(),
+    let text = match args.first().copied().flatten() {
+        Some(value) => write_text(interp, value)?,
         None => Vec::new(),
     };
-    let mut sys = false;
-    let mut read = false;
-    let mut write = false;
-    let mut by_char = false;
-    let mut by_line = false;
-    let mut tokens = Tokens::new(&options);
-    // Each token is mutually exclusive with a set of the others and the check
-    // runs before the flag is set, so a repeat is an error too: `SYS` combines
-    // with nothing and `READ WRITE` is a bare 93, while `READ LINE` is the pair
-    // `StreamSupplier~init` itself sends.
-    while let Some(token) = tokens.next() {
-        let clash = if matches(token, b"SYS") {
-            let clash = sys || read || write || by_char || by_line;
-            sys = true;
-            clash
-        } else if matches(token, b"READ") {
-            let clash = sys || read || write;
-            read = true;
-            clash
-        } else if matches(token, b"WRITE") {
-            let clash = sys || read || write;
-            write = true;
-            clash
-        } else if matches(token, b"CHAR") {
-            let clash = sys || by_char || by_line;
-            by_char = true;
-            clash
-        } else if matches(token, b"LINE") {
-            let clash = sys || by_char || by_line;
-            by_line = true;
-            clash
-        } else {
-            true
-        };
-        if clash {
-            return Err(Raised::syntax(93, 0, Vec::new()).into());
-        }
-    }
+    let query = PositionQuery::parse(&text)?;
     if unopened_standard(interp, receiver)? {
         return Ok(Some(interp.text(b"")));
     }
-    if owned_stdout_alias(interp, receiver)? {
+    let shares_offset = owned_stdout_alias(interp, receiver)?;
+    if owned_standard_output(interp, receiver)? {
+        if !shares_offset {
+            let at = output_position(interp, query);
+            let answer = at.map_or(Vec::new(), |at| at.to_string().into_bytes());
+            return Ok(Some(interp.text_built(answer)));
+        }
         interp.hand_over_stdout();
         if let Some(error) = ensure_owned_stdout_file(interp, receiver)? {
             return open_failed(interp, receiver, &error);
         }
-    } else if !by_line && owned_standard_output(interp, receiver)? {
-        if sys {
-            interp.hand_over_stdout();
-        }
-        #[cfg(unix)]
-        let at = rustix::fs::seek(std::io::stdout(), rustix::fs::SeekFrom::Current(0)).ok();
-        #[cfg(windows)]
-        let at = crate::host::standard_file(1).ok().and_then(|mut file| {
-            use std::io::Seek as _;
-            file.stream_position().ok()
-        });
-        let answer = if sys {
-            at
-        } else if !write {
-            Some(1)
-        } else {
-            at.map(|at| {
-                at.saturating_add(u64::cast_from(interp.out.len()))
-                    .saturating_add(1)
-            })
-        };
-        return Ok(Some(match answer {
-            Some(at) => interp.text_built(at.to_string().into_bytes()),
-            None => interp.text(b""),
-        }));
     }
-    let mode = require(interp, receiver)?.mode;
-    let mode = if standard_input_file(interp, receiver)? {
-        correxxt_core::OpenMode {
-            read_only: true,
-            ..correxxt_core::OpenMode::default()
-        }
+    let input = standard_input_file(interp, receiver)?;
+    let state = require_mut(interp, receiver)?;
+    let mode = state.mode;
+    let open = if input {
+        interp.input_file()
     } else {
-        mode
-    };
-    let open = match standard_input_file(interp, receiver)? {
-        true => interp.input_file(),
-        false => require_mut(interp, receiver)?.open.as_mut(),
+        state.open.as_mut()
     };
     let Some(open) = open else {
         return Ok(Some(interp.text(b"")));
     };
-    if open.transient {
-        return Ok(Some(interp.text(b"1")));
-    }
-    if sys {
-        let at = open.offset();
-        return Ok(Some(interp.text_built(at.to_string().into_bytes())));
-    }
-    // Neither given: the write position only for a write-only stream.
-    if !read && !write {
-        write = mode.write_only;
-    }
     let record_length = if mode.record_based {
         mode.record_length
     } else {
         0
     };
-    // By lines, the line the position is in (rexxref funct.xml:4550-4555); a
-    // READ stream's write position is 0 in lines too.
-    let answer = match (write, by_line) {
-        (true, true) if open.write_position == 0 => Ok(0),
-        (true, true) => line_of(open, open.write_position, record_length),
-        (true, false) => Ok(open.write_position),
-        (false, true) => line_of(open, open.read_position, record_length),
-        (false, false) => Ok(open.read_position),
-    };
-    // A line count that cannot read the file raises with its errno: measured,
-    // `ERROR:9` on a stream opened write-only.
-    match answer {
-        Ok(answer) => Ok(Some(interp.text_built(answer.to_string().into_bytes()))),
-        Err(error) => {
-            let errno = error.raw_os_error().unwrap_or(0);
-            let mut answer = b"ERROR:".to_vec();
-            append_stream_errno(&mut answer, errno);
-            notready(interp, receiver, StreamStatus::Error(errno), answer)
+    let at = match query {
+        _ if open.transient => 1,
+        PositionQuery::Host => as_position(open.offset()),
+        PositionQuery::Own(side, unit) => {
+            let position = match side {
+                Some(Side::Read) => open.read_position,
+                Some(Side::Write) => open.write_position,
+                None if mode.write_only => open.write_position,
+                None => open.read_position,
+            };
+            match unit {
+                Unit::Char => position,
+                // A stream for reading only has no write position, and so no line of it
+                // (`bif.stream.deviation.57`).
+                Unit::Line if position == 0 => 0,
+                Unit::Line => match line_at(open, position, record_length, shares_offset) {
+                    Ok(line) => line,
+                    Err(error) => {
+                        let number = error.raw_os_error().unwrap_or(0);
+                        let mut answer = b"ERROR:".to_vec();
+                        append_stream_errno(&mut answer, number);
+                        return notready(interp, receiver, StreamStatus::Error(number), answer);
+                    }
+                },
+            }
         }
+    };
+    Ok(Some(interp.text_built(at.to_string().into_bytes())))
+}
+
+/// The line that `position` is in, as [`line_of`] counts it. Where the program's other output
+/// `shares_offset` with the stream, the reads of the count leave the descriptor's offset as it was,
+/// or that output would land where they ended.
+fn line_at(
+    open: &mut correxxt_core::OpenFile,
+    position: i64,
+    record_length: u64,
+    shares_offset: bool,
+) -> std::io::Result<i64> {
+    use std::io::{Seek, SeekFrom};
+    if !shares_offset {
+        return line_of(open, position, record_length);
+    }
+    let offset = open.flushed().stream_position()?;
+    let line = line_of(open, position, record_length);
+    open.flushed().seek(SeekFrom::Start(offset))?;
+    line
+}
+
+/// What `query` asks of standard output on a file, for a stream that has no file of its own there.
+/// Nothing is read from it, so its read position stays 1, and its lines aren't counted.
+fn output_position(interp: &mut Interp, query: PositionQuery) -> Option<u64> {
+    match query {
+        PositionQuery::Host => standard_output_position(interp, true),
+        PositionQuery::Own(_, Unit::Line) => None,
+        PositionQuery::Own(Some(Side::Write), Unit::Char) => {
+            standard_output_position(interp, false)
+        }
+        PositionQuery::Own(_, Unit::Char) => Some(1),
     }
 }
