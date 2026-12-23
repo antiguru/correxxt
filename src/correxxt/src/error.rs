@@ -65,6 +65,7 @@ impl Marks {
     const STOPPED_CLAUSE: u8 = 8;
     const CAME_BACK: u8 = 16;
     const RAISE_OWNED: u8 = 32;
+    const PASSES_TRAPS: u8 = 64;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -155,6 +156,21 @@ impl Marks {
             self.0 |= Self::CLAIMED;
         } else {
             self.0 &= !Self::CLAIMED;
+        }
+    }
+
+    /// A CATCH clause of a caller took it where it was raised, and it is on
+    /// its way there: no trap of the internal routines it leaves takes it
+    /// (`r[instr.catch.precedence.callers]`). A FINALLY clause it meets ends that.
+    pub(crate) fn passes_traps(self) -> bool {
+        self.0 & Self::PASSES_TRAPS != 0
+    }
+
+    pub(crate) fn set_passes_traps(&mut self, passes: bool) {
+        if passes {
+            self.0 |= Self::PASSES_TRAPS;
+        } else {
+            self.0 &= !Self::PASSES_TRAPS;
         }
     }
 }

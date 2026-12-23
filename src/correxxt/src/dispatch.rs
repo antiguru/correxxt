@@ -267,6 +267,10 @@ struct NativeEntry {
     /// string and so refuses a receiver that is none
     /// (r[class.object.borrowed-native]).
     string_only: bool,
+    /// Whether the method is unguarded, which `Method~isGuarded` answers 0 for
+    /// (r[class.method.isguarded]). No primitive holds a guard lock while it
+    /// runs, whatever this says.
+    unguarded: bool,
     /// For an identity `define`, `setMethod`, `enhanced` or `run` minted from
     /// a `Method` object a class answered, that class, which a receiver the
     /// method refuses is told to be ([`Interp::receiver_kind_name`]); `.NIL`
@@ -1697,6 +1701,7 @@ impl ObjectModel {
                     // The class that defines the method, whichever table
                     // its row sits in and whatever name the row gives.
                     string_only: definer == held.string,
+                    unguarded: classes.unguarded_native_methods().contains(&method),
                     home: ObjRef::NIL,
                 },
             );
@@ -1764,6 +1769,7 @@ impl ObjectModel {
                     arity: *arity,
                     body,
                     string_only: false,
+                    unguarded: false,
                     home: ObjRef::NIL,
                 },
             );
@@ -3027,6 +3033,14 @@ impl Interp {
         {
             entry.home = home;
         }
+    }
+
+    /// Whether `method` is a primitive the class table marks unguarded.
+    pub(crate) fn native_is_unguarded(&mut self, method: MethodId) -> bool {
+        self.object_model()
+            .natives
+            .get(method)
+            .is_some_and(|entry| entry.unguarded)
     }
 
     /// Mints a method identity that runs what `template` runs, with its
@@ -4344,6 +4358,7 @@ impl Interp {
             self.roots.activity_mut().push_temp(*stream);
         }
         for stream in streams {
+            stream::release_unreported(self, stream);
             let caller = self.caller();
             let _ = self.send_message(stream, b"CLOSE", None, &[], caller);
         }

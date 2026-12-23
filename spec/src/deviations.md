@@ -2550,8 +2550,8 @@ value, folded blocks, tags, merge keys, long numbers and documents that are null
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
-answers a byte. A text that is no YAML is refused, while ooRexx often answers what
-comes before the fault. One kind is read all the same: a plain scalar in a flow
+answers a byte. A text that is no YAML is refused, while ooRexx often answers an
+object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
 collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
 
 ## 260. YAML that is written reads back as the same object
@@ -2635,3 +2635,22 @@ session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
+
+## 264. The methods of CommandContext are guarded alike
+
+`isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
+correxxt, like the class's other documented methods
+([rule](r:class.commandcontext.deviation.264)). On ooRexx these three are
+unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
+it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
+
+## 265. A write that fails is not hidden
+
+An operation that closes a stream, or opens an open one again, answers the
+failure of a write that the stream held and raises NOTREADY
+([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
+nothing, so a program that fills a disk loses lines and is told that all went
+well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
+system that cannot write the whole file removes the part it wrote
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
+owner on 2026-12-23 (#2096).

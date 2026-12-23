@@ -32,6 +32,9 @@ pub struct ClassRegistry {
     /// The bootstrap's protected instance- and class-method rows, in mint order
     /// -- see [`ClassRegistry::protected_native_methods`].
     protected_native_methods: Vec<MethodId>,
+    /// The native methods the bootstrap marks unguarded, in mint order
+    /// -- see [`ClassRegistry::unguarded_native_methods`].
+    unguarded_native_methods: Vec<MethodId>,
 }
 
 impl Default for ClassRegistry {
@@ -52,6 +55,7 @@ impl ClassRegistry {
             by_system_name: NameMap::default(),
             private_native_methods: Vec::new(),
             protected_native_methods: Vec::new(),
+            unguarded_native_methods: Vec::new(),
         }
     }
 
@@ -345,6 +349,7 @@ impl ClassRegistry {
             by_system_name,
             private_native_methods: _,
             protected_native_methods: _,
+            unguarded_native_methods: _,
         } = self;
         graph.expunge(dead);
         for class in dead {
@@ -664,6 +669,16 @@ impl ClassRegistry {
     /// The native methods the bootstrap marks protected, in mint order.
     pub fn protected_native_methods(&self) -> &[MethodId] {
         &self.protected_native_methods
+    }
+
+    /// Records `method` as one of the bootstrap's unguarded-method rows.
+    pub fn mark_unguarded_native(&mut self, method: MethodId) {
+        self.unguarded_native_methods.push(method);
+    }
+
+    /// The native methods the bootstrap marks unguarded, in mint order.
+    pub fn unguarded_native_methods(&self) -> &[MethodId] {
+        &self.unguarded_native_methods
     }
 
     /// Install a directly-added class (static) method, matching
