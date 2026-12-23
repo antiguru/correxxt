@@ -164,6 +164,12 @@ rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
 or not a thread is left, and follows the same switch: it is refused only while
 no such code is present.
 
+On a 32-bit platform the stack of each thread that such a wait gets takes the
+address space of about 255 activities. There about 3,770 activities can be
+alive at once while no wait has a thread, about 3,000 beside three that do and
+about 2,740 beside four, and a program that starts more ends with a memory
+allocation failure. Ruled by the owner on 2026-12-23 (#2062).
+
 ## 15. Withdrawn
 
 A REPLY inside a labelled DO group runs as it does in ooRexx.
@@ -179,12 +185,13 @@ call is blocked, every other activity waits. In ooRexx the others run
 
 A HALT sent to an activity while others run during its nested wait is taken at
 the activity's next clause, as in ooRexx, except as
-[Deviation 14](r:conc.locks.deviation.14) says.
+[Deviation 14](r:conc.locks.deviation.14) says. Withdrawn on 2026-12-23.
 
 ## 18. Withdrawn
 
 Two activities that busy-wait on each other inside nested constructs complete,
 as in ooRexx, except as [Deviation 14](r:conc.locks.deviation.14) says.
+Withdrawn on 2026-12-23.
 
 ## 19. Callback from a foreign thread
 
