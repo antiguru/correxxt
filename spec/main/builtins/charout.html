@@ -270,7 +270,8 @@ abcXYZ
 </code></pre>
 <div class="rule" id="r-bif.charout.close"><a href="#r-bif.charout.close">[bif.charout.close]</a></div>
 <p>When both <code>string</code> and <code>start</code> are omitted, CHAROUT closes the stream and
-answers 0. The characters written are in the stream afterwards, and its
+answers 0. The characters written are in the stream afterwards, or
+<a href="stream.html#r-bif.stream.deviation.265">NOTREADY is raised</a>, and its
 <a href="index.html#r-bif.index.stream.lifetime">next use</a> opens it afresh. CHAROUT opens a stream
 that is not open in order to close it, so on a file that does not exist
 this creates it; the same is true of every call of CHAROUT, even one that

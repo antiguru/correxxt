@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -650,7 +650,8 @@ ERROR:2 UNKNOWN 1
 <div class="rule" id="r-bif.stream.open.again"><a href="#r-bif.stream.open.again">[bif.stream.open.again]</a></div>
 <p><code>OPEN</code> of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
-write position after the last, and the state is <code>READY</code>.</p>
+write position after the last, and the state is <code>READY</code>. An <code>OPEN</code> that cannot
+write what the program wrote to the stream before <a href="#r-bif.stream.deviation.265">fails</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-again.tmp'
 call sysfiledelete f
 call charout f, 'abcdef'
@@ -794,7 +795,8 @@ builtin that reads from it, writes to it, counts what is left in it (CHARS
 or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as <a href="index.html#r-bif.index.stream.lifetime">the lifetime
 rule</a> says. A <code>QUERY</code> or a <code>FLUSH</code> leaves the
-state as it was.</p>
+state as it was. A <code>CLOSE</code> that cannot write what the program wrote before
+<a href="#r-bif.stream.deviation.265">says so</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close.tmp'
 call sysfiledelete f
 say '['stream(f, 'c', 'close')']' stream(f)
@@ -814,6 +816,12 @@ say '['linein()']' stream('stdin')
 <pre><code class="language-output">READY: UNKNOWN
 [] NOTREADY
 </code></pre>
+<div class="rule" id="r-bif.stream.close.unasked"><a href="#r-bif.stream.close.unasked">[bif.stream.close.unasked]</a></div>
+<p>A close that the program does not ask for raises nothing, whether or not what
+was written reached the file: that of a stream that a method opened when the
+method returns, that of an instance that the program can no longer reach, and
+that of the streams still open when the program ends. A program that has to
+know asks with <code>FLUSH</code> or <code>CLOSE</code>.</p>
 <div class="rule" id="r-bif.stream.flush"><a href="#r-bif.stream.flush">[bif.stream.flush]</a></div>
 <p><code>FLUSH</code> answers <code>READY:</code>. A file can be asked about, or read back, by the
 program through the stream functions as it is, whether <code>FLUSH</code> was used or
@@ -1762,6 +1770,22 @@ operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 <code>SEEK</code> set. After either refusal it can also leave the state <code>NOTREADY:EOF</code>,
 depending on what the stream did before.</p>
+<div class="rule" id="r-bif.stream.deviation.265"><a href="#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
+<p>An instance may keep characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk, the
+operation that closes the stream says so, also where a read or a query made
+the write that failed. <code>CLOSE</code> answers <code>ERROR:</code> and the host's number for the
+failure; LINEOUT given only a name answers 1; CHAROUT given only a name
+answers 0, the number of characters it was given and did not write; and <code>OPEN</code>
+of a stream that is open answers <code>ERROR:</code> and the host's number, and does not
+open the stream again. Each raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>,
+and the methods of <a href="../classes/stream.html#r-class.stream.close">the class <code>Stream</code></a> do the same. The
+stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but <code>ERROR</code>
+for an instance whose <code>open</code> failed, and what could not be written is lost. A
+failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
+that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
+such a failure too. ooRexx answers <code>READY:</code> or 0 in each case and raises
+nothing.</p>
 
                     </main>
 

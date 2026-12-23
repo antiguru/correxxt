@@ -98828,7 +98828,9 @@ NOTREADY spec-stream-open-nodir-zq/x
 <div class="rule" id="r-class.stream.close"><a href="classes/stream.html#r-class.stream.close">[class.stream.close]</a></div>
 <p><code>close</code> closes the stream and answers <code>READY:</code>, and the stream is then
 <code>UNKNOWN</code>; what was written is in the file, and the next use of the stream
-opens it afresh, as <a href="classes/../builtins/stream.html#r-bif.stream.close">CLOSE</a> says. A stream that is not
+opens it afresh, as <a href="classes/../builtins/stream.html#r-bif.stream.close">CLOSE</a> says. When what was written
+cannot reach the file, <code>close</code> answers <code>ERROR:</code> and the host's number and
+raises NOTREADY (<a href="classes/../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A stream that is not
 open has nothing to close: <code>close</code> answers the null string and the state is
 <code>UNKNOWN</code>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close-zq.tmp'
@@ -118238,6 +118240,7 @@ call SysRmDir 'c1zqcgd'
 <pre><code>SysFileMove(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileMove</p>
+<p class="deviations">Deviations: <a href="rexxutil/../deviations.html#deviation-265">D265</a></p>
 <p>SysFileMove gives a file another name. It answers <code>0</code> when the file was moved
 and a number that is not zero when it was not. Both names are read as <a href="rexxutil/index.html">the
 chapter page</a> says for every name.</p>
@@ -118358,7 +118361,10 @@ call SysRmDir 'c1zqmrh'
 </code></pre>
 <div class="rule" id="r-util.sysfilemove.fail"><a href="rexxutil/sysfilemove.html#r-util.sysfilemove.fail">[util.sysfilemove.fail]</a></div>
 <p>SysFileMove answers a number that is not zero when it cannot move, and nothing
-changes: neither name is changed and the files keep their bytes. It answers
+changes: neither name is changed and the files keep their bytes. A move to
+another file system copies the file, and when the copy fails, as on a full
+disk, the call answers the system's number and <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">leaves no part of the
+copy</a>. It answers
 <code>17</code> when <code>source</code> names an entry and <code>target</code> names the same one, under the
 same name, under another name or through a symbolic link; and when <code>target</code>,
 with symbolic links followed, is a regular file, whether <code>source</code> exists or
@@ -118406,6 +118412,11 @@ call SysRmDir 'c1zqmfd'
 2 20
 13 1 0
 </code></pre>
+<div class="rule" id="r-util.sysfilemove.deviation.265"><a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">[util.sysfilemove.deviation.265]</a> <a class="deviation-link" href="rexxutil/../deviations.html#deviation-265">Deviation 265</a></div>
+<p>When SysFileMove moves a file to another file system and cannot write all of
+it, it removes the part it wrote to <code>target</code>, so that <code>target</code> names nothing, as
+before the call. ooRexx answers the same number and keeps <code>source</code> too, but
+leaves that part at <code>target</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="systempfilename"><a class="header" href="#systempfilename">SysTempFileName</a></h1>
 <pre><code>SysTempFileName(template [, filler])
 </code></pre>
@@ -143997,7 +144008,8 @@ abcXYZ
 </code></pre>
 <div class="rule" id="r-bif.charout.close"><a href="builtins/charout.html#r-bif.charout.close">[bif.charout.close]</a></div>
 <p>When both <code>string</code> and <code>start</code> are omitted, CHAROUT closes the stream and
-answers 0. The characters written are in the stream afterwards, and its
+answers 0. The characters written are in the stream afterwards, or
+<a href="builtins/stream.html#r-bif.stream.deviation.265">NOTREADY is raised</a>, and its
 <a href="builtins/index.html#r-bif.index.stream.lifetime">next use</a> opens it afresh. CHAROUT opens a stream
 that is not open in order to close it, so on a file that does not exist
 this creates it; the same is true of every call of CHAROUT, even one that
@@ -149087,7 +149099,8 @@ call sysfiledelete f
 <p>When both <code>string</code> and <code>line</code> are omitted, LINEOUT closes the stream and
 answers 0, as <a href="builtins/charout.html#r-bif.charout.close">CHAROUT given only a name</a> does. A
 file that does not exist is created by it, and the characters written are in
-the file afterwards.
+the file afterwards. When they cannot be written, it <a href="builtins/stream.html#r-bif.stream.deviation.265">answers
+1</a>.
 A standard stream is closed in the same way, and its next use opens it again,
 as <a href="builtins/index.html#r-bif.index.stream.lifetime">the lifetime rule</a> says; ooRexx differs (see
 <a href="builtins/index.html#r-bif.index.stream.lifetime.deviation.98">Deviation 98</a>).</p>
@@ -152377,7 +152390,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-74">D74</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-145">D145</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a>, <a href="builtins/../deviations.html#deviation-255">D255</a></p>
+<p class="deviations">Deviations: <a href="builtins/../deviations.html#deviation-49">D49</a>, <a href="builtins/../deviations.html#deviation-55">D55</a>, <a href="builtins/../deviations.html#deviation-57">D57</a>, <a href="builtins/../deviations.html#deviation-59">D59</a>, <a href="builtins/../deviations.html#deviation-74">D74</a>, <a href="builtins/../deviations.html#deviation-79">D79</a>, <a href="builtins/../deviations.html#deviation-80">D80</a>, <a href="builtins/../deviations.html#deviation-98">D98</a>, <a href="builtins/../deviations.html#deviation-100">D100</a>, <a href="builtins/../deviations.html#deviation-145">D145</a>, <a href="builtins/../deviations.html#deviation-167">D167</a>, <a href="builtins/../deviations.html#deviation-168">D168</a>, <a href="builtins/../deviations.html#deviation-171">D171</a>, <a href="builtins/../deviations.html#deviation-255">D255</a>, <a href="builtins/../deviations.html#deviation-265">D265</a></p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -152850,7 +152863,8 @@ ERROR:2 UNKNOWN 1
 <div class="rule" id="r-bif.stream.open.again"><a href="builtins/stream.html#r-bif.stream.open.again">[bif.stream.open.again]</a></div>
 <p><code>OPEN</code> of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
-write position after the last, and the state is <code>READY</code>.</p>
+write position after the last, and the state is <code>READY</code>. An <code>OPEN</code> that cannot
+write what the program wrote to the stream before <a href="builtins/stream.html#r-bif.stream.deviation.265">fails</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-again.tmp'
 call sysfiledelete f
 call charout f, 'abcdef'
@@ -152994,7 +153008,8 @@ builtin that reads from it, writes to it, counts what is left in it (CHARS
 or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as <a href="builtins/index.html#r-bif.index.stream.lifetime">the lifetime
 rule</a> says. A <code>QUERY</code> or a <code>FLUSH</code> leaves the
-state as it was.</p>
+state as it was. A <code>CLOSE</code> that cannot write what the program wrote before
+<a href="builtins/stream.html#r-bif.stream.deviation.265">says so</a>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close.tmp'
 call sysfiledelete f
 say '['stream(f, 'c', 'close')']' stream(f)
@@ -153014,6 +153029,12 @@ say '['linein()']' stream('stdin')
 <pre><code class="language-output">READY: UNKNOWN
 [] NOTREADY
 </code></pre>
+<div class="rule" id="r-bif.stream.close.unasked"><a href="builtins/stream.html#r-bif.stream.close.unasked">[bif.stream.close.unasked]</a></div>
+<p>A close that the program does not ask for raises nothing, whether or not what
+was written reached the file: that of a stream that a method opened when the
+method returns, that of an instance that the program can no longer reach, and
+that of the streams still open when the program ends. A program that has to
+know asks with <code>FLUSH</code> or <code>CLOSE</code>.</p>
 <div class="rule" id="r-bif.stream.flush"><a href="builtins/stream.html#r-bif.stream.flush">[bif.stream.flush]</a></div>
 <p><code>FLUSH</code> answers <code>READY:</code>. A file can be asked about, or read back, by the
 program through the stream functions as it is, whether <code>FLUSH</code> was used or
@@ -153962,6 +153983,22 @@ operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 <code>SEEK</code> set. After either refusal it can also leave the state <code>NOTREADY:EOF</code>,
 depending on what the stream did before.</p>
+<div class="rule" id="r-bif.stream.deviation.265"><a href="builtins/stream.html#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-265">Deviation 265</a></div>
+<p>An instance may keep characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk, the
+operation that closes the stream says so, also where a read or a query made
+the write that failed. <code>CLOSE</code> answers <code>ERROR:</code> and the host's number for the
+failure; LINEOUT given only a name answers 1; CHAROUT given only a name
+answers 0, the number of characters it was given and did not write; and <code>OPEN</code>
+of a stream that is open answers <code>ERROR:</code> and the host's number, and does not
+open the stream again. Each raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>,
+and the methods of <a href="builtins/../classes/stream.html#r-class.stream.close">the class <code>Stream</code></a> do the same. The
+stream is closed all the same: its state is <code>UNKNOWN</code> afterwards, but <code>ERROR</code>
+for an instance whose <code>open</code> failed, and what could not be written is lost. A
+failure that <code>FLUSH</code> or a write has answered is not answered again. The stream
+that a <a href="builtins/../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
+such a failure too. ooRexx answers <code>READY:</code> or 0 in each case and raises
+nothing.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="strip"><a class="header" href="#strip">STRIP</a></h1>
 <pre><code>STRIP(string [, option] [, chars])
 </code></pre>
@@ -160196,6 +160233,16 @@ correxxt, like the class's other documented methods
 unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing they do needs that, and
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
+<h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
+<p>An operation that closes a stream, or opens an open one again, answers the
+failure of a write that the stream held and raises NOTREADY
+(<a href="builtins/stream.html#r-bif.stream.deviation.265">rule</a>). ooRexx answers <code>READY:</code> or 0 and raises
+nothing, so a program that fills a disk loses lines and is told that all went
+well. Only <code>FLUSH</code> reports the failure there. A <code>SysFileMove</code> to another file
+system that cannot write the whole file removes the part it wrote
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
+owner on 2026-12-23 (#2096).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
 
                     </main>
 

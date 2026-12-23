@@ -2470,6 +2470,16 @@ correxxt, like the class's other documented methods
 unguarded, so <code>isGuarded</code> answers <code>0</code> for them; nothing they do needs that, and
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).</p>
 <p class="deviation-uses">Stated in <a href="classes/commandcontext.html#r-class.commandcontext.deviation.264"><code>class.commandcontext.deviation.264</code></a>.</p>
+<h2 id="deviation-265"><a class="header" href="#deviation-265">265. A write that fails is not hidden</a></h2>
+<p>An operation that closes a stream, or opens an open one again, answers the
+failure of a write that the stream held and raises NOTREADY
+(<a href="builtins/stream.html#r-bif.stream.deviation.265">rule</a>). ooRexx answers <code>READY:</code> or 0 and raises
+nothing, so a program that fills a disk loses lines and is told that all went
+well. Only <code>FLUSH</code> reports the failure there. A <code>SysFileMove</code> to another file
+system that cannot write the whole file removes the part it wrote
+(<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
+owner on 2026-12-23 (#2096).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
 
                     </main>
 

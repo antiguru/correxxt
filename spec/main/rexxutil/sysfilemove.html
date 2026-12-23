@@ -177,6 +177,7 @@
 <pre><code>SysFileMove(source, target)
 </code></pre>
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFileMove</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-265">D265</a></p>
 <p>SysFileMove gives a file another name. It answers <code>0</code> when the file was moved
 and a number that is not zero when it was not. Both names are read as <a href="index.html">the
 chapter page</a> says for every name.</p>
@@ -297,7 +298,10 @@ call SysRmDir 'c1zqmrh'
 </code></pre>
 <div class="rule" id="r-util.sysfilemove.fail"><a href="#r-util.sysfilemove.fail">[util.sysfilemove.fail]</a></div>
 <p>SysFileMove answers a number that is not zero when it cannot move, and nothing
-changes: neither name is changed and the files keep their bytes. It answers
+changes: neither name is changed and the files keep their bytes. A move to
+another file system copies the file, and when the copy fails, as on a full
+disk, the call answers the system's number and <a href="#r-util.sysfilemove.deviation.265">leaves no part of the
+copy</a>. It answers
 <code>17</code> when <code>source</code> names an entry and <code>target</code> names the same one, under the
 same name, under another name or through a symbolic link; and when <code>target</code>,
 with symbolic links followed, is a regular file, whether <code>source</code> exists or
@@ -345,6 +349,11 @@ call SysRmDir 'c1zqmfd'
 2 20
 13 1 0
 </code></pre>
+<div class="rule" id="r-util.sysfilemove.deviation.265"><a href="#r-util.sysfilemove.deviation.265">[util.sysfilemove.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
+<p>When SysFileMove moves a file to another file system and cannot write all of
+it, it removes the part it wrote to <code>target</code>, so that <code>target</code> names nothing, as
+before the call. ooRexx answers the same number and keeps <code>source</code> too, but
+leaves that part at <code>target</code>.</p>
 
                     </main>
 

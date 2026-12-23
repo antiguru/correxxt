@@ -1561,7 +1561,9 @@ NOTREADY spec-stream-open-nodir-zq/x
 <div class="rule" id="r-class.stream.close"><a href="#r-class.stream.close">[class.stream.close]</a></div>
 <p><code>close</code> closes the stream and answers <code>READY:</code>, and the stream is then
 <code>UNKNOWN</code>; what was written is in the file, and the next use of the stream
-opens it afresh, as <a href="../builtins/stream.html#r-bif.stream.close">CLOSE</a> says. A stream that is not
+opens it afresh, as <a href="../builtins/stream.html#r-bif.stream.close">CLOSE</a> says. When what was written
+cannot reach the file, <code>close</code> answers <code>ERROR:</code> and the host's number and
+raises NOTREADY (<a href="../builtins/stream.html#r-bif.stream.deviation.265">Deviation 265</a>). A stream that is not
 open has nothing to close: <code>close</code> answers the null string and the state is
 <code>UNKNOWN</code>.</p>
 <pre><code class="language-rexx">f = 'spec-stream-close-zq.tmp'

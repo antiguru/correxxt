@@ -354,7 +354,8 @@ call sysfiledelete f
 <p>When both <code>string</code> and <code>line</code> are omitted, LINEOUT closes the stream and
 answers 0, as <a href="charout.html#r-bif.charout.close">CHAROUT given only a name</a> does. A
 file that does not exist is created by it, and the characters written are in
-the file afterwards.
+the file afterwards. When they cannot be written, it <a href="stream.html#r-bif.stream.deviation.265">answers
+1</a>.
 A standard stream is closed in the same way, and its next use opens it again,
 as <a href="index.html#r-bif.index.stream.lifetime">the lifetime rule</a> says; ooRexx differs (see
 <a href="index.html#r-bif.index.stream.lifetime.deviation.98">Deviation 98</a>).</p>
