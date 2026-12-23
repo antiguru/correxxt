@@ -103088,16 +103088,13 @@ another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
 and run its prologue once (<a href="environment/search.html#r-env.search.required.deviation.236">the rule of Deviation
 236</a>). While an activity installs a package
-and runs its prologue, a load of that package by <code>new</code> or <code>loadPackage</code> in
-another activity, from a clause that is not inside a nested construct such as
-INTERPRET or the prologue of a package, waits until the prologue has ended,
-whether it returned or raised (<a href="environment/../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then
-answers the package, which is not run again; a subclass of <code>Package</code> makes the
-package its instance and sends it <code>INIT</code> after the wait. Such a load inside a
-nested construct, and the installation of a <code>::REQUIRES</code> that names the
-package, wait for a prologue that runs beneath them, and the wait is refused as
-<a href="environment/../concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says. A load of the package from
-inside its own prologue, in the activity that runs it, is answered at once.
+and runs its prologue, a load of that package in another activity, by <code>new</code>,
+<code>loadPackage</code> or the installation of a <code>::REQUIRES</code>, waits until the prologue
+has ended, whether it returned or raised
+(<a href="environment/../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then answers the package, which
+is not run again; a subclass of <code>Package</code> makes the package its instance and
+sends it <code>INIT</code> after the wait. A load of the package from inside its own
+prologue, in the activity that runs it, is answered at once.
 A load of the package that native code makes through the interface's
 <code>LoadPackage</code> or <code>LoadPackageFromData</code> does not wait either: it answers the
 package at once, while the prologue may still run (<a href="environment/search.html#r-env.search.required.deviation.238">the rule of Deviation
@@ -109841,7 +109838,7 @@ asks for results in a fixed order; it never relies on how long an activity
 takes, and the output of such an example is the same on every run.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-13">D13</a>, <a href="concurrency/../deviations.html#deviation-16">D16</a>, <a href="concurrency/../deviations.html#deviation-18">D18</a>, <a href="concurrency/../deviations.html#deviation-20">D20</a>, <a href="concurrency/../deviations.html#deviation-67">D67</a></p>
+<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-13">D13</a>, <a href="concurrency/../deviations.html#deviation-16">D16</a>, <a href="concurrency/../deviations.html#deviation-20">D20</a>, <a href="concurrency/../deviations.html#deviation-67">D67</a></p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -110547,14 +110544,13 @@ activities that are not waiting share the time fairly, is not specified, and
 so is how soon an activity whose wait has ended runs again. When several
 activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
-library hold every activity, and some busy-waiting code in nested constructs
-does not end; they are the cases of <a href="concurrency/../deviations.html#deviation-16">Deviation
-16</a> and
-<a href="concurrency/activities.html#r-conc.activities.deviation.18">Deviation 18</a>. A wait inside a nested
-construct that only an activity suspended beneath it can end is refused, as
-<a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says; the load of a package whose
-prologue another activity runs, made inside INTERPRET, inside the prologue of
-another package or by the installation of a <code>::REQUIRES</code>, is such a wait.
+library hold every activity; they are the case of <a href="concurrency/../deviations.html#deviation-16">Deviation
+16</a>. An activity that waits
+inside a nested construct, such as INTERPRET, the prologue of a package or the
+installation of a <code>::REQUIRES</code>, lets the others go on too, and goes on itself
+once its wait has ended, whatever they do then. Where more of them wait so than
+the interpreter has threads for, a wait that only an activity suspended beneath
+it can end is refused, as <a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says.
 A <code>lineIn</code> of a queue that the API service holds, a named queue or the session
 queue once a command has started, waits for other processes too, any of which
 may add the line: it is never refused as a wait that nothing can end, and
@@ -110583,10 +110579,57 @@ say w~result o~result
 <pre><code class="language-output">the program goes on while the waiter waits
 waited and passed opened
 </code></pre>
+<pre><code class="language-rexx">say 'start'
+f = .flag~new
+a = f~start('waitForFlag')
+s = f~start('setAndWait', a)
+say s~result
+::class flag
+::attribute done unguarded
+::method init
+  expose done
+  done = 0
+::method waitForFlag unguarded
+  interpret "do while \self~done; end"
+  return 'A ended'
+::method setAndWait unguarded
+  use arg a
+  self~done = 1
+  interpret "r = a~result"
+  return 'S saw' r
+</code></pre>
+<pre><code class="language-output">start
+S saw A ended
+</code></pre>
+<pre><code class="language-rexx">say 'start'
+.local~inside = .false; .local~flag = .false
+o = .k~new
+h = o~start('holder')
+do until .local~inside; end
+s = o~start('asker')
+say s~result
+say h~result
+::class k
+::method holder unguarded
+  self~run(.method~new('h', .array~of('.local~inside = .true',,
+    'do until .local~flag; end', 'return "held"')))
+  return 'H ended'
+::method asker unguarded
+  .local~flag = .true
+  return self~run(.method~new('p', 'return "S ran"'))
+</code></pre>
+<pre><code class="language-output">start
+S ran
+H ended
+</code></pre>
 <blockquote>
-<p><strong>Note.</strong> The program prints a line and starts a second message while the
+<p><strong>Note.</strong> The first example prints a line and starts a second message while the
 first waits on a guard; the first can end only because the program and the
-second message ran while it waited.</p>
+second message ran while it waited. In the second, one message waits in an
+INTERPRET until a flag is set, and the other sets the flag and then waits,
+in an INTERPRET, for the first one's result. In the third a method that <code>run</code>
+runs keeps the lock of the object and waits for a flag; the method that sets
+the flag then asks, in a method that <code>run</code> runs, for the same lock.</p>
 </blockquote>
 <h2 id="deviations-84"><a class="header" href="#deviations-84">Deviations</a></h2>
 <div class="rule" id="r-conc.activities.deviation.13"><a href="concurrency/activities.html#r-conc.activities.deviation.13">[conc.activities.deviation.13]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-13">Deviation 13</a></div>
@@ -110602,13 +110645,6 @@ written to yet, no other activity runs a clause either; they go on once it
 returns. In ooRexx the other activities run during the wait (<a href="concurrency/../deviations.html#deviation-16">Deviation
 16</a>). A test shows
 this, since the wait needs a writer outside the program.</p>
-<div class="rule" id="r-conc.activities.deviation.18"><a href="concurrency/activities.html#r-conc.activities.deviation.18">[conc.activities.deviation.18]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-18">Deviation 18</a></div>
-<p>Two activities that each busy-wait inside nested constructs, such as
-<code>INTERPRET</code>, for a variable that only the other sets, where the program must
-run the other for either to go on, never end. The program prints nothing of
-what they would return, and neither activity gets past its wait. ooRexx
-preempts both and they complete (<a href="concurrency/../deviations.html#deviation-18">Deviation
-18</a>).</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="concurrency/activities.html#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the
@@ -111568,17 +111604,24 @@ does with a wait that nothing can end.</p>
 </blockquote>
 <h2 id="deviations-85"><a class="header" href="#deviations-85">Deviations</a></h2>
 <div class="rule" id="r-conc.locks.deviation.14"><a href="concurrency/locks.html#r-conc.locks.deviation.14">[conc.locks.deviation.14]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-14">Deviation 14</a></div>
-<p>An activity that waits inside a nested construct, such as the code of an
+<p>While an activity waits inside a nested construct, such as the code of an
 INTERPRET, a method that <a href="concurrency/../classes/object.html#r-class.object.run"><code>run</code></a> runs, a package's prologue
-or the installation of a <code>::REQUIRES</code>, for something, such as a lock, a result,
-the change of a variable, a line of a queue (<a href="concurrency/../classes/rexxqueue.html#r-class.rexxqueue.linein">rule</a>)
-or the end of a package's prologue (<a href="concurrency/../environment/search.html#r-env.search.required">rule</a>), that only
-an activity that is suspended beneath it can provide is refused, and the
-program ends with exit code 120. ooRexx runs each activity on a thread of its
-own, so the activity that waits is not in the way of the one that must go on,
-and the program ends normally. The refusal comes once nothing else can run, and
-only where the wait provably never ends: while no native code from outside the
-interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
+or the installation of a <code>::REQUIRES</code>, the other activities go on
+(<a href="concurrency/activities.html#r-conc.activities.waiting">the waits</a>), on a thread that the interpreter
+gives them. At most 256 such waits get a thread at a time, 4 on a 32-bit
+platform and fewer where the process may use little address space. At a wait
+beyond these, where the system gives no further thread, and at
+a wait in a callback (<a href="concurrency/../native/threads.html#r-native.threads.attach.deviation.178">Deviation
+178</a>), the other activities run above
+the wait, and those suspended beneath it go on only once it has ended. A wait
+for something, such as a lock, a result, the change of a variable, a line of a
+queue (<a href="concurrency/../classes/rexxqueue.html#r-class.rexxqueue.linein">rule</a>) or the end of a package's prologue
+(<a href="concurrency/../environment/search.html#r-env.search.required">rule</a>), that only an activity suspended so can provide
+is refused, and the program ends with exit code 120. ooRexx runs each activity
+on a thread of its own, so the activity that waits is not in the way of the one
+that must go on, and the program ends normally. The refusal comes once nothing
+else can run, and only where the wait provably never ends: while no native code
+from outside the interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
 wait that another process may end always goes on: one for a line of a queue that
@@ -111606,16 +111649,29 @@ handler runs. Where the wait is not pinned, and in ooRexx, a wait for a result
 ends first in the error the activity beneath ends in: with no trap or CATCH
 clause for SYNTAX, the handler does not run, and the program ends with exit
 code 252.
-In the first example the first message waits in an INTERPRET until a flag is
-set; the second sets the flag and then waits, in an INTERPRET, for the first
-one's result. In the second a method that <code>run</code> runs keeps the lock of the
-object and waits for a flag; the method that sets the flag then asks, in a
-method that <code>run</code> runs, for the same lock.</p>
+A HALT sent to an activity suspended so is taken only once the wait has ended,
+where ooRexx takes it at the activity's next clause. Two activities that
+busy-wait on each other so, each for a variable that only the other sets, never
+end, where ooRexx preempts both and they complete.
+In the example 300 methods wait in an INTERPRET for a message that the program
+sends at its end, more than get a thread. Of the two messages started after
+them the first waits in an INTERPRET until a flag is set; the second sets the
+flag and then waits, in an INTERPRET, for the first one's result. With 3 in
+place of 300 the program ends normally.</p>
 <pre><code class="language-rexx">say 'start'
+m = .message~new('abc', 'length')
+do 300
+  .w~new~start('waitFor', m)
+end
 f = .flag~new
 a = f~start('waitForFlag')
 s = f~start('setAndWait', a)
 say s~result
+m~send
+::class w
+::method waitFor
+  use arg m
+  interpret "length = m~result"
 ::class flag
 ::attribute done unguarded
 ::method init
@@ -111629,26 +111685,6 @@ say s~result
   self~done = 1
   interpret "r = a~result"
   return 'S saw' r
-</code></pre>
-<pre><code class="language-output rc=120">start
-</code></pre>
-<p class="example-status">Exit code 120.</p>
-<pre><code class="language-rexx">say 'start'
-.local~inside = .false; .local~flag = .false
-o = .k~new
-h = o~start('holder')
-do until .local~inside; end
-s = o~start('asker')
-say s~result
-say h~result
-::class k
-::method holder unguarded
-  self~run(.method~new('h', .array~of('.local~inside = .true',,
-    'do until .local~flag; end', 'return "held"')))
-  return 'H ended'
-::method asker unguarded
-  .local~flag = .true
-  return self~run(.method~new('p', 'return "S ran"'))
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
@@ -111849,10 +111885,7 @@ onStem: woke
 offStem: woke
 </code></pre>
 <blockquote>
-<p><strong>Note.</strong> Two more deviations touch what activities do while they wait.
-<a href="concurrency/activities.html#r-conc.activities.deviation.18">Deviation 18</a> says that two activities
-that busy-wait on each other inside nested constructs never end, where
-ooRexx preempts both. <a href="concurrency/../deviations.html#deviation-22">Deviation
+<p><strong>Note.</strong> <a href="concurrency/../deviations.html#deviation-22">Deviation
 22</a> says that
 correxxt gives racing activities one fixed order, which ooRexx may give
 rarely or not at all.</p>
@@ -111896,10 +111929,8 @@ description, and an error that no call traps ends the message with <code>4.1</co
 sees HALT with the description that <code>halt</code> was given. Which clause of the
 target is the first to see a HALT that is sent while the target runs is not
 specified (<a href="concurrency/../deviations.html#deviation-22">Deviation
-22</a>). <a href="concurrency/../deviations.html#deviation-17">Deviation
-17</a> names a case
-in which correxxt takes such a HALT only when a nested region that runs
-beneath the activity has ended; no example here shows it.</p>
+22</a>). <a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> names a case in which correxxt
+takes such a HALT only when another activity's nested wait has ended.</p>
 <pre><code class="language-rexx">g = .gate~new
 m1 = g~start('own')
 m2 = g~start('caller', 'halt')
@@ -115440,19 +115471,26 @@ call blocks runs on that thread, and a callback of the blocked call itself,
 made while that callback waits in a native call of its own, runs then too. A
 further known limit holds there: a callback sent again for a guard lock that
 another activity holds runs only once a thread can be had to run that
-activity, or once the call has returned (#1752, #1791). The tests of this
+activity, or once the call has returned (#1752, #1791). Once the call has
+returned, its activity goes on as a ready activity does, also while an
+activity that ran meanwhile is inside a nested construct. The tests of this
 rule need a call that blocks until another activity acts, or an API service
 that does not answer, so they run outside this page.</p>
 <div class="rule" id="r-native.threads.blocking.deviation.235"><a href="native/threads.html#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a> <a class="deviation-link" href="native/../deviations.html#deviation-235">Deviation 235</a></div>
 <p>A call or a wait for the service that has blocked for longer than a scheduling
 slice has the other activities run on another thread meanwhile; one that
-returns within the slice runs none. Once the blocked call has returned, its
-activity goes on only when the activity running on that thread has left every
-nested construct it entered, such as INTERPRET, a method that <code>run</code> runs or an
-<code>UNINIT</code> method that a collection runs (<a href="native/../deviations.html#deviation-235">Deviation
+returns within the slice runs none (<a href="native/../deviations.html#deviation-235">Deviation
 235</a>).
-ooRexx lets it go on at once. The tests of this rule need a call that blocks,
-so they run outside this page.</p>
+ooRexx runs them throughout the call. Once the blocked call has returned, its
+activity goes on as a ready activity does, also where the activity running on
+that thread is inside a nested construct, such as INTERPRET, a method that
+<code>run</code> runs or an <code>UNINIT</code> method that a collection runs. A call made by a
+callback, where the thread that lent the baton for the callback runs the
+others, is the exception: its activity goes on only once that thread has left
+each nested construct it entered meanwhile (#1701). A construct there that
+waits for that activity waits until its wait ends some other way, or for ever.
+ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
+they run outside this page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.178"><a href="native/threads.html#r-native.threads.attach.deviation.178">[native.threads.attach.deviation.178]</a> <a class="deviation-link" href="native/../deviations.html#deviation-178">Deviation 178</a></div>
 <p>While a message that an attached thread sends runs, the activity that was
 running when it arrived makes no progress in Rexx clauses (<a href="native/../deviations.html#deviation-178">Deviation
@@ -153856,14 +153894,20 @@ waits; in ooRexx they keep running. A halt during the read therefore misses an
 activity that has not yet started to run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.13">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.13"><code>conc.activities.deviation.13</code></a>. Cited in <a href="instructions/parse.html">PARSE</a>, <a href="concurrency/halt.html">Halt and program end</a>.</p>
-<h2 id="deviation-14"><a class="header" href="#deviation-14">14. A nested wait only a buried activity can end</a></h2>
-<p>An activity waiting inside a nested construct, such as INTERPRET, a method that
-<code>run</code> runs, a package's prologue or the installation of a <code>::REQUIRES</code>, for
+<h2 id="deviation-14"><a class="header" href="#deviation-14">14. A nested wait once no thread is left for the others</a></h2>
+<p>Where an activity waits inside a nested construct, such as INTERPRET, a method
+that <code>run</code> runs, a package's prologue or the installation of a <code>::REQUIRES</code>,
+the other activities go on, as in ooRexx, on a thread that the interpreter
+gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
+and fewer where the process may use little address space. At a wait beyond
+these, where the system gives no further thread, and at a wait
+in a callback (<a href="native/threads.html#r-native.threads.attach.deviation.178">Deviation 178</a>), the
+activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
-queue or the end of a package's prologue, that only an activity suspended
-beneath it can provide is refused, exit code 120. ooRexx runs each activity on
-its own thread and completes. The refusal comes once nothing else can run, and
-only where the wait provably never ends: while no native code from outside the
+queue or the end of a package's prologue, that only such an activity can
+provide is then refused, exit code 120. ooRexx runs each activity on its own
+thread and completes. The refusal comes once nothing else can run, and only
+where the wait provably never ends: while no native code from outside the
 interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
@@ -153874,11 +153918,20 @@ so, and the program otherwise runs as it would without the line. A HALT the
 host asks for ends such a wait where it ends the same wait elsewhere. Under a
 <code>SIGNAL ON HALT</code> trap that HALT runs the trap's handler, while in ooRexx a wait
 for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A trace line's delivery that holds a guard and
-spins inside a nested construct until another activity acts (<a href="concurrency/locks.html#r-conc.locks.trace.deviation.14">the locks page's
-rule</a>) follows the same switch: it is refused
-only while no such code is present.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="environment/search.html">Search</a>, <a href="concurrency/activities.html">Activities</a>, <a href="native/threads.html">Threads and halting</a>, <a href="deviations.html#deviation-178">Deviation 178</a>, <a href="deviations.html#deviation-238">Deviation 238</a>.</p>
+program ends with exit code 252. A HALT sent to an activity that is suspended
+so is taken only once the wait above it has ended, where ooRexx takes it at the
+activity's next clause, and two activities that then busy-wait on each other
+never end. A trace line's delivery that holds a guard and spins inside a nested
+construct until another activity acts (<a href="concurrency/locks.html#r-conc.locks.trace.deviation.14">the locks page's
+rule</a>) keeps the others from running whether
+or not a thread is left, and follows the same switch: it is refused only while
+no such code is present.</p>
+<p>On a 32-bit platform the stack of each thread that such a wait gets takes the
+address space of about 255 activities. There about 3,770 activities can be
+alive at once while no wait has a thread, about 3,000 beside three that do and
+about 2,740 beside four, and a program that starts more ends with a memory
+allocation failure. Ruled by the owner on 2026-12-23 (#2062).</p>
+<p class="deviation-uses">Stated in <a href="concurrency/locks.html#r-conc.locks.deviation.14"><code>conc.locks.deviation.14</code></a>, <a href="concurrency/locks.html#r-conc.locks.trace.deviation.14"><code>conc.locks.trace.deviation.14</code></a>. Cited in <a href="concurrency/activities.html">Activities</a>, <a href="concurrency/halt.html">Halt and program end</a>, <a href="native/threads.html">Threads and halting</a>, <a href="deviations.html#deviation-17">Deviation 17</a>, <a href="deviations.html#deviation-18">Deviation 18</a>, <a href="deviations.html#deviation-178">Deviation 178</a>, <a href="deviations.html#deviation-238">Deviation 238</a>.</p>
 <h2 id="deviation-15"><a class="header" href="#deviation-15">15. Withdrawn</a></h2>
 <p>A REPLY inside a labelled DO group runs as it does in ooRexx.</p>
 <h2 id="deviation-16"><a class="header" href="#deviation-16">16. Blocking operations hold every activity</a></h2>
@@ -153887,15 +153940,14 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 (<a href="concurrency/activities.html#r-conc.activities.deviation.16">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.16"><code>conc.activities.deviation.16</code></a>. Cited in <a href="builtins/chars.html">CHARS</a>.</p>
-<h2 id="deviation-17"><a class="header" href="#deviation-17">17. HALT of an activity with a nested region</a></h2>
-<p>A HALT sent to an activity that has a nested region running beneath it is
-taken only when that region ends. ooRexx takes it at the activity's next
-clause.</p>
-<p class="deviation-uses">Cited in <a href="concurrency/halt.html">Halt and program end</a>.</p>
-<h2 id="deviation-18"><a class="header" href="#deviation-18">18. Nested busy-waiters</a></h2>
-<p>Two activities that busy-wait on each other inside nested constructs never
-end. ooRexx preempts both and they complete.</p>
-<p class="deviation-uses">Stated in <a href="concurrency/activities.html#r-conc.activities.deviation.18"><code>conc.activities.deviation.18</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>.</p>
+<h2 id="deviation-17"><a class="header" href="#deviation-17">17. Withdrawn</a></h2>
+<p>A HALT sent to an activity while others run during its nested wait is taken at
+the activity's next clause, as in ooRexx, except as
+<a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says. Withdrawn on 2026-12-23.</p>
+<h2 id="deviation-18"><a class="header" href="#deviation-18">18. Withdrawn</a></h2>
+<p>Two activities that busy-wait on each other inside nested constructs complete,
+as in ooRexx, except as <a href="concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says.
+Withdrawn on 2026-12-23.</p>
 <h2 id="deviation-19"><a class="header" href="#deviation-19">19. Callback from a foreign thread</a></h2>
 <p>correxxt refuses callbacks through a call context from a thread that is
 running no native call of the interpreter. It also refuses callbacks through
@@ -155123,7 +155175,7 @@ nothing is said. ooRexx runs each attached thread's messages on that thread,
 alongside the other activities, and each such program completes. Issue #681
 tracks doing the same. Holding a library routine's call back with the messages
 was ruled by the owner on 2026-12-11 (#765).</p>
-<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.attach.deviation.178"><code>native.threads.attach.deviation.178</code></a>. Cited in <a href="native/loading.html">Loading</a>.</p>
+<p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.attach.deviation.178"><code>native.threads.attach.deviation.178</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>, <a href="native/loading.html">Loading</a>, <a href="deviations.html#deviation-14">Deviation 14</a>.</p>
 <h2 id="deviation-179"><a class="header" href="#deviation-179">179. Withdrawn</a></h2>
 <p>The language level: correxxt implements level 6.07, the level of ooRexx, and
 reads 6.07 where ooRexx does, the required level of a compiled image included.
@@ -155650,19 +155702,22 @@ UDPSocket</a>. Withdrawn on 2026-12-21.</p>
 <p>A <code>UDPSocket</code>'s <code>peek</code> leaves an error the system reported for the next
 <code>receive</code> on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">rule for
 UDPSocket</a>. Withdrawn on 2026-12-21.</p>
-<h2 id="deviation-235"><a class="header" href="#deviation-235">235. A blocked native call returns after a nested construct it let run</a></h2>
+<h2 id="deviation-235"><a class="header" href="#deviation-235">235. A blocked native call runs the others after a slice, and a callback's may return late</a></h2>
 <p>While a call into a native library that is not built in, or a wait for an
-answer of the API service, has kept an activity off the interpreter for longer
-than a scheduling slice, the other activities run on another thread
-(<a href="native/threads.html#r-native.threads.blocking.deviation.235">rule</a>). One that enters a nested
-construct there, such as INTERPRET, a method that <code>run</code> runs or an <code>UNINIT</code>
-method that a collection runs, holds the blocked activity back once its call
-has returned, until the construct ends; a construct that waits for the blocked
-activity to act waits until its wait ends some other way, or for ever. ooRexx
-runs each activity on its own thread, so the call's activity goes on as soon as
-the call returns. A call that returns within the slice runs no other activity
-and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
-redesigns the hand-back.</p>
+answer of the API service, keeps an activity off the interpreter, the other
+activities run on another thread only once it has done so for longer than a
+scheduling slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">rule</a>); a call
+that returns within the slice runs no other activity. ooRexx runs each
+activity on its own thread, so the others run throughout the call. Once the
+call has returned, its activity goes on as a ready activity does, also where
+the thread running the others is inside a nested construct, such as INTERPRET,
+a method that <code>run</code> runs or an <code>UNINIT</code> method that a collection runs; ooRexx
+lets it go on at once. A call made by a callback, where the thread that lent the
+baton for the callback runs the others, goes on only once that thread has left
+each nested construct it entered meanwhile (#1701); one there that waits for
+that activity waits until its wait ends some other way, or for ever. Ruled by
+the owner on 2026-12-16 (#1701). It held every call's activity back until such a
+construct ended, until the redesign that ruling called for narrowed it.</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.blocking.deviation.235"><code>native.threads.blocking.deviation.235</code></a>.</p>
 <h2 id="deviation-236"><a class="header" href="#deviation-236">236. A macro package that two activities load at once is installed once</a></h2>
 <p>When a <code>::REQUIRES</code> directive, or <code>new</code> or <code>loadPackage</code> of <code>Package</code>, in one

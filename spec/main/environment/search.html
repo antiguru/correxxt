@@ -592,16 +592,13 @@ another activity makes of the name or of the file meanwhile is answered in the
 same way, so that two activities that load one name at once install one package
 and run its prologue once (<a href="#r-env.search.required.deviation.236">the rule of Deviation
 236</a>). While an activity installs a package
-and runs its prologue, a load of that package by <code>new</code> or <code>loadPackage</code> in
-another activity, from a clause that is not inside a nested construct such as
-INTERPRET or the prologue of a package, waits until the prologue has ended,
-whether it returned or raised (<a href="../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then
-answers the package, which is not run again; a subclass of <code>Package</code> makes the
-package its instance and sends it <code>INIT</code> after the wait. Such a load inside a
-nested construct, and the installation of a <code>::REQUIRES</code> that names the
-package, wait for a prologue that runs beneath them, and the wait is refused as
-<a href="../concurrency/locks.html#r-conc.locks.deviation.14">Deviation 14</a> says. A load of the package from
-inside its own prologue, in the activity that runs it, is answered at once.
+and runs its prologue, a load of that package in another activity, by <code>new</code>,
+<code>loadPackage</code> or the installation of a <code>::REQUIRES</code>, waits until the prologue
+has ended, whether it returned or raised
+(<a href="../concurrency/activities.html#r-conc.activities.waiting">the waits</a>), and then answers the package, which
+is not run again; a subclass of <code>Package</code> makes the package its instance and
+sends it <code>INIT</code> after the wait. A load of the package from inside its own
+prologue, in the activity that runs it, is answered at once.
 A load of the package that native code makes through the interface's
 <code>LoadPackage</code> or <code>LoadPackageFromData</code> does not wait either: it answers the
 package at once, while the prologue may still run (<a href="#r-env.search.required.deviation.238">the rule of Deviation

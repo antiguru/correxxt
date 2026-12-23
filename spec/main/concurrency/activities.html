@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-13">D13</a>, <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-18">D18</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-67">D67</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-13">D13</a>, <a href="../deviations.html#deviation-16">D16</a>, <a href="../deviations.html#deviation-20">D20</a>, <a href="../deviations.html#deviation-67">D67</a></p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -881,14 +881,13 @@ activities that are not waiting share the time fairly, is not specified, and
 so is how soon an activity whose wait has ended runs again. When several
 activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
-library hold every activity, and some busy-waiting code in nested constructs
-does not end; they are the cases of <a href="../deviations.html#deviation-16">Deviation
-16</a> and
-<a href="#r-conc.activities.deviation.18">Deviation 18</a>. A wait inside a nested
-construct that only an activity suspended beneath it can end is refused, as
-<a href="locks.html#r-conc.locks.deviation.14">Deviation 14</a> says; the load of a package whose
-prologue another activity runs, made inside INTERPRET, inside the prologue of
-another package or by the installation of a <code>::REQUIRES</code>, is such a wait.
+library hold every activity; they are the case of <a href="../deviations.html#deviation-16">Deviation
+16</a>. An activity that waits
+inside a nested construct, such as INTERPRET, the prologue of a package or the
+installation of a <code>::REQUIRES</code>, lets the others go on too, and goes on itself
+once its wait has ended, whatever they do then. Where more of them wait so than
+the interpreter has threads for, a wait that only an activity suspended beneath
+it can end is refused, as <a href="locks.html#r-conc.locks.deviation.14">Deviation 14</a> says.
 A <code>lineIn</code> of a queue that the API service holds, a named queue or the session
 queue once a command has started, waits for other processes too, any of which
 may add the line: it is never refused as a wait that nothing can end, and
@@ -917,10 +916,57 @@ say w~result o~result
 <pre><code class="language-output">the program goes on while the waiter waits
 waited and passed opened
 </code></pre>
+<pre><code class="language-rexx">say 'start'
+f = .flag~new
+a = f~start('waitForFlag')
+s = f~start('setAndWait', a)
+say s~result
+::class flag
+::attribute done unguarded
+::method init
+  expose done
+  done = 0
+::method waitForFlag unguarded
+  interpret "do while \self~done; end"
+  return 'A ended'
+::method setAndWait unguarded
+  use arg a
+  self~done = 1
+  interpret "r = a~result"
+  return 'S saw' r
+</code></pre>
+<pre><code class="language-output">start
+S saw A ended
+</code></pre>
+<pre><code class="language-rexx">say 'start'
+.local~inside = .false; .local~flag = .false
+o = .k~new
+h = o~start('holder')
+do until .local~inside; end
+s = o~start('asker')
+say s~result
+say h~result
+::class k
+::method holder unguarded
+  self~run(.method~new('h', .array~of('.local~inside = .true',,
+    'do until .local~flag; end', 'return "held"')))
+  return 'H ended'
+::method asker unguarded
+  .local~flag = .true
+  return self~run(.method~new('p', 'return "S ran"'))
+</code></pre>
+<pre><code class="language-output">start
+S ran
+H ended
+</code></pre>
 <blockquote>
-<p><strong>Note.</strong> The program prints a line and starts a second message while the
+<p><strong>Note.</strong> The first example prints a line and starts a second message while the
 first waits on a guard; the first can end only because the program and the
-second message ran while it waited.</p>
+second message ran while it waited. In the second, one message waits in an
+INTERPRET until a flag is set, and the other sets the flag and then waits,
+in an INTERPRET, for the first one's result. In the third a method that <code>run</code>
+runs keeps the lock of the object and waits for a flag; the method that sets
+the flag then asks, in a method that <code>run</code> runs, for the same lock.</p>
 </blockquote>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-conc.activities.deviation.13"><a href="#r-conc.activities.deviation.13">[conc.activities.deviation.13]</a> <a class="deviation-link" href="../deviations.html#deviation-13">Deviation 13</a></div>
@@ -936,13 +982,6 @@ written to yet, no other activity runs a clause either; they go on once it
 returns. In ooRexx the other activities run during the wait (<a href="../deviations.html#deviation-16">Deviation
 16</a>). A test shows
 this, since the wait needs a writer outside the program.</p>
-<div class="rule" id="r-conc.activities.deviation.18"><a href="#r-conc.activities.deviation.18">[conc.activities.deviation.18]</a> <a class="deviation-link" href="../deviations.html#deviation-18">Deviation 18</a></div>
-<p>Two activities that each busy-wait inside nested constructs, such as
-<code>INTERPRET</code>, for a variable that only the other sets, where the program must
-run the other for either to go on, never end. The program prints nothing of
-what they would return, and neither activity gets past its wait. ooRexx
-preempts both and they complete (<a href="../deviations.html#deviation-18">Deviation
-18</a>).</p>
 <div class="rule" id="r-conc.activities.deviation.20"><a href="#r-conc.activities.deviation.20">[conc.activities.deviation.20]</a> <a class="deviation-link" href="../deviations.html#deviation-20">Deviation 20</a></div>
 <p>A wait that no other activity, alarm, ticker or call can end is refused, and
 the program ends with exit code 120. It is, for instance, the wait for the

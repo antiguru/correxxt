@@ -398,9 +398,9 @@
 <a href=#398 id=398 data-nosnippet>398</a>    }
 <a href=#399 id=399 data-nosnippet>399</a>
 <a href=#400 id=400 data-nosnippet>400</a>    <span class="doccomment">/// A halt readies a deadline-woken activity that a nested loop has set
-<a href=#401 id=401 data-nosnippet>401</a>    /// aside only once: main's timed wait in an `INTERPRET` is due while
-<a href=#402 id=402 data-nosnippet>402</a>    /// another activity's pinned wait runs a busy one, and a second entry would
-<a href=#403 id=403 data-nosnippet>403</a>    /// end main's later `SysSleep` at once. The halt queued in the `INTERPRET`
+<a href=#401 id=401 data-nosnippet>401</a>    /// aside only once: without threads, main's timed wait in an `INTERPRET` is
+<a href=#402 id=402 data-nosnippet>402</a>    /// due while another activity's pinned wait above it runs a busy one, and a
+<a href=#403 id=403 data-nosnippet>403</a>    /// second entry would end main's later `SysSleep` at once. The halt queued in the `INTERPRET`
 <a href=#404 id=404 data-nosnippet>404</a>    /// runs main's handler at the `INTERPRET` clause's end
 <a href=#405 id=405 data-nosnippet>405</a>    /// (`r[instr.interpret.deviation.199]`), before the sleep.
 <a href=#406 id=406 data-nosnippet>406</a>    </span><span class="attr">#[test]
@@ -413,22 +413,21 @@
 <a href=#413 id=413 data-nosnippet>413</a>            <span class="kw">super</span>::PENDING.store(<span class="bool-val">true</span>, <span class="kw">super</span>::Ordering::Release);
 <a href=#414 id=414 data-nosnippet>414</a>            <span class="kw">crate</span>::timer::serve_signal();
 <a href=#415 id=415 data-nosnippet>415</a>        });
-<a href=#416 id=416 data-nosnippet>416</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program(
-<a href=#417 id=417 data-nosnippet>417</a>            <span class="string">"/no/such/dir/t.rex"</span>,
-<a href=#418 id=418 data-nosnippet>418</a>            <span class="string">b"s = .EventSemaphore~new\nu = .EventSemaphore~new\ncall on halt name mh\n\
-<a href=#419 id=419 data-nosnippet>419</a>              b = .b~new; b~start('go', u)\nc = .c~new; c~start('go', u)\n\
-<a href=#420 id=420 data-nosnippet>420</a>              interpret 'r = s~wait(0.3)'\ncall time 'R'\ncall SysSleep 1\n\
-<a href=#421 id=421 data-nosnippet>421</a>              say 'slept' (time('E') &gt;= 1)\nexit\nmh: say 'mh'; return\n\
-<a href=#422 id=422 data-nosnippet>422</a>              ::class b\n::method go\n  use arg u\n  call on halt name bh\n\
-<a href=#423 id=423 data-nosnippet>423</a>              interpret 'u~wait'\n  return\nbh: return\n\
-<a href=#424 id=424 data-nosnippet>424</a>              ::class c\n::method go\n  use arg u\n  call on halt name ch\n  call time 'R'\n\
-<a href=#425 id=425 data-nosnippet>425</a>              do forever; if time('E') &gt;= 2 then leave; end\n  u~post\n  return\nch: return\n"
-<a href=#426 id=426 data-nosnippet>426</a>                </span>.to_vec(),
-<a href=#427 id=427 data-nosnippet>427</a>            <span class="kw">crate</span>::Invocation::none(),
-<a href=#428 id=428 data-nosnippet>428</a>        );
-<a href=#429 id=429 data-nosnippet>429</a>        raiser.join().expect(<span class="string">"the raiser"</span>);
-<a href=#430 id=430 data-nosnippet>430</a>        <span class="macro">assert_eq!</span>(String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout), <span class="string">"mh\nslept 1\n"</span>);
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="macro">assert_eq!</span>(String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr), <span class="string">""</span>);
-<a href=#432 id=432 data-nosnippet>432</a>    }
-<a href=#433 id=433 data-nosnippet>433</a>}
+<a href=#416 id=416 data-nosnippet>416</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_without_threads(
+<a href=#417 id=417 data-nosnippet>417</a>            <span class="string">"s = .EventSemaphore~new\nu = .EventSemaphore~new\ncall on halt name mh\n\
+<a href=#418 id=418 data-nosnippet>418</a>              b = .b~new; b~start('go', u)\nc = .c~new; c~start('go', u)\n\
+<a href=#419 id=419 data-nosnippet>419</a>              interpret 'r = s~wait(0.3)'\ncall time 'R'\ncall SysSleep 1\n\
+<a href=#420 id=420 data-nosnippet>420</a>              say 'slept' (time('E') &gt;= 1)\nexit\nmh: say 'mh'; return\n\
+<a href=#421 id=421 data-nosnippet>421</a>              ::class b\n::method go\n  use arg u\n  call on halt name bh\n\
+<a href=#422 id=422 data-nosnippet>422</a>              interpret 'u~wait'\n  return\nbh: return\n\
+<a href=#423 id=423 data-nosnippet>423</a>              ::class c\n::method go\n  use arg u\n  call on halt name ch\n  call time 'R'\n\
+<a href=#424 id=424 data-nosnippet>424</a>              do forever; if time('E') &gt;= 2 then leave; end\n  u~post\n  return\nch: return\n"</span>,
+<a href=#425 id=425 data-nosnippet>425</a>            <span class="kw">crate</span>::Invocation::none(),
+<a href=#426 id=426 data-nosnippet>426</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES,
+<a href=#427 id=427 data-nosnippet>427</a>        );
+<a href=#428 id=428 data-nosnippet>428</a>        raiser.join().expect(<span class="string">"the raiser"</span>);
+<a href=#429 id=429 data-nosnippet>429</a>        <span class="macro">assert_eq!</span>(String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stdout), <span class="string">"mh\nslept 1\n"</span>);
+<a href=#430 id=430 data-nosnippet>430</a>        <span class="macro">assert_eq!</span>(String::from_utf8_lossy(<span class="kw-2">&amp;</span>outcome.stderr), <span class="string">""</span>);
+<a href=#431 id=431 data-nosnippet>431</a>    }
+<a href=#432 id=432 data-nosnippet>432</a>}
 </code></pre></div></section></main></body></html>

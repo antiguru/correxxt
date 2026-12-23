@@ -82,7 +82,7 @@
 <a href=#82 id=82 data-nosnippet>82</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::insufficient_stack().into());
 <a href=#83 id=83 data-nosnippet>83</a>        }
 <a href=#84 id=84 data-nosnippet>84</a>        <span class="comment">// Taken before the frame is pushed, as every activation's is.
-<a href=#85 id=85 data-nosnippet>85</a>        </span><span class="kw">let </span>caller = <span class="self">self</span>.install_caller.clone().flatten();
+<a href=#85 id=85 data-nosnippet>85</a>        </span><span class="kw">let </span>caller = <span class="self">self</span>.activity.install_caller.clone().flatten();
 <a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">let </span>start = <span class="self">self</span>.package_start(id, caller.as_ref());
 <a href=#87 id=87 data-nosnippet>87</a>        <span class="kw">let </span>made_for = executable.is_none().then_some((directive, class));
 <a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">let </span>executable = <span class="kw">match </span>executable {
@@ -91,7 +91,7 @@
 <a href=#91 id=91 data-nosnippet>91</a>        };
 <a href=#92 id=92 data-nosnippet>92</a>        <span class="kw">let </span>line = directive_clause(program, <span class="kw-2">&amp;</span>program.directives[directive]).<span class="number">0</span>;
 <a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">let </span>saved_clause = <span class="self">self</span>.save_clause_state();
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">let </span>installing = <span class="self">self</span>.install_call.map(|call_type| {
+<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">let </span>installing = <span class="self">self</span>.activity.install_call.map(|call_type| {
 <a href=#95 id=95 data-nosnippet>95</a>            <span class="kw">let </span>frame = <span class="self">self</span>.roots.push_slots(<span class="number">0</span>);
 <a href=#96 id=96 data-nosnippet>96</a>            <span class="kw">let </span>level_id = <span class="self">self</span>.next_activation_id();
 <a href=#97 id=97 data-nosnippet>97</a>            <span class="kw">let </span><span class="kw-2">mut </span>installing = Activation::new(

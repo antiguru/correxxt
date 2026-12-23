@@ -194,7 +194,7 @@
 <a href=#194 id=194 data-nosnippet>194</a>            line.pop();
 <a href=#195 id=195 data-nosnippet>195</a>        }
 <a href=#196 id=196 data-nosnippet>196</a>        <span class="self">self</span>.activity.routing_trace = <span class="bool-val">true</span>;
-<a href=#197 id=197 data-nosnippet>197</a>        <span class="self">self</span>.deliveries.push(<span class="kw">crate</span>::activity::Delivery::default());
+<a href=#197 id=197 data-nosnippet>197</a>        <span class="self">self</span>.activity.delivery = <span class="prelude-val">Some</span>(Box::default());
 <a href=#198 id=198 data-nosnippet>198</a>        <span class="comment">// **The nested-send protocol, not a bare send**, and around the whole
 <a href=#199 id=199 data-nosnippet>199</a>        // delivery because `NEW`, each `PUT` and the `LINEOUT` all run Rexx
 <a href=#200 id=200 data-nosnippet>200</a>        // clauses. A clause boundary clears the shared argument stack, so
@@ -225,7 +225,7 @@
 <a href=#225 id=225 data-nosnippet>225</a>            <span class="self">self</span>.activity.region_procedure_permitted,
 <a href=#226 id=226 data-nosnippet>226</a>        ) = permitted;
 <a href=#227 id=227 data-nosnippet>227</a>        <span class="self">self</span>.activity.routing_trace = <span class="bool-val">false</span>;
-<a href=#228 id=228 data-nosnippet>228</a>        <span class="self">self</span>.deliveries.pop();
+<a href=#228 id=228 data-nosnippet>228</a>        <span class="self">self</span>.activity.delivery = <span class="prelude-val">None</span>;
 <a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">let </span>to_standard_error = delivered.is_err() &amp;&amp; <span class="self">self</span>.routes_to_standard_error();
 <a href=#230 id=230 data-nosnippet>230</a>        <span class="kw">let </span>queued =
 <a href=#231 id=231 data-nosnippet>231</a>            delivered.is_err() &amp;&amp; !to_standard_error &amp;&amp; <span class="self">self</span>.running_activation().is_some();
@@ -589,7 +589,7 @@
 <a href=#589 id=589 data-nosnippet>589</a>            };
 <a href=#590 id=590 data-nosnippet>590</a>            <span class="kw">let </span>floor =
 <a href=#591 id=591 data-nosnippet>591</a>                <span class="prelude-val">Some</span>(<span class="self">self</span>.activity.suspended.len() + usize::from(<span class="self">self</span>.activity.running.is_some()));
-<a href=#592 id=592 data-nosnippet>592</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(delivery) = <span class="self">self</span>.deliveries.last_mut() {
+<a href=#592 id=592 data-nosnippet>592</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(delivery) = <span class="self">self</span>.activity.delivery.as_deref_mut() {
 <a href=#593 id=593 data-nosnippet>593</a>                delivery.floor = floor;
 <a href=#594 id=594 data-nosnippet>594</a>            }
 <a href=#595 id=595 data-nosnippet>595</a>            <span class="self">self</span>.deliver_on_own_activity(route, object)
