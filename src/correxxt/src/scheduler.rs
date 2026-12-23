@@ -3680,7 +3680,7 @@ impl Interp {
     /// its lend made ([`crate::island::serve_handed`]).
     fn goes_on_after_this(&self, activity: ActivityId) -> bool {
         self.strand_resumed_with(activity, Some(std::thread::current().id())) == Some(true)
-            && !(self.activities.strand.lends.iter()).any(|lend| lend.lender == activity)
+            && !self.stopped_by_a_lend(activity)
     }
 
     /// Where the strand set aside last is whose loop picks again once it is
@@ -3718,11 +3718,18 @@ impl Interp {
     /// Whether a strand set aside goes on once `activity` is picked to run:
     /// its frames lie on that strand's thread, and the strand of a vacated
     /// call goes on only once the call has returned. An activity that a lend
-    /// for a callback on the strand in force stopped goes on only once that
-    /// lend has ended (`r[native.threads.attach.deviation.178]`).
+    /// for a callback stopped goes on only once that lend has ended
+    /// (`r[native.threads.attach.deviation.178]`).
     fn resumes_a_strand(&self, activity: ActivityId) -> bool {
-        self.strand_resumed_by(activity) == Some(true)
-            && !(self.activities.strand.lends.iter()).any(|lend| lend.lender == activity)
+        self.strand_resumed_by(activity) == Some(true) && !self.stopped_by_a_lend(activity)
+    }
+
+    /// Whether a lend for a callback stopped `activity`, on any strand: the
+    /// callback's own native call may have another strand in force meanwhile.
+    fn stopped_by_a_lend(&self, activity: ActivityId) -> bool {
+        (self.activities.strands())
+            .flat_map(|strand| &strand.lends)
+            .any(|lend| lend.lender == activity)
     }
 
     /// Where the strand set aside is that goes on once `activity` is picked:
