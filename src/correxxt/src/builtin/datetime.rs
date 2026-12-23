@@ -252,11 +252,21 @@ pub(crate) const TIME_OPTIONS1: &str = "CEFHLMNORST";
 const TIME_OPTIONS2: &str = "CFHLMNOST";
 
 /// The format letter that the argument at `position` names, N where it is omitted:
-/// bif.index.dt.letter. `None` stands for a null string, which names nothing.
-fn format_letter(interp: &mut Interp, args: Args<'_>, position: usize) -> Option<u8> {
-    match arg(args, position) {
-        None => Some(b'N'),
-        Some(value) => interp.to_text(value).first().map(u8::to_ascii_uppercase),
+/// bif.index.dt.letter. A null string names none and is refused, with the `valid`
+/// letters, before anything else that is wrong with the call.
+fn format_letter(
+    interp: &mut Interp,
+    name: &[u8],
+    args: Args<'_>,
+    position: usize,
+    valid: &str,
+) -> Result<u8, Raised> {
+    let Some(value) = arg(args, position) else {
+        return Ok(b'N');
+    };
+    match interp.to_text(value).first() {
+        Some(letter) => Ok(letter.to_ascii_uppercase()),
+        None => Err(Raised::argument_not_in_list(name, position, valid, &[])),
     }
 }
 
@@ -279,9 +289,9 @@ enum Part {
 
 /// The parts of the text format that `letter` names, in their order, and the
 /// separator between them; `None` for the letters that separators do not apply to.
-fn text_format(letter: Option<u8>) -> Option<([Part; 3], Option<u8>)> {
+fn text_format(letter: u8) -> Option<([Part; 3], Option<u8>)> {
     use Part::*;
-    Some(match letter? {
+    Some(match letter {
         b'E' => ([Day, Month, ShortYear], Some(b'/')),
         b'I' => ([Year, Month, Day], Some(b'-')),
         b'N' => ([PlainDay, MonthName, Year], Some(b' ')),
@@ -301,7 +311,7 @@ fn separator_for(
     name: &[u8],
     args: Args<'_>,
     position: usize,
-    (format, letter): (usize, Option<u8>),
+    (format, letter): (usize, u8),
 ) -> Result<Option<Option<u8>>, Raised> {
     let Some(given) = optional_string(interp, args, position) else {
         return Ok(None);
@@ -310,7 +320,7 @@ fn separator_for(
         return Err(Raised::format_incompatible_separator(
             name,
             format,
-            letter.as_slice(),
+            &[letter],
             position,
         ));
     }
@@ -454,7 +464,7 @@ fn read_date(
     text: &[u8],
     given_separator: Option<Option<u8>>,
 ) -> Option<i64> {
-    if let Some((parts, usual)) = text_format(Some(letter)) {
+    if let Some((parts, usual)) = text_format(letter) {
         return read_text_date(interp, text, parts, given_separator.unwrap_or(usual))
             .map(|days| days * MICROSECONDS_IN_DAY);
     }
@@ -476,7 +486,7 @@ fn read_date(
 
 /// The instant `base` as `DATE` writes it in the format `letter`, or `None` for a
 /// letter that names none: bif.date.out.text, .names and .counts.
-fn write_date(letter: Option<u8>, base: i64, given_separator: Option<Option<u8>>) -> Option<Line> {
+fn write_date(letter: u8, base: i64, given_separator: Option<Option<u8>>) -> Option<Line> {
     let days = base / MICROSECONDS_IN_DAY;
     let mut line = Line::new();
     let (year, month, day) = civil_from_days(days - UNIX_BASE_DATE);
@@ -498,7 +508,7 @@ fn write_date(letter: Option<u8>, base: i64, given_separator: Option<Option<u8>>
         }
         return Some(line);
     }
-    match letter? {
+    match letter {
         b'B' => line.push_number(days, 1),
         b'D' => line.push_number(days - base_date(year, 1, 1) + 1, 1),
         b'F' => line.push_number(base, 1),
@@ -529,54 +539,49 @@ pub(crate) fn date(
     const OUTPUT_SEPARATOR: usize = 4;
     const INPUT_SEPARATOR: usize = 5;
 
+    let option = format_letter(interp, name, args, OPTION, DATE_OPTIONS1)?;
+    let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
     let string = optional_string(interp, args, STRING);
     if string.is_none() && (arg(args, INFORMAT).is_some() || arg(args, INPUT_SEPARATOR).is_some()) {
         return Err(Raised::missing_argument(name, STRING).into());
     }
-    let option = format_letter(interp, args, OPTION);
     let output_separator = separator_for(interp, name, args, OUTPUT_SEPARATOR, (OPTION, option))?;
 
     let base = match string {
         None => {
-            if !option.is_some_and(|letter| DATE_OPTIONS1.as_bytes().contains(&letter)) {
-                return Err(Raised::argument_not_in_list(
-                    name,
-                    OPTION,
-                    DATE_OPTIONS1,
-                    option.as_slice(),
-                )
-                .into());
+            if !DATE_OPTIONS1.as_bytes().contains(&option) {
+                return Err(
+                    Raised::argument_not_in_list(name, OPTION, DATE_OPTIONS1, &[option]).into(),
+                );
             }
             local_base_time(interp)
         }
         Some(string) => {
-            let informat = format_letter(interp, args, INFORMAT);
-            let Some(letter) = informat.filter(|letter| DATE_OPTIONS1.as_bytes().contains(letter))
-            else {
+            if !DATE_OPTIONS1.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
                     INFORMAT,
                     DATE_OPTIONS2,
-                    informat.as_slice(),
-                )
-                .into());
-            };
-            let input_separator =
-                separator_for(interp, name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
-            if !DATE_OPTIONS2.as_bytes().contains(&letter) {
-                return Err(Raised::argument_not_in_list(
-                    name,
-                    INFORMAT,
-                    DATE_OPTIONS2,
-                    informat.as_slice(),
+                    &[informat],
                 )
                 .into());
             }
-            let Some(moment) = read_date(interp, letter, &string, input_separator) else {
+            let input_separator =
+                separator_for(interp, name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
+            if !DATE_OPTIONS2.as_bytes().contains(&informat) {
+                return Err(Raised::argument_not_in_list(
+                    name,
+                    INFORMAT,
+                    DATE_OPTIONS2,
+                    &[informat],
+                )
+                .into());
+            }
+            let Some(moment) = read_date(interp, informat, &string, input_separator) else {
                 return Err(if input_separator.is_some() {
                     Raised::format_incompatible_separator(name, STRING, &string, INPUT_SEPARATOR)
                 } else {
-                    Raised::date_format_invalid(name, &string, letter)
+                    Raised::date_format_invalid(name, &string, informat)
                 }
                 .into());
             };
@@ -585,9 +590,7 @@ pub(crate) fn date(
     };
     match write_date(option, base, output_separator) {
         Some(line) => Ok(interp.text(line.as_bytes())),
-        None => {
-            Err(Raised::argument_not_in_list(name, OPTION, DATE_OPTIONS1, option.as_slice()).into())
-        }
+        None => Err(Raised::argument_not_in_list(name, OPTION, DATE_OPTIONS1, &[option]).into()),
     }
 }
 
@@ -645,12 +648,12 @@ fn read_time(letter: u8, text: &[u8]) -> Option<i64> {
 /// The instant `base` as `TIME` writes it in the format `letter`, or `None` for a
 /// letter that names none; E, O and R are answered elsewhere: bif.time.out.clock,
 /// .counts and .stamp.
-fn write_time(letter: Option<u8>, base: i64) -> Option<Line> {
+fn write_time(letter: u8, base: i64) -> Option<Line> {
     let micros = base % MICROSECONDS_IN_DAY;
     let seconds = micros / MICROSECONDS;
     let (hour, minute) = (seconds / 3_600, seconds / 60 % 60);
     let mut line = Line::new();
-    match letter? {
+    match letter {
         letter @ (b'N' | b'L') => {
             line.push_number(hour, 2);
             line.push(b":");
@@ -688,58 +691,53 @@ pub(crate) fn time(
     const STRING: usize = 2;
     const INFORMAT: usize = 3;
 
+    let option = format_letter(interp, name, args, OPTION, TIME_OPTIONS1)?;
+    let informat = format_letter(interp, name, args, INFORMAT, TIME_OPTIONS2)?;
     let string = optional_string(interp, args, STRING);
     if string.is_none() && arg(args, INFORMAT).is_some() {
         return Err(Raised::missing_argument(name, STRING).into());
     }
-    let option = format_letter(interp, args, OPTION);
     // The offset that the informat O gave, which the option O answers.
     let mut given_offset = None;
     let base = match string {
         None => match option {
-            Some(letter @ (b'E' | b'R')) => {
-                let elapsed = elapsed_reading(interp, letter == b'R');
+            b'E' | b'R' => {
+                let elapsed = elapsed_reading(interp, option == b'R');
                 return Ok(interp.text(&elapsed));
             }
-            Some(letter) if TIME_OPTIONS1.as_bytes().contains(&letter) => local_base_time(interp),
+            _ if TIME_OPTIONS1.as_bytes().contains(&option) => local_base_time(interp),
             _ => {
-                return Err(Raised::argument_not_in_list(
-                    name,
-                    OPTION,
-                    TIME_OPTIONS1,
-                    option.as_slice(),
-                )
-                .into());
+                return Err(
+                    Raised::argument_not_in_list(name, OPTION, TIME_OPTIONS1, &[option]).into(),
+                );
             }
         },
         Some(string) => {
-            if let Some(letter @ (b'E' | b'R')) = option {
-                return Err(Raised::invalid_conversion(name, letter).into());
+            if matches!(option, b'E' | b'R') {
+                return Err(Raised::invalid_conversion(name, option).into());
             }
-            let informat = format_letter(interp, args, INFORMAT);
-            let Some(letter) = informat.filter(|letter| TIME_OPTIONS2.as_bytes().contains(letter))
-            else {
+            if !TIME_OPTIONS2.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
                     INFORMAT,
                     TIME_OPTIONS2,
-                    informat.as_slice(),
+                    &[informat],
                 )
                 .into());
-            };
-            let read = if letter == b'O' {
+            }
+            let read = if informat == b'O' {
                 given_offset = whole_number_of(&string);
                 // bif.time.in.offset: the current time in a zone that far from UTC.
                 given_offset
                     .and_then(|offset| now_base_time(interp).checked_add(offset))
                     .filter(|base| (0..=MAX_BASE_TIME).contains(base))
             } else {
-                read_time(letter, &string)
+                read_time(informat, &string)
             };
-            read.ok_or_else(|| Raised::date_format_invalid(name, &string, letter))?
+            read.ok_or_else(|| Raised::date_format_invalid(name, &string, informat))?
         }
     };
-    if option == Some(b'O') {
+    if option == b'O' {
         let offset = given_offset.unwrap_or_else(|| now_and_offset(interp).1);
         let mut line = Line::new();
         line.push_number(offset, 1);
@@ -747,9 +745,7 @@ pub(crate) fn time(
     }
     match write_time(option, base) {
         Some(line) => Ok(interp.text(line.as_bytes())),
-        None => {
-            Err(Raised::argument_not_in_list(name, OPTION, TIME_OPTIONS1, option.as_slice()).into())
-        }
+        None => Err(Raised::argument_not_in_list(name, OPTION, TIME_OPTIONS1, &[option]).into()),
     }
 }
 

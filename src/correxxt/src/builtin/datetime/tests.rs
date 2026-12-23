@@ -426,6 +426,51 @@ fn the_empty_option_renders_as_the_empty_string_not_a_placeholder() {
     );
 }
 
+/// Every call with a null string for the option or the informat answers 40.904 for
+/// it, the option first, whatever else is wrong: an omitted, null or unreadable
+/// string, a letter that names nothing, or a separator that is too long or does not
+/// apply.
+#[test]
+fn a_null_option_or_informat_is_refused_before_any_other_fault() {
+    let answers = output(
+        b"formats = .array~of('', \"''\", \"'x'\", \"'N'\", \"'W'\", \"'E'\")
+strings = .array~of('', \"''\", \"'x'\", \"'1 Jan 2000'\", \"'10:00:00'\")
+separators = .array~of('', \"''\", \"'-'\", \"'ab'\")
+count = 0
+do option over formats
+  do string over strings
+    do informat over formats
+      if option \\== \"''\", informat \\== \"''\" then iterate
+      at = 3 - 2 * (option == \"''\")
+      call check 'TIME', option','string','informat, at
+      do osep over separators
+        do isep over separators
+          call check 'DATE', option','string','informat','osep','isep, at
+        end
+      end
+    end
+  end
+end
+say count
+exit
+check: procedure expose count
+  parse arg name, list, at
+  count += 1
+  signal on syntax
+  interpret 'answer =' name'('list')'
+  say name'('list') answers' answer
+  return
+syntax:
+  fault = condition('O')
+  given = fault~code fault~additional[2]
+  if given \\== '40.904' at then say name'('list') raises' given
+  return
+",
+    );
+    // Eleven pairs of formats hold a null string.
+    assert_eq!(answers, format!("{}\n", 11 * 5 * (1 + 16)));
+}
+
 #[test]
 fn time_every_output_letter_from_a_fixed_normal_input() {
     for (probe, expected) in [
