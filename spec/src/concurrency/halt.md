@@ -1163,9 +1163,10 @@ rule](r:bif.linein.transient)). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then `-4`; for a command that a
-handler written in Rexx forwards, that wait is in the method `command` of
-`NativeCommandHandler`, which is written in Rexx and takes the HALT itself
-([Deviation 237](r:class.nativecommandhandler.deviation.237)). SIGINT and
+handler written in Rexx forwards, `-4` is also what the method `command` of
+`NativeCommandHandler` answers the handler, and the code that issued the
+command takes the HALT ([the rule](r:class.nativecommandhandler.command.halt));
+ooRexx's RC is not predictable for either. SIGINT and
 SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as under
 `nohup`; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is

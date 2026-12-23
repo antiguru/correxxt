@@ -113,6 +113,9 @@ struct CommandState {
     cself: ObjRef,
     activity: ActivityId,
     activation: ActivationId,
+    /// The `INTERPRET` depth of the clause that issued the command, at which
+    /// a halt the command's wait ends is queued for `activation`.
+    fragment_depth: usize,
     io: Option<CommandIo>,
 }
 
@@ -477,6 +480,21 @@ impl Interp {
         self.environments.states[at].activation
     }
 
+    /// Runs `body` with a halt asked of this activity queued for `owner`, the
+    /// clause that issued a command and its `INTERPRET` depth, rather than for
+    /// the method written in Rexx that hands the command to a handler and that
+    /// `body` runs ([`crate::activity::Activity::halt_owner`]).
+    pub(crate) fn halts_owned_by<R>(
+        &mut self,
+        owner: (ActivationId, usize),
+        body: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let saved = self.activity.halt_owner.replace(owner);
+        let ran = body(self);
+        self.activity.halt_owner = saved;
+        ran
+    }
+
     /// `isRedirected(which)`: input, output, error, and both outputs on one
     /// target.
     pub(crate) fn command_redirects(&self, at: usize) -> [bool; 4] {
@@ -542,8 +560,14 @@ impl Interp {
         let issued = self.text(command);
         self.roots.activity_mut().push_temp(issued);
         let caller = self.caller();
+        // The methods of the context are written in Rexx, and a halt asked
+        // for while one runs is the issuing code's, as the handler's own
+        // clauses are not running (`r[class.nativecommandhandler.command.halt]`).
+        let issuer = (self.activation().id, self.activity.fragment_depth);
         let context = self
-            .send_message(class, b"NEW", None, &[Some(cself), Some(address)], caller)?
+            .halts_owned_by(issuer, |interp| {
+                interp.send_message(class, b"NEW", None, &[Some(cself), Some(address)], caller)
+            })?
             .unwrap_or(ObjRef::NIL);
         self.roots.activity_mut().push_temp(context);
         if let Some(io) = io {
@@ -552,7 +576,8 @@ impl Interp {
         self.environments.states.push(CommandState {
             cself,
             activity: self.running_activity(),
-            activation: self.activation().id,
+            activation: issuer.0,
+            fragment_depth: issuer.1,
             io: io.map(|io| CommandIo {
                 context: Rc::clone(io),
                 input: io.input_lines(),
@@ -574,8 +599,10 @@ impl Interp {
                     self.roots.activity_mut().push_temp(answer);
                 }
                 // What the output streams' `charout` left, while still valid.
-                self.send_message(context, b"FINISH", None, &[], caller)
-                    .map(|_| answer)
+                self.halts_owned_by(issuer, |interp| {
+                    interp.send_message(context, b"FINISH", None, &[], caller)
+                })
+                .map(|_| answer)
             });
         // The context is dead from here on, whatever the handler did.
         let state = self
@@ -607,7 +634,9 @@ impl Interp {
                 .finish_lines(self, &written.out, &written.err)?;
         }
         let pending = self
-            .send_message(context, b"PENDING", None, &[], caller)?
+            .halts_owned_by(issuer, |interp| {
+                interp.send_message(context, b"PENDING", None, &[], caller)
+            })?
             .and_then(|pending| self.array_slots_of(pending));
         match pending {
             Some(request) => self.pending_command_condition(command, &request),
@@ -734,7 +763,29 @@ impl Interp {
         name: &[u8],
         command: &[u8],
     ) -> Result<(ObjRef, Option<[ObjRef; 4]>), Failure> {
-        let outcome = self.forwarded_outcome(at, kind, name, command)?;
+        // A halt asked for while the clause of `NativeCommandHandler`'s
+        // `command` that forwards the command runs, which ends the wait as it
+        // ends a direct command's, is the code's that issued the command, as
+        // for a command it issues directly; the handler goes on
+        // (`r[class.nativecommandhandler.command.halt]`). Nothing takes it
+        // before the forward returns: the method written in Rexx reaches no
+        // clause boundary meanwhile.
+        let forwarding = self.activation().id;
+        let depth = self.activity.fragment_depth;
+        let outcome = self.forwarded_outcome(at, kind, name, command);
+        let state = &self.environments.states[at];
+        if state.activity == self.running_activity() {
+            let issuer = (state.activation, state.fragment_depth);
+            if let Some(pending) = self.activity.pending_traps.iter_mut().find(|pending| {
+                pending.request
+                    && pending.activation == forwarding
+                    && pending.fragment_depth == depth
+            }) {
+                pending.activation = issuer.0;
+                pending.fragment_depth = issuer.1;
+            }
+        }
+        let outcome = outcome?;
         let result = match &outcome.supplied {
             Some(supplied) => supplied.object,
             None => self.text(outcome.rc.to_string().as_bytes()),
