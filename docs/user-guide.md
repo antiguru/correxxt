@@ -9,6 +9,7 @@ The source build needs Cargo and Rust 1.95 or later. On Debian, use
 git clone https://github.com/antiguru/correxxt.git
 cd correxxt
 cargo install cargo-deb --locked
+python3 scripts/third_party_notices.py
 cargo deb -p correxxt
 sudo apt install ./target/debian/correxxt_*.deb
 ```

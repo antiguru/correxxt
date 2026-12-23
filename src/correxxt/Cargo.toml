@@ -181,6 +181,9 @@ path = "tests/support/sinks_run.rs"
 # info only from files whose name ends in `.so`.
 # `bounded-run`, `owned-child` and `sinks-run` are test support and stay out.
 #
+# `THIRD-PARTY-NOTICES.txt` is written by `scripts/third_party_notices.py`, which has to run
+# first: cargo-deb fails when it is missing, so no package is made without it.
+#
 # The release profile keeps full debug info for profiling. `dbgsym` moves it
 # into a separate `correxxt-dbgsym` package, so the main package ships
 # stripped binaries.
@@ -219,6 +222,7 @@ assets = [
     ["../../NOTICE", "usr/share/doc/correxxt/", "644"],
     ["../../LICENSE-MIT", "usr/share/doc/correxxt/", "644"],
     ["../../LICENSE-APACHE", "usr/share/doc/correxxt/", "644"],
+    ["../../THIRD-PARTY-NOTICES.txt", "usr/share/doc/correxxt/", "644"],
 ]
 
 [features]
