@@ -586,11 +586,13 @@ pub(super) fn open(
     {
         return open_failed(interp, receiver, &error);
     }
-    let state = require_mut(interp, receiver)?;
-    // A second open closes and reopens. Standard output retains its positions.
-    if !owned_alias {
-        state.open = None;
+    // A second open closes and reopens, and one whose close loses a write that
+    // the stream held answers its error in place of opening the stream again.
+    // Standard output retains its positions.
+    if !owned_alias && let Some(errno) = close_file(require_mut(interp, receiver)?) {
+        return open_failed(interp, receiver, &std::io::Error::from_raw_os_error(errno));
     }
+    let state = require_mut(interp, receiver)?;
     state.mode = correxxt_core::OpenMode::default();
     state.status = StreamStatus::Unknown;
     // A `HANDLE:n` stream takes the options a file does and reports its name
@@ -1604,7 +1606,7 @@ pub(super) fn charout(
     let start = optional_position(interp, args.get(1).copied().flatten(), 2)?;
     declared_only(args, 2)?;
     if data.is_none() && start.is_none() {
-        return close_for_write(interp, _cleared, receiver, b"0");
+        return close_for_write(interp, receiver, b"0");
     }
     if let Some(which) = standard_opened(interp, receiver)? {
         // The standard input refuses every write, so a start is never looked
@@ -1676,11 +1678,11 @@ pub(super) fn lineout(
     if data.is_none() && line.is_none() {
         // A record the close could not complete is reported, and the stream
         // is closed all the same, so a later LINEOUT does not meet it again.
-        if let Some(errno) = complete_record(interp, receiver)? {
-            close(interp, _cleared, receiver, &[])?;
-            return notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec());
+        if complete_record(interp, receiver)?.is_some() {
+            close_stream(interp, receiver)?;
+            return notready(interp, receiver, StreamStatus::Unknown, b"1".to_vec());
         }
-        return close_for_write(interp, _cleared, receiver, b"1");
+        return close_for_write(interp, receiver, b"1");
     }
     if let Some(which) = standard_opened(interp, receiver)? {
         refuse_transient_position(interp, which, line.is_some())?;
@@ -1805,7 +1807,6 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
 /// only closes.
 fn close_for_write(
     interp: &mut Interp,
-    cleared: Cleared,
     receiver: ObjRef,
     answer: &[u8],
 ) -> Result<Option<ObjRef>, Failure> {
@@ -1818,7 +1819,9 @@ fn close_for_write(
             return Ok(Some(interp.text_built(answer.to_vec())));
         }
     }
-    close(interp, cleared, receiver, &[])?;
+    if let (_, Some(_)) = close_stream(interp, receiver)? {
+        return notready(interp, receiver, StreamStatus::Unknown, answer.to_vec());
+    }
     Ok(Some(interp.text(b"0")))
 }
 
@@ -2487,19 +2490,74 @@ pub(super) fn close(
             refused => Err(refused),
         };
     }
-    release_held(interp, receiver)?;
-    let state = require_mut(interp, receiver)?;
-    let was_open = if state.standard.is_some() {
-        if let Some(open) = state.open.as_mut() {
-            let _ = open.flush();
-        }
-        state.status != StreamStatus::Unknown
-    } else {
-        state.open.take().is_some()
-    };
-    state.status = StreamStatus::Unknown;
+    let (was_open, failed) = close_stream(interp, receiver)?;
+    if let Some(errno) = failed {
+        let answer = format!("ERROR:{errno}").into_bytes();
+        return notready(interp, receiver, StreamStatus::Unknown, answer);
+    }
     let answer: &[u8] = if was_open { b"READY:" } else { b"" };
     Ok(Some(interp.text(answer)))
+}
+
+/// Closes a stream that has its state, and leaves the state `UNKNOWN`: whether
+/// it was open, and the error of a write it held that failed, which closes it
+/// all the same.
+fn close_stream(interp: &mut Interp, receiver: ObjRef) -> Result<(bool, Option<i32>), Failure> {
+    let holding = !require(interp, receiver)?.held.is_empty();
+    release_held(interp, receiver)?;
+    let refused = match holding {
+        true => hand_over_standard(interp, receiver)?,
+        false => None,
+    };
+    let state = require_mut(interp, receiver)?;
+    let (was_open, failed) = if state.standard.is_some() {
+        let flushed = state.open.as_mut().map(correxxt_core::OpenFile::flush);
+        (
+            state.status != StreamStatus::Unknown,
+            refused.or_else(|| flushed.and_then(errno_of)),
+        )
+    } else {
+        (state.open.is_some(), close_file(state))
+    };
+    state.status = StreamStatus::Unknown;
+    Ok((was_open, failed))
+}
+
+/// Hands the interpreter's buffer for a standard output or error stream's
+/// descriptor over, and answers the error the descriptor has refused it with.
+fn hand_over_standard(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>, Failure> {
+    let sink = match require(interp, receiver)?.standard {
+        Some(StandardStream::Out) => {
+            interp.hand_over_stdout();
+            0
+        }
+        Some(StandardStream::Err) => {
+            interp.hand_over_stderr();
+            1
+        }
+        Some(StandardStream::In) | None => return Ok(None),
+    };
+    Ok(interp.sink_errors[sink])
+}
+
+/// Writes what a stream that is about to be closed for nobody holds. A write
+/// that fails is lost: the close that follows finds nothing to report.
+pub(crate) fn release_unreported(interp: &mut Interp, stream: ObjRef) {
+    if let Ok(state) = require_mut(interp, stream)
+        && let Some(open) = state.open.as_mut()
+    {
+        let _ = open.flush();
+    }
+}
+
+/// Closes the file `state` has open, and answers the error of a write it held
+/// that failed.
+fn close_file(state: &mut correxxt_core::StreamState) -> Option<i32> {
+    errno_of(state.open.take()?.flush())
+}
+
+fn errno_of(written: std::io::Result<()>) -> Option<i32> {
+    Some(written.err()?.raw_os_error().unwrap_or(0))
 }
 
 /// `stream_flush`: writes what the stream holds and answers `READY:`,
@@ -2521,21 +2579,12 @@ pub(super) fn flush(
     let buffered = state.handle.is_none() && !state.mode.nobuffer;
     let releasing =
         buffered && (!state.held.is_empty() || matches!(state.status, StreamStatus::Error(_)));
-    let sink = match state.standard {
-        Some(StandardStream::Out) => Some(0),
-        Some(StandardStream::Err) => Some(1),
-        Some(StandardStream::In) | None => None,
-    };
     release_held(interp, receiver)?;
-    if let Some(sink) = sink {
-        match sink {
-            0 => interp.hand_over_stdout(),
-            _ => interp.hand_over_stderr(),
-        }
-        if releasing && let Some(errno) = interp.sink_errors[sink] {
-            let answer = format!("ERROR:{errno}").into_bytes();
-            return notready(interp, receiver, StreamStatus::Error(errno), answer);
-        }
+    if let Some(errno) = hand_over_standard(interp, receiver)?
+        && releasing
+    {
+        let answer = format!("ERROR:{errno}").into_bytes();
+        return notready(interp, receiver, StreamStatus::Error(errno), answer);
     }
     let state = require_mut(interp, receiver)?;
     if let Some(Err(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {

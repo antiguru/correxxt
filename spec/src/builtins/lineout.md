@@ -217,7 +217,8 @@ r[bif.lineout.close]
 When both `string` and `line` are omitted, LINEOUT closes the stream and
 answers 0, as [CHAROUT given only a name](r:bif.charout.close) does. A
 file that does not exist is created by it, and the characters written are in
-the file afterwards.
+the file afterwards. When they cannot be written, it [answers
+1](r:bif.stream.deviation.265).
 A standard stream is closed in the same way, and its next use opens it again,
 as [the lifetime rule](r:bif.index.stream.lifetime) says; ooRexx differs (see
 [Deviation 98](r:bif.index.stream.lifetime.deviation.98)).
