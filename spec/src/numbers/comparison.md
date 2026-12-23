@@ -49,11 +49,11 @@ the first is the lesser when it is negative and the greater when it is
 positive. So the numbers are equal when that difference vanishes in the
 rounding, which tolerates a small difference in the digits beyond the
 precision, counted from the higher first digit of the two, and the values need
-not be exactly equal. The difference is taken as the rule for `-` computes it
-and its range is not checked, so a comparison raises no `SYNTAX 42.901` or
-`SYNTAX 42.902` and an overflow of the difference does not change the answer.
-Zero is equal to zero in any form, and no number is equal to zero except zero,
-however small it is.
+not be exactly equal. Where both numbers are positive or both are negative, a
+difference that the rounding takes above the range raises `SYNTAX 42.901`, as
+`-` does. Numbers of different signs, and a number and zero, compare without an
+error. Zero is equal to zero in any form, and no number is equal to zero except
+zero, however small it is.
 
 ```rexx
 say (1.000000001 = 1) (1.00000001 = 1) (1 < 1.00000001) (1 > 1.000000001)
@@ -66,6 +66,11 @@ say (1234 = 1233) (1234 < 1233) (1234 <= 1233) (1234 \= 1233) (1234 == 1233)
 say (1234 = 1240) (1234 = 1250) (1234 < 1250) (1234 < 1260)
 say (1000 = 1004) (1000 = 1005) (100 = 100.4) (100 = 100.5),
     (0.001234 = 0.001233)
+numeric digits 1
+say (9.4e999999999 > 1) (9.9e999999999 > 0) (9.9e999999999 > -1) (9.9e999999999 = 9.9e999999999)
+signal on syntax
+say (9.9e999999999 > 1)
+syntax: say condition('o')~code
 ```
 
 ```output
@@ -76,6 +81,8 @@ say (1000 = 1004) (1000 = 1005) (100 = 100.4) (100 = 100.5),
 1 0 1 0 0
 0 0 1 1
 1 0 1 0 1
+1 1 1 1
+42.901
 ```
 
 ## Fuzz

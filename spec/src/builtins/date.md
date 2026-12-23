@@ -120,8 +120,10 @@ Four options write a whole number. B writes the number of days from 1 January
 number divided by 7 is 0 for a Monday and 6 for a Sunday. D writes the number
 of the day in its year, from 1. F writes the number of microseconds from the
 start of 1 January 0001 to the start of the day, and T the number of seconds
-from the start of 1 January 1970, negative before it. A number is written with
-no sign unless it is negative, no leading zero, point or exponent, however
+from the start of 1 January 1970, negative before it. Where the date is itself
+read from a count F or T, F and T write [the moment that it
+names](r:bif.date.in.number) and not the start of its day. A number is written
+with no sign unless it is negative, no leading zero, point or exponent, however
 many digits it has: the setting of NUMERIC DIGITS plays no part. Arithmetic on
 such a number is subject to NUMERIC DIGITS like any other.
 
@@ -257,21 +259,23 @@ any form of a number, such as `5`, ` 5 `, `+5`, `5.0` and `5e0`, and NUMERIC
 DIGITS does not apply. A string whose value is a whole number is read as that
 number, however many leading or trailing zeros it has, and the number must be
 in the range given below. A string whose value is not a whole number raises
-`SYNTAX 40.19` when it has at most nine significant digits for B, or at most
-18 for F and T, its significant digits being those from the first digit that
-is not 0 to the last digit that is not 0. This book does not specify whether a
+`SYNTAX 40.19` when it has at most nine significant digits for B, or at most 18
+for F and T, its significant digits being those from the first digit that is
+not 0 to the last digit that is not 0. This book does not specify whether a
 string with more significant digits, whose value is not a whole number, is
 accepted, nor what it then reads as. B must be from 0 to 3652058, F from 0 to
 315537897599999999, and T from -62135596800 to 253402300799, which are 1
 January 0001 to 31 December 9999. A count of F or T that falls inside a day
-reads as that day. The informat D is read in the same way, [as the day of the
-current year](r:bif.date.in.day).
+reads as that day, and the options F and T keep its time of day too. The
+informat D is read in the same way, [as the day of the current
+year](r:bif.date.in.day).
 
 ```rexx
 say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.0', 'B'),
     date('S', '5e0', 'B') date('S', '000005', 'B')
 say date('S', '0', 'B') date('S', '3652058', 'B')
 say date('S', '86399999999', 'F') date('S', '86400000000', 'F') date('S', '63845193600000000', 'F')
+say date('F', '86400000001', 'F') date('T', '86400000001', 'F') date('F', '86399', 'T') date('T', '-1', 'T')
 say date('S', '-1', 'T') date('S', '86399', 'T') date('S', '86400', 'T') date('S', '1709643909', 'T')
 say date('S', '5.' || copies('0', 30), 'B') date('S', copies('0', 30) || '5', 'B') date('S', '5000e-3', 'B')
 numeric digits 3
@@ -315,6 +319,7 @@ g: say condition('o')~code
 00010106 00010106 00010106 00010106 00010106 00010106
 00010101 99991231
 00010101 00010102 20240305
+86400000001 -62135510400 62135683199000000 -1
 19691231 19700101 19700102 20240305
 00010106 00010106 00010106
 20240305 20240305
