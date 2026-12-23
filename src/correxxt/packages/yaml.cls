@@ -13,12 +13,11 @@
 /*----------------------------------------------------------------------------*/
 ::class "YAML" public
 
+/* These two ignore arguments.                                                */
 ::method true class unguarded
-  use strict arg
   return .YamlBoolean~true
 
 ::method false class unguarded
-  use strict arg
   return .YamlBoolean~false
 
 ::method toYaml class unguarded
@@ -418,7 +417,7 @@
       numeric digits digits~length * 2 + 9
       return digits~x2d
     end
-    when digits~startsWith('0o') then do
+    when digits~startsWith('0o') | digits~startsWith('0O') then do
       digits = digits~substr(3)
       if digits == '' | digits~verify('01234567') > 0 then return text
       numeric digits digits~length + 9
@@ -439,6 +438,17 @@
   if special == '+.inf' then return '.inf'
   if wordPos(special, '.inf -.inf .nan') > 0 then return special
   return text
+
+/* The value of an XML element for a number, with all of its digits.          */
+::routine xmlNumber
+  use strict arg text, type
+  if type == 'float' then do
+    value = plainValue(text)
+    if .Array~of('.inf', '-.inf', '.nan')~hasItem(value) then return value
+  end
+  if \text~dataType('N') then raise syntax 41.1 array (text)
+  numeric digits max(digits(), text~length)
+  return text + 0
 
 /* The words that are no strings.                                             */
 ::class YamlWords private
@@ -1146,13 +1156,14 @@ each: procedure
       else string = reader~content('scalar')
       select case type
         when 'null' then value = .nil
-        when 'bool' then value = word(.YamlBoolean~false .YamlBoolean~true, 1)
-        when 'int', 'float' then value = plainValue(string)
+        when 'bool' then
+          if empty then value = ''
+          else if string~upper == 'TRUE' then value = .YamlBoolean~true
+          else value = .YamlBoolean~false
+        when 'int', 'float' then
+          if empty then value = ''
+          else value = xmlNumber(string, type)
         otherwise value = string
-      end
-      if type == 'bool' then do
-        if string == 'true' then value = .YamlBoolean~true
-        else value = .YamlBoolean~false
       end
     end
     when 'sequence' then value = .Array~new
@@ -1386,17 +1397,19 @@ each: procedure
 /*----------------------------------------------------------------------------*/
 /* Comparing.                                                                 */
 /*----------------------------------------------------------------------------*/
+/* Nothing equals an argument that is left out, and a third one is ignored.    */
 ::routine yaml.deepEqual public
-  use strict arg expected, actual = .nil
+  use arg expected, actual
+  if arg(1, 'o') | arg(2, 'o') then return .false
   if .nil == expected | .nil == actual then return .nil == expected & .nil == actual
-  /* A collection equals itself, however often it holds the same parts.       */
-  if kindOf(expected) \== '', expected == actual then return .true
   if expected~isA(.YamlTagged) | actual~isA(.YamlTagged) then do
     if \expected~isA(.YamlTagged) | \actual~isA(.YamlTagged) then return .false
     if expected~tag \== actual~tag then return .false
     return yaml.deepEqual(expected~value, actual~value)
   end
+  /* A collection equals itself, however often it holds the same parts.       */
   if expected~isA(.Table), actual~isA(.Table) then do
+    if expected == actual then return .true
     if expected~items \= actual~items then return .false
     others = .nil
     do with index key item value over expected
@@ -1417,10 +1430,12 @@ each: procedure
     return .true
   end
   if expected~isA(.Array), actual~isA(.Array) then do
-    if expected~size \= actual~size then return .false
-    do index = 1 to expected~size
-      if expected~hasIndex(index) \= actual~hasIndex(index) then return .false
-      if \yaml.deepEqual(expected[index], actual[index]) then return .false
+    if expected~items \= actual~items then return .false
+    do index = 1 to expected~items
+      value = expected[index]
+      other = actual[index]
+      if expected == actual then return .true
+      if \yaml.deepEqual(value, other) then return .false
     end
     return .true
   end

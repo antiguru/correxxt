@@ -242,7 +242,7 @@
   end = first
   from = start
   do forever
-    opening = text~pos(qualifier, from)
+    opening = text~pos(qualifier, from, end - from + qualifier~length)
     if opening = 0 | opening > end then return end
     closing = text~pos(qualifier, opening + qualifier~length)
     if closing = 0 then return first
@@ -253,7 +253,10 @@
 
 ::method csvLineOut
   expose headers hasHeaders isOpen delimiter qualifier
-  if \arg(1, 'e') then return
+  if \arg(1, 'e') then do
+    self~close
+    return
+  end
   row = arg(1)
   if \isOpen, hasHeaders | self~state:super == 'UNKNOWN' then self~open
   if hasHeaders, self~namesFields(row) then row = self~arrange(row)

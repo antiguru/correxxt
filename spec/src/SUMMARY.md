@@ -296,6 +296,7 @@
   - [DateParser](packages/dateparser.md)
   - [JSON](packages/json.md)
   - [LogicalWrapper](packages/logicalwrapper.md)
+  - [rxftp](packages/rxftp.md)
   - [YAML](packages/yaml.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)

@@ -28,7 +28,9 @@ use super::error::{self, Layer, NetError, Place, Subject};
 use super::options::{self, OptionSocket};
 use super::secured::SharedFacts;
 use super::select::{self, Mode, Readiness, Selectable};
-use super::transport::{ECONNRESET, EPIPE, Fault, READ_PIECE, Transport, WOULD_BLOCK};
+use super::transport::{
+    DISCARD_AT_MOST, ECONNRESET, EPIPE, Fault, READ_PIECE, Transport, WOULD_BLOCK,
+};
 use super::wait::{self, EndMark, Ended, Limit};
 use crate::builtin::rxsock_sys::{PollRequest, SocketId};
 use crate::error::Raised;
@@ -494,7 +496,11 @@ impl Connection {
     }
 
     /// Closes the connection: ends every wait on it, and drops what is kept.
+    /// A close that is not an abort first takes in what has come.
     fn close_now(&mut self, abort: bool) {
+        if !abort {
+            self.take_in_before_close();
+        }
         if let Some(transport) = self.transport.take() {
             if abort {
                 transport.abort();
@@ -503,6 +509,21 @@ impl Connection {
             }
         }
         self.end_waits();
+    }
+
+    /// Takes in what has come and the system still holds, without waiting
+    /// and up to [`DISCARD_AT_MOST`] bytes, so that the closed socket reads
+    /// it as `available` counted it (`r[oosockets.tcpsocket.close]`). The
+    /// transport drops what has come past that when it closes. A shut input
+    /// takes nothing in, as it keeps nothing. Neither does a socket with TLS:
+    /// `available` counts no bytes that TLS holds undecrypted, and taking
+    /// them in could go on with a handshake.
+    fn take_in_before_close(&mut self) {
+        if self.input_shut || self.transport.as_ref().is_some_and(Transport::is_tls) {
+            return;
+        }
+        let most = self.unread().len().saturating_add(DISCARD_AT_MOST);
+        self.fill_now(most);
     }
 
     /// Takes the transport off the connection, which is closed from then
@@ -1408,6 +1429,7 @@ fn close_lingering(interp: &mut Interp, receiver: ObjRef, connection: &Shared) -
         drop(state);
         return Ok(Some(interp.text(b"READY:")));
     };
+    state.take_in_before_close();
     let Some(mut transport) = state.detach() else {
         drop(state);
         return Ok(Some(interp.text(b"READY:")));

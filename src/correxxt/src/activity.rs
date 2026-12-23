@@ -7,7 +7,7 @@ use correxxt_core::ObjRef;
 
 use crate::activation::{Activation, ActivationId};
 use crate::clause::ClauseState;
-use crate::error::{Failure, FailureSite};
+use crate::error::{Failure, FailureSite, FailureSites};
 use crate::plan::Package;
 use crate::{CallContext, FragmentLevel, NativeFrame, PendingTrap};
 
@@ -216,6 +216,9 @@ pub(crate) struct Activity {
     /// The `==` answers of the CATCH searches being resolved
     /// (`r[instr.catch.code.object]`).
     pub(crate) catch_compares: crate::ir::drive::CatchCompares,
+    /// The last answer of [`crate::Interp::callers_catch`], for the levels below the
+    /// one that asked.
+    pub(crate) callers_caught: std::cell::RefCell<Option<crate::ir::drive::CallersCaught>>,
     /// A copy of the condition object an extension raised a condition from,
     /// held as [`Activity::pending_rc`] is: the condition object it gets
     /// keeps every entry of it that the condition does not set itself
@@ -278,7 +281,7 @@ pub(crate) struct Activity {
     pub(crate) failure_site: Option<FailureSite>,
     /// The levels that have already finished failing, innermost first --
     /// `Raised::report`'s echo stack minus its last entry.
-    pub(crate) failure_sites: Vec<FailureSite>,
+    pub(crate) failure_sites: FailureSites,
     /// The `StackFrame` of the level [`Activity::failure_site`] belongs to,
     /// built before that level ends.
     pub(crate) failure_frame: Option<ObjRef>,
@@ -730,6 +733,8 @@ impl Activity {
             // Filled only while a CATCH search sends `==`, which a quiet
             // method's own sends do not reach.
             catch_compares: _,
+            // Holds no object, and is checked against each level it is read for.
+            callers_caught: _,
             pending_entries: _,
             reraised_object: _,
             traceback_object: _,
@@ -919,13 +924,14 @@ impl Activity {
             pending_description: None,
             pending_rc: None,
             catch_compares: Default::default(),
+            callers_caught: Default::default(),
             pending_entries: None,
             rerun_indent: None,
             rerun_failure_indent: None,
             rerun_pending: false,
             activation_indent: 0,
             failure_site: None,
-            failure_sites: Vec::new(),
+            failure_sites: FailureSites::default(),
             failure_frame: None,
             failure_frames: Vec::new(),
             failure_origin: None,
@@ -1137,6 +1143,7 @@ impl Activity {
             pending_description,
             pending_rc,
             catch_compares,
+            callers_caught: _,
             pending_entries,
             rerun_indent: _,
             rerun_failure_indent: _,

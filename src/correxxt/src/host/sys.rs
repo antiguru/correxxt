@@ -1,10 +1,20 @@
 //! The `unsafe` that [`super`] needs and nothing else: the calls a host
-//! offers through no safe crate. On Apple's systems those are `setgroups`,
-//! which `nix` leaves out there, and `select` and `fcntl` on a descriptor
-//! number that may name no open descriptor, which no safe wrapper takes.
-//! Other hosts need none of it.
+//! offers through no safe crate. `fnmatch` is one on every host. On Apple's
+//! systems the others are `setgroups`, which `nix` leaves out there, and
+//! `select` and `fcntl` on a descriptor number that may name no open
+//! descriptor, which no safe wrapper takes.
 
 #![allow(unsafe_code)]
+
+use std::ffi::{CStr, c_int};
+
+/// What `fnmatch(pattern, name, flags)` answers: 0 for a match.
+pub(super) fn fnmatch(pattern: &CStr, name: &CStr, flags: c_int) -> c_int {
+    // SAFETY: a `CStr` is a live string with a NUL at its end and none before
+    // it, which is all that `fnmatch` asks of either pointer. It reads both
+    // strings up to their NULs, writes to neither and keeps no pointer.
+    unsafe { libc::fnmatch(pattern.as_ptr(), name.as_ptr(), flags) }
+}
 
 /// The calling thread's `errno`, as the last failed call left it.
 #[cfg(target_vendor = "apple")]

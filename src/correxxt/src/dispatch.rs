@@ -617,22 +617,6 @@ impl Interp {
         self.entering_frame_at(row)
     }
 
-    /// The rows of [`Activity::native_tails`](crate::activity::Activity)
-    /// whose sent primitive method entered activation `entered`, innermost
-    /// first.
-    pub(crate) fn entering_tails(
-        &self,
-        entered: crate::activation::ActivationId,
-    ) -> impl Iterator<Item = usize> + '_ {
-        self.activity
-            .native_tails
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(move |(_, tail)| tail.blame.is_some() && tail.entered == Some(entered))
-            .map(|(row, _)| row)
-    }
-
     /// The `StackFrame` of the sent primitive method in row `row` of
     /// [`Activity::native_tails`](crate::activity::Activity), and its
     /// `Method` object, or `None` for a row no send made.

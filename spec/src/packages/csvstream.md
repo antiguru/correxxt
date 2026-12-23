@@ -241,12 +241,12 @@ ERROR
 
 r[pkg.csvstream.write.rows]
 `csvLineOut` writes a row and answers what `lineOut` answers. The items of an
-`Array` are the fields, and so are the items of what any other object with a
-method `makeArray` answers for it. An item that is missing or `.nil`, or the
-empty string, is an empty field. A Rexx number is written as it is, without the
-blanks around it, and everything else in qualifiers, with each qualifier in it
-twice. An object that is no `Array` and has no `makeArray` raises `SYNTAX 93.953`,
-and one that answers an empty `Array` `SYNTAX 97.1`.
+`Array` are the fields, and so are the items of what any other object with a method
+`makeArray` answers for it. An item that is missing or `.nil`, or the empty string,
+is an empty field. A Rexx number is written as it is, without the blanks around it,
+and everything else in qualifiers, with each qualifier in it twice. An object that
+is no `Array` and has no `makeArray` raises `SYNTAX 93.953`, and one that answers an
+empty `Array` `SYNTAX 97.1`. Without an argument `csvLineOut` closes the stream.
 
 ```rexx
 name = 'rows.csv'
@@ -262,7 +262,8 @@ csv~csvLineOut('one' || .endOfLine || 'two')
 do row over .Object~new, .nil, .Array~new
   call try row
 end
-csv~close
+csv~csvLineOut
+say csv~state
 file = .Stream~new(name)
 do line over file
   say line
@@ -285,6 +286,7 @@ syntax:
 93.953
 93.953
 97.1
+UNKNOWN
 "red",7,1.50,007,-1e3,,"a ""b"" c","x,y",,"1,000",,"1
 2"
 "p",2
@@ -504,14 +506,18 @@ syntax: say condition('o')~code
 r[pkg.csvstream.deviation.261]
 What `csvLineOut` and the header write is CSV that `csvLineIn` and other programs
 read, and valid CSV does not make the state `ERROR`. ooRexx writes a value that
-begins and ends with a qualifier so that it cannot be
-[read back](r:pkg.csvstream.write.deviation.261), and a qualifier in the name of a
-column once, not twice. It writes a row right behind the last line of a file where
-that has no line end, and loses the row where that line is the header. After a
-field with a line end in it, its state is `ERROR`, though the field is right, and
-of a header with a line end in a name it reads only the first line. Where a
-qualifier has no partner up to the end of the file, it raises `SYNTAX 97.1`, and
-here the state is `ERROR`.
+begins and ends with a qualifier so that it cannot be [read
+back](r:pkg.csvstream.write.deviation.261), and a qualifier in the name of a column
+once, not twice. It writes a row right behind the last line of a file where that has
+no line end, and loses the row where that line is the header. After a field with a
+line end in it, its state is `ERROR`, though the field is right, and of a header
+with a line end in a name it reads only the first line. A stream object that opens
+its file again writes the header again. With a header, `close` and `csvLineOut` without
+an argument raise `SYNTAX 97.1` on a stream that was never opened, and here they do
+nothing to it. Where a qualifier has no partner up to the
+end of the file, the state is `ERROR` on both, but ooRexx's class drops the field,
+or raises `SYNTAX 97.1` where the header begins with that qualifier, and here the
+field has the rest of the file.
 
 ```rexx
 name = 'deviation.csv'
@@ -541,6 +547,10 @@ csv~open('read')
 say csv~csvLineIn[1] csv~state
 csv~close
 call SysFileDelete name
+csv = .csvStream~new(name, .true)
+csv~csvLineOut
+csv~close
+say csv~state .File~new(name)~exists
 ::requires "csvStream.cls"
 ```
 
@@ -550,4 +560,5 @@ call SysFileDelete name
 size "m"
 a,1 "b",""""
 a ERROR
+UNKNOWN 0
 ```
