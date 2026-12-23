@@ -605,8 +605,17 @@ TLS 1.2, trust: system, client certificate: require, stapling: request, 2 pins, 
 </code></pre>
 <h2 id="the-tls-library"><a class="header" href="#the-tls-library">The TLS library</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.opensslversion"><a href="#r-oosockets.tlsoptions.opensslversion">[oosockets.tlsoptions.opensslversion]</a></div>
-<p>The class method <code>openSSLVersion</code> returns <code>.nil</code>: the package uses no OpenSSL.
-It takes no argument; one raises <code>SYNTAX 93.902</code>.</p>
+<p>The class method <code>openSSLVersion</code> returns the version of the OpenSSL that the
+package runs with, and <code>.nil</code> when it runs without OpenSSL. correxxt's TLS is
+its own, so that it returns <code>.nil</code>. It takes no argument; one raises
+<code>SYNTAX 93.902</code>. The wording of a text of the package that names the TLS
+library is unspecified, as <a href="../conventions.html#r-conv.error.text">the text of an error</a> is.</p>
+<pre><code class="language-rexx">say .TLSOptions~openSSLVersion == .nil
+::requires "oosockets.cls"
+</code></pre>
+<pre><code class="language-output no-oracle">1
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-oosockets.tlsoptions.deviation.223"><a href="#r-oosockets.tlsoptions.deviation.223">[oosockets.tlsoptions.deviation.223]</a> <a class="deviation-link" href="../deviations.html#deviation-223">Deviation 223</a></div>
 <p>A method of the package that takes no arguments raises <code>SYNTAX 93.902</code> when
