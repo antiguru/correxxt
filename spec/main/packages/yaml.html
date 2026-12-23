@@ -447,13 +447,14 @@ longer than nine digits is not rounded, nor is a <code>0x</code> or <code>0o</co
 read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. The marks <code>---</code> and
 <code>...</code> on the last line are marks and not text. Flow collections that are more than
 255 deep raise <code>SYNTAX 88.941</code>, and ooRexx reads them. A text that is no YAML raises
-<code>SYNTAX 88.941</code> also where ooRexx's class answers what comes before the fault. A tab
+<code>SYNTAX 88.941</code> also where ooRexx's class answers an object, such as what comes before
+the fault. A tab
 can be behind the mark of any key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. <code>\x</code> stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
-specification and ooRexx's class refuse. A text that is not in UTF-8 and has a
-character of each of the 510 blocks of 256 in the planes 15 and 16 raises <code>SYNTAX 88.941</code>. In the XML form, <code>&amp;#65;</code> is the character with that number, and an <code>&amp;</code>
+specification and ooRexx's class refuse. A text that is not in UTF-8 and has,
+as it is written or as an escape sequence that is decoded, a character of each of the 510 blocks of 256 in the planes 15 and 16 raises <code>SYNTAX 88.941</code>. In the XML form, <code>&amp;#65;</code> is the character with that number, and an <code>&amp;</code>
 that begins no reference or entity of XML raises <code>SYNTAX 88.941</code>. The example is not
 run on ooRexx.</p>
 <pre><code class="language-rexx">lines = .Array~of('a: &amp;x {k: 1}', 'b: [p: 1, q]', 'c: !!str 012', -

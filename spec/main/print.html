@@ -137307,9 +137307,9 @@ once, not twice. It writes a row right behind the last line of a file where that
 no line end, and loses the row where that line is the header. After a field with a
 line end in it, its state is <code>ERROR</code>, though the field is right, and of a header
 with a line end in a name it reads only the first line. A stream object that opens
-its file again writes the header again. With a header, <code>close</code> and <code>csvLineOut</code> without
-an argument raise <code>SYNTAX 97.1</code> on a stream that was never opened, and here they do
-nothing to it. Where a qualifier has no partner up to the
+its file again, or is closed a second time, writes the header again. With a header,
+<code>close</code> and <code>csvLineOut</code> without an argument raise <code>SYNTAX 97.1</code> on a stream that was
+never opened, and here they do nothing to it. Where a qualifier has no partner up to the
 end of the file, the state is <code>ERROR</code> on both, but ooRexx's class drops the field,
 or raises <code>SYNTAX 97.1</code> where the header begins with that qualifier, and here the
 field has the rest of the file.</p>
@@ -137339,6 +137339,13 @@ file~~open('write replace')~~lineOut('a,"b')~close
 csv~open('read')
 say csv~csvLineIn[1] csv~state
 csv~close
+csv = .csvStream~new(name, .true)
+csv~open('write replace')
+csv~csvLineOut(.Table~of(('n', 1)))
+csv~~close~close
+file~open('read')
+say file~makeArray~toString('L', '/')
+file~close
 call SysFileDelete name
 csv = .csvStream~new(name, .true)
 csv~csvLineOut
@@ -137351,6 +137358,7 @@ say csv~state .File~new(name)~exists
 size "m"
 a,1 "b",""""
 a ERROR
+"n"/1
 UNKNOWN 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="dateparser"><a class="header" href="#dateparser">DateParser</a></h1>
@@ -139872,13 +139880,14 @@ longer than nine digits is not rounded, nor is a <code>0x</code> or <code>0o</co
 read. A document that is null is <code>.nil</code>, not an empty <code>Table</code>. The marks <code>---</code> and
 <code>...</code> on the last line are marks and not text. Flow collections that are more than
 255 deep raise <code>SYNTAX 88.941</code>, and ooRexx reads them. A text that is no YAML raises
-<code>SYNTAX 88.941</code> also where ooRexx's class answers what comes before the fault. A tab
+<code>SYNTAX 88.941</code> also where ooRexx's class answers an object, such as what comes before
+the fault. A tab
 can be behind the mark of any key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. <code>\x</code> stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
-specification and ooRexx's class refuse. A text that is not in UTF-8 and has a
-character of each of the 510 blocks of 256 in the planes 15 and 16 raises <code>SYNTAX 88.941</code>. In the XML form, <code>&amp;#65;</code> is the character with that number, and an <code>&amp;</code>
+specification and ooRexx's class refuse. A text that is not in UTF-8 and has,
+as it is written or as an escape sequence that is decoded, a character of each of the 510 blocks of 256 in the planes 15 and 16 raises <code>SYNTAX 88.941</code>. In the XML form, <code>&amp;#65;</code> is the character with that number, and an <code>&amp;</code>
 that begins no reference or entity of XML raises <code>SYNTAX 88.941</code>. The example is not
 run on ooRexx.</p>
 <pre><code class="language-rexx">lines = .Array~of('a: &amp;x {k: 1}', 'b: [p: 1, q]', 'c: !!str 012', -
@@ -159954,8 +159963,8 @@ value, folded blocks, tags, merge keys, long numbers and documents that are null
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes <code>\x</code> stands for a character, and ooRexx
-answers a byte. A text that is no YAML is refused, while ooRexx often answers what
-comes before the fault. One kind is read all the same: a plain scalar in a flow
+answers a byte. A text that is no YAML is refused, while ooRexx often answers an
+object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
 collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).</p>
 <p class="deviation-uses">Stated in <a href="packages/yaml.html#r-pkg.yaml.deviation.259"><code>pkg.yaml.deviation.259</code></a>.</p>
 <h2 id="deviation-260"><a class="header" href="#deviation-260">260. YAML that is written reads back as the same object</a></h2>
