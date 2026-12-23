@@ -1415,7 +1415,9 @@ fn run_setup_script(tmp: &ScriptTmp) -> (std::process::Child, PathBuf) {
 }
 
 /// Starts this crate's daemon in `dir`, as the first test of a run does, and waits until it has
-/// written its process to the directory's lock file.
+/// written its process to the directory's lock file and made its socket there. The socket is the
+/// daemon's last change to the directory, so from then on the directory's modification time is
+/// the caller's to set.
 fn start_daemon_in(dir: &Path) -> std::process::Child {
     let mut daemon = Command::new(bin_dir().join("rxapi"))
         .env("REXX_API_DIR", dir)
@@ -1429,14 +1431,23 @@ fn start_daemon_in(dir: &Path) -> std::process::Child {
         .expect("rxapi runs");
     let pid = daemon.id().to_string();
     let listening = within_ten_seconds(|| {
-        std::fs::read_dir(dir).is_ok_and(|entries| {
-            entries.flatten().any(|entry| {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                name.starts_with("rxapi.")
-                    && name.ends_with(".lock")
-                    && std::fs::read_to_string(entry.path()).is_ok_and(|text| text.trim() == pid)
-            })
-        })
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return false;
+        };
+        let (mut locked, mut bound) = (false, false);
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.starts_with("rxapi.") {
+                continue;
+            }
+            locked |= name.ends_with(".lock")
+                && std::fs::read_to_string(entry.path()).is_ok_and(|text| text.trim() == pid);
+            bound |= name.ends_with(".sock")
+                && entry
+                    .file_type()
+                    .is_ok_and(|kind| std::os::unix::fs::FileTypeExt::is_socket(&kind));
+        }
+        locked && bound
     });
     if !listening {
         let _ = daemon.kill();
@@ -1444,7 +1455,7 @@ fn start_daemon_in(dir: &Path) -> std::process::Child {
     }
     assert!(
         listening,
-        "the daemon never took the lock in {}",
+        "the daemon never took the lock and made its socket in {}",
         dir.display()
     );
     daemon
