@@ -17,9 +17,9 @@ pub(super) fn run_internally(interp: &mut Interp, command: &[u8]) -> Option<Comm
         .iter()
         .position(|byte| !matches!(byte, b' ' | b'\t'))?;
     let text = &command[start..];
-    let (word, rest) = match text.iter().position(|&byte| byte == b' ') {
-        Some(end) => text.split_at(end),
-        None => (text, &[][..]),
+    let (word, argument) = match text.iter().position(|&byte| byte == b' ') {
+        Some(end) => (&text[..end], Some(trim_start(&text[end..]))),
+        None => (text, None),
     };
     let act = match word {
         b"cd" => change_directory,
@@ -30,13 +30,16 @@ pub(super) fn run_internally(interp: &mut Interp, command: &[u8]) -> Option<Comm
     if needs_the_environment(text) {
         return None;
     }
-    let rc = act(interp, trim_start(rest))?;
+    let rc = act(interp, argument)?;
     let mut outcome = CommandOutcome::of(rc);
     if start > 0 {
         outcome.shown = Some(text.to_vec());
     }
     Some(outcome)
 }
+
+/// What follows the word and the blanks behind it, or `None` for a word with no blank behind it.
+type Argument<'a> = Option<&'a [u8]>;
 
 /// Whether `text` holds a character that only the environment can give its meaning: one of `;`,
 /// `&`, `|`, `<` and `>` outside double quotes with no backslash before it
@@ -64,7 +67,8 @@ fn trim_start(text: &[u8]) -> &[u8] {
 
 /// `cd` (`env.commands.cd`). `None` where the directory depends on a `HOME` that has no value or on
 /// a user that the host doesn't know.
-fn change_directory(interp: &mut Interp, argument: &[u8]) -> Option<i32> {
+fn change_directory(interp: &mut Interp, argument: Argument<'_>) -> Option<i32> {
+    let argument = argument.unwrap_or_default();
     let written = if argument.is_empty() {
         interp.env_get(b"HOME")?.to_vec()
     } else if let Some(after) = argument.strip_prefix(b"~") {
@@ -124,10 +128,8 @@ fn unquote(name: &[u8]) -> Vec<u8> {
 
 /// `export` and `set` (`env.commands.export`). `None` with no argument, and for an argument with no
 /// `=` that holds a `|` or a `>`.
-fn export(interp: &mut Interp, argument: &[u8]) -> Option<i32> {
-    if argument.is_empty() {
-        return None;
-    }
+fn export(interp: &mut Interp, argument: Argument<'_>) -> Option<i32> {
+    let argument = argument.filter(|argument| !argument.is_empty())?;
     let Some(equals) = argument.iter().position(|&byte| byte == b'=') else {
         let piped = argument.iter().any(|byte| matches!(byte, b'|' | b'>'));
         return (!piped).then_some(0);
@@ -192,11 +194,10 @@ fn reference(after: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((name, beyond))
 }
 
-/// `unset` (`env.commands.unset`). `None` with no argument, and for one that holds a `=`.
-fn unset(interp: &mut Interp, argument: &[u8]) -> Option<i32> {
-    if argument.is_empty() || argument.contains(&b'=') {
-        return None;
-    }
+/// `unset` (`env.commands.unset`). `None` with no blank behind the word, and for an argument that
+/// holds a `=`. Blanks alone are enough, and then nothing is removed.
+fn unset(interp: &mut Interp, argument: Argument<'_>) -> Option<i32> {
+    let argument = argument.filter(|argument| !argument.contains(&b'='))?;
     interp.env_set(argument, None);
     Some(0)
 }

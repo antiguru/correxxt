@@ -820,8 +820,13 @@ r[env.commands.unset]
 `unset`, given an argument, removes the environment variable that the rest of
 the string after the blanks names, and answers 0. The whole rest is the name,
 so a blank in it or at its end is part of it, and a name that no variable has
-removes nothing. `unset` with no argument, and one with a `=` in its argument,
-is run as any other string is.
+removes nothing. `unset` followed only by blanks answers 0 and removes nothing.
+`unset` alone, one with another character than a blank right after it, and one
+with a `=` in its argument are run as any other string is.
+
+A value that VALUE sets afterwards, or set before, is the value of the variable
+and is what a command sees, whatever `export` and `unset` the interpreter has
+done.
 
 ```rexx
 e = 'ENVIRONMENT'
@@ -858,20 +863,13 @@ t: procedure expose e
 [unset  A4ZQ_U2] 0  []
 ```
 
-r[env.commands.deviation.149]
-Every value that VALUE sets in the `ENVIRONMENT` is the value of the variable
-afterwards and is what a command sees, whatever `export` and `unset` the
-interpreter did before, the one that gives a variable the null string and
-the repeated `unset` of a name included. An `export` with an empty name
-changes nothing and answers 0. This is Deviation
-149:
-ooRexx loses some of these sets, which ones depending on the in-process
-`export` and `unset` commands that the program ran before for any variable, so
-that the second line of the example is empty there. And `export =3` stores an
-entry whose name is empty.
-
 ```rexx
 e = 'ENVIRONMENT'
+address path
+do c over .array~of('unset ', 'unset  ', 'unset', 'unset' || '09'x)
+  c
+  say rc
+end
 address system
 call value 'A4ZQ_U', 'u', e
 'export A4ZQ_U='
@@ -883,17 +881,37 @@ call value 'A4ZQ_Z', 'w', e
 'unset A4ZQ_Z'
 call value 'A4ZQ_Z', 'w2', e
 say '['value('A4ZQ_Z', , e)']'
-'export =3'
-say rc
-'export A4ZQ_R=a$'
-say '['value('A4ZQ_R', , e)']'
 ```
 
 ```output
+0
+0
+127
+127
 [u5]
 [w2]
+```
+
+r[env.commands.deviation.149]
+An `export` or a `set` with an empty name changes nothing and answers 0. This is
+Deviation 149: ooRexx has the environment run the string, so that a shell
+answers what it says of such a command, 2 for the first one of the example where
+the shell is dash, and `PATH` 127.
+
+```rexx
+address system
+'export =3'
+say rc
+'set =3'
+say rc
+address path 'export =3'
+say rc
+```
+
+```output
 0
-[a$]
+0
+0
 ```
 
 ## Redirection

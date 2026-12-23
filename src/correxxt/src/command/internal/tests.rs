@@ -194,3 +194,49 @@ fn a_failed_cd_is_named_without_the_blanks_before_it() {
          e: say '['condition('d')']'; return\n");
     assert_eq!(printed, "[cd /a4zq_none ]\n[cd /a4zq_none]\n");
 }
+
+/// The condition names the command the same way under a name that a native handler is registered
+/// with, and for a handler written in Rexx that forwards the command.
+#[test]
+fn a_failed_cd_under_another_name_is_named_without_the_blanks_before_it() {
+    let printed = run("do name over 'SYSTEM', 'PATH'\n\
+           native = .commandhandler~handler(name)\n\
+           x = .commandhandler~register('mine', native); call try\n\
+           x = .commandhandler~register('mine', .passes~new(native)); call try\n\
+         end\n\
+         exit 0\n\
+         try:\n\
+         do c over '  cd /a4zq_none ', '09'x || ' cd /a4zq_none', 'cd /a4zq_none'\n\
+           call one c\n\
+         end\n\
+         return\n\
+         one:\n\
+         signal on error name e; address mine arg(1); say 'no condition'; return\n\
+         e: say '['condition('d')']'; return\n\
+         ::class passes inherit commandhandler\n\
+         ::method init\n  expose native; use arg native\n\
+         ::method command\n  expose native; use arg c, ctx; return native~command(c, ctx)\n");
+    let once = "[cd /a4zq_none ]\n[cd /a4zq_none]\n[cd /a4zq_none]\n";
+    assert_eq!(printed, once.repeat(4));
+}
+
+/// `PATH` finds no program with these names, so 127 shows which strings the interpreter leaves to
+/// it: `unset` needs a blank behind it and nothing more, `set` and `export` need an argument.
+#[cfg(unix)]
+#[test]
+fn unset_with_only_blanks_removes_nothing() {
+    let printed = run(
+        "e = 'ENVIRONMENT'; t = '09'x; x = value('PATH', '/a4zq_none', e)\n\
+         call value 'A4ZQ_K', 'kept', e; address path\n\
+         do c over 'unset ', 'unset   ', '  unset  ', 'unset', '  unset', 'unset' || t,,\n\
+             'unset ;', 'set', 'set  ', 'export', 'export  '\n\
+           c; say '['c']' rc value('A4ZQ_K', , e)\n\
+         end\n",
+    );
+    assert_eq!(
+        printed,
+        "[unset ] 0 kept\n[unset   ] 0 kept\n[  unset  ] 0 kept\n[unset] 127 kept\n\
+         [  unset] 127 kept\n[unset\t] 127 kept\n[unset ;] 127 kept\n[set] 127 kept\n\
+         [set  ] 127 kept\n[export] 127 kept\n[export  ] 127 kept\n"
+    );
+}

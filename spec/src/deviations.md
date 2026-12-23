@@ -1289,15 +1289,11 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.
 
-## 149. Environment variables set after `export` and `unset`
+## 149. An `export` or `set` with an empty name
 
-Every set that VALUE makes in the `ENVIRONMENT` is kept, whatever `export` and
-`unset` the interpreter did before, and `export` with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process `export` and
-`unset` commands, which ones depending on what the program ran before for
-any variable (the second `unset` of a name among them), so that the variable
-has no value afterwards. For `export` with an empty name it stores an entry
-with no name.
+`export =3` and `set =3` change nothing and answer 0. ooRexx has the environment
+run the string, so that `sh` answers 2 for the first and `PATH` 127 for both
+([rule](r:env.commands.deviation.149)).
 
 ## 150. An INTERPRET in a line read at an interactive trace stop
 

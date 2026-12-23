@@ -830,7 +830,7 @@ impl Interp {
             (None, Some(condition)) => Some((
                 condition.as_bytes().to_vec(),
                 result,
-                Some(command.to_vec()),
+                Some(outcome.shown.as_deref().unwrap_or(command).to_vec()),
                 None,
             )),
             (None, None) => None,
