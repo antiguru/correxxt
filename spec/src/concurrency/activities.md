@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [13, 16, 18, 20, 67]
+deviations: [13, 16, 20, 67]
 ---
 
 # Activities
@@ -779,14 +779,13 @@ activities that are not waiting share the time fairly, is not specified, and
 so is how soon an activity whose wait has ended runs again. When several
 activities wait for the same thing, which of them gets it first, such as a
 line of a queue or a mutex, is not specified. Some blocking operations of the
-library hold every activity, and some busy-waiting code in nested constructs
-does not end; they are the cases of Deviation
-16 and
-[Deviation 18](r:conc.activities.deviation.18). A wait inside a nested
-construct that only an activity suspended beneath it can end is refused, as
-[Deviation 14](r:conc.locks.deviation.14) says; the load of a package whose
-prologue another activity runs, made inside INTERPRET, inside the prologue of
-another package or by the installation of a `::REQUIRES`, is such a wait.
+library hold every activity; they are the case of Deviation
+16. An activity that waits
+inside a nested construct, such as INTERPRET, the prologue of a package or the
+installation of a `::REQUIRES`, lets the others go on too, and goes on itself
+once its wait has ended, whatever they do then. Where more of them wait so than
+the interpreter has threads for, a wait that only an activity suspended beneath
+it can end is refused, as [Deviation 14](r:conc.locks.deviation.14) says.
 A `lineIn` of a queue that the API service holds, a named queue or the session
 queue once a command has started, waits for other processes too, any of which
 may add the line: it is never refused as a wait that nothing can end, and
@@ -820,9 +819,64 @@ the program goes on while the waiter waits
 waited and passed opened
 ```
 
-> **Note.** The program prints a line and starts a second message while the
+```rexx
+say 'start'
+f = .flag~new
+a = f~start('waitForFlag')
+s = f~start('setAndWait', a)
+say s~result
+::class flag
+::attribute done unguarded
+::method init
+  expose done
+  done = 0
+::method waitForFlag unguarded
+  interpret "do while \self~done; end"
+  return 'A ended'
+::method setAndWait unguarded
+  use arg a
+  self~done = 1
+  interpret "r = a~result"
+  return 'S saw' r
+```
+
+```output
+start
+S saw A ended
+```
+
+```rexx
+say 'start'
+.local~inside = .false; .local~flag = .false
+o = .k~new
+h = o~start('holder')
+do until .local~inside; end
+s = o~start('asker')
+say s~result
+say h~result
+::class k
+::method holder unguarded
+  self~run(.method~new('h', .array~of('.local~inside = .true',,
+    'do until .local~flag; end', 'return "held"')))
+  return 'H ended'
+::method asker unguarded
+  .local~flag = .true
+  return self~run(.method~new('p', 'return "S ran"'))
+```
+
+```output
+start
+S ran
+H ended
+```
+
+> **Note.** The first example prints a line and starts a second message while the
 > first waits on a guard; the first can end only because the program and the
-> second message ran while it waited.
+> second message ran while it waited. In the second, one message waits in an
+> INTERPRET until a flag is set, and the other sets the flag and then waits,
+> in an INTERPRET, for the first one's result. In the third a method that `run`
+> runs keeps the lock of the object and waits for a flag; the method that sets
+> the flag then asks, in a method that `run` runs, for the same lock.
 
 ## Deviations
 
@@ -840,14 +894,6 @@ written to yet, no other activity runs a clause either; they go on once it
 returns. In ooRexx the other activities run during the wait (Deviation
 16). A test shows
 this, since the wait needs a writer outside the program.
-
-r[conc.activities.deviation.18]
-Two activities that each busy-wait inside nested constructs, such as
-`INTERPRET`, for a variable that only the other sets, where the program must
-run the other for either to go on, never end. The program prints nothing of
-what they would return, and neither activity gets past its wait. ooRexx
-preempts both and they complete (Deviation
-18).
 
 r[conc.activities.deviation.20]
 A wait that no other activity, alarm, ticker or call can end is refused, and

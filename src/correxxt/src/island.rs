@@ -141,13 +141,14 @@ impl<'b> Lent<'b> {
     /// The interpreter, for as long as this lend.
     pub(crate) fn interp(&mut self) -> &mut Interp {
         // SAFETY: the pointer was derived from the `&mut Interp` of the thread
-        // that lent the baton or made the vacancy this thread serves. Only the
-        // baton's holder touches the interpreter: every other thread waits for
-        // the baton, and the borrows its frames keep are idle meanwhile, which
+        // that lent the baton, made the vacancy this thread serves, or began
+        // this thread's strand (`Baton::start_strand`). Only the baton's
+        // holder touches the interpreter: every other thread waits for the
+        // baton, and the borrows its frames keep are idle meanwhile, which
         // `Interp`'s `PhantomPinned` allows ("Threads that take turns" above).
         // The answer borrows `self` uniquely, so this thread makes no second
         // one beside it. It ends before this value's drop gives the baton
-        // back; a server whose strand hands the baton on inside the borrow
+        // back; a thread whose strand hands the baton on inside the borrow
         // (`Baton::end_strand`) uses neither again, and forgets this value.
         unsafe { self.island.0.as_mut() }
     }

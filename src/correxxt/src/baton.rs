@@ -20,12 +20,12 @@
 //! strands take turns, in an order no stack fixes. Within a strand, lends
 //! nest as above.
 
+use std::sync::Arc;
+
 use crate::sync::{AtomicU64, Condvar, Mutex, MutexGuard, Ordering, lock, thread, wait};
 
 pub(crate) struct Baton<L: Copy> {
     state: Mutex<State<L>>,
-    /// Notified at each change of holder, where a thread waits on it.
-    changed: Condvar,
     /// The key ([`me`]) of the thread holding it, or `0` while it is free, or
     /// held by a thread another thread handed it to (a lend, a give-back, a
     /// handed vacancy or a turn) that has not yet asked [`Baton::held_here`]
@@ -33,6 +33,11 @@ pub(crate) struct Baton<L: Copy> {
     /// under `state`'s lock at each change of holder, and never names a
     /// thread that does not hold it.
     held_by: AtomicU64,
+    /// How many times a change of holder was announced, which each is once
+    /// `state` is unlocked, for a thread that watches for its turn
+    /// ([`Baton::watch_change`]).
+    #[cfg(not(all(loom, test)))]
+    changes: AtomicU64,
     /// How many times a callback took it.
     #[cfg(all(test, not(loom)))]
     takes: std::sync::atomic::AtomicU64,
@@ -50,8 +55,12 @@ struct State<L> {
     parked: Vec<Parked<L>>,
     /// Nothing will lend it again ([`Baton::close`]).
     closed: bool,
-    /// How many threads wait on `changed`.
-    waiting: usize,
+    /// The threads in [`Baton::await_change`], each with what wakes it. The
+    /// counts of these `Arc`s order nothing, so they are `std`'s in a `loom`
+    /// model too, which would explore each of their changes.
+    waiters: Vec<(thread::ThreadId, Arc<Condvar>)>,
+    /// Condition variables no thread waits on, kept for the next.
+    spare: Vec<Arc<Condvar>>,
     /// How many lends and vacancies were made, which numbers each.
     made: u64,
     /// What the last turn was handed with ([`Baton::hand_turn`],
@@ -166,6 +175,19 @@ impl<L> Lend<L> {
 }
 
 impl<L> State<L> {
+    /// What wakes the threads that a change of holder is for, and `also`
+    /// ([`Baton::notify`]).
+    fn woken(&self, also: Option<thread::ThreadId>) -> Vec<Arc<Condvar>> {
+        (self.waiters.iter())
+            .filter(|&&(thread, _)| {
+                self.closed
+                    || self.holder.is_none_or(|holder| holder == thread)
+                    || also == Some(thread)
+            })
+            .map(|(_, wake)| Arc::clone(wake))
+            .collect()
+    }
+
     /// Notes whether the lender of the lend numbered `number` serves a
     /// vacancy made above it.
     fn set_serving(&mut self, number: u64, serving: bool) {
@@ -289,14 +311,16 @@ impl<L: Copy> Baton<L> {
                 lends: Vec::new(),
                 parked: Vec::new(),
                 closed: false,
-                waiting: 0,
+                waiters: Vec::new(),
+                spare: Vec::new(),
                 made: 0,
                 turn: None,
                 vacancies: std::collections::BTreeSet::new(),
                 awaited: Vec::new(),
             }),
-            changed: Condvar::new(),
             held_by: AtomicU64::new(0),
+            #[cfg(not(all(loom, test)))]
+            changes: AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
             takes: std::sync::atomic::AtomicU64::new(0),
             #[cfg(all(test, not(loom)))]
@@ -331,26 +355,71 @@ impl<L: Copy> Baton<L> {
         self.held_by.store(held_by, Ordering::Relaxed);
     }
 
-    /// Waits on `changed` until a change of holder, giving up `state`
-    /// meanwhile.
+    /// Waits until the baton is this thread's, or free, or closed, or a
+    /// vacancy this thread made is handed on, giving up `state` meanwhile. It
+    /// may answer without any of them.
     fn await_change<'a>(&self, mut state: MutexGuard<'a, State<L>>) -> MutexGuard<'a, State<L>> {
-        state.waiting += 1;
-        let mut state = wait(&self.changed, state);
-        state.waiting -= 1;
+        let wake = state
+            .spare
+            .pop()
+            .unwrap_or_else(|| Arc::new(Condvar::new()));
+        state.waiters.push((me().1, Arc::clone(&wake)));
+        let mut state = wait(&wake, state);
+        state
+            .waiters
+            .retain(|(_, waiting)| !Arc::ptr_eq(waiting, &wake));
+        state.spare.push(wake);
         state
     }
 
-    /// Wakes every thread waiting on `changed`, once `state`, which a change
-    /// was made under, is unlocked. A thread counted in `waiting` is between
-    /// its count and its wake, and one not counted takes the lock after the
-    /// change and reads it before it waits, so where none is counted the
-    /// notify would wake nobody and is skipped.
+    /// Wakes the thread that `state` hands the baton to, where it waits, or
+    /// every waiting thread where the baton is free or closed, once `state` is
+    /// unlocked. A thread not among the waiters takes the lock after the
+    /// change and reads it before it waits.
     fn notify(&self, state: MutexGuard<'_, State<L>>) {
-        let waiting = state.waiting > 0;
+        self.notify_and(state, None);
+    }
+
+    /// [`Baton::notify`], which also wakes `also` where it waits.
+    fn notify_and(&self, state: MutexGuard<'_, State<L>>, also: Option<thread::ThreadId>) {
+        let woken = state.woken(also);
         drop(state);
-        if waiting {
-            self.changed.notify_all();
+        #[cfg(not(all(loom, test)))]
+        self.changes.fetch_add(1, Ordering::Relaxed);
+        for wake in woken {
+            wake.notify_one();
         }
+    }
+
+    /// [`Baton::await_change`], which first watches, without the lock and for
+    /// as long as `watch` lasts, for a change of holder to be announced.
+    ///
+    /// Two activities that wait for each other hand the baton back within a
+    /// few clauses, which take far less time than the system needs to block a
+    /// thread and wake it.
+    #[cfg(not(all(loom, test)))]
+    fn watch_change<'a>(
+        &'a self,
+        state: MutexGuard<'a, State<L>>,
+        watch: &mut crate::sync::Watch,
+    ) -> MutexGuard<'a, State<L>> {
+        if watch.over() {
+            return self.await_change(state);
+        }
+        let seen = self.changes.load(Ordering::Relaxed);
+        drop(state);
+        watch.until(|| self.changes.load(Ordering::Relaxed) != seen);
+        lock(&self.state)
+    }
+
+    /// A `loom` model has every order of the threads' steps without a watch.
+    #[cfg(all(loom, test))]
+    fn watch_change<'a>(
+        &'a self,
+        state: MutexGuard<'a, State<L>>,
+        _: &mut crate::sync::Watch,
+    ) -> MutexGuard<'a, State<L>> {
+        self.await_change(state)
     }
 
     /// The next number for a lend or a vacancy.
@@ -470,8 +539,8 @@ impl<L: Copy> Baton<L> {
         state.lends.push(lend);
         self.set_holder(&mut state, Some(to));
         // Not `notify`: the guard stays held to wait below.
-        if state.waiting > 0 {
-            self.changed.notify_all();
+        for wake in state.woken(None) {
+            wake.notify_one();
         }
         state.awaited.push(Awaiting {
             lender: me,
@@ -591,6 +660,7 @@ impl<L: Copy> Baton<L> {
     pub(crate) fn await_lend(&self) -> L {
         let me = me().1;
         let mut state = lock(&self.state);
+        let mut watch = crate::sync::Watch::new();
         loop {
             if state.holder == Some(me)
                 && let Some(lend) = state.lends.last()
@@ -598,7 +668,7 @@ impl<L: Copy> Baton<L> {
             {
                 return lend.lent;
             }
-            state = self.await_change(state);
+            state = self.watch_change(state, &mut watch);
         }
     }
 
@@ -699,18 +769,53 @@ impl<L: Copy> Baton<L> {
         );
         state.switch_strand(me, to);
         state.turn = Some(lent);
+        self.await_turn(state, to)
+    }
+
+    /// Hands the baton this thread holds to `to` with `lent`, which holds it
+    /// as by a lend and runs on a strand of its own that begins here, and
+    /// sets this thread's strand aside as [`Baton::hand_turn`] does.
+    ///
+    /// # Panics
+    ///
+    /// If this thread does not hold it.
+    pub(crate) fn start_strand(&self, to: thread::ThreadId, lent: L) -> L {
+        let me = me().1;
+        let mut state = lock(&self.state);
+        assert_eq!(
+            state.holder,
+            Some(me),
+            "a thread began a strand of a baton it does not hold"
+        );
+        let number = Self::number(&mut state);
+        let mut base = Lend::new(me, Some(to), lent, number);
+        base.vacancy = true;
+        base.base = true;
+        let lends = std::mem::replace(&mut state.lends, vec![base]);
+        state.parked.push(Parked {
+            thread: me,
+            below: None,
+            lends,
+        });
+        self.await_turn(state, to)
+    }
+
+    /// Hands the baton to `to`, this thread's strand set aside in `state`,
+    /// and blocks until a thread hands it a turn: answers what that thread
+    /// handed it with.
+    fn await_turn(&self, mut state: MutexGuard<'_, State<L>>, to: thread::ThreadId) -> L {
+        let me = me().1;
         self.set_holder(&mut state, Some(to));
-        // Not `notify`: the guard stays held to wait below.
-        if state.waiting > 0 {
-            self.changed.notify_all();
-        }
+        self.notify(state);
+        let mut state = lock(&self.state);
+        let mut watch = crate::sync::Watch::new();
         loop {
             if state.holder == Some(me)
                 && let Some(lent) = state.turn.take()
             {
                 return lent;
             }
-            state = self.await_change(state);
+            state = self.watch_change(state, &mut watch);
         }
     }
 
@@ -990,7 +1095,9 @@ impl<L: Copy> Baton<L> {
             lends: below,
         });
         self.set_holder(&mut state, Some(to));
-        self.notify(state);
+        // The vacating thread may wait for the claim to end
+        // ([`Baton::take_vacancy`]).
+        self.notify_and(state, Some(lender));
     }
 
     /// Blocks until the baton is lent to this thread, or, where `claim`, a

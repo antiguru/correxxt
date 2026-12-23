@@ -560,59 +560,54 @@ fn ring_output(name: &str, w_load: &str) -> String {
     String::from_utf8_lossy(&run.stdout).into_owned()
 }
 
-/// `second_load` for a load that Rust frames pin: it is refused as an
-/// inverted wait, exit code 120, because the prologue it waits for runs
-/// pinned below it (Deviation 14), where ooRexx waits.
-fn assert_pinned_load_refused(name: &str, load: &str, extra: &str) {
-    let run = second_load(name, SLOW_PROLOGUE, load, extra);
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert_eq!(run.exit_code, 120, "{name}: {stderr}");
-    assert!(
-        stderr.contains(
-            "a pinned wait for a package's prologue that only an activity pinned below it can end"
-        ),
-        "{name}: {stderr}"
-    );
-    assert!(
-        !String::from_utf8_lossy(&run.stdout).contains("main answered"),
-        "{name}: the load answered"
-    );
-}
-
 /// A load inside INTERPRET of a file whose prologue another activity runs
-/// is refused (Deviation 14).
+/// waits as one outside does, and the prologue goes on meanwhile.
+// spec: env.search.required, conc.activities.waiting
 #[test]
-fn a_load_inside_interpret_waiting_for_a_prologue_is_refused() {
-    assert_pinned_load_refused(
-        "pinned-interpret",
-        "viainterpret(PATH)",
-        "::routine viainterpret\n\
-         \x20 interpret 'return .Package~new(arg(1))'\n",
+fn a_load_inside_interpret_waits_for_a_prologue_another_activity_runs() {
+    assert_eq!(
+        second_load_output(
+            "nested-interpret",
+            SLOW_PROLOGUE,
+            "viainterpret(PATH)",
+            "::routine viainterpret\n\
+             \x20 interpret 'return .Package~new(arg(1))'\n",
+        ),
+        "same 1\nprologue starts | prologue ends | T answered | main answered\n"
     );
 }
 
 /// A load inside another package's prologue of a file whose prologue
-/// another activity runs is refused (Deviation 14).
+/// another activity runs waits too. The load answers the package around it.
+// spec: env.search.required, conc.activities.waiting
 #[test]
-fn a_load_inside_a_prologue_waiting_for_a_prologue_is_refused() {
-    assert_pinned_load_refused(
-        "pinned-prologue",
-        "viaprologue(PATH)",
-        "::routine viaprologue\n\
-         \x20 .local~slow = arg(1)\n\
-         \x20 return .Package~new('inner', 'q = .Package~new(.local~slow)')\n",
+fn a_load_inside_a_prologue_waits_for_a_prologue_another_activity_runs() {
+    assert_eq!(
+        second_load_output(
+            "nested-prologue",
+            SLOW_PROLOGUE,
+            "viaprologue(PATH)",
+            "::routine viaprologue\n\
+             \x20 .local~slow = arg(1)\n\
+             \x20 return .Package~new('inner', 'q = .Package~new(.local~slow)')\n",
+        ),
+        "same 0\nprologue starts | prologue ends | T answered | main answered\n"
     );
 }
 
 /// The installation of a `::REQUIRES` of a file whose prologue another
-/// activity runs is refused (Deviation 14): it finds the package already
-/// cached and waits pinned there.
+/// activity runs finds the package already cached and waits there.
+// spec: env.search.required, conc.activities.waiting
 #[test]
-fn a_requires_waiting_for_a_prologue_is_refused() {
-    assert_pinned_load_refused(
-        "pinned-requires",
-        "viarequires(PATH)",
-        "::routine viarequires\n\
-         \x20 return .Package~new('src', '::requires \"' || arg(1) || '\"')\n",
+fn a_requires_waits_for_a_prologue_another_activity_runs() {
+    assert_eq!(
+        second_load_output(
+            "nested-requires",
+            SLOW_PROLOGUE,
+            "viarequires(PATH)",
+            "::routine viarequires\n\
+             \x20 return .Package~new('src', '::requires \"' || arg(1) || '\"')\n",
+        ),
+        "same 0\nprologue starts | prologue ends | T answered | main answered\n"
     );
 }

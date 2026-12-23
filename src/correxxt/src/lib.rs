@@ -4945,6 +4945,27 @@ pub(crate) fn run_program_on_stack(
     })
 }
 
+/// A run of `source` on a thread with `stack` bytes of stack, where the system
+/// gives the interpreter no other thread.
+#[cfg(test)]
+pub(crate) fn run_program_without_threads(
+    source: &str,
+    invocation: Invocation,
+    stack: usize,
+) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    on_thread_of(stack, move || {
+        set_pool_bound(0);
+        execute_kept(
+            b"/tmp/scheduler.rex",
+            text,
+            Entry::Run,
+            invocation,
+            Some(stack),
+        )
+    })
+}
+
 /// [`run_program`], answering with its outcome what `inspect` reads from the
 /// interpreter once the program has ended, before the interpreter is dropped.
 #[cfg(test)]

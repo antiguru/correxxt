@@ -97,8 +97,8 @@ callback, where the thread that lent the baton for the callback runs the
 others, is the exception: its activity goes on only once that thread has left
 each nested construct it entered meanwhile (#1701). A construct there that
 waits for that activity waits until its wait ends some other way, or for ever.
-ooRexx lets it go on at once. The tests of this rule need a call that blocks, so they run outside this
-page.
+ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
+they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was

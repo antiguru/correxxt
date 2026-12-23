@@ -1402,10 +1402,10 @@ fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
 }
 
 /// A pinned waiter whose wait an activity's native call satisfies: the call
-/// runs on a pool thread, the nested loop blocks on the inbox until it
-/// completes, and the pinned frames resume on the interpreter's thread.
+/// runs on a pool thread, and once it completes the pinned frames resume on
+/// the interpreter's thread.
 #[test]
-fn a_pinned_wait_blocks_on_the_inbox_while_a_pool_thread_runs_the_call() {
+fn pinned_frames_resume_on_their_own_thread_once_a_pool_thread_ran_the_call() {
     let ran = run(
         "m = .t~new~start('work')\na = .array~of(2, 1)\na~sortWith(.c~new(m))\n\
          say 'sorted' a~toString('L', ',')\n\
@@ -1417,7 +1417,6 @@ fn a_pinned_wait_blocks_on_the_inbox_while_a_pool_thread_runs_the_call() {
     );
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "7\nsorted 1,2\n");
-    assert_eq!(ran.exits, 1);
     let threads = THREADS.lock().expect("unpoisoned");
     let napped = threads.iter().filter(|(name, _)| *name == "nap").count();
     assert!(napped >= 1);

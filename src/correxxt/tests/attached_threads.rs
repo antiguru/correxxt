@@ -1554,12 +1554,19 @@ fn assert_aside_retested_wait_reported_once(index: usize, steal: u64, give: u64)
 /// wait meanwhile finds those posts. Its run thus has no re-test to compare, and may hang.
 const ORACLE_LOSES_THE_WAIT: [&str; 2] = ["retestsem.rex", "asideretestsem.rex"];
 
+/// The programs that first have more activities wait than the oracle, which gives each a thread,
+/// can start under [`MEMORY_LIMIT_KIB`].
+const PAST_THE_ORACLES_THREADS: [&str; 2] = ["asideretestsem.rex", "asideretestqueue.rex"];
+
 /// Runs `program` with the re-test `steal` seconds and the end `give` seconds after its wait
 /// begins, and asserts that it prints `expected` and ends with 0, and that stderr is `line` once,
 /// with five or six seconds in place of its `{}`. The oracle prints the same stdout, unless
-/// `program` is one of [`ORACLE_LOSES_THE_WAIT`].
+/// `program` is one of [`ORACLE_LOSES_THE_WAIT`] or [`PAST_THE_ORACLES_THREADS`].
 fn assert_reported_once((program, expected, steal, give): (&str, &str, u64, u64), line: &str) {
-    let asked = if gate_mode() && !ORACLE_LOSES_THE_WAIT.contains(&program) {
+    let asked = if gate_mode()
+        && !ORACLE_LOSES_THE_WAIT.contains(&program)
+        && !PAST_THE_ORACLES_THREADS.contains(&program)
+    {
         Oracle::Stdout
     } else {
         Oracle::Not
@@ -1661,8 +1668,9 @@ fn a_queue_wait_moved_to_the_service_after_its_stall_line_is_reported_once() {
 }
 
 /// [`a_handle_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start`] where the
-/// wait is no callback's but a pinned one above the main program, which is set aside: the line
-/// still comes five seconds after the wait began, before the post seven seconds in.
+/// wait is no callback's but a pinned one above the main program, which is set aside as no thread
+/// is left for it: the line still comes five seconds after the wait began, before the post seven
+/// seconds in.
 // spec: conc.locks.deviation.14
 #[test]
 fn a_pinned_semaphore_wait_retested_before_its_stall_line_is_reported_from_its_start() {
@@ -1696,24 +1704,16 @@ fn a_pinned_queue_wait_retested_after_its_stall_line_is_reported_once() {
 }
 
 /// The main program waits in a comparator for a message a started activity sends. The activity
-/// then waits on an event semaphore in a comparator of its own, so the main program, ready again
-/// with its frames below that wait, is set aside, and the wait is inverted. With an external
-/// library loaded it goes on (Deviation 14). After five seconds stderr says so, naming the main
-/// program as the activity it keeps from running, and a thread of the extension that attaches
-/// fifteen seconds in posts the semaphore and ends it. The oracle prints the same stdout.
-// spec: conc.locks.deviation.14
+/// then waits on an event semaphore in a comparator of its own, which the main program posts once
+/// its sort is over: it goes on while the activity waits, though a library is loaded, and stderr
+/// says nothing. The oracle prints the same stdout.
+// spec: conc.activities.waiting
 #[test]
-fn an_inverted_wait_above_an_activity_set_aside_goes_on_with_a_library_loaded() {
+fn an_activity_goes_on_while_another_waits_nested_with_a_library_loaded() {
     let (stdout, stderr, status) = run_agreeing_on_stdout("attach-setaside", "setaside.rex");
     assert_eq!(
-        (stdout.as_str(), status),
-        ("main got 3\nmain sorted\nrun posted\n", 0)
-    );
-    assert_stalled(
-        &stderr,
-        "a pinned wait",
-        "a semaphore",
-        "the main program, which it keeps from running",
+        (stdout.as_str(), stderr.as_str(), status),
+        ("main got 3\nmain sorted\nrun posted\n", "", 0)
     );
 }
 
