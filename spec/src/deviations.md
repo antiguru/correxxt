@@ -2635,3 +2635,11 @@ session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
+
+## 264. The methods of CommandContext are guarded alike
+
+`isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
+correxxt, like the class's other documented methods
+([rule](r:class.commandcontext.deviation.264)). On ooRexx these three are
+unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
+it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).

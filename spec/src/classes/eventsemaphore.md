@@ -177,6 +177,38 @@ bad2: say condition('o')~code
 93.902
 ```
 
+r[class.eventsemaphore.unguarded]
+`isPosted`, `post`, `reset` and `wait` are unguarded, so
+[`isGuarded`](r:class.method.isguarded) answers `0` for each. An activity in
+`wait` therefore keeps no other from a method of the semaphore: a guarded
+`wait` would keep out the `post` that ends it. The methods that a subclass
+inherits and the copies of the method objects are unguarded too, and
+[`setGuarded`](r:class.method.setguarded) on a copy leaves the method of the
+class as it is.
+
+```rexx
+do name over .array~of('ISPOSTED', 'POST', 'RESET', 'WAIT')
+  m = .eventsemaphore~method(name)
+  c = m~copy
+  say name m~isGuarded c~isGuarded,
+    .signal~new~instanceMethod(name)~isGuarded
+  c~setGuarded
+  say c~isGuarded m~isGuarded
+end
+::class signal subclass EventSemaphore
+```
+
+```output
+ISPOSTED 0 0 0
+1 0
+POST 0 0 0
+1 0
+RESET 0 0 0
+1 0
+WAIT 0 0 0
+1 0
+```
+
 r[class.eventsemaphore.copy]
 `copy` answers a new semaphore in the state the original is in: posted when it
 is posted, cleared when it is cleared. From then on the two are separate: a

@@ -535,15 +535,15 @@ op	HideInstanceMethod	><	-
 block	EventSemaphore	ordinary
 op	AddClassMethod	New	any
 op	AddInstanceMethod	Uninit	0
-op	AddInstanceMethod	Post	0
-op	AddInstanceMethod	Reset	0
-op	AddInstanceMethod	Wait	1
-op	AddInstanceMethod	IsPosted	0
+op	AddUnguardedInstanceMethod	Post	0
+op	AddUnguardedInstanceMethod	Reset	0
+op	AddUnguardedInstanceMethod	Wait	1
+op	AddUnguardedInstanceMethod	IsPosted	0
 block	MutexSemaphore	ordinary
 op	AddClassMethod	New	any
 op	AddInstanceMethod	Uninit	0
-op	AddInstanceMethod	Release	0
-op	AddInstanceMethod	Acquire	1
+op	AddUnguardedInstanceMethod	Release	0
+op	AddUnguardedInstanceMethod	Acquire	1
 block	Stem	ordinary
 op	AddClassMethod	New	any
 op	AddInstanceMethod	[]	any

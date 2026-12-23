@@ -1,7 +1,7 @@
 ---
 element: "CommandContext"
 kind: class
-deviations: [109, 183, 206, 239]
+deviations: [109, 183, 206, 239, 264]
 rexxref: "Builtin Classes > Utility Classes > CommandContext Class; Builtin Classes > Utility Classes > CommandContext Class > [ ]; Builtin Classes > Utility Classes > CommandContext Class > [ ]=; Builtin Classes > Utility Classes > CommandContext Class > dropVar; Builtin Classes > Utility Classes > CommandContext Class > environment; Builtin Classes > Utility Classes > CommandContext Class > error; Builtin Classes > Utility Classes > CommandContext Class > getVar; Builtin Classes > Utility Classes > CommandContext Class > hasVar; Builtin Classes > Utility Classes > CommandContext Class > input; Builtin Classes > Utility Classes > CommandContext Class > isRedirected; Builtin Classes > Utility Classes > CommandContext Class > isValid; Builtin Classes > Utility Classes > CommandContext Class > output; Builtin Classes > Utility Classes > CommandContext Class > raise; Builtin Classes > Utility Classes > CommandContext Class > raiseError; Builtin Classes > Utility Classes > CommandContext Class > raiseFailure; Builtin Classes > Utility Classes > CommandContext Class > setVar; Builtin Classes > Utility Classes > CommandContext Class > variables"
 ---
 
@@ -2072,4 +2072,27 @@ bad:
 CommandInput CommandOutput CommandOutput caller 40.1
 34.901 34.901 34.901 handler 34.901
 34.901 34.901 34.901 handler 34.901
+```
+
+r[class.commandcontext.deviation.264]
+`isRedirected`, `isValid` and `variables` are guarded, as the other methods on
+this page are, so [`isGuarded`](r:class.method.isguarded) answers `1` for them.
+On ooRexx the three are unguarded and it answers `0`. None of the three waits
+for another activity while it holds the lock.
+
+```rexx
+do name over .array~of('GETVAR', 'SETVAR', 'HASVAR', 'DROPVAR', 'ISREDIRECTED',,
+    'ISVALID', 'VARIABLES')
+  say name .commandcontext~method(name)~isGuarded
+end
+```
+
+```output
+GETVAR 1
+SETVAR 1
+HASVAR 1
+DROPVAR 1
+ISREDIRECTED 1
+ISVALID 1
+VARIABLES 1
 ```
