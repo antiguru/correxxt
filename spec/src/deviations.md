@@ -2548,7 +2548,10 @@ collections with an anchor or a tag, pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
-that ooRexx does not have. Ruled by the owner on 2026-12-23 (#2069).
+that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
+answers a byte. A text that is no YAML is refused, while ooRexx often answers what
+comes before the fault. One kind is read all the same: a plain scalar in a flow
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
 
 ## 260. YAML that is written reads back as the same object
 
@@ -2568,12 +2571,14 @@ correxxt's `csvStream.cls` writes valid CSV and reads all of it
 and rows so that the file cannot be read back or a row is lost, and answers
 `ERROR` as its state after a valid field with a line end in it. Its book promises
 the closing qualifier and fields with line ends. As there, a value that is a field
-in qualifiers already is written as it is, so it is read back without them. Ruled
-by the owner on 2026-12-23 (#2070).
+in qualifiers already is written as it is, so it is read back without them. To close
+a stream with a header that was never opened does nothing, and ooRexx raises `SYNTAX
+97.1`. Ruled
+by the owner on 2026-12-23 (#2070, #2082).
 
 ## 262. EXECIO loses no data
 
-correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in seven cases where
+correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in the cases below where
 ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
@@ -2589,9 +2594,12 @@ chapter 2, "EXECIO".
   a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
 * `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
   `SKIP` reads lines and puts them nowhere.
-* A number of lines above 2,147,483,647 is taken as it is. ooRexx's takes it modulo
-  4,294,967,296. CMS allows every whole number from 0 on and TSO/E every decimal
-  number, and neither names a limit.
+* A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
+  to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
+  lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
+  neither names a limit. The owner chose this for the line to begin at on 2026-12-23.
+* A line is read whole however long it is. ooRexx's reads one of 99,999
+  characters or more as several lines. The owner chose this on 2026-12-23.
 * `DISKW` without a line to write leaves a file alone that is not open: with a count of
   0, and with `*` or a higher count where the queue is empty or the stem has no line.
   ooRexx's makes the file, or empties it if it is there, so that a program that closes a
