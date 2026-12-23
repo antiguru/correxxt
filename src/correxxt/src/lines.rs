@@ -106,7 +106,7 @@ pub(crate) fn line_count(
     open: &mut correxxt_core::OpenFile,
     record_length: u64,
 ) -> std::io::Result<u64> {
-    let _ = open.flush();
+    open.flushed();
     if record_length > 0 {
         let size = size_of(open.flushed());
         let whole = size.checked_div(record_length).unwrap_or(0);
@@ -215,7 +215,7 @@ pub(crate) fn seek_line(
     target: i64,
     record_length: u64,
 ) -> (u64, i64) {
-    let _ = open.flush();
+    open.flushed();
     if target <= 1 {
         return (1, 1);
     }
@@ -281,7 +281,7 @@ pub(crate) fn line_of(
     position: i64,
     record_length: u64,
 ) -> std::io::Result<i64> {
-    let _ = open.flush();
+    open.flushed();
     if record_length > 0 {
         return Ok((position.max(1) - 1) / as_position(record_length) + 1);
     }
