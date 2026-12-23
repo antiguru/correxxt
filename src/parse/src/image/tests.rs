@@ -96,7 +96,7 @@ fn every_corpus_program_reads_back_as_it_parses() {
                 continue;
             };
             // The source drops what follows a Ctrl-Z; the image is of what it kept.
-            let kept = parsed.source.parts().0.to_vec();
+            let kept = parsed.source.parts().text.to_vec();
             round_trip(&kept, &parsed, &path.display().to_string());
             programs += 1;
         }
@@ -797,8 +797,8 @@ fn an_image_whose_symbol_ids_or_lines_are_out_of_range_is_refused() {
     let past_the_table = |program: &Program| SymbolId::from_index(program.symbols.len() + 3);
     let line_moved = |line: usize, to: (Option<usize>, Option<usize>)| {
         edited_leave_image(move |program| {
-            let (text, lines, kind, interpret_line, traceable, image_name) = program.source.parts();
-            let mut lines = lines.to_vec();
+            let parts = program.source.parts();
+            let mut lines = parts.lines.to_vec();
             let (start, end) = &mut lines[line];
             if let Some(new) = to.0 {
                 *start = new;
@@ -807,12 +807,12 @@ fn an_image_whose_symbol_ids_or_lines_are_out_of_range_is_refused() {
                 *end = new;
             }
             program.source = crate::source::ProgramSource::from_parts(
-                text.to_vec(),
+                parts.text.to_vec(),
                 lines,
-                kind,
-                interpret_line,
-                traceable,
-                image_name.map(Box::from),
+                parts.kind,
+                parts.interpret_line,
+                parts.traceable,
+                parts.image_name.map(Box::from),
             );
         })
     };

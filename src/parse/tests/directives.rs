@@ -2,9 +2,9 @@
 
 use correxxt_parse::{
     AnnotationTarget, AttributeStyle, ConstantValue, Directive, DirectiveKind, LanguageLevel,
-    PARSER_STACK_BYTES, PackageOption, ParseError, Program, ProgramSource, SourceKind,
-    parse_interpret, parse_known_program, parse_lines, parse_program, program_from,
-    program_from_with_language_level, with_parser_stack,
+    PackageOption, ParseError, Program, ProgramSource, SourceKind, parse_interpret,
+    parse_known_program, parse_lines, parse_program, program_from,
+    program_from_with_language_level,
 };
 
 fn read(text: &str) -> Program {
@@ -86,29 +86,12 @@ fn blocks_and_values_may_be_nested_deeply() {
         "do\n".repeat(DEEP),
         "end\n".repeat(DEEP),
     );
-    let directives = with_parser_stack(|| read(&text).directives.len());
-    assert_eq!(directives.expect("a thread"), 3);
-}
-
-#[test]
-fn work_runs_on_a_large_stack_and_may_borrow() {
-    /// Uses more than a kilobyte of stack for each step.
-    fn descend(steps: usize) -> u64 {
-        let frame = std::hint::black_box([1_u8; 1024]);
-        match steps {
-            0 => 0,
-            _ => u64::from(frame[steps % 1024]) + descend(steps - 1),
-        }
-    }
-    let steps = PARSER_STACK_BYTES / 8 / 1024;
-    let answer = with_parser_stack(|| descend(steps)).expect("a thread");
-    assert_eq!(usize::try_from(answer), Ok(steps));
-}
-
-#[test]
-fn a_panic_of_the_work_goes_on_with_its_value() {
-    let panic = std::panic::catch_unwind(|| with_parser_stack(|| std::panic::panic_any(5_u8)));
-    assert_eq!(panic.expect_err("a panic").downcast_ref(), Some(&5_u8));
+    // The size is given, so that no RUST_MIN_STACK can hide a recursion for each level.
+    let reading = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(move || read(&text).directives.len());
+    let directives = reading.expect("a thread").join();
+    assert_eq!(directives.expect("no overflow"), 3);
 }
 
 #[test]

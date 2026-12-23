@@ -9,7 +9,7 @@ use crate::exprs::{CallTarget, EdgeRange, ExprId, Exprs, NodeKind};
 use crate::level::RequiredLevel;
 use crate::operator::Operator;
 use crate::reader::Reader;
-use crate::selector::{Selector, SelectorTable};
+use crate::selector::SelectorTable;
 use crate::symbols::{SymbolId, SymbolTable};
 use crate::token::{SymbolKind, Token, TokenKind};
 use reading::{Extent, Reading, Stacks, Term};
@@ -96,12 +96,6 @@ impl<'s> ExprParser<'s> {
     /// out.
     pub(crate) fn exprs_mut(&mut self) -> &mut Exprs {
         &mut self.exprs
-    }
-
-    /// The selector of the message `name`, which is taken as it is.
-    #[allow(dead_code, reason = "for the code that reads instructions")]
-    pub(crate) fn selector(&mut self, name: &[u8]) -> Selector {
-        self.selectors.intern(name)
     }
 
     /// Ends a body of code and gives its expressions away. The next expression is the

@@ -18,6 +18,19 @@ pub enum SourceKind {
     Lines,
 }
 
+/// What [`ProgramSource::parts`] shows of a source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SourceParts<'s> {
+    pub(crate) text: &'s [u8],
+    /// The range of each line in `text`, without its line end.
+    pub(crate) lines: &'s [(usize, usize)],
+    pub(crate) kind: SourceKind,
+    /// The line that an `Interpret` source is numbered with.
+    pub(crate) interpret_line: usize,
+    pub(crate) traceable: bool,
+    pub(crate) image_name: Option<&'s [u8]>,
+}
+
 /// The retained text of one Rexx program, indexed by physical line.
 pub struct ProgramSource {
     /// The text. For a `Program` it ends before the first byte `'1A'x`, if there is
@@ -48,7 +61,9 @@ pub struct ProgramSource {
 impl ProgramSource {
     /// The source `text`, with its lines as lex.characters.line-end,
     /// lex.characters.eof and lex.characters.interpret divide it. An empty program
-    /// has no lines, and an empty `Interpret` text has one. Its other fields are
+    /// has no lines, and an empty `Interpret` text has one. A text of the kind `Lines` is
+    /// divided as a `Program` is: [`from_lines`](Self::from_lines) takes lines that are
+    /// given, and divides none of them. Its other fields are
     /// those of [`from_lines`](Self::from_lines), but for `kind`.
     pub fn new(text: Vec<u8>, kind: SourceKind) -> Self {
         let mut text = text;
@@ -82,27 +97,16 @@ impl ProgramSource {
         source
     }
 
-    /// Every field: the text, the lines, the kind, the line an `Interpret` source is
-    /// numbered with, whether it is traceable and the image name.
-    #[allow(clippy::type_complexity)]
-    pub(crate) fn parts(
-        &self,
-    ) -> (
-        &[u8],
-        &[(usize, usize)],
-        SourceKind,
-        usize,
-        bool,
-        Option<&[u8]>,
-    ) {
-        (
-            &self.text,
-            &self.lines,
-            self.kind,
-            self.interpret_line,
-            self.traceable,
-            self.image_name.as_deref(),
-        )
+    /// Every field but the features.
+    pub(crate) fn parts(&self) -> SourceParts<'_> {
+        SourceParts {
+            text: &self.text,
+            lines: &self.lines,
+            kind: self.kind,
+            interpret_line: self.interpret_line,
+            traceable: self.traceable,
+            image_name: self.image_name.as_deref(),
+        }
     }
 
     /// A source from what [`Self::parts`] answered for one.

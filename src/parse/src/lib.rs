@@ -59,9 +59,8 @@ pub use image::{
 pub use level::{LanguageLevel, RequiredLevel};
 pub use operator::Operator;
 pub use program::{
-    Fragment, PARSER_STACK_BYTES, Program, Rejected, fragment_from, parse_interpret,
-    parse_known_program, parse_lines, parse_program, program_from,
-    program_from_with_language_level, with_parser_stack,
+    Fragment, Program, Rejected, fragment_from, parse_interpret, parse_known_program, parse_lines,
+    parse_program, program_from, program_from_with_language_level,
 };
 pub use reader::{Position, Reader};
 pub use selector::Selector;

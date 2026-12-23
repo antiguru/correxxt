@@ -6,7 +6,7 @@ use correxxt_inventory::errors::{self, Msg};
 use crate::character::{Class, can_be_extended, class, extended, is_blank, is_symbol_character};
 use crate::error::ParseError;
 use crate::literal::{Radix, decode};
-use crate::source::{ProgramSource, SourceKind};
+use crate::source::{ProgramSource, SourceKind, SourceParts};
 use crate::symbols::SymbolTable;
 use crate::token::{Before, SymbolKind, Token, TokenKind};
 use crate::tokens::{Entry, Resource, Tokens, label_length, narrow};
@@ -28,7 +28,7 @@ fn scan_up_to<'s>(
     source: &'s ProgramSource,
     symbols: &mut SymbolTable,
 ) -> Tokens<'s> {
-    let (text, lines, ..) = source.parts();
+    let SourceParts { text, lines, .. } = source.parts();
     if text.len() > usize::cast_from(longest) {
         let mut out = Tokens::empty(source);
         out.fault = Some(ParseError::raise(errors::E5_0, 0, []));
@@ -71,7 +71,7 @@ pub(crate) enum After {
 /// What comes in the clause after the token that ends at `at`, a place in a text that was
 /// read already. A label counts as part of the clause that it stands before.
 pub(crate) fn after_token(source: &ProgramSource, at: usize) -> After {
-    let (text, lines, ..) = source.parts();
+    let SourceParts { text, lines, .. } = source.parts();
     let line = source.line_of(at) - 1;
     let end = lines.get(line).map_or(at, |&(_, end)| end);
     let mut scanner = Scanner {

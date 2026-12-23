@@ -144,7 +144,7 @@ impl<'t> BodyReader<'_, 't, '_, '_> {
             (Place::Next, Some(next)) => report::shown_at(tokens, next),
             // An INTERPRET has no line after its last one.
             (Place::Next, None) if !self.is_interpret => {
-                let end = tokens.source().parts().0.len();
+                let end = tokens.source().parts().text.len();
                 end..end
             }
             (Place::Clause, None) => report::shown_at(tokens, self.clause),

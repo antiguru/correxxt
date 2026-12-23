@@ -98,18 +98,14 @@ fn header_prefix(level: LanguageLevel) -> [u8; LENGTH_AT] {
 /// image in lines of `CHUNK` digits. # Panics If `name` is longer than a
 /// `u32` counts.
 pub fn write_image(source: &[u8], name: &[u8], encode: bool) -> Vec<u8> {
-    let required_level = correxxt_parse::with_parser_stack(|| {
-        correxxt_parse::program_from_with_language_level(ProgramSource::new(
-            source.to_vec(),
-            SourceKind::Program,
-        ))
-        .ok()
-        .map(|(_, level)| level)
-    });
+    let required_level = correxxt_parse::program_from_with_language_level(ProgramSource::new(
+        source.to_vec(),
+        SourceKind::Program,
+    ));
     let level = match required_level {
-        Ok(Some(level)) => level,
+        Ok((_, level)) => level,
         // Direct callers have always been able to package arbitrary bytes.
-        _ => LanguageLevel::V6_06,
+        Err(_) => LanguageLevel::V6_06,
     };
     write_image_for_level(source, name, encode, level)
 }

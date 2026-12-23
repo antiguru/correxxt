@@ -1,7 +1,5 @@
 //! Reads a whole program: the main body, the directives and their bodies.
 
-use std::thread;
-
 use correxxt_inventory::errors;
 
 use crate::ast::{CodeBody, Directive, DirectiveKind};
@@ -19,42 +17,6 @@ use crate::level::LanguageLevel;
 use crate::source::{ProgramSource, SourceKind};
 use crate::symbols::SymbolTable;
 use crate::tokens::Tokens;
-
-/// The size of a stack on which any program can be read.
-pub const PARSER_STACK_BYTES: usize = 512 * 1024 * 1024;
-
-/// Runs `work` on a new thread with [`PARSER_STACK_BYTES`] of stack, waits for it, and
-/// answers what it answered. `work` may borrow from the caller.
-///
-/// # Errors
-///
-/// The thread can't be made.
-///
-/// # Panics
-///
-/// When `work` panics, with the same value.
-///
-/// # Examples
-///
-/// ```no_run
-/// let program = correxxt_parse::with_parser_stack(|| {
-///     correxxt_parse::parse_lines(&[b"say 'hello'"])
-/// })?
-/// .expect("a program without an error");
-/// assert_eq!(program.main.instructions.len(), 1);
-/// # Ok::<(), std::io::Error>(())
-/// ```
-pub fn with_parser_stack<T: Send>(work: impl FnOnce() -> T + Send) -> std::io::Result<T> {
-    thread::scope(|scope| {
-        let thread = thread::Builder::new()
-            .stack_size(PARSER_STACK_BYTES)
-            .spawn_scoped(scope, work)?;
-        match thread.join() {
-            Ok(answer) => Ok(answer),
-            Err(panic) => std::panic::resume_unwind(panic),
-        }
-    })
-}
 
 /// A program that was read.
 #[derive(Debug)]
@@ -81,7 +43,7 @@ impl Program {
     /// The first invariant found broken, as [`Exprs::check`](crate::Exprs::check) reports it.
     pub fn check(&self) -> Result<(), Inconsistent> {
         let bounds = Bounds {
-            text: self.source.parts().0.len(),
+            text: self.source.parts().text.len(),
             symbols: self.symbols.len(),
         };
         self.main.check(bounds)?;
@@ -199,7 +161,7 @@ pub fn fragment_from(source: ProgramSource) -> Result<Fragment, Rejected> {
     match read_fragment(&source, &mut symbols) {
         Ok(body) => {
             let bounds = Bounds {
-                text: source.parts().0.len(),
+                text: source.parts().text.len(),
                 symbols: symbols.len(),
             };
             debug_assert_eq!(body.check(bounds), Ok(()), "what the parser built");

@@ -1,7 +1,7 @@
 //! A deep `1 + 1 + ... + 1` chain must parse and drop on a normal,
-//! default-stack test thread, not just on the wide thread `rexx` uses.
+//! default-stack test thread.
 
-use correxxt_parse::{MAX_EXPR_DEPTH, parse_program, with_parser_stack};
+use correxxt_parse::{MAX_EXPR_DEPTH, parse_program};
 
 /// Builds `say (((...('a')...)))` with `depth` levels of parenthesis
 /// nesting.
@@ -36,17 +36,6 @@ fn a_paren_nesting_past_the_limit_raises_11_1_and_one_up_to_it_parses() {
     assert_eq!(program.main.instructions.len(), 1);
 }
 
-/// The answer of `with_parser_stack` is that of its closure, which may borrow.
-#[test]
-fn a_deeply_nested_program_parses_on_the_parser_stack() {
-    let source = deep_call_program(5_000);
-    let line = source.strip_suffix(b"\n").expect("a physical line");
-    let program = with_parser_stack(|| correxxt_parse::parse_lines(&[line]))
-        .expect("spawns")
-        .expect("5,000 nested calls are within the grammar limit");
-    assert_eq!(program.main.instructions.len(), 1);
-}
-
 /// Builds `total = 1 + 1 + ... + 1` (`terms` copies of `1`) then `say total`,
 /// as one flat, left-associative chain.
 fn deep_sum_program(terms: usize) -> Vec<u8> {
@@ -77,9 +66,20 @@ fn the_depth_the_oracle_still_answers_also_parses_and_drops() {
 /// Calls count against the same limit, on a default-stack thread too.
 #[test]
 fn a_call_nesting_past_the_limit_raises_11_1_and_one_up_to_it_parses() {
-    let err = parse_program(deep_call_program(MAX_EXPR_DEPTH + 1)).expect_err("one past the limit");
-    assert_eq!((err.code(), err.sub()), (11, 1));
-    parse_program(deep_call_program(MAX_EXPR_DEPTH)).expect("parses");
+    let read = || {
+        let err =
+            parse_program(deep_call_program(MAX_EXPR_DEPTH + 1)).expect_err("one past the limit");
+        assert_eq!((err.code(), err.sub()), (11, 1));
+        parse_program(deep_call_program(MAX_EXPR_DEPTH)).expect("parses");
+    };
+    // An explicit 2 MiB, so an environment's RUST_MIN_STACK cannot hide a
+    // recursion per level.
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(read)
+        .expect("spawns")
+        .join()
+        .expect("parses without overflowing");
 }
 
 /// Parentheses and calls share **one** depth budget, and this is the test that

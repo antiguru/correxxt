@@ -363,7 +363,8 @@ fn bytes_of(kind: &NodeKind) -> Option<BytesRange> {
     }
 }
 
-/// `len` as an arena offset.
+/// `len` as an arena offset. A text that passes the range has more than 3 GiB, and its nodes
+/// take tens of times as much memory.
 fn offset(len: usize, what: &str) -> u32 {
     u32::try_from(len).unwrap_or_else(|_| panic!("an expression arena's {what} are u32"))
 }

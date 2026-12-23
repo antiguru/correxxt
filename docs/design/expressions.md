@@ -525,8 +525,7 @@ The arena closes the first: `Debug`, `PartialEq`, `Clone`, `Drop` and the image 
 flat vectors and use no stack per level, on any thread.
 
 The second was left open when #69 closed, and the parser that uses no native stack per nesting level
-closed it: any expression up to `MAX_EXPR_DEPTH` parses on a default thread. `with_parser_stack` and
-`PARSER_STACK_BYTES` have no use left and go with the limit in step 6.
+closed it: any expression up to `MAX_EXPR_DEPTH` parses on a default thread.
 
 Running a program nests native frames for what is nested at run time, routine calls among them, and
 that depth has the interpreter's own limit and stack probe; it is the run-time limit the nesting
@@ -596,9 +595,8 @@ Each step is a pull request that builds and passes on its own.
    read nodes through it. Until it goes, the tree shape it offers makes a recursive walker easy to
    write. The end-to-end test lands here: a flat chain run through every pass on a small thread, the
    image round trip among them, which no test does yet.
-6. **No nesting limit.** `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` go (all
-   public in `correxxt-parse`, so this breaks its API, and `compiled.rs` and `tests/deep.rs` use
-   them), which is the small-stack half #69 left to these steps. An arena past its `u32` widths
+6. **No nesting limit.** `MAX_EXPR_DEPTH` goes (public in `correxxt-parse`, so this breaks its API,
+   and `tests/deep.rs` uses it). An arena past its `u32` widths
    raises Error 5 instead of panicking. The step changes `r[expr.index.nesting]` so that
    parentheses, argument lists, prefix operators and message sends nest to any depth and an
    expression that keeps more values pending than the interpreter holds raises `SYNTAX 5`, while

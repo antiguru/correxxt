@@ -92,7 +92,7 @@ impl ParseError {
     /// the last one (instr.trace.text.error.open).
     pub fn line(&self, source: &crate::source::ProgramSource) -> usize {
         let clause = self.clause();
-        if clause.is_empty() && clause.start == source.parts().0.len() {
+        if clause.is_empty() && clause.start == source.parts().text.len() {
             return source.line_count() + 1;
         }
         source.line_of(clause.start)

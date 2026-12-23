@@ -27,7 +27,7 @@ use crate::feature::Features;
 use crate::operator::Operator;
 use crate::program::Program;
 use crate::selector::{Selector, SelectorTable};
-use crate::source::{ProgramSource, SourceKind};
+use crate::source::{ProgramSource, SourceKind, SourceParts};
 use crate::symbols::{SymbolId, SymbolTable};
 
 /// What an image starts with.
@@ -42,7 +42,7 @@ pub fn program_image(program: &Program) -> Vec<u8> {
     let mut out = Writer(Vec::new());
     out.0.extend_from_slice(MAGIC);
     out.0.extend_from_slice(&FORMAT.to_le_bytes());
-    let (text, ..) = program.source.parts();
+    let text = program.source.parts().text;
     out.0.extend_from_slice(&fingerprint(text).to_le_bytes());
     out.usize(text.len());
     program.source.put(&mut out);
@@ -467,7 +467,14 @@ impl Image for SymbolTable {
 /// Everything but the text, which the reader holds.
 impl Image for ProgramSource {
     fn put(&self, out: &mut Writer) {
-        let (_, lines, kind, interpret_line, traceable, image_name) = self.parts();
+        let SourceParts {
+            text: _,
+            lines,
+            kind,
+            interpret_line,
+            traceable,
+            image_name,
+        } = self.parts();
         out.usize(lines.len());
         for &(start, end) in lines {
             out.usize(start);
