@@ -276,7 +276,8 @@ another, which raise the error when the text is read, and to routine calls
 nested inside one another, which raise it when the call that goes too deep is
 made. Many terms side by side at one level are not nesting and have no such
 limit. Parentheses nested 100,000 deep and calls nested 1,000,000 deep both
-raise the error.
+raise the error. A trap takes it as it takes any other `SYNTAX` condition, also
+a trap of the routine that went too deep, as the second example shows.
 
 ```rexx
 signal on syntax name a
@@ -296,9 +297,6 @@ deep: procedure
 11.1
 11.1
 ```
-
-A trap takes the error as it takes any other `SYNTAX` condition, also one of
-the routine that went too deep:
 
 ```rexx
 signal on syntax
