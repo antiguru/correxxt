@@ -4,6 +4,7 @@ kind: instruction
 syntax: "CALL {name | namespace:name | (expression)} [argument] [, [argument]]... | CALL ON condition [NAME label] | CALL OFF condition"
 ansi: "6.3.2.37, 8.3.4"
 rexxref: "Keyword Instructions > CALL"
+deviations: [271]
 ---
 
 # CALL
@@ -82,6 +83,30 @@ return
 1 [1] [] present 1 0
 2 [1 2] [3] present 1 1
 1 [A B] [] present 1 0
+```
+
+r[instr.call.args.deviation.271]
+A call with more than 65,535 arguments raises `SYNTAX 5` when its clause runs,
+and so does a function call or a message with that many, a parenthesized list
+or the `ARRAY` of a `RAISE` with that many items, and a `USE ARG` with that many
+targets that have a default (Deviation 271). A
+`SYNTAX` trap of the code that runs the clause takes it. ooRexx runs such a
+call.
+
+```rexx
+signal on syntax
+do n over 65535, 65536
+  interpret 'call r' copies('1,', n - 1) || '1'
+  say n 'arguments: the call answered' result
+end
+exit
+r: return arg()
+syntax: say 'SYNTAX' condition('o')~code
+```
+
+```output
+65535 arguments: the call answered 65535
+SYNTAX 5.0
 ```
 
 ## Which routine

@@ -2654,3 +2654,19 @@ well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
+
+## 271. More than 65,535 arguments in one call
+
+A call, a function call or a message with more than 65,535 arguments, a
+parenthesized list or the `ARRAY` of a `RAISE` with more than 65,535 items, and
+a `USE ARG` with more than 65,535 targets that have a default raise `SYNTAX 5`,
+system resources exhausted, when the clause runs
+([rule](r:instr.call.args.deviation.271)). ooRexx runs them: it takes a million
+arguments in one call. correxxt compiles a clause to operations whose register
+numbers and argument counts are 16 bits wide, and a width of the compiled form
+that runs out raises `SYNTAX 5` (`docs/design/expressions.md`, decided on
+2026-11-23 in #609). Lifting the limit would widen the argument count of every
+operation that calls, sends or builds a list, in the interpreter's loop and in
+its compiled code, and would free each argument's register once it is pushed,
+which the compiled code's calls of built-in functions read at the call. Ruled
+by the owner on 2026-12-23.
