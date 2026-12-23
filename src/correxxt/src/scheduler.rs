@@ -769,6 +769,13 @@ impl Activities {
         }
     }
 
+    /// Every activity that is not running, with its handle.
+    pub(crate) fn idle_activities(&self) -> impl Iterator<Item = (ActivityId, &Activity)> {
+        (0..)
+            .zip(&self.idle)
+            .filter_map(|(index, idle)| Some((ActivityId(index), &idle.as_ref()?.activity)))
+    }
+
     /// The strand in force and those set aside.
     fn strands(&self) -> impl Iterator<Item = &Strand> {
         std::iter::once(&self.strand).chain(self.parked.iter().map(|parked| &parked.strand))

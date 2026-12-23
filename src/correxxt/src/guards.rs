@@ -548,24 +548,34 @@ impl Interp {
         self.activities.guards.try_reserve(key, me, owner)
     }
 
-    /// Puts into the table the locks the running activity's method
-    /// activations hold, and `moving`'s, which a `REPLY` has popped, the
-    /// first time a second activity is about to exist.
+    /// Puts into the table the locks that method activations hold, and
+    /// `moving`'s, which a `REPLY` of the running activity has popped, the
+    /// first time a second activity is about to exist. The one that exists is
+    /// not the running one where a thread that serves its native call files
+    /// the second.
     pub(crate) fn guards_go_live(&mut self, moving: Option<&Activation>) {
         if self.activities.guards.live {
             return;
         }
         self.activities.guards.live = true;
-        let me = self.running_activity();
-        let activity = &self.activity;
-        let held: Vec<GuardKey> = (activity.suspended.iter().map(|a| &**a))
-            .chain(activity.running.as_deref())
-            .chain(moving)
-            .filter(|activation| activation.flags.reserved())
-            .filter_map(GuardKey::of)
+        let reserved = |activation: &Activation| {
+            (activation.flags.reserved())
+                .then(|| GuardKey::of(activation))
+                .flatten()
+        };
+        let running = (self.running_activity(), &self.activity);
+        let held: Vec<(GuardKey, ActivityId)> = std::iter::once(running)
+            .chain(self.activities.idle_activities())
+            .flat_map(|(id, activity)| {
+                (activity.suspended.iter().map(|a| &**a))
+                    .chain(activity.running.as_deref())
+                    .filter_map(reserved)
+                    .map(move |key| (key, id))
+            })
+            .chain(moving.and_then(reserved).map(|key| (key, running.0)))
             .collect();
-        for key in held {
-            self.activities.guards.hold(key, me);
+        for (key, owner) in held {
+            self.activities.guards.hold(key, owner);
         }
     }
 
