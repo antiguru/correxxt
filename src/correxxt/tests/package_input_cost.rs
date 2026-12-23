@@ -1,4 +1,4 @@
-//! The shipped packages read deeply nested input in time proportional to its depth.
+//! The shipped packages read deeply nested and long input in time proportional to its size.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -74,5 +74,31 @@ fn nested_collections_are_summed_in_time_proportional_to_their_depth() {
         500,
         "data = 'abc'\ndo depth\ndata = .Array~of(data)\nend",
         "sum = .Checksum~crc32~for(data)",
+    );
+}
+
+#[test]
+fn directives_are_found_in_time_proportional_to_the_documents() {
+    assert_cost_follows_depth(
+        "yaml",
+        "yaml.cls",
+        16000,
+        "text = copies('%YAML 1.2' || '0a'x || '---' || '0a'x || '...' || '0a'x, depth)",
+        "value = .Yaml~new~parseAll(text)",
+    );
+}
+
+#[test]
+fn a_row_is_read_in_time_proportional_to_its_fields() {
+    assert_cost_follows_depth(
+        "csv",
+        "csvStream.cls",
+        1000,
+        "parse source . . program\n\
+         name = filespec('Location', program)'row.csv'\n\
+         call SysFileDelete name\n\
+         call lineOut name, copies(copies('a', 200)',', depth)'\"q\"'\n\
+         call lineOut name",
+        "file = .csvStream~new(name)\nrow = file~csvLineIn\nfile~close",
     );
 }

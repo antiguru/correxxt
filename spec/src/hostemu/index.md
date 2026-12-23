@@ -48,7 +48,8 @@ double quotes, and so has a name with a blank in it. Every character other than
 a blank belongs to the word that it follows, also a parenthesis or a tab. Where
 a word would begin with a character that no word can begin with, or with a quote
 that is never closed, the command ends. A command that is not understood changes
-nothing, answers `24` and raises `ERROR`.
+nothing, answers `24` and raises `ERROR`. Whether a message about it goes to the
+standard error stream, and what it says, is unspecified.
 
 ```rexx
 call lineout 'data.txt', 'a line'
@@ -285,11 +286,12 @@ FAILURE 24
 ```
 
 r[hostemu.index.deviation.262]
-`EXECIO` does its work in seven cases where ooRexx's loses data, refuses the work or
+`EXECIO` does its work in the following cases where ooRexx's loses data, refuses the work or
 hides an error. It reads a file that the program may not write. A line keeps what
 comes after a character `'00'x` when it is read and when it is written. `SKIP`
-leaves the queue alone also together with `LIFO`. A number of lines above
-2,147,483,647 is the number it says. `DISKW` with a count of 0, or with no line in
+leaves the queue alone also together with `LIFO`. A number of lines, or of the line to
+begin at, that is above 2,147,483,647 is the number it says. A line of 99,999 or more
+characters is read as one, and ooRexx's reads it as several. `DISKW` with a count of 0, or with no line in
 the queue or the stem to write, does nothing to a file that is not open, where
 ooRexx makes or empties it. Lines that can't be written raise `FAILURE` and answer
 `113` where the disk is full and `103` for any other reason, where ooRexx answers
@@ -306,6 +308,8 @@ address hostemu
 say rc got.0 got.1~c2x
 'execio 1 diskr data.txt (skip lifo finis'
 say rc queued()
+'execio 1 diskr data.txt 4294967297 (finis stem got.'
+say rc got.0
 .File~new('data.txt')~setWritable
 'execio 0 diskw data.txt (finis'
 say rc (.File~new('data.txt')~length > 0)
@@ -320,6 +324,10 @@ say rc (.File~new('data.txt')~length > 0)
 drop line.
 'execio 2 diskw data.txt (finis stem line.'
 say rc (.File~new('data.txt')~length > 0)
+line.1 = copies('x', 200000)
+'execio 1 diskw data.txt (stem line. finis'
+'execio * diskr data.txt (stem got. finis'
+say rc got.0 got.1~length
 call SysFileDelete 'data.txt'
 ::requires "hostemu" LIBRARY
 ```
@@ -327,11 +335,13 @@ call SysFileDelete 'data.txt'
 ```output
 2 1 610062
 0 0
+2 0
 0 1
 0 0
 0 1
 0 1
 2008 1
+0 1 200000
 ```
 
 ## Halting and tracing
