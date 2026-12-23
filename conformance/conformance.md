@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `e4a81b15a54683aba8683a29354160cda1a4af46`
+- Correxxt inventory commit `5b8af664000f162d86062aafa808e74c01f7ccf2`
 - ooRexx pin `aa63389997a6493849fcb90be282bae4bd645ba6` from `third_party/ooRexx`
 - ooTest pin r14231
 
@@ -10,7 +10,7 @@ These counts describe recorded coverage and exclusions.
 
 - 1608 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 214 active and 43 withdrawn Deviations.
+- `deviations.tsv` lists 217 active and 45 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ the gate excludes on correxxt, each with its reason.
 | Documentation examples | 0 | 0 | 1 | 0 |
 | Keywords | 6 | 34 | 0 | 0 |
 | Native API | 3 | 4 | 0 | 0 |
-| Other extensions | 0 | 10 | 0 | 0 |
+| Other extensions | 0 | 16 | 0 | 0 |
 | Platform extensions | 8 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
 | RexxUtil | 1 | 0 | 180 | 0 |
@@ -64,7 +64,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | correxxt | 11246 | 11209 | 37 | 0 | 0 | 0 | 0 | 0 |
 | Classes | ooRexx | 11246 | 11246 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 232 | 231 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -179,8 +179,14 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Other extensions | Unspecified | assertions 307; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 315; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 322; the description holds the message text of error 88.934, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 3337; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
+| Other extensions | Unspecified | assertions 3365; the call compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the examples of that rule check that such texts are faults | 1 |
+| Other extensions | Unspecified | assertions 3384 3386; each compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
+| Other extensions | Unspecified | assertions 3401; the test compares the message text of error 88.941, whose wording is unspecified, r[pkg.yaml.read.errors]; the line stays checked | 1 |
 | Other extensions | Unspecified | assertions 341; the description holds the message text of error 88.935, whose wording is unspecified, r[conv.error.text] | 1 |
 | Other extensions | Unspecified | assertions 358-361 364; each compares a line the parser builds from the message texts of error 35 and 35.1, whose wording is unspecified, r[conv.error.text] | 1 |
+| Other extensions | Unspecified | assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
+| Other extensions | Unspecified | assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
 | Platform extensions | Deviation 90 | SysWordexp refuses the unquoted pathname pattern * | 1 |
 | Platform extensions | Environment | SysCrypt raises 43.1 on both sides, no SysCrypt routine being found; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 1 |
 | Platform extensions | Environment | the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 6 |
@@ -204,23 +210,23 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Utilities | Deviation 40 | a child rexx's stdout and stderr merged into one pipe interleave by hand-over | 1 |
 | Utilities | Deviation 86 | the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672 | 1 |
 | Utilities | Deviation 86 | the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi | 1 |
-| ooSockets | Excluded | correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683) | 1 |
+| ooSockets | Excluded | it tests DTLS, which correxxt does not implement yet (#1970) | 1 |
 | ooSockets | Excluded | it tests Network~isReachable, which correxxt does not implement yet (#2027) | 1 |
 | ooSockets | Excluded | it tests RawSocket, which correxxt does not implement yet (#2027) | 1 |
 | ooSockets | Excluded | it tests UnixDatagramSocket, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | it tests international host names, which correxxt does not implement yet (#1954), and TLS, which correxxt does not ship yet (#1245) | 1 |
+| ooSockets | Excluded | it tests international host names, which correxxt does not implement yet (#1954), and its test of a bad name for each class needs DTLS, which correxxt does not implement yet (#1970) | 1 |
 | ooSockets | Excluded | it tests native socket handles, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | it tests online revocation checks over TLS and DTLS, which correxxt does not ship yet (#1954, #1245) | 1 |
-| ooSockets | Excluded | it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not ship yet (#1954, #1245) | 1 |
+| ooSockets | Excluded | it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970) | 1 |
+| ooSockets | Excluded | it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not implement yet (#1954, #1970), and its test TEST_A_CERTIFICATE_READ_AGAIN expects a server to serve a certificate file again after it changed, which correxxt does not do yet (#1954) | 1 |
 | ooSockets | Excluded | it tests the URL class, which correxxt does not implement yet (#2027) | 1 |
 | ooSockets | Excluded | it tests urgent data, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245) | 1 |
-| ooSockets | Excluded | its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of a UDPSocket's options compares the message text of error 88.938 | 1 |
-| ooSockets | Excluded | its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback | 1 |
-| ooSockets | Excluded | its DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its tests of timeouts compare the message text of errors 48.3 and 48.4, and ooRexx fails its test of too many lookups under way | 1 |
+| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of a UDPSocket's options compares the message text of error 88.938 | 1 |
+| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback | 1 |
+| ooSockets | Excluded | its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its tests of a bad select mode expect the mode Urgent, which correxxt does not implement yet (#1954) | 1 |
 | ooSockets | Excluded | its test TEST_DO_OVER reads a TCPSocket as a collection of lines, which correxxt does not implement yet (#1954) | 1 |
-| ooSockets | Excluded | its test TEST_THE_OPENSSL_VERSION expects the version of OpenSSL, which waits for its Deviation rows, its test TEST_OPTIONS_STRING sets TLSOptions~onlineRevocation and ocspStapling, which correxxt does not implement yet (#1954), and TEST_EXPIRED, TEST_SELF_SIGNED and TEST_WRONG_HOST compare the message text of error 48.4 | 1 |
+| ooSockets | Excluded | its test TEST_THE_OPENSSL_VERSION expects an OpenSSL version, and correxxt runs without OpenSSL (r[oosockets.tlsoptions.opensslversion]), its test TEST_OPTIONS_STRING sets TLSOptions~onlineRevocation and ocspStapling, which correxxt does not implement yet (#1954), and TEST_EXPIRED, TEST_SELF_SIGNED and TEST_WRONG_HOST compare the text of a TLS error that a peer reads | 1 |
 | ooSockets | Excluded | its tests TEST_A_PAIR, TEST_A_PEER_THAT_HAS_ENDED, TEST_THE_PEERS_CREDENTIALS, TEST_ABSTRACT_NAMES and TEST_A_NULL_BYTE_ELSEWHERE test UnixSocket~pair, the peer's credentials and abstract socket names, which correxxt does not implement yet (#1954) | 1 |
+| ooSockets | Excluded | its tests are left out where oosockets_test_switches answers 0, as it does in ooRexx's build and in correxxt (r[oosockets.index.test-switches]), so neither side runs one, and correxxt reads none of the delays of the address families they set (#1954); running the group with the test switches on is #2030 | 1 |
 | ooSockets | Unspecified | assertions 1234; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the same call checks the code and the first item of ADDITIONAL, which the example of r[oosockets.udpsocket.close] checks; that the receive ended stays gated | 1 |
 | ooSockets | Unspecified | assertions 467; the test compares the message of error 48.3, whose code's text is unspecified, r[oosockets.index.errors.codes]; the items of ADDITIONAL the next assertions check are those the example of r[oosockets.dns.lookup.errors] checks, and they and the single question asked stay gated | 1 |
 | ooSockets | Unspecified | assertions 563; the test compares the message text of error 88.938, whose wording is unspecified, r[conv.error.text]; the code stays checked at line 562 | 1 |
