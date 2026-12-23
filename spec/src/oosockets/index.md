@@ -227,7 +227,9 @@ on every system, whatever the system's name for the error is: `TIMEOUT` for a
 timeout, the package's own or the system's; `REFUSED` for a connection to
 which nobody listens; `UNREACHABLE` where there is no route to the machine or
 to its network; `NAME` for every failure to look a name up, a refused lookup
-beyond the [limit](r:oosockets.index.lookups.limit) included; `CLOSED` for a
+beyond the [limit](r:oosockets.index.lookups.limit) included, except a
+timeout and what the socket of a name server met
+([the lookup errors](r:oosockets.dns.lookup.errors)); `CLOSED` for a
 use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (`ECONNRESET`) and a write to one that cannot take output (`EPIPE`);
