@@ -6,7 +6,7 @@ use correxxt_core::ObjRef;
 
 use crate::Interp;
 use crate::dispatch::context::LiveLevel;
-use crate::error::{Failure, FailureSite, Raised};
+use crate::error::{Failure, FailureSite, FailureSites, Raised};
 use crate::plan::Package;
 
 /// What the levels a trapped failure left contribute to its condition object:
@@ -31,7 +31,7 @@ pub(crate) struct Unwound<'a> {
 /// An unwinding failure's record on [`crate::activity::Activity`].
 struct Unwinding {
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,

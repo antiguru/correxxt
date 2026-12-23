@@ -1,5 +1,6 @@
 use super::*;
 use crate::Loud;
+use crate::error::FailureSites;
 use crate::ir::Width;
 use correxxt_core::RegFrame;
 use correxxt_parse::{Instruction, InstructionKind};
@@ -879,6 +880,11 @@ impl Interp {
         let mut raised = passed;
         raised.delivery.search = Search::Nobody;
         raised.delivery.positionless = true;
+        // The level is popped and the same object re-raised. Without a `RETURN` tail, from an
+        // internal call it is trapped neither by that call's parent nor by the first activation
+        // that is not one, but by the caller of that activation.
+        let sender = self.raise_sender(returns);
+        let trapper = self.trapping_depth(&active);
         // The original condition's echo stack, put back exactly as it stood
         // when the trap cleared it: the report is the object's `TRACEBACK`.
         // `record_failure_at` is first-wins, so restoring a full `failure_site`
@@ -886,7 +892,8 @@ impl Interp {
         // over the clause that actually raised -- line 8 (`say 1/0`) is echoed,
         // not line 12 (`raise propagate`) -- and the levels below the trapping
         // one seal nothing.
-        let (site, sites) = (active.site.clone(), active.sites.clone());
+        let site = active.site.clone();
+        let sites = self.pass_sites_on(&active, trapper, sender.depth);
         self.clear_failure_levels();
         self.activity.failure_site = site;
         self.activity.failure_sites = sites;
@@ -894,11 +901,6 @@ impl Interp {
         // the object's `TRACEBACK` as it stands then, lines Rexx code added
         // or changed included (`r[instr.raise.propagate.traceback]`).
         self.activity.traceback_object = self.activation().condition().and_then(|c| c.object);
-        let trapper = self.trapping_depth(&active);
-        // The level is popped and the same object re-raised. Without a `RETURN` tail, from an
-        // internal call it is trapped neither by that call's parent nor by the first activation
-        // that is not one, but by the caller of that activation.
-        let sender = self.raise_sender(returns);
         // The levels it leaves on the way to the one it is raised again in
         // add no line, the trapping one's callers among them: the object's
         // traceback has theirs, and the report names the clause it is raised
@@ -990,7 +992,11 @@ impl Interp {
         active: &Rc<ActiveCondition>,
         object: Option<ObjRef>,
     ) -> Result<(), Failure> {
-        let (site, sites) = (active.site.clone(), active.sites.clone());
+        // Thrown at this level, it leaves the level, or is trapped by it, which
+        // then holds the condition anew.
+        let trapper = self.trapping_depth(active);
+        let site = active.site.clone();
+        let sites = self.pass_sites_on(active, trapper, 1);
         self.clear_failure_levels();
         self.activity.failure_site = site;
         self.activity.failure_sites = sites;
@@ -1020,7 +1026,6 @@ impl Interp {
                 .collect();
             self.activity.failure_site = Some(FailureSite::Reraised { line, name });
         }
-        let trapper = self.trapping_depth(active);
         self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
         Ok(())
     }
@@ -1046,6 +1051,36 @@ impl Interp {
         });
         self.activity.propagate_absorb = 0;
         Ok(())
+    }
+
+    /// The report levels of `active`, which the level at `trapper` took, for a
+    /// raise that leaves the levels up to `depth`, exclusive. They are moved
+    /// out where nothing can ask for them again, so that passing a condition
+    /// on costs the same however many levels it has left: every level holding
+    /// `active` is left, and no FINALLY or CATCH clause of theirs, nor a line
+    /// typed at a pause, goes on after it.
+    fn pass_sites_on(
+        &self,
+        active: &Rc<ActiveCondition>,
+        trapper: usize,
+        depth: usize,
+    ) -> FailureSites {
+        // The levels up to `trapper` hold it, and so does the `RAISE` or
+        // `THROW` that runs.
+        debug_assert_eq!(Rc::strong_count(active), trapper + 2);
+        let outermost = depth.min(self.activation_depth()) - 1;
+        let moved = trapper < depth
+            && self
+                .frame_at(outermost)
+                .is_some_and(|level| self.innermost_guard_owner() < Some(level.id))
+            && (0..=outermost).all(|depth| {
+                self.frame_at(depth)
+                    .is_some_and(|level| !level.flags.debug_pause())
+            });
+        match moved {
+            true => active.sites.take(),
+            false => active.sites.borrow().clone(),
+        }
     }
 
     /// The depth of the level whose trap took `active`: the outermost of the

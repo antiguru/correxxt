@@ -2468,6 +2468,20 @@ pub(crate) enum FailureSite {
 }
 
 impl FailureSite {
+    /// Turns a level that names a line or a package into its echoed line
+    /// alone, so that it is not the line the report names.
+    pub(crate) fn render(&mut self) {
+        if let FailureSite::Packaged { text, .. } = self {
+            *self = FailureSite::Rendered {
+                text: std::mem::take(text),
+            };
+        } else if self.line().is_some() && !matches!(self, FailureSite::Reraised { .. }) {
+            let mut text = Vec::new();
+            self.push_trace_line(&mut text);
+            *self = FailureSite::Rendered { text };
+        }
+    }
+
     /// The source line this site echoes under, or `None` for a site that has
     /// no clause of its own.
     pub(crate) fn line(&self) -> Option<usize> {
@@ -2563,6 +2577,65 @@ impl FailureSite {
             | FailureSite::Packaged { .. }
             | FailureSite::Reraised { .. } => None,
         }
+    }
+}
+
+/// The levels a failure has left, innermost first.
+#[derive(Clone, Default)]
+pub(crate) struct FailureSites {
+    sites: Vec<FailureSite>,
+    /// How many of the innermost [`FailureSites::render`] is done with. A
+    /// failure passed on from level to level is rendered at each of them.
+    rendered: usize,
+}
+
+impl FailureSites {
+    pub(crate) fn push(&mut self, site: FailureSite) {
+        self.sites.push(site);
+    }
+
+    pub(crate) fn clear(&mut self) {
+        *self = FailureSites::default();
+    }
+
+    /// Turns every level into its echoed line alone ([`FailureSite::render`]).
+    pub(crate) fn render(&mut self) {
+        for site in &mut self.sites[self.rendered..] {
+            site.render();
+        }
+        self.rendered = self.sites.len();
+    }
+}
+
+impl std::ops::Deref for FailureSites {
+    type Target = [FailureSite];
+
+    fn deref(&self) -> &[FailureSite] {
+        &self.sites
+    }
+}
+
+impl Extend<FailureSite> for FailureSites {
+    fn extend<T: IntoIterator<Item = FailureSite>>(&mut self, sites: T) {
+        self.sites.extend(sites);
+    }
+}
+
+impl FromIterator<FailureSite> for FailureSites {
+    fn from_iter<T: IntoIterator<Item = FailureSite>>(sites: T) -> FailureSites {
+        FailureSites {
+            sites: sites.into_iter().collect(),
+            rendered: 0,
+        }
+    }
+}
+
+impl IntoIterator for FailureSites {
+    type Item = FailureSite;
+    type IntoIter = std::vec::IntoIter<FailureSite>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.sites.into_iter()
     }
 }
 
@@ -2794,6 +2867,28 @@ mod tests {
         let raised = Raised::from(&error);
         assert_eq!(raised.message(36, 901), error.message());
         assert_eq!(raised.additional, error.inserts());
+    }
+
+    /// Levels added after a [`FailureSites::render`] are rendered by the next
+    /// one, which does not go through the others again.
+    #[test]
+    fn only_the_levels_since_the_last_render_are_rendered() {
+        let mut sites = FailureSites::default();
+        for line in 1..=2 {
+            sites.extend(one(line, b"nop", 0));
+            assert_eq!(sites.rendered, line - 1);
+            sites.render();
+            assert_eq!(sites.rendered, line);
+            assert!(
+                sites
+                    .iter()
+                    .all(|site| matches!(site, FailureSite::Rendered { .. }))
+            );
+        }
+        sites.clear();
+        sites.extend(one(3, b"nop", 0));
+        sites.render();
+        assert!(matches!(&sites[..], [FailureSite::Rendered { .. }]));
     }
 
     /// One `FailureSite`, for the tests that predate the stack.

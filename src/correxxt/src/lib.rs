@@ -205,7 +205,7 @@ use activity::Activity;
 // `Loud` not-implemented marker or a `Raised` condition, the one type
 // `step` and everything above it propagate).
 mod error;
-use error::{ClauseSite, Failure, FailureSite, Raised};
+use error::{ClauseSite, Failure, FailureSite, FailureSites, Raised};
 
 // The operators, the symbol reads and the value trace lines the compiled ops
 // share, and the call-level count behind `StackSpan`.
@@ -1458,7 +1458,9 @@ enum Novalue {
 struct ActiveCondition {
     raised: Raised,
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    /// Moved out by the last raise that passes the condition on
+    /// ([`Interp::pass_sites_on`]).
+    sites: std::cell::RefCell<FailureSites>,
     /// Whether the trapping activation had replied when its trap fired.
     replied: bool,
 }

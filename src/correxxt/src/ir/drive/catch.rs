@@ -272,6 +272,59 @@ pub(crate) enum Caught {
     Exit(Option<ObjRef>),
 }
 
+/// An answer of [`Interp::callers_catch`] that holds for a range of levels of
+/// one activity.
+///
+/// A level below the running one runs nothing before the levels above it have
+/// left, so its traps and open guards stay as they are. What a level learned
+/// about its callers therefore still holds for each of those callers when the
+/// condition reaches it, whatever ran in between, and for the same condition
+/// raised again there. Only the traps and guards of the asking level itself may
+/// have changed.
+#[derive(Debug)]
+pub(crate) struct CallersCaught {
+    condition: Box<[u8]>,
+    code: CaughtCode,
+    /// The level that asked.
+    from: ActivationId,
+    /// The level the walk ended at: the one whose CATCH clause takes the
+    /// condition, or the first one that keeps it from its callers. The answer
+    /// holds for the levels above it.
+    until: ActivationId,
+    caught: bool,
+}
+
+/// A [`RaisedCode`] that is kept with an answer. An object is not: whether it
+/// matches is the program's to say.
+#[derive(Debug, PartialEq, Eq)]
+enum CaughtCode {
+    None,
+    Syntax(u16, u16),
+    Text(Box<[u8]>),
+}
+
+impl CaughtCode {
+    fn of(code: RaisedCode<'_>) -> Option<CaughtCode> {
+        match code {
+            RaisedCode::None => Some(CaughtCode::None),
+            RaisedCode::Syntax(number, sub) => Some(CaughtCode::Syntax(number, sub)),
+            RaisedCode::Text(text) => Some(CaughtCode::Text(text.into())),
+            RaisedCode::Object(_) => None,
+        }
+    }
+
+    fn is(&self, code: RaisedCode<'_>) -> bool {
+        match (self, code) {
+            (CaughtCode::None, RaisedCode::None) => true,
+            (CaughtCode::Syntax(number, sub), RaisedCode::Syntax(of, minor)) => {
+                (*number, *sub) == (of, minor)
+            }
+            (CaughtCode::Text(kept), RaisedCode::Text(text)) => **kept == *text,
+            _ => false,
+        }
+    }
+}
+
 /// Whether the clause code `want` matches `code`: the major number alone or
 /// the whole error number for `SYNTAX`, the return code compared as a string
 /// for `ERROR` and `FAILURE` (`r[instr.catch.code]`). Where neither is a
@@ -367,6 +420,21 @@ impl Interp {
     /// Whether any guard is open on this activity's frame stack.
     pub(super) fn guards_open(&self) -> bool {
         self.activity.frames.guards_open()
+    }
+
+    /// The activation of the innermost guard that is open.
+    pub(crate) fn innermost_guard_owner(&self) -> Option<ActivationId> {
+        if !self.guards_open() {
+            return None;
+        }
+        self.activity
+            .frames
+            .iter()
+            .rev()
+            .find_map(|frame| match &frame.kind {
+                FrameKind::Guard(guard) => Some(guard.activation),
+                _ => None,
+            })
     }
 
     /// The code variable `name`'s value in `activation`: its own name where
@@ -568,29 +636,44 @@ impl Interp {
         condition: &[u8],
         code: RaisedCode<'_>,
     ) -> bool {
-        self.activity
-            .frames
-            .get(base..)
-            .unwrap_or_default()
-            .iter()
-            .rev()
-            .any(|frame| match &frame.kind {
-                FrameKind::Guard(guard)
-                    if guard.activation == activation.id
-                        && matches!(guard.state, GuardState::Body) =>
-                {
-                    guard.info.catches.iter().any(|catch| {
-                        clause_takes(
-                            &catch.names,
-                            condition,
-                            code,
-                            &mut |name| self.code_variable(activation, name),
-                            &|want, rc| self.objects_match(want, rc),
-                        )
-                    })
+        let mut end = self.activity.frames.len();
+        self.guards_take_below(base, &mut end, activation, condition, code, &mut |name| {
+            self.code_variable(activation, name)
+        })
+    }
+
+    /// [`Interp::guards_take`] for the guards in the frames from `base` to
+    /// `end`, which is moved out to the frames of the levels below
+    /// `activation`, so that a walk over the levels passes each frame once.
+    /// `variable` reads a code variable of `activation`.
+    fn guards_take_below(
+        &self,
+        base: usize,
+        end: &mut usize,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+        variable: &mut dyn FnMut(&[u8]) -> VariableValue,
+    ) -> bool {
+        while *end > base {
+            if let FrameKind::Guard(guard) = &self.activity.frames[*end - 1].kind {
+                if guard.activation < activation.id {
+                    return false;
                 }
-                _ => false,
-            })
+                if guard.activation == activation.id
+                    && matches!(guard.state, GuardState::Body)
+                    && guard.info.catches.iter().any(|catch| {
+                        clause_takes(&catch.names, condition, code, variable, &|want, rc| {
+                            self.objects_match(want, rc)
+                        })
+                    })
+                {
+                    return true;
+                }
+            }
+            *end -= 1;
+        }
+        false
     }
 
     /// Whether an active CATCH clause of `activation` takes `condition` with
@@ -645,23 +728,70 @@ impl Interp {
         if !self.guards_open() {
             return false;
         }
-        let chain: Vec<&Activation> = self
+        let mut levels = self
             .frames()
             .skip_while(|activation| activation.id != frame.id)
-            .collect();
-        for (at, level) in chain.iter().enumerate() {
-            let caller = chain.get(at + 1).copied();
-            if level.entry != Entry::InternalCall || own_trap(level, caller, condition) {
-                return false;
-            }
-            let Some(caller) = caller else {
-                return false;
+            .peekable();
+        let mut end = self.activity.frames.len();
+        // A variable can change while its level waits, so an answer that read
+        // one is not kept.
+        let mut read_variable = false;
+        while let Some(level) = levels.next() {
+            let caller = levels.peek().copied();
+            let (until, caught) = match caller {
+                Some(caller)
+                    if level.entry == Entry::InternalCall
+                        && !own_trap(level, Some(caller), condition) =>
+                {
+                    if level.id == frame.id
+                        && let Some(caught) = self.kept_callers_caught(level.id, condition, code)
+                    {
+                        return caught;
+                    }
+                    let taken =
+                        self.guards_take_below(0, &mut end, caller, condition, code, &mut |name| {
+                            read_variable = true;
+                            self.code_variable(caller, name)
+                        });
+                    if !taken {
+                        continue;
+                    }
+                    (caller.id, true)
+                }
+                _ => (level.id, false),
             };
-            if self.guards_take(caller, condition, code) {
-                return true;
+            if until < frame.id
+                && !read_variable
+                && let Some(code) = CaughtCode::of(code)
+            {
+                *self.activity.callers_caught.borrow_mut() = Some(CallersCaught {
+                    condition: condition.into(),
+                    code,
+                    from: frame.id,
+                    until,
+                    caught,
+                });
             }
+            return caught;
         }
         false
+    }
+
+    /// What the callers of `level` do with `condition`, where a level above it
+    /// has asked already ([`CallersCaught`]).
+    fn kept_callers_caught(
+        &self,
+        level: ActivationId,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> Option<bool> {
+        let kept = self.activity.callers_caught.borrow();
+        let kept = kept.as_ref()?;
+        (kept.until < level
+            && level <= kept.from
+            && *kept.condition == *condition
+            && kept.code.is(code))
+        .then_some(kept.caught)
     }
 
     /// Walking out from the innermost guard down to `base`: the first guard

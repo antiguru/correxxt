@@ -923,7 +923,7 @@ impl Interp {
         self.activation_mut().cold_mut().active_condition = Some(Rc::new(ActiveCondition {
             raised: *raised,
             site,
-            sites,
+            sites: sites.into(),
             replied,
         }));
         // The trapping level decides where pending calls are due. A SIGNAL
@@ -1308,7 +1308,7 @@ impl Interp {
             .replace(Rc::new(ActiveCondition {
                 raised,
                 site: None,
-                sites: Vec::new(),
+                sites: Default::default(),
                 replied: false,
             }));
         let key: Box<[u8]> = pending.condition.clone();
