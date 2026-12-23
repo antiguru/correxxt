@@ -407,6 +407,14 @@ fn native_stem_supplier(
     super::collection::new_supplier(interp, items, indexes).map(Some)
 }
 
+/// Count the same locally held tails as the ordered snapshot, without making one.
+fn stem_live_count(interp: &Interp, receiver: ObjRef) -> usize {
+    match interp.heap.get(receiver).map(|object| &object.body) {
+        Some(Body::Stem { tails, .. }) => tails.live_count(),
+        _ => 0,
+    }
+}
+
 fn native_stem_items(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -414,7 +422,7 @@ fn native_stem_items(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"ITEMS")?;
-    let count = stem_live(interp, receiver).len();
+    let count = stem_live_count(interp, receiver);
     Ok(Some(interp.counted(count)))
 }
 
@@ -425,7 +433,7 @@ fn native_stem_is_empty(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"ISEMPTY")?;
-    let empty = stem_live(interp, receiver).is_empty();
+    let empty = stem_live_count(interp, receiver) == 0;
     Ok(Some(crate::eval::logical(empty)))
 }
 
@@ -706,6 +714,52 @@ return
             .to_owned(),
         );
         assert_eq!(output, "1 held 0\n0\n");
+        assert_eq!(scanned, 0);
+    }
+
+    #[test]
+    fn stem_count_queries_do_not_walk_live_or_dropped_tails() {
+        for n in [1024, 8192] {
+            let (output, scanned) = run_with_scan_count(format!(
+                r#"s = .stem~new('N.')
+s[] = 'dflt'
+do i = 1 to {n}
+  s[i] = .nil
+end
+say s~items s~isEmpty
+do i = 1 to {n}
+  ignored = s~remove(i)
+end
+say s~items s~isEmpty
+s[1] = .nil
+s[1] = 'again'
+say s~items s~isEmpty
+s~empty
+say s~items s~isEmpty s[1]
+"#
+            ));
+            assert_eq!(output, format!("{n} 0\n0 1\n1 0\n0 1 dflt\n"));
+            assert_eq!(scanned, 0, "enumerated {scanned} slots with {n} tails");
+        }
+    }
+
+    #[test]
+    fn stem_count_queries_do_not_count_exposure_placeholders() {
+        let (output, scanned) = run_with_scan_count(
+            r#"s.1 = 'held'
+call inner
+say s.~items s.~isEmpty
+exit
+inner: procedure expose s.1
+s.2 = .nil
+say s.~items s.~isEmpty s.~hasIndex(1)
+drop s.2
+say s.~items s.~isEmpty s.~hasIndex(1)
+return
+"#
+            .to_owned(),
+        );
+        assert_eq!(output, "1 0 1\n0 1 1\n1 0\n");
         assert_eq!(scanned, 0);
     }
 }

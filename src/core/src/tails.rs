@@ -45,6 +45,8 @@ struct Store {
     values: Slab,
     /// How many slots of `values` are holes.
     holes: usize,
+    /// How many slots hold values; neither holes nor tombstones count.
+    live: usize,
     /// Changed whenever ordinals are renumbered or dropped wholesale.
     epoch: u64,
 }
@@ -181,6 +183,7 @@ impl Store {
             ordinals: HashMap::with_hasher(hasher),
             values: Slab::default(),
             holes: 0,
+            live: 0,
             epoch: 0,
         }
     }
@@ -222,6 +225,12 @@ impl Tails {
     /// How many tails there are, tombstones included and holes not.
     pub fn len(&self) -> usize {
         self.0.as_ref().map_or(0, |store| store.ordinals.len())
+    }
+
+    /// How many tails hold values, excluding tombstones and holes.
+    #[inline]
+    pub fn live_count(&self) -> usize {
+        self.0.as_ref().map_or(0, |store| store.live)
     }
 
     /// Whether there are none, tombstones included.
@@ -280,6 +289,9 @@ impl Tails {
                     unreachable!("a mapped ordinal is a slot of the slab");
                 };
                 if *slot != Slot::Tombstone || value.is_none() {
+                    if slot.value().is_some() && value.is_none() {
+                        store.live -= 1;
+                    }
                     *slot = Slot::of(value);
                     return *ordinal;
                 }
@@ -288,6 +300,7 @@ impl Tails {
                 *ordinal = store.values.len();
                 store.values.push(Slot::of(value));
                 store.holes += 1;
+                store.live += 1;
                 let moved = *ordinal;
                 if store.compact_if_sparse() {
                     store.ordinals[key]
@@ -299,6 +312,7 @@ impl Tails {
                 let ordinal = store.values.len();
                 entry.insert(ordinal);
                 store.values.push(Slot::of(value));
+                store.live += usize::from(value.is_some());
                 ordinal
             }
         }
@@ -313,6 +327,7 @@ impl Tails {
         if let EntryRef::Vacant(entry) = store.ordinals.entry_ref(key) {
             entry.insert(store.values.len());
             store.values.push(Slot::of(value));
+            store.live += usize::from(value.is_some());
         }
     }
 
@@ -324,6 +339,7 @@ impl Tails {
         };
         if let Some(ordinal) = store.ordinals.remove(key) {
             let slot = store.values.get_mut(ordinal).expect("a mapped ordinal");
+            store.live -= usize::from(slot.value().is_some());
             *slot = Slot::Hole;
             store.holes += 1;
             if store.compact_if_sparse() {
@@ -348,13 +364,13 @@ impl Tails {
     /// which only [`Tails::set`], knowing the key, can do.
     #[inline]
     pub fn set_at(&mut self, ordinal: usize, value: Option<ObjRef>) -> bool {
-        match self
-            .0
-            .as_deref_mut()
-            .and_then(|store| store.values.get_mut(ordinal))
-        {
+        let Some(store) = self.0.as_deref_mut() else {
+            return false;
+        };
+        match store.values.get_mut(ordinal) {
             Some(slot @ Slot::Value(_)) => {
                 *slot = Slot::of(value);
+                store.live -= usize::from(value.is_none());
                 true
             }
             _ => false,
