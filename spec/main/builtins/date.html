@@ -266,8 +266,10 @@ Monday Tuesday Wednesday Thursday Friday Saturday Sunday
 number divided by 7 is 0 for a Monday and 6 for a Sunday. D writes the number
 of the day in its year, from 1. F writes the number of microseconds from the
 start of 1 January 0001 to the start of the day, and T the number of seconds
-from the start of 1 January 1970, negative before it. A number is written with
-no sign unless it is negative, no leading zero, point or exponent, however
+from the start of 1 January 1970, negative before it. Where the date is itself
+read from a count F or T, F and T write <a href="#r-bif.date.in.number">the moment that it
+names</a> and not the start of its day. A number is written
+with no sign unless it is negative, no leading zero, point or exponent, however
 many digits it has: the setting of NUMERIC DIGITS plays no part. Arithmetic on
 such a number is subject to NUMERIC DIGITS like any other.</p>
 <pre><code class="language-rexx">say date('B', '1 Jan 0001') date('B', '1 Jan 1970') date('B', '31 Dec 9999')
@@ -381,19 +383,22 @@ any form of a number, such as <code>5</code>, <code>5</code>, <code>+5</code>, <
 DIGITS does not apply. A string whose value is a whole number is read as that
 number, however many leading or trailing zeros it has, and the number must be
 in the range given below. A string whose value is not a whole number raises
-<code>SYNTAX 40.19</code> when it has at most nine significant digits for B, or at most
-18 for F and T, its significant digits being those from the first digit that
-is not 0 to the last digit that is not 0. This book does not specify whether a
+<code>SYNTAX 40.19</code> when it has at most nine significant digits for B, or at most 18
+for F and T, its significant digits being those from the first digit that is
+not 0 to the last digit that is not 0. This book does not specify whether a
 string with more significant digits, whose value is not a whole number, is
 accepted, nor what it then reads as. B must be from 0 to 3652058, F from 0 to
 315537897599999999, and T from -62135596800 to 253402300799, which are 1
 January 0001 to 31 December 9999. A count of F or T that falls inside a day
-reads as that day. The informat D is read in the same way, <a href="#r-bif.date.in.day">as the day of the
-current year</a>.</p>
+reads as that day, and the options F and T keep its time of day too. T from a
+count F is rounded down to a whole second, before 1970 as well. The informat D
+is read in the same way, <a href="#r-bif.date.in.day">as the day of the current year</a>.</p>
 <pre><code class="language-rexx">say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.0', 'B'),
     date('S', '5e0', 'B') date('S', '000005', 'B')
 say date('S', '0', 'B') date('S', '3652058', 'B')
 say date('S', '86399999999', 'F') date('S', '86400000000', 'F') date('S', '63845193600000000', 'F')
+say date('F', '86400000001', 'F') date('T', '86400000001', 'F') date('F', '86399', 'T') date('T', '-1', 'T')
+say date('T', '62135596799999999', 'F') date('F', '-1', 'T') date('T', '86399999999', 'F')
 say date('S', '-1', 'T') date('S', '86399', 'T') date('S', '86400', 'T') date('S', '1709643909', 'T')
 say date('S', '5.' || copies('0', 30), 'B') date('S', copies('0', 30) || '5', 'B') date('S', '5000e-3', 'B')
 numeric digits 3
@@ -435,6 +440,8 @@ g: say condition('o')~code
 <pre><code class="language-output">00010106 00010106 00010106 00010106 00010106 00010106
 00010101 99991231
 00010101 00010102 20240305
+86400000001 -62135510400 62135683199000000 -1
+-1 62135596799000000 -62135510401
 19691231 19700101 19700102 20240305
 00010106 00010106 00010106
 20240305 20240305
@@ -700,18 +707,19 @@ h: say condition('o')~code
 </code></pre>
 <h2 id="the-checks"><a class="header" href="#the-checks">The checks</a></h2>
 <div class="rule" id="r-bif.date.order"><a href="#r-bif.date.order">[bif.date.order]</a></div>
-<p>A call can fail these checks: the <a href="index.html#r-bif.index.call.count">argument count</a>; a
-missing <code>string</code> that an <code>informat</code> or <code>isep</code> needs
-(<a href="index.html#r-bif.index.dt.convert">40.5</a>); an <code>osep</code> with an <code>option</code> that <a href="#r-bif.date.sep.in.informat">does not
-apply it</a>; the form of <code>osep</code>; an <code>isep</code> with an
-<code>informat</code> that does not apply it; the form of <code>isep</code>
-(<a href="#r-bif.date.sep.char">40.43</a>); the letter of <code>informat</code>; the string itself
-(<code>40.19</code>, or <code>40.44</code> with an <code>isep</code>); and the letter of <code>option</code>. A call that
-fails more than one of these checks raises the error of one of them, as <a href="../conventions.html#r-conv.error.precedence">the
-precedence rule</a> says.</p>
+<p>A call that has more than one fault raises the error of the first of these
+checks that it fails: the <a href="index.html#r-bif.index.call.count">argument count</a>; an <code>option</code>
+that is the null string (<code>40.904</code>); a missing <code>string</code> that an <code>informat</code> or
+<code>isep</code> needs (<a href="index.html#r-bif.index.dt.convert">40.5</a>); an <code>informat</code> that is the null
+string (<code>40.904</code>); an <code>osep</code> with an <code>option</code> that <a href="#r-bif.date.sep.in.informat">does not apply
+it</a>, a letter of no format among them (<code>40.44</code>); the
+form of <code>osep</code> (<a href="#r-bif.date.sep.char">40.43</a>); an <code>isep</code> with an <code>informat</code> that
+is B, D, F, L, M, T or W (<code>40.44</code>); the form of <code>isep</code> (<code>40.43</code>); the letter of
+<code>informat</code> (<code>40.904</code>); the string itself (<code>40.19</code>, or <code>40.44</code> with an <code>isep</code>);
+and the letter of <code>option</code> (<code>40.904</code>).</p>
 <pre><code class="language-rexx">signal on syntax name a
 say date('S', 'junk', 'Q', , 'ab')
-a: say wordpos(condition('o')~code, '40.43 40.904 40.19 40.44') &gt; 0
+a: say condition('o')~code
 signal on syntax name b
 say date('X', '1 Jan 2000')
 b: say condition('o')~code
@@ -719,9 +727,38 @@ signal on syntax name c
 say date('S', '1 Jan 2000', 'N', , , 1)
 c: say condition('o')~code
 </code></pre>
-<pre><code class="language-output">1
+<pre><code class="language-output">40.43
 40.904
 40.4
+</code></pre>
+<pre><code class="language-rexx">call try "date('', , 'N')"
+call try "date('S', , '')"
+call try "date('S', 'junk', '', 'ab')"
+call try "date('B', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'B', , 'ab')"
+call try "date('S', 'junk', 'Q', , 'ab')"
+call try "date('S', 'junk', 'Q', , '-')"
+call try "date('X', 'junk', 'N')"
+call try "date('X', '1 Jan 2000', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">40.904 &lt;= date('', , 'N')
+40.5 &lt;= date('S', , '')
+40.904 &lt;= date('S', 'junk', '', 'ab')
+40.44 &lt;= date('B', 'junk', 'Q', 'ab')
+40.43 &lt;= date('S', 'junk', 'Q', 'ab')
+40.44 &lt;= date('S', 'junk', 'B', , 'ab')
+40.43 &lt;= date('S', 'junk', 'Q', , 'ab')
+40.904 &lt;= date('S', 'junk', 'Q', , '-')
+40.19 &lt;= date('X', 'junk', 'N')
+40.904 &lt;= date('X', '1 Jan 2000', 'N')
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,

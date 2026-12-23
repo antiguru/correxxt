@@ -361,9 +361,11 @@ b: say condition('o')~code
 </code></pre>
 <div class="rule" id="r-lex.literals.digit.order"><a href="#r-lex.literals.digit.order">[lex.literals.digit.order]</a></div>
 <p>When the digits of a hexadecimal or binary string have more than one fault,
-the error raised is the first of these that applies: a separator at the start
-or the end, then a group of the wrong size, then a character that is not a
-digit. All three are found when the program is read.</p>
+the error raised is the first of these that applies: a separator at the end,
+then a group of the wrong size, then a separator at the start, then a character
+that is not a digit. The group right after a single separator at the start is
+not looked at for its size, because the separator is the fault there. All are
+found when the program is read.</p>
 <pre><code class="language-rexx">signal on syntax name a
 interpret "say ' g'x"
 a: say condition('o')~code
@@ -382,6 +384,18 @@ e: say condition('o')~code
 signal on syntax name f
 interpret "say '12'b"
 f: say condition('o')~code
+signal on syntax name g
+interpret "say ' 4 4'x"
+g: say condition('o')~code
+signal on syntax name h
+interpret "say ' 4 41'x"
+h: say condition('o')~code
+signal on syntax name i
+interpret "say '  4'x"
+i: say condition('o')~code
+signal on syntax name j
+interpret "say ' 4 4 'x"
+j: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">15.1
 15.5
@@ -389,6 +403,38 @@ f: say condition('o')~code
 15.6
 15.2
 15.4
+15.5
+15.1
+15.5
+15.1
+</code></pre>
+<div class="rule" id="r-lex.literals.digit.quote"><a href="#r-lex.literals.digit.quote">[lex.literals.digit.quote]</a></div>
+<p>Two quote marks that stand for one, as <a href="#r-lex.literals.string">in a string</a>, are
+neither digits nor a separator, so a hexadecimal or binary string that has them
+is always an error. They count as two characters: for the position that the
+message of <code>SYNTAX 15.1</code> and <code>15.2</code> names, and for the size of a group.</p>
+<pre><code class="language-rexx">call try "x = '41'' 'x"
+call try "x = '1010'' 'b"
+call try "x = '41 '''x"
+call try "x = '41 a'''x"
+call try "x = '1010 10'''b"
+call try "x = '1010 101'''b"
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  say 'ok' arg(1)
+  return
+e: o = condition('o')
+  say o~code '['o~additional~makestring('l', ',')']' '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">15.1 [5] &lt;= x = '41'' 'x
+15.2 [7] &lt;= x = '1010'' 'b
+15.3 ['] &lt;= x = '41 '''x
+15.5 [] &lt;= x = '41 a'''x
+15.4 ['] &lt;= x = '1010 10'''b
+15.6 [] &lt;= x = '1010 101'''b
 </code></pre>
 <h2 id="next-to-other-tokens"><a class="header" href="#next-to-other-tokens">Next to other tokens</a></h2>
 <div class="rule" id="r-lex.literals.suffix"><a href="#r-lex.literals.suffix">[lex.literals.suffix]</a></div>

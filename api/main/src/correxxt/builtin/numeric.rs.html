@@ -102,7 +102,7 @@
 <a href=#102 id=102 data-nosnippet>102</a>    <span class="prelude-val">Ok</span>(interp.number(rounded, saturate(digits), form))
 <a href=#103 id=103 data-nosnippet>103</a>}
 <a href=#104 id=104 data-nosnippet>104</a>
-<a href=#105 id=105 data-nosnippet>105</a><span class="doccomment">/// The target rounded to DIGITS, or the 42.901 that arithmetic raises when
+<a href=#105 id=105 data-nosnippet>105</a><span class="doccomment">/// The value rounded to DIGITS, or the 42.901 that arithmetic raises when
 <a href=#106 id=106 data-nosnippet>106</a>/// the rounding carries its exponent past the limit.
 <a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">fn </span>rounded_target(value: Number, digits: u64) -&gt; <span class="prelude-ty">Result</span>&lt;Number, Failure&gt; {
 <a href=#108 id=108 data-nosnippet>108</a>    value
@@ -361,12 +361,12 @@
 <a href=#361 id=361 data-nosnippet>361</a>}
 <a href=#362 id=362 data-nosnippet>362</a>
 <a href=#363 id=363 data-nosnippet>363</a><span class="doccomment">/// `MAX`'s and `MIN`'s answer, shared with `String~max` and `String~min`.
-<a href=#364 id=364 data-nosnippet>364</a>/// Every number is rounded to DIGITS and the comparisons honour FUZZ. The
-<a href=#365 id=365 data-nosnippet>365</a>/// target never raises LOSTDIGITS; an argument wider than DIGITS does, and
-<a href=#366 id=366 data-nosnippet>366</a>/// so does each comparison under FUZZ, unless every value is written as a
-<a href=#367 id=367 data-nosnippet>367</a>/// whole number and the target fits DIGITS (Deviation 44). An omitted
-<a href=#368 id=368 data-nosnippet>368</a>/// argument is 40.5 for the function and 93.903 for the message, numbered by
-<a href=#369 id=369 data-nosnippet>369</a>/// its position in the call.
+<a href=#364 id=364 data-nosnippet>364</a>/// Every number is rounded to DIGITS, 42.901 where that takes it past the range,
+<a href=#365 id=365 data-nosnippet>365</a>/// and the comparisons honour FUZZ (bif.index.num.pick). The target never raises
+<a href=#366 id=366 data-nosnippet>366</a>/// LOSTDIGITS; an argument wider than DIGITS does, and so does each comparison
+<a href=#367 id=367 data-nosnippet>367</a>/// under FUZZ, unless every value is written as a whole number and the target
+<a href=#368 id=368 data-nosnippet>368</a>/// fits DIGITS (Deviation 44). An omitted argument is 40.5 for the function and
+<a href=#369 id=369 data-nosnippet>369</a>/// 93.903 for the message, numbered by its position in the call.
 <a href=#370 id=370 data-nosnippet>370</a></span><span class="attr">#[allow(
 <a href=#371 id=371 data-nosnippet>371</a>    clippy::too_many_arguments,
 <a href=#372 id=372 data-nosnippet>372</a>    reason = <span class="string">"the two callers differ in each of them"
@@ -421,7 +421,7 @@
 <a href=#421 id=421 data-nosnippet>421</a>                number.render_unrounded(digits, form).into_bytes()
 <a href=#422 id=422 data-nosnippet>422</a>            })<span class="question-mark">?</span>;
 <a href=#423 id=423 data-nosnippet>423</a>        }
-<a href=#424 id=424 data-nosnippet>424</a>        <span class="kw">let </span>number = number.into_round(digits);
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="kw">let </span>number = rounded_target(number, digits)<span class="question-mark">?</span>;
 <a href=#425 id=425 data-nosnippet>425</a>        <span class="kw">if </span>!quiet {
 <a href=#426 id=426 data-nosnippet>426</a>            interp.lostdigits_check_fuzz(
 <a href=#427 id=427 data-nosnippet>427</a>                <span class="kw-2">&amp;</span>number,

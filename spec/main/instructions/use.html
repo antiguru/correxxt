@@ -255,6 +255,32 @@ chain:
 <pre><code class="language-output">v1 v2
 second
 </code></pre>
+<div class="rule" id="r-instr.use.trace.compound"><a href="#r-instr.use.trace.compound">[instr.use.trace.compound]</a></div>
+<p>Under <code>TRACE I</code> a compound target that takes an argument or its default is
+traced as an assignment to the symbol is: after the value's <code>&gt;&gt;&gt;</code> line, a
+<code>&gt;C&gt;</code> line gives its name as written and the name its tail resolved to, and
+the <code>&gt;=&gt;</code> line gives the name as written. A target whose argument is omitted
+and that has no default writes no line.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+call fill 5
+exit
+fill:
+  trace i
+  k = 1
+  use arg t.k
+  trace n
+  return
+</code></pre>
+<pre><code class="language-output">     6 *-*   k = 1
+       &gt;L&gt;     "1"
+       &gt;&gt;&gt;     "1"
+       &gt;=&gt;     K &lt;= "1"
+     7 *-*   use arg t.k
+       &gt;&gt;&gt;     "5"
+       &gt;C&gt;     T.K =&gt; "T.1"
+       &gt;=&gt;     T.K &lt;= "5"
+     8 *-*   trace n
+</code></pre>
 <div class="rule" id="r-instr.use.stem"><a href="#r-instr.use.stem">[instr.use.stem]</a></div>
 <p>A stem symbol as a target receives the argument as the stem. When the caller
 passed a stem, as in <code>call s st.</code>, the target is that stem, not a copy, so

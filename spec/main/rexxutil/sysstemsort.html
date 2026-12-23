@@ -447,11 +447,14 @@ FF E9 80 7F 61
 <div class="rule" id="r-util.sysstemsort.cols"><a href="#r-util.sysstemsort.cols">[util.sysstemsort.cols]</a></div>
 <p><code>firstcol</code> and <code>lastcol</code> choose the bytes of each item that are compared: the
 bytes from the column <code>firstcol</code> to the column <code>lastcol</code> of the item, the
-first byte being column <code>1</code>. An item that has fewer bytes than the column
-<code>firstcol</code> compares as the null string, so that it is less than any item that
-has a byte there; <code>lastcol</code> may be past the end of an item, and then the
-comparison reaches the end of the item. The columns change only what is
-compared: the whole items are what the call puts in order.</p>
+first byte being column <code>1</code>. An item that has no byte in the column <code>firstcol</code>
+is less than any item that has one, and of two items that have none there the
+shorter is less. <code>lastcol</code> may be past the end of an item, and then the
+comparison reaches the end of the item, with one exception: an item whose last
+byte is in the column just before <code>lastcol</code>, and not before <code>firstcol</code>, is
+compared as if it had the byte <code>00</code> in the column <code>lastcol</code>, so that it equals
+an item that has the same bytes before it and that byte there. The columns
+change only what is compared: the whole items are what the call puts in order.</p>
 <pre><code class="language-rexx">call fill 'b2', 'a9', 'c1'
 call SysStemSort 's.', , , , , 2
 say dump()
@@ -491,6 +494,31 @@ dump: procedure expose s.
 [abc] [ab] [b]
 [xa] [XB] [Xc]
 [XB] [xa] [Xc]
+</code></pre>
+<pre><code class="language-rexx">call sorted 2, 2, 'x', 'ab', '', 'y'
+call sorted 4, 9, 'zzz', 'a', 'zzzz', 'bb'
+call sorted 2, 3, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 4, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 2, 'x' || '00'x, 'x', ''
+exit
+sorted: procedure
+  use arg first, last
+  do i = 3 to arg()
+    j = i - 2
+    s.j = arg(i)
+  end
+  s.0 = arg() - 2
+  call SysStemSort 's.', , , , , first, last
+  out = ''
+  do i = 1 to s.0; out = out '[' || changestr('00'x, s.i, '&lt;00&gt;') || ']'; end
+  say strip(out)
+  return
+</code></pre>
+<pre><code class="language-output">[] [x] [y] [ab]
+[a] [bb] [zzz] [zzzz]
+[x] [xa&lt;00&gt;] [xa]
+[x] [xa] [xa&lt;00&gt;]
+[] [x] [x&lt;00&gt;]
 </code></pre>
 <h2 id="which-items"><a class="header" href="#which-items">Which items</a></h2>
 <div class="rule" id="r-util.sysstemsort.range"><a href="#r-util.sysstemsort.range">[util.sysstemsort.range]</a></div>

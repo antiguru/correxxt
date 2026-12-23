@@ -504,89 +504,97 @@
 <a href=#504 id=504 data-nosnippet>504</a>/// `indent` spaces (`static_indent`), clamped at [`MAX_CLAUSE_INDENT`].
 <a href=#505 id=505 data-nosnippet>505</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_clause(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, line: usize, indent: usize, text: <span class="kw-2">&amp;</span>[u8]) {
 <a href=#506 id=506 data-nosnippet>506</a>    <span class="kw">let </span>line_start = out.len();
-<a href=#507 id=507 data-nosnippet>507</a>    out.extend_from_slice(<span class="macro">format!</span>(<span class="string">"{line:&gt;6} *-* "</span>).as_bytes());
-<a href=#508 id=508 data-nosnippet>508</a>    push_indent(out, indent.min(MAX_CLAUSE_INDENT));
-<a href=#509 id=509 data-nosnippet>509</a>    out.extend_from_slice(text);
-<a href=#510 id=510 data-nosnippet>510</a>    out.push(<span class="string">b'\n'</span>);
-<a href=#511 id=511 data-nosnippet>511</a>    make_displayable(out, line_start);
-<a href=#512 id=512 data-nosnippet>512</a>}
-<a href=#513 id=513 data-nosnippet>513</a>
-<a href=#514 id=514 data-nosnippet>514</a><span class="doccomment">/// `TRACE_PREFIX_RESULT` (`&gt;&gt;&gt;`) or `TRACE_PREFIX_LITERAL`/`_VARIABLE`/
-<a href=#515 id=515 data-nosnippet>515</a>/// `_PREFIX` when called with the matching `prefix` and no tag: an
-<a href=#516 id=516 data-nosnippet>516</a>/// untagged, quoted value alone -- `push_prefixed_blanks` builds the header
-<a href=#517 id=517 data-nosnippet>517</a>/// and its own fixed-plus-indent gap, this just quotes `value` after it.
-<a href=#518 id=518 data-nosnippet>518</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_value(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize, value: <span class="kw-2">&amp;</span>[u8]) {
-<a href=#519 id=519 data-nosnippet>519</a>    <span class="kw">let </span>line_start = out.len();
-<a href=#520 id=520 data-nosnippet>520</a>    push_prefixed_blanks(out, prefix, indent);
-<a href=#521 id=521 data-nosnippet>521</a>    push_quoted(out, value);
-<a href=#522 id=522 data-nosnippet>522</a>    make_displayable(out, line_start);
-<a href=#523 id=523 data-nosnippet>523</a>}
-<a href=#524 id=524 data-nosnippet>524</a>
-<a href=#525 id=525 data-nosnippet>525</a><span class="doccomment">/// The shared header every formatter in this module builds first: 7 blanks
-<a href=#526 id=526 data-nosnippet>526</a>/// (the unused six-wide line-number field plus its trailing space,
-<a href=#527 id=527 data-nosnippet>527</a>/// `PREFIX_OFFSET = 7`), then `prefix`, then a further blank run out to
-<a href=#528 id=528 data-nosnippet>528</a>/// where the quoted value or tag starts.
-<a href=#529 id=529 data-nosnippet>529</a></span><span class="kw">fn </span>push_prefixed_blanks(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize) {
-<a href=#530 id=530 data-nosnippet>530</a>    <span class="macro">debug_assert_eq!</span>(prefix.len(), <span class="number">3</span>, <span class="string">"every trace prefix is exactly 3 bytes"</span>);
-<a href=#531 id=531 data-nosnippet>531</a>    out.extend(std::iter::repeat_n(<span class="string">b' '</span>, <span class="number">7</span>));
-<a href=#532 id=532 data-nosnippet>532</a>    out.extend_from_slice(prefix.as_bytes());
-<a href=#533 id=533 data-nosnippet>533</a>    push_indent(out, <span class="number">3 </span>+ indent);
-<a href=#534 id=534 data-nosnippet>534</a>}
-<a href=#535 id=535 data-nosnippet>535</a>
-<a href=#536 id=536 data-nosnippet>536</a><span class="doccomment">/// `"value"`, quoted -- the trailing half of every value-bearing trace line.
-<a href=#537 id=537 data-nosnippet>537</a></span><span class="kw">fn </span>push_quoted(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, value: <span class="kw-2">&amp;</span>[u8]) {
-<a href=#538 id=538 data-nosnippet>538</a>    out.push(<span class="string">b'"'</span>);
-<a href=#539 id=539 data-nosnippet>539</a>    out.extend_from_slice(value);
-<a href=#540 id=540 data-nosnippet>540</a>    out.push(<span class="string">b'"'</span>);
-<a href=#541 id=541 data-nosnippet>541</a>    out.push(<span class="string">b'\n'</span>);
+<a href=#507 id=507 data-nosnippet>507</a>    push_clause_bytes(out, line, indent, text);
+<a href=#508 id=508 data-nosnippet>508</a>    make_displayable(out, line_start);
+<a href=#509 id=509 data-nosnippet>509</a>}
+<a href=#510 id=510 data-nosnippet>510</a>
+<a href=#511 id=511 data-nosnippet>511</a><span class="doccomment">/// [`push_clause`]'s line with the clause's own bytes, control bytes
+<a href=#512 id=512 data-nosnippet>512</a>/// included: a frame's `TRACELINE` and a condition's `TRACEBACK` keep them,
+<a href=#513 id=513 data-nosnippet>513</a>/// and only a line that is written out shows them as `?`
+<a href=#514 id=514 data-nosnippet>514</a>/// (`r[class.stackframe.traceline.bytes]`).
+<a href=#515 id=515 data-nosnippet>515</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_clause_bytes(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, line: usize, indent: usize, text: <span class="kw-2">&amp;</span>[u8]) {
+<a href=#516 id=516 data-nosnippet>516</a>    out.extend_from_slice(<span class="macro">format!</span>(<span class="string">"{line:&gt;6} *-* "</span>).as_bytes());
+<a href=#517 id=517 data-nosnippet>517</a>    push_indent(out, indent.min(MAX_CLAUSE_INDENT));
+<a href=#518 id=518 data-nosnippet>518</a>    out.extend_from_slice(text);
+<a href=#519 id=519 data-nosnippet>519</a>    out.push(<span class="string">b'\n'</span>);
+<a href=#520 id=520 data-nosnippet>520</a>}
+<a href=#521 id=521 data-nosnippet>521</a>
+<a href=#522 id=522 data-nosnippet>522</a><span class="doccomment">/// `TRACE_PREFIX_RESULT` (`&gt;&gt;&gt;`) or `TRACE_PREFIX_LITERAL`/`_VARIABLE`/
+<a href=#523 id=523 data-nosnippet>523</a>/// `_PREFIX` when called with the matching `prefix` and no tag: an
+<a href=#524 id=524 data-nosnippet>524</a>/// untagged, quoted value alone -- `push_prefixed_blanks` builds the header
+<a href=#525 id=525 data-nosnippet>525</a>/// and its own fixed-plus-indent gap, this just quotes `value` after it.
+<a href=#526 id=526 data-nosnippet>526</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_value(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize, value: <span class="kw-2">&amp;</span>[u8]) {
+<a href=#527 id=527 data-nosnippet>527</a>    <span class="kw">let </span>line_start = out.len();
+<a href=#528 id=528 data-nosnippet>528</a>    push_prefixed_blanks(out, prefix, indent);
+<a href=#529 id=529 data-nosnippet>529</a>    push_quoted(out, value);
+<a href=#530 id=530 data-nosnippet>530</a>    make_displayable(out, line_start);
+<a href=#531 id=531 data-nosnippet>531</a>}
+<a href=#532 id=532 data-nosnippet>532</a>
+<a href=#533 id=533 data-nosnippet>533</a><span class="doccomment">/// The shared header every formatter in this module builds first: 7 blanks
+<a href=#534 id=534 data-nosnippet>534</a>/// (the unused six-wide line-number field plus its trailing space,
+<a href=#535 id=535 data-nosnippet>535</a>/// `PREFIX_OFFSET = 7`), then `prefix`, then a further blank run out to
+<a href=#536 id=536 data-nosnippet>536</a>/// where the quoted value or tag starts.
+<a href=#537 id=537 data-nosnippet>537</a></span><span class="kw">fn </span>push_prefixed_blanks(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, prefix: <span class="kw-2">&amp;</span>str, indent: usize) {
+<a href=#538 id=538 data-nosnippet>538</a>    <span class="macro">debug_assert_eq!</span>(prefix.len(), <span class="number">3</span>, <span class="string">"every trace prefix is exactly 3 bytes"</span>);
+<a href=#539 id=539 data-nosnippet>539</a>    out.extend(std::iter::repeat_n(<span class="string">b' '</span>, <span class="number">7</span>));
+<a href=#540 id=540 data-nosnippet>540</a>    out.extend_from_slice(prefix.as_bytes());
+<a href=#541 id=541 data-nosnippet>541</a>    push_indent(out, <span class="number">3 </span>+ indent);
 <a href=#542 id=542 data-nosnippet>542</a>}
 <a href=#543 id=543 data-nosnippet>543</a>
-<a href=#544 id=544 data-nosnippet>544</a><span class="doccomment">/// `TRACE_PREFIX_VARIABLE`/`_ASSIGNMENT`/`_KEYWORD` (`&gt;V&gt;`/`&gt;=&gt;`/`&gt;K&gt;`), the
-<a href=#545 id=545 data-nosnippet>545</a>/// `tag marker "value"` shape. `quote_tag` controls whether `tag` itself is
-<a href=#546 id=546 data-nosnippet>546</a>/// wrapped in quotes (a keyword result quotes it, `&gt;K&gt; "TO" =&gt; "2"`; a variable
-<a href=#547 id=547 data-nosnippet>547</a>/// read and an assignment do not, `&gt;V&gt; X =&gt; "2"` and `&gt;=&gt; X &lt;= "2"`, no quotes
-<a href=#548 id=548 data-nosnippet>548</a>/// around the variable name).
-<a href=#549 id=549 data-nosnippet>549</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_tagged(
-<a href=#550 id=550 data-nosnippet>550</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
-<a href=#551 id=551 data-nosnippet>551</a>    prefix: <span class="kw-2">&amp;</span>str,
-<a href=#552 id=552 data-nosnippet>552</a>    indent: usize,
-<a href=#553 id=553 data-nosnippet>553</a>    quote_tag: bool,
-<a href=#554 id=554 data-nosnippet>554</a>    tag: <span class="kw-2">&amp;</span>[u8],
-<a href=#555 id=555 data-nosnippet>555</a>    marker: <span class="kw-2">&amp;</span>str,
-<a href=#556 id=556 data-nosnippet>556</a>    value: <span class="kw-2">&amp;</span>[u8],
-<a href=#557 id=557 data-nosnippet>557</a>) {
-<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">let </span>line_start = out.len();
-<a href=#559 id=559 data-nosnippet>559</a>    push_prefixed_blanks(out, prefix, indent);
-<a href=#560 id=560 data-nosnippet>560</a>    <span class="kw">if </span>quote_tag {
-<a href=#561 id=561 data-nosnippet>561</a>        push_quoted_tag(out, tag);
-<a href=#562 id=562 data-nosnippet>562</a>    } <span class="kw">else </span>{
-<a href=#563 id=563 data-nosnippet>563</a>        out.extend_from_slice(tag);
-<a href=#564 id=564 data-nosnippet>564</a>    }
-<a href=#565 id=565 data-nosnippet>565</a>    out.extend_from_slice(marker.as_bytes());
-<a href=#566 id=566 data-nosnippet>566</a>    push_quoted(out, value);
-<a href=#567 id=567 data-nosnippet>567</a>    make_displayable(out, line_start);
-<a href=#568 id=568 data-nosnippet>568</a>}
-<a href=#569 id=569 data-nosnippet>569</a>
-<a href=#570 id=570 data-nosnippet>570</a><span class="doccomment">/// `"tag"` with no trailing newline -- `push_tagged`'s own quoted-tag case,
-<a href=#571 id=571 data-nosnippet>571</a>/// split out because `push_quoted` always terminates its own line and a tag
-<a href=#572 id=572 data-nosnippet>572</a>/// is never the last thing on one.
-<a href=#573 id=573 data-nosnippet>573</a></span><span class="kw">fn </span>push_quoted_tag(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, tag: <span class="kw-2">&amp;</span>[u8]) {
-<a href=#574 id=574 data-nosnippet>574</a>    out.push(<span class="string">b'"'</span>);
-<a href=#575 id=575 data-nosnippet>575</a>    out.extend_from_slice(tag);
-<a href=#576 id=576 data-nosnippet>576</a>    out.push(<span class="string">b'"'</span>);
-<a href=#577 id=577 data-nosnippet>577</a>}
-<a href=#578 id=578 data-nosnippet>578</a>
-<a href=#579 id=579 data-nosnippet>579</a><span class="doccomment">/// `TRACE_PREFIX_OPERATOR`/`_PREFIX` (`&gt;O&gt;`/`&gt;P&gt;`): the shape `"op" =&gt;
-<a href=#580 id=580 data-nosnippet>580</a>/// "value"` -- always a quoted tag (measured: `&gt;O&gt; "+" =&gt; "2"`, unlike
-<a href=#581 id=581 data-nosnippet>581</a>/// `&gt;V&gt;`/`&gt;=&gt;`), so this is `push_tagged` with `quote_tag` fixed to `true`
-<a href=#582 id=582 data-nosnippet>582</a>/// and the arithmetic/comparison/logical operator's own spelling as the tag.
-<a href=#583 id=583 data-nosnippet>583</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_operator(
-<a href=#584 id=584 data-nosnippet>584</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
-<a href=#585 id=585 data-nosnippet>585</a>    prefix: <span class="kw-2">&amp;</span>str,
-<a href=#586 id=586 data-nosnippet>586</a>    indent: usize,
-<a href=#587 id=587 data-nosnippet>587</a>    op: <span class="kw-2">&amp;</span>[u8],
-<a href=#588 id=588 data-nosnippet>588</a>    value: <span class="kw-2">&amp;</span>[u8],
-<a href=#589 id=589 data-nosnippet>589</a>) {
-<a href=#590 id=590 data-nosnippet>590</a>    push_tagged(out, prefix, indent, <span class="bool-val">true</span>, op, <span class="string">" =&gt; "</span>, value);
-<a href=#591 id=591 data-nosnippet>591</a>}
+<a href=#544 id=544 data-nosnippet>544</a><span class="doccomment">/// `"value"`, quoted -- the trailing half of every value-bearing trace line.
+<a href=#545 id=545 data-nosnippet>545</a></span><span class="kw">fn </span>push_quoted(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, value: <span class="kw-2">&amp;</span>[u8]) {
+<a href=#546 id=546 data-nosnippet>546</a>    out.push(<span class="string">b'"'</span>);
+<a href=#547 id=547 data-nosnippet>547</a>    out.extend_from_slice(value);
+<a href=#548 id=548 data-nosnippet>548</a>    out.push(<span class="string">b'"'</span>);
+<a href=#549 id=549 data-nosnippet>549</a>    out.push(<span class="string">b'\n'</span>);
+<a href=#550 id=550 data-nosnippet>550</a>}
+<a href=#551 id=551 data-nosnippet>551</a>
+<a href=#552 id=552 data-nosnippet>552</a><span class="doccomment">/// `TRACE_PREFIX_VARIABLE`/`_ASSIGNMENT`/`_KEYWORD` (`&gt;V&gt;`/`&gt;=&gt;`/`&gt;K&gt;`), the
+<a href=#553 id=553 data-nosnippet>553</a>/// `tag marker "value"` shape. `quote_tag` controls whether `tag` itself is
+<a href=#554 id=554 data-nosnippet>554</a>/// wrapped in quotes (a keyword result quotes it, `&gt;K&gt; "TO" =&gt; "2"`; a variable
+<a href=#555 id=555 data-nosnippet>555</a>/// read and an assignment do not, `&gt;V&gt; X =&gt; "2"` and `&gt;=&gt; X &lt;= "2"`, no quotes
+<a href=#556 id=556 data-nosnippet>556</a>/// around the variable name).
+<a href=#557 id=557 data-nosnippet>557</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_tagged(
+<a href=#558 id=558 data-nosnippet>558</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
+<a href=#559 id=559 data-nosnippet>559</a>    prefix: <span class="kw-2">&amp;</span>str,
+<a href=#560 id=560 data-nosnippet>560</a>    indent: usize,
+<a href=#561 id=561 data-nosnippet>561</a>    quote_tag: bool,
+<a href=#562 id=562 data-nosnippet>562</a>    tag: <span class="kw-2">&amp;</span>[u8],
+<a href=#563 id=563 data-nosnippet>563</a>    marker: <span class="kw-2">&amp;</span>str,
+<a href=#564 id=564 data-nosnippet>564</a>    value: <span class="kw-2">&amp;</span>[u8],
+<a href=#565 id=565 data-nosnippet>565</a>) {
+<a href=#566 id=566 data-nosnippet>566</a>    <span class="kw">let </span>line_start = out.len();
+<a href=#567 id=567 data-nosnippet>567</a>    push_prefixed_blanks(out, prefix, indent);
+<a href=#568 id=568 data-nosnippet>568</a>    <span class="kw">if </span>quote_tag {
+<a href=#569 id=569 data-nosnippet>569</a>        push_quoted_tag(out, tag);
+<a href=#570 id=570 data-nosnippet>570</a>    } <span class="kw">else </span>{
+<a href=#571 id=571 data-nosnippet>571</a>        out.extend_from_slice(tag);
+<a href=#572 id=572 data-nosnippet>572</a>    }
+<a href=#573 id=573 data-nosnippet>573</a>    out.extend_from_slice(marker.as_bytes());
+<a href=#574 id=574 data-nosnippet>574</a>    push_quoted(out, value);
+<a href=#575 id=575 data-nosnippet>575</a>    make_displayable(out, line_start);
+<a href=#576 id=576 data-nosnippet>576</a>}
+<a href=#577 id=577 data-nosnippet>577</a>
+<a href=#578 id=578 data-nosnippet>578</a><span class="doccomment">/// `"tag"` with no trailing newline -- `push_tagged`'s own quoted-tag case,
+<a href=#579 id=579 data-nosnippet>579</a>/// split out because `push_quoted` always terminates its own line and a tag
+<a href=#580 id=580 data-nosnippet>580</a>/// is never the last thing on one.
+<a href=#581 id=581 data-nosnippet>581</a></span><span class="kw">fn </span>push_quoted_tag(out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;, tag: <span class="kw-2">&amp;</span>[u8]) {
+<a href=#582 id=582 data-nosnippet>582</a>    out.push(<span class="string">b'"'</span>);
+<a href=#583 id=583 data-nosnippet>583</a>    out.extend_from_slice(tag);
+<a href=#584 id=584 data-nosnippet>584</a>    out.push(<span class="string">b'"'</span>);
+<a href=#585 id=585 data-nosnippet>585</a>}
+<a href=#586 id=586 data-nosnippet>586</a>
+<a href=#587 id=587 data-nosnippet>587</a><span class="doccomment">/// `TRACE_PREFIX_OPERATOR`/`_PREFIX` (`&gt;O&gt;`/`&gt;P&gt;`): the shape `"op" =&gt;
+<a href=#588 id=588 data-nosnippet>588</a>/// "value"` -- always a quoted tag (measured: `&gt;O&gt; "+" =&gt; "2"`, unlike
+<a href=#589 id=589 data-nosnippet>589</a>/// `&gt;V&gt;`/`&gt;=&gt;`), so this is `push_tagged` with `quote_tag` fixed to `true`
+<a href=#590 id=590 data-nosnippet>590</a>/// and the arithmetic/comparison/logical operator's own spelling as the tag.
+<a href=#591 id=591 data-nosnippet>591</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>push_operator(
+<a href=#592 id=592 data-nosnippet>592</a>    out: <span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;,
+<a href=#593 id=593 data-nosnippet>593</a>    prefix: <span class="kw-2">&amp;</span>str,
+<a href=#594 id=594 data-nosnippet>594</a>    indent: usize,
+<a href=#595 id=595 data-nosnippet>595</a>    op: <span class="kw-2">&amp;</span>[u8],
+<a href=#596 id=596 data-nosnippet>596</a>    value: <span class="kw-2">&amp;</span>[u8],
+<a href=#597 id=597 data-nosnippet>597</a>) {
+<a href=#598 id=598 data-nosnippet>598</a>    push_tagged(out, prefix, indent, <span class="bool-val">true</span>, op, <span class="string">" =&gt; "</span>, value);
+<a href=#599 id=599 data-nosnippet>599</a>}
 </code></pre></div></section></main></body></html>

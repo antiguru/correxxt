@@ -1745,9 +1745,9 @@
 <a href=#1745 id=1745 data-nosnippet>1745</a>            {
 <a href=#1746 id=1746 data-nosnippet>1746</a>                <span class="self">self</span>.trace_clause(line, flat.do_indent, <span class="kw-2">&amp;</span>text);
 <a href=#1747 id=1747 data-nosnippet>1747</a>            }
-<a href=#1748 id=1748 data-nosnippet>1748</a>            <span class="comment">// The clock is stale after the pass boundary. Only an `UNTIL` or a `WHILE` re-evaluates an
-<a href=#1749 id=1749 data-nosnippet>1749</a>            // expression here, so a plain loop's pass skips the store.
-<a href=#1750 id=1750 data-nosnippet>1750</a>            </span><span class="self">self</span>.activation_mut().clock_stale = <span class="bool-val">true</span>;
+<a href=#1748 id=1748 data-nosnippet>1748</a>            <span class="comment">// The test at the end of a pass has a moment of its own. Only an `UNTIL` or a `WHILE`
+<a href=#1749 id=1749 data-nosnippet>1749</a>            // evaluates an expression here, so a plain loop's pass skips the store.
+<a href=#1750 id=1750 data-nosnippet>1750</a>            </span><span class="self">self</span>.activation_mut().clock.begin_clause();
 <a href=#1751 id=1751 data-nosnippet>1751</a>            <span class="kw">if </span>flat.test.streamed() {
 <a href=#1752 id=1752 data-nosnippet>1752</a>                <span class="kw">return </span><span class="self">self</span>.hand_test_to_region(flat, counted);
 <a href=#1753 id=1753 data-nosnippet>1753</a>            }
@@ -1908,7 +1908,7 @@
 <a href=#1908 id=1908 data-nosnippet>1908</a>            <span class="self">self</span>.enter_clause_index(end_index);
 <a href=#1909 id=1909 data-nosnippet>1909</a>        }
 <a href=#1910 id=1910 data-nosnippet>1910</a>        <span class="kw">if </span>!<span class="macro">matches!</span>(blame, HeaderClause::Do) {
-<a href=#1911 id=1911 data-nosnippet>1911</a>            <span class="self">self</span>.activation_mut().clock_stale = <span class="bool-val">true</span>;
+<a href=#1911 id=1911 data-nosnippet>1911</a>            <span class="self">self</span>.activation_mut().clock.begin_clause();
 <a href=#1912 id=1912 data-nosnippet>1912</a>        }
 <a href=#1913 id=1913 data-nosnippet>1913</a>        <span class="kw">let </span>entry = <span class="self">self</span>.enter_clause(header_line, counted);
 <a href=#1914 id=1914 data-nosnippet>1914</a>        <span class="kw">let </span>site = <span class="kw-2">&amp;</span>flat.iterate_site;
@@ -2260,7 +2260,7 @@
 <a href=#2260 id=2260 data-nosnippet>2260</a>        // `UNTIL` store). The first test belongs to the `DO` clause and
 <a href=#2261 id=2261 data-nosnippet>2261</a>        // shares its reading.
 <a href=#2262 id=2262 data-nosnippet>2262</a>        </span><span class="kw">if </span>!<span class="macro">matches!</span>(blame, HeaderClause::Do) {
-<a href=#2263 id=2263 data-nosnippet>2263</a>            <span class="self">self</span>.activation_mut().clock_stale = <span class="bool-val">true</span>;
+<a href=#2263 id=2263 data-nosnippet>2263</a>            <span class="self">self</span>.activation_mut().clock.begin_clause();
 <a href=#2264 id=2264 data-nosnippet>2264</a>        }
 <a href=#2265 id=2265 data-nosnippet>2265</a>        <span class="kw">let </span>entry = <span class="self">self</span>.enter_clause(header_line, counted);
 <a href=#2266 id=2266 data-nosnippet>2266</a>        <span class="kw">let </span>defers = <span class="self">self</span>.header_defers_boundary(blame);

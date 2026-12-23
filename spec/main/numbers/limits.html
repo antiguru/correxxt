@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="number-limits"><a class="header" href="#number-limits">Number limits</a></h1>
 <p class="references">ANSI: 4.2, 7.4, 7.4.10; rexxref: Numbers and Arithmetic &gt; Arithmetic Errors</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-267">D267</a></p>
 <p>A number has no limit on its digits but a limit on its exponent: every
 nonzero number must lie within a fixed range of powers of ten, and every
 result that leaves the range is an error and never a wrapped or flushed
@@ -314,17 +315,19 @@ say (-9.4e999999999) (+9.4e999999999)
 </code></pre>
 <div class="rule" id="r-num.limits.underflow"><a href="#r-num.limits.underflow">[num.limits.underflow]</a></div>
 <p>A result of <code>+</code>, <code>-</code>, <code>*</code> or <code>/</code> whose last digit stands at a power of ten
-below -999999999 raises <code>SYNTAX 42.902</code>, and no value results: a result that
-is too small is never replaced by zero. The last digit is that of the
-result rounded to NUMERIC DIGITS digits, taken before the zeros that end a
-division or power result are removed. The test is therefore not made on the
-written result: <code>1 / 9.99999999e999999998</code> is written <code>1E-999999999</code> when it
-answers, yet under DIGITS 2 to 12 the rounded value, such as <code>1.0</code> for DIGITS
-2, ends at -1000000000 and the division raises. A division whose digits run on
-can underflow when its first digit is still in range. The test follows the
-rounding, so a result whose exact value would end below the range survives
-when rounding to few digits removes the digits that fall below it: under
-DIGITS 1 the same division answers.</p>
+below -999999999 raises <code>SYNTAX 42.902</code>, and no value results: a result that is
+too small is never replaced by zero. The last digit is that of the result
+rounded to NUMERIC DIGITS digits. A quotient that comes out exactly in at most
+that many digits ends at its last digit that is not zero, however many zeros
+end its operands. Any other quotient, and a power, is tested before the zeros
+that end it are removed. The test is therefore not always made on the written
+result: <code>1 / 9.99999999e999999998</code> is written <code>1E-999999999</code> when it answers,
+yet under DIGITS 2 to 12 the quotient is not exact and the rounded value, such
+as <code>1.0</code> for DIGITS 2, ends at -1000000000 and the division raises. A division
+whose digits run on can underflow when its first digit is still in range. The
+test follows the rounding, so a result whose exact value would end below the
+range survives when rounding to few digits removes the digits that fall below
+it: under DIGITS 1 the same division answers.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say 1e-999999999 / 10
 a: say condition('o')~code
@@ -346,6 +349,7 @@ say 1 / 9.99999999e999999998
 f: say condition('o')~code
 numeric digits 9
 say (1e-999999998 / 10) (1e-999999990 / 3) (1e-999999999 * 1)
+say (1000e-999999999 / 1e3) (1e-999999996 / 1000) (20e-999999999 / 20)
 numeric digits 1
 say (1.5e-999999998 * 0.1) (1.4e-999999998 * 0.1) (1e-999999998 / 3),
     (1 / 9.99999999e999999998)
@@ -357,6 +361,7 @@ say (1.5e-999999998 * 0.1) (1.4e-999999998 * 0.1) (1e-999999998 / 3),
 42.902
 42.902
 1E-999999999 3.33333333E-999999991 1E-999999999
+1E-999999999 1E-999999999 1E-999999999
 2E-999999999 1E-999999999 3E-999999999 1E-999999999
 </code></pre>
 <div class="rule" id="r-num.limits.zero"><a href="#r-num.limits.zero">[num.limits.zero]</a></div>
@@ -374,16 +379,20 @@ say (-1e999999999 + 1e999999999) (0e5 + 0)
 rule</a> refuses it, and that test can refuse a
 power whose value is within the range. A power that passes the test raises
 <code>SYNTAX 42.901</code> or <code>SYNTAX 42.902</code>, as the four operators above do, when its
-result is out of range, and raises nothing when its result is within the
-range, the largest and the smallest included. The result is the value rounded
-to NUMERIC DIGITS digits, as <a href="#r-num.limits.underflow">the underflow rule</a>
-tests it, so <code>9.99999999e999999998 ** -1</code> raises <code>42.902</code> under DIGITS 9
-although its written result <code>1E-999999999</code> is within the range. The code is
-that of the result, except that a base raised to a positive exponent that
-overflows gives <code>42.901</code> even when the exponent is negative and the result is
-too small: <code>11 ** -999999999</code> raises <code>42.901</code>, not <code>42.902</code>. Only the result
-decides: an intermediate value of the computation that is out of range raises
-nothing when the result is in range. The powers of the second example pass the
+result is out of range, and raises nothing when its result is within the range,
+the largest and the smallest included. The result is the value rounded to
+NUMERIC DIGITS digits, as <a href="#r-num.limits.underflow">the underflow rule</a> tests
+it, so <code>9.99999999e999999998 ** -1</code> raises <code>42.902</code> under DIGITS 9 although its
+written result <code>1E-999999999</code> is within the range. The code is that of the
+result, except for a result that is too small because the exponent is negative
+and the base to the positive exponent is above the range. That raises <code>42.902</code>
+when the base to the positive exponent, the base cut to DIGITS plus one digits
+and its zeros counted, has in full at most as many digits as DIGITS, the digits
+of the exponent and one together, as in <code>6E83333333 ** -12</code>, and <code>42.901</code> when
+it has more, as in <code>11 ** -999999999</code>. Only the result decides whether there is
+an error: an intermediate value of the computation that is out of range raises
+nothing when the result is in range (see <a href="#r-num.limits.deviation.267">Deviation
+267</a>). The powers of the second example pass the
 pre-test and have results within the range, although the base to the positive
 exponent has its last digit below the range.</p>
 <pre><code class="language-rexx">signal on syntax name a
@@ -404,6 +413,9 @@ e: say condition('o')~code
 signal on syntax name f
 say 9.99999999e999999998 ** -1
 f: say condition('o')~code
+signal on syntax name g
+say 6e83333333 ** -12
+g: say condition('o')~code
 say (1e300000000 ** 3) (1e-300000000 ** 3) (1e999999999 ** 1),
     (1e999999999 ** -1)
 </code></pre>
@@ -412,6 +424,7 @@ say (1e300000000 ** 3) (1e-300000000 ** 3) (1e999999999 ** 1),
 42.1
 42.901
 42.901
+42.902
 42.902
 1E+900000000 1E-900000000 1E+999999999 1E-999999999
 </code></pre>
@@ -452,6 +465,19 @@ say datatype('1e18', 'N') abs('1e999999999')
 40.12
 40.12
 1 1E+999999999
+</code></pre>
+<div class="rule" id="r-num.limits.deviation.267"><a href="#r-num.limits.deviation.267">[num.limits.deviation.267]</a> <a class="deviation-link" href="../deviations.html#deviation-267">Deviation 267</a></div>
+<p>A power whose result is within the range answers it, however its base is
+written, so that zeros at the end of the base make no difference (<a href="../deviations.html#deviation-267">Deviation
+267</a>). ooRexx raises <code>SYNTAX 42.902</code> for some of these: it tests a value of the
+computation with the zeros that end it, and when the last of them stands below
+the range it refuses the power. In the example it answers the first and the
+third power as shown and raises 42.902 for the second and the fourth.</p>
+<pre><code class="language-rexx">say ('5E-333333331' ** 3) ('5000E-333333334' ** 3)
+say ('1E-9900990' ** -101) ('10E-9900991' ** -101)
+</code></pre>
+<pre><code class="language-output">1.25E-999999991 1.25E-999999991
+1E+999999990 1E+999999990
 </code></pre>
 
                     </main>

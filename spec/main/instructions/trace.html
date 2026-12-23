@@ -177,7 +177,7 @@
 <pre><code>TRACE [setting | VALUE expression | (expression)]
 </code></pre>
 <p class="references">ANSI: 6.3.2.85, 8.3.26; rexxref: Keyword Instructions &gt; TRACE; Keyword Instructions &gt; TRACE &gt; The Format of Trace Output</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-0">D0</a>, <a href="../deviations.html#deviation-7">D7</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-0">D0</a>, <a href="../deviations.html#deviation-7">D7</a>, <a href="../deviations.html#deviation-268">D268</a>, <a href="../deviations.html#deviation-269">D269</a></p>
 <p>TRACE chooses how much of a running program the interpreter reports, and the
 report is a stream of lines in a fixed format. This page specifies the forms
 of the instruction, when a new setting takes effect, where the lines go and
@@ -1115,6 +1115,31 @@ call sysfiledelete use
        &gt;F&gt;   PUB =&gt; "1"
 </code></pre>
 <h2 id="indentation"><a class="header" href="#indentation">Indentation</a></h2>
+<div class="rule" id="r-instr.trace.compound.raised"><a href="#r-instr.trace.compound.raised">[instr.trace.compound.raised]</a></div>
+<p>A reference to a compound variable that raises <code>NOVALUE</code>, or <code>SYNTAX 98.986</code>
+under <code>::OPTIONS NOVALUE SYNTAX</code>, writes no <code>&gt;C&gt;</code> line: the line is written
+only once the reference has a value, from the variable or from <code>.local</code>'s
+<code>NOVALUE</code> handler.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace i
+signal on novalue
+k = 1
+x = s.k
+exit
+novalue:
+trace n
+say condition('d')
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on novalue
+     4 *-* k = 1
+       &gt;L&gt;   "1"
+       &gt;&gt;&gt;   "1"
+       &gt;=&gt;   K &lt;= "1"
+     5 *-* x = s.k
+     7 *-* novalue:
+     8 *-* trace n
+S.1
+</code></pre>
 <div class="rule" id="r-instr.trace.indent"><a href="#r-instr.trace.indent">[instr.trace.indent]</a></div>
 <p>The text of a clause is indented by two blanks for each level of nesting. A
 level is added inside a DO group or loop, after THEN or ELSE, after WHEN or
@@ -2090,6 +2115,51 @@ exit
 </code></pre>
 <pre><code class="language-output">       &gt;.&gt;   "b"
 caught 93.900 a oldz
+</code></pre>
+<div class="rule" id="r-instr.trace.deviation.268"><a href="#r-instr.trace.deviation.268">[instr.trace.deviation.268]</a> <a class="deviation-link" href="../deviations.html#deviation-268">Deviation 268</a></div>
+<p>The text of an IF or WHEN clause ends before THEN, as <a href="#r-instr.trace.text">the text
+rule</a> says, also where a continuation puts THEN on the next
+line (<a href="../deviations.html#deviation-268">Deviation 268</a>). ooRexx shows <code>if 1,then say 'x'</code> for the first clause of
+the example, because its THEN is the first character of the line, and shows the
+second as correxxt does.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+if 1,
+then say 'x'
+if 1,
+  then nop
+</code></pre>
+<pre><code class="language-output">     3 *-* if 1,
+       &gt;&gt;&gt;   "1"
+     4 *-*   then
+     4 *-*     say 'x'
+       &gt;&gt;&gt;       "x"
+x
+     5 *-* if 1,  
+       &gt;&gt;&gt;   "1"
+     6 *-*   then
+     6 *-*     nop
+</code></pre>
+<div class="rule" id="r-instr.trace.deviation.269"><a href="#r-instr.trace.deviation.269">[instr.trace.deviation.269]</a> <a class="deviation-link" href="../deviations.html#deviation-269">Deviation 269</a></div>
+<p>A SIGNAL that runs in the text of an INTERPRET sets the level to zero as <a href="#r-instr.trace.indent.signal">any
+other</a> does (<a href="../deviations.html#deviation-269">Deviation 269</a>). ooRexx keeps the level
+of the INTERPRET clause, so it shows the clauses from the label on one level
+further to the right in the example.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+do
+  interpret 'signal here'
+end
+here: say 'a'
+</code></pre>
+<pre><code class="language-output">     3 *-* do
+     4 *-*   interpret 'signal here'
+       &gt;&gt;&gt;     "signal here"
+     4 *-*   signal here
+     6 *-* here:
+     6 *-* say 'a'
+       &gt;&gt;&gt;   "a"
+a
 </code></pre>
 
                     </main>

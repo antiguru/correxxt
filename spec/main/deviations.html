@@ -2480,6 +2480,39 @@ system that cannot write the whole file removes the part it wrote
 (<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+<h2 id="deviation-266"><a class="header" href="#deviation-266">266. A negative fraction that rounds to -1 keeps its sign as an exponent</a></h2>
+<p><code>**</code> rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
+rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, <code>2 ** '-0.99'</code> is
+0.5, as <code>2 ** -1</code> is. ooRexx loses the sign of such a fraction, takes the
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).</p>
+<p class="deviation-uses">Stated in <a href="numbers/arithmetic.html#r-num.arithmetic.deviation.266"><code>num.arithmetic.deviation.266</code></a>.</p>
+<h2 id="deviation-267"><a class="header" href="#deviation-267">267. A power within the exponent range is answered however its base is written</a></h2>
+<p>A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902.
+<code>'5E-333333331' ** 3</code> is 1.25E-999999991 on both, and <code>'5000E-333333334' ** 3</code>,
+the same power, is 1.25E-999999991 here and raises 42.902 on ooRexx. So does,
+under NUMERIC DIGITS 2, <code>'9.9E-333333333' ** 3</code>, which is 9.7E-999999997 here.
+Ruled by the owner on 2026-12-23 (#2103).</p>
+<p>Of the powers that are too small for the range, a few raise another error than on
+ooRexx: under NUMERIC DIGITS 12, <code>'4E9900990' ** '-101'</code> raises 42.901, as <a href="numbers/arithmetic.html#r-num.arithmetic.power.error">the
+error rule</a> says, and 42.902 on ooRexx.</p>
+<p class="deviation-uses">Stated in <a href="numbers/limits.html#r-num.limits.deviation.267"><code>num.limits.deviation.267</code></a>.</p>
+<h2 id="deviation-268"><a class="header" href="#deviation-268">268. A traced IF or WHEN ends before THEN on the next line</a></h2>
+<p>The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as <a href="instructions/trace.html#r-instr.trace.text">the text rule</a> says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).</p>
+<p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.268"><code>instr.trace.deviation.268</code></a>.</p>
+<h2 id="deviation-269"><a class="header" href="#deviation-269">269. A SIGNAL inside INTERPRET sets the trace level to zero</a></h2>
+<p>A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as <a href="instructions/trace.html#r-instr.trace.indent.signal">the SIGNAL rule</a> says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).</p>
+<p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.269"><code>instr.trace.deviation.269</code></a>.</p>
 
                     </main>
 

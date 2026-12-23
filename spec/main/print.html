@@ -877,8 +877,8 @@ builtin call with a fault, whether and to how many arguments it sends <code>STRI
 is unspecified. When one operation finds a fault that raises a condition, such
 as LOSTDIGITS, and another that raises an error, which of the two it raises
 first is unspecified, and so whether a trap for the condition runs. A page
-that lists the checks of an operation lists what is checked, not an order
-among them.</p>
+that lists the checks of an operation lists what is checked, and an order among
+them only where it says so.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say substr('abc', 0)
 a: say condition('o')~code
@@ -1364,6 +1364,24 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">6.1
 </code></pre>
+<div class="rule" id="r-lex.comments.unmatched.clause"><a href="lexical/comments.html#r-lex.comments.unmatched.clause">[lex.comments.unmatched.clause]</a></div>
+<p>The clause of a comment that is still open starts at its first token. When no
+token stands before the comment, it starts after the semicolon that ended the
+clause before, or at the start of the line. An error report shows the clause
+from there to the end of the program.</p>
+<pre><code class="language-rexx">call try 'b = 1;  , /* open'
+call try 'b = 1; c /* open'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+e: o = condition('o')
+  say o~code '['o~traceback~firstItem']'
+  return
+</code></pre>
+<pre><code class="language-output">6.1 [     6 *-*   , /* open]
+6.1 [     6 *-* c /* open]
+</code></pre>
 <div class="rule" id="r-lex.comments.separator"><a href="lexical/comments.html#r-lex.comments.separator">[lex.comments.separator]</a></div>
 <p>A comment ends the symbol, number or string before it and begins the one
 after it, and it is not a blank. Two terms with only a comment between them
@@ -1625,9 +1643,11 @@ b: say condition('o')~code
 </code></pre>
 <div class="rule" id="r-lex.literals.digit.order"><a href="lexical/literals.html#r-lex.literals.digit.order">[lex.literals.digit.order]</a></div>
 <p>When the digits of a hexadecimal or binary string have more than one fault,
-the error raised is the first of these that applies: a separator at the start
-or the end, then a group of the wrong size, then a character that is not a
-digit. All three are found when the program is read.</p>
+the error raised is the first of these that applies: a separator at the end,
+then a group of the wrong size, then a separator at the start, then a character
+that is not a digit. The group right after a single separator at the start is
+not looked at for its size, because the separator is the fault there. All are
+found when the program is read.</p>
 <pre><code class="language-rexx">signal on syntax name a
 interpret "say ' g'x"
 a: say condition('o')~code
@@ -1646,6 +1666,18 @@ e: say condition('o')~code
 signal on syntax name f
 interpret "say '12'b"
 f: say condition('o')~code
+signal on syntax name g
+interpret "say ' 4 4'x"
+g: say condition('o')~code
+signal on syntax name h
+interpret "say ' 4 41'x"
+h: say condition('o')~code
+signal on syntax name i
+interpret "say '  4'x"
+i: say condition('o')~code
+signal on syntax name j
+interpret "say ' 4 4 'x"
+j: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">15.1
 15.5
@@ -1653,6 +1685,38 @@ f: say condition('o')~code
 15.6
 15.2
 15.4
+15.5
+15.1
+15.5
+15.1
+</code></pre>
+<div class="rule" id="r-lex.literals.digit.quote"><a href="lexical/literals.html#r-lex.literals.digit.quote">[lex.literals.digit.quote]</a></div>
+<p>Two quote marks that stand for one, as <a href="lexical/literals.html#r-lex.literals.string">in a string</a>, are
+neither digits nor a separator, so a hexadecimal or binary string that has them
+is always an error. They count as two characters: for the position that the
+message of <code>SYNTAX 15.1</code> and <code>15.2</code> names, and for the size of a group.</p>
+<pre><code class="language-rexx">call try "x = '41'' 'x"
+call try "x = '1010'' 'b"
+call try "x = '41 '''x"
+call try "x = '41 a'''x"
+call try "x = '1010 10'''b"
+call try "x = '1010 101'''b"
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+  say 'ok' arg(1)
+  return
+e: o = condition('o')
+  say o~code '['o~additional~makestring('l', ',')']' '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">15.1 [5] &lt;= x = '41'' 'x
+15.2 [7] &lt;= x = '1010'' 'b
+15.3 ['] &lt;= x = '41 '''x
+15.5 [] &lt;= x = '41 a'''x
+15.4 ['] &lt;= x = '1010 10'''b
+15.6 [] &lt;= x = '1010 101'''b
 </code></pre>
 <h2 id="next-to-other-tokens"><a class="header" href="#next-to-other-tokens">Next to other tokens</a></h2>
 <div class="rule" id="r-lex.literals.suffix"><a href="lexical/literals.html#r-lex.literals.suffix">[lex.literals.suffix]</a></div>
@@ -2731,6 +2795,7 @@ say (5e11 * 1) (5e-20 * 1)
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="number-limits"><a class="header" href="#number-limits">Number limits</a></h1>
 <p class="references">ANSI: 4.2, 7.4, 7.4.10; rexxref: Numbers and Arithmetic &gt; Arithmetic Errors</p>
+<p class="deviations">Deviations: <a href="numbers/../deviations.html#deviation-267">D267</a></p>
 <p>A number has no limit on its digits but a limit on its exponent: every
 nonzero number must lie within a fixed range of powers of ten, and every
 result that leaves the range is an error and never a wrapped or flushed
@@ -2870,17 +2935,19 @@ say (-9.4e999999999) (+9.4e999999999)
 </code></pre>
 <div class="rule" id="r-num.limits.underflow"><a href="numbers/limits.html#r-num.limits.underflow">[num.limits.underflow]</a></div>
 <p>A result of <code>+</code>, <code>-</code>, <code>*</code> or <code>/</code> whose last digit stands at a power of ten
-below -999999999 raises <code>SYNTAX 42.902</code>, and no value results: a result that
-is too small is never replaced by zero. The last digit is that of the
-result rounded to NUMERIC DIGITS digits, taken before the zeros that end a
-division or power result are removed. The test is therefore not made on the
-written result: <code>1 / 9.99999999e999999998</code> is written <code>1E-999999999</code> when it
-answers, yet under DIGITS 2 to 12 the rounded value, such as <code>1.0</code> for DIGITS
-2, ends at -1000000000 and the division raises. A division whose digits run on
-can underflow when its first digit is still in range. The test follows the
-rounding, so a result whose exact value would end below the range survives
-when rounding to few digits removes the digits that fall below it: under
-DIGITS 1 the same division answers.</p>
+below -999999999 raises <code>SYNTAX 42.902</code>, and no value results: a result that is
+too small is never replaced by zero. The last digit is that of the result
+rounded to NUMERIC DIGITS digits. A quotient that comes out exactly in at most
+that many digits ends at its last digit that is not zero, however many zeros
+end its operands. Any other quotient, and a power, is tested before the zeros
+that end it are removed. The test is therefore not always made on the written
+result: <code>1 / 9.99999999e999999998</code> is written <code>1E-999999999</code> when it answers,
+yet under DIGITS 2 to 12 the quotient is not exact and the rounded value, such
+as <code>1.0</code> for DIGITS 2, ends at -1000000000 and the division raises. A division
+whose digits run on can underflow when its first digit is still in range. The
+test follows the rounding, so a result whose exact value would end below the
+range survives when rounding to few digits removes the digits that fall below
+it: under DIGITS 1 the same division answers.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say 1e-999999999 / 10
 a: say condition('o')~code
@@ -2902,6 +2969,7 @@ say 1 / 9.99999999e999999998
 f: say condition('o')~code
 numeric digits 9
 say (1e-999999998 / 10) (1e-999999990 / 3) (1e-999999999 * 1)
+say (1000e-999999999 / 1e3) (1e-999999996 / 1000) (20e-999999999 / 20)
 numeric digits 1
 say (1.5e-999999998 * 0.1) (1.4e-999999998 * 0.1) (1e-999999998 / 3),
     (1 / 9.99999999e999999998)
@@ -2913,6 +2981,7 @@ say (1.5e-999999998 * 0.1) (1.4e-999999998 * 0.1) (1e-999999998 / 3),
 42.902
 42.902
 1E-999999999 3.33333333E-999999991 1E-999999999
+1E-999999999 1E-999999999 1E-999999999
 2E-999999999 1E-999999999 3E-999999999 1E-999999999
 </code></pre>
 <div class="rule" id="r-num.limits.zero"><a href="numbers/limits.html#r-num.limits.zero">[num.limits.zero]</a></div>
@@ -2930,16 +2999,20 @@ say (-1e999999999 + 1e999999999) (0e5 + 0)
 rule</a> refuses it, and that test can refuse a
 power whose value is within the range. A power that passes the test raises
 <code>SYNTAX 42.901</code> or <code>SYNTAX 42.902</code>, as the four operators above do, when its
-result is out of range, and raises nothing when its result is within the
-range, the largest and the smallest included. The result is the value rounded
-to NUMERIC DIGITS digits, as <a href="numbers/limits.html#r-num.limits.underflow">the underflow rule</a>
-tests it, so <code>9.99999999e999999998 ** -1</code> raises <code>42.902</code> under DIGITS 9
-although its written result <code>1E-999999999</code> is within the range. The code is
-that of the result, except that a base raised to a positive exponent that
-overflows gives <code>42.901</code> even when the exponent is negative and the result is
-too small: <code>11 ** -999999999</code> raises <code>42.901</code>, not <code>42.902</code>. Only the result
-decides: an intermediate value of the computation that is out of range raises
-nothing when the result is in range. The powers of the second example pass the
+result is out of range, and raises nothing when its result is within the range,
+the largest and the smallest included. The result is the value rounded to
+NUMERIC DIGITS digits, as <a href="numbers/limits.html#r-num.limits.underflow">the underflow rule</a> tests
+it, so <code>9.99999999e999999998 ** -1</code> raises <code>42.902</code> under DIGITS 9 although its
+written result <code>1E-999999999</code> is within the range. The code is that of the
+result, except for a result that is too small because the exponent is negative
+and the base to the positive exponent is above the range. That raises <code>42.902</code>
+when the base to the positive exponent, the base cut to DIGITS plus one digits
+and its zeros counted, has in full at most as many digits as DIGITS, the digits
+of the exponent and one together, as in <code>6E83333333 ** -12</code>, and <code>42.901</code> when
+it has more, as in <code>11 ** -999999999</code>. Only the result decides whether there is
+an error: an intermediate value of the computation that is out of range raises
+nothing when the result is in range (see <a href="numbers/limits.html#r-num.limits.deviation.267">Deviation
+267</a>). The powers of the second example pass the
 pre-test and have results within the range, although the base to the positive
 exponent has its last digit below the range.</p>
 <pre><code class="language-rexx">signal on syntax name a
@@ -2960,6 +3033,9 @@ e: say condition('o')~code
 signal on syntax name f
 say 9.99999999e999999998 ** -1
 f: say condition('o')~code
+signal on syntax name g
+say 6e83333333 ** -12
+g: say condition('o')~code
 say (1e300000000 ** 3) (1e-300000000 ** 3) (1e999999999 ** 1),
     (1e999999999 ** -1)
 </code></pre>
@@ -2968,6 +3044,7 @@ say (1e300000000 ** 3) (1e-300000000 ** 3) (1e999999999 ** 1),
 42.1
 42.901
 42.901
+42.902
 42.902
 1E+900000000 1E-900000000 1E+999999999 1E-999999999
 </code></pre>
@@ -3009,9 +3086,22 @@ say datatype('1e18', 'N') abs('1e999999999')
 40.12
 1 1E+999999999
 </code></pre>
+<div class="rule" id="r-num.limits.deviation.267"><a href="numbers/limits.html#r-num.limits.deviation.267">[num.limits.deviation.267]</a> <a class="deviation-link" href="numbers/../deviations.html#deviation-267">Deviation 267</a></div>
+<p>A power whose result is within the range answers it, however its base is
+written, so that zeros at the end of the base make no difference (<a href="numbers/../deviations.html#deviation-267">Deviation
+267</a>). ooRexx raises <code>SYNTAX 42.902</code> for some of these: it tests a value of the
+computation with the zeros that end it, and when the last of them stands below
+the range it refuses the power. In the example it answers the first and the
+third power as shown and raises 42.902 for the second and the fourth.</p>
+<pre><code class="language-rexx">say ('5E-333333331' ** 3) ('5000E-333333334' ** 3)
+say ('1E-9900990' ** -101) ('10E-9900991' ** -101)
+</code></pre>
+<pre><code class="language-output">1.25E-999999991 1.25E-999999991
+1E+999999990 1E+999999990
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="arithmetic"><a class="header" href="#arithmetic">Arithmetic</a></h1>
 <p class="references">ANSI: 7.4.2, 7.4.3, 7.4.4, 7.4.5, 7.4.10; rexxref: Numbers and Arithmetic &gt; Arithmetic</p>
-<p class="deviations">Deviations: <a href="numbers/../deviations.html#deviation-53">D53</a>, <a href="numbers/../deviations.html#deviation-174">D174</a>, <a href="numbers/../deviations.html#deviation-175">D175</a></p>
+<p class="deviations">Deviations: <a href="numbers/../deviations.html#deviation-53">D53</a>, <a href="numbers/../deviations.html#deviation-174">D174</a>, <a href="numbers/../deviations.html#deviation-175">D175</a>, <a href="numbers/../deviations.html#deviation-266">D266</a></p>
 <p>The arithmetic operators are the infix <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>//</code> and <code>**</code>,
 and the prefix <code>+</code> and <code>-</code>. Each reads its operands as numbers, works to the
 precision that NUMERIC DIGITS sets, and answers a new number. This page says
@@ -3479,6 +3569,21 @@ lostdigits: say 'LOSTDIGITS' condition('D')
 </code></pre>
 <pre><code class="language-output">LOSTDIGITS 1000
 </code></pre>
+<div class="rule" id="r-num.arithmetic.deviation.266"><a href="numbers/arithmetic.html#r-num.arithmetic.deviation.266">[num.arithmetic.deviation.266]</a> <a class="deviation-link" href="numbers/../deviations.html#deviation-266">Deviation 266</a></div>
+<p>The exponent of <code>**</code> keeps its sign when <a href="numbers/arithmetic.html#r-num.arithmetic.exponent">the exponent
+rule</a> rounds it to a whole number, so a negative
+fraction that rounds to -1 answers the reciprocal, as the exponent -1 does
+(<a href="numbers/../deviations.html#deviation-266">Deviation 266</a>). ooRexx takes such an exponent as 1 and answers the base: 2 for
+the first power below and 4 for the fourth. The third is no such case, because
+its prefix <code>-</code> rounds 0.99 to -1 before the power is taken.</p>
+<pre><code class="language-rexx">numeric digits 1
+say (2 ** '-0.99') (2 ** '-1') (2 ** -0.99)
+numeric digits 3
+say (4 ** '-0.9999') (4 ** '-1')
+</code></pre>
+<pre><code class="language-output">0.5 0.5 0.5
+0.25 0.25
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="numeric-settings"><a class="header" href="#numeric-settings">Numeric settings</a></h1>
 <p class="references">ANSI: 8.3.15; rexxref: Numbers and Arithmetic &gt; Arithmetic &gt; Precision</p>
 <p>Three settings steer every numeric operation: NUMERIC DIGITS, NUMERIC FUZZ and
@@ -3740,11 +3845,8 @@ the first is the lesser when it is negative and the greater when it is
 positive. So the numbers are equal when that difference vanishes in the
 rounding, which tolerates a small difference in the digits beyond the
 precision, counted from the higher first digit of the two, and the values need
-not be exactly equal. The difference is taken as the rule for <code>-</code> computes it
-and its range is not checked, so a comparison raises no <code>SYNTAX 42.901</code> or
-<code>SYNTAX 42.902</code> and an overflow of the difference does not change the answer.
-Zero is equal to zero in any form, and no number is equal to zero except zero,
-however small it is.</p>
+not be exactly equal. Zero is equal to zero in any form, and no number is equal
+to zero except zero, however small it is.</p>
 <pre><code class="language-rexx">say (1.000000001 = 1) (1.00000001 = 1) (1 &lt; 1.00000001) (1 &gt; 1.000000001)
 say (123456789 = 123456790) (1234567890 = 1234567891),
     (1234567890 = 1234567895)
@@ -3763,6 +3865,54 @@ say (1000 = 1004) (1000 = 1005) (100 = 100.4) (100 = 100.5),
 1 0 1 0 0
 0 0 1 1
 1 0 1 0 1
+</code></pre>
+<div class="rule" id="r-num.comparison.range"><a href="numbers/comparison.html#r-num.comparison.range">[num.comparison.range]</a></div>
+<p>A comparison of two numbers raises <code>SYNTAX 42.901</code> in two cases, whichever
+operator it has and whichever side a number stands on. In both, the numbers
+have the same sign, neither is zero, and the larger is the one farther from
+zero. In the first case, the first digit of the smaller number stands more than
+NUMERIC DIGITS minus NUMERIC FUZZ places below the first digit of the larger,
+and the larger, <a href="numbers/../builtins/index.html#r-bif.index.num.round">rounded</a> to NUMERIC DIGITS digits, is
+<a href="numbers/limits.html#r-num.limits.overflow">above the range</a>; NUMERIC FUZZ plays no part in that
+rounding. In the second case, the first digits are no farther apart than that,
+and the difference that <a href="numbers/comparison.html#r-num.comparison.numeric">the comparison rule</a> takes
+is above the range. No other comparison raises an error for the range: not one
+of numbers with different signs, not one with zero, not one at the lower end of
+the range, and neither a comparison of text nor a strict comparison.</p>
+<pre><code class="language-rexx">numeric digits 1
+say (9.4e999999999 &gt; 1) (9.9e999999999 &gt; -1) (9.9e999999999 &gt; 0),
+    (9.9e999999999 = 9.9e999999999) (9.9e999999999 &gt; 9.4e999999999)
+say (9.9e999999999 == 1) (9.9e999999999 &gt;&gt; 1) (9.9e999999999 &gt; 'x')
+call compare 1, 0, '9.9e999999999', 1
+call compare 1, 0, '-9.9e999999999', -1
+call compare 3, 1, '9.99e999999999', 1
+call compare 3, 1, '9.999e999999999', 1
+call compare 2, 1, '9.9e999999999', '1e999999998'
+call compare 2, 1, '9.9e999999999', '9e999999998'
+call compare 2, 1, '9.9e999999999', '1e999999997'
+call compare 9, 0, '1e-999999999', '2e-999999999'
+exit
+compare: procedure
+  parse arg digits, fuzz, a, b
+  numeric digits digits
+  numeric fuzz fuzz
+  signal on syntax
+  say digits fuzz a b':' (a &gt; b) (a &lt; b)
+  return
+syntax:
+  say digits fuzz a b':' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">1 1 1 1 1
+0 1 0
+1 0 9.9e999999999 1: 42.901
+1 0 -9.9e999999999 -1: 42.901
+3 1 9.99e999999999 1: 1 0
+3 1 9.999e999999999 1: 42.901
+2 1 9.9e999999999 1e999999998: 42.901
+2 1 9.9e999999999 9e999999998: 1 0
+2 1 9.9e999999999 1e999999997: 1 0
+9 0 1e-999999999 2e-999999999: 0 1
 </code></pre>
 <h2 id="fuzz"><a class="header" href="#fuzz">Fuzz</a></h2>
 <div class="rule" id="r-num.comparison.fuzz"><a href="numbers/comparison.html#r-num.comparison.fuzz">[num.comparison.fuzz]</a></div>
@@ -21230,7 +21380,7 @@ r: procedure
 <pre><code>TRACE [setting | VALUE expression | (expression)]
 </code></pre>
 <p class="references">ANSI: 6.3.2.85, 8.3.26; rexxref: Keyword Instructions &gt; TRACE; Keyword Instructions &gt; TRACE &gt; The Format of Trace Output</p>
-<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-0">D0</a>, <a href="instructions/../deviations.html#deviation-7">D7</a></p>
+<p class="deviations">Deviations: <a href="instructions/../deviations.html#deviation-0">D0</a>, <a href="instructions/../deviations.html#deviation-7">D7</a>, <a href="instructions/../deviations.html#deviation-268">D268</a>, <a href="instructions/../deviations.html#deviation-269">D269</a></p>
 <p>TRACE chooses how much of a running program the interpreter reports, and the
 report is a stream of lines in a fixed format. This page specifies the forms
 of the instruction, when a new setting takes effect, where the lines go and
@@ -22168,6 +22318,31 @@ call sysfiledelete use
        &gt;F&gt;   PUB =&gt; "1"
 </code></pre>
 <h2 id="indentation"><a class="header" href="#indentation">Indentation</a></h2>
+<div class="rule" id="r-instr.trace.compound.raised"><a href="instructions/trace.html#r-instr.trace.compound.raised">[instr.trace.compound.raised]</a></div>
+<p>A reference to a compound variable that raises <code>NOVALUE</code>, or <code>SYNTAX 98.986</code>
+under <code>::OPTIONS NOVALUE SYNTAX</code>, writes no <code>&gt;C&gt;</code> line: the line is written
+only once the reference has a value, from the variable or from <code>.local</code>'s
+<code>NOVALUE</code> handler.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace i
+signal on novalue
+k = 1
+x = s.k
+exit
+novalue:
+trace n
+say condition('d')
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on novalue
+     4 *-* k = 1
+       &gt;L&gt;   "1"
+       &gt;&gt;&gt;   "1"
+       &gt;=&gt;   K &lt;= "1"
+     5 *-* x = s.k
+     7 *-* novalue:
+     8 *-* trace n
+S.1
+</code></pre>
 <div class="rule" id="r-instr.trace.indent"><a href="instructions/trace.html#r-instr.trace.indent">[instr.trace.indent]</a></div>
 <p>The text of a clause is indented by two blanks for each level of nesting. A
 level is added inside a DO group or loop, after THEN or ELSE, after WHEN or
@@ -23144,6 +23319,51 @@ exit
 <pre><code class="language-output">       &gt;.&gt;   "b"
 caught 93.900 a oldz
 </code></pre>
+<div class="rule" id="r-instr.trace.deviation.268"><a href="instructions/trace.html#r-instr.trace.deviation.268">[instr.trace.deviation.268]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-268">Deviation 268</a></div>
+<p>The text of an IF or WHEN clause ends before THEN, as <a href="instructions/trace.html#r-instr.trace.text">the text
+rule</a> says, also where a continuation puts THEN on the next
+line (<a href="instructions/../deviations.html#deviation-268">Deviation 268</a>). ooRexx shows <code>if 1,then say 'x'</code> for the first clause of
+the example, because its THEN is the first character of the line, and shows the
+second as correxxt does.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+if 1,
+then say 'x'
+if 1,
+  then nop
+</code></pre>
+<pre><code class="language-output">     3 *-* if 1,
+       &gt;&gt;&gt;   "1"
+     4 *-*   then
+     4 *-*     say 'x'
+       &gt;&gt;&gt;       "x"
+x
+     5 *-* if 1,  
+       &gt;&gt;&gt;   "1"
+     6 *-*   then
+     6 *-*     nop
+</code></pre>
+<div class="rule" id="r-instr.trace.deviation.269"><a href="instructions/trace.html#r-instr.trace.deviation.269">[instr.trace.deviation.269]</a> <a class="deviation-link" href="instructions/../deviations.html#deviation-269">Deviation 269</a></div>
+<p>A SIGNAL that runs in the text of an INTERPRET sets the level to zero as <a href="instructions/trace.html#r-instr.trace.indent.signal">any
+other</a> does (<a href="instructions/../deviations.html#deviation-269">Deviation 269</a>). ooRexx keeps the level
+of the INTERPRET clause, so it shows the clauses from the label on one level
+further to the right in the example.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+do
+  interpret 'signal here'
+end
+here: say 'a'
+</code></pre>
+<pre><code class="language-output">     3 *-* do
+     4 *-*   interpret 'signal here'
+       &gt;&gt;&gt;     "signal here"
+     4 *-*   signal here
+     6 *-* here:
+     6 *-* say 'a'
+       &gt;&gt;&gt;   "a"
+a
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="use"><a class="header" href="#use">USE</a></h1>
 <pre><code>USE [STRICT] ARG [target [= default]] [, ...] | USE LOCAL [name]...
 </code></pre>
@@ -23225,6 +23445,32 @@ chain:
 </code></pre>
 <pre><code class="language-output">v1 v2
 second
+</code></pre>
+<div class="rule" id="r-instr.use.trace.compound"><a href="instructions/use.html#r-instr.use.trace.compound">[instr.use.trace.compound]</a></div>
+<p>Under <code>TRACE I</code> a compound target that takes an argument or its default is
+traced as an assignment to the symbol is: after the value's <code>&gt;&gt;&gt;</code> line, a
+<code>&gt;C&gt;</code> line gives its name as written and the name its tail resolved to, and
+the <code>&gt;=&gt;</code> line gives the name as written. A target whose argument is omitted
+and that has no default writes no line.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+call fill 5
+exit
+fill:
+  trace i
+  k = 1
+  use arg t.k
+  trace n
+  return
+</code></pre>
+<pre><code class="language-output">     6 *-*   k = 1
+       &gt;L&gt;     "1"
+       &gt;&gt;&gt;     "1"
+       &gt;=&gt;     K &lt;= "1"
+     7 *-*   use arg t.k
+       &gt;&gt;&gt;     "5"
+       &gt;C&gt;     T.K =&gt; "T.1"
+       &gt;=&gt;     T.K &lt;= "5"
+     8 *-*   trace n
 </code></pre>
 <div class="rule" id="r-instr.use.stem"><a href="instructions/use.html#r-instr.use.stem">[instr.use.stem]</a></div>
 <p>A stem symbol as a target receives the argument as the stem. When the caller
@@ -28781,6 +29027,31 @@ e
 <pre><code class="language-output">1
 [Hold the line]
 3 2 1 1
+</code></pre>
+<div class="rule" id="r-dir.resource.place"><a href="directives/resource.html#r-dir.resource.place">[dir.resource.place]</a></div>
+<p>Only a directive takes data, and a directive is the start of its clause. After
+a label in the same clause there is none: the colon of the label and the first
+one of <code>::</code> are read as one <code>::</code>, so <code>a: ::resource x</code> raises <code>SYNTAX 35.1</code>.
+The text that INTERPRET runs may not hold a directive either: a ::RESOURCE
+clause there has no data and raises <code>99.914</code>, as <a href="directives/../instructions/interpret.html#r-instr.interpret.labels">any directive
+does</a>.</p>
+<pre><code class="language-rexx">call try .array~of('a: ::resource x', 'data', '::END')
+call try .array~of('a:', '::resource x', 'data', '::END')
+signal on syntax name i
+interpret '::resource x'
+i: say condition('o')~code
+exit
+try:
+  signal on syntax name e
+  p = .package~new('spec-dir-resource-place', arg(1))
+  say 'ok' p~resources~items
+  return
+e: say condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">35.1
+ok 1
+99.914
 </code></pre>
 <div class="rule" id="r-dir.resource.name"><a href="directives/resource.html#r-dir.resource.name">[dir.resource.name]</a></div>
 <p>The name that a program reads a resource by is the name in upper case, whether
@@ -84026,6 +84297,22 @@ exit
 [     7 *-* say '['.context~stackFrames[1]~traceLine']']
 [     7 *-* say '['.context~stackFrames[1]~traceLine']']
 </code></pre>
+<div class="rule" id="r-class.stackframe.traceline.bytes"><a href="classes/stackframe.html#r-class.stackframe.traceline.bytes">[class.stackframe.traceline.bytes]</a></div>
+<p>The trace line holds the clause's own bytes, and so does the entry for that
+level in a condition's <code>TRACEBACK</code>: a byte below <code>'20'x</code> stays as it is. Only a
+line that is written out, as a trace line or in an error report, shows such a
+byte as <code>?</code>, as <a href="classes/../instructions/trace.html#r-instr.trace.result">the trace rule</a> says.</p>
+<pre><code class="language-rexx">signal on syntax
+interpret "x = 'a" || '01'x || "b' + 1"
+exit
+syntax:
+c = condition('o')
+say c2x(c~traceback~firstItem)
+say c2x(c~stackFrames~firstItem~traceLine)
+</code></pre>
+<pre><code class="language-output">202020202032202A2D2A2078203D202761016227202B2031
+202020202032202A2D2A2078203D202761016227202B2031
+</code></pre>
 <div class="rule" id="r-class.stackframe.arguments"><a href="classes/stackframe.html#r-class.stackframe.arguments">[class.stackframe.arguments]</a></div>
 <p><code>arguments</code> answers an array of the arguments that the level was given, as
 <a href="classes/../builtins/arg.html#r-bif.arg.option.array">ARG with the option <code>A</code></a> answers for it: an omitted
@@ -119067,19 +119354,22 @@ return
 <p><code>filespec</code> is a path whose last component is the pattern. <code>*</code> matches any run
 of characters, including none and including a leading period, <code>?</code> matches one
 character, <code>[ ]</code> matches one of the characters listed in it or in one of its
-ranges such as <code>a-o</code>, and <code>[! ]</code> or <code>[^ ]</code> one that is not. The entries <code>.</code>
-and <code>..</code> that every directory holds are never matches. In a class, a <code>]</code> that
-comes first and a <code>-</code> that comes first or last stand for themselves, a range
-whose ends are in the wrong order matches nothing, and a name such as
-<code>[:upper:]</code> or <code>[:digit:]</code> stands for the characters of that kind. A <code>\</code> is an
-ordinary character: nothing in a pattern is escaped. So is a <code>[</code> with no <code>]</code>
-after it on Linux, where on macOS such a pattern matches nothing. Only the last
-component is a pattern. In an earlier component <code>*</code>, <code>?</code> and <code>[</code> are ordinary
-characters of a directory's name, so <code>s*/x</code> looks in a directory whose name is
-<code>s*</code>. The match is case-sensitive, and the option letter <code>I</code> makes it ignore
-case for the last component only: the directory part of a path always has to be
-spelled as the directory is. On macOS, with <code>I</code>, <code>[:upper:]</code> matches no letter.
-A pattern with no wildcards matches the entry of that name.</p>
+ranges such as <code>a-o</code>, and <code>[! ]</code> or <code>[^ ]</code> one that is not. The entries <code>.</code> and
+<code>..</code> that every directory holds are never matches. In a class, a <code>]</code> that comes
+first and a <code>-</code> that comes first or last stand for themselves, a range whose
+ends are in the wrong order matches nothing, and a name such as <code>[:upper:]</code> or
+<code>[:digit:]</code> stands for the characters of that kind. A <code>\</code> is an ordinary
+character: nothing in a pattern is escaped. So is a <code>[</code> with no <code>]</code> after it on
+Linux, where on macOS such a pattern matches nothing. Only the last component
+is a pattern. In an earlier component <code>*</code>, <code>?</code> and <code>[</code> are ordinary characters
+of a directory's name, so <code>s*/x</code> looks in a directory whose name is <code>s*</code>. The
+match is case-sensitive, and the option letter <code>I</code> makes it ignore case for the
+last component only: the directory part of a path always has to be spelled as
+the directory is. On macOS, with <code>I</code>, <code>[:upper:]</code> matches no letter. A pattern
+with no wildcards matches the entry of that name. In the <code>rexx</code> command each
+byte of a name is one character. Where a program that embeds the interpreter
+has set a locale, the characters are those of its locale, so with UTF-8 <code>?</code>
+matches <code>é</code>.</p>
 <pre><code class="language-rexx">d = 'c2zqft05'
 call sysmkdir d
 call sysmkdir d'/Sub'
@@ -122435,11 +122725,14 @@ FF E9 80 7F 61
 <div class="rule" id="r-util.sysstemsort.cols"><a href="rexxutil/sysstemsort.html#r-util.sysstemsort.cols">[util.sysstemsort.cols]</a></div>
 <p><code>firstcol</code> and <code>lastcol</code> choose the bytes of each item that are compared: the
 bytes from the column <code>firstcol</code> to the column <code>lastcol</code> of the item, the
-first byte being column <code>1</code>. An item that has fewer bytes than the column
-<code>firstcol</code> compares as the null string, so that it is less than any item that
-has a byte there; <code>lastcol</code> may be past the end of an item, and then the
-comparison reaches the end of the item. The columns change only what is
-compared: the whole items are what the call puts in order.</p>
+first byte being column <code>1</code>. An item that has no byte in the column <code>firstcol</code>
+is less than any item that has one, and of two items that have none there the
+shorter is less. <code>lastcol</code> may be past the end of an item, and then the
+comparison reaches the end of the item, with one exception: an item whose last
+byte is in the column just before <code>lastcol</code>, and not before <code>firstcol</code>, is
+compared as if it had the byte <code>00</code> in the column <code>lastcol</code>, so that it equals
+an item that has the same bytes before it and that byte there. The columns
+change only what is compared: the whole items are what the call puts in order.</p>
 <pre><code class="language-rexx">call fill 'b2', 'a9', 'c1'
 call SysStemSort 's.', , , , , 2
 say dump()
@@ -122479,6 +122772,31 @@ dump: procedure expose s.
 [abc] [ab] [b]
 [xa] [XB] [Xc]
 [XB] [xa] [Xc]
+</code></pre>
+<pre><code class="language-rexx">call sorted 2, 2, 'x', 'ab', '', 'y'
+call sorted 4, 9, 'zzz', 'a', 'zzzz', 'bb'
+call sorted 2, 3, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 4, 'xa' || '00'x, 'xa', 'x'
+call sorted 2, 2, 'x' || '00'x, 'x', ''
+exit
+sorted: procedure
+  use arg first, last
+  do i = 3 to arg()
+    j = i - 2
+    s.j = arg(i)
+  end
+  s.0 = arg() - 2
+  call SysStemSort 's.', , , , , first, last
+  out = ''
+  do i = 1 to s.0; out = out '[' || changestr('00'x, s.i, '&lt;00&gt;') || ']'; end
+  say strip(out)
+  return
+</code></pre>
+<pre><code class="language-output">[] [x] [y] [ab]
+[a] [bb] [zzz] [zzzz]
+[x] [xa&lt;00&gt;] [xa]
+[x] [xa] [xa&lt;00&gt;]
+[] [x] [x&lt;00&gt;]
 </code></pre>
 <h2 id="which-items"><a class="header" href="#which-items">Which items</a></h2>
 <div class="rule" id="r-util.sysstemsort.range"><a href="rexxutil/sysstemsort.html#r-util.sysstemsort.range">[util.sysstemsort.range]</a></div>
@@ -141182,10 +141500,10 @@ of ten higher than the first digit of the number. When that power is above
 999999999, the call raises <code>SYNTAX 42.901</code>, although the number is within
 the <a href="builtins/index.html#r-bif.index.num.limit">limits</a> before it is rounded. SIGN raises it
 too, for the same numbers, although its answer does not otherwise depend on
-NUMERIC DIGITS. In MAX and MIN it is the rounding of the receiver. The same
-holds for the method forms of these calls. A call that also fails another
-check raises the error of one of them, as <a href="builtins/../conventions.html#r-conv.error.precedence">the precedence
-rule</a> says.</p>
+NUMERIC DIGITS. In MAX and MIN it is the rounding of any number of the list,
+as <a href="builtins/index.html#r-bif.index.num.pick">the list rule</a> says. The same holds for the method
+forms of these calls. A call that also fails another check raises the error of
+one of them, as <a href="builtins/../conventions.html#r-conv.error.precedence">the precedence rule</a> says.</p>
 <pre><code class="language-rexx">numeric digits 1
 say abs('94e999999998') sign('94e999999998')
 signal on syntax name a
@@ -141361,15 +141679,19 @@ i: say condition('o')~code
 </code></pre>
 <div class="rule" id="r-bif.index.num.pick"><a href="builtins/index.html#r-bif.index.num.pick">[bif.index.num.pick]</a></div>
 <p>A call that picks one number from a list <a href="builtins/index.html#r-bif.index.num.round">rounds</a> every
-number to NUMERIC DIGITS digits first, then takes the first as the candidate
-and goes through the others in order, replacing the candidate by that number
-when the call's own test between the candidate and that number holds. The call
-answers the candidate, <a href="builtins/index.html#r-bif.index.num.write">written</a> as that rule says with
-NUMERIC DIGITS as the trigger. The test compares the two rounded numbers as
-the <code>&lt;</code> and <code>&gt;</code> operators do, so two numbers that NUMERIC FUZZ makes equal are
-equal here: the candidate stays, and the answer has its written form, the
-number of its decimal places included. So a call whose list has only one
-number answers that number rounded and written.</p>
+number to NUMERIC DIGITS digits first. A number that the rounding takes <a href="builtins/../numbers/limits.html#r-num.limits.overflow">above
+the range</a> raises <code>SYNTAX 42.901</code>, wherever it stands in
+the list and whichever number would be the answer. The call then takes the
+first as the candidate and goes through the others in order, replacing the
+candidate by that number when the call's own test between the candidate and
+that number holds. The call answers the candidate,
+<a href="builtins/index.html#r-bif.index.num.write">written</a> as that rule says with NUMERIC DIGITS as the
+trigger. The test compares the two rounded numbers as the <code>&lt;</code> and <code>&gt;</code> operators
+do, <a href="builtins/../numbers/comparison.html#r-num.comparison.range">their error at the end of the range</a> included, so
+two numbers that NUMERIC FUZZ makes equal are equal here: the candidate stays,
+and the answer has its written form, the number of its decimal places included.
+So a call whose list has only one number answers that number rounded and
+written.</p>
 <pre><code class="language-rexx">numeric digits 3
 say max(1.0, 1.00) max(1.00, 1.0) min(1.0, 1.00) min(1.00, 1.0)
 say max(1.0004, 1.0) min(1.0004, 1.0) min(1.0, 1.0004)
@@ -141377,12 +141699,34 @@ say max('+7') min(' 0.00 ') max(-1234567) min(12.3456)
 numeric fuzz 1
 say max(1.04, 1.01) min(1.04, 1.01) max(1.01, 1.04) min(1.01, 1.04)
 say max(1.04, 1.09) min(1.04, 1.09)
+numeric fuzz 0
+numeric digits 1
+say max(1, 9.4e999999999)
+signal on syntax name a
+say max(1, 9.9e999999999)
+a: say condition('o')~code
+signal on syntax name b
+say min(1, 9.9e999999999)
+b: say condition('o')~code
+signal on syntax name c
+say max(1, 2, 9.9e999999999)
+c: say condition('o')~code
+numeric digits 2
+numeric fuzz 1
+signal on syntax name d
+say max(9.9e999999999, 1e999999998)
+d: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">1.0 1.00 1.0 1.00
 1.00 1.00 1.0
 7 0 -1.23E+6 12.3
 1.04 1.04 1.01 1.01
 1.09 1.04
+9E+999999999
+42.901
+42.901
+42.901
+42.901
 </code></pre>
 <h2 id="date-and-time"><a class="header" href="#date-and-time">Date and time</a></h2>
 <blockquote>
@@ -145625,8 +145969,10 @@ Monday Tuesday Wednesday Thursday Friday Saturday Sunday
 number divided by 7 is 0 for a Monday and 6 for a Sunday. D writes the number
 of the day in its year, from 1. F writes the number of microseconds from the
 start of 1 January 0001 to the start of the day, and T the number of seconds
-from the start of 1 January 1970, negative before it. A number is written with
-no sign unless it is negative, no leading zero, point or exponent, however
+from the start of 1 January 1970, negative before it. Where the date is itself
+read from a count F or T, F and T write <a href="builtins/date.html#r-bif.date.in.number">the moment that it
+names</a> and not the start of its day. A number is written
+with no sign unless it is negative, no leading zero, point or exponent, however
 many digits it has: the setting of NUMERIC DIGITS plays no part. Arithmetic on
 such a number is subject to NUMERIC DIGITS like any other.</p>
 <pre><code class="language-rexx">say date('B', '1 Jan 0001') date('B', '1 Jan 1970') date('B', '31 Dec 9999')
@@ -145740,19 +146086,22 @@ any form of a number, such as <code>5</code>, <code>5</code>, <code>+5</code>, <
 DIGITS does not apply. A string whose value is a whole number is read as that
 number, however many leading or trailing zeros it has, and the number must be
 in the range given below. A string whose value is not a whole number raises
-<code>SYNTAX 40.19</code> when it has at most nine significant digits for B, or at most
-18 for F and T, its significant digits being those from the first digit that
-is not 0 to the last digit that is not 0. This book does not specify whether a
+<code>SYNTAX 40.19</code> when it has at most nine significant digits for B, or at most 18
+for F and T, its significant digits being those from the first digit that is
+not 0 to the last digit that is not 0. This book does not specify whether a
 string with more significant digits, whose value is not a whole number, is
 accepted, nor what it then reads as. B must be from 0 to 3652058, F from 0 to
 315537897599999999, and T from -62135596800 to 253402300799, which are 1
 January 0001 to 31 December 9999. A count of F or T that falls inside a day
-reads as that day. The informat D is read in the same way, <a href="builtins/date.html#r-bif.date.in.day">as the day of the
-current year</a>.</p>
+reads as that day, and the options F and T keep its time of day too. T from a
+count F is rounded down to a whole second, before 1970 as well. The informat D
+is read in the same way, <a href="builtins/date.html#r-bif.date.in.day">as the day of the current year</a>.</p>
 <pre><code class="language-rexx">say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.0', 'B'),
     date('S', '5e0', 'B') date('S', '000005', 'B')
 say date('S', '0', 'B') date('S', '3652058', 'B')
 say date('S', '86399999999', 'F') date('S', '86400000000', 'F') date('S', '63845193600000000', 'F')
+say date('F', '86400000001', 'F') date('T', '86400000001', 'F') date('F', '86399', 'T') date('T', '-1', 'T')
+say date('T', '62135596799999999', 'F') date('F', '-1', 'T') date('T', '86399999999', 'F')
 say date('S', '-1', 'T') date('S', '86399', 'T') date('S', '86400', 'T') date('S', '1709643909', 'T')
 say date('S', '5.' || copies('0', 30), 'B') date('S', copies('0', 30) || '5', 'B') date('S', '5000e-3', 'B')
 numeric digits 3
@@ -145794,6 +146143,8 @@ g: say condition('o')~code
 <pre><code class="language-output">00010106 00010106 00010106 00010106 00010106 00010106
 00010101 99991231
 00010101 00010102 20240305
+86400000001 -62135510400 62135683199000000 -1
+-1 62135596799000000 -62135510401
 19691231 19700101 19700102 20240305
 00010106 00010106 00010106
 20240305 20240305
@@ -146059,18 +146410,19 @@ h: say condition('o')~code
 </code></pre>
 <h2 id="the-checks-4"><a class="header" href="#the-checks-4">The checks</a></h2>
 <div class="rule" id="r-bif.date.order"><a href="builtins/date.html#r-bif.date.order">[bif.date.order]</a></div>
-<p>A call can fail these checks: the <a href="builtins/index.html#r-bif.index.call.count">argument count</a>; a
-missing <code>string</code> that an <code>informat</code> or <code>isep</code> needs
-(<a href="builtins/index.html#r-bif.index.dt.convert">40.5</a>); an <code>osep</code> with an <code>option</code> that <a href="builtins/date.html#r-bif.date.sep.in.informat">does not
-apply it</a>; the form of <code>osep</code>; an <code>isep</code> with an
-<code>informat</code> that does not apply it; the form of <code>isep</code>
-(<a href="builtins/date.html#r-bif.date.sep.char">40.43</a>); the letter of <code>informat</code>; the string itself
-(<code>40.19</code>, or <code>40.44</code> with an <code>isep</code>); and the letter of <code>option</code>. A call that
-fails more than one of these checks raises the error of one of them, as <a href="builtins/../conventions.html#r-conv.error.precedence">the
-precedence rule</a> says.</p>
+<p>A call that has more than one fault raises the error of the first of these
+checks that it fails: the <a href="builtins/index.html#r-bif.index.call.count">argument count</a>; an <code>option</code>
+that is the null string (<code>40.904</code>); a missing <code>string</code> that an <code>informat</code> or
+<code>isep</code> needs (<a href="builtins/index.html#r-bif.index.dt.convert">40.5</a>); an <code>informat</code> that is the null
+string (<code>40.904</code>); an <code>osep</code> with an <code>option</code> that <a href="builtins/date.html#r-bif.date.sep.in.informat">does not apply
+it</a>, a letter of no format among them (<code>40.44</code>); the
+form of <code>osep</code> (<a href="builtins/date.html#r-bif.date.sep.char">40.43</a>); an <code>isep</code> with an <code>informat</code> that
+is B, D, F, L, M, T or W (<code>40.44</code>); the form of <code>isep</code> (<code>40.43</code>); the letter of
+<code>informat</code> (<code>40.904</code>); the string itself (<code>40.19</code>, or <code>40.44</code> with an <code>isep</code>);
+and the letter of <code>option</code> (<code>40.904</code>).</p>
 <pre><code class="language-rexx">signal on syntax name a
 say date('S', 'junk', 'Q', , 'ab')
-a: say wordpos(condition('o')~code, '40.43 40.904 40.19 40.44') &gt; 0
+a: say condition('o')~code
 signal on syntax name b
 say date('X', '1 Jan 2000')
 b: say condition('o')~code
@@ -146078,9 +146430,38 @@ signal on syntax name c
 say date('S', '1 Jan 2000', 'N', , , 1)
 c: say condition('o')~code
 </code></pre>
-<pre><code class="language-output">1
+<pre><code class="language-output">40.43
 40.904
 40.4
+</code></pre>
+<pre><code class="language-rexx">call try "date('', , 'N')"
+call try "date('S', , '')"
+call try "date('S', 'junk', '', 'ab')"
+call try "date('B', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'B', , 'ab')"
+call try "date('S', 'junk', 'Q', , 'ab')"
+call try "date('S', 'junk', 'Q', , '-')"
+call try "date('X', 'junk', 'N')"
+call try "date('X', '1 Jan 2000', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">40.904 &lt;= date('', , 'N')
+40.5 &lt;= date('S', , '')
+40.904 &lt;= date('S', 'junk', '', 'ab')
+40.44 &lt;= date('B', 'junk', 'Q', 'ab')
+40.43 &lt;= date('S', 'junk', 'Q', 'ab')
+40.44 &lt;= date('S', 'junk', 'B', , 'ab')
+40.43 &lt;= date('S', 'junk', 'Q', , 'ab')
+40.904 &lt;= date('S', 'junk', 'Q', , '-')
+40.19 &lt;= date('X', 'junk', 'N')
+40.904 &lt;= date('X', '1 Jan 2000', 'N')
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,
@@ -155136,12 +155517,13 @@ c: say condition('o')~code
 </code></pre>
 <h2 id="the-checks-5"><a class="header" href="#the-checks-5">The checks</a></h2>
 <div class="rule" id="r-bif.time.order"><a href="builtins/time.html#r-bif.time.order">[bif.time.order]</a></div>
-<p>A call can fail these checks: the <a href="builtins/index.html#r-bif.index.call.count">argument count</a>; a
-missing <code>string</code> that an <code>informat</code> needs (<a href="builtins/index.html#r-bif.index.dt.convert">40.5</a>); the
-options E and R with a <code>string</code> (<a href="builtins/time.html#r-bif.time.elapsed.convert">40.29</a>); the
-letter of <code>informat</code>; the string itself (<code>40.19</code>); and the letter of <code>option</code>.
-A call that fails more than one of these checks raises the error of one of
-them, as <a href="builtins/../conventions.html#r-conv.error.precedence">the precedence rule</a> says.</p>
+<p>A call that has more than one fault raises the error of the first of these
+checks that it fails: the <a href="builtins/index.html#r-bif.index.call.count">argument count</a>; an <code>option</code>
+that is the null string (<code>40.904</code>); a missing <code>string</code> that an <code>informat</code> needs
+(<a href="builtins/index.html#r-bif.index.dt.convert">40.5</a>); an <code>informat</code> that is the null string
+(<code>40.904</code>); the options E and R with a <code>string</code>
+(<a href="builtins/time.html#r-bif.time.elapsed.convert">40.29</a>); the letter of <code>informat</code>; the string
+itself (<code>40.19</code>); and the letter of <code>option</code>.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say time('N', '13:05:09', 'N', 1)
 a: say condition('o')~code
@@ -155150,15 +155532,34 @@ say time('E', , 'N')
 b: say condition('o')~code
 signal on syntax name c
 say time('E', 'junk', 'Q')
-c: say wordpos(condition('o')~code, '40.29 40.904 40.19') &gt; 0
+c: say condition('o')~code
 signal on syntax name f
 say time('X', '13:05:09')
 f: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">40.4
 40.5
-1
+40.29
 40.904
+</code></pre>
+<pre><code class="language-rexx">call try "time('', , 'N')"
+call try "time('E', , '')"
+call try "time('E', 'junk', '')"
+call try "time('X', 'junk', 'Q')"
+call try "time('X', 'junk', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">40.904 &lt;= time('', , 'N')
+40.5 &lt;= time('E', , '')
+40.904 &lt;= time('E', 'junk', '')
+40.904 &lt;= time('X', 'junk', 'Q')
+40.19 &lt;= time('X', 'junk', 'N')
 </code></pre>
 <h2 id="deviations-148"><a class="header" href="#deviations-148">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="builtins/time.html#r-bif.time.deviation.165">[bif.time.deviation.165]</a> <a class="deviation-link" href="builtins/../deviations.html#deviation-165">Deviation 165</a></div>
@@ -160245,6 +160646,39 @@ system that cannot write the whole file removes the part it wrote
 (<a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">rule</a>), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.265"><code>bif.stream.deviation.265</code></a>, <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265"><code>util.sysfilemove.deviation.265</code></a>. Cited in <a href="classes/stream.html">Stream</a>.</p>
+<h2 id="deviation-266"><a class="header" href="#deviation-266">266. A negative fraction that rounds to -1 keeps its sign as an exponent</a></h2>
+<p><code>**</code> rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
+rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, <code>2 ** '-0.99'</code> is
+0.5, as <code>2 ** -1</code> is. ooRexx loses the sign of such a fraction, takes the
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).</p>
+<p class="deviation-uses">Stated in <a href="numbers/arithmetic.html#r-num.arithmetic.deviation.266"><code>num.arithmetic.deviation.266</code></a>.</p>
+<h2 id="deviation-267"><a class="header" href="#deviation-267">267. A power within the exponent range is answered however its base is written</a></h2>
+<p>A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902.
+<code>'5E-333333331' ** 3</code> is 1.25E-999999991 on both, and <code>'5000E-333333334' ** 3</code>,
+the same power, is 1.25E-999999991 here and raises 42.902 on ooRexx. So does,
+under NUMERIC DIGITS 2, <code>'9.9E-333333333' ** 3</code>, which is 9.7E-999999997 here.
+Ruled by the owner on 2026-12-23 (#2103).</p>
+<p>Of the powers that are too small for the range, a few raise another error than on
+ooRexx: under NUMERIC DIGITS 12, <code>'4E9900990' ** '-101'</code> raises 42.901, as <a href="numbers/arithmetic.html#r-num.arithmetic.power.error">the
+error rule</a> says, and 42.902 on ooRexx.</p>
+<p class="deviation-uses">Stated in <a href="numbers/limits.html#r-num.limits.deviation.267"><code>num.limits.deviation.267</code></a>.</p>
+<h2 id="deviation-268"><a class="header" href="#deviation-268">268. A traced IF or WHEN ends before THEN on the next line</a></h2>
+<p>The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as <a href="instructions/trace.html#r-instr.trace.text">the text rule</a> says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).</p>
+<p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.268"><code>instr.trace.deviation.268</code></a>.</p>
+<h2 id="deviation-269"><a class="header" href="#deviation-269">269. A SIGNAL inside INTERPRET sets the trace level to zero</a></h2>
+<p>A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as <a href="instructions/trace.html#r-instr.trace.indent.signal">the SIGNAL rule</a> says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).</p>
+<p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.269"><code>instr.trace.deviation.269</code></a>.</p>
 
                     </main>
 

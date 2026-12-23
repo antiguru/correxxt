@@ -694,12 +694,13 @@ c: say condition('o')~code
 </code></pre>
 <h2 id="the-checks"><a class="header" href="#the-checks">The checks</a></h2>
 <div class="rule" id="r-bif.time.order"><a href="#r-bif.time.order">[bif.time.order]</a></div>
-<p>A call can fail these checks: the <a href="index.html#r-bif.index.call.count">argument count</a>; a
-missing <code>string</code> that an <code>informat</code> needs (<a href="index.html#r-bif.index.dt.convert">40.5</a>); the
-options E and R with a <code>string</code> (<a href="#r-bif.time.elapsed.convert">40.29</a>); the
-letter of <code>informat</code>; the string itself (<code>40.19</code>); and the letter of <code>option</code>.
-A call that fails more than one of these checks raises the error of one of
-them, as <a href="../conventions.html#r-conv.error.precedence">the precedence rule</a> says.</p>
+<p>A call that has more than one fault raises the error of the first of these
+checks that it fails: the <a href="index.html#r-bif.index.call.count">argument count</a>; an <code>option</code>
+that is the null string (<code>40.904</code>); a missing <code>string</code> that an <code>informat</code> needs
+(<a href="index.html#r-bif.index.dt.convert">40.5</a>); an <code>informat</code> that is the null string
+(<code>40.904</code>); the options E and R with a <code>string</code>
+(<a href="#r-bif.time.elapsed.convert">40.29</a>); the letter of <code>informat</code>; the string
+itself (<code>40.19</code>); and the letter of <code>option</code>.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say time('N', '13:05:09', 'N', 1)
 a: say condition('o')~code
@@ -708,15 +709,34 @@ say time('E', , 'N')
 b: say condition('o')~code
 signal on syntax name c
 say time('E', 'junk', 'Q')
-c: say wordpos(condition('o')~code, '40.29 40.904 40.19') &gt; 0
+c: say condition('o')~code
 signal on syntax name f
 say time('X', '13:05:09')
 f: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">40.4
 40.5
-1
+40.29
 40.904
+</code></pre>
+<pre><code class="language-rexx">call try "time('', , 'N')"
+call try "time('E', , '')"
+call try "time('E', 'junk', '')"
+call try "time('X', 'junk', 'Q')"
+call try "time('X', 'junk', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">40.904 &lt;= time('', , 'N')
+40.5 &lt;= time('E', , '')
+40.904 &lt;= time('E', 'junk', '')
+40.904 &lt;= time('X', 'junk', 'Q')
+40.19 &lt;= time('X', 'junk', 'N')
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="#r-bif.time.deviation.165">[bif.time.deviation.165]</a> <a class="deviation-link" href="../deviations.html#deviation-165">Deviation 165</a></div>
