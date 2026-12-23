@@ -614,10 +614,11 @@ pub(super) fn native_new_class(
     args: &[Option<ObjRef>],
 ) -> Result<NativeStarted, Failure> {
     let metaclass = class_receiver(interp, receiver)?;
-    let Some((Some(id), rest)) = args.split_first() else {
+    let Some((id, rest)) = args.split_first() else {
         return Err(Raised::not_enough_method_arguments(1).into());
     };
-    let id = required_string_named_argument(interp, *id, "class id")?;
+    let id = id.ok_or_else(|| Raised::missing_named_argument("class id"))?;
+    let id = required_string_named_argument(interp, id, "class id")?;
     let name = interp.to_text(id).to_vec();
     let object = interp.object_model().held.object;
     let class = interp.mint_class();
