@@ -11,7 +11,8 @@
 # The tree is a prefix as the Debian package lays one out under /usr: the commands in bin/, the
 # two shared libraries in lib/ with the versioned names a launcher, `librexxapi` and a native
 # extension look for (librexx.so.4 on Linux, librexx.4.dylib on macOS), the API headers in
-# include/, and the README, NOTICE and licences at the top. A launcher in bin/ finds its library
+# include/, the schema files of the class packages in share/correxxt/, and the README, NOTICE and
+# licences at the top. A launcher in bin/ finds its library
 # in ../lib, so the tree works wherever it is unpacked. Before packing, `bin/rexx` runs one
 # clause from the staged tree, so an archive whose launcher cannot find its library is not made.
 set -euo pipefail
@@ -54,6 +55,8 @@ for library in rexx rexxapi; do
     ln -s "lib$library.$suffix" "$tree/lib/$(versioned "$library")"
 done
 cp -R "$root/include" "$tree/include"
+mkdir -p "$tree/share"
+cp -R "$root/src/correxxt/share" "$tree/share/correxxt"
 cp "$root/README.md" "$root/NOTICE" "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$tree/"
 
 answer=$("$tree/bin/rexx" -e 'say 2 + 2')

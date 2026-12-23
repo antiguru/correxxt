@@ -57,6 +57,11 @@ static SHIPPED: &[Shipped] = &[
         nightly_only: false,
     },
     Shipped {
+        name: "json.cls",
+        source: include_bytes!("../packages/json.cls"),
+        nightly_only: false,
+    },
+    Shipped {
         name: "logicalwrapper.cls",
         source: include_bytes!("../packages/logicalwrapper.cls"),
         nightly_only: false,
@@ -117,6 +122,7 @@ mod tests {
             "mime.cls",
             "smtp.cls",
             "logicalwrapper.cls",
+            "json.cls",
         ] {
             for nightly in [false, true] {
                 let found = lookup_on(name.as_bytes(), nightly).map(|package| package.name);

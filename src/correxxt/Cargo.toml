@@ -111,6 +111,9 @@ nix = { version = "0.32.0", default-features = false, features = ["event", "net"
 # host's name service configuration names, and which no safe crate offers
 # directly (`src/builtin/rxsock/hosts.rs`).
 dns-lookup = "4"
+# The reading of a JSON text for the shipped `json.cls` (`src/builtin/json.rs`):
+# it keeps a number as it is written, and has no dependencies.
+json-event-parser = "0.3.0"
 # The `oosockets` package's TLS: `rustls` with the `aws-lc-rs` provider, which
 # the DTLS library shares (`src/builtin/oosockets/tls/`). `logging` is left out.
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
@@ -205,6 +208,7 @@ assets = [
     ["target/release/librexxapi.so", "usr/lib/", "644"],
     { dest = "usr/lib/librexx.so.4", link_name = "librexx.so" },
     { dest = "usr/lib/librexxapi.so.4", link_name = "librexxapi.so" },
+    ["share/*", "usr/share/correxxt/", "644"],
     ["../../README.md", "usr/share/doc/correxxt/", "644"],
     ["../../NOTICE", "usr/share/doc/correxxt/", "644"],
     ["../../LICENSE-MIT", "usr/share/doc/correxxt/", "644"],

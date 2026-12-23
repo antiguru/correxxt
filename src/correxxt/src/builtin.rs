@@ -29,6 +29,8 @@ pub(crate) mod numeric;
 pub(crate) mod queues;
 pub(crate) mod registrations;
 
+/// The native of the shipped `json.cls`, run in Rust.
+pub(crate) mod json;
 #[cfg(any(unix, windows))]
 mod native_args;
 /// The `oosockets` library's natives, run in Rust.

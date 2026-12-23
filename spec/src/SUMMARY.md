@@ -290,6 +290,7 @@
   - [TLSSocket](oosockets/tlssocket.md)
   - [TLSServerSocket](oosockets/tlsserversocket.md)
 - [Packages](packages/index.md)
+  - [JSON](packages/json.md)
   - [LogicalWrapper](packages/logicalwrapper.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
