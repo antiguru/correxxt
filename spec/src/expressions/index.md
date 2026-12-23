@@ -296,3 +296,18 @@ deep: procedure
 11.1
 11.1
 ```
+
+A trap takes the error as it takes any other `SYNTAX` condition, also one of
+the routine that went too deep:
+
+```rexx
+signal on syntax
+interpret 'call r'
+r: interpret 'call r'
+return
+syntax: say condition('o')~code
+```
+
+```output
+11.1
+```

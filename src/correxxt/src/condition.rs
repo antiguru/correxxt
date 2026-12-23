@@ -649,7 +649,22 @@ impl Interp {
         self.build_condition_object_from(raised, Some(true), true, None)
     }
 
+    /// The condition object of `raised`, built with room for its sends where
+    /// `raised` is the 11.1 of a stack used up: one of them failing for want
+    /// of stack would raise 11.1 in its place, for the same trap to take.
     fn build_condition_object_from(
+        &mut self,
+        raised: &Raised,
+        call: Option<bool>,
+        native: bool,
+        unwound: Option<&Unwound<'_>>,
+    ) -> Result<ObjRef, Failure> {
+        self.within_stack_margin(|interp| {
+            interp.build_condition_object_in_room(raised, call, native, unwound)
+        })
+    }
+
+    fn build_condition_object_in_room(
         &mut self,
         raised: &Raised,
         call: Option<bool>,
