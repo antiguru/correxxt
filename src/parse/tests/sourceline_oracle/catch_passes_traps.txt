@@ -1,4 +1,4 @@
-count 262
+count 453
 /* A condition that no trap answers in the routine that raises it goes to the
    CATCH clause of a caller, past the traps of the routines between them. */
 call trap_off
@@ -12,6 +12,14 @@ call finally_ends_the_trap
 call trap_without_a_block
 call passed_on_from_the_block
 call passed_on_from_the_handler
+call call_trap_after_finally
+call call_trap_of_an_interpret
+call call_trap_set_by_finally
+call call_trap_and_throw_after_finally
+call call_trap_handler_fails
+call signal_trap_before_a_call_trap
+call raise_leaves_the_routine
+call two_conditions_in_turn
 exit
 
 ::routine trap_off
@@ -261,3 +269,186 @@ inner: x = 1 / 0
   return
 first: say '11 trap'
   throw propagate
+
+/* A CALL ON trap in force once a FINALLY clause has run takes a condition that
+   was raised, not thrown, and the routine goes on after the block. */
+::routine call_trap_after_finally
+  do
+    call middle
+  catch user late
+    say '12 block'
+  end
+  return
+middle: call on user late name first
+  do 2
+    call inner
+    say 'not here'
+  finally
+    say '12 finally'
+  end
+  say '12 after the block'
+  return
+inner: call off user late
+  call raises
+  say 'not here'
+  return
+first: say '12 trap' condition('i') condition('d') condition('o')~propagated sigl
+  do line over condition('o')~traceback
+    say line
+  end
+  return
+
+::routine call_trap_of_an_interpret
+  do
+    call middle
+  catch user late
+    say '13 block'
+  end
+  return
+middle: call on user late name first
+  interpret "do; call inner; finally; say '13 finally'; end; say '13 rest'"
+  return
+inner: call off user late
+  call raises
+  return
+first: say '13 trap' condition('o')~traceback~makeArray[3]
+  return
+
+::routine call_trap_set_by_finally
+  do
+    call middle
+  catch any
+    say '14 block'
+  end
+  return
+middle:
+  do
+    do
+      call inner
+    finally
+      call on any name first
+    end
+    say '14 between'
+  finally
+    say '14 outer finally'
+  end
+  return
+inner:
+  call raises
+  return
+first: say '14 trap' condition('c')
+  return
+
+::routine call_trap_and_throw_after_finally
+  do
+    call middle
+  catch user late
+    say '15 block'
+  end
+  return
+middle: call on user late name first
+  do
+    call inner
+  finally
+    say '15 finally'
+  end
+  say 'not here'
+  return
+inner: call off user late
+  throw user late
+  return
+first: say '15 trap'
+  return
+
+/* The handler is called from the clause that the condition left. */
+::routine call_trap_handler_fails
+  do
+    call middle
+  catch user late
+    say '16 block'
+  catch problem = syntax
+    do line over problem~traceback
+      say line
+    end
+  end
+  return
+middle: call on user late name first
+  do
+    call inner
+  finally
+    say '16 finally'
+  end
+  say 'not here'
+  return
+inner: call off user late
+  call raises
+  return
+first: x = 1 / 0
+  return
+
+/* A SIGNAL ON trap that took the condition before the FINALLY clause ran keeps
+   it. */
+::routine signal_trap_before_a_call_trap
+  signal on user late name taken
+  do
+    call raises
+  finally
+    call on user late name called
+  end
+  say 'not here'
+  return
+taken: say '17 signal trap' condition('i')
+  return
+called: say '17 call trap'
+  return
+
+/* A RAISE with neither RETURN nor EXIT leaves the internal routines, past the
+   CALL ON traps in them. */
+::routine raise_leaves_the_routine
+  do
+    call leaves
+    say 'not here'
+  catch user late
+    say '18 block'
+  end
+  return
+
+::routine leaves
+  call middle
+  say 'not here'
+  return
+middle: call on user late name first
+  do
+    call inner
+  finally
+    say '18 finally'
+  end
+  say 'not here'
+  return
+inner: raise user late
+first: say '18 trap'
+  return
+
+/* A block that takes one condition doesn't take the next, which is raised in a
+   caller of the routine the block is in. */
+::routine two_conditions_in_turn
+  do
+    call middle
+  catch user other
+    say 'not here'
+  end
+  return
+middle: call inner
+  call raises
+  say '19 middle goes on'
+  return
+inner:
+  do
+    call innermost
+  catch user late
+    say '19 block of inner'
+  end
+  return
+innermost: call raises
+  say 'not here'
+  return

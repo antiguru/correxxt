@@ -1434,6 +1434,43 @@ impl Interp {
         })
     }
 
+    /// Runs the `CALL ON` handler of the running activation for `failure`, a
+    /// condition that has unwound to it and that this ends, and the other
+    /// handlers it owes. They are called from the clause the condition left,
+    /// echoed at `indent`, that of the block it left.
+    #[cold]
+    pub(crate) fn run_unwound_call(
+        &mut self,
+        failure: &Failure,
+        indent: usize,
+    ) -> Result<Option<HandlerExit>, Failure> {
+        let Failure::Raised(raised) = failure else {
+            unreachable!("only a condition is offered to a trap")
+        };
+        let caller = self.activity.failure_site.clone();
+        let object = self.call_trap_object_of_unwound(raised)?;
+        self.activity.take_failure_state();
+        self.activity.pending_traps.push_back(PendingTrap {
+            condition: raised.condition.as_bytes().into(),
+            rc: raised.rc.clone(),
+            description: raised.description.clone(),
+            object: Some(object),
+            activation: self.activation().id,
+            boundary: crate::TrapBoundary::Current,
+            request: false,
+            polled: false,
+            wakes: false,
+            fragment_depth: self.activity.fragment_depth,
+            trace_failure: None,
+        });
+        self.activity.clause_state.current_value_indent = indent;
+        let delivered = self.deliver_pending(false);
+        if delivered.is_err() && self.activity.failure_site.is_none() {
+            self.activity.failure_site = caller.map(|site| site.at_indent(indent));
+        }
+        delivered
+    }
+
     /// The trap the activation at `depth` has enabled, or `None` past the
     /// outermost level; [`Trap::caught`] where an active CATCH clause takes
     /// the condition with `code` first: one of that activation

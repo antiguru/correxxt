@@ -1235,6 +1235,13 @@ impl Interp {
                 // it goes on as it was raised
                 // (`r[env.security.stream.close.kept]`).
                 let mut failure = self.restore_failure(held);
+                if self.call_trap_takes(&failure)? {
+                    let indent = self.printed_indent(code, end);
+                    return Ok(Some(match self.run_unwound_call(&failure, indent)? {
+                        Some(exit) => Flow::Exit(exit.value()),
+                        None => ended,
+                    }));
+                }
                 if self.activation().entry != Entry::InternalCall
                     && self.fragments_within(0) == 0
                     && let Failure::Raised(raised) = &mut failure

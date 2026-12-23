@@ -78,6 +78,11 @@ pub(crate) struct HeldFailure {
     /// (`r[instr.finally.frames]`).
     clause: usize,
     indent: usize,
+    /// The clause the innermost `INTERPRET` fragment was running, as
+    /// [`Activity::fragment_clause`] holds it.
+    ///
+    /// [`Activity::fragment_clause`]: crate::activity::Activity::fragment_clause
+    fragment_clause: usize,
     /// The trap that took the failure before the clause ran, which takes it
     /// once the clause has run; lost with the failure where the clause
     /// replaces it.
@@ -268,6 +273,7 @@ impl Interp {
             line: activity.clause_state.line(),
             clause: activity.clause_state.clause_index(),
             indent: activity.clause_state.current_value_indent,
+            fragment_clause: activity.fragment_clause,
             claim,
         })
     }
@@ -281,6 +287,7 @@ impl Interp {
             line,
             clause,
             indent,
+            fragment_clause,
             claim,
             calls,
         } = *held;
@@ -293,6 +300,7 @@ impl Interp {
         activity.clause_state.relocate(line);
         activity.clause_state.current_clause_index = clause;
         activity.clause_state.current_value_indent = indent;
+        activity.fragment_clause = fragment_clause;
         if let Some(claim) = claim {
             activity.finally_claim = Some(Box::new(claim));
         }
@@ -563,6 +571,29 @@ impl Interp {
         let claim = self.claim_in_flight_of(raised);
         raised.delivery.marks.set_claimed(false);
         claim
+    }
+
+    /// Whether a `CALL ON` trap of the running activation takes `failure`,
+    /// which its FINALLY clause held, now that the clause has run
+    /// (`r[instr.catch.precedence.callers]`). A `SYNTAX` condition or a thrown
+    /// one is not for a `CALL ON` trap.
+    pub(super) fn call_trap_takes(&mut self, failure: &Failure) -> Result<bool, Failure> {
+        let Failure::Raised(raised) = failure else {
+            return Ok(false);
+        };
+        let condition = raised.condition.as_bytes();
+        if raised.travels()
+            || raised.delivery.marks.claimed()
+            || !matches!(raised.delivery.search, crate::error::Search::Here)
+            || !self.trap_for(condition).is_some_and(|trap| trap.call)
+        {
+            return Ok(false);
+        }
+        let code = super::RaisedCode::of(raised);
+        let trap = self.resolve_catch(code, &[], |interp| {
+            interp.trap_or_catch_for(condition, code)
+        })?;
+        Ok(trap.is_some_and(|trap| trap.call))
     }
 
     /// Puts `claim` back in its activation's trap table, for a failure that

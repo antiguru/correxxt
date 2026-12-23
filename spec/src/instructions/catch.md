@@ -734,6 +734,38 @@ finally
 the trap
 ```
 
+```rexx
+do
+  call middle
+catch user late
+  say 'not this one'
+end
+exit
+middle:
+  call on user late name first
+  do
+    call inner
+  finally
+    say 'finally'
+  end
+  say 'after the block'
+  return
+inner:
+  call off user late
+  call raises
+  return
+first: say 'the trap'
+  return
+::routine raises
+  raise user late
+```
+
+```output
+finally
+the trap
+after the block
+```
+
 r[instr.catch.trapped]
 NOVALUE, NOSTRING and LOSTDIGITS are raised only where a trap for them is on.
 A CATCH naming the condition or ANY counts as such a trap while its block
