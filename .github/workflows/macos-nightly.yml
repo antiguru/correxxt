@@ -1,7 +1,11 @@
 name: "macOS nightly"
+# Everything CI checks on macOS but the release archive (`release.yml`): the build and clippy, the
+# standalone tests and the JIT's own tests. GitHub's macOS runners can be out of capacity for hours,
+# so it runs nightly on `main` and no pull request waits for one. A pull request labelled `macos`
+# runs the build and clippy, one that changes this workflow runs every job, and a dispatch runs
+# every job on the branch it names. None of these is a check branch protection requires: a failure
+# shows red on the pull request without blocking its merge.
 on:
-  # Once a night, on `main`. A pull request builds and lints on macOS (`macos-build` in
-  # `test.yml`) and runs the tests on Linux; the tests run here on macOS.
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -10,17 +14,8 @@ on:
         description: "A nextest filter expression run instead of the whole profile, e.g. binary(classic_api)"
         required: false
         default: ""
-  # A change to this workflow runs it on its pull request.
   pull_request:
-    paths:
-      - .github/workflows/macos-nightly.yml
-
-# A newer run of the same pull request supersedes one still queued or running: each run takes most
-# of an hour of a macOS runner. Runs of different events never share a group, and a scheduled or
-# dispatched run is never cancelled, so a dispatch on `main` does not end that night's run.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    types: [opened, synchronize, reopened, labeled]
 
 env:
   # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
@@ -29,41 +24,70 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  # The nightly is skipped when the last successful scheduled run tested the same commit
-  # (`scripts/nightly-changed.sh`); a dispatch or a pull request always runs. On Linux, so a
-  # night with nothing new takes no macOS runner.
+  # Decides which jobs run: `build` is the build and clippy, `tests` the standalone and JIT tests.
+  # Adding a label runs the build only when that label is `macos`, so another label neither starts
+  # a second run nor cancels one. The nightly skips every job when the last successful scheduled run
+  # tested the same commit (`scripts/nightly-changed.sh`). On Linux, so a run with nothing to do
+  # takes no macOS runner.
   decide:
     name: decide
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      # Reads this workflow's earlier runs.
+      # The nightly reads this workflow's earlier runs.
       actions: read
     outputs:
-      run: ${{ steps.decide.outputs.run }}
+      build: ${{ steps.decide.outputs.build }}
+      tests: ${{ steps.decide.outputs.tests }}
     steps:
       - uses: actions/checkout@v7
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'pull_request' || github.event_name == 'schedule'
         with:
           submodules: false
+          fetch-depth: 0
       - id: decide
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ADDED: ${{ github.event.label.name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'macos') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          build=false
+          tests=false
           if [ "$EVENT" = schedule ]; then
-            scripts/nightly-changed.sh macos-nightly.yml >> "$GITHUB_OUTPUT"
+            changed=$(scripts/nightly-changed.sh macos-nightly.yml)
+            build=${changed#run=}
+            tests=$build
+          elif [ "$EVENT" != pull_request ]; then
+            build=true
+            tests=true
+          elif [ "$ACTION" = labeled ]; then
+            if [ "$ADDED" = macos ]; then build=true; fi
           else
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            changed=$(git diff --name-only "$BASE...$HEAD" -- .github/workflows/macos-nightly.yml)
+            if [ -n "$changed" ]; then tests=true; fi
+            if [ -n "$changed" ] || [ "$LABELLED" = true ]; then build=true; fi
           fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+          echo "tests=$tests" | tee -a "$GITHUB_OUTPUT"
 
-  # The `standalone` profile, as the Linux shards run it, on a checkout without the submodule.
-  # The profile reads only the ooTest and documentation checkouts, which this job fetches at the
-  # revisions `scripts/setup-third-party.sh` pins.
-  standalone:
-    name: macOS standalone tests
+  # Every target built, linked and linted on Apple's toolchain, on a checkout without the
+  # submodule. Code that only one host compiles (`cfg`) is checked by this job and the `clippy` job
+  # of `test.yml` between them.
+  build:
+    name: macOS build and clippy
     needs: decide
-    if: needs.decide.outputs.run == 'true'
+    if: needs.decide.outputs.build == 'true'
+    # On the job, not the workflow, so a run whose `decide` says no cancels nothing. A newer run of
+    # the same pull request supersedes one still queued or running. Runs of different events never
+    # share a group, and a scheduled or dispatched run is never cancelled, so a dispatch on `main`
+    # does not end that night's run.
+    concurrency:
+      group: macos-build-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -71,8 +95,69 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # This job's own: `cache-key` is added to the job's key, so `macos-build`'s cache, under
-          # the same name, is a different one. Both are saved from a checkout without the submodule.
+          components: clippy
+          # Its own cache: `cache-key` is added to the job's key, so the standalone job's, under the
+          # same name, is a different one. Both are saved from a checkout without the submodule.
+          cache-key: macos-no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job of `test.yml`.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Cargo clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Cargo build
+        run: cargo build --locked --workspace --all-targets
+      - name: The host module's unit tests
+        # The raw calls only Apple's arms of `host` make, tested here for a labelled pull request,
+        # which does not run the standalone job. The build above made the test binaries.
+        run: cargo test --locked --workspace --lib -- 'host::tests::'
+      - name: Share the installed CLI's state with a linked extension
+        run: |
+          repo="$PWD"
+          prefix="$RUNNER_TEMP/correxxt"
+          mkdir -p "$prefix/bin" "$prefix/lib"
+          cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
+          cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
+          cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
+          clang++ -dynamiclib -I include -I include/platform/unix \
+            ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
+            -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
+          cd "$prefix/lib"
+          ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
+          "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
+      - name: Share the Cargo CLI's state with a linked extension
+        run: |
+          repo="$PWD"
+          cd target/debug
+          ln -sf librexx.dylib librexx.4.dylib
+          ln -sf librexxapi.dylib librexxapi.4.dylib
+          clang++ -dynamiclib -I "$repo/include" -I "$repo/include/platform/unix" \
+            "$repo/ci/cli-registration.cpp" ./librexxapi.4.dylib \
+            -Wl,-rpath,@loader_path -o libcli-registration.dylib
+          "$repo/scripts/rss-cap.sh" 8388608 ./rexx "$repo/ci/cli-registration.rex"
+
+  # The `standalone` profile, as the Linux shards run it, on a checkout without the submodule.
+  # The profile reads only the ooTest and documentation checkouts, which this job fetches at the
+  # revisions `scripts/setup-third-party.sh` pins.
+  standalone:
+    name: macOS standalone tests
+    needs: decide
+    if: needs.decide.outputs.tests == 'true'
+    # See the build job.
+    concurrency:
+      group: macos-standalone-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # See the build job.
           cache-key: macos-no-submodule
       - name: Assert the upstream tier is absent
         # See the build job of `test.yml`.
@@ -140,7 +225,11 @@ jobs:
   jit:
     name: macOS jit tests
     needs: decide
-    if: needs.decide.outputs.run == 'true'
+    if: needs.decide.outputs.tests == 'true'
+    # See the build job.
+    concurrency:
+      group: macos-jit-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -148,7 +237,7 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          # See the standalone job.
+          # See the build job.
           cache-key: macos-no-submodule-jit
       - name: JIT tests, debug
         run: cargo test --locked -p correxxt --features jit --lib -- jit
