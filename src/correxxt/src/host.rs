@@ -13,6 +13,7 @@ compile_error!(
      host.rs"
 );
 
+use std::ffi::CStr;
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::process::Child;
 
@@ -248,6 +249,14 @@ pub(crate) fn drop_supplementary_groups() -> nix::Result<()> {
     nix::unistd::setgroups(&[])
 }
 
+/// Whether a directory entry's `name` matches the wildcard `pattern`, as the
+/// host's `fnmatch` decides it, in either case under `caseless`. A backslash
+/// escapes nothing, and a leading period needs no period in the pattern.
+pub(crate) fn name_matches(pattern: &CStr, name: &CStr, caseless: bool) -> bool {
+    let case = if caseless { libc::FNM_CASEFOLD } else { 0 };
+    sys::fnmatch(pattern, name, libc::FNM_NOESCAPE | case) == 0
+}
+
 /// Drops the process's supplementary groups. `nix` has no `setgroups` for
 /// Apple's systems, so the call is [`sys`]'s.
 #[cfg(target_vendor = "apple")]
@@ -313,9 +322,10 @@ pub(crate) fn exit_watch(child: &Child) -> Option<OwnedFd> {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::CStr;
     use std::os::fd::{AsFd as _, AsRawFd as _};
 
-    use super::{SelectTable, bytes_waiting, no_sigpipe_flags};
+    use super::{SelectTable, bytes_waiting, name_matches, no_sigpipe_flags};
 
     /// A send on a socket the interpreter did not make is kept from raising
     /// `SIGPIPE` all the same: by the send's own flag on Linux, and by the
@@ -393,6 +403,21 @@ mod tests {
 
         let (socket, _peer) = std::os::unix::net::UnixStream::pair().expect("a socket pair");
         assert_eq!(bytes_waiting(socket.as_fd()), Some(0));
+    }
+
+    #[test]
+    fn a_name_matches_as_fnmatch_decides() {
+        let matches = |pattern: &CStr, name: &CStr| name_matches(pattern, name, false);
+        assert!(matches(c"*.t?t", c"one.txt"));
+        assert!(!matches(c"*.t?t", c"one.TXT"));
+        assert!(name_matches(c"*.t?t", c"one.TXT", true));
+        assert!(matches(c"*", c".hidden"));
+        assert!(matches(c"\\*", c"\\x"));
+        assert!(!matches(c"\\*", c"*"));
+        // Each string ends at its NUL, whatever follows it in memory.
+        let head = |bytes| CStr::from_bytes_until_nul(bytes).expect("a NUL");
+        assert!(matches(head(b"on\0*\0"), head(b"on\0e\0")));
+        assert!(!matches(head(b"on\0*\0"), c"one"));
     }
 
     /// Apple's `FIONREAD` on a FIFO open for reading and writing counts 0
