@@ -365,18 +365,20 @@ e: say condition('o')~code s.0
 no value, each up by one place, starting from the last, so that the tail one
 past the count holds the last item. When the last item is the one that has no
 value, nothing has moved. The call has not stored <code>value</code> and has not changed
-the count of the stem.</p>
+the count of the stem. The last item of the condition's
+<a href="../conventions.html#r-conv.error.additional"><code>ADDITIONAL</code></a> is the number of the item that has no
+value.</p>
 <pre><code class="language-rexx">s.0 = 4; s.1 = 'a'; s.3 = 'c'; s.4 = 'd'
 signal on syntax name e
 call SysStemInsert 's.', 1, 'v'
-e: say condition('o')~code s.0 s.1 symbol('s.2') s.3 s.4 s.5
+e: say condition('o')~code s.0 s.1 symbol('s.2') s.3 s.4 s.5 condition('a')~lastitem
 s.0 = 2; s.1 = 'a'; drop s.2 s.3
 signal on syntax name f
 call SysStemInsert 's.', 1, 'v'
-f: say condition('o')~code s.0 s.1 symbol('s.2') symbol('s.3')
+f: say condition('o')~code s.0 s.1 symbol('s.2') symbol('s.3') condition('a')~lastitem
 </code></pre>
-<pre><code class="language-output">40.924 4 a LIT c c d
-40.924 2 a LIT LIT
+<pre><code class="language-output">40.924 4 a LIT c c d 2
+40.924 2 a LIT LIT 2
 </code></pre>
 <h2 id="the-checks"><a class="header" href="#the-checks">The checks</a></h2>
 <div class="rule" id="r-util.syssteminsert.order"><a href="#r-util.syssteminsert.order">[util.syssteminsert.order]</a></div>

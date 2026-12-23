@@ -57417,8 +57417,9 @@ lower case. The comparator is any object that understands <code>compare</code>, 
 it answers a negative number for two items the first sorts before the second,
 when it answers 0 they are equal, and when it answers a positive number the
 first sorts after. <code>stableSort</code> and <code>stableSortWith</code> keep items that are equal
-in their order; whether <code>sort</code> and <code>sortWith</code> do is not specified. The sorted
-items fill the slots from index 1 on in the order of the slots (in a
+in their order; whether <code>sort</code> and <code>sortWith</code> do is not specified, and neither
+is which items are compared, how often and in which order. The sorted items
+fill the slots from index 1 on in the order of the slots (in a
 multi-dimensional array the first dimension changing fastest), so an array
 whose items are not in the first slots, with an empty slot before an item,
 raises <code>SYNTAX 98.975</code> before any comparison and stays as it was; empty slots
@@ -122106,14 +122107,18 @@ the target that has no value stops the call there: the items above it have
 moved, and the count is unchanged. When they have all moved, the call sets
 the count of the target to its new value and then copies. An item of the
 source that has no value then stops the call with the count already changed
-and the items before it copied.</p>
+and the items before it copied. The last item of the condition's
+<a href="rexxutil/../conventions.html#r-conv.error.additional"><code>ADDITIONAL</code></a> tells which item it was. For an item of
+the target it is that item's number, and for one of the source it is how many
+places it comes after the first item to copy, so <code>0</code> for that one.</p>
 <pre><code class="language-rexx">s.0 = 4; s.1 = 'a'; s.2 = 'b'; s.4 = 'd'
 t.0 = 2; t.1 = 'x'; t.2 = 'y'
 signal on syntax name e
 call SysStemCopy 's.', 't.', 1, 2, 4
-e: say condition('o')~code t.0 t.1 t.2 t.3
+e: say condition('o')~code t.0 t.1 t.2 t.3 '/' condition('a')~lastitem
 call try "SysStemCopy('s.', 't.', 1, 1, 3, 'I')", "drop s.2"
 call try "SysStemCopy('s.', 't.', 1, 1, 2, 'I')", "drop t.2"
+call try "SysStemCopy('s.', 't.', 2, 1, 2)", "drop s.2"
 exit
 try:
   parse arg c, setup
@@ -122125,7 +122130,7 @@ try:
   interpret 'r = ' c
   say r show()
   return
-e2: say condition('o')~code show()
+e2: say condition('o')~code show() '/' condition('a')~lastitem
   return
 show:
   out = t.0 ':'
@@ -122135,9 +122140,10 @@ show:
   end
   return out
 </code></pre>
-<pre><code class="language-output">40.924 2 x a b
-40.924 6 : a y z x y z -
-40.924 3 : x - z - z - -
+<pre><code class="language-output">40.924 2 x a b / 2
+40.924 6 : a y z x y z - / 1
+40.924 3 : x - z - z - - / 2
+40.924 3 : x y z - - - - / 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysstemdelete"><a class="header" href="#sysstemdelete">SysStemDelete</a></h1>
 <pre><code>SysStemDelete(stem, start, [count])
@@ -122376,13 +122382,22 @@ e: say condition('o')~code
 <p>A call that raises <code>SYNTAX 40.924</code> has moved the items before the one that
 has no value, and has not changed the count of the stem. Items that move are
 read one at a time from the lowest, and a tail that is read and has no value
-stops the call there.</p>
+stops the call there. The last item of the condition's
+<a href="rexxutil/../conventions.html#r-conv.error.additional"><code>ADDITIONAL</code></a> is the place that this item would have
+moved to, which is its number less <code>count</code>.</p>
 <pre><code class="language-rexx">s.0 = 4; s.1 = 'a'; s.2 = 'b'; s.4 = 'd'
 signal on syntax name e
 call SysStemDelete 's.', 1
 e: say condition('o')~code s.0 s.1 s.2 symbol('s.3') s.4
+say condition('a')~lastitem
+do i = 0 to 9; s.i = 9; end; drop s.8
+signal on syntax name f
+call SysStemDelete 's.', 2, 3
+f: say condition('a')~lastitem
 </code></pre>
 <pre><code class="language-output">40.924 4 b b LIT d
+2
+5
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="syssteminsert"><a class="header" href="#syssteminsert">SysStemInsert</a></h1>
 <pre><code>SysStemInsert(stem, position, value)
@@ -122576,18 +122591,20 @@ e: say condition('o')~code s.0
 no value, each up by one place, starting from the last, so that the tail one
 past the count holds the last item. When the last item is the one that has no
 value, nothing has moved. The call has not stored <code>value</code> and has not changed
-the count of the stem.</p>
+the count of the stem. The last item of the condition's
+<a href="rexxutil/../conventions.html#r-conv.error.additional"><code>ADDITIONAL</code></a> is the number of the item that has no
+value.</p>
 <pre><code class="language-rexx">s.0 = 4; s.1 = 'a'; s.3 = 'c'; s.4 = 'd'
 signal on syntax name e
 call SysStemInsert 's.', 1, 'v'
-e: say condition('o')~code s.0 s.1 symbol('s.2') s.3 s.4 s.5
+e: say condition('o')~code s.0 s.1 symbol('s.2') s.3 s.4 s.5 condition('a')~lastitem
 s.0 = 2; s.1 = 'a'; drop s.2 s.3
 signal on syntax name f
 call SysStemInsert 's.', 1, 'v'
-f: say condition('o')~code s.0 s.1 symbol('s.2') symbol('s.3')
+f: say condition('o')~code s.0 s.1 symbol('s.2') symbol('s.3') condition('a')~lastitem
 </code></pre>
-<pre><code class="language-output">40.924 4 a LIT c c d
-40.924 2 a LIT LIT
+<pre><code class="language-output">40.924 4 a LIT c c d 2
+40.924 2 a LIT LIT 2
 </code></pre>
 <h2 id="the-checks-2"><a class="header" href="#the-checks-2">The checks</a></h2>
 <div class="rule" id="r-util.syssteminsert.order"><a href="rexxutil/syssteminsert.html#r-util.syssteminsert.order">[util.syssteminsert.order]</a></div>

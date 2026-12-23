@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/correxxt/src/dispatch/array/sort/strings.rs`."><title>strings.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../../../" data-static-root-path="../../../../../static.files/" data-current-crate="correxxt" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../../src-files.js"></script><script defer src="../../../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">correxxt/dispatch/array/sort/</div>strings.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! The order of plain strings, compared in place of sending `compareTo` for each two of them.
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! A plain string is an instance of `String` itself, without methods of its own. Nobody can change
+<a href=#4 id=4 data-nosnippet>4</a>//! the methods of `String` or of a comparator class of the interpreter, so no program can tell
+<a href=#5 id=5 data-nosnippet>5</a>//! whether the messages are sent.
+<a href=#6 id=6 data-nosnippet>6</a>
+<a href=#7 id=7 data-nosnippet>7</a></span><span class="kw">use </span>std::cmp::Ordering;
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>correxxt_core::{Body, ObjRef};
+<a href=#10 id=10 data-nosnippet>10</a>
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">super</span>::Order;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::Interp;
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::redirect::is_string;
+<a href=#14 id=14 data-nosnippet>14</a>
+<a href=#15 id=15 data-nosnippet>15</a><span class="doccomment">/// An order of strings by their bytes (`class.string.compareto`).
+<a href=#16 id=16 data-nosnippet>16</a></span><span class="attr">#[derive(Clone, Copy)]
+<a href=#17 id=17 data-nosnippet>17</a></span><span class="kw">struct </span>ByteOrder {
+<a href=#18 id=18 data-nosnippet>18</a>    <span class="doccomment">/// Letters compare as upper-case ones (`class.string.caselesscompareto`).
+<a href=#19 id=19 data-nosnippet>19</a>    </span>caseless: bool,
+<a href=#20 id=20 data-nosnippet>20</a>    <span class="doccomment">/// The greater string comes first.
+<a href=#21 id=21 data-nosnippet>21</a>    </span>descending: bool,
+<a href=#22 id=22 data-nosnippet>22</a>}
+<a href=#23 id=23 data-nosnippet>23</a>
+<a href=#24 id=24 data-nosnippet>24</a><span class="doccomment">/// The comparator classes whose `compare` sends its first argument nothing but `compareTo` or
+<a href=#25 id=25 data-nosnippet>25</a>/// `caselessCompareTo`, by which order that is.
+<a href=#26 id=26 data-nosnippet>26</a></span><span class="kw">const </span>COMPARATORS: [(<span class="kw-2">&amp;</span>[u8], ByteOrder); <span class="number">4</span>] = [
+<a href=#27 id=27 data-nosnippet>27</a>    (<span class="string">b"COMPARATOR"</span>, ByteOrder::new(<span class="bool-val">false</span>, <span class="bool-val">false</span>)),
+<a href=#28 id=28 data-nosnippet>28</a>    (<span class="string">b"CASELESSCOMPARATOR"</span>, ByteOrder::new(<span class="bool-val">true</span>, <span class="bool-val">false</span>)),
+<a href=#29 id=29 data-nosnippet>29</a>    (<span class="string">b"DESCENDINGCOMPARATOR"</span>, ByteOrder::new(<span class="bool-val">false</span>, <span class="bool-val">true</span>)),
+<a href=#30 id=30 data-nosnippet>30</a>    (<span class="string">b"CASELESSDESCENDINGCOMPARATOR"</span>, ByteOrder::new(<span class="bool-val">true</span>, <span class="bool-val">true</span>)),
+<a href=#31 id=31 data-nosnippet>31</a>];
+<a href=#32 id=32 data-nosnippet>32</a>
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">impl </span>ByteOrder {
+<a href=#34 id=34 data-nosnippet>34</a>    <span class="kw">const fn </span>new(caseless: bool, descending: bool) -&gt; ByteOrder {
+<a href=#35 id=35 data-nosnippet>35</a>        ByteOrder {
+<a href=#36 id=36 data-nosnippet>36</a>            caseless,
+<a href=#37 id=37 data-nosnippet>37</a>            descending,
+<a href=#38 id=38 data-nosnippet>38</a>        }
+<a href=#39 id=39 data-nosnippet>39</a>    }
+<a href=#40 id=40 data-nosnippet>40</a>
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// The order that `order` gives plain strings, or `None` where it can be another than theirs:
+<a href=#42 id=42 data-nosnippet>42</a>    /// for a comparator of the program's, of a subclass, or with a method of its own.
+<a href=#43 id=43 data-nosnippet>43</a>    </span><span class="kw">fn </span>of(interp: <span class="kw-2">&amp;mut </span>Interp, order: <span class="kw-2">&amp;</span>Order) -&gt; <span class="prelude-ty">Option</span>&lt;ByteOrder&gt; {
+<a href=#44 id=44 data-nosnippet>44</a>        <span class="kw">let </span>comparator = <span class="kw">match </span>order {
+<a href=#45 id=45 data-nosnippet>45</a>            Order::CompareTo =&gt; <span class="kw">return </span><span class="prelude-val">Some</span>(ByteOrder::new(<span class="bool-val">false</span>, <span class="bool-val">false</span>)),
+<a href=#46 id=46 data-nosnippet>46</a>            Order::With(comparator) =&gt; <span class="kw-2">*</span>comparator,
+<a href=#47 id=47 data-nosnippet>47</a>        };
+<a href=#48 id=48 data-nosnippet>48</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(Body::Instance { own: <span class="prelude-val">None</span>, .. }) =
+<a href=#49 id=49 data-nosnippet>49</a>            interp.heap.get(comparator).map(|object| <span class="kw-2">&amp;</span>object.body)
+<a href=#50 id=50 data-nosnippet>50</a>        <span class="kw">else </span>{
+<a href=#51 id=51 data-nosnippet>51</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#52 id=52 data-nosnippet>52</a>        };
+<a href=#53 id=53 data-nosnippet>53</a>        <span class="kw">let </span>class = interp.class_of_value(comparator)<span class="question-mark">?</span>;
+<a href=#54 id=54 data-nosnippet>54</a>        COMPARATORS
+<a href=#55 id=55 data-nosnippet>55</a>            .iter()
+<a href=#56 id=56 data-nosnippet>56</a>            .find(|(name, <span class="kw">_</span>)| interp.rexx_package_class(name) == <span class="prelude-val">Some</span>(class))
+<a href=#57 id=57 data-nosnippet>57</a>            .map(|(<span class="kw">_</span>, order)| <span class="kw-2">*</span>order)
+<a href=#58 id=58 data-nosnippet>58</a>    }
+<a href=#59 id=59 data-nosnippet>59</a>
+<a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">fn </span>compare(<span class="self">self</span>, left: <span class="kw-2">&amp;</span>[u8], right: <span class="kw-2">&amp;</span>[u8]) -&gt; Ordering {
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">let </span>(left, right) = <span class="kw">if </span><span class="self">self</span>.descending {
+<a href=#62 id=62 data-nosnippet>62</a>            (right, left)
+<a href=#63 id=63 data-nosnippet>63</a>        } <span class="kw">else </span>{
+<a href=#64 id=64 data-nosnippet>64</a>            (left, right)
+<a href=#65 id=65 data-nosnippet>65</a>        };
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="kw">if </span><span class="self">self</span>.caseless {
+<a href=#67 id=67 data-nosnippet>67</a>            <span class="kw">let </span>left = left.iter().map(u8::to_ascii_uppercase);
+<a href=#68 id=68 data-nosnippet>68</a>            left.cmp(right.iter().map(u8::to_ascii_uppercase))
+<a href=#69 id=69 data-nosnippet>69</a>        } <span class="kw">else </span>{
+<a href=#70 id=70 data-nosnippet>70</a>            left.cmp(right)
+<a href=#71 id=71 data-nosnippet>71</a>        }
+<a href=#72 id=72 data-nosnippet>72</a>    }
+<a href=#73 id=73 data-nosnippet>73</a>}
+<a href=#74 id=74 data-nosnippet>74</a>
+<a href=#75 id=75 data-nosnippet>75</a><span class="doccomment">/// `items` in order, equal items in the order they had, or `None` where a method has to be sent:
+<a href=#76 id=76 data-nosnippet>76</a>/// an item isn't a plain string, or `order` isn't one of the interpreter's own.
+<a href=#77 id=77 data-nosnippet>77</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>sorted(interp: <span class="kw-2">&amp;mut </span>Interp, order: <span class="kw-2">&amp;</span>Order, items: <span class="kw-2">&amp;</span>[ObjRef]) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;ObjRef&gt;&gt; {
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">if </span>!items.iter().all(|item| is_string(interp, <span class="kw-2">*</span>item)) {
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#80 id=80 data-nosnippet>80</a>    }
+<a href=#81 id=81 data-nosnippet>81</a>    <span class="kw">let </span>order = ByteOrder::of(interp, order)<span class="question-mark">?</span>;
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="comment">// The bytes of a string that is an object are read where they are, so that a sort needs no
+<a href=#83 id=83 data-nosnippet>83</a>    // copy of long strings. A short one is in its reference, and a number may have no text yet:
+<a href=#84 id=84 data-nosnippet>84</a>    // the bytes of those go to a buffer.
+<a href=#85 id=85 data-nosnippet>85</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>buffer = Vec::new();
+<a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">let </span><span class="kw-2">mut </span>buffered = Vec::with_capacity(items.len());
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">for </span>item <span class="kw">in </span>items {
+<a href=#88 id=88 data-nosnippet>88</a>        <span class="kw">let </span>start = buffer.len();
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">if </span>own_bytes(interp, <span class="kw-2">*</span>item).is_none() {
+<a href=#90 id=90 data-nosnippet>90</a>            buffer.extend_from_slice(<span class="kw-2">&amp;</span>interp.to_text(<span class="kw-2">*</span>item));
+<a href=#91 id=91 data-nosnippet>91</a>        }
+<a href=#92 id=92 data-nosnippet>92</a>        buffered.push(start..buffer.len());
+<a href=#93 id=93 data-nosnippet>93</a>    }
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="kw">let </span><span class="kw-2">mut </span>keyed: Vec&lt;(<span class="kw-2">&amp;</span>[u8], ObjRef)&gt; = items
+<a href=#95 id=95 data-nosnippet>95</a>        .iter()
+<a href=#96 id=96 data-nosnippet>96</a>        .zip(buffered)
+<a href=#97 id=97 data-nosnippet>97</a>        .map(|(item, range)| {
+<a href=#98 id=98 data-nosnippet>98</a>            <span class="kw">let </span>bytes = own_bytes(interp, <span class="kw-2">*</span>item).unwrap_or(<span class="kw-2">&amp;</span>buffer[range]);
+<a href=#99 id=99 data-nosnippet>99</a>            (bytes, <span class="kw-2">*</span>item)
+<a href=#100 id=100 data-nosnippet>100</a>        })
+<a href=#101 id=101 data-nosnippet>101</a>        .collect();
+<a href=#102 id=102 data-nosnippet>102</a>    keyed.sort_by(|(left, <span class="kw">_</span>), (right, <span class="kw">_</span>)| order.compare(left, right));
+<a href=#103 id=103 data-nosnippet>103</a>    <span class="prelude-val">Some</span>(keyed.into_iter().map(|(<span class="kw">_</span>, item)| item).collect())
+<a href=#104 id=104 data-nosnippet>104</a>}
+<a href=#105 id=105 data-nosnippet>105</a>
+<a href=#106 id=106 data-nosnippet>106</a><span class="doccomment">/// The bytes of a string that holds them in an object of its own.
+<a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">fn </span>own_bytes(interp: <span class="kw-2">&amp;</span>Interp, string: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt; {
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(string)<span class="question-mark">?</span>.body {
+<a href=#109 id=109 data-nosnippet>109</a>        Body::Text { bytes, .. } =&gt; <span class="prelude-val">Some</span>(bytes),
+<a href=#110 id=110 data-nosnippet>110</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#111 id=111 data-nosnippet>111</a>    }
+<a href=#112 id=112 data-nosnippet>112</a>}
+<a href=#113 id=113 data-nosnippet>113</a>
+<a href=#114 id=114 data-nosnippet>114</a><span class="attr">#[cfg(test)]
+<a href=#115 id=115 data-nosnippet>115</a></span><span class="kw">mod </span>tests;
+</code></pre></div></section></main></body></html>
