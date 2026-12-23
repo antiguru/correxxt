@@ -2560,3 +2560,13 @@ A collection that is in more than one place gets an anchor also where the progra
 gives none, so it is still one object when it is read, and a short text of nested
 aliases does not grow without bound when it is written again. The owner ruled on
 the negative numbers, the strings and the anchors on 2026-12-23 (#2069).
+
+## 261. CSV that is written is valid
+
+correxxt's `csvStream.cls` writes valid CSV and reads all of it
+([rule](r:pkg.csvstream.deviation.261)). ooRexx's writes some values, column names
+and rows so that the file cannot be read back or a row is lost, and answers
+`ERROR` as its state after a valid field with a line end in it. Its book promises
+the closing qualifier and fields with line ends. As there, a value that is a field
+in qualifiers already is written as it is, so it is read back without them. Ruled
+by the owner on 2026-12-23 (#2070).
