@@ -240,6 +240,8 @@ fn has_lines(interp: &mut Interp, io: &ExecIo) -> Result<bool, Broken> {
     }
 }
 
+/// Writes the lines in one piece, which holds all of them in memory for that time: a stem or
+/// the queue has them there already, and one write is much faster than one for each line.
 fn write(interp: &mut Interp, file: &mut OpenFile, io: &ExecIo) -> Result<i32, Broken> {
     let mut text = Vec::new();
     let mut ended = Ok(0);

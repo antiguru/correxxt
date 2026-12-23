@@ -94,8 +94,9 @@ pub(crate) struct TrappedCondition {
 }
 
 /// A unique identity for one activation, minted when it is pushed and never
-/// reused for the life of an `Interp`.
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+/// reused for the life of an `Interp`. A later one is greater, so an activity's
+/// stack is in the order of its activations' identities, outermost first.
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct ActivationId(pub(crate) u64);
 
 /// The `ADDRESS` environment pair an activation carries: the target a command
@@ -1403,6 +1404,20 @@ impl Interp {
             .chain(self.activity.suspended.iter().rev().map(Box::as_ref))
     }
 
+    /// The depth [`Interp::frames`] lists the activation `id` at, where the
+    /// activity runs it.
+    pub(crate) fn depth_of(&self, id: ActivationId) -> Option<usize> {
+        let running = self.activity.running.as_deref();
+        if running.is_some_and(|running| running.id == id) {
+            return Some(0);
+        }
+        let suspended = &self.activity.suspended;
+        let row = suspended
+            .binary_search_by_key(&id, |activation| activation.id)
+            .ok()?;
+        Some(suspended.len() - 1 - row + usize::from(running.is_some()))
+    }
+
     /// The stream table of the activation that owns one: the innermost
     /// method, else the outermost program, which in an embedding instance is
     /// whatever the host ran (a program, a routine or a package's prologue)
@@ -1593,12 +1608,9 @@ impl Interp {
         };
         // Inside its fragments, the activation is stopped on the outermost
         // one's `INTERPRET` clause, at that clause's indent.
-        if let Some(level) = self
-            .activity
-            .fragments
-            .iter()
-            .find(|level| level.owner == id)
-        {
+        let fragments = &self.activity.fragments;
+        let outermost = fragments.partition_point(|level| level.owner < id);
+        if let Some(level) = fragments.get(outermost).filter(|level| level.owner == id) {
             snapshot.indent = level.indent;
         }
         snapshot
@@ -1714,6 +1726,10 @@ impl Interp {
             indent: self.activity.clause_state.current_value_indent,
             index: self.activity.clause_state.clause_index(),
         };
+        debug_assert!(
+            (self.activity.running.as_deref()).is_none_or(|outer| outer.id < boxed.id),
+            "an activation is made after the one it interrupts"
+        );
         if let Some(mut outer) = self.activity.running.replace(boxed) {
             outer.clause = clause;
             self.activity.suspended.push(outer);

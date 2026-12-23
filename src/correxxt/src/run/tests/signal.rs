@@ -363,7 +363,8 @@ fn signal_to_an_undefined_label_inside_a_fragment_reports_both_clauses() {
     let sealed: Vec<(usize, Vec<u8>)> = interp
         .activity
         .failure_sites
-        .iter()
+        .outward()
+        .into_iter()
         .chain(interp.activity.failure_site.iter())
         .map(|s| (s.line().expect("a clause site"), s.text().to_vec()))
         .collect();

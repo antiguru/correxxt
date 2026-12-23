@@ -69,6 +69,7 @@ ln -sf librexxapi.dylib librexxapi.4.dylib
 
 ```sh
 cargo install cargo-deb --locked
+python3 scripts/third_party_notices.py
 cargo deb -p correxxt
 sudo apt install ./target/debian/correxxt_*.deb
 ```
@@ -110,3 +111,5 @@ releases, and the known limits, supported platforms among them.
 
 MIT OR Apache-2.0. See `NOTICE` for how correxxt relates to ooRexx's code, which
 built binaries do not contain.
+
+The release archives and the Debian package also hold `THIRD-PARTY-NOTICES.txt`, the licences of the Rust crates and the Rust standard library built into them.

@@ -195,6 +195,42 @@ LOGGER 0
 93.901
 ```
 
+r[class.nativecommandhandler.command.wait]
+While the forwarded command runs, the other activities of the program go on, as
+they do while a command that is issued directly runs, and they may use the
+`CommandContext` of the command as far as [its own
+rules](r:class.commandcontext.valid) let them. In the example another activity
+wakes and asks the context for its environment, and writes both before the
+command ends.
+
+```rexx
+h = .passon~new
+x = .commandhandler~register('spec_nch_wait', h)
+m = .other~new~start('look', h)
+address spec_nch_wait 'sleep 2; echo the command ends'
+say 'rc' rc
+x = m~result
+::class passon inherit CommandHandler
+::attribute context unguarded
+::method command unguarded
+  expose context
+  use arg command, context
+  return .commandhandler~handler('system')~command(command, context)
+::class other
+::method look
+  use arg h
+  call SysSleep 0.5
+  say 'another activity sees' h~context~environment
+```
+
+```output
+another activity sees SPEC_NCH_WAIT
+the command ends
+rc 0
+```
+
+> **Note.** The example uses the command `sleep`, which a Unix shell has.
+
 ## Covering and removing
 
 r[class.nativecommandhandler.environment]

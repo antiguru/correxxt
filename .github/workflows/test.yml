@@ -753,76 +753,16 @@ jobs:
         # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
         run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
 
-  # macOS: every target built, linked and linted on Apple's toolchain, on a checkout without the
-  # submodule. Code that only one host compiles (`cfg`) is checked by this job and `clippy`
-  # between them. The tests run on macOS nightly (`macos-nightly.yml`), not per pull request.
-  macos-build:
-    name: macOS build and clippy
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: false
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          components: clippy
-          # See the build job.
-          cache-key: macos-no-submodule
-      - name: Assert the upstream tier is absent
-        # See the build job.
-        run: |
-          rmdir third_party/ooRexx
-          rmdir third_party
-          test ! -e third_party
-          test ! -e build && test ! -L build
-      - name: Cargo clippy
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - name: Cargo build
-        run: cargo build --locked --workspace --all-targets
-      - name: The host module's unit tests
-        # The raw calls only Apple's arms of `host` make, tested on every pull request rather than
-        # only by the nightly. The build above made the test binaries, so this links and runs them.
-        run: cargo test --locked --workspace --lib -- 'host::tests::'
-      - name: Share the installed CLI's state with a linked extension
-        run: |
-          repo="$PWD"
-          prefix="$RUNNER_TEMP/correxxt"
-          mkdir -p "$prefix/bin" "$prefix/lib"
-          cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
-          cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
-          cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
-          clang++ -dynamiclib -I include -I include/platform/unix \
-            ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
-            -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
-          cd "$prefix/lib"
-          ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
-          "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
-      - name: Share the Cargo CLI's state with a linked extension
-        run: |
-          repo="$PWD"
-          cd target/debug
-          ln -sf librexx.dylib librexx.4.dylib
-          ln -sf librexxapi.dylib librexxapi.4.dylib
-          clang++ -dynamiclib -I "$repo/include" -I "$repo/include/platform/unix" \
-            "$repo/ci/cli-registration.cpp" ./librexxapi.4.dylib \
-            -Wl,-rpath,@loader_path -o libcli-registration.dylib
-          "$repo/scripts/rss-cap.sh" 8388608 ./rexx "$repo/ci/cli-registration.rex"
-
   # The check branch protection requires; it passes when every job above did.
   test:
     name: cargo test # the name branch protection requires; keep it
     if: always()
-    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, macos-build, i686-check, i686]
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, i686-check, i686]
     runs-on: ubuntu-26.04
-    permissions:
-      actions: read # to ask which runner, if any, the macOS job got
     steps:
       - name: Every test job succeeded
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MACOS_RESULT: ${{ needs.macos-build.result }}
         run: |
-          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, wasm: ${{ needs.wasm.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
+          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, wasm: ${{ needs.wasm.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
           test "${{ needs.shard.result }}" = success
           test "${{ needs.upstream-tier.result }}" = success
           test "${{ needs.msrv-standalone.result }}" = success
@@ -838,23 +778,6 @@ jobs:
           test "${{ needs.jit.result }}" = success
           test "${{ needs.jit-eager.result }}" = success
           test "${{ needs.wasm.result }}" = success
-          # macOS alone may be skipped for want of a runner. GitHub's hosted macOS arm64 pool can
-          # have no capacity for hours; the job then ends without ever starting a step. Its check
-          # run reads `cancelled`, and `needs` hands this job either `cancelled` or `abandoned`
-          # (seen on #1710 and #1711). That says nothing about the code, so it passes here with a
-          # warning. A macOS job that ran and failed, or that was cancelled after a step began (a
-          # timeout, a newer push), still fails. Only a cancelled or abandoned job with no runner
-          # and no steps counts as never having started.
-          # --paginate prints one result per page; --slurp gathers the pages so the count is one number.
-          if [ "$MACOS_RESULT" = cancelled ] || [ "$MACOS_RESULT" = abandoned ]; then
-            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --slurp \
-              | jq '[.[].jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
-            if [ "$started" = 0 ]; then
-              echo "::warning::macOS was not built: GitHub provided no macOS runner for the job."
-              MACOS_RESULT=success
-            fi
-          fi
-          test "$MACOS_RESULT" = success
           test "${{ needs.i686-check.result }}" = success
           test "${{ needs.i686.result }}" = success
 

@@ -813,7 +813,7 @@ fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
 /// call's vacancy, and then sends `INNER`, which raises a flag and waits in `MEETAGAIN` for the
 /// started `W`, which waits on the flag under a guard and so runs only while `INNER` blocks.
 /// `T` goes on running until main is done, so that it, not `W`, is the activity that ran last
-/// when the callback began, which stays stopped until the callback returns (#1701).
+/// when the callback began, which stays stopped until the callback returns (#2080).
 // spec: native.threads.blocking
 #[test]
 fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {
@@ -1298,6 +1298,35 @@ fn an_off_baton_commands_output_keeps_its_place() {
     );
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "child\ntick\ndone\n");
+}
+
+/// The 11.1 of a stack used up is trapped where the stack is a small one, on
+/// the interpreter's thread and on a pool thread.
+#[test]
+fn a_trap_takes_the_11_1_of_a_small_stack() {
+    let bytes = 40 * 1024 * 1024;
+    let ran = run_shaped(
+        "say .k~new~start('m')~result\n\
+         signal on syntax\n\
+         interpret 'call r'\n\
+         r: interpret 'call r'\n\
+         return\n\
+         syntax: say condition('o')~code\n\
+         ::class k\n\
+         ::method m\n\
+           signal on syntax\n\
+           interpret 'x = self~m'\n\
+           return x\n\
+           syntax: return condition('o')~code\n",
+        Shape {
+            stack: Some(bytes),
+            interpreter_stack: bytes,
+            ..SHAPE
+        },
+    )
+    .expect("the run did not panic");
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "11.1\n11.1\n");
 }
 
 /// A panic on a pool thread ends the run as it would on the interpreter's

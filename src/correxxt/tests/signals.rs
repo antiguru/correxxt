@@ -1129,8 +1129,8 @@ fn sigint_ends_a_command_wait() {
 }
 
 /// A command that a handler written in Rexx forwards to the native SYSTEM
-/// handler (`r[class.nativecommandhandler.command]`) waits for its child on
-/// the baton; a signal during that wait ends it as it ends a command's issued
+/// handler (`r[class.nativecommandhandler.command]`) waits for its child in
+/// the method that forwards it; a signal during that wait ends it as it ends a command's issued
 /// directly (`r[conc.halt.deviation.10]`), and the program's trap is taken at
 /// once. The pause puts the signal inside the wait. The oracle takes the HALT
 /// at the clause that issued the command and correxxt in the native handler's
@@ -1152,6 +1152,37 @@ fn sigint_ends_a_forwarded_command_wait() {
         &Ended {
             code: Some(0),
             stdout: "a\nstopped\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// As [`sigint_ends_a_forwarded_command_wait`], with another activity that runs
+/// while the command does: it writes the signal's cue once it has woken, so the
+/// signal comes within the wait, and it is halted too. The oracle's `stopped`
+/// comes first, since its other activity sleeps on.
+// spec: class.nativecommandhandler.command.wait
+#[test]
+fn sigint_ends_a_forwarded_command_wait_beside_another_activity() {
+    halts_after(
+        "forwardedbeside",
+        "signal on halt name stopped\nsignal on syntax name stopped\n\
+         x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))\n\
+         m = .other~new~start('work')\n\
+         address system 'sleep 5'\nsay 'b' rc\nexit\n\
+         stopped:\ncall syssleep 0.5\nsay 'stopped'\n\
+         ::class fwd inherit CommandHandler\n::method init\n  expose below\n  use arg below\n\
+         ::method command\n  expose below\n  use arg command, caller\n\
+         return below~command(command, caller)\n\
+         ::class other\n::method work\n  signal on halt\n\
+         \x20 call syssleep 0.3\n  say 'a'\n  call syssleep 20\n  return\n\
+         halt: say 'worker halted'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nworker halted\nstopped\n".to_string(),
             stderr: String::new(),
         },
     );
