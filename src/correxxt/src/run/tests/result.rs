@@ -556,7 +556,8 @@ fn the_report_echoes_one_clause_per_activation_innermost_first() {
     let sealed: Vec<(usize, Vec<u8>, usize)> = interp
         .activity
         .failure_sites
-        .iter()
+        .outward()
+        .into_iter()
         .chain(interp.activity.failure_site.iter())
         .map(|s| {
             (
