@@ -4371,6 +4371,7 @@ impl Interp {
             self.roots.activity_mut().push_temp(*stream);
         }
         for stream in streams {
+            stream::release_unreported(self, stream);
             let caller = self.caller();
             let _ = self.send_message(stream, b"CLOSE", None, &[], caller);
         }

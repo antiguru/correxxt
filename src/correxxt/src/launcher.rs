@@ -12,6 +12,7 @@ pub const CLI_BUILD_ID: [u8; 8] = *include_bytes!(concat!(env!("OUT_DIR"), "/cli
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use correxxt_cast::CastFrom;
 use correxxt_core::ObjRef;
 
 use crate::error::{ClauseSite, Raised};
@@ -271,17 +272,80 @@ pub fn same_file_message() -> Vec<u8> {
     rexxc_message(13)
 }
 
-/// Writes the compiled image to the named file, removing a partial write.
+/// Writes the compiled image to the named file. A write that fails leaves an
+/// existing file as it was and no file where there was none
+/// (`r[env.invocation.rexxc.output]`), and never removes what the name already
+/// stood for: a device or a pipe is written as it comes.
 #[doc(hidden)]
 pub fn write_compiled_file(name: &[u8], image: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
+    use std::io::{ErrorKind, Write as _};
 
     let path = crate::paths::os_path(name);
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(image).inspect_err(|_| {
-        // Windows cannot delete the file while this handle is open.
-        drop(file);
-        let _ = std::fs::remove_file(path);
+    let create = |new: bool| {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(!new)
+            .create_new(new)
+            .open(path)
+    };
+    let (mut file, created) = match create(true) {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+            match std::fs::OpenOptions::new().write(true).open(path) {
+                // A symbolic link to a file that is not there.
+                Err(error) if error.kind() == ErrorKind::NotFound => (create(false)?, true),
+                opened => (opened?, false),
+            }
+        }
+        opened => (opened?, true),
+    };
+    if created {
+        return file.write_all(image).inspect_err(|_| {
+            // Windows cannot delete the file while this handle is open.
+            drop(file);
+            if let Ok(created) = std::fs::canonicalize(path) {
+                let _ = std::fs::remove_file(created);
+            }
+        });
+    }
+    let found = file.metadata()?;
+    if found.is_file() {
+        // A file that may be written and not read has no copy to put back.
+        let old = std::fs::read(path).ok();
+        return replace_content(&mut file, found.len(), old.as_deref(), image);
+    }
+    file.write_all(image)
+}
+
+/// Replaces the content of the regular file `file`, `old_size` bytes of which
+/// `old` is a copy, with `new`, or leaves it as it was when a write fails. The
+/// file itself stays, with its mode, its owner and every name it has. What is
+/// longer than the old content is written first, as that is what needs room;
+/// only then is the old content written over.
+fn replace_content(
+    file: &mut std::fs::File,
+    old_size: u64,
+    old: Option<&[u8]>,
+    new: &[u8],
+) -> std::io::Result<()> {
+    use std::io::{Seek as _, SeekFrom, Write as _};
+
+    let over = usize::try_from(old_size).map_or(new.len(), |size| size.min(new.len()));
+    let mut write = || {
+        if over < new.len() {
+            file.seek(SeekFrom::Start(old_size))?;
+            file.write_all(&new[over..])?;
+        }
+        file.seek(SeekFrom::Start(0))?;
+        file.write_all(&new[..over])?;
+        file.set_len(u64::cast_from(new.len()))
+    };
+    write().inspect_err(|_| {
+        let _ = file.set_len(old_size);
+        if let Some(old) = old {
+            let _ = file
+                .seek(SeekFrom::Start(0))
+                .and_then(|_| file.write_all(&old[..over.min(old.len())]));
+        }
     })
 }
 

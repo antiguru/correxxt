@@ -1,0 +1,384 @@
+//! Writes that the system refuses are told to whoever asked for them: by the
+//! close of a stream that held them, by `SysFileCopy` and `SysFileMove`, and by
+//! `rexxc`, which also leaves the output file as it was.
+//!
+//! The programs run under a shell that lets no file grow past [`LIMIT`] and
+//! ignores the signal for it, so that a write past it fails with `EFBIG`, 27.
+//! A write that ends past it takes the part there is room for.
+
+#![cfg(target_os = "linux")]
+
+use std::fs;
+use std::io::Read as _;
+use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _, PermissionsExt as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+/// The size no file grows past, in bytes: ten of the 512-byte blocks that
+/// `ulimit -f` counts in. It is more than a stream's buffer holds.
+const LIMIT: usize = 5120;
+
+/// A directory of this run's own under `parent`, removed when dropped.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(parent: &Path, name: &str) -> Scratch {
+        let path = parent.join(format!("failed-writes-{name}-{}", std::process::id()));
+        fs::create_dir_all(&path).expect("a scratch directory");
+        Scratch(path)
+    }
+
+    fn join(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+
+    /// What `binary` with `args` answers from this directory, under the limit.
+    fn limited(&self, binary: &str, args: &[&str]) -> Output {
+        Command::new("sh")
+            .args([
+                "-c",
+                &format!(
+                    "trap '' XFSZ; ulimit -f {}; exec \"$0\" \"$@\"",
+                    LIMIT / 512
+                ),
+            ])
+            .arg(binary)
+            .args(args)
+            .current_dir(&self.0)
+            .stdin(Stdio::null())
+            .output()
+            .expect("the program starts")
+    }
+
+    /// The standard output of the Rexx program `text`, run under the limit.
+    fn rexx(&self, text: &str) -> String {
+        fs::write(self.join("p.rex"), text).expect("the program");
+        let output = self.limited(env!("CARGO_BIN_EXE_rexx"), &["p.rex"]);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            "",
+            "the program reports nothing"
+        );
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    Scratch::new(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
+}
+
+/// Writes sixty lines of a hundred characters to `t`, each of which is
+/// answered 0, does `then`, and says what it answered. The stream holds the
+/// last lines when `then` runs, and the file has no room for all of them.
+fn held(name: &str, then: &str) -> String {
+    let dir = scratch(name);
+    let write = match then.contains("s~") {
+        true => "s~lineout(line)",
+        false => "lineout(f, line)",
+    };
+    let answer = dir.rexx(&format!(
+        "f = 't'\n\
+         s = .stream~new(f)\n\
+         call on notready name nr\n\
+         told = ''\n\
+         refused = 0\n\
+         line = copies('d', 99)\n\
+         do 60\n\
+         refused = refused + {write}\n\
+         end\n\
+         {then}\n\
+         say refused '|' answer '|' told\n\
+         exit\n\
+         nr: told = told condition('d')\n\
+         return\n"
+    ));
+    assert_eq!(
+        fs::metadata(dir.join("t")).expect("the file").len(),
+        u64::try_from(LIMIT).expect("a size"),
+        "the file is full"
+    );
+    answer
+}
+
+/// Each way a program closes a stream says that a line the stream held was
+/// not written, and raises `NOTREADY` once; the stream is closed all the same,
+/// so a close after it finds nothing to close.
+#[test]
+fn a_close_reports_the_held_lines_it_could_not_write() {
+    for (name, then, expected) in [
+        (
+            "close-lineout",
+            "answer = lineout(f) stream(f) '['stream(f, 'c', 'close')']'",
+            "1 UNKNOWN []",
+        ),
+        // CHAROUT answers how many characters of its string were not written,
+        // and here it is given none.
+        (
+            "close-charout",
+            "answer = charout(f) '['stream(f, 'c', 'close')']'",
+            "0 []",
+        ),
+        (
+            "close-command",
+            "answer = stream(f, 'c', 'close') stream(f) '['stream(f, 'c', 'close')']'",
+            "ERROR:27 UNKNOWN []",
+        ),
+        (
+            "close-method",
+            "answer = s~close s~description '['s~close']' s~state",
+            "ERROR:27 ERROR:27 File too large [] UNKNOWN",
+        ),
+        (
+            "close-reopen",
+            "answer = s~open('both') s~description '['s~close']' s~open('both') s~state",
+            "ERROR:27 ERROR:27 File too large [] READY: READY",
+        ),
+    ] {
+        assert_eq!(held(name, then), format!("0 | {expected} |  t\n"), "{then}");
+    }
+}
+
+/// A read, a count or a position writes what the stream holds first. It has
+/// nothing to say of a write that fails there, and the close still does.
+#[test]
+fn a_close_reports_a_write_that_failed_for_a_read() {
+    for (name, then) in [
+        ("read-size", "x = s~query('size')"),
+        ("read-chars", "x = s~chars"),
+        ("read-lines", "x = s~lines"),
+        ("read-line", "x = s~linein(1)"),
+        ("read-seek", "x = s~seek('=2 read line')"),
+        ("read-position", "x = s~query('position read line')"),
+    ] {
+        assert_eq!(
+            held(name, &format!("{then}; answer = s~close")),
+            "0 | ERROR:27 |  t\n",
+            "{then}"
+        );
+    }
+}
+
+/// A flush says it, and the close after it has nothing left to say.
+#[test]
+fn a_failure_that_a_flush_reported_is_not_reported_again() {
+    assert_eq!(
+        held("flush", "answer = s~flush s~close"),
+        "0 | ERROR:27 READY: |  t\n"
+    );
+}
+
+/// The stream that a redirection writes is closed for the program, which hears
+/// of a line that the stream held as it does of one that it did not.
+#[test]
+fn a_redirection_reports_the_held_lines_it_could_not_write() {
+    let dir = scratch("redirect");
+    let answer = dir.rexx(
+        "call on notready name nr\n\
+         told = 0\n\
+         lines = .array~new\n\
+         do 60; lines~append(copies('d', 99)); end\n\
+         address system 'cat' with input using (lines) output stream 't'\n\
+         say told\n\
+         exit\n\
+         nr: told = told + 1\n\
+         return\n",
+    );
+    assert_eq!(answer, "1\n");
+}
+
+/// The stream that a method opened by name is closed as the method returns.
+/// Its caller did not ask for that, so no trap of the caller's is called.
+#[test]
+fn a_close_that_a_method_end_makes_is_not_told_to_its_caller() {
+    let dir = scratch("method");
+    let answer = dir.rexx(
+        "call on notready name nr\n\
+         told = 0\n\
+         .x~new~go\n\
+         say told\n\
+         exit\n\
+         nr: told = told + 1\n\
+         return\n\
+         ::class x\n\
+         ::method go\n\
+         do 60; call lineout 't', copies('d', 99); end\n",
+    );
+    assert_eq!(answer, "0\n");
+    assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
+}
+
+/// A stream of the program's own on standard output holds its writes too.
+#[test]
+fn the_close_of_a_standard_output_stream_reports_a_refused_write() {
+    let dir = scratch("stdout");
+    fs::write(
+        dir.join("p.rex"),
+        "o = .stream~new('STDOUT')\n\
+         r = o~lineout('a') o~close '['o~close']'\n\
+         r = r lineout('STDOUT', 'b') lineout('STDOUT')\n\
+         call lineout 'STDERR', r\n",
+    )
+    .expect("the program");
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let output = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .arg("p.rex")
+        .current_dir(&dir.0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(writer))
+        .stderr(Stdio::piped())
+        .output()
+        .expect("rexx starts");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "0 ERROR:32 [READY:] 1 0\n"
+    );
+}
+
+/// `SysFileCopy` answers why it could not copy all of a file.
+#[test]
+fn a_copy_that_does_not_fit_is_refused() {
+    let dir = scratch("copy");
+    fs::write(dir.join("from"), vec![b'x'; LIMIT + 1]).expect("the source");
+    assert_eq!(dir.rexx("say SysFileCopy('from', 'to')\n"), "27\n");
+    fs::write(dir.join("from"), vec![b'x'; LIMIT]).expect("the source");
+    assert_eq!(dir.rexx("say SysFileCopy('from', 'to')\n"), "0\n");
+    assert_eq!(fs::read(dir.join("to")).expect("the copy").len(), LIMIT);
+}
+
+/// `SysFileMove` across file systems copies, and a copy that does not fit
+/// changes nothing: the source stays and the target is not made. `/dev/shm` is
+/// a file system of its own; where it is not, the test fails saying so.
+// spec: util.sysfilemove.fail
+#[test]
+fn a_move_that_does_not_fit_keeps_the_source() {
+    let dir = scratch("move");
+    let there = Scratch::new(Path::new("/dev/shm"), "move");
+    let device = |path: &Path| fs::metadata(path).expect("a directory").dev();
+    assert_ne!(
+        device(&dir.0),
+        device(&there.0),
+        "/dev/shm and {} are one file system, where a move copies nothing",
+        dir.0.display()
+    );
+    let content: Vec<u8> = (0..=LIMIT)
+        .map(|at| u8::try_from(at % 251).expect("a byte"))
+        .collect();
+    fs::write(dir.join("from"), &content).expect("the source");
+    let to = there.join("to");
+    let program = format!("say SysFileMove('from', '{}')\n", to.display());
+    assert_eq!(dir.rexx(&program), "27\n");
+    assert!(
+        fs::read(dir.join("from")).expect("the source stays") == content,
+        "the source has all of its bytes"
+    );
+    assert!(!to.exists(), "no part of the file is left at the target");
+}
+
+/// A program whose image is larger than `size` bytes.
+fn large_program(dir: &Scratch, size: usize) {
+    let line = format!("say '{}'\n", "x".repeat(90));
+    fs::write(dir.join("large.rex"), line.repeat(size / 90 + 1)).expect("the program");
+}
+
+fn rexxc(dir: &Scratch, output: &str) -> Output {
+    dir.limited(env!("CARGO_BIN_EXE_rexxc"), &["large.rex", output, "-s"])
+}
+
+fn assert_unwritable(output: &Output, name: &str) {
+    assert_eq!(output.status.code(), Some(253), "{output:?}");
+    let report = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(
+        report.contains("Error 3.902:") && report.contains(name),
+        "{report}"
+    );
+}
+
+/// An output that does not fit leaves an existing file as it was, whether it
+/// is shorter than the part that fits or longer than the image's part that
+/// does, and leaves no file where there was none.
+// spec: env.invocation.rexxc.output
+#[test]
+fn an_output_that_does_not_fit_leaves_the_file_as_it_was() {
+    let dir = scratch("rexxc-full");
+    large_program(&dir, 2 * LIMIT);
+    for old in [b"".to_vec(), b"old\n".to_vec(), vec![b'o'; LIMIT]] {
+        fs::write(dir.join("out"), &old).expect("the old output");
+        assert_unwritable(&rexxc(&dir, "out"), "out");
+        assert!(
+            fs::read(dir.join("out")).expect("the old output stays") == old,
+            "a file of {} bytes is as it was",
+            old.len()
+        );
+    }
+    assert_unwritable(&rexxc(&dir, "new"), "new");
+    assert!(!dir.join("new").exists(), "no file is left");
+    std::os::unix::fs::symlink("nowhere", dir.join("link")).expect("a link");
+    assert_unwritable(&rexxc(&dir, "link"), "link");
+    assert!(
+        fs::symlink_metadata(dir.join("link")).is_ok() && !dir.join("nowhere").exists(),
+        "the link stays, and the file it names is not made"
+    );
+}
+
+/// An output that can be written replaces the content of the file, whatever
+/// its size was, and the file stays the one it was.
+// spec: env.invocation.rexxc.output
+#[test]
+fn an_output_replaces_the_content_of_the_file() {
+    let dir = scratch("rexxc-replace");
+    fs::write(dir.join("large.rex"), "say 1\n").expect("the program");
+    assert!(rexxc(&dir, "fresh").status.success());
+    let image = fs::read(dir.join("fresh")).expect("the image");
+    assert!(image.len() < LIMIT, "the image fits");
+    for size in [0, 4, image.len(), LIMIT] {
+        fs::write(dir.join("out"), vec![b'o'; size]).expect("the old output");
+        fs::set_permissions(dir.join("out"), fs::Permissions::from_mode(0o640)).expect("its mode");
+        let _ = fs::remove_file(dir.join("other"));
+        fs::hard_link(dir.join("out"), dir.join("other")).expect("another name");
+        assert!(rexxc(&dir, "out").status.success(), "over {size} bytes");
+        assert!(
+            fs::read(dir.join("other")).expect("the output") == image,
+            "over {size} bytes, under its other name"
+        );
+        let mode = fs::metadata(dir.join("out")).expect("the output").mode();
+        assert_eq!(mode & 0o777, 0o640);
+    }
+}
+
+/// A pipe is written as it comes, and one that nobody reads to its end is an
+/// output that cannot be written, which stays where it was.
+// spec: env.invocation.rexxc.output
+#[test]
+fn an_output_that_is_a_pipe_is_not_removed() {
+    let dir = scratch("rexxc-pipe");
+    // More than a pipe holds, so that `rexxc` still writes when its reader
+    // goes away.
+    large_program(&dir, 1 << 20);
+    let made = Command::new("mkfifo")
+        .arg(dir.join("pipe"))
+        .status()
+        .expect("mkfifo starts");
+    assert!(made.success());
+    let pipe = dir.join("pipe");
+    let reader = std::thread::spawn(move || {
+        let mut first = [0; 1];
+        fs::File::open(pipe)
+            .and_then(|mut pipe| pipe.read_exact(&mut first))
+            .expect("the image starts");
+    });
+    assert_unwritable(&rexxc(&dir, "pipe"), "pipe");
+    reader.join().expect("the reader ends");
+    assert!(
+        fs::symlink_metadata(dir.join("pipe"))
+            .expect("the pipe stays")
+            .file_type()
+            .is_fifo()
+    );
+}
