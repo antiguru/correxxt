@@ -1,3 +1,5 @@
+//! `DATE` and `TIME`, each through a whole program that calls them.
+
 use super::*;
 use crate::{Invocation, run_program};
 use correxxt_inventory::errors::expand;
@@ -32,15 +34,6 @@ fn failure_bytes(source: &[u8]) -> (i32, Vec<u8>) {
     (outcome.exit_code, outcome.stderr)
 }
 
-// ---- Step 0: the clock is cached per clause ----
-
-/// A real CPU burn **inside one clause**, between two `TIME('L')` calls,
-/// changes nothing -- both calls answer identically. This is the
-/// discriminating shape the brief's own first attempt at this probe
-/// missed: a burn placed *between two statements* cannot tell a cached
-/// read apart from a live one, because the clause boundary alone would
-/// already change the answer. Putting both reads inside one `PARSE
-/// VALUE` clause is what a burn between them actually tests.
 #[test]
 fn two_clock_reads_in_one_clause_answer_identically_across_a_real_burn() {
     assert_eq!(
@@ -65,11 +58,8 @@ fn the_same_burn_between_two_clauses_changes_the_answer() {
     );
 }
 
-/// `DATE('T')` is cached the same way `TIME('L')` is -- the module doc's
-/// own claim that the caching is one mechanism shared by both builtins,
-/// not a `TIME`-only property.
 #[test]
-fn dates_absolute_clock_is_cached_the_same_way() {
+fn two_date_reads_in_one_clause_answer_identically() {
     assert_eq!(
         output(
             b"parse value date('T') burn() date('T') with n1 . n2\nsay (n1 = n2)\nexit\nburn: procedure\n  do i = 1 to 20000\n    j = i * i\n  end\n  return j\n"
@@ -77,8 +67,6 @@ fn dates_absolute_clock_is_cached_the_same_way() {
         "1\n"
     );
 }
-
-// ---- TIME('R')'s reset semantics ----
 
 /// Parses `stdout` -- one line of space-separated numbers, as every
 /// elapsed-time test below produces -- into exactly `N` `f64`s.
@@ -93,47 +81,18 @@ fn parse_numbers<const N: usize>(stdout: &str) -> [f64; N] {
         .unwrap_or_else(|v: Vec<f64>| panic!("expected {N} numbers, got {v:?} from {stdout:?}"))
 }
 
-/// The first `TIME('R')` a program runs answers `0`; a later one answers
-/// elapsed time **since the last reset**, not since the first call.
-/// Driven through real burns and real clause boundaries rather than a
-/// fabricated elapsed anchor -- a raw `dispatch` call with no clause
-/// boundary in between never marks the clock cache stale, so a reset's own
-/// *lazy* application would never be exercised by that shape, only assumed.
 #[test]
 fn time_r_resets_relative_to_the_last_reset_not_program_start() {
     let stdout = output(
         b"r1 = time('R')\ncall burn\ne1 = time('E')\ncall burn\nr2 = time('R')\ne2 = time('E')\nsay r1 e1 r2 e2\nexit\nburn: procedure\n  do i = 1 to 20000\n    j = i * i\n  end\n  return\n",
     );
     let [r1, e1, r2, e2] = parse_numbers(&stdout);
-    // The very first elapsed-time call in the whole program is always
-    // exactly `0`.
     assert_eq!(r1, 0.0);
-    // e1 measures since r1's own reset -- the first burn's own
-    // duration, a real positive amount of time.
     assert!(e1 > 0.0, "e1 = {e1}");
-    // r2 measures since that SAME reset, not since e1's own read (`E`
-    // never resets anything), so it covers BOTH burns and is at least
-    // as large as e1 alone.
     assert!(r2 >= e1, "r2 = {r2}, e1 = {e1}");
-    // r2 also reset, so an immediate e2 measures only the (tiny) gap
-    // since r2's own read -- nowhere near r2's own accumulated value.
     assert!(e2 < r2, "e2 = {e2}, r2 = {r2}");
 }
 
-/// The property `time_r_resets_relative_to_the_last_reset_not_program_start`
-/// does not reach: **two `TIME('R')` reads inside one clause** answer
-/// identically, because the reset the first one arms does not take
-/// effect until the clock cache next misses -- which does not happen
-/// again before the clause ends, so the second read still sees the
-/// same cached "now" and the same still-unmoved anchor as the first.
-/// Measured directly against the oracle: `zz = time('E'); call burn;
-/// parse value time('R') time('R') with r1 r2` gives `0.718388
-/// 0.718388` there (identical), where this crate's pre-fix answer was
-/// `33.393735 0` (the second read wrongly saw the reset already
-/// applied). An equality between the two reads needs no timing margin
-/// at all, which is what makes it the right shape for this property --
-/// unlike the sibling tests above and below, which each need one
-/// because they compare *different* clauses' own readings.
 #[test]
 fn two_time_r_reads_in_one_clause_answer_identically() {
     let stdout = output(
@@ -143,29 +102,59 @@ fn two_time_r_reads_in_one_clause_answer_identically() {
     assert_eq!(r1, r2);
 }
 
-/// `TIME('E')` reads the elapsed-time anchor without ever moving it --
-/// the pair that tells "E reads the state" apart from "E happens to
-/// also be the thing that establishes it". Driven through real burns:
-/// if `E` reset anything, the third reading below would measure only
-/// the second burn, not both.
 #[test]
-fn time_e_does_not_reset_the_anchor_time_r_does() {
+fn time_e_does_not_reset_the_clock() {
     let stdout = output(
         b"e1 = time('E')\ncall burn 400000\ne2 = time('E')\ncall burn 2000\ne3 = time('E')\nsay e1 e2 e3\nexit\nburn: procedure\n  use arg n\n  do i = 1 to n\n    j = i * i\n  end\n  return\n",
     );
     let [e1, e2, e3] = parse_numbers(&stdout);
     assert_eq!(e1, 0.0);
     assert!(e2 > 0.0, "e2 = {e2}");
-    // The burns are deliberately lopsided, the first 200 times the
-    // second, so that the discriminator is monotonicity rather than a
-    // ratio of two wall-clock spans. With the anchor unmoved `e3`
-    // covers both burns and exceeds `e2` because time only moves
-    // forward; if `E` reset it, `e3` would measure the *small* burn
-    // alone and fall far below `e2`. An earlier form asserted
-    // `e3 > e2 * 1.5` over two equal burns, which is the same claim
-    // only while the two are scheduled alike: it failed three times
-    // under load, once at `e2 = 0.161732, e3 = 0.230071`.
     assert!(e3 > e2, "e2 = {e2}, e3 = {e3}");
+}
+
+/// A reset counts from its own clause, not from the next clause that reads the clock
+/// for something else.
+#[test]
+fn a_reset_counts_from_its_clause_whatever_reads_the_clock_next() {
+    let stdout = output(
+        b"zz = time('E')\nr = time('R')\ncall syssleep 0.2\nn = time('N')\ne = time('E')\nsay r e e\n",
+    );
+    let [_, after, _]: [f64; 3] = parse_numbers(&stdout);
+    assert!(after >= 0.19, "{stdout}");
+}
+
+#[test]
+fn a_running_clock_answers_with_six_decimals() {
+    let stdout = output(b"say time('E') time('E')\ncall syssleep 0.01\nsay time('R') time('E')\n");
+    let (start, later) = stdout.split_once('\n').expect("two lines");
+    assert_eq!(start, "0 0");
+    let (first, second) = later.trim().split_once(' ').expect("two readings");
+    assert_eq!(first, second);
+    assert_eq!(
+        first.split_once('.').map(|(_, decimals)| decimals.len()),
+        Some(6)
+    );
+}
+
+/// A zone that a called routine or method sets holds from the caller's next clause
+/// on, though the callee has read the clock in it.
+#[test]
+fn a_zone_that_a_callee_sets_waits_for_the_next_clause() {
+    for call in ["label()", "outside()", ".o~new~m"] {
+        let source = format!(
+            "numeric digits 20\ncall value 'TZ', 'UTC', 'ENVIRONMENT'\n\
+             say time('O') {call} time('O') (date('F') == time('F'))\nsay time('O')\nexit\n\
+             label:\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n\
+             ::routine outside\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n\
+             ::class o\n::method m\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n"
+        );
+        assert_eq!(
+            output(source.as_bytes()),
+            "0 7200000000 0 1\n7200000000\n",
+            "{call}"
+        );
+    }
 }
 
 /// A callee's own `TIME('R')` resets its copy of the elapsed clock and
@@ -181,8 +170,6 @@ fn a_callees_own_time_r_stays_in_the_callee() {
     assert!(after_reset < before_reset, "{stdout}");
     assert!(after >= before_reset, "{stdout}");
 }
-
-// ---- DATE's option letters: the deterministic conversion form ----
 
 /// Every one of `DATE`'s thirteen output letters, converted from one
 /// fixed input -- the oracle's own `DATE` test transcript,
@@ -223,11 +210,30 @@ fn date_every_output_letter_from_a_fixed_standard_input() {
     }
 }
 
-/// The reverse conversion for nine of the ten **input** letters -- `S`
-/// output makes each of them independently checkable, and `date('B',
-/// '1 Jan 0001')` (the zero basedate) and `date('B', '31 Dec 9999')`
-/// (the maximum) pin the two ends of the range [`Timestamp::
-/// set_base_date`] accepts, both measured against the oracle.
+/// F and T keep the time of day of a string read with either; T is rounded down,
+/// before 1970 as well.
+#[test]
+fn date_keeps_the_time_of_day_between_its_counts() {
+    for (probe, expected) in [
+        (&b"date('F','86400000001','F')"[..], "86400000001"),
+        (b"date('T','86399999999','F')", "-62135510401"),
+        (b"date('T','62135596799999999','F')", "-1"),
+        (b"date('F','-1','T')", "62135596799000000"),
+        (b"date('T','1','T')", "1"),
+        (b"date('B','-1','T')", "719161"),
+        (b"date('S','86400000001','F')", "00010102"),
+        (b"date('F','2 Jan 0001','N')", "86400000000"),
+        (b"date('T','19691231','S')", "-86400"),
+    ] {
+        assert_eq!(
+            output(&[b"say ".as_slice(), probe, b"\n".as_slice()].concat()).trim(),
+            expected,
+            "{}",
+            String::from_utf8_lossy(probe)
+        );
+    }
+}
+
 #[test]
 fn date_every_input_letter_round_trips_to_standard() {
     for (probe, expected) in [
@@ -251,32 +257,16 @@ fn date_every_input_letter_round_trips_to_standard() {
     }
 }
 
-/// D15 through `DATE`'s own numeric conversion styles: a value's
-/// `DIGITS`/`FORM` pair is fixed when the value is created, and `zz`'s
-/// arithmetic (`+ 0`, which is what actually forces a fresh rendering,
-/// where a bare literal assignment would not) captures it under
-/// `DIGITS 3` -- rendering as `7.33E+5`, rounded -- before `NUMERIC
-/// DIGITS 9` runs. `date` reads `zz`'s own captured rendering, not a
-/// re-rendering under the *running* digits, so the basedate it
-/// converts is `733000` (`7.33E+5`), not `732940`. Measured against
-/// the oracle: both sides answer `20071121` here, not `20070922`.
 #[test]
-fn date_reads_a_numeric_arguments_own_captured_rendering_not_the_running_digits() {
+fn date_reads_a_number_as_it_was_written_when_it_was_made() {
     assert_eq!(
         output(b"numeric digits 3\nzz = 732940 + 0\nsay zz\nnumeric digits 9\nsay date('S', zz, 'B')\n"),
         "7.33E+5\n20071121\n"
     );
 }
 
-/// `DATE`'s arity quirk's own sibling shape: an *interior* omission at
-/// position 3 (`option2`) with position 4 (`osep`) supplied is legal --
-/// `option2` defaults to `N`, and `osep`'s own compatibility is checked
-/// against `style` (position 1), never against the omitted `option2`
-/// -- so a purely numeric `indate` fails to parse under the resulting
-/// default `N` format, 40.19, rather than 40.5. Never probed before
-/// this test; measured against the oracle.
 #[test]
-fn an_interior_option2_omission_with_osep_supplied_defaults_style2_to_n() {
+fn an_omitted_option2_with_an_osep_is_n() {
     let (code, stderr) = failure(b"say date('S','20070922',,'-')\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(
@@ -347,7 +337,7 @@ fn date_365_is_always_a_valid_day_of_year() {
 /// wall clock rather than assumed, since `DATE('D')`'s own input style
 /// is defined in terms of "today"'s year and this crate cannot pin a
 /// fixed one. The leap-year rule is written out again independently
-/// rather than imported from [`is_leap_year`], because importing it
+/// rather than taken from the builtin, because importing it
 /// would only check that this test's expectation matches whatever this
 /// crate happens to compute, not that the boundary is the calendar's
 /// own.
@@ -366,12 +356,8 @@ fn date_366_is_valid_only_in_a_leap_year() {
     }
 }
 
-/// `DATE`'s thirteen option letters and `TIME`'s eleven, taken from the
-/// error insert rather than from documentation -- measured against the
-/// oracle directly, and the two lists this crate raises with match byte
-/// for byte.
 #[test]
-fn date_and_times_option_lists_match_the_oracles_own_error_insert() {
+fn the_option_letters_that_the_messages_list() {
     let (code, stderr) = failure(b"say date('J')\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(
@@ -386,11 +372,6 @@ fn date_and_times_option_lists_match_the_oracles_own_error_insert() {
     );
 }
 
-/// Every one of the thirteen `DATE` output letters is accepted -- Step
-/// 1's "probe every one" -- against a fixed conversion input so none of
-/// the thirteen answers can be the wrong kind of non-deterministic.
-/// Each runs and returns 0; a letter this crate does not implement
-/// would instead raise 40.904.
 #[test]
 fn every_date_output_letter_is_accepted() {
     for letter in DATE_OPTIONS1.bytes() {
@@ -445,11 +426,175 @@ fn the_empty_option_renders_as_the_empty_string_not_a_placeholder() {
     );
 }
 
-// ---- TIME's option letters: the deterministic conversion form ----
+/// Every combination of the kinds of arguments: omitted, null, wrong in each way there
+/// is, and right. The two functions in the program state the order in which `DATE` and
+/// `TIME` look for faults, with the positions that the messages name.
+#[test]
+fn every_combination_of_faults_reports_the_first_in_the_order() {
+    let answers = output(
+        b"options = .array~of('', \"''\", \"'X'\", \"'W'\", \"'S'\", \"'E'\")
+strings = .array~of('', \"''\", \"'junk'\", \"'1 Jan 2000'\", \"'1-Jan-2000'\", \"'1Jan2000'\", -
+  \"'5'\", \"'10:00:00'\")
+informats = .array~of('', \"''\", \"'Q'\", \"'W'\", \"'D'\", \"'H'\", \"'N'\")
+separators = .array~of('', \"''\", \"'-'\", \"'a'\", \"'ab'\")
+count = 0
+do option over options
+  do string over strings
+    do informat over informats
+      call check 'TIME', option','string','informat, time_fault()
+      do osep over separators
+        do isep over separators
+          call check 'DATE', option','string','informat','osep','isep, date_fault()
+        end
+      end
+    end
+  end
+end
+say count
+exit
 
-/// `TIME`'s full output alphabet from one fixed input, unabridged
-/// against the brief's own `time('S','12:34:56','N')` probe plus the
-/// remaining eight this brief left unlisted.
+date_fault:
+  select
+    when option == \"''\" then return '40.904 1'
+    when string == '', informat \\== '' | isep \\== '' then return '40.5 2'
+    when informat == \"''\" then return '40.904 3'
+    when osep \\== '', wordpos(option, \"'X' 'W'\") > 0 then return '40.44 1 4'
+    when wordpos(osep, \"'a' 'ab'\") > 0 then return '40.43 4'
+    when isep \\== '', wordpos(informat, \"'W' 'D'\") > 0 then return '40.44 3 5'
+    when wordpos(isep, \"'a' 'ab'\") > 0 then return '40.43 5'
+    when wordpos(informat, \"'Q' 'H'\") > 0 then return '40.904 3'
+    when informat == \"'W'\" then return '40.904 3'
+    when string == '' then nop
+    when informat == \"'D'\" then if string \\== \"'5'\" then return '40.19'
+    when isep == '' then if string \\== \"'1 Jan 2000'\" then return '40.19'
+    otherwise
+      between = strip(isep, , \"'\")
+      if string \\== \"'1\"between\"Jan\"between\"2000'\" then return '40.44 2 5'
+  end
+  if option == \"'X'\" then return '40.904 1'
+  return ''
+
+time_fault:
+  select
+    when option == \"''\" then return '40.904 1'
+    when string == '', informat \\== '' then return '40.5 2'
+    when informat == \"''\" then return '40.904 3'
+    when string \\== '', option == \"'E'\" then return '40.29'
+    when wordpos(informat, \"'Q' 'W' 'D'\") > 0 then return '40.904 3'
+    when string == '' then nop
+    when informat == \"'H'\" then if string \\== \"'5'\" then return '40.19'
+    otherwise if string \\== \"'10:00:00'\" then return '40.19'
+  end
+  if wordpos(option, \"'X' 'W'\") > 0 then return '40.904 1'
+  return ''
+
+check: procedure expose count
+  parse arg name, list, fault
+  count += 1
+  given = ''
+  signal on syntax
+  interpret 'answer =' name'('list')'
+  signal compare
+syntax:
+  given = condition('O')~code
+  values = condition('O')~additional
+  if wordpos(given, '40.19 40.29') == 0 then given = given values[2]
+  if word(given, 1) == '40.44' then given = given values[4]
+compare:
+  if given \\== fault then say name'('list') gives \"'given'\", not \"'fault'\"'
+  return
+",
+    );
+    assert_eq!(answers, format!("{}\n", 6 * 8 * 7 * (1 + 5 * 5)));
+}
+
+/// What an input separator meets for each letter an informat can start with: a format
+/// that takes none, a format that takes one, or no format.
+#[test]
+fn an_input_separator_is_checked_against_every_informat_letter() {
+    for letter in b'A'..=b'Z' {
+        let letter = char::from(letter);
+        for separator in ["ab", "a", "-", ""] {
+            let fault = match (letter, separator) {
+                ('B' | 'D' | 'F' | 'L' | 'M' | 'T' | 'W', _) => format!("40.44¦DATE¦3¦{letter}¦5"),
+                (_, "ab" | "a") => format!("40.43¦DATE¦5¦{separator}"),
+                ('E' | 'I' | 'N' | 'O' | 'S' | 'U', _) => "40.44¦DATE¦2¦junk¦5".to_owned(),
+                _ => format!("40.904¦DATE¦3¦BDEFINOSTU¦{letter}"),
+            };
+            let call = format!("say date('S','junk','{letter}',,'{separator}')\n");
+            let (code, stderr) = failure(call.as_bytes());
+            assert_eq!(code, 216, "{call}: {stderr}");
+            assert!(
+                stderr.contains(&expand(&format!("⟨{fault}⟩"))),
+                "{call}: {stderr}"
+            );
+        }
+    }
+}
+
+#[test]
+fn faults_of_one_call_are_reported_in_their_order() {
+    for (call, fault) in [
+        ("date('',,'')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦"),
+        ("time('','x','q')", "40.904¦TIME¦1¦CEFHLMNORST¦"),
+        ("time(,,'')", "40.5¦TIME¦2"),
+        ("date('N',,'')", "40.5¦DATE¦2"),
+        ("date('x',,'q')", "40.5¦DATE¦2"),
+        ("date('N',,'S','')", "40.5¦DATE¦2"),
+        ("date('x','y','')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('N','x','q')", "40.904¦DATE¦3¦BDEFINOSTU¦Q"),
+        ("date(,'x','')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("time('x','y','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("time('N','x','q')", "40.904¦TIME¦3¦CFHLMNOST¦Q"),
+        ("date('W','x','','-')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("time('E','x','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("time('R','x','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("date('S','x','','--')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('S','x','','-','--')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('x','x','','-')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('W','x','q','-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W','x','N','-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('S','x','W','-','-')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','x','q','--')", "40.43¦DATE¦4¦--"),
+        ("date('W','junk','Q','-','ab')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W','junk','Q','ab','cd')", "40.44¦DATE¦1¦W¦4"),
+        ("date('X','junk','N','-')", "40.44¦DATE¦1¦X¦4"),
+        ("date('X','junk','N','ab')", "40.44¦DATE¦1¦X¦4"),
+        ("date('W','20260101','S','')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W',,,'-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('X',,,'-')", "40.44¦DATE¦1¦X¦4"),
+        ("date('S','junk','Q','--','ab')", "40.43¦DATE¦4¦--"),
+        ("date('S',,,'ab')", "40.43¦DATE¦4¦ab"),
+        ("date('S','junk','Q',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('X','junk','N',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('X','junk','Q',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('S','junk','N',,'a')", "40.43¦DATE¦5¦a"),
+        ("date('S','junk','Q',,'-')", "40.904¦DATE¦3¦BDEFINOSTU¦Q"),
+        ("date('S','junk','W',,'ab')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','junk','D',,'a')", "40.44¦DATE¦3¦D¦5"),
+        ("date('S','junk','W',,'-')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','junk','D','','-')", "40.44¦DATE¦3¦D¦5"),
+        ("date('S',,,,'ab')", "40.5¦DATE¦2"),
+        ("date('',,,'ab')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦"),
+        ("time('E','x','q')", "40.29¦TIME¦E"),
+        ("time('E','x')", "40.29¦TIME¦E"),
+        ("time('E',,'')", "40.5¦TIME¦2"),
+        ("date('x','y')", "40.19¦DATE¦y¦N"),
+        ("date('x','')", "40.19¦DATE¦¦N"),
+        ("date('S','x','N','')", "40.19¦DATE¦x¦N"),
+        ("time('x','y')", "40.19¦TIME¦y¦N"),
+        ("date('x')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦X"),
+        ("time('x')", "40.904¦TIME¦1¦CEFHLMNORST¦X"),
+    ] {
+        let (code, stderr) = failure(format!("say {call}\n").as_bytes());
+        assert_eq!(code, 216, "{call}: {stderr}");
+        assert!(
+            stderr.contains(&expand(&format!("⟨{fault}⟩"))),
+            "{call}: {stderr}"
+        );
+    }
+}
+
 #[test]
 fn time_every_output_letter_from_a_fixed_normal_input() {
     for (probe, expected) in [
@@ -487,16 +632,8 @@ fn time_f_and_t_round_trip_through_their_own_style() {
     assert_eq!(output(b"say time('T','0','T')\n"), "0\n");
 }
 
-/// The module doc's own corrected divergence claim, both halves: `N`/
-/// `C`/`L` agree with the oracle for a date-shaped output because
-/// the oracle's date parse's unconditional `day=1;month=1;year=1` runs
-/// identically on both sides, while `H`/`S`/`M` diverge because they
-/// bypass that reset entirely and land on the oracle's own `year == 0`
-/// instead -- each of the six numbers below is measured directly
-/// against the real oracle, not derived.
 #[test]
-fn time_n_c_l_agree_with_the_oracle_but_h_s_m_do_not() {
-    // N/C/L: identical on both sides.
+fn a_time_read_as_n_c_or_l_is_on_the_first_day() {
     assert_eq!(output(b"say time('F','12:34:56','N')\n"), "45296000000\n");
     assert_eq!(output(b"say time('F','1:23pm','C')\n"), "48180000000\n");
     assert_eq!(
@@ -505,19 +642,8 @@ fn time_n_c_l_agree_with_the_oracle_but_h_s_m_do_not() {
     );
 }
 
-/// `H`/`S`/`M` crossed with `F`/`T`: the real, six-case divergence the
-/// module doc names -- this crate's own answer, pinned as *this
-/// crate's* answer rather than the oracle's, which the doc comment on
-/// [`super::Timestamp::year_day`] already covers separately (a
-/// `monthStarts[-1]` read this build happens to answer with `0`,
-/// worked through the oracle's own arithmetic by hand for each of
-/// these six and confirmed against a live run: the oracle answers
-/// `-31604400000000`/`-62167201200` for `H`, `-31622370000000`/
-/// `-62167219170` for `S`, and `-31617000000000`/`-62167213800` for
-/// `M` -- none of which this test asserts, because pinning the
-/// oracle's own undefined-behaviour output is not this test's job).
 #[test]
-fn time_h_s_m_diverge_from_the_oracle_for_a_date_shaped_output() {
+fn a_time_read_as_h_s_or_m_is_on_the_first_day() {
     assert_eq!(output(b"say time('F','5','H')\n"), "18000000000\n");
     assert_eq!(output(b"say time('T','5','H')\n"), "-62135578800\n");
     assert_eq!(output(b"say time('F','30','S')\n"), "30000000\n");
@@ -551,8 +677,6 @@ fn letters_from_other_dialects_are_rejected_here_too() {
     }
 }
 
-// ---- TIME's conversion-form errors ----
-
 /// A malformed `intime` is 40.19, and `TIME` never supplies a fifth
 /// argument to disagree with `DATE`'s own "argument 2"/"argument 3"
 /// fixed text.
@@ -563,11 +687,8 @@ fn time_conversion_errors_are_40_19() {
     assert!(stderr.contains(&expand("⟨40.19¦TIME¦99¦H⟩")), "{stderr}");
 }
 
-/// Supplying an `intime` while asking for the elapsed-time output
-/// styles is refused outright, before the input is even parsed --
-/// 40.29, naming the **output** style.
 #[test]
-fn time_r_or_e_with_an_intime_is_refused_up_front() {
+fn time_r_or_e_with_an_intime_is_refused() {
     let (code, stderr) = failure(b"call time 'r', '12:00:00'\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(stderr.contains(&expand("⟨40.29¦TIME¦R⟩")), "{stderr}");
@@ -587,24 +708,11 @@ fn times_option2_requires_intime() {
     assert_eq!(output(b"say time('S', '00:00:01', 'N')\n"), "1\n");
 }
 
-// ---- DATE's arity quirk: an interior omission can still be required ----
-
-/// `date('S',,'S')` -- position 2 omitted, position 3 supplied -- is
-/// 40.5, because supplying `option2` without `indate` is meaningless;
-/// `check_arity`'s own `(min, max)` model cannot express this, so
-/// `date` checks its own positions (`builtin.rs`'s own module doc
-/// names this exact probe). Paired with the adjacent success: `date()`
-/// and `date('S')` both succeed with **no** second argument at all.
 #[test]
-fn dates_option2_without_indate_is_missing_not_omitted() {
+fn an_option2_without_an_indate_is_a_missing_argument() {
     let (code, stderr) = failure(b"call date 'S', , 'S'\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(stderr.contains(&expand("⟨40.5¦DATE¦2⟩")), "{stderr}");
-    // `.ends_with('\n')` alone is vacuous here -- `SAY` always appends
-    // one, so the whole check would be carried by `output()`'s own
-    // exit-0 assertion. The normal-format day is 1 or 2 digits, so
-    // `"D Mon YYYY\n"` is 11 or 12 bytes; the standard format is
-    // always exactly 8 digits, so `"YYYYMMDD\n"` is always 9.
     let normal = output(b"say date()\n");
     assert!(
         (11..=12).contains(&normal.len()),
@@ -617,8 +725,6 @@ fn dates_option2_without_indate_is_missing_not_omitted() {
         "expected an 8-digit date, got {standard:?}"
     );
 }
-
-// ---- separators ----
 
 /// A separator argument that is not a single non-alphanumeric byte (nor
 /// the null string) is 40.43, and a style incompatible with any output
@@ -668,27 +774,14 @@ fn an_input_separator_incompatible_with_the_input_style_is_40_44() {
     assert!(stderr.contains(&expand("⟨40.44¦DATE¦3¦W¦5⟩")), "{stderr}");
 }
 
-/// A parse failure with an input separator supplied reports the
-/// *incompatible-format* shape (40.44, naming the whole `indate` value)
-/// rather than the plain conversion error (40.19) the identical
-/// malformed input gets with no separator at all -- the pair that tells
-/// the two error paths apart.
 #[test]
-fn a_parse_failure_with_an_input_separator_is_40_44_not_40_19() {
+fn an_invalid_date_with_an_input_separator_is_40_44() {
     let (code, stderr) = failure(b"call date , '1 May 2022', , , '-'\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(
         stderr.contains(&expand("⟨40.44¦DATE¦2¦1 May 2022¦5⟩")),
         "{stderr}"
     );
-    // The adjacent success is not that same input again: `'1 May
-    // 2022'` disagrees only with the *explicit* `-` separator above --
-    // under `N`'s own default separator (a blank) it is a
-    // perfectly good normal-format date, which is the reason the
-    // separator-incompatible path exists at all rather than every
-    // wrong separator falling straight through to 40.19. A date that
-    // is malformed regardless of separator is what pins "no isep at
-    // all is the plain 40.19" instead.
     let (code, stderr) = failure(b"call date , '1 Zzz 2022'\n");
     assert_eq!(code, 216, "{stderr}");
     assert!(
@@ -696,8 +789,6 @@ fn a_parse_failure_with_an_input_separator_is_40_44_not_40_19() {
         "{stderr}"
     );
 }
-
-// ---- Rexx strings are byte strings ----
 
 /// A high byte in an option argument round-trips into the error's
 /// `found` field raw -- never through a lossy UTF-8 conversion. A control byte does **not** round-trip the same way: the
@@ -719,14 +810,6 @@ fn a_high_byte_round_trips_raw_and_a_control_byte_becomes_a_placeholder() {
     assert_eq!(code, 216, "{stderr}");
     assert!(stderr.contains("found \"?\"."), "{stderr}");
 }
-
-// The null string in an option argument is its own third case -- `found
-// ""`, already checked by
-// `the_empty_option_renders_as_the_empty_string_not_a_placeholder`,
-// above -- completing this alphabet's three required members (a byte
-// `>= 0x80`, a control byte, the null string) across the two tests.
-
-// ---- D15-adjacent: allocation and rooting ----
 
 /// A `DATE` result assigned to a variable survives every allocation a
 /// later clause makes, under `run_program_collect_every_alloc` (the

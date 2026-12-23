@@ -200,6 +200,8 @@ mod activation;
 use activation::{Activation, ActivationId, CallType, InstanceVar};
 mod activity;
 use activity::Activity;
+// The moment of a clause and the elapsed time, for DATE and TIME.
+mod clause_clock;
 
 // `Raised` (the payload of a real Rexx condition) and `Failure` (either a
 // `Loud` not-implemented marker or a `Raised` condition, the one type
@@ -1604,10 +1606,6 @@ struct Interp {
     /// `Network~nameServerAttempts` as set; `None` while it is the system's
     /// (`r[oosockets.dns.nameserverattempts]`).
     pub(crate) name_server_attempts: Option<u32>,
-    /// The clock reading `DATE` and `TIME` last took, and how many seconds the
-    /// program's time zone was ahead of UTC then: the zone is read with the
-    /// clock, so a `TZ` set later in the same clause does not move it.
-    clock_zone: (i64, i32),
     /// The `TZ` value the program's zone was last parsed from, and that zone,
     /// so `DATE` and `TIME` parse it again only when `TZ` changes.
     zone_cache: Option<(Option<Vec<u8>>, tz::TimeZone)>,
@@ -2850,7 +2848,6 @@ impl Interp {
             name_servers: None,
             name_server_timeout: None,
             name_server_attempts: None,
-            clock_zone: (0, 0),
             zone_cache: None,
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("/")),
             programs: plan::Programs::default(),
@@ -4256,7 +4253,6 @@ impl Interp {
             name_servers: _,
             name_server_timeout: _,
             name_server_attempts: _,
-            clock_zone: _,
             zone_cache: _,
             library_search: _,
             external_trace: _,

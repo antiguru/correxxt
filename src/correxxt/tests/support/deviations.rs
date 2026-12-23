@@ -14,7 +14,7 @@ pub struct Deviation {
     /// Active, and marked `untestable`: no rule, model or witness can check
     /// it in this repository's setup, and its chapter entry says why.
     pub untestable: bool,
-    /// The model tests (`numeric_model`, `stream_model`) and gate tables
+    /// The model tests (`numeric_cases`, `stream_model`) and gate tables
     /// (`gate_table_c`) whose oracle departures it licenses.
     pub models: Vec<String>,
     /// Its rows in `licensed_divergences.rs`'s table, by name.
