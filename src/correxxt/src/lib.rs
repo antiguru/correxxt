@@ -1831,11 +1831,6 @@ struct Interp {
     /// For a stem some other stem's `EXPOSE` made tails of, a weak reference
     /// to each such stem. The stems are not roots through this.
     stem_exposers: FxHashMap<ObjRef, Vec<ObjRef>>,
-    /// The trace lines being delivered, innermost last. Kept here and not on
-    /// the activity, which every switch moves: a delivery is pinned, so
-    /// another activity's runs only inside this one's pinned yield, and the
-    /// innermost is the running activity's whenever it is routing.
-    deliveries: Vec<crate::activity::Delivery>,
     /// A refusal a trace line's delivery met where no clause end of its
     /// activity is left to raise it: that activity, ending next, ends with it.
     trace_refusal: Option<Failure>,
@@ -2237,16 +2232,6 @@ struct Interp {
     /// waiting to be defined together once the last is, while
     /// [`Interp::install_class_members`] installs that side; `None` otherwise.
     instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
-    /// While [`Interp::run_loaded`] installs a program's directives, the
-    /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
-    /// `Some` says an install is running, the inner value is its caller's.
-    /// The install runs in the activation that then runs the main body, so
-    /// a `::CONSTANT` expression and a `::REQUIRES` prologue start from it.
-    install_caller: Option<Option<Settings>>,
-    /// While a package's directives install, how the activation that installs
-    /// them was entered, which a `::CONSTANT` expression's level lists below
-    /// it.
-    install_call: Option<CallType>,
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
@@ -2924,7 +2909,6 @@ impl Interp {
             executable_objects: method_rows::MethodRows::new(),
             executable_sources: FxHashMap::default(),
             stem_exposers: FxHashMap::default(),
-            deliveries: Vec::new(),
             trace_refusal: None,
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
@@ -3046,8 +3030,6 @@ impl Interp {
             untranslated: rustc_hash::FxHashSet::default(),
             translate_only: false,
             instance_installs: None,
-            install_caller: None,
-            install_call: None,
             pool: new_pool(),
         }
     }
@@ -3381,8 +3363,11 @@ impl Interp {
         if outermost {
             self.activity.outer_streams = None;
         }
-        let outer = self.install_caller.replace(caller_settings.clone());
-        let outer_call = self.install_call.replace(call_type);
+        let outer = self
+            .activity
+            .install_caller
+            .replace(caller_settings.clone());
+        let outer_call = self.activity.install_call.replace(call_type);
         // The activation this installs ahead of keeps the manager its package
         // had before the install.
         self.installing_managers.push((program_id, None));
@@ -3395,8 +3380,8 @@ impl Interp {
         if let Some(Some(manager)) = kept {
             self.roots.activity_mut().push_temp(manager);
         }
-        self.install_caller = outer;
-        self.install_call = outer_call;
+        self.activity.install_caller = outer;
+        self.activity.install_call = outer_call;
         if let Err(failure) = installed {
             // A table the install's prologues left goes with the run that
             // failed.
@@ -4122,7 +4107,6 @@ impl Interp {
             executable_sources: _,
             stem_exposers,
             // Plain counts, and a failure no other root set holds either.
-            deliveries: _,
             trace_refusal: _,
             traced_variable,
             method_flag_writes: _,
@@ -4256,8 +4240,6 @@ impl Interp {
             translate_only: _,
             // Names and method identities.
             instance_installs: _,
-            install_caller: _,
-            install_call: _,
             // Bytes and paths, no `ObjRef` in any of them: the interpreter's
             // own environment, current directory and `SETLOCAL` snapshots are
             // not the collector's.

@@ -82,7 +82,7 @@ impl Interp {
             return Err(Raised::insufficient_stack().into());
         }
         // Taken before the frame is pushed, as every activation's is.
-        let caller = self.install_caller.clone().flatten();
+        let caller = self.activity.install_caller.clone().flatten();
         let start = self.package_start(id, caller.as_ref());
         let made_for = executable.is_none().then_some((directive, class));
         let executable = match executable {
@@ -91,7 +91,7 @@ impl Interp {
         };
         let line = directive_clause(program, &program.directives[directive]).0;
         let saved_clause = self.save_clause_state();
-        let installing = self.install_call.map(|call_type| {
+        let installing = self.activity.install_call.map(|call_type| {
             let frame = self.roots.push_slots(0);
             let level_id = self.next_activation_id();
             let mut installing = Activation::new(

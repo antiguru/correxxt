@@ -68,8 +68,8 @@ impl IslandPayload for (Box<OffBaton>, correxxt_api::ffi::ThreadContext) {}
 // `ThreadContext` clone across the release, made before the release and
 // dropped after the reacquire; a pool thread's clone moves here and is dropped
 // under a lend. `Sync` is not granted. Per payload: the root pointer
-// `NonNull<Interp>` is dereferenced only by the thread it is lent to, while
-// its lender waits: by `Lent::interp`, and by `HostRef`'s `Deref` and
+// `NonNull<Interp>` is dereferenced only by the thread that holds the baton,
+// while the others wait for it: by `Lent::interp`, and by `HostRef`'s `Deref` and
 // `DerefMut` (`src/api/src/ffi.rs`) for a callback, which receives it through
 // `Island::host`. A native call's `(Box<OffBaton>, ThreadContext)` is taken
 // out by `PooledCall::run` under a lend, and the context, an `Rc`, is dropped
@@ -140,11 +140,15 @@ impl<'b> Lent<'b> {
 
     /// The interpreter, for as long as this lend.
     pub(crate) fn interp(&mut self) -> &mut Interp {
-        // SAFETY: the lender derived the pointer from its own `&mut Interp`
-        // and waits in `Baton::lend`, touching nothing, until this thread
-        // gives the baton back, which only this value's drop does. The answer
-        // borrows `self` uniquely, so it ends before that drop and no second
-        // borrow is live beside it.
+        // SAFETY: the pointer was derived from the `&mut Interp` of the thread
+        // that lent the baton or made the vacancy this thread serves. Only the
+        // baton's holder touches the interpreter: every other thread waits for
+        // the baton, and the borrows its frames keep are idle meanwhile, which
+        // `Interp`'s `PhantomPinned` allows ("Threads that take turns" above).
+        // The answer borrows `self` uniquely, so this thread makes no second
+        // one beside it. It ends before this value's drop gives the baton
+        // back; a server whose strand hands the baton on inside the borrow
+        // (`Baton::end_strand`) uses neither again, and forgets this value.
         unsafe { self.island.0.as_mut() }
     }
 }
@@ -249,16 +253,18 @@ pub(crate) fn serve_above(
 /// the callback's thread made above that lend, vacated with `island`
 /// ([`crate::baton::Baton::lend_serving`]): serves it as a pool thread does
 /// ([`Interp::serve_vacancy`]), on this thread's stack, `stack` its base and
-/// room as before the lend, and gives it back.
+/// room as before the lend, which hands the baton on as it ends.
 pub(crate) fn serve_handed(baton: &InterpBaton, island: Island, stack: (usize, usize)) {
     let mut root = island.take(baton);
-    // SAFETY: as in `wait_served`: this thread holds the baton by the vacancy
-    // handed to it, and the vacating thread touches the interpreter again
-    // only once it has the vacancy back, which this thread gives back only
-    // after the borrow ends. The lender's own borrow is idle meanwhile, as it
-    // is while its lend runs.
-    unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1);
-    baton.give_back();
+    // SAFETY: as in `Lent::interp`: this thread holds the baton by the vacancy
+    // handed to it, and the borrows of the threads that wait, its own below
+    // its lend among them, are idle meanwhile. Where `serve_vacancy` hands the
+    // baton on inside the borrow (`Baton::end_strand`) it answers true, and
+    // the borrow is not used again; where it answers false the borrow has
+    // ended before the vacancy is given back.
+    if !unsafe { root.as_mut() }.serve_vacancy(stack.0, stack.1) {
+        baton.give_back();
+    }
 }
 
 /// On the timer thread, a slice after a native call vacated the baton as the

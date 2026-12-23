@@ -484,7 +484,7 @@ impl Interp {
         program: &Rc<Program>,
         directive: usize,
     ) -> Option<(SlotFrame, SavedClauseState)> {
-        let call_type = self.install_call?;
+        let call_type = self.activity.install_call?;
         if self.frames().any(|activation| activation.program_id == id) {
             return None;
         }
@@ -799,7 +799,7 @@ impl Interp {
         // activation. Measured: a `DIGITS 4` package requiring an inheriting
         // file reports `digits()` 4 in that file's prologue, and so do both
         // run-time loads under `NUMERIC DIGITS 4`.
-        let requirer = match (from, &self.install_caller) {
+        let requirer = match (from, &self.activity.install_caller) {
             (Some(from), Some(caller)) => Some(self.start_settings(from, caller.as_ref())),
             _ => self
                 .running_activation()
@@ -2267,11 +2267,11 @@ impl Interp {
         let running = self
             .running_activation()
             .map(|activation| activation.settings.clone());
-        let outer = self.install_caller.replace(running.clone());
-        let outer_call = self.install_call.replace(CallType::Requires);
+        let outer = self.activity.install_caller.replace(running.clone());
+        let outer_call = self.activity.install_call.replace(CallType::Requires);
         let installed = self.install_directives(id, &program);
-        self.install_caller = outer;
-        self.install_call = outer_call;
+        self.activity.install_caller = outer;
+        self.activity.install_call = outer_call;
         if let Err(failure) = installed {
             self.seal_package_level(&failure, id);
             return Err(failure);
@@ -3084,7 +3084,7 @@ impl Interp {
             executable,
             arguments: args,
         };
-        let outer = self.install_call.take();
+        let outer = self.activity.install_call.take();
         let evaluated = self.eval_constant_expression(
             generated.program,
             &program,
@@ -3093,7 +3093,7 @@ impl Interp {
             (exprs, *root),
             None,
         );
-        self.install_call = outer;
+        self.activity.install_call = outer;
         match evaluated {
             Ok(_) => Ok(None),
             Err(failure) => {

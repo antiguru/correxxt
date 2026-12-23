@@ -923,6 +923,22 @@ fn a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop() 
     );
 }
 
+/// [`a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop`] while a third
+/// activity's calls, which outlast a slice, have another thread run the two that take turns: the
+/// guard is released there to the activity that `POKE` stopped. The oracle agrees under the gate.
+// spec: native.threads.attach.deviation.178, native.threads.blocking
+#[test]
+fn a_callback_waiting_for_a_guard_is_sent_again_where_another_thread_releases_it() {
+    assert_eq!(
+        run("attach-handoffserved", "handoffserved.rex"),
+        (
+            "poke\nended by poke\nended by poke\npaused until poke\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// [`a_guard_granted_to_the_activity_a_callback_stopped_sends_the_callback_again_behind_it`] where
 /// a thread of the extension calls `Halt` through the instance while `POKE` waits: the started
 /// activity and the main program each trap their HALT, and `POKE`, sent again, runs. The oracle

@@ -59,6 +59,18 @@ struct State<L> {
     turn: Option<L>,
     /// The numbers of the vacancies on a strand, in force or set aside.
     vacancies: std::collections::BTreeSet<u64>,
+    /// The lends their lenders are in [`Baton::lend`] for, each thread's
+    /// innermost last.
+    awaited: Vec<Awaiting>,
+}
+
+/// A lend whose lender is in [`Baton::lend`] for its end.
+struct Awaiting {
+    lender: thread::ThreadId,
+    number: u64,
+    /// Whether the lender serves a vacancy made above the lend
+    /// ([`Baton::lend_serving`]) rather than waiting for the lend's end.
+    serving: bool,
 }
 
 /// A strand set aside: its lends, innermost last, the thread the baton is
@@ -154,6 +166,16 @@ impl<L> Lend<L> {
 }
 
 impl<L> State<L> {
+    /// Notes whether the lender of the lend numbered `number` serves a
+    /// vacancy made above it.
+    fn set_serving(&mut self, number: u64, serving: bool) {
+        for awaited in &mut self.awaited {
+            if awaited.number == number {
+                awaited.serving = serving;
+            }
+        }
+    }
+
     /// The vacancy or lend numbered `number`, in the strand in force or one
     /// set aside, with whether it is in the strand in force.
     fn find(&self, number: u64) -> Option<(&Lend<L>, bool)> {
@@ -271,6 +293,7 @@ impl<L: Copy> Baton<L> {
                 made: 0,
                 turn: None,
                 vacancies: std::collections::BTreeSet::new(),
+                awaited: Vec::new(),
             }),
             changed: Condvar::new(),
             held_by: AtomicU64::new(0),
@@ -450,18 +473,57 @@ impl<L: Copy> Baton<L> {
         if state.waiting > 0 {
             self.changed.notify_all();
         }
+        state.awaited.push(Awaiting {
+            lender: me,
+            number,
+            serving: false,
+        });
         while state.find(number).is_some() || state.holder != Some(me) {
             if let Some(serve) = serve.as_mut()
                 && state.holder == Some(me)
                 && let Some(lent) = Self::handed_above(&state, number, me)
             {
+                state.set_serving(number, true);
                 drop(state);
                 serve(lent);
                 state = lock(&self.state);
+                state.set_serving(number, false);
                 continue;
             }
             state = self.await_change(state);
         }
+        state.awaited.retain(|awaited| awaited.number != number);
+    }
+
+    /// Whether the strand set aside last for `thread` to go on with may be
+    /// handed the baton: each lend on it that another thread made for a
+    /// callback is the innermost its lender awaits, so that the lend's end
+    /// finds the lender there. A lender that serves a vacancy above the lend
+    /// does not wait for it, save `returning`, which goes back to do so as it
+    /// hands the baton on.
+    pub(crate) fn may_go_on(
+        &self,
+        thread: thread::ThreadId,
+        returning: Option<thread::ThreadId>,
+    ) -> bool {
+        let state = lock(&self.state);
+        let Some(strand) = (state.parked.iter())
+            .rev()
+            .find(|parked| parked.thread == thread)
+        else {
+            return false;
+        };
+        (strand.lends.iter())
+            .filter(|lend| !lend.vacancy && lend.lender != thread)
+            .all(|lend| {
+                (state.awaited.iter())
+                    .rev()
+                    .find(|awaited| awaited.lender == lend.lender)
+                    .is_some_and(|awaited| {
+                        awaited.number == lend.number
+                            && (!awaited.serving || Some(lend.lender) == returning)
+                    })
+            })
     }
 
     /// What the vacancy in force was made with, where it is the base of the
@@ -563,7 +625,8 @@ impl<L: Copy> Baton<L> {
     /// Gives the baton lent to this thread back to its lender, and runs what
     /// a lend to itself left to run ([`Baton::lend_to_self`]). A vacancy
     /// handed to this thread that begins its strand ends the strand, and the
-    /// one set aside for its maker is in force again.
+    /// one set aside for its maker is in force again, or where its maker has
+    /// gone on, the one set aside last, whose thread is handed a turn.
     ///
     /// # Panics
     ///
@@ -590,10 +653,25 @@ impl<L: Copy> Baton<L> {
         );
         if lend.base {
             debug_assert!(state.lends.is_empty(), "a strand ended with lends in force");
-            let at = (state.parked.iter())
-                .position(|parked| parked.below == Some(lend.number))
-                .expect("a handed vacancy's strand set aside the one below it");
-            state.lends = state.parked.remove(at).lends;
+            let below = (state.parked.iter()).position(|parked| parked.below == Some(lend.number));
+            // Once the maker of the vacancy has gone on, only a thread whose
+            // job panicked gives the baton back so.
+            let at = below
+                .or_else(|| {
+                    state
+                        .parked
+                        .iter()
+                        .rposition(|parked| parked.below.is_none())
+                })
+                .expect("a strand is set aside while another is in force");
+            let resumed = state.parked.remove(at);
+            state.lends = resumed.lends;
+            if below.is_none() {
+                state.turn = Some(lend.lent);
+                self.set_holder(&mut state, Some(resumed.thread));
+                self.notify(state);
+                return;
+            }
         }
         self.set_holder(&mut state, Some(lend.lender));
         self.notify(state);
@@ -611,10 +689,6 @@ impl<L: Copy> Baton<L> {
     ///
     /// If this thread does not hold it, or no strand set aside is `to`'s to
     /// go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     pub(crate) fn hand_turn(&self, to: thread::ThreadId, lent: L) -> L {
         let me = me().1;
         let mut state = lock(&self.state);
@@ -648,10 +722,6 @@ impl<L: Copy> Baton<L> {
     ///
     /// If the strand in force is not that vacancy alone, or no strand set
     /// aside is `to`'s to go on with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the scheduler hands no turn yet")
-    )]
     pub(crate) fn end_strand(&self, to: thread::ThreadId, lent: L) {
         let me = me().1;
         let mut state = lock(&self.state);
@@ -1416,6 +1486,91 @@ mod tests {
             assert!(baton.held_here());
             assert!(!baton.has_vacancy(vacancy));
         });
+        baton.release();
+    }
+
+    /// A thread that gives the baton back by the vacancy it serves, once the
+    /// vacating thread has gone on past its call and handed it a turn, hands
+    /// that thread the baton: its strand is the one set aside last, though
+    /// not below the vacancy any longer.
+    #[test]
+    fn a_served_vacancy_given_back_after_its_maker_went_on_hands_the_maker_the_baton() {
+        let owned = Baton::<u8>::new();
+        let baton = &owned;
+        baton.acquire();
+        let main = std::thread::current().id();
+        let vacancy = baton.vacate(1);
+        let (handed, served) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let server = scope.spawn(move || {
+                assert_eq!(baton.await_lend(), 1);
+                handed.send(()).expect("the vacating thread waits");
+                assert_eq!(baton.hand_turn(main, 7), 8);
+                baton.give_back();
+                assert!(!baton.held_here());
+            });
+            let to = server.thread().id();
+            scope.spawn(move || {
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(1)
+                ));
+                baton.hand_vacancy(to);
+            });
+            served.recv().expect("the vacancy is handed on");
+            assert_eq!(baton.await_return(vacancy), Returned::Turn(7));
+            assert_eq!(baton.hand_turn(to, 8), 1);
+            assert!(baton.held_here());
+            assert_eq!(baton.lent(), None);
+            assert!(!baton.has_vacancy(vacancy));
+        });
+        baton.release();
+    }
+
+    /// A callback's thread vacates the baton above the lend it holds it by,
+    /// and its lender serves the vacancy: the callback's strand may not go on
+    /// meanwhile, as the lender would not be waiting where its lend ends,
+    /// until the lender goes back to that wait as it hands the baton on.
+    #[test]
+    fn a_callbacks_strand_may_not_go_on_while_its_lender_serves_above_it() {
+        let owned = Baton::<u8>::new();
+        let baton = &owned;
+        baton.acquire();
+        let main = std::thread::current().id();
+        let (vacated, open) = std::sync::mpsc::channel();
+        let (claimed, held) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let callback = scope.spawn(move || {
+                assert_eq!(baton.await_lend(), 1);
+                let vacancy = baton.vacate(2);
+                vacated.send(()).expect("the claimer waits");
+                held.recv().expect("the vacancy is claimed");
+                assert_eq!(baton.await_return(vacancy), Returned::Back);
+                baton.give_back();
+            });
+            let callback = callback.thread().id();
+            scope.spawn(move || {
+                open.recv().expect("the callback vacates");
+                assert!(matches!(
+                    baton.await_lend_or_vacancy(true, false),
+                    Awaited::Vacancy(2)
+                ));
+                claimed.send(()).expect("the callback waits");
+                assert_eq!(baton.lender_serving_below(), Some(main));
+                baton.hand_vacancy(main);
+            });
+            let mut served = Vec::new();
+            baton.lend_serving(callback, 1, |lent| {
+                served.push((
+                    lent,
+                    baton.may_go_on(callback, None),
+                    baton.may_go_on(callback, Some(main)),
+                ));
+                baton.give_back();
+            });
+            assert_eq!(served, [(2, false, true)]);
+        });
+        assert!(baton.held_here());
         baton.release();
     }
 
