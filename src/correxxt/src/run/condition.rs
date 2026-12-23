@@ -786,11 +786,33 @@ impl Interp {
         self.take_trapped_condition(raised, true, None, Some(clause))
     }
 
+    /// [`Interp::take_trapped_condition_in_frame`] in a temps frame of its own,
+    /// closed on every way out. The level that takes the condition goes on
+    /// running, so a temp left on its frame would hold the condition's objects
+    /// until the level ends, one set for each condition a loop takes.
+    ///
+    /// Nothing that leaves needs the frame. The activation holds the condition
+    /// object and the variable pool `RC`; a handler's exit value is not held by
+    /// this frame either, and its receiver roots it as it does any `EXIT`'s; and
+    /// a failure's objects are in the activity's own fields, which are roots.
+    fn take_trapped_condition(
+        &mut self,
+        raised: Box<Raised>,
+        catch: bool,
+        fired: Option<&[u8]>,
+        opening: Option<CatchOpening<'_, '_>>,
+    ) -> Result<Option<Option<ObjRef>>, Failure> {
+        let frame = self.roots.activity_mut().push_frame();
+        let taken = self.take_trapped_condition_in_frame(raised, catch, fired, opening);
+        self.roots.activity_mut().pop_frame(frame);
+        taken
+    }
+
     /// The condition information a trap that fired, or a CATCH clause, sets
     /// from `raised`. `fired` names the trap of the running activation that
     /// answered, which is removed once the `CALL ON` routines the clause owes
     /// have run and have not failed.
-    fn take_trapped_condition(
+    fn take_trapped_condition_in_frame(
         &mut self,
         mut raised: Box<Raised>,
         catch: bool,
@@ -1359,6 +1381,12 @@ impl Interp {
                 // the caller's own `call` line.
                 object: pending.object,
             }));
+        // The condition set aside is in this function alone while the handler
+        // runs, and `CONDITION('O')` answers its object again afterwards.
+        let frame = self.roots.activity_mut().push_frame();
+        if let Some(object) = enclosing_condition.as_ref().and_then(|set| set.object) {
+            self.roots.activity_mut().push_temp(object);
+        }
         let queued_before = self.activity.pending_traps.len();
         let here = self.activation().id;
         // `CallType::Subroutine` because a `CALL ON` handler is a `CALL`, and
@@ -1383,6 +1411,7 @@ impl Interp {
             pending.boundary = crate::TrapBoundary::Later;
         }
         self.activation_mut().replace_condition(enclosing_condition);
+        self.roots.activity_mut().pop_frame(frame);
         // A returning or failing handler leaves its trap enabled. EXIT
         // discards the pending calls for the activation it ended.
         if !matches!(ended, Ok(Ended::Exited(_)))
