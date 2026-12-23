@@ -575,8 +575,8 @@ fn an_installed_class_does_not_displace_the_environments_own_entry() {
     // the scanner interns a symbol upcased -- which is why the oracle
     // prints `The ARRAY class` for it and `The Array class` for the
     // environment's own.
-    assert_eq!(interp.classes().id_string(installed), "ARRAY");
-    assert_eq!(interp.classes().id_string(native), "Array");
+    assert_eq!(interp.classes().id_string(installed), b"ARRAY");
+    assert_eq!(interp.classes().id_string(native), b"Array");
 }
 
 /// A bare `::CLASS` is `subclass Object`, `metaclass Class`, which is what

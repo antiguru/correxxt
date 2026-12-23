@@ -389,7 +389,7 @@ impl ClassGraph {
         let source = self.classes[&class].instance_behaviour;
         let mut dict = self.behaviours[source.index()].dict.clone();
         for name in hidden {
-            dict.add_hidden(name);
+            dict.add_hidden(name.as_bytes());
         }
         let handle = self.alloc_behaviour();
         let behaviour = &mut self.behaviours[handle.index()];
@@ -488,11 +488,11 @@ impl ClassGraph {
     /// `~enhanced`'s merge of its methods into the dummy subclass's
     /// own instance dictionary, each defined at `scope`, `None` hiding the
     /// name, then the instance behaviour rebuilt in place.
-    pub fn enhance_instance_methods(
+    pub fn enhance_instance_methods<N: AsRef<[u8]>>(
         &mut self,
         class: ObjRef,
         scope: ObjRef,
-        methods: &[(String, Option<MethodId>)],
+        methods: &[(N, Option<MethodId>)],
     ) {
         self.bump_epoch();
         let def = self
@@ -501,8 +501,10 @@ impl ClassGraph {
             .expect("enhance_instance_methods: unknown class");
         for (name, method) in methods {
             match method {
-                Some(id) => def.own_instance_methods.add_method(name, scope, *id),
-                None => def.own_instance_methods.add_hidden(name),
+                Some(id) => def
+                    .own_instance_methods
+                    .add_method(name.as_ref(), scope, *id),
+                None => def.own_instance_methods.add_hidden(name.as_ref()),
             }
         }
         self.inputs.touch(class);
@@ -540,13 +542,13 @@ impl ClassGraph {
     /// -- which is where a `::METHOD uninit CLASS` lands.
     pub fn check_uninit(&mut self, class: ObjRef) {
         let instance = self.behaviour_handle(class, Side::Instance);
-        if self.behaviours[instance.index()].dict.has_method("UNINIT") {
+        if self.behaviours[instance.index()].dict.has_method(b"UNINIT") {
             self.classes.get_mut(&class).unwrap().has_uninit = true;
         }
         let class_side = self.behaviour_handle(class, Side::Class);
         if self.behaviours[class_side.index()]
             .dict
-            .has_method("UNINIT")
+            .has_method(b"UNINIT")
             && !self.uninit_classes.contains(&class)
         {
             self.uninit_classes.push(class);
@@ -608,7 +610,7 @@ impl ClassGraph {
 
     /// Records the method `class`'s own instance dictionary holds under
     /// `name`, which the change about to be made replaces or removes.
-    fn note_dropped(&mut self, class: ObjRef, name: &str) {
+    fn note_dropped(&mut self, class: ObjRef, name: &[u8]) {
         let def = &self.classes[&class];
         if def.rexx_defined {
             return;
@@ -828,14 +830,15 @@ impl ClassGraph {
     /// are updated in place, so the instances made before the call see the
     /// change as the ones made after it do (`r[class.methods.late]`), and
     /// so do the class objects whose metaclass is among them.
-    pub fn define(&mut self, class: ObjRef, name: &str, method: MethodId) {
+    pub fn define(&mut self, class: ObjRef, name: impl AsRef<[u8]>, method: MethodId) {
+        let name = name.as_ref();
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         let kept = self.has_own_entry(class, name);
         self.note_dropped(class, name);
         let def = self.classes.get_mut(&class).expect("define: unknown class");
         def.own_instance_methods.replace_method(name, class, method);
-        if name.eq_ignore_ascii_case("UNINIT") {
+        if name.eq_ignore_ascii_case(b"UNINIT") {
             def.has_uninit = true;
         }
         self.redefine(class, prior, kept, &[name], true);
@@ -849,18 +852,18 @@ impl ClassGraph {
     /// and how often a rebuilt behaviour's version moves. Where that equivalence needs
     /// more than this checks -- a name given twice, a name `class` already defines,
     /// `UNINIT` -- the calls are made one by one.
-    pub fn define_all(&mut self, class: ObjRef, methods: &[(String, MethodId)]) {
+    pub fn define_all<N: AsRef<[u8]>>(&mut self, class: ObjRef, methods: &[(N, MethodId)]) {
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         let def = &self.classes[&class];
-        let mut names: Vec<String> = methods
+        let mut names: Vec<Vec<u8>> = methods
             .iter()
-            .map(|(name, _)| name.to_ascii_uppercase())
+            .map(|(name, _)| name.as_ref().to_ascii_uppercase())
             .collect();
         let together = methods.len() > 1
             && names
                 .iter()
-                .all(|name| name != "UNINIT" && !def.own_instance_methods.contains(name))
+                .all(|name| name != b"UNINIT" && !def.own_instance_methods.contains(name))
             && {
                 names.sort_unstable();
                 names.windows(2).all(|pair| pair[0] != pair[1])
@@ -877,7 +880,7 @@ impl ClassGraph {
             .expect("define_all: unknown class");
         for (name, method) in methods {
             def.own_instance_methods
-                .replace_method(name, class, *method);
+                .replace_method(name.as_ref(), class, *method);
         }
         // Every name is new to the class, so the behaviours are rebuilt whole.
         self.redefine(class, prior, false, &[], true);
@@ -885,7 +888,8 @@ impl ClassGraph {
 
     /// The bootstrap hiding of a method, and `~define` given no method: a
     /// `.nil` tombstone under `name`.
-    pub fn hide(&mut self, class: ObjRef, name: &str) {
+    pub fn hide(&mut self, class: ObjRef, name: impl AsRef<[u8]>) {
+        let name = name.as_ref();
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         let kept = self.has_own_entry(class, name);
@@ -900,7 +904,8 @@ impl ClassGraph {
 
     /// `~define` with `.nil` as the method: [`ClassGraph::hide`] with the
     /// mark [`MethodSlot::Withdrawn`], which `Class~method` does not answer.
-    pub fn withdraw(&mut self, class: ObjRef, name: &str) {
+    pub fn withdraw(&mut self, class: ObjRef, name: impl AsRef<[u8]>) {
+        let name = name.as_ref();
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         let kept = self.has_own_entry(class, name);
@@ -916,7 +921,8 @@ impl ClassGraph {
     /// `~delete`, and the bootstrap removal of a method: take `name` out of
     /// `class`'s own instance dictionary. Answers whether there was anything to
     /// remove; only then is anything rebuilt.
-    pub fn delete(&mut self, class: ObjRef, name: &str) -> bool {
+    pub fn delete(&mut self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
+        let name = name.as_ref();
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         self.note_dropped(class, name);
@@ -935,14 +941,18 @@ impl ClassGraph {
     /// `~defineMethods`: a whole table of names in one mutation, which replaces one
     /// method per entry and cascades once for the whole table rather than once per
     /// name, so no send sees part of the table (`r[class.methods.whole]`).
-    pub fn define_methods(&mut self, class: ObjRef, methods: &[(String, Option<MethodId>)]) {
+    pub fn define_methods<N: AsRef<[u8]>>(
+        &mut self,
+        class: ObjRef,
+        methods: &[(N, Option<MethodId>)],
+    ) {
         self.bump_epoch();
         let prior = self.inputs.changed(class);
         let kept = methods
             .iter()
-            .all(|(name, _)| self.has_own_entry(class, name));
+            .all(|(name, _)| self.has_own_entry(class, name.as_ref()));
         for (name, _) in methods {
-            self.note_dropped(class, name);
+            self.note_dropped(class, name.as_ref());
         }
         let def = self
             .classes
@@ -951,19 +961,20 @@ impl ClassGraph {
         for (name, method) in methods {
             match method {
                 Some(id) => {
-                    def.own_instance_methods.replace_method(name, class, *id);
+                    def.own_instance_methods
+                        .replace_method(name.as_ref(), class, *id);
                     // The uninit check reads the flattened
                     // behaviour; this crate's `has_uninit` is the same fact
                     // asked of the name being installed, exactly as
                     // `define` above asks it.
-                    if name.eq_ignore_ascii_case("UNINIT") {
+                    if name.as_ref().eq_ignore_ascii_case(b"UNINIT") {
                         def.has_uninit = true;
                     }
                 }
-                None => def.own_instance_methods.hide_method(name),
+                None => def.own_instance_methods.hide_method(name.as_ref()),
             }
         }
-        let names: Vec<&str> = methods.iter().map(|(name, _)| name.as_str()).collect();
+        let names: Vec<&[u8]> = methods.iter().map(|(name, _)| name.as_ref()).collect();
         self.redefine(class, prior, kept, &names, true);
     }
 
@@ -983,14 +994,16 @@ impl ClassGraph {
     /// names in the order it did, a rebuild would enter the names in the
     /// order it did, and the behaviour lists them, as `Class~methods` does,
     /// in the order a rebuild would. Any other is rebuilt whole.
-    fn redefine(&mut self, class: ObjRef, prior: u64, kept: bool, names: &[&str], cascade: bool) {
+    fn redefine(&mut self, class: ObjRef, prior: u64, kept: bool, names: &[&[u8]], cascade: bool) {
         if !cascade {
             return;
         }
         self.inputs.touch(class);
-        let uninit = names.iter().any(|name| name.eq_ignore_ascii_case("UNINIT"));
+        let uninit = names
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(b"UNINIT"));
         // A table may name one method twice; each name is recomputed once.
-        let mut keys: Vec<String> = Vec::new();
+        let mut keys: Vec<Vec<u8>> = Vec::new();
         if kept {
             keys = names.iter().map(|name| name.to_ascii_uppercase()).collect();
             keys.sort_unstable();
@@ -1082,9 +1095,9 @@ impl ClassGraph {
 
     /// Whether `class`'s own instance dictionary holds an entry under `name`,
     /// tombstone included.
-    fn has_own_entry(&self, class: ObjRef, name: &str) -> bool {
+    fn has_own_entry(&self, class: ObjRef, name: &[u8]) -> bool {
         let own = &self.classes[&class].own_instance_methods;
-        if name.bytes().any(|b| b.is_ascii_lowercase()) {
+        if name.iter().any(u8::is_ascii_lowercase) {
             own.has_entry(&name.to_ascii_uppercase())
         } else {
             own.has_entry(name)
@@ -1100,7 +1113,7 @@ impl ClassGraph {
         changed: ObjRef,
         prior: u64,
         kept: bool,
-        keys: &[String],
+        keys: &[Vec<u8>],
         uninit: bool,
     ) {
         let handle = self.classes[&class].instance_behaviour;
@@ -1149,7 +1162,7 @@ impl ClassGraph {
     /// by the cascade, every other name left as it stands, as a rebuild of a
     /// behaviour that differs from its inputs' cascade only under `keys`
     /// would make it.
-    fn recompute_names(&mut self, class: ObjRef, keys: &[String]) {
+    fn recompute_names(&mut self, class: ObjRef, keys: &[Vec<u8>]) {
         let mut made = MethodDict::new();
         Self::cascade_names(&self.classes, class, &mut made, keys);
         let handle = self.classes[&class].instance_behaviour;
@@ -1184,7 +1197,7 @@ impl ClassGraph {
         classes: &NameMap<ObjRef, ClassDef>,
         class: ObjRef,
         target: &mut MethodDict,
-        keys: &[String],
+        keys: &[Vec<u8>],
     ) {
         let def = &classes[&class];
         for &sup in def.superclasses.iter().rev() {
@@ -1213,7 +1226,8 @@ impl ClassGraph {
     /// before any subclass yet exists. This crate's own tests use it to seed a
     /// mixin's class-side method before any class `inherit`s it, which is
     /// exactly that restriction in miniature.
-    pub fn class_define(&mut self, class: ObjRef, name: &str, method: MethodId) {
+    pub fn class_define(&mut self, class: ObjRef, name: impl AsRef<[u8]>, method: MethodId) {
+        let name = name.as_ref();
         self.bump_epoch();
         let handle = {
             let def = self
@@ -1477,7 +1491,7 @@ impl ClassGraph {
         let handle = self.behaviour_handle(class, Side::Class);
         let behaviour = &mut self.behaviours[handle.index()];
         for name in names {
-            behaviour.dict.remove_scoped(name, scope);
+            behaviour.dict.remove_scoped(name.as_bytes(), scope);
         }
         behaviour.version += 1;
     }
@@ -1543,7 +1557,8 @@ impl ClassGraph {
     /// dictionary -- the same set [`Self::own_instance_method_names`]
     /// enumerates, asked about one name so a caller does not build the set to
     /// throw it away.
-    pub fn has_own_instance_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn has_own_instance_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
+        let name = name.as_ref();
         self.classes[&class].own_instance_methods.has_method(name)
     }
 
@@ -1552,7 +1567,8 @@ impl ClassGraph {
     /// parts from [`Self::has_own_instance_method`] beside it: a hidden name is
     /// `Some(MethodSlot::Hidden)` here and `false` there, and the two answer
     /// the same way round.
-    pub fn own_instance_slot(&self, class: ObjRef, name: &str) -> Option<MethodSlot> {
+    pub fn own_instance_slot(&self, class: ObjRef, name: impl AsRef<[u8]>) -> Option<MethodSlot> {
+        let name = name.as_ref();
         self.classes[&class].own_instance_methods.slot(name)
     }
 
@@ -1576,10 +1592,11 @@ impl ClassGraph {
     pub fn repoint_instance_method(
         &mut self,
         class: ObjRef,
-        name: &str,
+        name: impl AsRef<[u8]>,
         old: MethodId,
         new: MethodId,
     ) {
+        let name = name.as_ref();
         self.bump_epoch();
         self.classes
             .get_mut(&class)
@@ -1641,7 +1658,8 @@ impl ClassGraph {
     }
 
     /// `~hasMethod` against a specific handle, the one an instance holds.
-    pub fn has_method_at(&self, handle: BehaviourHandle, name: &str) -> bool {
+    pub fn has_method_at(&self, handle: BehaviourHandle, name: impl AsRef<[u8]>) -> bool {
+        let name = name.as_ref();
         self.behaviours[handle.index()].dict.has_method(name)
     }
 
@@ -1653,7 +1671,7 @@ impl ClassGraph {
 
     /// Every defined entry of a specific handle's dictionary, as
     /// [`MethodDict::defined_entries`] lists them.
-    pub fn defined_entries_at(&self, handle: BehaviourHandle) -> Vec<(String, ObjRef, MethodId)> {
+    pub fn defined_entries_at(&self, handle: BehaviourHandle) -> Vec<(Vec<u8>, ObjRef, MethodId)> {
         self.behaviours[handle.index()]
             .dict
             .defined_entries()
@@ -1673,7 +1691,12 @@ impl ClassGraph {
     }
 
     /// An ordinary (unscoped) lookup against a specific handle.
-    pub fn lookup_at(&self, handle: BehaviourHandle, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup_at(
+        &self,
+        handle: BehaviourHandle,
+        name: impl AsRef<[u8]>,
+    ) -> Option<(ObjRef, MethodId)> {
+        let name = name.as_ref();
         self.behaviours[handle.index()].dict.lookup(name)
     }
 
@@ -1682,9 +1705,10 @@ impl ClassGraph {
     pub fn lookup_from_scope_at(
         &self,
         handle: BehaviourHandle,
-        name: &str,
+        name: impl AsRef<[u8]>,
         start_scope: ObjRef,
     ) -> Option<(ObjRef, MethodId)> {
+        let name = name.as_ref();
         self.behaviours[handle.index()]
             .dict
             .lookup_from_scope(name, start_scope)
@@ -1712,13 +1736,15 @@ impl ClassGraph {
 
     /// `~hasMethod` against `class`'s *current* instance behaviour --
     /// what `.class~new~hasMethod(name)` would answer right now.
-    pub fn has_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn has_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
+        let name = name.as_ref();
         self.has_method_at(self.instance_behaviour_handle(class), name)
     }
 
     /// `~hasMethod` sent to the class object itself, against `class`'s
     /// current class behaviour.
-    pub fn class_has_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn class_has_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
+        let name = name.as_ref();
         self.has_method_at(self.class_behaviour_handle(class), name)
     }
 }

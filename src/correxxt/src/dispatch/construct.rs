@@ -185,7 +185,7 @@ pub(super) fn native_as_instance(
     base: ObjRef,
 ) -> Result<(), Failure> {
     if interp.classes().is_abstract(class) {
-        let id = interp.classes().id_string(class).as_bytes().to_vec();
+        let id = interp.classes().id_string(class).to_vec();
         return Err(Raised::abstract_class(&id).into());
     }
     let behaviour = interp.classes().instance_behaviour_handle(class);
@@ -498,7 +498,7 @@ pub(super) fn native_unsupported_new(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let id = interp.class_id_text(class).as_bytes().to_vec();
+    let id = interp.class_id_text(class).to_vec();
     Err(Raised::unsupported_new_method(&id).into())
 }
 

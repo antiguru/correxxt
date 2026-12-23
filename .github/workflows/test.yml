@@ -721,9 +721,10 @@ jobs:
           test -d oodocs
       - name: Install the 32-bit libraries and the tools the tests run
         # zlib is the one library the i686 compiler itself needs beyond the C library.
+        # libcrypt is what `SysCrypt` loads.
         run: |
           sudo dpkg --add-architecture i386
-          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 subversion time
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 libcrypt1:i386 subversion time
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
