@@ -2570,3 +2570,41 @@ and rows so that the file cannot be read back or a row is lost, and answers
 the closing qualifier and fields with line ends. As there, a value that is a field
 in qualifiers already is written as it is, so it is read back without them. Ruled
 by the owner on 2026-12-23 (#2070).
+
+## 262. EXECIO loses no data
+
+correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in seven cases where
+ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
+command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
+something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
+"EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
+chapter 2, "EXECIO".
+
+* A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
+  `DISKR` opens for input and only `DISKRU` for update. CMS opens a file for reading
+  when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
+  Reference, SC24-6262-74, "FSREAD", usage note 16).
+* A line keeps what comes after a `'00'x`. ooRexx's cuts it there. Neither manual
+  gives that character a meaning in a line. In CMS a null line is one of length 0, and
+  a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
+* `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
+  `SKIP` reads lines and puts them nowhere.
+* A number of lines above 2,147,483,647 is taken as it is. ooRexx's takes it modulo
+  4,294,967,296. CMS allows every whole number from 0 on and TSO/E every decimal
+  number, and neither names a limit.
+* `DISKW` without a line to write leaves a file alone that is not open: with a count of
+  0, and with `*` or a higher count where the queue is empty or the stem has no line.
+  ooRexx's makes the file, or empties it if it is there, so that a program that closes a
+  file twice loses it. Both manuals do no input or output for a count of 0 but to close
+  an open file, and in TSO/E to open one with `OPEN`, which `HostEmu` doesn't have.
+  TSO/E says the same of `*` without a line. For a higher count neither says what
+  becomes of the file, but CMS always writes behind what a file has, so it is never
+  emptied there. The owner chose IBM's rule on 2026-12-23.
+* A read that fails answers 103 and raises `FAILURE`. ooRexx's takes it for the end of
+  the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
+  operation ("FSREAD"), and in TSO/E 20.
+* Lines that can't be written answer 113 on a full disk and 103 after any other error.
+  ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
+  same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
+  for a full disk and 3 for an input or output error. The owner chose CMS's on
+  2026-12-23.

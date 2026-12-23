@@ -1,19 +1,20 @@
 # Extension libraries
 
-`rxmath`, `rxregexp`, `rxunixsys`, `rxsock` and `oosockets` are built into the interpreter as Rust
-internal packages: naming them binds to Rust before any `dlopen`, and no `.so` is involved. The Rexx
-packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
-`smtp.cls`, `oosockets.cls`) are written for correxxt and compiled into the interpreter
-(`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has missed,
-so a file of that name on the search path is loaded in its place, but where one of these packages
-requires another, it finds that one before any file. `logicalwrapper.cls`, `json.cls`, `yaml.cls`,
-`csvStream.cls`, `dateparser.cls` and `checksum.cls` are written for correxxt in the same way and
-belong to no library. The Rust routines such a package calls are in one internal library,
-`correxxt_packages`, whose name no library of a program has. `oosockets` and `oosockets.cls` are
-nightly-only: the stable build has neither, though their code is compiled into it
-(`experimental.md`, Nightly-only packages). `hostemu` and `orxncurses` stay C extensions, built
-unmodified from `third_party/ooRexx` against `include/` by `scripts/build-extensions.sh` and loaded
-through the native API. Only the upstream tier of the tests builds them.
+`rxmath`, `rxregexp`, `rxunixsys`, `rxsock`, `hostemu` and `oosockets` are built into the
+interpreter as Rust internal packages: naming them binds to Rust before any `dlopen`, and no `.so`
+is involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
+`streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and compiled
+into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every
+search route has missed, so a file of that name on the search path is loaded in its place, but where
+one of these packages requires another, it finds that one before any file. `logicalwrapper.cls`,
+`json.cls`, `yaml.cls`, `csvStream.cls`, `dateparser.cls` and `checksum.cls` are written for
+correxxt in the same way and belong to no library. The Rust routines such a package calls are in one
+internal library, `correxxt_packages`, whose name no library of a program has. `oosockets` and
+`oosockets.cls` are nightly-only: the stable build has neither, though their code is compiled into
+it (`experimental.md`, Nightly-only packages). `orxncurses` stays a C extension, built unmodified
+from `third_party/ooRexx` against `include/` by `scripts/build-extensions.sh` and loaded through the
+native API. Only the upstream tier of the tests builds it, and ooRexx's `hostemu` with it, which the
+tests load under another name to check the classic API with it.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
 `unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
@@ -247,6 +248,10 @@ see; `Network`'s are class methods and unguarded.
 * **`csvStream.cls`**: `csvStream`, all in Rexx. It reads the header through the stream itself, or
   through a second one where the stream is open only for writing, and remembers where it ends.
   `close` writes the file again when the header changed, as ooRexx's does.
+* **`hostemu`**: the environment `HostEmu`, which a load of the library adds to the instance
+  (`src/correxxt/src/builtin/hostemu.rs`). To `.CommandHandler` it is a `SUBCOM` handler, as
+  ooRexx's is a classic one. Each file has one handle with a read buffer, so that a write after a
+  read goes to the place of the next line. The open files belong to the instance.
 * **`dateparser.cls`**: `DateParser`, `DateFormatter` and `DateFormats`, all in Rexx. One method
   walks a template and sends a message for each of its parts, and a private class for each
   direction answers these messages, so both directions read a template in the same way.

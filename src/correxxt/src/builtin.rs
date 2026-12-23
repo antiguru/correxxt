@@ -32,6 +32,7 @@ pub(crate) mod registrations;
 /// The native of the shipped `checksum.cls`, run in Rust.
 pub(crate) mod checksum;
 /// The native of the shipped `json.cls`, run in Rust.
+pub(crate) mod hostemu;
 pub(crate) mod json;
 #[cfg(any(unix, windows))]
 mod native_args;

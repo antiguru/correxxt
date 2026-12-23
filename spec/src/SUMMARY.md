@@ -216,6 +216,7 @@
   - [Windows-only functions](rexxutil/windows.md)
 - [The rxmath library](rxmath/index.md)
   - [The trigonometric functions](rxmath/trigonometry.md)
+- [The hostemu library](hostemu/index.md)
 - [The rxunixsys library](rxunixsys/index.md)
   - [SysGetpid](rxunixsys/sysgetpid.md)
   - [SysGetppid](rxunixsys/sysgetppid.md)

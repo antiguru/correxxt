@@ -234,7 +234,6 @@ impl Interp {
             (0, None) => b"0".to_vec(),
             (rc, _) => rc.to_string().into_bytes(),
         };
-        let object = self.text(&text);
         let status = if flags & SUBCOM_FAILURE != 0 {
             ReturnStatus::Failure
         } else if flags & SUBCOM_ERROR != 0 {
@@ -242,13 +241,24 @@ impl Interp {
         } else {
             ReturnStatus::Normal
         };
-        Ok(CommandOutcome {
+        Ok(self.classic_outcome(text, status))
+    }
+
+    /// What a classic handler's return code, or its result, and its flags
+    /// make of its command.
+    pub(crate) fn classic_outcome(
+        &mut self,
+        text: Vec<u8>,
+        status: ReturnStatus,
+    ) -> CommandOutcome {
+        let object = self.text(&text);
+        CommandOutcome {
             shown: None,
             rc: whole_value(&text).unwrap_or(0),
             status,
             supplied: Some(Supplied { object, text }),
             condition: None,
             raised_before_return: false,
-        })
+        }
     }
 }
