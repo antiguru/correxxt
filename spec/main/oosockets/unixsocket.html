@@ -297,7 +297,10 @@ say c~code c~additional[2] (c~additional[1] = "no such file ("p")")
 </code></pre>
 <div class="rule" id="r-oosockets.unixsocket.new.full"><a href="#r-oosockets.unixsocket.new.full">[oosockets.unixsocket.new.full]</a></div>
 <p>A server whose queue of connections waiting for <code>accept</code> is full refuses the
-client at once, as <code>connection refused (the server's queue is full)</code>.</p>
+client at once, with <code>ECONNREFUSED</code>. Where the system reports a full queue
+apart from a socket file with no server, as Linux does, the description is
+<code>connection refused (the server's queue is full)</code>. macOS refuses both in the
+same way, and there the description is that of any refused connection.</p>
 <div class="rule" id="r-oosockets.unixsocket.names"><a href="#r-oosockets.unixsocket.names">[oosockets.unixsocket.names]</a></div>
 <p>A <code>UnixSocket</code>'s <code>path</code> is its server's path. A client's <code>remoteAddress</code> and
 the <code>localAddress</code> of a socket a server accepted are the path, and the other

@@ -118882,14 +118882,15 @@ ranges such as <code>a-o</code>, and <code>[! ]</code> or <code>[^ ]</code> one 
 and <code>..</code> that every directory holds are never matches. In a class, a <code>]</code> that
 comes first and a <code>-</code> that comes first or last stand for themselves, a range
 whose ends are in the wrong order matches nothing, and a name such as
-<code>[:upper:]</code> or <code>[:digit:]</code> stands for the characters of that kind. A <code>[</code> with
-no <code>]</code> after it is an ordinary character, and so is <code>\</code>: nothing in a pattern
-is escaped. Only the last component is a pattern. In an earlier component <code>*</code>,
-<code>?</code> and <code>[</code> are ordinary characters of a directory's name, so <code>s*/x</code> looks in
-a directory whose name is <code>s*</code>. The match is case-sensitive, and the option
-letter <code>I</code> makes it ignore case for the last component only: the directory
-part of a path always has to be spelled as the directory is. A pattern with no
-wildcards matches the entry of that name.</p>
+<code>[:upper:]</code> or <code>[:digit:]</code> stands for the characters of that kind. A <code>\</code> is an
+ordinary character: nothing in a pattern is escaped. So is a <code>[</code> with no <code>]</code>
+after it on Linux, where on macOS such a pattern matches nothing. Only the last
+component is a pattern. In an earlier component <code>*</code>, <code>?</code> and <code>[</code> are ordinary
+characters of a directory's name, so <code>s*/x</code> looks in a directory whose name is
+<code>s*</code>. The match is case-sensitive, and the option letter <code>I</code> makes it ignore
+case for the last component only: the directory part of a path always has to be
+spelled as the directory is. On macOS, with <code>I</code>, <code>[:upper:]</code> matches no letter.
+A pattern with no wildcards matches the entry of that name.</p>
 <pre><code class="language-rexx">d = 'c2zqft05'
 call sysmkdir d
 call sysmkdir d'/Sub'
@@ -118980,9 +118981,6 @@ call t d'/[-a]*', 'F'
 call t d'/[b-a]*', 'F'
 call t d'/[[:upper:]]*', 'F'
 call t d'/[[:digit:]]*', 'F'
-call t d'/a[', 'F'
-call t d'/a[*', 'F'
-call t d'/[ab', 'F'
 call t d'/s*/in.txt', 'F'
 call t d'/s*/*', 'F'
 call t d'/s?/*', 'F'
@@ -119012,9 +119010,6 @@ return
 [b-a]*  F        
 [[:upper:]]*  F  Xb
 [[:digit:]]*  F  
-a[  F            a[
-a[*  F           a[
-[ab  F           
 s*/in.txt  F     s*/in.txt
 s*/*  F          s*/in.txt
 s?/*  F          
@@ -133771,7 +133766,10 @@ say c~code c~additional[2] (c~additional[1] = "no such file ("p")")
 </code></pre>
 <div class="rule" id="r-oosockets.unixsocket.new.full"><a href="oosockets/unixsocket.html#r-oosockets.unixsocket.new.full">[oosockets.unixsocket.new.full]</a></div>
 <p>A server whose queue of connections waiting for <code>accept</code> is full refuses the
-client at once, as <code>connection refused (the server's queue is full)</code>.</p>
+client at once, with <code>ECONNREFUSED</code>. Where the system reports a full queue
+apart from a socket file with no server, as Linux does, the description is
+<code>connection refused (the server's queue is full)</code>. macOS refuses both in the
+same way, and there the description is that of any refused connection.</p>
 <div class="rule" id="r-oosockets.unixsocket.names"><a href="oosockets/unixsocket.html#r-oosockets.unixsocket.names">[oosockets.unixsocket.names]</a></div>
 <p>A <code>UnixSocket</code>'s <code>path</code> is its server's path. A client's <code>remoteAddress</code> and
 the <code>localAddress</code> of a socket a server accepted are the path, and the other
