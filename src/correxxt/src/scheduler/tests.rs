@@ -2562,10 +2562,10 @@ fn a_waiter_in_a_notifier_reads_the_outcome_before_a_failing_notifier_replaces_i
     assert_eq!(stdout(&raised), "in notifier\nouter waited 3\nmain end\n");
 }
 
-/// Notifier failures in more started activities than an interpreter stack
-/// of 33 MiB has room to nest the yields of: the yields stop nesting, so no
-/// Error 11 reaches main or another activity, and every notifier failure is
-/// reported.
+/// Notifier failures in more started activities than stacks of 33 MiB, the
+/// interpreter's and each strand's, have room to nest the yields of: the
+/// yields stop nesting, so no Error 11 reaches main or another activity, and
+/// every notifier failure is reported.
 #[test]
 fn notifier_failures_too_many_to_nest_are_each_reported() {
     for (starts, waits) in [
@@ -2587,6 +2587,7 @@ fn notifier_failures_too_many_to_nest_are_each_reported() {
                  ::class bad inherit MessageNotification\n::method messageComplete\n  return 1/0\n"
             ),
             pool::Shape {
+                stack: Some(33 * 1024 * 1024),
                 interpreter_stack: 33 * 1024 * 1024,
                 ..pool::SHAPE
             },
