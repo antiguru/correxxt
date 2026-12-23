@@ -253,7 +253,7 @@ const TIME_OPTIONS2: &str = "CFHLMNOST";
 
 /// The format letter that the argument at `position` names, N where it is omitted:
 /// bif.index.dt.letter. A null string names none and is refused, with the `valid`
-/// letters, before anything else that is wrong with the call.
+/// letters.
 fn format_letter(
     interp: &mut Interp,
     name: &[u8],
@@ -540,7 +540,6 @@ pub(crate) fn date(
     const INPUT_SEPARATOR: usize = 5;
 
     let option = format_letter(interp, name, args, OPTION, DATE_OPTIONS1)?;
-    let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
     let string = optional_string(interp, args, STRING);
     if string.is_none() && (arg(args, INFORMAT).is_some() || arg(args, INPUT_SEPARATOR).is_some()) {
         return Err(Raised::missing_argument(name, STRING).into());
@@ -557,6 +556,7 @@ pub(crate) fn date(
             local_base_time(interp)
         }
         Some(string) => {
+            let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
             if !DATE_OPTIONS1.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
@@ -692,7 +692,6 @@ pub(crate) fn time(
     const INFORMAT: usize = 3;
 
     let option = format_letter(interp, name, args, OPTION, TIME_OPTIONS1)?;
-    let informat = format_letter(interp, name, args, INFORMAT, TIME_OPTIONS2)?;
     let string = optional_string(interp, args, STRING);
     if string.is_none() && arg(args, INFORMAT).is_some() {
         return Err(Raised::missing_argument(name, STRING).into());
@@ -716,6 +715,7 @@ pub(crate) fn time(
             if matches!(option, b'E' | b'R') {
                 return Err(Raised::invalid_conversion(name, option).into());
             }
+            let informat = format_letter(interp, name, args, INFORMAT, TIME_OPTIONS2)?;
             if !TIME_OPTIONS2.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,

@@ -426,12 +426,11 @@ fn the_empty_option_renders_as_the_empty_string_not_a_placeholder() {
     );
 }
 
-/// Every call with a null string for the option or the informat answers 40.904 for
-/// it, the option first, whatever else is wrong: an omitted, null or unreadable
-/// string, a letter that names nothing, or a separator that is too long or does not
-/// apply.
+/// A null option answers 40.904 before anything else that is wrong with the call. An
+/// omitted string with an argument after it, 40.5, comes next, and then a null
+/// informat, again 40.904, before a string or an option that names nothing.
 #[test]
-fn a_null_option_or_informat_is_refused_before_any_other_fault() {
+fn a_null_option_a_missing_string_and_a_null_informat_are_refused_in_that_order() {
     let answers = output(
         b"formats = .array~of('', \"''\", \"'x'\", \"'N'\", \"'W'\", \"'E'\")
 strings = .array~of('', \"''\", \"'x'\", \"'1 Jan 2000'\", \"'10:00:00'\")
@@ -440,12 +439,20 @@ count = 0
 do option over formats
   do string over strings
     do informat over formats
-      if option \\== \"''\", informat \\== \"''\" then iterate
-      at = 3 - 2 * (option == \"''\")
-      call check 'TIME', option','string','informat, at
+      select
+        when option == \"''\" then fault = '40.904 1'
+        when informat \\== \"''\" then iterate
+        when string == '' then fault = '40.5 2'
+        otherwise fault = '40.904 3'
+      end
+      last = fault == '40.904 3'
+      -- TIME refuses the option E for any string.
+      if \\last | option \\== \"'E'\" then call check 'TIME', option','string','informat, fault
       do osep over separators
+        -- An output separator is checked before the informat.
+        if last, osep \\== '' then iterate
         do isep over separators
-          call check 'DATE', option','string','informat','osep','isep, at
+          call check 'DATE', option','string','informat','osep','isep, fault
         end
       end
     end
@@ -454,21 +461,51 @@ end
 say count
 exit
 check: procedure expose count
-  parse arg name, list, at
+  parse arg name, list, fault
   count += 1
   signal on syntax
   interpret 'answer =' name'('list')'
   say name'('list') answers' answer
   return
 syntax:
-  fault = condition('O')
-  given = fault~code fault~additional[2]
-  if given \\== '40.904' at then say name'('list') raises' given
+  given = condition('O')~code word(condition('O')~additional~toString(, ' '), 2)
+  if given \\== fault then say name'('list') raises' given
   return
 ",
     );
-    // Eleven pairs of formats hold a null string.
-    assert_eq!(answers, format!("{}\n", 11 * 5 * (1 + 16)));
+    // For a null option, for an omitted string, and for a null informat.
+    let calls = 6 * 5 * (1 + 16) + 5 * (1 + 16) + 4 * (4 + 5 * 4);
+    assert_eq!(answers, format!("{calls}\n"));
+}
+
+#[test]
+fn faults_of_one_call_are_reported_in_their_order() {
+    for (call, fault) in [
+        ("date('',,'')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦"),
+        ("time('','x','q')", "40.904¦TIME¦1¦CEFHLMNORST¦"),
+        ("time(,,'')", "40.5¦TIME¦2"),
+        ("date('N',,'')", "40.5¦DATE¦2"),
+        ("date('x',,'q')", "40.5¦DATE¦2"),
+        ("date('N',,'S','')", "40.5¦DATE¦2"),
+        ("date('x','y','')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("date('N','x','q')", "40.904¦DATE¦3¦BDEFINOSTU¦Q"),
+        ("date(,'x','')", "40.904¦DATE¦3¦BDEFINOSTU¦"),
+        ("time('x','y','')", "40.904¦TIME¦3¦CFHLMNOST¦"),
+        ("time('N','x','q')", "40.904¦TIME¦3¦CFHLMNOST¦Q"),
+        ("date('x','y')", "40.19¦DATE¦y¦N"),
+        ("date('x','')", "40.19¦DATE¦¦N"),
+        ("date('S','x','N','')", "40.19¦DATE¦x¦N"),
+        ("time('x','y')", "40.19¦TIME¦y¦N"),
+        ("date('x')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦X"),
+        ("time('x')", "40.904¦TIME¦1¦CEFHLMNORST¦X"),
+    ] {
+        let (code, stderr) = failure(format!("say {call}\n").as_bytes());
+        assert_eq!(code, 216, "{call}: {stderr}");
+        assert!(
+            stderr.contains(&expand(&format!("⟨{fault}⟩"))),
+            "{call}: {stderr}"
+        );
+    }
 }
 
 #[test]
