@@ -2635,3 +2635,14 @@ session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
+
+## 265. A write that fails is not hidden
+
+An operation that closes a stream, or opens an open one again, answers the
+failure of a write that the stream held and raises NOTREADY
+([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
+nothing, so a program that fills a disk loses lines and is told that all went
+well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
+system that cannot write the whole file removes the part it wrote
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
+owner on 2026-12-23 (#2096).

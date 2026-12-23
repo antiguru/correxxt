@@ -3,6 +3,7 @@ element: "SysFileMove"
 kind: function
 syntax: "SysFileMove(source, target)"
 rexxref: "Rexx Utilities (RexxUtil) > SysFileMove"
+deviations: [265]
 ---
 
 # SysFileMove
@@ -145,7 +146,10 @@ call SysRmDir 'c1zqmrh'
 
 r[util.sysfilemove.fail]
 SysFileMove answers a number that is not zero when it cannot move, and nothing
-changes: neither name is changed and the files keep their bytes. It answers
+changes: neither name is changed and the files keep their bytes. A move to
+another file system copies the file, and when the copy fails, as on a full
+disk, the call answers the system's number and [leaves no part of the
+copy](r:util.sysfilemove.deviation.265). It answers
 `17` when `source` names an entry and `target` names the same one, under the
 same name, under another name or through a symbolic link; and when `target`,
 with symbolic links followed, is a regular file, whether `source` exists or
@@ -197,3 +201,9 @@ call SysRmDir 'c1zqmfd'
 2 20
 13 1 0
 ```
+
+r[util.sysfilemove.deviation.265]
+When SysFileMove moves a file to another file system and cannot write all of
+it, it removes the part it wrote to `target`, so that `target` names nothing, as
+before the call. ooRexx answers the same number and keeps `source` too, but
+leaves that part at `target`.

@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265]
 ---
 
 # STREAM
@@ -549,7 +549,8 @@ ERROR:2 UNKNOWN 1
 r[bif.stream.open.again]
 `OPEN` of a stream that is open opens it afresh: the positions are those
 of a stream just opened, the read position at the first character and the
-write position after the last, and the state is `READY`.
+write position after the last, and the state is `READY`. An `OPEN` that cannot
+write what the program wrote to the stream before [fails](r:bif.stream.deviation.265).
 
 ```rexx
 f = 'spec-stream-again.tmp'
@@ -712,7 +713,8 @@ builtin that reads from it, writes to it, counts what is left in it (CHARS
 or LINES) or opens it opens it again on the same input or output, so that
 later reads and writes carry on, as [the lifetime
 rule](r:bif.index.stream.lifetime) says. A `QUERY` or a `FLUSH` leaves the
-state as it was.
+state as it was. A `CLOSE` that cannot write what the program wrote before
+[says so](r:bif.stream.deviation.265).
 
 ```rexx
 f = 'spec-stream-close.tmp'
@@ -740,6 +742,13 @@ say '['linein()']' stream('stdin')
 READY: UNKNOWN
 [] NOTREADY
 ```
+
+r[bif.stream.close.unasked]
+A close that the program does not ask for raises nothing, whether or not what
+was written reached the file: that of a stream that a method opened when the
+method returns, that of an instance that the program can no longer reach, and
+that of the streams still open when the program ends. A program that has to
+know asks with `FLUSH` or `CLOSE`.
 
 r[bif.stream.flush]
 `FLUSH` answers `READY:`. A file can be asked about, or read back, by the
@@ -1846,3 +1855,20 @@ operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 `SEEK` set. After either refusal it can also leave the state `NOTREADY:EOF`,
 depending on what the stream did before.
+
+r[bif.stream.deviation.265]
+An instance may keep characters that a program writes to a stream and write
+them to the file later. When a write of them fails, as on a full disk, the
+operation that closes the stream says so, also where a read or a query made
+the write that failed. `CLOSE` answers `ERROR:` and the host's number for the
+failure; LINEOUT given only a name answers 1; CHAROUT given only a name
+answers 0, the number of characters it was given and did not write; and `OPEN`
+of a stream that is open answers `ERROR:` and the host's number, and does not
+open the stream again. Each raises [NOTREADY](r:bif.index.stream.notready),
+and the methods of [the class `Stream`](r:class.stream.close) do the same. The
+stream is closed all the same: its state is `UNKNOWN` afterwards, but `ERROR`
+for an instance whose `open` failed, and what could not be written is lost. A
+failure that `FLUSH` or a write has answered is not answered again. The stream
+that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
+such a failure too. ooRexx answers `READY:` or 0 in each case and raises
+nothing.

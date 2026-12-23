@@ -109,6 +109,7 @@ fn held(name: &str, then: &str) -> String {
 /// Each way a program closes a stream says that a line the stream held was
 /// not written, and raises `NOTREADY` once; the stream is closed all the same,
 /// so a close after it finds nothing to close.
+// spec: bif.stream.deviation.265
 #[test]
 fn a_close_reports_the_held_lines_it_could_not_write() {
     for (name, then, expected) in [
@@ -146,6 +147,7 @@ fn a_close_reports_the_held_lines_it_could_not_write() {
 
 /// A read, a count or a position writes what the stream holds first. It has
 /// nothing to say of a write that fails there, and the close still does.
+// spec: bif.stream.deviation.265
 #[test]
 fn a_close_reports_a_write_that_failed_for_a_read() {
     for (name, then) in [
@@ -165,6 +167,7 @@ fn a_close_reports_a_write_that_failed_for_a_read() {
 }
 
 /// A flush says it, and the close after it has nothing left to say.
+// spec: bif.stream.deviation.265
 #[test]
 fn a_failure_that_a_flush_reported_is_not_reported_again() {
     assert_eq!(
@@ -194,6 +197,7 @@ fn a_redirection_reports_the_held_lines_it_could_not_write() {
 
 /// The stream that a method opened by name is closed as the method returns.
 /// Its caller did not ask for that, so no trap of the caller's is called.
+// spec: bif.stream.close.unasked
 #[test]
 fn a_close_that_a_method_end_makes_is_not_told_to_its_caller() {
     let dir = scratch("method");
@@ -210,6 +214,22 @@ fn a_close_that_a_method_end_makes_is_not_told_to_its_caller() {
          do 60; call lineout 't', copies('d', 99); end\n",
     );
     assert_eq!(answer, "0\n");
+    assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
+}
+
+/// Nor does the end of the program say anything of a stream it closes.
+// spec: bif.stream.close.unasked
+#[test]
+fn a_close_that_the_program_end_makes_is_silent() {
+    let dir = scratch("end");
+    let answer = dir.rexx(
+        "signal on notready\n\
+         do 60; call lineout 't', copies('d', 99); end\n\
+         say 'end'\n\
+         exit\n\
+         notready: say 'told'\n",
+    );
+    assert_eq!(answer, "end\n");
     assert_eq!(fs::read(dir.join("t")).expect("the file").len(), LIMIT);
 }
 
@@ -256,6 +276,7 @@ fn a_copy_that_does_not_fit_is_refused() {
 /// changes nothing: the source stays and the target is not made. `/dev/shm` is
 /// a file system of its own; where it is not, the test fails saying so.
 // spec: util.sysfilemove.fail
+// spec: util.sysfilemove.deviation.265
 #[test]
 fn a_move_that_does_not_fit_keeps_the_source() {
     let dir = scratch("move");
