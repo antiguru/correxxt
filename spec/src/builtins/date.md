@@ -630,20 +630,19 @@ h: say condition('o')~code
 ## The checks
 
 r[bif.date.order]
-A call can fail these checks: the [argument count](r:bif.index.call.count); a
-missing `string` that an `informat` or `isep` needs
-([40.5](r:bif.index.dt.convert)); an `osep` with an `option` that [does not
-apply it](r:bif.date.sep.in.informat); the form of `osep`; an `isep` with an
-`informat` that does not apply it; the form of `isep`
-([40.43](r:bif.date.sep.char)); the letter of `informat`; the string itself
-(`40.19`, or `40.44` with an `isep`); and the letter of `option`. A call that
-fails more than one of these checks raises the error of one of them, as [the
-precedence rule](r:conv.error.precedence) says.
+A call that has more than one fault raises the error of the first of these
+checks that it fails: the [argument count](r:bif.index.call.count); an `option`
+that is the null string (`40.904`); a missing `string` that an `informat` or
+`isep` needs ([40.5](r:bif.index.dt.convert)); an `informat` that is the null
+string (`40.904`); an `osep` with an `option` that [does not apply
+it](r:bif.date.sep.in.informat), then the form of `osep`; the same two for
+`isep` and `informat`; the letter of `informat`; the string itself (`40.19`, or
+`40.44` with an `isep`); and the letter of `option`.
 
 ```rexx
 signal on syntax name a
 say date('S', 'junk', 'Q', , 'ab')
-a: say wordpos(condition('o')~code, '40.43 40.904 40.19 40.44') > 0
+a: say condition('o')~code
 signal on syntax name b
 say date('X', '1 Jan 2000')
 b: say condition('o')~code
@@ -653,9 +652,38 @@ c: say condition('o')~code
 ```
 
 ```output
-1
+40.43
 40.904
 40.4
+```
+
+```rexx
+call try "date('', , 'N')"
+call try "date('S', , '')"
+call try "date('S', 'junk', '', 'ab')"
+call try "date('B', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'Q', 'ab')"
+call try "date('S', 'junk', 'B', , 'ab')"
+call try "date('X', 'junk', 'N')"
+call try "date('X', '1 Jan 2000', 'N')"
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '<=' arg(1)
+  return
+```
+
+```output
+40.904 <= date('', , 'N')
+40.5 <= date('S', , '')
+40.904 <= date('S', 'junk', '', 'ab')
+40.44 <= date('B', 'junk', 'Q', 'ab')
+40.43 <= date('S', 'junk', 'Q', 'ab')
+40.44 <= date('S', 'junk', 'B', , 'ab')
+40.19 <= date('X', 'junk', 'N')
+40.904 <= date('X', '1 Jan 2000', 'N')
 ```
 
 > **Note.** The ANSI draft (9.8.1) has neither separators nor the options F,
