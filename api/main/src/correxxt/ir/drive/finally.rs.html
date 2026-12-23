@@ -9,7 +9,7 @@
 <a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span><span class="kw">super</span>::catch::{GuardFrame, GuardState};
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use super</span>::{Frame, FrameKind};
 <a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">crate</span>::activation::{ActivationId, Entry, Trap};
-<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::error::FailureSite;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::error::{FailureSite, FailureSites};
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::plan::Package;
 <a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::run::Flow;
 <a href=#15 id=15 data-nosnippet>15</a><span class="kw">use crate</span>::{Code, Failure, Interp, Loud, Raised};
@@ -93,7 +93,7 @@
 <a href=#93 id=93 data-nosnippet>93</a>/// it back once that code ends.
 <a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>FailureState {
 <a href=#95 id=95 data-nosnippet>95</a>    site: <span class="prelude-ty">Option</span>&lt;FailureSite&gt;,
-<a href=#96 id=96 data-nosnippet>96</a>    sites: Vec&lt;FailureSite&gt;,
+<a href=#96 id=96 data-nosnippet>96</a>    sites: FailureSites,
 <a href=#97 id=97 data-nosnippet>97</a>    frame: <span class="prelude-ty">Option</span>&lt;ObjRef&gt;,
 <a href=#98 id=98 data-nosnippet>98</a>    frames: Vec&lt;ObjRef&gt;,
 <a href=#99 id=99 data-nosnippet>99</a>    origin: <span class="prelude-ty">Option</span>&lt;(Package, <span class="prelude-ty">Option</span>&lt;usize&gt;)&gt;,
