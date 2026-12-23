@@ -738,8 +738,10 @@ raises <code>NOTREADY</code> and returns the description of the failure. Closing
 socket returns <code>READY:</code> and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which <code>chars</code> and <code>available</code> count, and then the null string with
-<code>NOTREADY</code> (<code>NOTREADY:closed</code>). A write fails with <code>NOTREADY</code>
-(<code>NOTREADY:closed</code>).</p>
+<code>NOTREADY</code> (<code>NOTREADY:closed</code>). Of what the system still holds at the close,
+on a socket without TLS, the closed socket keeps at most 1 MiB beyond what
+had already been taken in, so <code>available</code> before the close can count more
+than is kept. A write fails with <code>NOTREADY</code> (<code>NOTREADY:closed</code>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept

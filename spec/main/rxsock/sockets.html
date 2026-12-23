@@ -520,7 +520,7 @@ say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClos
 </code></pre>
 <div class="rule" id="r-rxsock.sockets.deviation.258"><a href="#r-rxsock.sockets.deviation.258">[rxsock.sockets.deviation.258]</a> <a class="deviation-link" href="../deviations.html#deviation-258">Deviation 258</a></div>
 <p>On macOS, <code>SockConnect</code> with an address read as all zeros answers <code>-1</code> and a
-previously unbound stream socket remains unbound and can still connect. A stem
+stream socket can still connect. The system may assign it a local port. A stem
 whose default value is the empty string supplies all three fields; with no
 explicit fields it has the same results for these calls on macOS.</p>
 <h2 id="options-and-modes"><a class="header" href="#options-and-modes">Options and modes</a></h2>

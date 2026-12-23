@@ -115475,13 +115475,13 @@ activities a turn (<a href="native/../concurrency/locks.html#r-conc.locks.trace.
 14</a>). It holds as well for a call made by a
 callback of a call that has blocked and has the others run on another thread,
 with a known limit: the activity that ran last before that callback began
-stays stopped until the callback returns (#1701). Where the system refuses a
+stays stopped until the callback returns (#2080). Where the system refuses a
 thread to run the others on, a callback that another thread makes while the
 call blocks runs on that thread, and a callback of the blocked call itself,
 made while that callback waits in a native call of its own, runs then too. A
 further known limit holds there: a callback sent again for a guard lock that
 another activity holds runs only once a thread can be had to run that
-activity, or once the call has returned (#1752, #1791). Once the call has
+activity, or once the call has returned (#1752, #2080). Once the call has
 returned, its activity goes on as a ready activity does, also while an
 activity that ran meanwhile is inside a nested construct. The tests of this
 rule need a call that blocks until another activity acts, or an API service
@@ -115497,7 +115497,7 @@ that thread is inside a nested construct, such as INTERPRET, a method that
 <code>run</code> runs or an <code>UNINIT</code> method that a collection runs. A call made by a
 callback, where the thread that lent the baton for the callback runs the
 others, is the exception: its activity goes on only once that thread has left
-each nested construct it entered meanwhile (#1701). A construct there that
+each nested construct it entered meanwhile (#2080). A construct there that
 waits for that activity waits until its wait ends some other way, or for ever.
 ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
 they run outside this page.</p>
@@ -129801,7 +129801,7 @@ say SockClose(conn) SockClose(c) SockClose(s) SockClose(u) SockClose(v) SockClos
 </code></pre>
 <div class="rule" id="r-rxsock.sockets.deviation.258"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258">[rxsock.sockets.deviation.258]</a> <a class="deviation-link" href="rxsock/../deviations.html#deviation-258">Deviation 258</a></div>
 <p>On macOS, <code>SockConnect</code> with an address read as all zeros answers <code>-1</code> and a
-previously unbound stream socket remains unbound and can still connect. A stem
+stream socket can still connect. The system may assign it a local port. A stem
 whose default value is the empty string supplies all three fields; with no
 explicit fields it has the same results for these calls on macOS.</p>
 <h2 id="options-and-modes"><a class="header" href="#options-and-modes">Options and modes</a></h2>
@@ -133343,8 +133343,10 @@ raises <code>NOTREADY</code> and returns the description of the failure. Closing
 socket returns <code>READY:</code> and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which <code>chars</code> and <code>available</code> count, and then the null string with
-<code>NOTREADY</code> (<code>NOTREADY:closed</code>). A write fails with <code>NOTREADY</code>
-(<code>NOTREADY:closed</code>).</p>
+<code>NOTREADY</code> (<code>NOTREADY:closed</code>). Of what the system still holds at the close,
+on a socket without TLS, the closed socket keeps at most 1 MiB beyond what
+had already been taken in, so <code>available</code> before the close can count more
+than is kept. A write fails with <code>NOTREADY</code> (<code>NOTREADY:closed</code>).</p>
 <pre><code class="language-rexx">srv = .TCPServerSocket~new(0, "127.0.0.1")
 c = .TCPSocket~new("127.0.0.1", srv~localPort)
 s = srv~accept
@@ -159641,10 +159643,11 @@ the thread running the others is inside a nested construct, such as INTERPRET,
 a method that <code>run</code> runs or an <code>UNINIT</code> method that a collection runs; ooRexx
 lets it go on at once. A call made by a callback, where the thread that lent the
 baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#1701); one there that waits for
+each nested construct it entered meanwhile (#2080); one there that waits for
 that activity waits until its wait ends some other way, or for ever. Ruled by
 the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it.</p>
+construct ended, until the redesign that ruling called for narrowed it; the
+owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.blocking.deviation.235"><code>native.threads.blocking.deviation.235</code></a>.</p>
 <h2 id="deviation-236"><a class="header" href="#deviation-236">236. A macro package that two activities load at once is installed once</a></h2>
 <p>When a <code>::REQUIRES</code> directive, or <code>new</code> or <code>loadPackage</code> of <code>Package</code>, in one
@@ -159691,7 +159694,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; <a href="deviations.html#deviation-14">Deviation
 14</a> does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
 revisit it.</p>
 <p class="deviation-uses">Stated in <a href="environment/search.html#r-env.search.required.deviation.238"><code>env.search.required.deviation.238</code></a>.</p>
 <h2 id="deviation-239"><a class="header" href="#deviation-239">239. An answer used as a truth value is read as an IF reads it</a></h2>
@@ -159906,9 +159909,9 @@ that the owner approved, not from a run on Windows. Ruled by the owner on
 2026-12-21 (#1721).</p>
 <p class="deviation-uses">Stated in <a href="native/header.html#r-native.header.deviation.257"><code>native.header.deviation.257</code></a>.</p>
 <h2 id="deviation-258"><a class="header" href="#deviation-258">258. A failed connection to an unset address on macOS</a></h2>
-<p>On macOS, a stream socket remains unbound and reusable after <code>SockConnect</code>
-fails with an address read as all zeros. In the observed ooRexx run, the socket
-received a local port and a subsequent connection failed with <code>EISCONN</code>. The
+<p>On macOS, a stream socket can connect after <code>SockConnect</code> fails with an address
+read as all zeros. The system may assign it a local port on the failed call. In
+the observed ooRexx run, a subsequent connection failed with <code>EISCONN</code>. The
 owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258">rule</a>, #1894).</p>
 <p class="deviation-uses">Stated in <a href="rxsock/sockets.html#r-rxsock.sockets.deviation.258"><code>rxsock.sockets.deviation.258</code></a>.</p>
