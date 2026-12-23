@@ -1,4 +1,5 @@
-//! An array's slots with the index of its last item kept beside them.
+//! An array's slots with the index of its last item and the number of its
+//! items kept beside them.
 
 use std::collections::TryReserveError;
 use std::ops::Deref;
@@ -6,20 +7,23 @@ use std::ops::Deref;
 use crate::ObjRef;
 
 /// An array's slots in index order, `None` for a slot that holds no object,
-/// and the 1-based index of the last occupied slot, 0 when none is
-/// (an array's last item). Reads go through `Deref`. Every write goes through a
-/// method here, which keeps the index.
+/// the 1-based index of the last occupied slot, 0 when none is
+/// (an array's last item), and how many slots are occupied (its `items`).
+/// Reads go through `Deref`. Every write goes through a method here, which
+/// keeps the index and the count.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ArraySlots {
     items: Vec<Option<ObjRef>>,
     last: usize,
+    count: usize,
 }
 
 impl ArraySlots {
     /// Slots over `items`.
     pub fn new(items: Vec<Option<ObjRef>>) -> ArraySlots {
         let last = last_within(&items, items.len());
-        ArraySlots { items, last }
+        let count = occupied(&items);
+        ArraySlots { items, last, count }
     }
 
     /// `len` empty slots, or the allocator's refusal.
@@ -27,7 +31,11 @@ impl ArraySlots {
         let mut items = Vec::new();
         items.try_reserve_exact(len)?;
         items.resize(len, None);
-        Ok(ArraySlots { items, last: 0 })
+        Ok(ArraySlots {
+            items,
+            last: 0,
+            count: 0,
+        })
     }
 
     /// The 1-based index of the last occupied slot, or 0.
@@ -41,6 +49,23 @@ impl ArraySlots {
         self.last
     }
 
+    /// How many slots hold an object.
+    ///
+    /// A debug build checks the kept count against the slots, but only for
+    /// arrays of at most 4,096 slots, so that the read stays cheap
+    /// for large arrays there too and a test can time it in any build.
+    #[inline]
+    pub fn item_count(&self) -> usize {
+        if cfg!(debug_assertions) && self.items.len() <= CHECKED_LEN {
+            debug_assert_eq!(
+                self.count,
+                occupied(&self.items),
+                "the cached item count disagrees with the slots"
+            );
+        }
+        self.count
+    }
+
     /// Writes slot `at`.
     ///
     /// # Panics
@@ -48,8 +73,8 @@ impl ArraySlots {
     /// If `at` is past the end.
     #[inline]
     pub fn set(&mut self, at: usize, item: Option<ObjRef>) {
-        self.items[at] = item;
-        self.wrote(at, item.is_some());
+        let was = std::mem::replace(&mut self.items[at], item).is_some();
+        self.wrote(at, was, item.is_some());
     }
 
     /// Writes slot `at` if there is one, and answers whether there was.
@@ -57,8 +82,8 @@ impl ArraySlots {
     pub fn set_within(&mut self, at: usize, item: Option<ObjRef>) -> bool {
         match self.items.get_mut(at) {
             Some(slot) => {
-                *slot = item;
-                self.wrote(at, item.is_some());
+                let was = std::mem::replace(slot, item).is_some();
+                self.wrote(at, was, item.is_some());
                 true
             }
             None => false,
@@ -69,13 +94,16 @@ impl ArraySlots {
     pub fn fill(&mut self, item: Option<ObjRef>) {
         self.items.fill(item);
         self.last = if item.is_some() { self.items.len() } else { 0 };
+        self.count = self.last;
     }
 
     /// Writes slots `0..` from `items`, stopping at whichever ends first.
     pub fn overwrite(&mut self, items: impl IntoIterator<Item = ObjRef>) {
         let mut written = 0;
         for (slot, item) in self.items.iter_mut().zip(items) {
-            *slot = Some(item);
+            if slot.replace(item).is_none() {
+                self.count += 1;
+            }
             written += 1;
         }
         self.last = self.last.max(written);
@@ -86,12 +114,16 @@ impl ArraySlots {
         self.items.push(item);
         if item.is_some() {
             self.last = self.items.len();
+            self.count += 1;
         }
     }
 
     /// Removes the final slot and answers what it held.
     pub fn pop(&mut self) -> Option<Option<ObjRef>> {
         let popped = self.items.pop();
+        if matches!(popped, Some(Some(_))) {
+            self.count -= 1;
+        }
         if self.last > self.items.len() {
             self.last = last_within(&self.items, self.items.len());
         }
@@ -105,6 +137,9 @@ impl ArraySlots {
     /// If `at` is past the end.
     pub fn insert(&mut self, at: usize, item: Option<ObjRef>) {
         self.items.insert(at, item);
+        if item.is_some() {
+            self.count += 1;
+        }
         if at < self.last {
             self.last += 1;
         } else if item.is_some() {
@@ -120,6 +155,9 @@ impl ArraySlots {
     /// If `at` is past the end.
     pub fn remove(&mut self, at: usize) -> Option<ObjRef> {
         let removed = self.items.remove(at);
+        if removed.is_some() {
+            self.count -= 1;
+        }
         if at + 1 < self.last {
             self.last -= 1;
         } else if at + 1 == self.last {
@@ -130,6 +168,9 @@ impl ArraySlots {
 
     /// Grows or shrinks to `len` slots, the added ones empty.
     pub fn resize(&mut self, len: usize) {
+        if let Some(dropped) = self.items.get(len..) {
+            self.count -= occupied(dropped);
+        }
         self.items.resize(len, None);
         if self.last > len {
             self.last = last_within(&self.items, len);
@@ -140,6 +181,7 @@ impl ArraySlots {
     pub fn clear(&mut self) {
         self.items.clear();
         self.last = 0;
+        self.count = 0;
     }
 
     /// Replaces every slot with `items` and answers the old ones.
@@ -168,10 +210,15 @@ impl ArraySlots {
         self.items
     }
 
-    /// Moves the index after slot `at` was written, `occupied` saying whether
-    /// it now holds an object.
+    /// Moves the index and the count after slot `at` was written, `was` and
+    /// `occupied` saying whether it held an object before and holds one now.
     #[inline]
-    fn wrote(&mut self, at: usize, occupied: bool) {
+    fn wrote(&mut self, at: usize, was: bool, occupied: bool) {
+        match (was, occupied) {
+            (false, true) => self.count += 1,
+            (true, false) => self.count -= 1,
+            _ => {}
+        }
         if occupied {
             self.last = self.last.max(at + 1);
         } else if at + 1 == self.last {
@@ -193,6 +240,15 @@ impl From<Vec<Option<ObjRef>>> for ArraySlots {
     fn from(items: Vec<Option<ObjRef>>) -> ArraySlots {
         ArraySlots::new(items)
     }
+}
+
+/// The most slots an array may have for a debug build to check its kept item
+/// count on a read.
+const CHECKED_LEN: usize = 4096;
+
+/// How many of `items` hold an object.
+fn occupied(items: &[Option<ObjRef>]) -> usize {
+    items.iter().flatten().count()
 }
 
 /// The 1-based index of the last occupied slot among `items[..bound]`, or 0.
@@ -260,5 +316,60 @@ mod tests {
         assert_eq!(slots.last_item(), 1);
         slots.clear();
         assert_eq!(slots.last_item(), 0);
+    }
+
+    /// Every write method, each followed by the count it leaves, which the
+    /// accessor's debug assertion also compares with the slots. Rewriting an
+    /// occupied slot, emptying an empty one and dropping occupied slots by
+    /// shrinking are the cases a count kept by hand gets wrong.
+    #[test]
+    fn every_write_keeps_the_item_count() {
+        let mut slots = ArraySlots::empty(3).expect("three slots");
+        assert_eq!(slots.item_count(), 0);
+        slots = ArraySlots::new(vec![None, some(1), None, some(2)]);
+        assert_eq!(slots.item_count(), 2);
+        slots.set(0, some(3));
+        assert_eq!(slots.item_count(), 3);
+        slots.set(0, some(4));
+        assert_eq!(slots.item_count(), 3, "rewriting an occupied slot");
+        slots.set(2, None);
+        assert_eq!(slots.item_count(), 3, "emptying an empty slot");
+        slots.set(0, None);
+        assert_eq!(slots.item_count(), 2);
+        assert!(slots.set_within(2, some(5)));
+        assert!(!slots.set_within(9, some(5)));
+        assert_eq!(slots.item_count(), 3);
+        assert!(slots.set_within(2, None));
+        assert_eq!(slots.item_count(), 2);
+        slots.insert(0, some(6));
+        slots.insert(0, None);
+        assert_eq!(slots.item_count(), 3);
+        assert_eq!(slots.remove(1), some(6));
+        assert_eq!(slots.remove(0), None);
+        assert_eq!(slots.item_count(), 2);
+        slots.push(None);
+        slots.push(some(7));
+        assert_eq!(slots.item_count(), 3);
+        assert_eq!(slots.pop(), Some(some(7)));
+        assert_eq!(slots.pop(), Some(None));
+        assert_eq!(slots.item_count(), 2);
+        slots.resize(10);
+        assert_eq!(slots.item_count(), 2);
+        slots.resize(2);
+        assert_eq!(slots.item_count(), 1, "shrinking drops an occupied slot");
+        slots.fill(some(8));
+        assert_eq!(slots.item_count(), 2);
+        slots.fill(None);
+        assert_eq!(slots.item_count(), 0);
+        slots.resize(4);
+        slots.set(1, some(9));
+        slots.overwrite([some(10), some(11), some(12)].into_iter().flatten());
+        assert_eq!(slots.item_count(), 3, "overwriting an occupied slot");
+        assert_eq!(slots.replace(vec![some(13), None, some(14)]).len(), 4);
+        assert_eq!(slots.item_count(), 2);
+        let copied = slots.clone();
+        assert_eq!(copied.item_count(), 2);
+        slots.clear();
+        assert_eq!(slots.item_count(), 0);
     }
 }
