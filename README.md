@@ -8,7 +8,7 @@ Deviation ([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the
 difference unspecified, as it does for the text of error messages.
 
 That is a goal, not a measured result. The reference is ooRexx at SVN revision
-14230 of its trunk, run on Linux. How far correxxt reaches it is measured
+14327 of its trunk, run on Linux. How far correxxt reaches it is measured
 nightly against that revision on Linux x86-64, with the ooTest suite and a
 corpus of programs run by both interpreters, and the
 [conformance summary](https://antiguru.github.io/correxxt/conformance/) shows
