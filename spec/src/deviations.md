@@ -2654,3 +2654,20 @@ well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
 system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
+
+## 268. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 269. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).

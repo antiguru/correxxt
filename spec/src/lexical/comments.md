@@ -73,6 +73,29 @@ e: say condition('o')~code
 6.1
 ```
 
+r[lex.comments.unmatched.clause]
+The clause of a comment that is still open starts at its first token. When no
+token stands before the comment, it starts after the semicolon that ended the
+clause before, or at the start of the line. An error report shows the clause
+from there to the end of the program.
+
+```rexx
+call try 'b = 1;  , /* open'
+call try 'b = 1; c /* open'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+e: o = condition('o')
+  say o~code '['o~traceback~firstItem']'
+  return
+```
+
+```output
+6.1 [     6 *-*   , /* open]
+6.1 [     6 *-* c /* open]
+```
+
 r[lex.comments.separator]
 A comment ends the symbol, number or string before it and begins the one
 after it, and it is not a blank. Two terms with only a comment between them
