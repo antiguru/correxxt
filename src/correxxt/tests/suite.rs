@@ -394,6 +394,7 @@ pub const WITHHELD_CLASS_FILES: &[&str] = &[
     "checksum.cls",
     "yaml.cls",
     "csvStream.cls",
+    "dateparser.cls",
 ];
 
 /// Copies the oracle `bin`'s Rexx class files (`*.cls`) but
