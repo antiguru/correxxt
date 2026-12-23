@@ -241,7 +241,9 @@ answer code (`NXDOMAIN`, `SERVFAIL`, `REFUSED`, `FORMERR`, `NOTIMP`, the names
 the DNS gives the others, or `RCODE` and the number for one it gives no name:
 [the deviation rule](r:oosockets.dns.deviation.230)), or `BADANSWER` for an
 answer that cannot be read; the third its number (0 for
-`BADANSWER`), the fourth the null string, and the fifth `DNS`. A connection over
+`BADANSWER`), the fourth the null string, the fifth `DNS` and the sixth `NAME`
+([the kind rule](r:oosockets.index.errors.kind)). What a server's socket met
+has the kind that rule gives that failure. A connection over
 TCP that the server ends before its answer is whole, before any of it or inside
 it, is not an answer of the server but what its socket met: `ECONNRESET`, about
 the server's address and port, its fifth item `SOCKET`. A message of no bytes
@@ -257,7 +259,7 @@ syntax:
   a = condition("o")~additional
   say condition("o")~code
   say a[1]
-  say a[2] a[3] "["a[4]"]" a[5]
+  say a[2] a[3] "["a[4]"]" a[5] a[6]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -281,7 +283,7 @@ syntax:
 ```output
 48.3
 name not found (nothing.example.test)
-NXDOMAIN 3 [] DNS
+NXDOMAIN 3 [] DNS NAME
 ```
 
 r[oosockets.dns.lookup.timeout]
@@ -289,9 +291,9 @@ The timeout limits the whole lookup, every server and round, as [the timeout
 rule](r:oosockets.index.timeouts.argument) takes it; without one,
 [`lookupTimeout`](r:oosockets.network.lookuptimeout.limits) does, and without
 that the servers' waits and rounds alone. When it runs out, `48.3` is raised,
-`timed out` about the name, its error name `ETIMEDOUT` and its place `SOCKET`
-([the deviation rule](r:oosockets.dns.deviation.231)). A `HALT` ends the
-lookup's wait, and is raised at the line that called it.
+`timed out` about the name, its error name `ETIMEDOUT`, its place `SOCKET`
+([the deviation rule](r:oosockets.dns.deviation.231)) and its kind `TIMEOUT`.
+A `HALT` ends the lookup's wait, and is raised at the line that called it.
 
 ```rexx
 u = .UDPSocket~new(0, "127.0.0.1")           -- a server that does not answer
@@ -301,12 +303,12 @@ t = time("e")
 x = .Network~lookup("example.test", "A", 0.2)
 syntax:
   a = condition("o")~additional
-  say a[1] a[2] (time("e") - t < 2)
+  say a[1] a[2] a[6] (time("e") - t < 2)
 ::requires "oosockets.cls"
 ```
 
 ```output
-timed out (example.test) ETIMEDOUT 1
+timed out (example.test) ETIMEDOUT TIMEOUT 1
 ```
 
 ## The name servers
@@ -577,7 +579,7 @@ signal on syntax
 r = .Network~lookup("example.test", 6)[1]
 syntax:
 c = condition("o")
-say c~code c~additional[2]
+say c~code c~additional[2] c~additional[6]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -603,7 +605,7 @@ MX 10 mail.example.test
 000A046D61696C076578616D706C65047465737400
 TYPE257 \# 5 0005697373 1
 TYPE17 \# 30 016D076578616D706C65047465737400076578616D706C65047465737400
-48.3 BADANSWER
+48.3 BADANSWER NAME
 ```
 
 r[oosockets.dns.record.rdata.names]
