@@ -1402,8 +1402,9 @@ lower case. The comparator is any object that understands `compare`, and when
 it answers a negative number for two items the first sorts before the second,
 when it answers 0 they are equal, and when it answers a positive number the
 first sorts after. `stableSort` and `stableSortWith` keep items that are equal
-in their order; whether `sort` and `sortWith` do is not specified. The sorted
-items fill the slots from index 1 on in the order of the slots (in a
+in their order; whether `sort` and `sortWith` do is not specified, and neither
+is which items are compared, how often and in which order. The sorted items
+fill the slots from index 1 on in the order of the slots (in a
 multi-dimensional array the first dimension changing fastest), so an array
 whose items are not in the first slots, with an empty slot before an item,
 raises `SYNTAX 98.975` before any comparison and stays as it was; empty slots
