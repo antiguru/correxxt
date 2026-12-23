@@ -2538,3 +2538,25 @@ fails with an address read as all zeros. In the observed ooRexx run, the socket
 received a local port and a subsequent connection failed with `EISCONN`. The
 owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 ([rule](r:rxsock.sockets.deviation.258), #1894).
+
+## 259. YAML is read as its specification says
+
+Where ooRexx's `yaml.cls` reads valid YAML as something else than the YAML 1.2.2
+specification says, correxxt's follows the specification
+([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: flow
+collections with an anchor or a tag, pairs in flow sequences, keys without a
+value, folded blocks, tags, merge keys, long numbers and documents that are null.
+ooRexx reads such a text without an error and answers another object, often a
+string. Flow collections more than 255 deep are refused, a limit of the parser
+that ooRexx does not have. Ruled by the owner on 2026-12-23 (#2069).
+
+## 260. YAML that is written reads back as the same object
+
+correxxt's `yaml.cls` writes a negative number plain, and quotes each string that
+would be read as something else ([rule](r:pkg.yaml.deviation.260)). ooRexx's puts
+a negative number in quotes, which makes it a string for other YAML readers, and
+writes some strings, anchors and merged mappings so that they do not come back.
+A collection that is in more than one place gets an anchor also where the program
+gives none, so it is still one object when it is read, and a short text of nested
+aliases does not grow without bound when it is written again. The owner ruled on
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069).

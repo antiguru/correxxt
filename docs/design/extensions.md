@@ -5,7 +5,8 @@ internal packages: naming them binds to Rust before any `dlopen`, and no `.so` i
 packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
 `smtp.cls`, `oosockets.cls`) are written for correxxt and compiled into the interpreter
 (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has missed,
-so a file of that name on the search path is loaded in its place. `logicalwrapper.cls`, `json.cls`
+so a file of that name on the search path is loaded in its place, but where one of these packages
+requires another, it finds that one before any file. `logicalwrapper.cls`, `json.cls`, `yaml.cls`
 and `checksum.cls` are written for correxxt in the same way and belong to no library. The Rust
 routines such a package calls are in one internal library, `correxxt_packages`, whose name no
 library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable build has
@@ -225,8 +226,8 @@ see; `Network`'s are class methods and unguarded.
   `READY:`).
 * **`logicalwrapper.cls`**: `LogicalWrapper`, whose instances hold the string `1` or `0` and
   forward every message without a method of their own to it. `activate` makes the two instances
-  of each class, so a subclass has its own. `json.cls` has its logical values as a subclass
-  of it, and YAML's are to be one too.
+  of each class, so a subclass has its own. `json.cls` and `yaml.cls` have their logical
+  values as subclasses of it.
 * **`json.cls`**: `JSON` over the `json-event-parser` crate, which was chosen because it keeps a
   number as the text writes it (`serde_json` turns `1E5` into `1e+5`), has no dependencies and no
   recursion. The native `JsonEvents` (`src/correxxt/src/builtin/json.rs`) answers the parts of a
@@ -234,6 +235,15 @@ see; `Network`'s are class methods and unguarded.
   objects stay in Rexx. The crate reads UTF-8 while a Rexx string is bytes, so each byte goes in
   as the character of its number, and an escape sequence of no single byte is kept from the crate
   by a second backslash. Writing and the XML form are Rexx.
+* **`yaml.cls`**: `YAML` over the `yaml-rust2` crate, which was chosen because it reads all of the
+  YAML test suite as the suite expects and gives access to its scanner. The native `YamlEvents`
+  (`src/correxxt/src/builtin/yaml.rs`) runs the crate's parser over a text and answers its events
+  as an Array of strings, and `yaml.cls` builds the objects. The parser resolves aliases and tags
+  and passes over directives, while `yaml.cls` answers their names as the text has them, so the
+  native takes those from the scanner's tokens. A byte that is no UTF-8 goes in as a private
+  character. The crate knows only the last of several `%TAG` directives and counts the bytes of a
+  block scalar as characters, so the native checks the handles and works out the positions itself.
+  Writing and the XML form are Rexx.
 * **`checksum.cls`**: `Checksum` over the native `ChecksumCrc32`, which is the `crc32fast` crate
   (`src/correxxt/src/builtin/checksum.rs`). The native takes and answers a checksum as text, so an
   instance holds a string and `append` can compute the new value aside and keep the old one after

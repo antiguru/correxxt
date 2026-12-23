@@ -1,7 +1,7 @@
 //! The extension libraries this crate runs in Rust: `rxmath`, `rxregexp`,
 //! `rxsock`, `rxunixsys`, `correxxt_packages`, the natives of the shipped
-//! `checksum.cls` and `json.cls`, and `oosockets`, those of the shipped
-//! `oosockets.cls` (`docs/design/extensions.md`).
+//! `checksum.cls`, `json.cls` and `yaml.cls`, and `oosockets`, those of the
+//! shipped `oosockets.cls` (`docs/design/extensions.md`).
 //!
 //! A program sees each as a shared library: [`Interp::resolve_library`] answers a
 //! library whose tables name the routines and methods with no address
@@ -144,6 +144,7 @@ static LIBRARIES: &[RustLibrary] = &[
         routines: &[
             ("ChecksumCrc32", crate::builtin::checksum::crc32),
             ("JsonEvents", crate::builtin::json::events),
+            ("YamlEvents", crate::builtin::yaml::events),
         ],
         methods: &[],
     },
