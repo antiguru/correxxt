@@ -25,6 +25,19 @@ pub enum Lookahead {
     Interrupted,
 }
 
+/// The part of an open stream that few streams have ([`OpenFile::rare`]).
+#[derive(Debug, Default)]
+struct Rare {
+    /// Bytes that a read took and did not answer, which the next read of a
+    /// transient stream returns first, ahead of the byte in `lookahead`: the
+    /// part of a line that a LINEIN had read when a signal ended its wait.
+    /// [`OpenFile::keep_unread`] keeps them.
+    unread: Vec<u8>,
+    /// The system's number for a write of held bytes that failed where nobody
+    /// was told, which [`OpenFile::flush`] answers.
+    lost_write: Option<i32>,
+}
+
 /// The descriptor an open stream holds, with the logical positions one
 /// descriptor serves. The character positions are 1-based "next byte", . A SEEK
 /// that would move one below 1 fails, so a write position is 0 only on a stream
@@ -35,7 +48,8 @@ pub enum Lookahead {
 /// [`STREAM_BUFFER`] bytes have gathered, when the next write does not follow
 /// on, and before anything reads, measures or positions the descriptor
 /// through [`OpenFile::flushed`], so another stream or process sees them only
-/// from then on. A drop writes what is left.
+/// from then on. A drop writes what is left, and tells nobody of a write that
+/// fails: a stream a program closes is flushed first.
 #[derive(Debug)]
 pub struct OpenFile {
     file: std::fs::File,
@@ -51,14 +65,9 @@ pub struct OpenFile {
     /// read.
     pub lookahead: Lookahead,
     pub transient: bool,
-    /// Bytes that a read took and did not answer, which the next read of a
-    /// transient stream returns first, ahead of the byte in `lookahead`: the
-    /// part of a line that a LINEIN had read when a signal ended its wait.
-    /// [`OpenFile::keep_unread`] keeps them. They are rare, and a thin
-    /// pointer keeps the stream's state at its size (the size assertion on
-    /// `StreamState`).
-    #[allow(clippy::box_collection, reason = "a thin pointer, for the size")]
-    unread: Option<Box<Vec<u8>>>,
+    /// What few streams have, behind a thin pointer that keeps the stream's
+    /// state at its size (the size assertion on `StreamState`).
+    rare: Option<Box<Rare>>,
     /// A character position and the line it lies in, from the last line
     /// operation. Any write landing before the position drops it, so it is
     /// always what a count from the start would answer. [`OpenFile::NO_MARK`]
@@ -138,7 +147,7 @@ impl OpenFile {
             write_position,
             lookahead: Lookahead::Nothing,
             transient,
-            unread: None,
+            rare: None,
             line_mark_at: Self::NO_MARK,
             line_mark_line: 0,
             line_total: 0,
@@ -192,10 +201,17 @@ impl OpenFile {
     }
 
     /// The descriptor once the held writes are in it, for anything that reads,
-    /// measures or positions it. A failed write is dropped here, as a flush
-    /// from a read drops it.
+    /// measures or positions it. A write that fails here is not this caller's
+    /// to report: it is kept for the next [`OpenFile::flush`], which is what a
+    /// program's flush or close asks.
     pub fn flushed(&mut self) -> &mut std::fs::File {
-        let _ = self.flush();
+        if let Err(error) = self.write_held() {
+            let errno = error.raw_os_error().unwrap_or(0);
+            self.rare
+                .get_or_insert_default()
+                .lost_write
+                .get_or_insert(errno);
+        }
         &mut self.file
     }
 
@@ -222,8 +238,17 @@ impl OpenFile {
         }
     }
 
-    /// Writes the held bytes.
+    /// Writes the held bytes, and answers the error of the write that fails or
+    /// of an earlier one that [`OpenFile::flushed`] kept, once.
     pub fn flush(&mut self) -> std::io::Result<()> {
+        let written = self.write_held();
+        match self.rare.as_mut().and_then(|rare| rare.lost_write.take()) {
+            None => written,
+            Some(lost) => Err(std::io::Error::from_raw_os_error(lost)),
+        }
+    }
+
+    fn write_held(&mut self) -> std::io::Result<()> {
         if self.held.is_empty() {
             return Ok(());
         }
@@ -242,7 +267,7 @@ impl OpenFile {
         }
         let follows = self.transient || self.held_at + u64::cast_from(self.held.len()) == offset;
         if !follows || bytes.len() > STREAM_BUFFER {
-            self.flush()?;
+            self.write_held()?;
         }
         if bytes.len() > STREAM_BUFFER {
             return self.write_through(offset, bytes);
@@ -254,7 +279,7 @@ impl OpenFile {
         while !rest.is_empty() {
             if self.held.len() == STREAM_BUFFER {
                 let at = self.held_at + u64::cast_from(STREAM_BUFFER);
-                self.flush()?;
+                self.write_held()?;
                 self.held_at = at;
             }
             let take = rest.len().min(STREAM_BUFFER - self.held.len());
@@ -286,7 +311,7 @@ impl OpenFile {
 impl Drop for OpenFile {
     fn drop(&mut self) {
         if !std::thread::panicking() {
-            let _ = self.flush();
+            let _ = self.write_held();
         }
     }
 }
@@ -298,27 +323,24 @@ impl OpenFile {
         if bytes.is_empty() {
             return;
         }
-        if let Some(held) = self.unread.take() {
-            bytes.extend_from_slice(&held);
-        }
-        self.unread = Some(Box::new(bytes));
+        let unread = &mut self.rare.get_or_insert_default().unread;
+        bytes.append(unread);
+        *unread = bytes;
     }
 
     /// Whether bytes are kept for the next read.
     pub fn has_unread(&self) -> bool {
-        self.unread.is_some()
+        self.rare
+            .as_ref()
+            .is_some_and(|rare| !rare.unread.is_empty())
     }
 
     /// Up to `len` of the bytes kept for the next read, which they no longer
     /// wait for.
     pub fn take_unread(&mut self, len: usize) -> Vec<u8> {
-        let Some(held) = &mut self.unread else {
+        let Some(rare) = &mut self.rare else {
             return Vec::new();
         };
-        let taken: Vec<u8> = held.drain(..len.min(held.len())).collect();
-        if held.is_empty() {
-            self.unread = None;
-        }
-        taken
+        rare.unread.drain(..len.min(rare.unread.len())).collect()
     }
 }

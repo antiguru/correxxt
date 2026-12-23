@@ -2644,6 +2644,17 @@ correxxt, like the class's other documented methods
 unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
 
+## 265. A write that fails is not hidden
+
+An operation that closes a stream, or opens an open one again, answers the
+failure of a write that the stream held and raises NOTREADY
+([rule](r:bif.stream.deviation.265)). ooRexx answers `READY:` or 0 and raises
+nothing, so a program that fills a disk loses lines and is told that all went
+well. Only `FLUSH` reports the failure there. A `SysFileMove` to another file
+system that cannot write the whole file removes the part it wrote
+([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
+owner on 2026-12-23 (#2096).
+
 ## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
 
 `**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
