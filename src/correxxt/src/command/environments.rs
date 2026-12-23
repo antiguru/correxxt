@@ -15,9 +15,11 @@ use super::{
     run_internally, start, whole_value,
 };
 use crate::activation::ActivationId;
+use crate::dispatch::{new_identity, subclass_text};
 use crate::error::{Failure, Raised};
 use crate::extensions::EnvironmentBody;
 use crate::redirect::{IoContext, split_lines};
+use crate::run::raised_for_code;
 use crate::scheduler::ActivityId;
 use crate::{Interp, Loud};
 
@@ -34,8 +36,6 @@ const SYSTEM_NAMES: &[&[u8]] = &[b"CMD", b"", b"COMMAND", b"SYSTEM", b"PATH"];
 /// type but `REXX_OBJECT`.
 #[derive(Clone)]
 pub(crate) enum NativeKind {
-    /// The built-in handler under one of [`SYSTEM_NAMES`]: `ioCommandHandler`,
-    /// a `REDIRECTING` one.
     System(Handler),
     /// One an extension registered (`AddCommandEnvironment`), `DIRECT` or
     /// `REDIRECTING`.
@@ -119,6 +119,16 @@ struct CommandState {
     io: Option<CommandIo>,
 }
 
+/// What a handler written in Rexx made of a command.
+#[derive(Default)]
+struct Handled {
+    /// What its method answered.
+    answer: Option<ObjRef>,
+    /// The condition that it asked for: the name, the return code, the description and the
+    /// additional object.
+    asked: Option<Vec<Option<ObjRef>>>,
+}
+
 /// What an environment name resolves to for a command.
 pub(crate) enum Resolved {
     /// A handler object written in Rexx.
@@ -191,6 +201,12 @@ impl Environments {
         self.states.iter().position(|state| state.cself == cself)
     }
 
+    /// Takes the command whose context holds `cself` off the running ones.
+    fn end_command(&mut self, cself: ObjRef) -> Option<CommandState> {
+        let at = self.state_of(cself)?;
+        Some(self.states.remove(at))
+    }
+
     /// The redirection of the running command whose context holds `cself`,
     /// looked up by it because the commands of other activities, begun and
     /// ended while this one's waits, move its place in the list.
@@ -210,15 +226,11 @@ impl Environments {
 /// The insert of 98.954 for a context whose command has ended.
 pub(crate) const COMMAND_ENDED: &str = "after its command has ended";
 
-/// `liveState`'s refusal of a context whose command has ended.
 fn ended() -> Failure {
     Raised::command_context_unusable(COMMAND_ENDED).into()
 }
 
 impl Interp {
-    /// The native handler `resolveCommandHandler` finds for `environment`
-    /// with nothing stacked under its name: an extension's, the built-in
-    /// one's, or a classic subcommand handler.
     fn native_environment(&mut self, environment: &[u8]) -> Option<NativeKind> {
         let upper = environment.to_ascii_uppercase();
         if let Some(handler) = self.command_handlers.get(upper.as_slice()) {
@@ -495,8 +507,6 @@ impl Interp {
         ran
     }
 
-    /// `isRedirected(which)`: input, output, error, and both outputs on one
-    /// target.
     pub(crate) fn command_redirects(&self, at: usize) -> [bool; 4] {
         match &self.environments.states[at].io {
             None => [false; 4],
@@ -518,9 +528,6 @@ impl Interp {
         Some(line)
     }
 
-    /// `writeOutput` and `writeError`: one line for the running command
-    /// `at`'s output or error, an error line going to the output where both
-    /// share one target. Nothing where that stream is not redirected.
     pub(crate) fn command_write_line(&mut self, at: usize, error: bool, line: Vec<u8>) {
         let Some(io) = self.environments.states[at].io.as_mut() else {
             return;
@@ -535,13 +542,12 @@ impl Interp {
         }
     }
 
-    /// `handler~command(command, caller)`, on this activity, with a fresh
-    /// `.CommandContext` as `caller`. Its answer is `RC`; a condition it asked
-    /// for with `caller~raise` is raised at the command's clause, a `SYNTAX`
-    /// one without the handler's frames and a `HALT` one as a halt of the
-    /// issuing activation. A condition raised inside the handler reaches the
-    /// caller as it is, once the whole lines the command wrote are written; a
-    /// part line left by `charOut` is not.
+    /// The command `command` sent to `handler`, an object registered for `environment`, as
+    /// `class.commandhandler.dispatch` says, with the redirections `io`.
+    ///
+    /// What the handler wrote reaches its targets once the command is over, also when a condition
+    /// ended the handler's method (`class.commandhandler.conditions.redirected`), and before a
+    /// condition that the handler asked for is raised.
     pub(super) fn run_rexx_command(
         &mut self,
         handler: ObjRef,
@@ -549,182 +555,201 @@ impl Interp {
         command: &[u8],
         io: Option<&Rc<IoContext>>,
     ) -> Result<CommandOutcome, Failure> {
-        let class = self
-            .rexx_package_class(b"COMMANDCONTEXT")
-            .ok_or_else(|| Loud::missing_rexx_class("CommandContext"))?;
-        // Any object of its own identity: the context's `CSELF`.
-        let cself = crate::dispatch::new_identity(self);
-        self.roots.activity_mut().push_temp(cself);
-        let address = self.text(environment);
-        self.roots.activity_mut().push_temp(address);
-        let issued = self.text(command);
-        self.roots.activity_mut().push_temp(issued);
-        let caller = self.caller();
-        // The methods of the context are written in Rexx, and a halt asked
-        // for while one runs is the issuing code's, as the handler's own
-        // clauses are not running (`r[class.nativecommandhandler.command.halt]`).
-        let issuer = (self.activation().id, self.activity.fragment_depth);
-        let context = self
-            .halts_owned_by(issuer, |interp| {
-                interp.send_message(class, b"NEW", None, &[Some(cself), Some(address)], caller)
-            })?
-            .unwrap_or(ObjRef::NIL);
-        self.roots.activity_mut().push_temp(context);
-        if let Some(io) = io {
-            io.begin(self)?;
+        self.roots.activity_mut().push_temp(handler);
+        if let Some(context) = io {
+            context.begin(self)?;
         }
+        let cself = new_identity(self);
         self.environments.states.push(CommandState {
             cself,
             activity: self.running_activity(),
-            activation: issuer.0,
-            fragment_depth: issuer.1,
-            io: io.map(|io| CommandIo {
-                context: Rc::clone(io),
-                input: io.input_lines(),
+            activation: self.activation().id,
+            fragment_depth: self.activity.fragment_depth,
+            io: io.map(|context| CommandIo {
+                context: Rc::clone(context),
+                input: context.input_lines(),
                 next: 0,
                 out: Vec::new(),
                 err: Vec::new(),
             }),
         });
-        let answered = self
-            .send_message(
-                handler,
-                b"COMMAND",
-                None,
-                &[Some(issued), Some(context)],
-                caller,
-            )
-            .and_then(|answer| {
-                if let Some(answer) = answer {
-                    self.roots.activity_mut().push_temp(answer);
-                }
-                // What the output streams' `charout` left, while still valid.
-                self.halts_owned_by(issuer, |interp| {
-                    interp.send_message(context, b"FINISH", None, &[], caller)
-                })
-                .map(|_| answer)
-            });
-        // The context is dead from here on, whatever the handler did.
-        let state = self
-            .environments
-            .state_of(cself)
-            .map(|at| self.environments.states.remove(at));
-        let written = state.and_then(|state| state.io);
-        let answer = match answered {
-            Ok(answer) => answer,
-            // The lines the command wrote before the condition reach their
-            // targets, and then the condition is raised, unless a target
-            // raises one of its own (`r[class.commandhandler.conditions.redirected]`).
-            Err(failure @ Failure::Raised(_)) => {
-                let mut held = Some(failure);
-                if let Some(written) = written {
-                    self.write_holding_last(&mut held, |interp| {
-                        written
-                            .context
-                            .finish_lines(interp, &written.out, &written.err)
-                    })?;
-                }
-                return Err(held.expect("a held condition is only ever replaced"));
-            }
-            Err(failure) => return Err(failure),
+        let handled = self.hand_over_command(cself, handler, environment, command);
+        let state = self.environments.end_command(cself);
+        let (handled, mut raised) = match handled {
+            Ok(handled) => (handled, None),
+            Err(raised @ Failure::Raised(_)) => (Handled::default(), Some(raised)),
+            Err(ending) => return Err(ending),
         };
-        if let Some(written) = written {
-            written
-                .context
-                .finish_lines(self, &written.out, &written.err)?;
+        if let Some(io) = state.and_then(|state| state.io) {
+            self.write_lines_of(&io, &mut raised)?;
         }
-        let pending = self
-            .halts_owned_by(issuer, |interp| {
-                interp.send_message(context, b"PENDING", None, &[], caller)
-            })?
-            .and_then(|pending| self.array_slots_of(pending));
-        match pending {
-            Some(request) => self.pending_command_condition(command, &request),
-            None => {
-                let object = match answer {
-                    Some(value) => value,
-                    None => self.counted(0),
-                };
-                self.supplied_outcome(object, None)
-            }
+        match raised {
+            Some(raised) => Err(raised),
+            None => self.handled_outcome(handled, command),
         }
     }
 
-    /// The condition a handler written in Rexx asked for, `[name, rc,
-    /// description, additional]`.
-    fn pending_command_condition(
+    /// Writes what the handler wrote to the targets of `io` while `raised` may hold the condition
+    /// that ended its method. That condition keeps the objects that it brings, such as its
+    /// `ADDITIONAL`, whatever conditions the targets' own methods meet, and a condition of a target
+    /// that takes its place gets none of them.
+    fn write_lines_of(
         &mut self,
+        io: &CommandIo,
+        raised: &mut Option<Failure>,
+    ) -> Result<(), Failure> {
+        let activity = &mut self.activity;
+        let brought = [
+            activity.pending_additional.take(),
+            activity.pending_result.take(),
+            activity.pending_description.take(),
+            activity.pending_rc.take(),
+            activity.pending_entries.take(),
+        ];
+        for object in brought.into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
+        let mut replaced = false;
+        let written = self.write_holding_last(raised, |interp| {
+            let written = io.context.finish_lines(interp, &io.out, &io.err);
+            replaced = written.is_err();
+            written
+        });
+        if !replaced {
+            let activity = &mut self.activity;
+            [
+                activity.pending_additional,
+                activity.pending_result,
+                activity.pending_description,
+                activity.pending_rc,
+                activity.pending_entries,
+            ] = brought;
+        }
+        written
+    }
+
+    /// Sends `command` to `handler` with a new context for the running command `cself`, and has the
+    /// context write the text that its streams still hold.
+    ///
+    /// A halt asked for while the context's own methods run is one of the code that sent the
+    /// command (`class.nativecommandhandler.command.halt`).
+    fn hand_over_command(
+        &mut self,
+        cself: ObjRef,
+        handler: ObjRef,
+        environment: &[u8],
         command: &[u8],
-        request: &[Option<ObjRef>],
+    ) -> Result<Handled, Failure> {
+        let no_context = || Loud::missing_rexx_class("CommandContext");
+        let class = self
+            .rexx_package_class(b"COMMANDCONTEXT")
+            .ok_or_else(no_context)?;
+        let sender = (self.activation().id, self.activity.fragment_depth);
+        let caller = self.caller();
+
+        let name = self.text(environment);
+        self.roots.activity_mut().push_temp(name);
+        let context = self
+            .halts_owned_by(sender, |interp| {
+                interp.send_message(class, b"NEW", None, &[Some(cself), Some(name)], caller)
+            })?
+            .ok_or_else(no_context)?;
+        self.roots.activity_mut().push_temp(context);
+        let command = self.text(command);
+        self.roots.activity_mut().push_temp(command);
+
+        let arguments = [Some(command), Some(context)];
+        let answer = self.send_message(handler, b"COMMAND", None, &arguments, caller)?;
+        if let Some(answer) = answer {
+            self.roots.activity_mut().push_temp(answer);
+        }
+
+        let asked = self.halts_owned_by(sender, |interp| {
+            interp.send_message(context, b"FINISH", None, &[], caller)?;
+            interp.send_message(context, b"PENDING", None, &[], caller)
+        })?;
+        let asked = asked.and_then(|asked| self.array_slots_of(asked));
+        for &object in asked.iter().flatten().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
+        Ok(Handled { answer, asked })
+    }
+
+    /// What a command that a handler has done to its end leaves: the handler's answer as `RC`
+    /// (`class.commandhandler.rc`), or the condition that the handler asked for and the return code
+    /// that it gave with it (`class.commandcontext.raise`).
+    fn handled_outcome(
+        &mut self,
+        handled: Handled,
+        command: &[u8],
     ) -> Result<CommandOutcome, Failure> {
-        let item = |at: usize| {
-            request
-                .get(at)
-                .copied()
-                .flatten()
-                .filter(|item| *item != ObjRef::NIL)
+        let Some(asked) = handled.asked else {
+            let rc = handled.answer.unwrap_or_else(|| self.counted(0));
+            return self.supplied_outcome(rc, None);
         };
+        let item = |at: usize| asked.get(at).copied().flatten();
+        let given = |at: usize| item(at).filter(|&object| object != ObjRef::NIL);
         let name = match item(0) {
-            Some(name) => self.string_value_text(name)?.to_ascii_uppercase(),
+            Some(name) => self.string_value_text(name)?,
             None => Vec::new(),
         };
         let rc = item(1).unwrap_or(ObjRef::NIL);
-        let additional = item(3);
         if name == b"SYNTAX" {
-            // Raised here, at the caller's clause, with no frame of the
-            // handler's; `rc` is the error number, major * 1000 + minor.
-            let code = self.string_value_text(rc)?;
-            let code = std::str::from_utf8(&code)
-                .ok()
-                .and_then(|code| code.trim().parse::<u64>().ok())
-                .unwrap_or(0);
-            let texts = additional
-                .and_then(|array| self.array_slots_of(array))
-                .unwrap_or_default()
-                .into_iter()
-                .map(|slot| {
-                    slot.map(|object| self.unsent_string_value_text(object))
-                        .unwrap_or_default()
-                })
-                .collect();
-            let raised = crate::run::raised_for_code(code, texts);
-            // An unknown code raises 98.941 with its own ADDITIONAL array.
-            let unknown_code = (raised.number, raised.sub) == (98, 941) && code != 98_941;
-            if additional.is_some() && !unknown_code {
-                self.activity.pending_additional = additional;
-            }
-            return Err(raised.into());
+            return Err(self.syntax_asked_for(rc, item(3))?);
         }
-        let (text, description_is_nil) = match item(2) {
-            // A `String` subclass instance is read by its own characters
-            // (spec: class.commandcontext.deviation.109); any other object
-            // by its string value, not named as a message insert names it.
-            Some(description) if crate::dispatch::subclass_text(self, description).is_some() => {
-                (self.string_value_text(description)?, false)
+
+        let mut description_is_nil = false;
+        let description = match given(2) {
+            None => command.to_vec(),
+            Some(object) => {
+                let string = match subclass_text(self, object) {
+                    Some(_) => object,
+                    None => self.required_string_value(object)?,
+                };
+                self.roots.activity_mut().push_temp(string);
+                description_is_nil = string == ObjRef::NIL;
+                self.string_value_text(string)?
             }
-            Some(description) => {
-                let value = self.required_string_value(description)?;
-                (self.string_value_text(value)?, value == ObjRef::NIL)
-            }
-            None => (command.to_vec(), false),
         };
         if name == b"HALT" {
-            // Given back as a HALT, seen at the end of the clause as a
-            // Ctrl-C is.
-            self.request_running_halt(text, description_is_nil);
+            self.request_running_halt(description, description_is_nil);
             return self.supplied_outcome(rc, None);
         }
         let condition = HandlerCondition {
             name,
-            description: Some(text),
+            description: Some(description),
             description_is_nil,
-            additional,
+            additional: given(3),
             result: Some(rc),
             rc: None,
             entries: None,
             result_entry: false,
         };
         self.supplied_outcome(rc, Some(Box::new(condition)))
+    }
+
+    /// The error that `raise("SYNTAX", …)` asked for (`class.commandcontext.raise.syntax`): `code`
+    /// is the major number times 1000 plus the subcode, and the items of the array `additional` go
+    /// into the message.
+    fn syntax_asked_for(
+        &mut self,
+        code: ObjRef,
+        additional: Option<ObjRef>,
+    ) -> Result<Failure, Failure> {
+        let code = self.string_value_text(code)?;
+        let code = whole_value(&code).and_then(|code| u64::try_from(code).ok());
+        let code = code.unwrap_or_default();
+        let items = additional.and_then(|array| self.array_slots_of(array));
+        let texts = items.unwrap_or_default().into_iter().map(|item| {
+            item.map(|item| self.unsent_string_value_text(item))
+                .unwrap_or_default()
+        });
+        let raised = raised_for_code(code, texts.collect());
+        // An error without a message raises another one, which has an ADDITIONAL of its own.
+        if u64::from(raised.number) * 1000 + u64::from(raised.sub) == code {
+            self.activity.pending_additional = additional;
+        }
+        Ok(raised.into())
     }
 
     /// The outcome of a command whose `RC` is `object`, raising `condition`
@@ -905,7 +930,6 @@ impl Interp {
         io: Option<Rc<IoContext>>,
     ) -> Result<CommandOutcome, Failure> {
         if io.is_none()
-            && matches!(handler, Handler::Shell(_))
             && let Some(outcome) = run_internally(self, command)
         {
             return Ok(outcome);
