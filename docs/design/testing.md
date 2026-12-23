@@ -93,8 +93,8 @@ fresh copy with its own API service.
 * The `extensions/sockets` groups run on a nightly build only: the stable build does not ship
   ooSockets (`r[oosockets.index.nightly]`), so the suite gate leaves them out there and names each
   on standard error. The suite gate's CI job builds nightly. The crate side's `bin` gets every
-  class file of ooRexx's `bin` but `oosockets.cls`, so the crate side runs its own copy of the
-  package, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
+  class file of ooRexx's `bin` but the ones `WITHHELD_CLASS_FILES` names, such as
+  `oosockets.cls`, so the crate side runs its own copies of those packages, not ooRexx's. A group that tests parts correxxt does not implement yet is an Excluded
   row naming the issue: #1970 for DTLS and #1954 for the features of the r14152 pin. The row
   covers the whole group, so a group with one such test is out of the gate with its other tests,
   and a Deviation or Unspecified row for a test of it waits until the row goes, since the row check

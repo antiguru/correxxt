@@ -289,6 +289,8 @@
   - [Certificate](oosockets/certificate.md)
   - [TLSSocket](oosockets/tlssocket.md)
   - [TLSServerSocket](oosockets/tlsserversocket.md)
+- [Packages](packages/index.md)
+  - [LogicalWrapper](packages/logicalwrapper.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)

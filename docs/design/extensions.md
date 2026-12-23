@@ -6,7 +6,8 @@ involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
 `streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and
 compiled into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only
 after every search route has missed, so a file of that name on the search path is loaded in its
-place. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
+place. `logicalwrapper.cls` is written for correxxt in the same way and belongs to no
+library. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
 their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu` and
 `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
 `scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the
@@ -221,6 +222,10 @@ see; `Network`'s are class methods and unguarded.
   condition's `ADDITIONAL` is an Array holding `Socket`. `close` answers `READY:` where it
   succeeds, also for a stream never opened (the book says a null string there; ooRexx answers
   `READY:`).
+* **`logicalwrapper.cls`**: `LogicalWrapper`, whose instances hold the string `1` or `0` and
+  forward every message without a method of their own to it. `activate` makes the two instances
+  of each class, so a subclass has its own. JSON's and YAML's logical values are to be
+  subclasses of it.
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
 * **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the local host's name as

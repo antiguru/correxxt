@@ -739,8 +739,9 @@ pattern that nests groups and alternatives more than 99999 levels deep raises
 
 ## 89. Line numbers of rewritten extension packages
 
-`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls` and `smtp.cls`
-are written for correxxt, so a traceback through them names correxxt's
+`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls` and
+the packages of the [Packages chapter](packages/index.md) are written for
+correxxt, so a traceback through them names correxxt's
 lines of them, their numbers and text, and an error the package raises may be
 reported from another clause of it or from the caller. Codes and results match
 ooRexx.
