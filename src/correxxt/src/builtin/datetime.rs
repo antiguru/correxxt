@@ -124,8 +124,7 @@ fn now_base_time(interp: &mut Interp) -> i64 {
 }
 
 /// The host's zone: the process's `TZ`, else the system's (`/etc/localtime`
-/// on Unix, the zone Windows is set to), as glibc's `localtime` reads it for
-/// ooRexx. A `TZ` that names no zone reads as UTC, as glibc reads it.
+/// on Unix, the zone Windows is set to). A `TZ` that names no zone reads as UTC.
 ///
 /// jiff keeps the zone it read for up to five minutes, so a change to the
 /// system's zone during a run shows within that time rather than at once. On

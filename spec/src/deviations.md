@@ -2646,9 +2646,8 @@ its sign on both. Ruled by the owner on 2026-12-23 (#2103).
 
 ## 267. A power within the exponent range is answered however its base is written
 
-A power whose result fits the exponent range answers that result. ooRexx
-refuses some of these with 42.902: near the lower end of the range it counts
-the zeros that end its working value, so that the same number answers in one
-spelling and not in another. `'5E-333333331' ** 3` is 1.25E-999999991 on both,
+A power whose result fits the exponent range answers that result. Near the
+lower end of the range, ooRexx refuses some of these with 42.902 when the base
+is written with zeros at its end. `'5E-333333331' ** 3` is 1.25E-999999991 on both,
 and `'5000E-333333334' ** 3`, the same power, is 1.25E-999999991 here and
 raises 42.902 on ooRexx. Ruled by the owner on 2026-12-23 (#2103).
