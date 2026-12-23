@@ -530,8 +530,9 @@ clause wrote it: in capitals for a symbol, as it is written for a string.
 blank string is sent like any other. The directory holds just those two
 entries, also for a command with a [redirection](r:instr.address.with.syntax).
 A manager that answers `1` takes the redirection over with the command:
-nothing is read from an `INPUT` source or written to an `OUTPUT` or `ERROR`
-target (the third example). A clause that only names an environment sends
+nothing is read from an `INPUT` source, and an `OUTPUT` or `ERROR` target is
+not opened, emptied or written (the third example, and
+[the rule of `ADDRESS`](r:instr.address.with.untaken)). A clause that only names an environment sends
 nothing. A command that names no environment is sent with the name of the
 current one, which a program starts with as [the initial environment
 rule](r:env.commands.initial) says. What the manager sets counts only when it
@@ -633,10 +634,13 @@ answer 0 COMMAND     error 4
 ```
 
 ```rexx
-src = 'i.0 = "bad"; address system "cat" with input stem i.; say "not read"'
+f = 'spec-security-command.tmp'
+src = 'i.0 = "bad"; address system "cat" with input stem i.'
+src = src 'output replace stream ("'f'"); say "not read"'
 r = .routine~new('agent', src)
 r~setSecurityManager(.mgr~new)
 r~call
+say stream(f, 'c', 'query exists') = ''
 exit
 ::class mgr
 ::method command
@@ -645,6 +649,7 @@ exit
 
 ```output
 not read
+1
 ```
 
 r[env.security.names]

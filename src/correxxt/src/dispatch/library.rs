@@ -1423,9 +1423,15 @@ impl Interp {
         {
             self.restore_failure_levels(levels);
         }
-        for object in [answer.additional, answer.result, answer.rc, answer.object]
-            .into_iter()
-            .flatten()
+        for object in [
+            answer.additional,
+            answer.result,
+            answer.rc,
+            answer.entries,
+            answer.object,
+        ]
+        .into_iter()
+        .flatten()
         {
             self.roots.activity_mut().push_temp(object);
         }

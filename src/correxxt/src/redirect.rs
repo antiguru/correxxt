@@ -145,13 +145,21 @@ impl Streams {
     }
 
     fn object_roots(&self, out: &mut Vec<ObjRef>) {
-        if let Input::Pending(Pending::Stem(object) | Pending::Using(object)) = self.input {
+        if let Input::Pending(
+            Pending::Stem(object) | Pending::Using(object) | Pending::Array(object),
+        ) = self.input
+        {
             out.push(object);
         }
         if let Origin::Stem(object) | Origin::Stream(object) = self.origin {
             out.push(object);
         }
-        out.extend(self.output.iter().chain(&self.error).map(Target::object));
+        out.extend(
+            self.output
+                .iter()
+                .chain(&self.error)
+                .filter_map(Target::object),
+        );
     }
 
     /// The context, with the output target that is also the input source
@@ -218,11 +226,9 @@ impl Stream {
 
 /// One command's resolved redirection.
 pub(crate) struct IoContext {
-    /// Every line the command reads, gathered **before it starts** but after
-    /// the security manager's `COMMAND` checkpoint has let it through
-    /// ([`IoContext::gather_input`]). `readInputBuffered` gathers before the
-    /// command starts, and that is what lets one object be a command's input
-    /// and its output at once: the doc's `sort` example reads the array
+    /// Every line the command reads, gathered **before it starts**
+    /// ([`IoContext::begin`]), and that is what lets one object be a command's
+    /// input and its output at once: the doc's `sort` example reads the array
     /// before the target empties it.
     input: RefCell<Input>,
     output: Option<Target>,
@@ -255,9 +261,12 @@ enum Pending {
     Empty,
     /// `WITH INPUT STEM`: the stem object.
     Stem(ObjRef),
-    /// `WITH INPUT USING`: the object, which decides what it means.
+    /// `WITH INPUT USING` a string, a stem or a stream object.
     Using(ObjRef),
-    /// `WITH INPUT STREAM`: the name, opened and closed around the read.
+    /// The array that another object of `WITH INPUT USING` is or answered.
+    Array(ObjRef),
+    /// `WITH INPUT STREAM`, or a File object of `USING`: the name, opened and
+    /// closed around the read.
     Stream(Vec<u8>),
 }
 
@@ -282,22 +291,24 @@ enum Target {
     Collection { object: ObjRef, append: bool },
     /// A `RexxQueue`, one `QUEUE` per line.
     Queue { object: ObjRef },
-    /// An open stream, one `LINEOUT` per line.
-    ///
-    /// `qualified` is `Some` for a `STREAM name` target, which this opened and
-    /// therefore closes, and `None` for a `USING` stream object, which the
-    /// program owns and which stays open -- measured, such an object's
-    /// `~state` is still `READY` after the command while its bytes are on
-    /// disk.
+    /// The stream object of a `USING`, one `LINEOUT` per line. The program
+    /// owns it and it stays open -- measured, its `~state` is still `READY`
+    /// after the command while its bytes are on disk.
+    Stream { object: ObjRef },
+    /// A file named by `STREAM` or by a File object of `USING`, one `LINEOUT`
+    /// per line. [`IoContext::begin`] opens `stream`, which the end of the
+    /// command closes: a command no handler takes with its redirection opens
+    /// and empties nothing.
     ///
     /// `emptied_late` marks a `REPLACE` of the file the input reads: it is
-    /// opened without emptying it where it is resolved, so that an open that
-    /// fails still keeps the command from running, and emptied only where
-    /// its deferred lines are written, after the input has been read.
-    Stream {
-        object: ObjRef,
-        qualified: Option<Vec<u8>>,
+    /// opened without emptying it, so that an open that fails still keeps the
+    /// command from running, and emptied only where its deferred lines are
+    /// written, after the command has ended.
+    Named {
+        name: Vec<u8>,
+        append: bool,
         emptied_late: bool,
+        stream: Cell<Option<ObjRef>>,
     },
 }
 
@@ -308,31 +319,20 @@ impl Target {
     fn reads_from(&self, origin: &Origin) -> bool {
         match (self, origin) {
             (Target::Stem { object, .. }, Origin::Stem(source)) => object == source,
-            (
-                Target::Stream {
-                    qualified: Some(name),
-                    ..
-                },
-                Origin::Name(source),
-            ) => name == source,
-            (
-                Target::Stream {
-                    object,
-                    qualified: None,
-                    ..
-                },
-                Origin::Stream(source),
-            ) => object == source,
+            (Target::Named { name, .. }, Origin::Name(source)) => name == source,
+            (Target::Stream { object }, Origin::Stream(source)) => object == source,
             _ => false,
         }
     }
 
-    fn object(&self) -> ObjRef {
+    /// The object the lines go to, `None` for a file that is not open yet.
+    fn object(&self) -> Option<ObjRef> {
         match self {
             Target::Stem { object, .. }
             | Target::Collection { object, .. }
             | Target::Queue { object }
-            | Target::Stream { object, .. } => *object,
+            | Target::Stream { object } => Some(*object),
+            Target::Named { stream, .. } => stream.get(),
         }
     }
 
@@ -343,28 +343,8 @@ impl Target {
     /// single file the two streams interleave into.
     fn same_target(&self, other: &Target) -> bool {
         match (self, other) {
-            (
-                Target::Stream {
-                    qualified: Some(one),
-                    ..
-                },
-                Target::Stream {
-                    qualified: Some(two),
-                    ..
-                },
-            ) => one == two,
-            (
-                Target::Stream {
-                    qualified: Some(_), ..
-                },
-                _,
-            )
-            | (
-                _,
-                Target::Stream {
-                    qualified: Some(_), ..
-                },
-            ) => false,
+            (Target::Named { name: one, .. }, Target::Named { name: two, .. }) => one == two,
+            (Target::Named { .. }, _) | (_, Target::Named { .. }) => false,
             _ => self.object() == other.object(),
         }
     }
@@ -373,7 +353,12 @@ impl Target {
 impl IoContext {
     /// Every object a target holds.
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
-        out.extend(self.output.iter().chain(&self.error).map(Target::object));
+        out.extend(
+            self.output
+                .iter()
+                .chain(&self.error)
+                .filter_map(Target::object),
+        );
     }
 
     /// What a child reads on standard input: every line with its terminator,
@@ -401,10 +386,8 @@ impl IoContext {
         }
     }
 
-    /// Reads the input source, once, where the command is about to run. The
-    /// security manager's `COMMAND` checkpoint comes first, and a manager
-    /// that takes the command reads nothing from its source.
-    pub(crate) fn gather_input(&self, interp: &mut Interp) -> Result<(), Failure> {
+    /// Reads the input source, once.
+    fn gather_input(&self, interp: &mut Interp) -> Result<(), Failure> {
         let pending = match &*self.input.borrow() {
             Input::Pending(pending) => pending.clone(),
             _ => return Ok(()),
@@ -413,6 +396,7 @@ impl IoContext {
             Pending::Empty => Vec::new(),
             Pending::Stem(object) => interp.stem_input_lines(object)?,
             Pending::Using(object) => interp.using_input_lines(object)?,
+            Pending::Array(object) => interp.array_input_lines(object)?,
             Pending::Stream(name) => {
                 let stream = interp.open_named_stream(&name, b"READ", true)?;
                 let lines = interp.read_stream_lines(stream)?;
@@ -454,21 +438,29 @@ impl IoContext {
         }
     }
 
-    /// Before the command runs: a `REPLACE` stem is emptied with `stem.0` set
-    /// to 0, an `APPEND` one reads its `stem.0`, and a `REPLACE` collection
-    /// is sent `EMPTY`. A deferred target and an error target shared with the
-    /// output are left for later.
+    /// Before a handler that takes the redirection runs the command: the
+    /// input is read, and then the output's target and the error's are made
+    /// ready in turn. A named file is opened, a `REPLACE` stem is emptied with
+    /// `stem.0` set to 0, an `APPEND` one reads its `stem.0`, and a `REPLACE`
+    /// collection is sent `EMPTY`. A deferred target and an error target
+    /// shared with the output are opened alone, and the rest is left for later.
+    ///
+    /// Nothing the redirection names is touched before this, so a command that
+    /// no handler takes, or one that takes no redirection, or a security
+    /// manager or an exit does, leaves it all as it is.
     pub(crate) fn begin(&self, interp: &mut Interp) -> Result<(), Failure> {
-        if let Some(target) = &self.output
-            && self.deferred != Some(Stream::Output)
-        {
-            self.begin_target(interp, target, 0)?;
+        self.gather_input(interp)?;
+        if let Some(target) = &self.output {
+            interp.open_named_target(target)?;
+            if self.deferred != Some(Stream::Output) {
+                self.begin_target(interp, target, 0)?;
+            }
         }
-        if let Some(target) = &self.error
-            && !self.shares_one_target()
-            && self.deferred != Some(Stream::Error)
-        {
-            self.begin_target(interp, target, 1)?;
+        if let Some(target) = &self.error {
+            interp.open_named_target(target)?;
+            if !self.shares_one_target() && self.deferred != Some(Stream::Error) {
+                self.begin_target(interp, target, 1)?;
+            }
         }
         Ok(())
     }
@@ -574,11 +566,8 @@ impl IoContext {
     /// that shares the output's file among them, which is a stream of its own.
     fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
         for target in self.output.iter().chain(&self.error) {
-            if let Target::Stream {
-                object,
-                qualified: Some(_),
-                ..
-            } = *target
+            if let Target::Named { stream, .. } = target
+                && let Some(object) = stream.get()
             {
                 let caller = interp.caller();
                 interp.send_message(object, b"CLOSE", None, &[], caller)?;
@@ -676,6 +665,24 @@ pub(crate) fn split_lines(bytes: &[u8]) -> Vec<Vec<u8>> {
         }
     }
     lines
+}
+
+/// The file `name` as an output target, which is not opened yet.
+fn named_target(name: Vec<u8>, append: bool, input_name: Option<&[u8]>) -> Target {
+    Target::Named {
+        emptied_late: !append && input_name == Some(name.as_slice()),
+        name,
+        append,
+        stream: Cell::new(None),
+    }
+}
+
+/// The stream of a named target, which [`IoContext::begin`] opened before
+/// anything is written.
+fn opened(stream: &Cell<Option<ObjRef>>) -> Result<ObjRef, Failure> {
+    stream
+        .get()
+        .ok_or_else(|| Loud::command_not_opened().into())
 }
 
 /// One stream's effective redirection and the option that came with it.
@@ -1067,14 +1074,7 @@ impl Interp {
                 let object = self.redirect_value(code, issuing, value, *expression)?;
                 self.roots.activity_mut().push_temp(object);
                 self.trace_redirect_target(Stream::Input, object)?;
-                let origin = if self.is_stem_object(object) {
-                    Origin::Stem(object)
-                } else if self.is_input_stream_object(object) {
-                    Origin::Stream(object)
-                } else {
-                    Origin::Other
-                };
-                (Pending::Using(object), origin)
+                self.using_input(object)?
             }
             Redirection::Stream(expression) => {
                 let name =
@@ -1110,23 +1110,20 @@ impl Interp {
     /// is read as `STEM` reads one; an Array contributes its items and skips
     /// its holes; anything else is asked for an array and is 98.924 if it
     /// does not answer one -- measured, `.nil` and `42` are the two ends of
-    /// that, `42` being a String.
-    fn using_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+    /// that, `42` being a String. The object is asked here, for a command that
+    /// no handler takes too, and the source is read later.
+    fn using_input(&mut self, object: ObjRef) -> Result<(Pending, Origin), Failure> {
         if is_string(self, object) {
-            return Ok(vec![self.string_value_text(object)?]);
+            return Ok((Pending::Using(object), Origin::Other));
         }
         if self.is_stem_object(object) {
-            return self.stem_input_lines(object);
+            return Ok((Pending::Using(object), Origin::Stem(object)));
         }
         if self.is_input_stream_object(object) {
-            return self.read_stream_lines(object);
+            return Ok((Pending::Using(object), Origin::Stream(object)));
         }
         if let Some(path) = self.file_object_path(object)? {
-            let stream = self.open_named_stream(&path, b"READ", true)?;
-            let lines = self.read_stream_lines(stream)?;
-            let caller = self.caller();
-            self.send_message(stream, b"CLOSE", None, &[], caller)?;
-            return Ok(lines);
+            return Ok((Pending::Stream(path.clone()), Origin::Name(path)));
         }
         let array = match self.array_slots_of(object) {
             Some(_) => object,
@@ -1141,10 +1138,27 @@ impl Interp {
                 answered
             }
         };
-        let Some(slots) = self.array_slots_of(array) else {
+        if self.array_slots_of(array).is_none() {
             let shown = self.error_name_text(object)?;
             return Err(Raised::address_input_source(&shown).into());
-        };
+        }
+        Ok((Pending::Array(array), Origin::Other))
+    }
+
+    /// The lines of the string, stem or stream `object` of `WITH INPUT USING`.
+    fn using_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+        if is_string(self, object) {
+            return Ok(vec![self.string_value_text(object)?]);
+        }
+        if self.is_stem_object(object) {
+            return self.stem_input_lines(object);
+        }
+        self.read_stream_lines(object)
+    }
+
+    /// The lines of the array `array` of `WITH INPUT USING`, one an item.
+    fn array_input_lines(&mut self, array: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+        let slots = self.array_slots_of(array).unwrap_or_default();
         let mut lines = Vec::new();
         // **An item that is not a string follows the string argument rule**:
         // `REQUEST('STRING')` (so `MAKESTRING`) first, then `STRING`.
@@ -1188,30 +1202,29 @@ impl Interp {
             }
             Redirection::Stream(expression) => {
                 let name = self.redirect_stream_name(code, issuing, value, *expression, stream)?;
-                self.named_output_target(name, append, input_name)
+                Ok(named_target(name, append, input_name))
             }
         }
     }
 
-    /// The file `qualified` opened as an output target, emptied now for a
-    /// `REPLACE` unless it is the file the input reads.
-    fn named_output_target(
-        &mut self,
-        qualified: Vec<u8>,
-        append: bool,
-        input_name: Option<&[u8]>,
-    ) -> Result<Target, Failure> {
-        let emptied_late = !append && input_name == Some(qualified.as_slice());
-        let mode: &[u8] = match append || emptied_late {
+    /// Opens the file of a named target, emptied now for a `REPLACE` unless
+    /// it is the file the input reads. Any other target has nothing to open.
+    fn open_named_target(&mut self, target: &Target) -> Result<(), Failure> {
+        let Target::Named {
+            name,
+            append,
+            emptied_late,
+            stream,
+        } = target
+        else {
+            return Ok(());
+        };
+        let mode: &[u8] = match *append || *emptied_late {
             true => b"WRITE APPEND",
             false => b"WRITE REPLACE",
         };
-        let object = self.open_named_stream(&qualified, mode, false)?;
-        Ok(Target::Stream {
-            object,
-            qualified: Some(qualified),
-            emptied_late,
-        })
+        stream.set(Some(self.open_named_stream(name, mode, false)?));
+        Ok(())
     }
 
     /// `WITH OUTPUT USING expr`, in `createOutputTarget`'s own order: a stem,
@@ -1241,14 +1254,10 @@ impl Interp {
             if optioned {
                 return Err(Raised::stream_target_option().into());
             }
-            return Ok(Target::Stream {
-                object,
-                qualified: None,
-                emptied_late: false,
-            });
+            return Ok(Target::Stream { object });
         }
         if let Some(path) = self.file_object_path(object)? {
-            return self.named_output_target(path, append, input_name);
+            return Ok(named_target(path, append, input_name));
         }
         if self.is_ordered_collection(object) {
             return Ok(Target::Collection { object, append });
@@ -1315,11 +1324,13 @@ impl Interp {
                 }
                 Ok(1)
             }
-            Target::Stream {
-                object,
-                ref qualified,
+            Target::Named {
+                ref name,
                 emptied_late: true,
+                ref stream,
+                ..
             } => {
+                let object = opened(stream)?;
                 let caller = self.caller();
                 self.send_message(object, b"CLOSE", None, &[], caller)?;
                 let option = self.text(b"WRITE REPLACE");
@@ -1330,13 +1341,12 @@ impl Interp {
                     .unwrap_or(ObjRef::NIL);
                 let answered = self.string_value_text(answer)?;
                 if answered != b"READY:" {
-                    let qualified = qualified.as_deref().unwrap_or_default();
-                    return Err(Raised::stream_not_writeable(qualified, &answered).into());
+                    return Err(Raised::stream_not_writeable(name, &answered).into());
                 }
                 Ok(1)
             }
-            // Opened, and emptied for `REPLACE`, where it was resolved.
-            Target::Stream { .. } | Target::Queue { .. } => Ok(1),
+            // A named file was emptied for `REPLACE` where it was opened.
+            Target::Named { .. } | Target::Stream { .. } | Target::Queue { .. } => Ok(1),
         }
     }
 
@@ -1362,7 +1372,12 @@ impl Interp {
                     let caller = self.caller();
                     self.send_message(object, b"APPEND", None, &[Some(value)], caller)?;
                 }
-                Target::Stream { object, .. } => {
+                Target::Stream { object } => {
+                    let caller = self.caller();
+                    self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
+                }
+                Target::Named { ref stream, .. } => {
+                    let object = opened(stream)?;
                     let caller = self.caller();
                     self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
                 }
