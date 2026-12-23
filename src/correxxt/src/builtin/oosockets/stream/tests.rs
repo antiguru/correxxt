@@ -45,6 +45,40 @@ fn stream_programs() {
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
 
+/// On Linux, which reports a full queue apart from a socket file with no
+/// server, a full Unix server's refusal says the queue is full (spec:
+/// oosockets.unixsocket.new.full). The case files check only the code, as
+/// macOS refuses both in the same way.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_unix_server_queue_is_named_on_linux() {
+    if !crate::builtin::oosockets::on_this_channel() {
+        return;
+    }
+    let path = std::env::temp_dir().join(format!("correxxt-full-{}.sock", std::process::id()));
+    let path = path.to_string_lossy();
+    let source = format!(
+        "p = \"{path}\"\n\
+         srv = .UnixServerSocket~new(p, .false, 1)\n\
+         made = .array~new\n\
+         outcome = \"all connected\"\n\
+         do i = 1 to 8\n\
+         \x20 do\n\
+         \x20   made~append(.UnixSocket~new(p, 5))\n\
+         \x20 catch e = syntax\n\
+         \x20   outcome = (e~additional[1] = \"connection refused (the server's queue is full) (\"p\")\")\n\
+         \x20   leave\n\
+         \x20 end\n\
+         end\n\
+         say outcome\n\
+         do c over made; c~close; end\n\
+         srv~close\n\
+         ::requires \"oosockets.cls\"\n"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    assert_eq!(rendered(&outcome), "rc> 0\nout> 1\n");
+}
+
 /// **TLS on stream sockets, run as programs**, with the files of
 /// `tests/oosockets_tls/`: both ends of handshakes that succeed and fail,
 /// `startTLS`, `startTLSServer` and what the handshake agreed on (spec:
