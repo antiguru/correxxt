@@ -2564,6 +2564,33 @@ fn an_interlocked_termination_sweep_runs_nothing_and_consumes_nothing() {
     );
 }
 
+/// An `UNINIT` that is ready while a condition's object is built waits until
+/// [`Interp::within_stack_margin`] is done: run inside, it could use the
+/// margin up. It runs at the first native return after, also where the work
+/// inside panicked.
+#[test]
+fn an_uninit_readied_within_the_stack_margin_runs_after_it() {
+    let mut interp = interp_awaiting_a_class_uninit();
+    let class = interp.classes().take_uninit_classes_in_sweep_order()[0];
+    let probe = 0_u8;
+    interp.measure_stack((&raw const probe).addr(), 64 << 20);
+    let room = interp.stack_room;
+    interp.uninit_ready.push(class);
+    let native_return = |interp: &mut Interp| {
+        interp
+            .run_uninits_at_return(None)
+            .expect("the UNINIT does nothing");
+        interp.uninit_ready.len()
+    };
+    assert_eq!(interp.within_stack_margin(native_return), 1);
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        interp.within_stack_margin(|_| panic!("inside the margin"));
+    }));
+    assert!(panicked.is_err());
+    assert_eq!(interp.stack_room, room);
+    assert_eq!(native_return(&mut interp), 0);
+}
+
 /// The message, receiver, scope and arguments a parked native tail holds
 /// are roots while it is parked, each one alone.
 #[test]

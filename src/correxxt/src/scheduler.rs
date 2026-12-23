@@ -2311,16 +2311,33 @@ impl Interp {
     /// [`Interp::stack_exhausted`]: the work of raising a condition, 11.1
     /// itself among them, that sends messages to the interpreter's own
     /// objects. `run` runs no code of the program, whose recursion could
-    /// reach here again and use the other half up.
+    /// reach here again and use the other half up: an `UNINIT` that a
+    /// collection readies meanwhile stays ready until `run` is done.
     pub(crate) fn within_stack_margin<T>(&mut self, run: impl FnOnce(&mut Self) -> T) -> T {
+        /// Puts back what it changed also where `run` panics.
+        struct Widened<'a> {
+            interp: &'a mut Interp,
+            room: usize,
+            processing_uninits: bool,
+        }
+        impl Drop for Widened<'_> {
+            fn drop(&mut self) {
+                self.interp.stack_room = self.room;
+                self.interp.processing_uninits = self.processing_uninits;
+            }
+        }
         let room = self.stack_room;
+        let processing_uninits = std::mem::replace(&mut self.processing_uninits, true);
         // No room is a stack that is not known.
         if room != 0 {
             self.stack_room = room.saturating_add(STACK_MARGIN / 2);
         }
-        let answer = run(self);
-        self.stack_room = room;
-        answer
+        let widened = Widened {
+            interp: self,
+            room,
+            processing_uninits,
+        };
+        run(widened.interp)
     }
 
     /// [`Interp::stack_exhausted`] for a primitive about to run, which runs
