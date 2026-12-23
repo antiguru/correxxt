@@ -266,9 +266,9 @@ string with more significant digits, whose value is not a whole number, is
 accepted, nor what it then reads as. B must be from 0 to 3652058, F from 0 to
 315537897599999999, and T from -62135596800 to 253402300799, which are 1
 January 0001 to 31 December 9999. A count of F or T that falls inside a day
-reads as that day, and the options F and T keep its time of day too. The
-informat D is read in the same way, [as the day of the current
-year](r:bif.date.in.day).
+reads as that day, and the options F and T keep its time of day too. T from a
+count F is rounded down to a whole second, before 1970 as well. The informat D
+is read in the same way, [as the day of the current year](r:bif.date.in.day).
 
 ```rexx
 say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.0', 'B'),
@@ -276,6 +276,7 @@ say date('S', '5', 'B') date('S', ' 5 ', 'B') date('S', '+5', 'B') date('S', '5.
 say date('S', '0', 'B') date('S', '3652058', 'B')
 say date('S', '86399999999', 'F') date('S', '86400000000', 'F') date('S', '63845193600000000', 'F')
 say date('F', '86400000001', 'F') date('T', '86400000001', 'F') date('F', '86399', 'T') date('T', '-1', 'T')
+say date('T', '62135596799999999', 'F') date('F', '-1', 'T') date('T', '86399999999', 'F')
 say date('S', '-1', 'T') date('S', '86399', 'T') date('S', '86400', 'T') date('S', '1709643909', 'T')
 say date('S', '5.' || copies('0', 30), 'B') date('S', copies('0', 30) || '5', 'B') date('S', '5000e-3', 'B')
 numeric digits 3
@@ -320,6 +321,7 @@ g: say condition('o')~code
 00010101 99991231
 00010101 00010102 20240305
 86400000001 -62135510400 62135683199000000 -1
+-1 62135596799000000 -62135510401
 19691231 19700101 19700102 20240305
 00010106 00010106 00010106
 20240305 20240305
