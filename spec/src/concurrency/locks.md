@@ -918,17 +918,24 @@ err 98.905
 ## Deviations
 
 r[conc.locks.deviation.14]
-An activity that waits inside a nested construct, such as the code of an
+While an activity waits inside a nested construct, such as the code of an
 INTERPRET, a method that [`run`](r:class.object.run) runs, a package's prologue
-or the installation of a `::REQUIRES`, for something, such as a lock, a result,
-the change of a variable, a line of a queue ([rule](r:class.rexxqueue.linein))
-or the end of a package's prologue ([rule](r:env.search.required)), that only
-an activity that is suspended beneath it can provide is refused, and the
-program ends with exit code 120. ooRexx runs each activity on a thread of its
-own, so the activity that waits is not in the way of the one that must go on,
-and the program ends normally. The refusal comes once nothing else can run, and
-only where the wait provably never ends: while no native code from outside the
-interpreter can run, as [the rule of Deviation
+or the installation of a `::REQUIRES`, the other activities go on
+([the waits](r:conc.activities.waiting)), on a thread that the interpreter
+gives them. At most 256 such waits get a thread at a time, 4 on a 32-bit
+platform and fewer where the process may use little address space. At a wait
+beyond these, where the system gives no further thread, and at
+a wait in a callback ([Deviation
+178](r:native.threads.attach.deviation.178)), the other activities run above
+the wait, and those suspended beneath it go on only once it has ended. A wait
+for something, such as a lock, a result, the change of a variable, a line of a
+queue ([rule](r:class.rexxqueue.linein)) or the end of a package's prologue
+([rule](r:env.search.required)), that only an activity suspended so can provide
+is refused, and the program ends with exit code 120. ooRexx runs each activity
+on a thread of its own, so the activity that waits is not in the way of the one
+that must go on, and the program ends normally. The refusal comes once nothing
+else can run, and only where the wait provably never ends: while no native code
+from outside the interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
 wait that another process may end always goes on: one for a line of a queue that
@@ -956,18 +963,31 @@ handler runs. Where the wait is not pinned, and in ooRexx, a wait for a result
 ends first in the error the activity beneath ends in: with no trap or CATCH
 clause for SYNTAX, the handler does not run, and the program ends with exit
 code 252.
-In the first example the first message waits in an INTERPRET until a flag is
-set; the second sets the flag and then waits, in an INTERPRET, for the first
-one's result. In the second a method that `run` runs keeps the lock of the
-object and waits for a flag; the method that sets the flag then asks, in a
-method that `run` runs, for the same lock.
+A HALT sent to an activity suspended so is taken only once the wait has ended,
+where ooRexx takes it at the activity's next clause. Two activities that
+busy-wait on each other so, each for a variable that only the other sets, never
+end, where ooRexx preempts both and they complete.
+In the example 300 methods wait in an INTERPRET for a message that the program
+sends at its end, more than get a thread. Of the two messages started after
+them the first waits in an INTERPRET until a flag is set; the second sets the
+flag and then waits, in an INTERPRET, for the first one's result. With 3 in
+place of 300 the program ends normally.
 
 ```rexx
 say 'start'
+m = .message~new('abc', 'length')
+do 300
+  .w~new~start('waitFor', m)
+end
 f = .flag~new
 a = f~start('waitForFlag')
 s = f~start('setAndWait', a)
 say s~result
+m~send
+::class w
+::method waitFor
+  use arg m
+  interpret "length = m~result"
 ::class flag
 ::attribute done unguarded
 ::method init
@@ -981,29 +1001,6 @@ say s~result
   self~done = 1
   interpret "r = a~result"
   return 'S saw' r
-```
-
-```output rc=120
-start
-```
-
-```rexx
-say 'start'
-.local~inside = .false; .local~flag = .false
-o = .k~new
-h = o~start('holder')
-do until .local~inside; end
-s = o~start('asker')
-say s~result
-say h~result
-::class k
-::method holder unguarded
-  self~run(.method~new('h', .array~of('.local~inside = .true',,
-    'do until .local~flag; end', 'return "held"')))
-  return 'H ended'
-::method asker unguarded
-  .local~flag = .true
-  return self~run(.method~new('p', 'return "S ran"'))
 ```
 
 ```output rc=120
@@ -1227,10 +1224,7 @@ onStem: woke
 offStem: woke
 ```
 
-> **Note.** Two more deviations touch what activities do while they wait.
-> [Deviation 18](r:conc.activities.deviation.18) says that two activities
-> that busy-wait on each other inside nested constructs never end, where
-> ooRexx preempts both. Deviation
+> **Note.** Deviation
 > 22 says that
 > correxxt gives racing activities one fixed order, which ooRexx may give
 > rarely or not at all.

@@ -264,8 +264,9 @@ fn a_callback_during_an_off_baton_call_takes_the_baton() {
 }
 
 /// A pinned waiter whose wait an activity returning from a native call
-/// satisfies: the nested loop drains the call's completion and runs the
-/// activity's `finish`, rather than refusing the wait.
+/// satisfies: the loop on the waiter's strand, or on the one that runs the
+/// others meanwhile, drains the call's completion and runs the activity's
+/// `finish`, rather than refusing the wait.
 #[test]
 fn a_pinned_wait_is_satisfied_by_an_activity_returning_from_a_native_call() {
     let source = "m = .t~new~start('work')\na = .array~of(2, 1)\na~sortWith(.c~new(m))\n\
@@ -278,7 +279,6 @@ fn a_pinned_wait_is_satisfied_by_an_activity_returning_from_a_native_call() {
         let run = counted(source, false, invocation);
         assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
         assert_eq!(run.stdout(), "7\nsorted 1,2\n");
-        assert_eq!(run.exits, 1);
     }
 }
 
