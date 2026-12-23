@@ -45,6 +45,18 @@ fn whole_second(seconds: i64) -> Timespec {
     }
 }
 
+/// Writes all of `bytes`: a write may take only the part there is room for,
+/// and the one after it then answers why.
+fn write_whole(target: &impl std::os::fd::AsFd, mut bytes: &[u8]) -> rustix::io::Result<()> {
+    while !bytes.is_empty() {
+        match rustix::io::write(target, bytes)? {
+            0 => return Err(Errno::IO),
+            count => bytes = &bytes[count..],
+        }
+    }
+    Ok(())
+}
+
 /// Copy following links: `from`'s data written over `to`, a
 /// link at either end followed. Answers `0` or the errno of the step that
 /// failed, and a target opened before a failed read keeps what was written.
@@ -86,7 +98,7 @@ fn copy_following_links(from: &[u8], to: &[u8], preserve_mode: bool) -> i32 {
             Ok(count) => count,
             Err(errno) => return errno.raw_os_error(),
         };
-        if let Err(errno) = rustix::io::write(&target, &buffer[..count]) {
+        if let Err(errno) = write_whole(&target, &buffer[..count]) {
             return errno.raw_os_error();
         }
     }
@@ -209,8 +221,14 @@ fn finish_move(from: &[u8], to: &[u8], renamed: rustix::io::Result<()>) -> i32 {
     if let Err(errno) = rustix::fs::rename(spare.as_slice(), from) {
         return errno.raw_os_error();
     }
+    let found = rustix::fs::lstat(to).is_ok();
     let copied = copy_keeping_links(from, to);
     if copied != 0 {
+        // A move that fails changes nothing (`r[util.sysfilemove.fail]`), so
+        // the part that was copied does not stay.
+        if !found {
+            let _ = rustix::fs::unlink(to);
+        }
         return copied;
     }
     match rustix::fs::unlink(from) {
