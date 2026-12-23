@@ -11,8 +11,8 @@ use correxxt_core::ObjRef;
 use rustc_hash::FxHashMap;
 
 use super::{
-    Child, CommandOutcome, Handler, HandlerCondition, NOT_REGISTERED, ReturnStatus, Supplied,
-    handler_for, run_internally, start, whole_value,
+    Block, Child, CommandOutcome, Handler, HandlerCondition, NOT_REGISTERED, ReturnStatus,
+    Supplied, handler_for, run_internally, start, whole_value,
 };
 use crate::activation::ActivationId;
 use crate::error::{Failure, Raised};
@@ -186,6 +186,14 @@ impl Environments {
     /// The running command whose `.CommandContext` holds `cself`.
     fn state_of(&self, cself: ObjRef) -> Option<usize> {
         self.states.iter().position(|state| state.cself == cself)
+    }
+
+    /// The redirection of the running command whose context holds `cself`,
+    /// looked up by it because the commands of other activities, begun and
+    /// ended while this one's waits, move its place in the list.
+    fn io_of(&mut self, cself: ObjRef) -> Option<&mut CommandIo> {
+        let at = self.state_of(cself)?;
+        self.states[at].io.as_mut()
     }
 
     /// The native handler `object` stands for.
@@ -776,12 +784,13 @@ impl Interp {
         name: &[u8],
         command: &[u8],
     ) -> Result<CommandOutcome, Failure> {
+        let cself = self.environments.states[at].cself;
         let io = self.environments.states[at]
             .io
             .as_ref()
             .map(|io| Rc::clone(&io.context));
         match kind {
-            NativeKind::System(handler) => self.forward_to_system(at, &handler, command, io),
+            NativeKind::System(handler) => self.forward_to_system(cself, &handler, command, io),
             NativeKind::Registered(handler) => {
                 if io.is_some() && !handler.redirects() {
                     return Err(Raised::redirection_not_supported(name).into());
@@ -799,12 +808,7 @@ impl Interp {
                 };
                 let handled = self.run_command_handler(&handler, name, command, &redirector)?;
                 let (out, err) = redirector.finish();
-                if let Some(io) = self
-                    .environments
-                    .states
-                    .get_mut(at)
-                    .and_then(|state| state.io.as_mut())
-                {
+                if let Some(io) = self.environments.io_of(cself) {
                     io.out.extend(out);
                     io.err.extend(err);
                 }
@@ -836,11 +840,11 @@ impl Interp {
     }
 
     /// The built-in handler run for a forwarded command: a child waited for
-    /// on the baton, whose redirected streams become lines of the running
-    /// command `at`'s own.
+    /// off the baton, as a command issued directly waits for its own, whose
+    /// redirected streams become lines of the running command `cself`'s own.
     fn forward_to_system(
         &mut self,
-        at: usize,
+        cself: ObjRef,
         handler: &Handler,
         command: &[u8],
         io: Option<Rc<IoContext>>,
@@ -861,30 +865,28 @@ impl Interp {
         let waited = match start(self, handler, command, io.as_deref(), switch_mode)? {
             Child::Ran(waited) => waited,
             Child::Running {
-                worker,
+                worker: Some(worker),
                 running,
                 input,
                 merged,
             } => {
-                drop(worker);
-                match self.sim_halt_ends_command(running) {
-                    Ok(halted) => halted,
-                    Err(running) => self.collect_on_baton(
-                        running,
-                        input,
-                        merged,
-                        [!redirects[0], !redirects[1]],
-                    )?,
-                }
+                let block = Block::new(running, input, merged, io.as_deref());
+                self.wait_for_forwarded(block, worker, io)?
             }
+            Child::Running {
+                worker: None,
+                running,
+                input,
+                merged,
+            } => match self.sim_halt_ends_command(running) {
+                Ok(halted) => halted,
+                Err(running) => {
+                    self.collect_on_baton(running, input, merged, [!redirects[0], !redirects[1]])?
+                }
+            },
         };
         self.adopt_input_offset();
-        if let Some(io) = self
-            .environments
-            .states
-            .get_mut(at)
-            .and_then(|state| state.io.as_mut())
-        {
+        if let Some(io) = self.environments.io_of(cself) {
             if redirects[0] {
                 io.out.extend(split_lines(&waited.out));
             }

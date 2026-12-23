@@ -203,7 +203,7 @@ class COMMANDCONTEXT public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT a
   instance !CHECK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_check
   instance !DERIVEDNAME private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance !DROPVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_dropVar
-  instance !FORWARD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_forward
+  instance !FORWARD private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_forward
   instance !GETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_getVar
   instance !HASVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_hasVar
   instance !SETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_setVar
