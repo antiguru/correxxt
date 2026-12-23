@@ -385,7 +385,8 @@ From the repository root, under the memory cap:
   names the ooRexx licence; `scripts/check-oorexx-citations.sh`, which fails when a tracked file
   cites an ooRexx source file by name; and `cargo deny check licenses` from the repository root,
   with and without `--features correxxt/jit`, which fails when a dependency's licence is not one
-  that `deny.toml` allows.
+  that `deny.toml` allows. It also writes the third-party notices of each release platform, which
+  fails when a dependency's package holds no licence text.
 
 Editing a `corpus/lang/*.rex` program requires regenerating its recorded source lines; the
 module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
@@ -437,6 +438,12 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   published release it stops before uploading. A pull request that changes the workflow, its
   scripts, the release-plz setup or `src/correxxt/Cargo.toml` runs its builds as a dry run, without
   a tag or a release.
+* Every archive and the Debian package hold `THIRD-PARTY-NOTICES.txt`, which
+  `scripts/third_party_notices.py` writes during the build: the crates `Cargo.lock` resolves for the
+  shipped packages on that platform, with the licence, copyright and notice files each crate's
+  package holds, and the standard library's copyright file from the toolchain that built it. It is
+  never committed, so it cannot fall behind `Cargo.lock`. A release package added to the build
+  command also goes in `PACKAGES` there.
 * The version in the release pull request is a proposal. release-plz reads only the crates' API
   and the commits under their directories, so a change of behaviour recorded only in `spec/` or the
   user guide needs the version and `CHANGELOG.md` edited by hand.
