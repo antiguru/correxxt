@@ -24,7 +24,7 @@
 
 use std::ffi::{CStr, CString, c_char};
 
-pub use system::crypt;
+pub use system::Crypt;
 
 /// How a hash ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,19 +110,30 @@ mod system {
     /// libxcrypt since, and 260 in musl.
     const DATA_SIZE: usize = 256 * 1024;
 
-    /// Hashes `text` with `setting` through the system's `crypt_r`; `None`
-    /// where the system has no crypt library, or one without `crypt_r`. Both
-    /// are read up to their first NUL byte.
-    #[must_use]
-    pub fn crypt(text: &[u8], setting: &[u8]) -> Option<Crypted> {
-        static CRYPT_R: OnceLock<Option<CryptR>> = OnceLock::new();
-        let crypt_r = (*CRYPT_R.get_or_init(|| find(LIBRARIES)))?;
-        let text = c_string(text);
-        let mut data = data_area();
-        let hashed = call(crypt_r, &text, &c_string(setting), &mut data);
-        wipe(text.into_bytes());
-        wipe(data);
-        Some(hashed)
+    /// The system's `crypt_r`.
+    #[derive(Clone, Copy)]
+    pub struct Crypt(CryptR);
+
+    impl Crypt {
+        /// The one of the system's crypt library, which the first call loads;
+        /// `None` where there is no such library, or one without `crypt_r`.
+        #[must_use]
+        pub fn of_system() -> Option<Crypt> {
+            static CRYPT_R: OnceLock<Option<CryptR>> = OnceLock::new();
+            CRYPT_R.get_or_init(|| find(LIBRARIES)).map(Crypt)
+        }
+
+        /// Hashes `text` with `setting`. Both are read up to their first NUL
+        /// byte.
+        #[must_use]
+        pub fn hash(self, text: &[u8], setting: &[u8]) -> Crypted {
+            let text = c_string(text);
+            let mut data = data_area();
+            let hashed = call(self.0, &text, &c_string(setting), &mut data);
+            wipe(text.into_bytes());
+            wipe(data);
+            hashed
+        }
     }
 
     /// A zeroed area for one call, of [`DATA_SIZE`] bytes.
@@ -177,29 +188,44 @@ mod system {
         }
     }
 
-    /// Hashes `text` with `setting` through the system's `crypt`, one call at
-    /// a time. Both are read up to their first NUL byte. Every macOS has
-    /// `crypt`, so the answer is never `None`.
-    #[must_use]
-    pub fn crypt(text: &[u8], setting: &[u8]) -> Option<Crypted> {
-        static TURN: Mutex<()> = Mutex::new(());
-        let (text, setting) = (c_string(text), c_string(setting));
-        // The lock guards the C library's storage, which a panic cannot leave
-        // half written.
-        let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-        clear_errno();
-        // SAFETY: the terms at the top of this file. `turn` is held until the
-        // answer is copied.
-        let hashed = unsafe { crypted(c::crypt(text.as_ptr(), setting.as_ptr())) };
-        drop(turn);
-        wipe(text.into_bytes());
-        Some(hashed)
+    /// The system's `crypt`.
+    #[derive(Clone, Copy)]
+    pub struct Crypt(());
+
+    impl Crypt {
+        /// Every macOS has `crypt`, so the answer is never `None`.
+        #[must_use]
+        pub fn of_system() -> Option<Crypt> {
+            Some(Crypt(()))
+        }
+
+        /// Hashes `text` with `setting`, one call at a time. Both are read up
+        /// to their first NUL byte.
+        #[must_use]
+        pub fn hash(self, text: &[u8], setting: &[u8]) -> Crypted {
+            static TURN: Mutex<()> = Mutex::new(());
+            let (text, setting) = (c_string(text), c_string(setting));
+            // The lock guards the C library's storage, which a panic cannot
+            // leave half written.
+            let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+            clear_errno();
+            // SAFETY: the terms at the top of this file. `turn` is held until
+            // the answer is copied.
+            let hashed = unsafe { crypted(c::crypt(text.as_ptr(), setting.as_ptr())) };
+            drop(turn);
+            wipe(text.into_bytes());
+            hashed
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(super) fn crypt(text: &[u8], setting: &[u8]) -> Option<Crypted> {
+        Some(Crypt::of_system()?.hash(text, setting))
+    }
 
     /// A text, a setting and the hash the two have wherever the setting is
     /// supported. macOS makes the traditional hashes alone.
@@ -244,6 +270,7 @@ mod crypt_r_tests {
     use std::ffi::c_void;
 
     use super::system::{LIBRARIES, call, data_area, find};
+    use super::tests::crypt;
     use super::*;
 
     unsafe extern "C" fn answers_null(

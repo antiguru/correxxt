@@ -789,8 +789,12 @@ pub(crate) fn getservbyport(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
 /// (`r[rxunixsys.syscrypt.library]`).
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
-    use correxxt_api::crypt::{Crypted, crypt};
+    use correxxt_api::crypt::{Crypt, Crypted};
 
+    // Before the arguments, since none are read for a routine that is missing.
+    let Some(crypt) = Crypt::of_system() else {
+        return Err(Raised::routine_not_found(b"SYSCRYPT").into());
+    };
     check_arity(args, 2)?;
     let text = c_string(interp, args, 1)?;
     let setting = c_string(interp, args, 2)?;
@@ -801,7 +805,7 @@ pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjR
     }
     // What was written before a hash that takes long is seen meanwhile.
     interp.hand_over_output();
-    let hash = || crypt(&text, &setting);
+    let hash = || crypt.hash(&text, &setting);
     let hashed = if interp.others_live() {
         interp.wait_vacated_holding(&[], hash)
     } else {
@@ -810,9 +814,8 @@ pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjR
     // A signal that came meanwhile asks for a HALT at the end of this clause.
     interp.serve_signal_now();
     match hashed {
-        None => Err(Raised::routine_not_found(b"SYSCRYPT").into()),
-        Some(Crypted::Hash(answer)) => Ok(string(interp, &answer)),
-        Some(Crypted::Refused { answer, errno }) => {
+        Crypted::Hash(answer) => Ok(string(interp, &answer)),
+        Crypted::Refused { answer, errno } => {
             interp.activity.rxunixsys_errno = errno;
             Ok(string(interp, &answer))
         }

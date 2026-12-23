@@ -187,8 +187,11 @@ fn without_a_crypt_library_only_syscrypt_is_missing() {
     }
     std::fs::write(
         dir.join("probe.rex"),
-        "say SysGetpid() > 0\nsignal on syntax\nsay SysCrypt('abc', 'ab')\nexit\n\
-         syntax: say condition('o')~code\n::requires 'rxunixsys' library\n",
+        "say (SysGetpid() > 0) RxFuncQuery('SysCrypt')\n\
+         call try \"'abc', 'ab'\"\ncall try \"'', 'ab'\"\ncall try ''\n\
+         call try \"'a', 'b', 'c'\"\ncall try \".nil, 'ab'\"\nexit\n\
+         try: signal on syntax\ninterpret 'say SysCrypt('arg(1)')'\nreturn\n\
+         syntax: say condition('o')~code\nreturn\n::requires 'rxunixsys' library\n",
     )
     .expect("the program");
     let run = |library_path: &std::path::Path| {
@@ -201,7 +204,10 @@ fn without_a_crypt_library_only_syscrypt_is_missing() {
             .expect("rexx runs");
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
-    assert_eq!(run(&dir), "1\n43.1\n");
-    assert_eq!(run(std::path::Path::new("")), "1\nabFZSxKKdq5s6\n");
+    assert_eq!(run(&dir), "1 0\n43.1\n43.1\n43.1\n43.1\n43.1\n");
+    assert_eq!(
+        run(std::path::Path::new("")),
+        "1 0\nabFZSxKKdq5s6\n40.21\n88.901\n88.922\n88.909\n"
+    );
     rexx_service::remove_scratch("rxunixsys-nocrypt");
 }

@@ -809,6 +809,7 @@ static LIBRARIES: &[RustLibrary] = &[
         environment: None,
         opened: || {},
         nightly_only: false,
+        // The table order.
         routines: &[
             ("SysSignal", crate::builtin::rxunixsys::signal),
             ("SysUname", crate::builtin::rxunixsys::uname),
