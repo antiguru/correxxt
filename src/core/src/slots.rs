@@ -52,7 +52,7 @@ impl ArraySlots {
     /// How many slots hold an object.
     ///
     /// A debug build checks the kept count against the slots, but only for
-    /// arrays of at most [`CHECKED_LEN`] slots, so that the read stays cheap
+    /// arrays of at most 4,096 slots, so that the read stays cheap
     /// for large arrays there too and a test can time it in any build.
     #[inline]
     pub fn item_count(&self) -> usize {
