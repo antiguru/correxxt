@@ -140,7 +140,7 @@ retries = 1
 # correxxt-api::invoke: oracle (15 tests), source (1 test): binary: oracle-built extension libraries (build/lib) and the api/ header of the submodule
 # correxxt-parse::samples: source: binary: samples/ programs of the submodule (1 test)
 # correxxt-parse::variants: source: binary: samples/ programs of the submodule (1 test)
-# correxxt::classic_api: oracle+source: every test but those that run a driver this repository owns, linked against the staged librexx and librexxapi: testbinaries/, extensions/ and samples/ sources of the submodule, built into test extensions; a few also run the oracle (35 tests)
+# correxxt::classic_api: oracle+source: every test but those that run a driver this repository owns, linked against the staged librexx and librexxapi: testbinaries/, extensions/ and samples/ sources of the submodule, built into test extensions; a few also run the oracle (36 tests)
 # correxxt::rexx_command: oracle: binary: runs the oracle binary and copies its librxmath.so (10 tests)
 # every binary: oracle: runs the oracle (the arity identity test compiled into about 40 binaries)
 # correxxt-capi::exports: oracle: compares the exported names with the oracle's librexx.so.4 (fails loudly without it) (1 test)
@@ -214,6 +214,7 @@ not (
   | (binary_id(=correxxt::classic_api) & test(=the_rust_extension_library_groups_match_the_oracles_counts))
   | (binary_id(=correxxt::classic_api) & test(=the_rxsock_group_matches_the_oracles_counts))
   | (binary_id(=correxxt::classic_api) & test(=the_built_extension_groups_match_the_oracles_counts))
+  | (binary_id(=correxxt::classic_api) & test(=the_built_hostemu_matches_the_oracles_counts))
   | (binary_id(=correxxt::classic_api) & test(=the_extension_check_refuses_the_oracles_librexx))
   | (binary_id(=correxxt::classic_api) & test(=the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp))
   | (binary_id(=correxxt::classic_api) & test(=call_routine_runs_without_a_rexx_caller))

@@ -205,7 +205,7 @@ use activity::Activity;
 // `Loud` not-implemented marker or a `Raised` condition, the one type
 // `step` and everything above it propagate).
 mod error;
-use error::{ClauseSite, Failure, FailureSite, Raised};
+use error::{ClauseSite, Failure, FailureSite, FailureSites, Raised};
 
 // The operators, the symbol reads and the value trace lines the compiled ops
 // share, and the call-level count behind `StackSpan`.
@@ -369,10 +369,11 @@ const _: () =
     assert!(correxxt_cast::u64_from_usize(DEFAULT_DIGITS) == correxxt_num::DEFAULT_DIGITS);
 
 /// The interpreter thread's stack, in bytes: enough for recursion to go deeper
-/// than on ooRexx with the usual 8 MiB main stack, `INTERPRET` within
-/// `INTERPRET` coming closest, and small enough that more than a handful of
-/// interpreter and pool threads fit in a 32-bit address space.
-pub const INTERPRETER_STACK_BYTES: usize = 256 * 1024 * 1024;
+/// than on ooRexx with the usual 8 MiB main stack, nearly twice as deep in the
+/// kind that comes closest (`INTERPRET` that calls an external program), and
+/// small enough that more than a handful of interpreter and pool threads fit in
+/// a 32-bit address space.
+pub const INTERPRETER_STACK_BYTES: usize = 192 * 1024 * 1024;
 
 /// A new interpreter's pool.
 #[cfg(not(test))]
@@ -1454,7 +1455,7 @@ enum Novalue {
 struct ActiveCondition {
     raised: Raised,
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     /// Whether the trapping activation had replied when its trap fired.
     replied: bool,
 }
@@ -1674,6 +1675,9 @@ struct Interp {
     /// not known.
     stack_base: usize,
     stack_room: usize,
+    /// The [`Interp::stack_base`] of the stack that
+    /// [`Interp::within_stack_margin`] has widened the room of, if any.
+    widened_stack: Option<usize>,
     /// This interpreter's entry in the live-interpreter registry, with the
     /// inbox and the request word the timer sets.
     timer: crate::timer::Registration,
@@ -2208,6 +2212,9 @@ struct Interp {
     /// what that program's own `PARSE SOURCE`, `~package~name` and traceback
     /// report in place of [`Interp::program_path`].
     required_paths: FxHashMap<ProgramId, Box<[u8]>>,
+    /// The programs that are packages this crate ships, loaded from its own
+    /// copy: their `::REQUIRES` finds another shipped package before a file.
+    shipped_programs: rustc_hash::FxHashSet<ProgramId>,
     /// The package each `::REQUIRES` name has already loaded, keyed both by
     /// the name as written and by the file it resolved to. An entry goes when
     /// its package object is collected.
@@ -2859,6 +2866,7 @@ impl Interp {
             failure_level_roots: 0,
             stack_base: 0,
             stack_room: usize::MAX,
+            widened_stack: None,
             timer,
             _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
@@ -3021,6 +3029,7 @@ impl Interp {
             lostdigits_armed: false,
             program_path: Vec::new(),
             required_paths: FxHashMap::default(),
+            shipped_programs: rustc_hash::FxHashSet::default(),
             required_packages: FxHashMap::default(),
             data_packages: Vec::new(),
             untranslated: rustc_hash::FxHashSet::default(),
@@ -4010,6 +4019,7 @@ impl Interp {
                 failure_level_roots: _,
             stack_base: _,
             stack_room: _,
+            widened_stack: _,
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.
@@ -4229,6 +4239,7 @@ impl Interp {
             lostdigits_armed: _,
             program_path: _,
             required_paths: _,
+            shipped_programs: _,
             // Weak: pruned in `Interp::collect_now`.
             required_packages: _,
             data_packages,
@@ -4552,6 +4563,7 @@ impl Interp {
         self.compiled_method_names
             .retain(|program, _| !dead(program));
         self.required_paths.retain(|program, _| !dead(program));
+        self.shipped_programs.retain(|program| !dead(program));
         self.untranslated.retain(|program| !dead(program));
         self.required_packages.retain(|_, program| !dead(program));
         let mut methods = rustc_hash::FxHashSet::default();
@@ -5491,6 +5503,7 @@ fn execute_kept(
     if let Err(Failure::Raised(raised)) = &result {
         interp.show_kept_traceback(&mut failure_sites, raised);
     }
+    let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
     // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of

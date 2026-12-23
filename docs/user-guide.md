@@ -9,6 +9,7 @@ The source build needs Cargo and Rust 1.95 or later. On Debian, use
 git clone https://github.com/antiguru/correxxt.git
 cd correxxt
 cargo install cargo-deb --locked
+python3 scripts/third_party_notices.py
 cargo deb -p correxxt
 sudo apt install ./target/debian/correxxt_*.deb
 ```
@@ -182,12 +183,17 @@ counts as a major one, as Cargo reads it.
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml),
   [Release builds](../.github/workflows/release.yml)
-- Some packages that ooRexx installs are not included, so `::requires` finds
-  one of them only when a copy is on the search path: `json.cls`, `yaml.cls`,
-  `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`,
-  `logicalwrapper.cls` and `ncurses.cls`. The `rxsock` function library and the
-  `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls` and `rxregexp.cls`
-  packages are included.
+- Some packages that ooRexx installs are not included, so `::requires` finds one
+  of them only when a copy is on the search path: `parser.cls` and
+  `ncurses.cls`. Neither are the commands `rexxtry.rex`, `rexxcheck.rex`,
+  `highlight.rex` and `fencedcode.rex`, and, on Windows, `winsystm.cls`, the
+  `OLEObject` class and ooDialog. The `rxsock` function library, the `hostemu`
+  library and the `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls`,
+  `rxregexp.cls`, `logicalwrapper.cls`, `json.cls`, `yaml.cls`, `csvStream.cls`,
+  `dateparser.cls`, `checksum.cls` and `rxftp.cls` packages are included. The files for the
+  XML forms that `json.cls` and `yaml.cls` write (`json.dtd`, `json.xsd`,
+  `xmlToJson.xsl`, `yaml.dtd`, `yaml.xsd` and `xmlToYaml.xsl`) are in
+  `share/correxxt/` of an installation, not in its `bin`.
 - The ooSockets extension (`oosockets.cls`: sockets as objects) is included only
   in a nightly build (`--features correxxt/nightly`). Releases do not include
   it, as ooRexx's 5.3.0 release will not, so there `::requires` finds it only

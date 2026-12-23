@@ -15,7 +15,7 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
-# A pull request that changes this workflow, its two scripts, the release-plz setup or the
+# A pull request that changes this workflow, its scripts, the release-plz setup or the
 # `correxxt` manifest (which lists the Debian package's files) runs the builds as a dry run, on its
 # own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
 #
@@ -52,6 +52,7 @@ on:
       - .github/workflows/release-plz.yml
       - release-plz.toml
       - scripts/stage-release.sh
+      - scripts/third_party_notices.py
       - scripts/check-glibc-floor.sh
       - scripts/apt-install.sh
       - src/correxxt/Cargo.toml
@@ -189,6 +190,8 @@ jobs:
           $tree = Join-Path $env:RUNNER_TEMP $name
           New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib" | Out-Null
           Copy-Item -Recurse include "$tree/include"
+          New-Item -ItemType Directory -Path "$tree/share" | Out-Null
+          Copy-Item -Recurse src/correxxt/share "$tree/share/correxxt"
           Copy-Item target/release/rexx.exe, target/release/rxapi.exe, target/release/rxqueue.exe, target/release/rxsubcom.exe "$tree/bin"
           foreach ($library in 'rexx', 'rexxapi') {
             Copy-Item "target/release/$library.dll" "$tree/bin"
@@ -198,6 +201,8 @@ jobs:
             Copy-Item $import "$tree/lib/$library.lib"
           }
           Copy-Item README.md, NOTICE, LICENSE-MIT, LICENSE-APACHE $tree
+          python scripts/third_party_notices.py --out "$tree/THIRD-PARTY-NOTICES.txt"
+          if ($LASTEXITCODE -ne 0) { throw "No third-party notices" }
           $answer = @(& "$tree/bin/rexx.exe" -e 'say 2 + 2')
           if ($LASTEXITCODE -ne 0 -or $answer.Count -ne 1 -or $answer[0] -cne '4') {
             throw "The staged rexx.exe answered '$($answer -join '|')' (exit $LASTEXITCODE)"
@@ -229,6 +234,8 @@ jobs:
           cache: false
       - name: Install cargo-deb
         run: cargo install cargo-deb --locked --version 3.8.0
+      - name: Write the third-party notices
+        run: python3 scripts/third_party_notices.py
       - name: Build the package
         run: cargo deb -p correxxt
       - name: Check the package
@@ -236,6 +243,8 @@ jobs:
           deb=$(ls target/debian/correxxt_*.deb)
           dpkg-deb --contents "$deb"
           dpkg-deb --contents "$deb" | grep -q ' \./usr/bin/rexx$'
+          dpkg-deb --contents "$deb" | grep -q ' \./usr/share/correxxt/json\.xsd$'
+          dpkg-deb --contents "$deb" | grep -q ' \./usr/share/doc/correxxt/THIRD-PARTY-NOTICES\.txt$'
           dpkg-deb --contents "$deb" | grep -q ' \./usr/lib/librexx\.so\.4 -> librexx\.so$'
           mkdir -p dist
           cp target/debian/correxxt_*.deb target/debian/correxxt-dbgsym_*.ddeb dist/
@@ -310,6 +319,7 @@ jobs:
               prefix=$(echo "$work"/correxxt-*)
               bin=$prefix/bin
               sdk=$prefix
+              grep -q '^aws-lc-sys ' "$prefix/THIRD-PARTY-NOTICES.txt" || fail "no third-party notices"
           fi
           for command in rexx rexxc rexx-ir rxapi rxqueue rxsubcom; do
               [ -x "$bin/$command" ] || fail "$command is not shipped in $bin"
@@ -400,6 +410,8 @@ jobs:
           foreach ($command in 'rexx', 'rxapi', 'rxqueue', 'rxsubcom') {
             if (-not (Test-Path (Join-Path $bin "$command.exe"))) { throw "$command.exe is not shipped" }
           }
+          $notices = Join-Path (Split-Path $bin) 'THIRD-PARTY-NOTICES.txt'
+          if (-not (Select-String -Quiet -Path $notices -Pattern '^aws-lc-sys ')) { throw 'No third-party notices' }
           $rexx = Join-Path $bin 'rexx.exe'
           $banner = @(& $rexx -v)[0]
           Write-Output $banner

@@ -1,6 +1,7 @@
 //! The extension libraries this crate runs in Rust: `rxmath`, `rxregexp`,
-//! `rxsock`, `rxunixsys`, and `oosockets`, the natives of the shipped
-//! `oosockets.cls` (`docs/design/extensions.md`).
+//! `rxsock`, `rxunixsys`, `hostemu`, `correxxt_packages`, the natives of the
+//! shipped `checksum.cls`, `json.cls` and `yaml.cls`, and `oosockets`, those of
+//! the shipped `oosockets.cls` (`docs/design/extensions.md`).
 //!
 //! A program sees each as a shared library: [`Interp::resolve_library`] answers a
 //! library whose tables name the routines and methods with no address
@@ -14,6 +15,7 @@
 
 use correxxt_core::ObjRef;
 
+use crate::command::CommandOutcome;
 use crate::{Failure, Interp};
 
 /// A routine body: the interpreter and the call's arguments.
@@ -24,12 +26,17 @@ pub(crate) type RoutineBody = fn(&mut Interp, &[Option<ObjRef>]) -> Result<ObjRe
 pub(crate) type MethodBody =
     fn(&mut Interp, ObjRef, ObjRef, &[Option<ObjRef>]) -> Result<Option<ObjRef>, Failure>;
 
+/// The commands of an environment: the interpreter and the command.
+pub(crate) type EnvironmentBody = fn(&mut Interp, &[u8]) -> Result<CommandOutcome, Failure>;
+
 /// One library.
 pub(crate) struct RustLibrary {
     /// The library name, matched byte for byte as a shared library's is.
     name: &'static str,
     routines: &'static [(&'static str, RoutineBody)],
     methods: &'static [(&'static str, MethodBody)],
+    /// The command environment it adds, by its upper-cased name.
+    environment: Option<(&'static [u8], EnvironmentBody)>,
     /// What loading the library prepares in the process, before any of its
     /// rows runs.
     opened: fn(),
@@ -45,12 +52,18 @@ impl RustLibrary {
         (self.opened)();
         correxxt_api::load::names_only(self.name, &routines, &methods)
     }
+
+    /// The command environment the library adds.
+    pub(crate) fn environment(&self) -> Option<(&'static [u8], EnvironmentBody)> {
+        self.environment
+    }
 }
 
 /// Every library this crate runs in Rust.
 static LIBRARIES: &[RustLibrary] = &[
     RustLibrary {
         name: "rxmath",
+        environment: None,
         opened: || {},
         nightly_only: false,
         routines: &[
@@ -77,6 +90,7 @@ static LIBRARIES: &[RustLibrary] = &[
     },
     RustLibrary {
         name: "rxregexp",
+        environment: None,
         opened: || {},
         nightly_only: false,
         routines: &[],
@@ -94,6 +108,7 @@ static LIBRARIES: &[RustLibrary] = &[
     #[cfg(any(unix, windows))]
     RustLibrary {
         name: "rxsock",
+        environment: None,
         opened: crate::builtin::rxsock_wait::prepare,
         nightly_only: false,
         routines: &[
@@ -134,10 +149,33 @@ static LIBRARIES: &[RustLibrary] = &[
         ],
         methods: &[],
     },
+    RustLibrary {
+        name: "hostemu",
+        environment: Some((b"HOSTEMU", crate::builtin::hostemu::run)),
+        opened: || {},
+        nightly_only: false,
+        routines: &[],
+        methods: &[],
+    },
+    // The natives of shipped packages that ooRexx writes in Rexx, under a name
+    // no library of a program has.
+    RustLibrary {
+        name: "correxxt_packages",
+        environment: None,
+        opened: || {},
+        nightly_only: false,
+        routines: &[
+            ("ChecksumCrc32", crate::builtin::checksum::crc32),
+            ("JsonEvents", crate::builtin::json::events),
+            ("YamlEvents", crate::builtin::yaml::events),
+        ],
+        methods: &[],
+    },
     // The natives of the shipped `oosockets.cls` (`crate::builtin::oosockets`).
     #[cfg(any(unix, windows))]
     RustLibrary {
         name: "oosockets",
+        environment: None,
         opened: crate::builtin::rxsock_wait::prepare,
         nightly_only: true,
         routines: &[(
@@ -768,6 +806,7 @@ static LIBRARIES: &[RustLibrary] = &[
     #[cfg(unix)]
     RustLibrary {
         name: "rxunixsys",
+        environment: None,
         opened: || {},
         nightly_only: false,
         // The table order. `SysCrypt` is not provided (Rulings).
@@ -901,7 +940,7 @@ mod tests {
     /// on both channels.
     #[test]
     fn the_other_libraries_are_there_on_both_channels() {
-        let mut names = vec!["rxmath", "rxregexp"];
+        let mut names = vec!["rxmath", "rxregexp", "hostemu", "correxxt_packages"];
         if cfg!(any(unix, windows)) {
             names.push("rxsock");
         }

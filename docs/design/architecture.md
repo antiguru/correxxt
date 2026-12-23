@@ -322,12 +322,15 @@ Linux and Apple's systems, and on Windows `lib.rs` builds `host_windows.rs` in i
   lowest crate the API client and the interpreter share, so both take the same one.
 * Tests that read `/proc`, set another process's limits or use GNU `env` are compiled on Linux
   only, each with the reason beside its `cfg`.
-* On a pull request, the `macos-build` CI job builds, links and lints every target on macOS and
-  is part of the required gate; it runs the `host` module's unit tests, which reach the raw calls
-  only Apple's arms make, and the other tests run on Linux. The `standalone` profile runs on macOS
-  nightly (`.github/workflows/macos-nightly.yml`) unless the last successful nightly tested the
-  same commit; it fetches the ooTest and documentation checkouts itself and needs nothing of
-  `third_party/`.
+* macOS is checked nightly on `main` (`.github/workflows/macos-nightly.yml`), unless the last
+  successful nightly tested the same commit. Its `build` job builds, links and lints every target,
+  runs the `host` module's unit tests, which reach the raw calls only Apple's arms make, and checks
+  that the command line shares its state with a linked extension. Its `standalone` job runs the
+  `standalone` profile; it fetches the ooTest and documentation checkouts itself and needs nothing
+  of `third_party/`. A pull request runs the `build` job when it is labelled `macos`, and every job
+  when it changes the workflow; neither is part of the required checks. So a compile error in code
+  only macOS builds can reach `main` from a pull request without the label, and the next nightly
+  shows it.
 
 ### 32-bit targets
 
@@ -353,7 +356,7 @@ held at its bound, as follows:
   lifetimes.
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
-* The interpreter thread's stack is 256 MiB, as on a 64-bit target, so only a few interpreter and
+* The interpreter thread's stack is 192 MiB, as on a 64-bit target, so only a few interpreter and
   pool threads fit in the address space.
 * A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.

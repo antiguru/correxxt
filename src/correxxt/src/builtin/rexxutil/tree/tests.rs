@@ -1,3 +1,4 @@
+use std::ffi::CStr;
 use std::fs;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::PermissionsExt as _;
@@ -88,22 +89,39 @@ fn a_dangling_link_is_listed_by_its_own_status() {
     assert!(entry_line(directories, &zone, b"/x/dangling".to_vec(), stat).is_none());
 }
 
-/// Bracket forms the corpus witness does not reach: `^` negation, a `]`
-/// first, an unterminated `[`, a class, an unknown class, and a folded range
-/// whose ends straddle the letters, which `FNM_CASEFOLD` folds to lower case.
+/// The bracket forms that `util.sysfiletree.spec` names: a negation written
+/// either way, a `]` or a `-` that stands for itself, a range in the wrong
+/// order, a class, and a backslash.
 #[test]
-fn bracket_expressions_match_as_fnmatch_does() {
-    assert!(matches(b"[^a]x", b"bx", false));
-    assert!(!matches(b"[^a]x", b"ax", false));
-    assert!(matches(b"[]x]", b"]", false));
-    assert!(matches(b"a[", b"a[", false));
-    assert!(!matches(b"a[", b"ab", false));
-    assert!(matches(b"[[:digit:]]*", b"7up", false));
-    assert!(!matches(b"[[:digit:]]*", b"up", false));
-    assert!(!matches(b"[[:nosuch:]a]", b"a", false));
-    assert!(matches(b"[_-a]", b"`", true));
-    assert!(matches(b"[_-a]", b"A", true));
-    assert!(!matches(b"[_-a]", b"B", true));
+fn bracket_expressions_match_as_the_spec_says() {
+    let listed = |pattern: &CStr| -> Vec<&str> {
+        ["a", "b", "z", "Q", "7", "]", "-", "[", "\\", "é"]
+            .into_iter()
+            .filter(|name| matches(pattern, name.as_bytes(), false))
+            .collect()
+    };
+    assert_eq!(listed(c"[!a-y]"), ["z", "Q", "7", "]", "-", "[", "\\"]);
+    assert_eq!(listed(c"[^a-y]"), listed(c"[!a-y]"));
+    assert_eq!(listed(c"[]z]"), ["z", "]"]);
+    assert_eq!(listed(c"[a-]"), ["a", "-"]);
+    assert_eq!(listed(c"[-a]"), ["a", "-"]);
+    assert_eq!(listed(c"[z-a]"), [""; 0]);
+    assert_eq!(listed(c"[[:digit:][:upper:]]"), ["Q", "7"]);
+    assert_eq!(listed(c"[\\a]"), ["a", "\\"]);
+    assert!(matches(c"[A-C]", b"b", true));
+    assert!(!matches(c"[A-C]", b"d", true));
+}
+
+/// Where the hosts' `fnmatch` differ, as `util.sysfiletree.spec` says: a `[`
+/// that no `]` closes, and a class of letters under the option `I`.
+#[test]
+fn an_unclosed_bracket_and_a_folded_class_are_the_hosts() {
+    let apple = cfg!(target_vendor = "apple");
+    assert_eq!(matches(c"a[", b"a[", false), !apple);
+    assert_eq!(matches(c"a[*", b"a[b", false), !apple);
+    assert!(!matches(c"[ab", b"a", false));
+    assert_eq!(matches(c"[[:upper:]]", b"A", true), !apple);
+    assert!(matches(c"[[:lower:]]", b"a", true));
 }
 
 /// **A spec whose `~` does not resolve searches nothing when more than one

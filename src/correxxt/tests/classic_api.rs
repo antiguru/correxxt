@@ -385,6 +385,17 @@ fn repeated_group_runs_get_distinct_work_and_service_directories() {
 
 /// [`run_group`] with `env` added to the run's environment.
 fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &Path)]) -> Outcome {
+    run_edited_group(dir, group, library_path, env, |_| {})
+}
+
+/// [`run_group_in`] with the copy of the group's file that is run handed to `edit` first.
+fn run_edited_group(
+    dir: &str,
+    group: &str,
+    library_path: OsString,
+    env: &[(&str, &Path)],
+    edit: impl Fn(&Path),
+) -> Outcome {
     let ootest = repository().join("ootest");
     let (run, api) = group_directories(scratch(), group);
     std::fs::create_dir_all(run.join("ooRexx").join(dir)).expect("the run directory");
@@ -409,6 +420,7 @@ fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &P
     for (_, test, reason) in NOT_RUN.iter().filter(|(of, ..)| *of == group) {
         leave_out(&run.join(&group_file), test, reason);
     }
+    edit(&run.join(&group_file));
     let mut command = rexx(
         &["testOORexx.rex", "-f", &group_file, "-U", "-V", "2"],
         &run,
@@ -2572,11 +2584,10 @@ fn path_with(packages: &[&str]) -> PathBuf {
 }
 
 /// The groups of the two C++ extensions `scripts/build-extensions.sh` compiles from their own
-/// sources against this workspace's libraries, and of the pure-Rexx `logicalwrapper.cls`: the
-/// oracle's counts, recorded from the full checkout. The packages they require (`ncurses.cls`, `logicalwrapper.cls`, `json.cls`,
-/// `yaml.cls`) are read from their source directories, the files the oracle installs.
-/// `hostemu`'s `TEST_HI` halts the program from the `HostEmu` handler through `RexxSetHalt` on
-/// its own thread.
+/// sources against this workspace's libraries, and of this crate's own `logicalwrapper.cls`: the
+/// oracle's counts, recorded from the full checkout. The package `ncurses.cls`, which this crate
+/// does not ship, is read from its source directory, the file the oracle installs. `hostemu` is
+/// this crate's own library here, whose name is found before a file.
 #[test]
 fn the_built_extension_groups_match_the_oracles_counts() {
     let libraries = std::env::join_paths([extensions()]).expect("a library path");
@@ -2596,7 +2607,7 @@ fn the_built_extension_groups_match_the_oracles_counts() {
         (
             "extensions/logicalwrapper",
             "LogicalWrapper",
-            &["logicalwrapper", "json", "yaml"][..],
+            &[][..],
             16,
             50,
         ),
@@ -2610,6 +2621,35 @@ fn the_built_extension_groups_match_the_oracles_counts() {
             outcome.stdout
         );
     }
+}
+
+/// `hostemu` as built from ooRexx's sources, under a name this crate has no library of. Its
+/// loader registers a classic subcommand handler, `TEST_HI` halts the program from it through
+/// `RexxSetHalt` on its own thread, and `EXECIO` uses the variable pool and the session queue.
+#[test]
+fn the_built_hostemu_matches_the_oracles_counts() {
+    use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+    let library = |name: &str| extensions().join(format!("{DLL_PREFIX}{name}{DLL_SUFFIX}"));
+    std::fs::copy(library("hostemu"), library("hostemuc")).expect("the library is copied");
+    let outcome = run_edited_group(
+        "extensions/hostemu",
+        "hostemu",
+        std::env::join_paths([extensions()]).expect("a library path"),
+        &[("PATH", &path_with(&[]))],
+        |group| {
+            let text = std::fs::read(group).expect("the group");
+            let text = String::from_utf8_lossy(&text);
+            let edited = text.replace("\"hostemu\" LIBRARY", "\"hostemuc\" LIBRARY");
+            assert_ne!(text, edited);
+            std::fs::write(group, edited).expect("the group is written");
+        },
+    );
+    assert_eq!(
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (19, 47, 0),
+        "{}",
+        outcome.stdout
+    );
 }
 
 /// Review Focus 5: the build's check refuses an extension whose `librexx.so.4` the loader finds

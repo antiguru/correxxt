@@ -1,0 +1,119 @@
+//! `yaml.cls` on values whose parts are in many places.
+
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+/// The lines that `program` writes with `yaml.cls` loaded.
+fn lines_of(name: &str, program: &str) -> Vec<String> {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("yaml-package-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory");
+    let path = dir.join("main.rex");
+    std::fs::write(&path, format!("{program}\n::requires 'yaml.cls'\n")).expect("the program");
+    let output = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("rexx starts");
+    std::fs::remove_dir_all(&dir).expect("the directory is removed");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A text of nine levels, each with four aliases of the one before, stands for
+/// 262,144 items. Without an anchor for each level the written text has all of
+/// them (`r[pkg.yaml.deviation.260]`).
+#[test]
+fn nested_aliases_are_written_once_for_each_level() {
+    let sizes = lines_of(
+        "bomb",
+        "lines = .Array~of('v0: &v0 [x]')\n\
+         do level = 1 to 9\n\
+         lines~append('v'level': &v'level '['copies('*v'level - 1', ', 3)'*v'level - 1']')\n\
+         end\n\
+         value = .Yaml~new~parseString(lines)\n\
+         say .Yaml~toYaml(value)~length\n\
+         say .Yaml~yamlToXml(value)~length",
+    );
+    let sizes: Vec<usize> = sizes
+        .iter()
+        .map(|size| size.parse().expect("a length"))
+        .collect();
+    let [yaml, xml] = sizes[..] else {
+        panic!("{sizes:?}");
+    };
+    assert!(yaml < 1000 && xml < 10000, "{yaml} and {xml} characters");
+}
+
+/// An anchor that the writer makes up has the name of no other one, and two
+/// objects with one name in the anchor map are told apart.
+#[test]
+fn no_two_anchors_have_one_name() {
+    let answer = lines_of(
+        "names",
+        "one = .Array~of(1)\n\
+         two = .Array~of(2)\n\
+         three = .Array~of(3)\n\
+         four = .Array~of(4)\n\
+         names = .IdentityTable~new\n\
+         names[one] = 'a'\n\
+         names[two] = 'a'\n\
+         names[four] = 'id001'\n\
+         value = .Array~of(one, two, one, two, three, three, four)\n\
+         say .Yaml~toYaml(value, , names)~makeArray~toString('L', ' ')\n\
+         text = .Yaml~toYamlAll(.Array~of(.Array~of(one, one), .Array~of(two)))\n\
+         say text~makeArray~toString('L', ' ')\n\
+         text = .Yaml~toYamlAll(.Array~of(.Array~of(one, one), .Array~of(one)))\n\
+         say text~makeArray~toString('L', ' ')",
+    );
+    assert_eq!(
+        answer,
+        [
+            "- &a [1] - &id002 [2] - *a - *id002 - &id003 [3] - *id003 - &id001 [4]",
+            "--- - &id001 [1] - *id001 --- - [2]",
+            "--- - &id001 [1] - *id001 --- - [1]",
+        ]
+    );
+}
+
+/// A collection met again before the writer has named it is found in each of its
+/// places, and an instance that failed on one value writes the next.
+#[test]
+fn a_collection_is_written_in_itself_and_after_an_error() {
+    let answer = lines_of(
+        "itself",
+        "value = .Array~of(1)\n\
+         value~~append(value)~append(.Array~of(value))\n\
+         say .Yaml~toYaml(value)~makeArray~toString('L', '/')\n\
+         emitter = .YamlEmitter~new\n\
+         tagged = .YamlTagged~new('!t', .nil)\n\
+         list = .Array~of(tagged)\n\
+         tagged~value = list\n\
+         call try list\n\
+         tagged~value = 2\n\
+         call try list\n\
+         exit\n\
+         try: signal on syntax\n\
+         say emitter~emit(arg(1))~makeArray~toString('L', '/')\n\
+         return\n\
+         syntax: say condition('o')~code\n\
+         return",
+    );
+    assert_eq!(answer, ["&id001/- 1/- *id001/- - *id001", "11.1", "- !t 2"]);
+}
+
+/// A collection equals itself also where it is its own item, which a
+/// comparison of the items never ends.
+#[test]
+fn a_collection_equals_itself() {
+    let answer = lines_of(
+        "equal",
+        "value = .Array~of(1)\n\
+         value~append(value)\n\
+         say yaml.deepEqual(value, value)",
+    );
+    assert_eq!(answer, ["1"]);
+}

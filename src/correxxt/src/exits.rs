@@ -353,6 +353,15 @@ impl Interp {
         })
     }
 
+    /// Asks for the external trace of the running activity from its next clause
+    /// on: the running clause ends under the setting it started with
+    /// (`r[native.threads.trace]`).
+    pub(crate) fn trace_from_next_clause(&mut self, on: bool) {
+        self.make_trace_switchable();
+        self.activity.trace_request = Some((on, self.activation_depth()));
+        self.clause_exits = true;
+    }
+
     /// The external trace of the innermost frame that is the program's own, `TRACE ?R` on and
     /// `TRACE O` off. A request is served at a clause boundary wherever the activity is, which
     /// can be a library method that a trace line's delivery or a send is running; that code

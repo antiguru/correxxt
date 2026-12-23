@@ -886,13 +886,12 @@ impl Surface for Interp {
     /// another activity that runs while the call has the baton vacated does not serve it. Where
     /// the activity runs no Rexx code, nothing is reached.
     fn set_trace(&mut self, all: bool, on: bool) {
-        self.make_trace_switchable();
         if all || self.program_frame_depth().is_none() {
+            self.make_trace_switchable();
             self.set_external_trace(on);
             return;
         }
-        self.activity.trace_request = Some((on, self.activation_depth()));
-        self.clause_exits = true;
+        self.trace_from_next_clause(on);
     }
 
     /// The condition a copy of `condition` describes, with its description,

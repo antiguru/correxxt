@@ -642,6 +642,23 @@ impl Interp {
         Ok(())
     }
 
+    /// The file that a load of `name` by `from` finds. A package this crate
+    /// ships finds another one before any file, so nothing is resolved for
+    /// it: the two stand side by side in an installation, and the requiring
+    /// package's directory comes first (`r[env.search.required]`).
+    fn resolve_required(&self, from: Option<ProgramId>, name: &[u8]) -> Option<Vec<u8>> {
+        match from {
+            Some(id)
+                if self.shipped_programs.contains(&id)
+                    && crate::packages::lookup(name).is_some() =>
+            {
+                None
+            }
+            Some(id) => self.resolve_requires(id, name),
+            None => self.resolve_search(None, name, true),
+        }
+    }
+
     /// [`Interp::load_requires`]'s lookup and load.
     fn find_requires(
         &mut self,
@@ -659,10 +676,7 @@ impl Interp {
             self.check_not_installing(loaded)?;
             return Ok(loaded);
         }
-        let found = match from {
-            Some(id) => self.resolve_requires(id, original),
-            None => self.resolve_search(None, original, true),
-        };
+        let found = self.resolve_required(from, original);
         if let Some(found) = &found
             && let Some(&loaded) = self.required_packages.get(&found[..])
         {
@@ -687,10 +701,10 @@ impl Interp {
         // (Deviation 111): the replacement is resolved as the original was,
         // and the manager is not asked again about the file it names.
         let replaced = name != original;
-        let found = match (replaced, from) {
-            (false, _) => found,
-            (true, Some(id)) => self.resolve_requires(id, name),
-            (true, None) => self.resolve_search(None, name, true),
+        let found = if replaced {
+            self.resolve_required(from, name)
+        } else {
+            found
         };
         let looked_up = if replaced { name } else { original };
         // **A macro is looked for before the file and after it**
@@ -700,6 +714,7 @@ impl Interp {
         // package's name and has no directory.
         let held = [manager, inherited];
         let macro_before = self.required_macro(looked_up, macros::BEFORE, &held);
+        let mut own_copy = false;
         let (resolved, text, found) = match macro_before {
             Some(image) => (looked_up.to_vec(), image, None),
             None => {
@@ -738,6 +753,7 @@ impl Interp {
                     Some(resolved) => {
                         let text = match shipped {
                             Some(package) if located.as_deref() == Some(&resolved[..]) => {
+                                own_copy = true;
                                 package.source.to_vec()
                             }
                             _ => match std::fs::read(crate::paths::os_path(&resolved)) {
@@ -774,6 +790,9 @@ impl Interp {
         let required = self.load_program(Rc::clone(&parsed));
         self.required_paths
             .insert(required, resolved.as_slice().into());
+        if own_copy {
+            self.shipped_programs.insert(required);
+        }
         // Built before it is cached: the cache holds the package object
         // weakly, so an entry lives exactly as long as its object.
         let package = self.package_object(Package::Program(required))?;
@@ -2464,6 +2483,9 @@ impl Interp {
         }
         // An extension library this crate runs in Rust, ahead of any search.
         if let Some(library) = crate::extensions::library(name) {
+            if let Some((environment, body)) = library.environment() {
+                self.environments.add_library(environment, body);
+            }
             return self.settle_library(name, Ok(Some(library.open())));
         }
         #[cfg(test)]

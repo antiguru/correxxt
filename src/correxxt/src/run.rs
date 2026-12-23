@@ -9,7 +9,7 @@ use crate::activation::{
 };
 use crate::builtin;
 use crate::clause::{ClauseEntry, ClauseOutcome, ClauseValue, HandlerExit};
-use crate::error::{FailureSite, Raised, Search};
+use crate::error::{FailureSite, FailureSites, Raised, Search};
 use crate::ir::BodyEngine;
 use crate::plan::{BodyKey, CompoundName, Package, TailPiece};
 use crate::scheduler::ExecOutcome;
@@ -446,7 +446,7 @@ pub(crate) enum QueueKeyword {
 #[derive(Clone)]
 pub(crate) struct FailureLevels {
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
@@ -2763,6 +2763,27 @@ impl Interp {
         if let Some(parked) = self.scripted_park() {
             return Ok(parked);
         }
+        if let InstructionKind::Interpret { .. } = &instruction.kind {
+            return self
+                .exec_interpret_value(index, instruction, source, registers.get(src))
+                .map(ExecOutcome::Done);
+        }
+        self.exec_with_others(code, registers, index, instruction, source, src)
+    }
+
+    /// [`Interp::exec_with`] for every instruction but an `INTERPRET`. Its own
+    /// function, so that a nested `INTERPRET` does not keep room on the stack
+    /// for what the other instructions need.
+    #[inline(never)]
+    fn exec_with_others(
+        &mut self,
+        code: &Code<'_>,
+        registers: RegFrame<'_>,
+        index: usize,
+        instruction: &Instruction,
+        source: Option<&ProgramSource>,
+        src: u16,
+    ) -> Result<ExecOutcome, Failure> {
         if let InstructionKind::Raise(_) | InstructionKind::Throw(_) = &instruction.kind {
             return self
                 .raise_from_registers(instruction, registers, src)
@@ -2773,9 +2794,6 @@ impl Interp {
         }
         let value = registers.get(src);
         match &instruction.kind {
-            InstructionKind::Interpret { .. } => self
-                .exec_interpret_value(index, instruction, source, value)
-                .map(ExecOutcome::Done),
             // A command that blocked re-runs this op when it is woken, as a
             // blocked `Op::Exec` re-runs its instruction, and ends there: the
             // command is neither evaluated nor issued again.
@@ -3615,21 +3633,9 @@ impl Interp {
     /// none of them is the line the report names: that is the line of the
     /// next level to record a clause.
     pub(crate) fn render_failure_sites(&mut self) {
-        for site in self
-            .activity
-            .failure_sites
-            .iter_mut()
-            .chain(self.activity.failure_site.as_mut())
-        {
-            if let FailureSite::Packaged { text, .. } = site {
-                *site = FailureSite::Rendered {
-                    text: std::mem::take(text),
-                };
-            } else if site.line().is_some() && !matches!(site, FailureSite::Reraised { .. }) {
-                let mut text = Vec::new();
-                site.push_trace_line(&mut text);
-                *site = FailureSite::Rendered { text };
-            }
+        self.activity.failure_sites.render();
+        if let Some(site) = &mut self.activity.failure_site {
+            site.render();
         }
     }
 
@@ -3645,7 +3651,7 @@ impl Interp {
     /// lines are replaced and the position is not: the major line still
     /// names the clause the condition was raised again in
     /// (`r[instr.raise.propagate]`).
-    pub(crate) fn show_kept_traceback(&mut self, sites: &mut Vec<FailureSite>, raised: &Raised) {
+    pub(crate) fn show_kept_traceback(&mut self, sites: &mut FailureSites, raised: &Raised) {
         let Some(object) = self.activity.traceback_object else {
             return;
         };
@@ -3655,20 +3661,24 @@ impl Interp {
         let Ok(lines) = self.traceback_lines(object) else {
             return;
         };
-        let position = sites.iter().find(|site| site.positions()).and_then(|site| {
-            let name = site.reported_name().map(<[u8]>::to_vec);
-            match site {
-                // An object with no `POSITION` names its program with no line
-                // (`r[instr.throw.propagate.position]`).
-                FailureSite::Reraised { line: None, .. } => {
-                    Some(FailureSite::Reraised { line: None, name })
+        let position = sites
+            .outward()
+            .into_iter()
+            .find(|site| site.positions())
+            .and_then(|site| {
+                let name = site.reported_name().map(<[u8]>::to_vec);
+                match site {
+                    // An object with no `POSITION` names its program with no line
+                    // (`r[instr.throw.propagate.position]`).
+                    FailureSite::Reraised { line: None, .. } => {
+                        Some(FailureSite::Reraised { line: None, name })
+                    }
+                    _ => Some(FailureSite::Reraised {
+                        line: Some(site.line()?),
+                        name,
+                    }),
                 }
-                _ => Some(FailureSite::Reraised {
-                    line: Some(site.line()?),
-                    name,
-                }),
-            }
-        });
+            });
         *sites = lines
             .into_iter()
             .map(|text| FailureSite::Rendered { text })
@@ -4367,7 +4377,11 @@ impl Interp {
                 if let Some((replaced, _)) = previous {
                     levels.keep_replaced(replaced);
                     if let Failure::Raised(raised) = &mut failure
-                        && let Some(line) = levels.sites.iter().find_map(FailureSite::line)
+                        && let Some(line) = levels
+                            .sites
+                            .outward()
+                            .into_iter()
+                            .find_map(FailureSite::line)
                     {
                         raised.position = u32::try_from(line).unwrap_or(0);
                     }

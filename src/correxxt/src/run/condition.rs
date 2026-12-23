@@ -1308,7 +1308,7 @@ impl Interp {
             .replace(Rc::new(ActiveCondition {
                 raised,
                 site: None,
-                sites: Vec::new(),
+                sites: crate::error::FailureSites::default(),
                 replied: false,
             }));
         let key: Box<[u8]> = pending.condition.clone();
