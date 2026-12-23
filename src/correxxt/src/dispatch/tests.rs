@@ -2564,6 +2564,29 @@ fn an_interlocked_termination_sweep_runs_nothing_and_consumes_nothing() {
     );
 }
 
+/// [`Interp::within_stack_margin`] admits half of the margin, however deep it
+/// is nested on one stack, and again once it is done.
+#[test]
+fn the_stack_margin_is_admitted_once() {
+    let mut interp = Interp::new();
+    let probe = 0_u8;
+    interp.measure_stack((&raw const probe).addr(), 64 << 20);
+    let room = interp.stack_room;
+    for _ in 0..2 {
+        let widened = interp.within_stack_margin(|interp| {
+            let widened = interp.stack_room;
+            assert_eq!(
+                interp.within_stack_margin(|interp| interp.stack_room),
+                widened
+            );
+            assert_eq!(interp.stack_room, widened);
+            widened
+        });
+        assert_eq!(widened, room + (16 << 20));
+        assert_eq!(interp.stack_room, room);
+    }
+}
+
 /// An `UNINIT` that is ready while a condition's object is built waits until
 /// [`Interp::within_stack_margin`] is done: run inside, it could use the
 /// margin up. It runs at the first native return after, also where the work

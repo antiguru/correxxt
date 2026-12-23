@@ -2312,29 +2312,34 @@ impl Interp {
     /// itself among them, that sends messages to the interpreter's own
     /// objects. `run` runs no code of the program, whose recursion could
     /// reach here again and use the other half up: an `UNINIT` that a
-    /// collection readies meanwhile stays ready until `run` is done.
+    /// collection readies meanwhile stays ready until `run` is done. Within
+    /// itself on the same stack it admits no more.
     pub(crate) fn within_stack_margin<T>(&mut self, run: impl FnOnce(&mut Self) -> T) -> T {
         /// Puts back what it changed also where `run` panics.
         struct Widened<'a> {
             interp: &'a mut Interp,
             room: usize,
+            widened_stack: Option<usize>,
             processing_uninits: bool,
         }
         impl Drop for Widened<'_> {
             fn drop(&mut self) {
                 self.interp.stack_room = self.room;
+                self.interp.widened_stack = self.widened_stack;
                 self.interp.processing_uninits = self.processing_uninits;
             }
         }
         let room = self.stack_room;
         let processing_uninits = std::mem::replace(&mut self.processing_uninits, true);
+        let widened_stack = self.widened_stack.replace(self.stack_base);
         // No room is a stack that is not known.
-        if room != 0 {
+        if room != 0 && widened_stack != Some(self.stack_base) {
             self.stack_room = room.saturating_add(STACK_MARGIN / 2);
         }
         let widened = Widened {
             interp: self,
             room,
+            widened_stack,
             processing_uninits,
         };
         run(widened.interp)
