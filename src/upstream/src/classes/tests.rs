@@ -66,7 +66,7 @@ fn classes_parse_synthetic() {
         ops(&table.blocks[0]),
         [
             (Kind::AddInstanceMethod, "HELLO", Some(Arity::Max(0))),
-            (Kind::AddInstanceMethod, "\\=", Some(Arity::Max(1))),
+            (Kind::AddUnguardedInstanceMethod, "\\=", Some(Arity::Max(1))),
             (Kind::AddClassMethod, "make", Some(Arity::Any)),
             (Kind::AddProtectedClassMethod, "seal", Some(Arity::Max(2))),
             (

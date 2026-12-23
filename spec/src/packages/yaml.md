@@ -331,13 +331,14 @@ longer than nine digits is not rounded, nor is a `0x` or `0o` number too long to
 read. A document that is null is `.nil`, not an empty `Table`. The marks `---` and
 `...` on the last line are marks and not text. Flow collections that are more than
 255 deep raise `SYNTAX 88.941`, and ooRexx reads them. A text that is no YAML raises
-`SYNTAX 88.941` also where ooRexx's class answers what comes before the fault. A tab
+`SYNTAX 88.941` also where ooRexx's class answers an object, such as what comes before
+the fault. A tab
 can be behind the mark of any key, a comment behind a tab is a comment, a collection
 can be a key without a question mark, and a byte order mark in front of a text is no
 part of it. `\x` stands for the character of its number in UTF-8, and not for a byte.
 A plain scalar in a flow collection can go on at the left edge, which the
-specification and ooRexx's class refuse. A text that is not in UTF-8 and has a
-character of each of the 510 blocks of 256 in the planes 15 and 16 raises `SYNTAX
+specification and ooRexx's class refuse. A text that is not in UTF-8 and has,
+as it is written or as an escape sequence that is decoded, a character of each of the 510 blocks of 256 in the planes 15 and 16 raises `SYNTAX
 88.941`. In the XML form, `&#65;` is the character with that number, and an `&`
 that begins no reference or entity of XML raises `SYNTAX 88.941`. The example is not
 run on ooRexx.

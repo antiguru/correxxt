@@ -203,7 +203,7 @@ class COMMANDCONTEXT public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT a
   instance !CHECK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_check
   instance !DERIVEDNAME private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance !DROPVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_dropVar
-  instance !FORWARD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_forward
+  instance !FORWARD private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_forward
   instance !GETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_getVar
   instance !HASVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_hasVar
   instance !SETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_setVar
@@ -371,11 +371,11 @@ class DIRECTORY public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,M
   instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class EVENTSEMAPHORE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
-  instance ISPOSTED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance POST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance RESET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISPOSTED private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POST private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESET private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance UNINIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance WAIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WAIT private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
   class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,ORDERABLE annotations=- identity=1 env=same
   instance ABSOLUTEFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -630,8 +630,8 @@ class MUTABLEBUFFER public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJE
   instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class MUTEXSEMAPHORE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
-  instance ACQUIRE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
-  instance RELEASE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ACQUIRE private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RELEASE private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance UNINIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class NATIVECOMMANDHANDLER public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMMANDHANDLER annotations=- identity=1 env=same

@@ -1399,6 +1399,7 @@ lang/catch_halt.rex
 lang/catch_interactive.rex
 lang/catch_internal_inherit.rex
 lang/catch_internal_own_trap.rex
+lang/catch_passes_traps.rex
 lang/catch_interpret.rex
 lang/catch_iterate_catch_named_outer.rex
 lang/catch_iterate_simple_do_catch.rex
@@ -1609,3 +1610,4 @@ lang/started_propagate_result_report.rex
 lang/started_propagate_condition_unpositioned.rex
 lang/raise_propagate_return_compiled.rex
 lang/raise_propagate_return_required.rex
+lang/condition_taken_survives_collection.rex

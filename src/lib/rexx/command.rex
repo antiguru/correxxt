@@ -77,7 +77,7 @@
 ::method '!hasvar' private external 'LIBRARY REXX cmdcontext_hasVar'
 ::method '!setvar' private external 'LIBRARY REXX cmdcontext_setVar'
 ::method '!dropvar' private external 'LIBRARY REXX cmdcontext_dropVar'
-::method '!forward' external 'LIBRARY REXX cmdcontext_forward'
+::method '!forward' unguarded external 'LIBRARY REXX cmdcontext_forward'
 
 -- r[class.commandcontext.valid]
 ::method isValid external 'LIBRARY REXX cmdcontext_isValid'
