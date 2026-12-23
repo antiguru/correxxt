@@ -205,7 +205,7 @@ use activity::Activity;
 // `Loud` not-implemented marker or a `Raised` condition, the one type
 // `step` and everything above it propagate).
 mod error;
-use error::{ClauseSite, Failure, FailureSite, Raised};
+use error::{ClauseSite, Failure, FailureSite, FailureSites, Raised};
 
 // The operators, the symbol reads and the value trace lines the compiled ops
 // share, and the call-level count behind `StackSpan`.
@@ -1458,7 +1458,7 @@ enum Novalue {
 struct ActiveCondition {
     raised: Raised,
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     /// Whether the trapping activation had replied when its trap fired.
     replied: bool,
 }
@@ -5506,6 +5506,7 @@ fn execute_kept(
     if let Err(Failure::Raised(raised)) = &result {
         interp.show_kept_traceback(&mut failure_sites, raised);
     }
+    let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
     // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of

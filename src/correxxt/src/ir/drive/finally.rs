@@ -9,7 +9,7 @@ use correxxt_parse::ProgramSource;
 use super::catch::{GuardFrame, GuardState};
 use super::{Frame, FrameKind};
 use crate::activation::{ActivationId, Entry, Trap};
-use crate::error::FailureSite;
+use crate::error::{FailureSite, FailureSites};
 use crate::plan::Package;
 use crate::run::Flow;
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -93,7 +93,7 @@ pub(crate) struct HeldFailure {
 /// it back once that code ends.
 pub(crate) struct FailureState {
     site: Option<FailureSite>,
-    sites: Vec<FailureSite>,
+    sites: FailureSites,
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,

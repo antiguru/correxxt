@@ -4767,6 +4767,7 @@ impl Interp {
         sites.extend(self.activity.failure_site.clone());
         self.show_kept_traceback(&mut sites, raised);
         self.activity.traceback_object = None;
+        let sites: Vec<_> = sites.into_iter().collect();
         let raised = &*raised.uncaught();
         let path = self.program_path.clone();
         let site = crate::ClauseSite {
