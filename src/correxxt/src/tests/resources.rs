@@ -151,6 +151,28 @@ fn a_nested_interpret_keeps_little_on_the_stack() {
     );
 }
 
+/// On a stack of the shipped size, `INTERPRET` within `INTERPRET` goes half as
+/// deep again as the 32,480 levels that ooRexx reaches on its usual 8 MiB main
+/// stack. That takes both the stack's size and the frames' as they are.
+#[test]
+fn an_interpret_nests_deeper_than_on_oorexx() {
+    // ThreadSanitizer's frames are larger, and its shadow stack has no end check.
+    if crate::test_process::thread_sanitizer() {
+        return;
+    }
+    let outcome = run_program(
+        "/w/r.rex",
+        b"n = 0\nz = 'n = n + 1; if n < 50000 then interpret z'\ninterpret z\nsay n\n".to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        outcome.stdout,
+        b"50000\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
 /// Under `TRACE R` the deepest `INTERPRET` still traces its `>>>` value line
 /// before 11.1 is raised, as on the oracle: the stack check comes after the
 /// value is traced and before the fragment's level is entered.

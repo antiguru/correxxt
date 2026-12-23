@@ -233,9 +233,9 @@ Run both interpreters only under a memory cap; a runaway program takes the machi
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 COMMAND
 ```
 
-`ulimit -v` also works, but it caps address space, not memory used: correxxt reserves a 512 MiB
-interpreter stack before running anything, so under the same `ulimit -v` it has 512 MiB less to
-allocate than ooRexx.
+`ulimit -v` also works, but it caps address space, not memory used: correxxt reserves a 192 MiB
+interpreter stack before running anything, so under the same `ulimit -v` it has 192 MiB less to
+allocate than ooRexx, and as much less again for each thread of its pool.
 
 macOS has neither: there is no `systemd-run`, and it refuses a `ulimit -v` below what a process
 has already reserved. There, `scripts/rss-cap.sh` stands in for the cap: it runs a command, sums
