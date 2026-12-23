@@ -194,10 +194,13 @@ const COLUMN_RUN: usize = 16;
 /// [`KARATSUBA_LIMBS`] limbs, and slices of the longer one of twice as many.
 const SCHOOLBOOK_LIMBS: usize = 3 * KARATSUBA_LIMBS;
 
-/// The product column by column: the products of two limbs that stand at one place
-/// are summed as they are, and carried only every [`COLUMN_RUN`] rows, so that a
-/// row is one multiplication and one addition a limb. `a` is the shorter operand.
+/// `out = a * b`, where `out` is `a.len() + b.len()` limbs long, at most
+/// [`SCHOOLBOOK_LIMBS`]. `a` is the shorter operand.
 fn schoolbook(out: &mut [u32], a: &[u32], b: &[u32]) {
+    // The products of two limbs that stand at one place are summed as they are, and
+    // carried only every COLUMN_RUN rows, so that a row is one multiplication and
+    // one addition a limb.
+
     /// Every column's sum down to a limb, the rest carried into the next.
     fn settle(columns: &mut [u64]) {
         let mut carry = 0;
@@ -358,9 +361,9 @@ pub(crate) fn rounded_rest(n: (&[u8], usize), d: (&[u8], usize), keep: usize) ->
     })
 }
 
-/// Scales `divisor` so that its first limb is at least half the base, which keeps
-/// the estimates of [`divide_in_place`] near the truth, and answers the factor:
-/// step D1 of Knuth's algorithm D.
+/// Scales `divisor` so that its first limb is at least half the base, as
+/// [`divide_in_place`] needs it, and answers the factor: step D1 of Knuth's
+/// algorithm D.
 fn normalize(divisor: &mut [u32]) -> u64 {
     let top = *divisor.last().expect("a divisor");
     debug_assert_ne!(top, 0, "a trimmed divisor");
@@ -485,9 +488,10 @@ pub(crate) fn quotient_digits<T>(
 
 /// Goes on with a division that gave `digits` and left `rest`, `divisor` being
 /// normalised and `rest` scaled with it: the digits, how many zeros more they used
-/// and whether nothing is left. The runs double, so that a division that comes out
-/// even does not cost what an endless one would.
+/// and whether nothing is left.
 fn carry_on(digits: &[u8], rest: &[u32], divisor: &[u32], want: usize) -> (Vec<u8>, usize, bool) {
+    // Each run is as long as all before it, so that a division that comes out even
+    // does not cost what an endless one would.
     let mut digits = digits.to_vec();
     let mut rest = rest.to_vec();
     let mut zeros = 0;

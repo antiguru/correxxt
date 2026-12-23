@@ -155,9 +155,7 @@ fn parse_bytes(bytes: &[u8]) -> Option<Number> {
 /// The order of two numbers at `digits` and `fuzz`: num.comparison.numeric,
 /// num.comparison.fuzz.
 ///
-/// The difference is judged without being built. Only a number with the highest
-/// exponent there is can take it out of the range, so [`check_top`] is asked for
-/// those alone.
+/// An overflow where [`check_top`] says so.
 fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Ordering, ArithError> {
     let sign = a.signum();
     if sign != b.signum() {
@@ -166,7 +164,8 @@ fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Order
     if sign == 0 {
         return Ok(Ordering::Equal);
     }
-    // The place above each first digit.
+    // The place above each first digit. Only a number with the highest exponent
+    // there is can take the difference out of the range.
     let above = |n: &Number| i64::from(n.exponent) + signed_len(n.digits.len());
     let (a_above, b_above) = (above(a), above(b));
     if a_above.max(b_above) > i64::from(MAX_EXPONENT) {
@@ -210,20 +209,19 @@ fn check_top(a: &Number, b: &Number, digits: u64, precision: u64) -> Result<(), 
 
 /// The order of the magnitudes of two nonzero numbers by the sign of their
 /// difference at `precision` digits, the first digit of `a` standing `gap` places
-/// above that of `b`.
-///
-/// Counting places down from the higher first digit, the operands are cut after
-/// place `precision` (the first is place 0) and the difference is rounded at the
-/// place before that. So it vanishes exactly where it is less than five units of
-/// the last place looked at. The scan keeps the difference of the digits seen so
-/// far: once that is two or more, the digits that follow, which can take back at
-/// most a unit of it, no longer change the answer.
+/// above that of `b`. A difference that rounds away makes them equal.
 fn magnitude_order(a: &Number, b: &Number, gap: i64, precision: u64) -> Ordering {
     let (higher, lower) = (&a.digits[..], &b.digits[..]);
     if gap > 1 || (gap == 1 && precision == 0) {
         // Ten times the lower one at least, or a lower one with no digit in reach.
         return Ordering::Greater;
     }
+    // Counting places down from the higher first digit, the operands are cut after
+    // place `precision` (the first is place 0) and the difference is rounded at the
+    // place before that. So it vanishes exactly where it is less than five units of
+    // the last place looked at. The scan keeps the difference of the digits seen so
+    // far: once that is two or more, the digits that follow, which can take back at
+    // most a unit of it, no longer change the answer.
     let places = usize::try_from(precision.saturating_add(1)).unwrap_or(usize::MAX);
     let gap = usize::from(gap == 1);
     // Where both start together, what they share in front has no difference.

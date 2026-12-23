@@ -96,10 +96,11 @@ pub(crate) fn round_off(packed: u128, count: usize) -> u128 {
     }
 }
 
-/// The number that eight packed digits spell: neighbouring digits are joined
-/// to pairs, pairs to fours and fours to one number, all lanes at once.
+/// The number that eight packed digits spell.
 #[inline(always)]
 fn lane_value(packed: u64) -> u64 {
+    // Neighbouring digits are joined to pairs, pairs to fours and fours to one
+    // number, all lanes at once.
     const PAIRS: u64 = 0x00FF_00FF_00FF_00FF;
     const FOURS: u64 = 0x0000_FFFF_0000_FFFF;
     let pairs = ((packed >> 8) & PAIRS) * 10 + (packed & PAIRS);
@@ -108,12 +109,12 @@ fn lane_value(packed: u64) -> u64 {
 }
 
 /// The eight packed digits of `value`, which is below `10^8`: the reverse of
-/// [`lane_value`], with each division by a constant written as a
-/// multiplication that is exact over the lane's range.
+/// [`lane_value`].
 #[inline(always)]
 fn lane_digits(value: u64) -> u64 {
-    // n / 100 = n * 5243 >> 19 for n below 10^4; n / 10 = n * 103 >> 10 for
-    // n below 100.
+    // Each division by a constant is a multiplication that is exact over the
+    // lane's range: n / 100 = n * 5243 >> 19 for n below 10^4, and n / 10 =
+    // n * 103 >> 10 for n below 100.
     let fours = ((value / 10_000) << 32) | (value % 10_000);
     let hundreds = ((fours * 5243) >> 19) & 0x0000_007F_0000_007F;
     let pairs = (hundreds << 16) | (fours - hundreds * 100);

@@ -141,3 +141,35 @@ fn a_negative_power_at_a_digits_too_large_for_the_machine_is_error_5() {
     assert_eq!(pow("3", "-1", 999_999_999_999_999_999), Err(5));
     assert_eq!(pow("3", "2", 999_999_999_999_999_999).unwrap(), "9");
 }
+
+/// A negative power too small for the range is an underflow where the power without
+/// the sign can be written out in DIGITS, the digits of the exponent and one more,
+/// zeros counted, and an overflow where it is longer.
+#[test]
+fn a_negative_power_below_the_range_names_its_error_by_the_length_of_the_divisor() {
+    for (base, exponent, digits, underflows) in [
+        ("6E83333333", "-12", 9, true),
+        ("7.41E333333333", "-3", 9, true),
+        ("1.5E111111111", "-9", 18, true),
+        ("4E333333333", "-3", 1, true),
+        ("-9E333333333", "-3", 3, true),
+        ("9E7874015", "-127", 9, false),
+        ("11", "-999999999", 9, false),
+        // 8 cubed is 512; each zero of the base adds three digits to it.
+        ("8E333333333", "-3", 1, true),
+        ("80E333333332", "-3", 3, false),
+        ("80E333333332", "-3", 4, true),
+        // The cube has thirty digits, and DIGITS 28 has room for just as many.
+        ("9999999999E333333324", "-3", 28, true),
+        ("9999999999E333333324", "-3", 27, false),
+    ] {
+        let result = Number::parse(base)
+            .unwrap()
+            .pow(&Number::parse(exponent).unwrap(), digits);
+        match result {
+            Err(ArithError::Underflow { .. }) => assert!(underflows, "{base} ** {exponent}"),
+            Err(ArithError::Overflow { .. }) => assert!(!underflows, "{base} ** {exponent}"),
+            other => panic!("{base} ** {exponent}: {other:?}"),
+        }
+    }
+}

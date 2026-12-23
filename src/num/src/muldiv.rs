@@ -9,7 +9,7 @@ use correxxt_cast::{CastFrom, CastTruncate};
 
 use crate::digits::can_reserve;
 use crate::{
-    ArithError, Digits, Number, limbs, packed, range_error, round_digits, signed_len,
+    ArithError, Digits, MAX_EXPONENT, Number, limbs, packed, range_error, round_digits, signed_len,
     working_length,
 };
 
@@ -262,13 +262,14 @@ impl Number {
                     })
                     .finish(negative, dividend.exponent - divisor.exponent)
             }
-            DivOp::IntegerDivide => dividend
-                .integer_part(&divisor, lead, precision)
-                .ok_or(ArithError::IntegerDivideNotWhole)
-                .map(|quotient| Number {
-                    negative: negative && !quotient.is_zero(),
-                    ..quotient
-                }),
+            DivOp::IntegerDivide => {
+                dividend
+                    .integer_part(&divisor, lead, precision)
+                    .map(|quotient| Number {
+                        negative: negative && !quotient.is_zero(),
+                        ..quotient
+                    })
+            }
             DivOp::Remainder => dividend
                 .rest(&divisor, lead, precision)
                 .ok_or(ArithError::RemainderNotWhole)?
@@ -450,11 +451,23 @@ impl Magnitude<'_> {
         }
     }
 
-    /// The integer part of `self / divisor` without a sign, or `None` where it has
-    /// more than `precision` digits.
-    fn integer_part(&self, divisor: &Magnitude, lead: i64, precision: usize) -> Option<Number> {
+    /// The integer part of `self / divisor` without a sign. It is an error where it
+    /// has more than `precision` digits, and an overflow where it is above the range.
+    fn integer_part(
+        &self,
+        divisor: &Magnitude,
+        lead: i64,
+        precision: usize,
+    ) -> Result<Number, ArithError> {
         if !self.is_whole_at(divisor, lead, precision) {
-            return None;
+            return Err(ArithError::IntegerDivideNotWhole);
+        }
+        if lead > i64::from(MAX_EXPONENT) {
+            // Known before the division, whose digits would fill the range.
+            let first = lead - i64::from(self.is_below_at_front(divisor));
+            if let Some(error) = range_error(1, first) {
+                return Err(error);
+            }
         }
         let whole = |digits: Digits, exponent: i64| Number {
             negative: false,
@@ -463,7 +476,7 @@ impl Magnitude<'_> {
         };
         let shift = self.exponent - divisor.exponent;
         if let Some((n, d)) = self.aligned(divisor) {
-            return Some(match n / u128::from(d) {
+            return Ok(match n / u128::from(d) {
                 0 => Number::zero(),
                 quotient => match u64::try_from(quotient) {
                     Ok(word) if word < WORD_POWERS[WORD_DIGITS] => Number::from_word(word),
@@ -478,12 +491,12 @@ impl Magnitude<'_> {
             let (quotient, exact) =
                 limbs::integer_quotient((self.digits(), 0), (divisor.digits(), 0));
             if exact {
-                return Some(whole(quotient, shift));
+                return Ok(whole(quotient, shift));
             }
         }
         let (quotient, _) =
             limbs::integer_quotient((self.digits(), n_zeros), (divisor.digits(), d_zeros));
-        Some(if quotient.is_empty() {
+        Ok(if quotient.is_empty() {
             Number::zero()
         } else {
             whole(quotient, 0)

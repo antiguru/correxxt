@@ -181,3 +181,26 @@ fn an_even_quotient_is_checked_at_its_last_digit_that_is_not_zero() {
     assert_eq!(quotient("20E-999999999", "40", 9), Err(42));
     assert_eq!(quotient("1E-999999991", "3", 9), Err(42));
 }
+
+/// DIGITS can admit an integer quotient that the exponent range does not.
+#[test]
+fn an_integer_quotient_above_the_range_is_an_overflow() {
+    // The quotient itself is not written out: it would have a billion digits.
+    let quotient = |a, b| {
+        n(a).div(&n(b), 3_000_000_000, DivOp::IntegerDivide)
+            .map(|quotient| (quotient.signum(), quotient.digit_count()))
+    };
+    for (a, b) in [
+        ("1E999999999", "0.1"),
+        ("-1E999999999", "1E-999999999"),
+        ("1E999999999", "0.03"),
+        ("12345678901234567890123E999999977", "0.1"),
+    ] {
+        assert!(
+            matches!(quotient(a, b), Err(ArithError::Overflow { .. })),
+            "{a} % {b}"
+        );
+    }
+    assert_eq!(quotient("-8E999999999", "2"), Ok((-1, 1)));
+    assert_eq!(quotient("1E999999998", "0.1"), Ok((1, 1)));
+}
