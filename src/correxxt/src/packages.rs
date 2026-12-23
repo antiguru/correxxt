@@ -82,6 +82,11 @@ static SHIPPED: &[Shipped] = &[
         nightly_only: false,
     },
     Shipped {
+        name: "rxftp.cls",
+        source: include_bytes!("../packages/rxftp.cls"),
+        nightly_only: false,
+    },
+    Shipped {
         name: "yaml.cls",
         source: include_bytes!("../packages/yaml.cls"),
         nightly_only: false,
@@ -147,6 +152,7 @@ mod tests {
             "yaml.cls",
             "csvStream.cls",
             "dateparser.cls",
+            "rxftp.cls",
         ] {
             for nightly in [false, true] {
                 let found = lookup_on(name.as_bytes(), nightly).map(|package| package.name);

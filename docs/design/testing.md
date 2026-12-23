@@ -267,8 +267,9 @@ tests compile or run. The oracle tier runs or loads the built ooRexx, `third_par
   loop compiled. The `jit-eager` job builds it with `--cfg jit_eager`, which compiles every loop
   at its first pass and skips the cost gate and retirement, and runs the specification's examples
   and the corpus in gate mode, so that loops too short to reach the threshold run compiled too.
-  macOS nightly runs the JIT's own tests on AArch64. The Windows checks, where the library's
-  tests do not build, run the JIT's cases through a `rexx.exe` built with the feature
+  macOS nightly runs the JIT's own tests on AArch64, beside the regular tier and the macOS build
+  and clippy, the one part a pull request labelled `macos` runs too. The Windows checks, where the
+  library's tests do not build, run the JIT's cases through a `rexx.exe` built with the feature
   (`ci/jit-cases.rex`). The i686 job checks that on 32-bit x86 the feature compiles nothing.
 * The `upstream-interface` CI job needs the submodule and no oracle. It checks the generated
   tables against the pinned sources, the internal routine names, the ABI dump against the pinned

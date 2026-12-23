@@ -3,7 +3,7 @@
 //!
 //! The crate reads characters and a Rexx string is bytes. The bytes of a text
 //! that is UTF-8 are read as its characters, and any other byte goes in as a
-//! private character of its own and comes back out as the byte.
+//! private character that the text doesn't have and comes back out as the byte.
 //!
 //! The crate's parser resolves an alias to a number and a tag to its URI, and
 //! passes over the directives. `yaml.cls` answers all of them as the text has
@@ -13,15 +13,65 @@
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::ObjRef;
+use rustc_hash::FxHashSet;
 use yaml_rust2::parser::{Event, Parser};
 use yaml_rust2::scanner::{Marker, ScanError, Scanner, TScalarStyle, Token, TokenType};
 
 use super::rxmath::{check_arity, required};
 use crate::{Failure, Interp};
 
-/// The private character that stands for byte 0. The byte of each of the 255
-/// that follow is its distance.
-const PRIVATE: u32 = 0x10_F700;
+/// The private characters that stand for bytes: the first is for byte 0, and the
+/// byte of each of the 255 that follow is its distance. A text can have the same
+/// characters itself, so each text gets a block that it doesn't use.
+#[derive(Clone, Copy)]
+struct Private(u32);
+
+impl Private {
+    /// For a text without a byte that needs one: no character stands for a byte.
+    const NONE: Self = Private(0x11_0000);
+
+    /// A block that `text` has no character of, neither written nor as an escape
+    /// sequence. There is none where a text has one of each block.
+    fn unused_in(text: &str) -> Option<Self> {
+        // The planes that Unicode leaves to private use, but for the last block,
+        // whose last two characters are none.
+        const PLANES: std::ops::Range<u32> = 0xF00..0x10FF;
+        // The last block of the first plane is like that too.
+        let mut used = FxHashSet::from_iter([0xFFF]);
+        let mut mark = |character: u32| {
+            if PLANES.contains(&(character >> 8)) {
+                used.insert(character >> 8);
+            }
+        };
+        text.chars()
+            .for_each(|character| mark(u32::from(character)));
+        for (at, _) in text.match_indices("\\U") {
+            let digits = text.get(at + 2..at + 10).unwrap_or_default();
+            mark(u32::from_str_radix(digits, 16).unwrap_or_default());
+        }
+        let block = PLANES.rev().find(|block| !used.contains(block));
+        block.map(|block| Private(block << 8))
+    }
+
+    fn of(self, byte: u8) -> char {
+        char::from_u32(self.0 + u32::from(byte)).expect("a private character")
+    }
+
+    /// The bytes of `characters`, with each private character as its byte.
+    fn bytes(self, characters: &str) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(characters.len());
+        for character in characters.chars() {
+            let byte = u32::from(character)
+                .checked_sub(self.0)
+                .and_then(|distance| u8::try_from(distance).ok());
+            match byte {
+                Some(byte) => bytes.push(byte),
+                None => bytes.extend(character.encode_utf8(&mut [0; 4]).as_bytes()),
+            }
+        }
+        bytes
+    }
+}
 
 /// `YamlEvents(text, all, unescape)`: the events of the first document of the
 /// text, or of every document where `all` is `1`, one string each, in an array.
@@ -261,8 +311,11 @@ impl Written {
             }
             _ => marked,
         };
+        // The scanner puts the end of a text on a line after its last one.
+        let ends_a_line = lines.0.last() == Some(&input.len());
+        let count = lines.0.len() - usize::from(ends_a_line);
         Fault {
-            line,
+            line: line.min(count.max(1)),
             what: error.info().to_owned(),
         }
     }
@@ -270,9 +323,13 @@ impl Written {
     /// The events for the directives of `document`.
     fn directives_of(&self, document: usize) -> Result<Vec<&str>, Fault> {
         let mut events: Vec<&str> = Vec::new();
-        for directive in &self.directives {
+        // They are in the order of the documents.
+        let first = self
+            .directives
+            .partition_point(|directive| directive.document < document);
+        for directive in &self.directives[first..] {
             if directive.document != document {
-                continue;
+                break;
             }
             let handle = directive.event.split(' ').next();
             if events.iter().any(|event| event.split(' ').next() == handle) {
@@ -323,10 +380,65 @@ enum Within {
     Value,
 }
 
+/// `input` with a blank for each tab among those right behind the mark of a key
+/// or a value. The scanner refuses some of these, as in `a:<tab>b`, where YAML
+/// has them separate as a blank does. Only a block collection cannot begin
+/// behind them, and there the scanner is right.
+fn blanks_for_tabs(mut input: Vec<char>, lines: &Lines) -> Vec<char> {
+    // Where each tab is, after where the mark in front of it can be.
+    let mut tabs: Vec<(usize, usize)> = Vec::new();
+    let mut mark = None;
+    for (at, character) in input.iter().enumerate() {
+        match character {
+            ':' | '?' => mark = Some(at),
+            '\t' => tabs.extend(mark.map(|mark| (mark, at))),
+            ' ' => {}
+            _ => mark = None,
+        }
+    }
+    if tabs.is_empty() {
+        return input;
+    }
+    // In a quoted scalar or a block they mean nothing, and the tokens are the
+    // same with blanks in it. So they show which marks there are.
+    for (_, at) in &tabs {
+        input[*at] = ' ';
+    }
+    let mut marks = Vec::new();
+    let mut last = None;
+    for Token(mark, token) in Scanner::new(input.iter().copied()) {
+        let begins_block = matches!(
+            token,
+            TokenType::BlockEntry | TokenType::BlockSequenceStart | TokenType::BlockMappingStart
+        );
+        if !begins_block {
+            marks.extend(last);
+        }
+        last = matches!(token, TokenType::Key | TokenType::Value).then(|| lines.index(mark));
+    }
+    marks.extend(last);
+    marks.sort_unstable();
+    for (mark, at) in tabs {
+        if marks.binary_search(&mark).is_err() {
+            input[at] = '\t';
+        }
+    }
+    input
+}
+
 /// The events of `text`, as [`events`] answers them.
 fn read(text: &[u8], all: bool, unescape: bool) -> Result<Vec<Vec<u8>>, Fault> {
-    let input = characters(text, unescape);
+    let private = match std::str::from_utf8(text) {
+        Ok(text) if unescape || !text.contains('\\') => Private::NONE,
+        _ => Private::unused_in(&String::from_utf8_lossy(text)).ok_or_else(|| Fault {
+            line: 1,
+            what: "the text has a character of every private block".to_owned(),
+        })?,
+    };
+    let bytes = |characters: &str| private.bytes(characters);
+    let input = characters(text, unescape, private);
     let lines = Lines::new(&input);
+    let input = blanks_for_tabs(input, &lines);
     let written = Written::read(&input, &lines);
     // Without its second `!`, a tag is one of the text's own, which needs no
     // directive, and the events don't have the parser's tags.
@@ -338,12 +450,16 @@ fn read(text: &[u8], all: bool, unescape: bool) -> Result<Vec<Vec<u8>>, Fault> {
     let mut events = Vec::new();
     let mut within: Vec<Within> = Vec::new();
     let mut document = 0;
+    let mut last_line = 0;
     let mut directives = Vec::new();
     let mut tags = written.tags.iter();
     loop {
         let (event, mark) = parser
             .next_token()
             .map_err(|error| written.fault(&error, &input, &lines))?;
+        if event != Event::DocumentEnd {
+            last_line = mark.line();
+        }
         let (anchor, tagged, body, opens) = match event {
             Event::Nothing | Event::StreamStart => continue,
             Event::StreamEnd => return Ok(events),
@@ -356,7 +472,14 @@ fn read(text: &[u8], all: bool, unescape: bool) -> Result<Vec<Vec<u8>>, Fault> {
                 events.push(b".".to_vec());
                 document += 1;
                 if !all {
-                    return Ok(events);
+                    // What follows on the line where the document ends belongs
+                    // to no other one.
+                    return match parser.next_token() {
+                        Err(error) if error.marker().line() == last_line => {
+                            Err(written.fault(&error, &input, &lines))
+                        }
+                        _ => Ok(events),
+                    };
                 }
                 continue;
             }
@@ -420,12 +543,12 @@ fn read(text: &[u8], all: bool, unescape: bool) -> Result<Vec<Vec<u8>>, Fault> {
 
 /// `text` as the parser is given it. A byte order mark in front of it is no
 /// part of it.
-fn characters(text: &[u8], unescape: bool) -> Vec<char> {
+fn characters(text: &[u8], unescape: bool, private: Private) -> Vec<char> {
     let text = text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text);
     let mut characters = Vec::with_capacity(text.len());
     for chunk in text.utf8_chunks() {
         characters.extend(chunk.valid().chars());
-        characters.extend(chunk.invalid().iter().map(|byte| private(*byte)));
+        characters.extend(chunk.invalid().iter().map(|byte| private.of(*byte)));
     }
     if !unescape {
         // Only in double quotes does a backslash mean anything, and where it
@@ -433,31 +556,12 @@ fn characters(text: &[u8], unescape: bool) -> Vec<char> {
         let mut at = 0;
         while let Some(&[first, second]) = characters.get(at..at + 2) {
             if first == '\\' && matches!(second, 'u' | 'U') {
-                characters[at] = private(b'\\');
+                characters[at] = private.of(b'\\');
             }
             at += if first == '\\' { 2 } else { 1 };
         }
     }
     characters
-}
-
-fn private(byte: u8) -> char {
-    char::from_u32(PRIVATE + u32::from(byte)).expect("a private character")
-}
-
-/// The bytes of `characters`, with each private character as its byte.
-fn bytes(characters: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(characters.len());
-    for character in characters.chars() {
-        let byte = u32::from(character)
-            .checked_sub(PRIVATE)
-            .and_then(|distance| u8::try_from(distance).ok());
-        match byte {
-            Some(byte) => bytes.push(byte),
-            None => bytes.extend(character.encode_utf8(&mut [0; 4]).as_bytes()),
-        }
-    }
-    bytes
 }
 
 #[cfg(test)]
@@ -482,6 +586,28 @@ mod tests {
         );
         assert_eq!(events(b""), "");
         assert_eq!(events(b"---\n---\nb\n"), ": . :b .");
+    }
+
+    /// Only a text with a byte that is no UTF-8 needs a private character for it.
+    #[test]
+    fn a_text_can_have_a_character_of_every_private_block() {
+        let blocks = (0xF00..0x1100)
+            .filter_map(|block| char::from_u32(block << 8))
+            .collect::<String>();
+        let text = format!("\"{blocks}\"");
+        assert_eq!(events(text.as_bytes()), format!("\"{blocks} ."));
+        let mut bytes = text.into_bytes();
+        bytes.extend(b" # \xFF");
+        let fault = read(&bytes, true, true).expect_err("no block is left");
+        assert_eq!(fault.line, 1);
+    }
+
+    #[test]
+    fn a_fault_is_on_a_line_of_the_text() {
+        for text in ["a: 1\n5", "a: 1\n5\n"] {
+            let fault = read(text.as_bytes(), true, true).expect_err("no YAML");
+            assert_eq!(fault.line, 2, "{text:?}");
+        }
     }
 
     #[test]
@@ -532,6 +658,54 @@ mod tests {
             [&b"["[..], b"\"\xE9\xC3\xA9", b":\xFF", b"]", b"."]
         );
         assert_eq!(events(b"\xEF\xBB\xBFa"), ":a .");
+    }
+
+    /// A private character of the text's own is no byte, however many there are.
+    #[test]
+    fn a_private_character_stays_one() {
+        let texts = ["\u{10F741}\u{10FE41}\u{F0041}", "\u{10FD41}\u{10FFFF}"];
+        for text in texts {
+            let mut bytes = text.as_bytes().to_vec();
+            assert_eq!(events(&bytes), format!(":{text} ."));
+            bytes.push(b'\xFF');
+            let events = read(&bytes, true, true).expect("a YAML text");
+            assert_eq!(events[0][1..], bytes);
+        }
+        let escape = read(b"\"\\U0010FE41\xFF\"", true, true).expect("a YAML text");
+        assert_eq!(escape[0], b"\"\xF4\x8F\xB9\x81\xFF");
+    }
+
+    #[test]
+    fn a_tab_ends_the_mark_of_a_key_or_a_value() {
+        assert_eq!(
+            events(b"a:\tb\nc:\t\t-1\nd: \"x:\ty\"\ne: |\n  x:\ty\nf: {g:\th}\n? \ti\n:\tj\n"),
+            "{ =a :b =c :-1 =d \"x:\ty =e \"x:\ty\n =f { =g :h } :i :j } ."
+        );
+        // A block collection needs its indentation in blanks.
+        for text in [
+            "a:\t- b",
+            "? a\n:\t- b",
+            "? a\n:\tb: c",
+            "?\ta: b",
+            "? \t- a",
+            "a:\tb: c",
+        ] {
+            assert!(read(text.as_bytes(), true, true).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn text_behind_a_document_is_a_fault() {
+        for text in ["[a] b", "{a: 1} b", "a: 1\n--- [c\n] d"] {
+            assert!(read(text.as_bytes(), true, true).is_err(), "{text}");
+        }
+        for text in ["[a] b", "{a: 1} b", "[a,\n b] c", "&x [a] b"] {
+            assert!(read(text.as_bytes(), false, true).is_err(), "{text}");
+        }
+        for text in ["[a]", "[a] # b", "[a]\n# b", "[a]\n--- [", "[a]\n...\n]"] {
+            let first = read(text.as_bytes(), false, true).expect("a YAML text");
+            assert_eq!(first, [&b"["[..], b":a", b"]", b"."], "{text}");
+        }
     }
 
     #[test]

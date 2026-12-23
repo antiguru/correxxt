@@ -2244,10 +2244,11 @@ the thread running the others is inside a nested construct, such as INTERPRET,
 a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
 lets it go on at once. A call made by a callback, where the thread that lent the
 baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#1701); one there that waits for
+each nested construct it entered meanwhile (#2080); one there that waits for
 that activity waits until its wait ends some other way, or for ever. Ruled by
 the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it.
+construct ended, until the redesign that ruling called for narrowed it; the
+owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).
 
 ## 236. A macro package that two activities load at once is installed once
 
@@ -2297,7 +2298,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; Deviation
 14 does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
 revisit it.
 
 ## 239. An answer used as a truth value is read as an IF reads it
@@ -2533,9 +2534,9 @@ that the owner approved, not from a run on Windows. Ruled by the owner on
 
 ## 258. A failed connection to an unset address on macOS
 
-On macOS, a stream socket remains unbound and reusable after `SockConnect`
-fails with an address read as all zeros. In the observed ooRexx run, the socket
-received a local port and a subsequent connection failed with `EISCONN`. The
+On macOS, a stream socket can connect after `SockConnect` fails with an address
+read as all zeros. The system may assign it a local port on the failed call. In
+the observed ooRexx run, a subsequent connection failed with `EISCONN`. The
 owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
 ([rule](r:rxsock.sockets.deviation.258), #1894).
 
@@ -2548,7 +2549,10 @@ collections with an anchor or a tag, pairs in flow sequences, keys without a
 value, folded blocks, tags, merge keys, long numbers and documents that are null.
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
-that ooRexx does not have. Ruled by the owner on 2026-12-23 (#2069).
+that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
+answers a byte. A text that is no YAML is refused, while ooRexx often answers what
+comes before the fault. One kind is read all the same: a plain scalar in a flow
+collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
 
 ## 260. YAML that is written reads back as the same object
 
@@ -2568,12 +2572,14 @@ correxxt's `csvStream.cls` writes valid CSV and reads all of it
 and rows so that the file cannot be read back or a row is lost, and answers
 `ERROR` as its state after a valid field with a line end in it. Its book promises
 the closing qualifier and fields with line ends. As there, a value that is a field
-in qualifiers already is written as it is, so it is read back without them. Ruled
-by the owner on 2026-12-23 (#2070).
+in qualifiers already is written as it is, so it is read back without them. To close
+a stream with a header that was never opened does nothing, and ooRexx raises `SYNTAX
+97.1`. Ruled
+by the owner on 2026-12-23 (#2070, #2082).
 
 ## 262. EXECIO loses no data
 
-correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in seven cases where
+correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in the cases below where
 ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
 command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
 something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
@@ -2589,9 +2595,12 @@ chapter 2, "EXECIO".
   a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
 * `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
   `SKIP` reads lines and puts them nowhere.
-* A number of lines above 2,147,483,647 is taken as it is. ooRexx's takes it modulo
-  4,294,967,296. CMS allows every whole number from 0 on and TSO/E every decimal
-  number, and neither names a limit.
+* A number above 2,147,483,647 is taken as it is, for the lines to move and for the line
+  to begin at. ooRexx's takes it modulo 4,294,967,296, so that it can read the wrong
+  lines. CMS allows every whole number from 0 on and TSO/E every decimal number, and
+  neither names a limit. The owner chose this for the line to begin at on 2026-12-23.
+* A line is read whole however long it is. ooRexx's reads one of 99,999
+  characters or more as several lines. The owner chose this on 2026-12-23.
 * `DISKW` without a line to write leaves a file alone that is not open: with a count of
   0, and with `*` or a higher count where the queue is empty or the stem has no line.
   ooRexx's makes the file, or empties it if it is there, so that a program that closes a
@@ -2608,3 +2617,21 @@ chapter 2, "EXECIO".
   same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
   for a full disk and 3 for an input or output error. The owner chose CMS's on
   2026-12-23.
+
+## 263. An FTP session that goes wrong does not get stuck or mix up data
+
+correxxt's `rxftp` ([rule](r:pkg.rxftp.deviation.263)) answers -1 where ooRexx's class
+waits forever for a server that has closed the connection, and reads a reply whose lines
+end with a line feed alone. After an upload that the server refused, the next transfer of
+ooRexx's class can send or save the data of that file, or none, and answer 0, and its next
+session can fail to begin, as it does after `FtpLogoff` without a session. A download that
+the server refuses leaves the local file as it is, and ooRexx's class empties it. The data
+goes to the host of the session also where the reply to `PASV` names another one, to which
+ooRexx's class would send the user's file. In active mode only the server can connect for
+the data, and with ooRexx's class any host can. A command with a line end in its argument
+is refused, because the server would take the rest for another command. Without a log
+`FtpAnnotateLog` does nothing, where ooRexx's raises `SYNTAX 97.1`. An upload without a
+session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as the book
+says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
+of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
+in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).

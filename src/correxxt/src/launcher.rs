@@ -481,7 +481,7 @@ impl Interp {
         let mut sites = self
             .activity
             .failure_sites
-            .iter()
+            .inward()
             .chain(&self.activity.failure_site);
         match failure {
             Failure::Raised(mut raised) if !sites.any(|site| site.line().is_some()) => {

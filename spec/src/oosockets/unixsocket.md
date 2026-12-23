@@ -158,7 +158,10 @@ say c~code c~additional[2] (c~additional[1] = "no such file ("p")")
 
 r[oosockets.unixsocket.new.full]
 A server whose queue of connections waiting for `accept` is full refuses the
-client at once, as `connection refused (the server's queue is full)`.
+client at once, with `ECONNREFUSED`. Where the system reports a full queue
+apart from a socket file with no server, as Linux does, the description is
+`connection refused (the server's queue is full)`. macOS refuses both in the
+same way, and there the description is that of any refused connection.
 
 r[oosockets.unixsocket.names]
 A `UnixSocket`'s `path` is its server's path. A client's `remoteAddress` and

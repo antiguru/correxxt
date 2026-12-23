@@ -128,17 +128,18 @@ failed:
 ## Writing
 
 r[pkg.json.write.values]
-`toJSON` takes an object and answers it as JSON text, without white space.
-`.nil` is `null`. A string that is a Rexx number is a number, and any other
-string is a string; a `JsonString` is always a string, whatever it holds. A
-`LogicalWrapper`, and so a `JSONBoolean`, is `true` or `false`, while a logical
-value that is a plain `1` or `0` is a number. The class methods `true` and `false`
-of `JSON` answer the two `JSONBoolean`s. An ordered collection is an array of its
-items. A map collection is an object with a member for each index, in the order
-of the string values of the indexes, and each of these is written as a string.
-Any other object answers for itself: with its method `makeJSON`, whose answer is written as
-it is, else with the array that `makeArray` answers, else with the string that
-`makeString` or `string` answers.
+`toJSON` takes an object and answers it as JSON text, without white space. `.nil` is
+`null`. A string that is a Rexx number is a number, and any other string is a
+string; a `JsonString` is always a string, whatever it holds. A `LogicalWrapper`,
+and so a `JSONBoolean`, is `true` or `false`, while a logical value that is a plain
+`1` or `0` is a number. The class methods `true` and `false` of `JSON` answer the
+two `JSONBoolean`s and ignore arguments. An ordered collection is an array of its
+items. A map collection is an object with a member for each index, in the order of
+the string values of the indexes, and each of these is written as a string. Where not all indexes are strings, it is unspecified whether an object
+is written or `SYNTAX 97.1` raised. Any other object
+answers for itself: with its method `makeJSON`, whose answer is written as it is,
+else with the array that `makeArray` answers, else with the string that `makeString`
+or `string` answers.
 
 ```rexx
 data = .Directory~new
@@ -149,6 +150,7 @@ say .JSON~toJSON(data)
 say .JSON~toJSON(.StringTable~of((10, 'b'), (9, 'a')))
 say .JSON~toJSON(.Set~of('x'))
 say .JSON~toJSON(.Point~new)
+say .JSON~toJSON(.Array~of(.JSON~true(1), .JSON~false(1)))
 say .JSON~new~toJSON('a')
 ::requires "json.cls"
 ::class Point
@@ -161,6 +163,7 @@ say .JSON~new~toJSON('a')
 {"10":"b","9":"a"}
 {"x":"x"}
 {"x":0}
+[true,false]
 "a"
 ```
 
@@ -248,15 +251,17 @@ syntax: say condition('o')~code
 r[pkg.json.write.string]
 The method `makeJSON` of a `JsonString` and of a `JSONBoolean` answers it as JSON
 text. The routine `string2json` serves a `makeJSON` method of a program's own: it
-appends a string to a `MutableBuffer` the way `toJSON` writes it, and always as
-a string where its third argument is `1`. The routine `isJsonNumber` answers
-whether its first argument is a number the way JSON writes one, and `0` without
-an argument.
+appends a string to a `MutableBuffer` the way `toJSON` writes it, and always as a
+string where its third argument is `1`. What it does in a program that has not used
+the class `JSON` yet is unspecified. The routine `isJsonNumber` answers
+whether its first argument is a number the way JSON writes one, whatever comes after
+it, and `0` without an argument.
 
 ```rexx
 say .JsonString~new('5')~makeJSON .JSON~true~makeJSON
 say .JSON~toJSON(.Range~new('.5', 7))
-say isJsonNumber('0.5') isJsonNumber('.5') isJsonNumber('-1e5') isJsonNumber('01') isJsonNumber()
+say isJsonNumber('0.5') isJsonNumber('.5') isJsonNumber('-1e5') isJsonNumber('01')
+say isJsonNumber() isJsonNumber(1, 2)
 ::requires "json.cls"
 ::class Range
 ::attribute low
@@ -278,7 +283,8 @@ say isJsonNumber('0.5') isJsonNumber('.5') isJsonNumber('-1e5') isJsonNumber('01
 ```output
 "5" true
 {"low":0.5,"high":"7"}
-1 0 1 0 0
+1 0 1 0
+0 1
 ```
 
 ## Files
