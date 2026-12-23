@@ -11,8 +11,8 @@ use correxxt_core::ObjRef;
 use rustc_hash::FxHashMap;
 
 use super::{
-    Block, Child, CommandOutcome, Handler, HandlerCondition, NOT_REGISTERED, ReturnStatus,
-    Supplied, handler_for, run_internally, start, whole_value,
+    Block, Child, CommandOutcome, Handler, HandlerCondition, ReturnStatus, Supplied, handler_for,
+    run_internally, start, whole_value,
 };
 use crate::activation::ActivationId;
 use crate::error::{Failure, Raised};
@@ -820,7 +820,7 @@ impl Interp {
             NativeKind::Library(body) => {
                 self.run_library_command(body, name, command, io.is_some())
             }
-            NativeKind::Closed => Ok(CommandOutcome::of_failure(NOT_REGISTERED)),
+            NativeKind::Closed => Ok(self.not_registered()),
         }
     }
 

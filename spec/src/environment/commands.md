@@ -877,7 +877,8 @@ and streams that it wrote: the output and error of a shell that answered 127,
 of a program that exited with a nonzero status and of one that a signal ended
 are all there, and so are the empty ones, as stems with the count 0. A
 command that is sent to an environment that does not exist is not run, and
-its redirections are left as they were.
+its redirections are left as they were, as [the rule of `ADDRESS`](r:instr.address.with.untaken)
+says.
 
 ```rexx
 address system
