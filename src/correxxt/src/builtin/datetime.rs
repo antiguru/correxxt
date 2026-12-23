@@ -302,33 +302,42 @@ fn text_format(letter: u8) -> Option<([Part; 3], Option<u8>)> {
     })
 }
 
-/// The separator argument at `position` for the format of an option or informat,
-/// which is given by its position and its letter: `None` where it is omitted, and
-/// `Some(None)` for a null string, which separates by nothing. bif.date.sep.char,
-/// bif.date.sep.in.informat.
-fn separator_for(
+/// The separator argument at `position`: `None` where it is omitted, and `Some(None)`
+/// for a null string, which separates by nothing. bif.date.sep.char.
+fn separator_at(
     interp: &mut Interp,
     name: &[u8],
     args: Args<'_>,
     position: usize,
-    (format, letter): (usize, u8),
 ) -> Result<Option<Option<u8>>, Raised> {
     let Some(given) = optional_string(interp, args, position) else {
         return Ok(None);
     };
-    if text_format(letter).is_none() {
-        return Err(Raised::format_incompatible_separator(
-            name,
-            format,
-            &[letter],
-            position,
-        ));
-    }
     match given[..] {
         [] => Ok(Some(None)),
         [byte] if !byte.is_ascii_alphanumeric() => Ok(Some(Some(byte))),
         _ => Err(Raised::separator_not_a_char(name, position, &given)),
     }
+}
+
+/// Refuses the separator argument at `position`, where it is given, unless the format
+/// of its option or informat takes one. The format is given by its position and its
+/// letter. bif.date.sep.out, bif.date.sep.in.informat.
+fn check_separated(
+    name: &[u8],
+    args: Args<'_>,
+    position: usize,
+    (format, letter): (usize, u8),
+) -> Result<(), Raised> {
+    if arg(args, position).is_none() || text_format(letter).is_some() {
+        return Ok(());
+    }
+    Err(Raised::format_incompatible_separator(
+        name,
+        format,
+        &[letter],
+        position,
+    ))
 }
 
 /// Text read from its front, a field at a time.
@@ -545,7 +554,8 @@ pub(crate) fn date(
         return Err(Raised::missing_argument(name, STRING).into());
     }
     let informat = format_letter(interp, name, args, INFORMAT, DATE_OPTIONS2)?;
-    let output_separator = separator_for(interp, name, args, OUTPUT_SEPARATOR, (OPTION, option))?;
+    check_separated(name, args, OUTPUT_SEPARATOR, (OPTION, option))?;
+    let output_separator = separator_at(interp, name, args, OUTPUT_SEPARATOR)?;
 
     let base = match string {
         None => {
@@ -557,6 +567,7 @@ pub(crate) fn date(
             local_base_time(interp)
         }
         Some(string) => {
+            let input_separator = separator_at(interp, name, args, INPUT_SEPARATOR)?;
             if !DATE_OPTIONS1.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
@@ -566,8 +577,7 @@ pub(crate) fn date(
                 )
                 .into());
             }
-            let input_separator =
-                separator_for(interp, name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
+            check_separated(name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
             if !DATE_OPTIONS2.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,

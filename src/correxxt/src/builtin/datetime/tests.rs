@@ -426,29 +426,25 @@ fn the_empty_option_renders_as_the_empty_string_not_a_placeholder() {
     );
 }
 
-/// A null option answers 40.904 before anything else that is wrong with the call. An
-/// omitted string with an argument after it, 40.5, comes next, and then a null
-/// informat, again 40.904, before a separator, a string or an option that is wrong.
+/// Every combination of the kinds of arguments: omitted, null, wrong in each way there
+/// is, and right. The two functions in the program state the order in which `DATE` and
+/// `TIME` look for faults, with the positions that the messages name.
 #[test]
-fn a_null_option_a_missing_string_and_a_null_informat_are_refused_in_that_order() {
+fn every_combination_of_faults_reports_the_first_in_the_order() {
     let answers = output(
-        b"formats = .array~of('', \"''\", \"'x'\", \"'N'\", \"'W'\", \"'E'\")
-strings = .array~of('', \"''\", \"'x'\", \"'1 Jan 2000'\", \"'10:00:00'\")
-separators = .array~of('', \"''\", \"'-'\", \"'ab'\")
+        b"options = .array~of('', \"''\", \"'X'\", \"'W'\", \"'S'\", \"'E'\")
+strings = .array~of('', \"''\", \"'junk'\", \"'1 Jan 2000'\", \"'1-Jan-2000'\", \"'1Jan2000'\", -
+  \"'5'\", \"'10:00:00'\")
+informats = .array~of('', \"''\", \"'Q'\", \"'W'\", \"'D'\", \"'H'\", \"'N'\")
+separators = .array~of('', \"''\", \"'-'\", \"'a'\", \"'ab'\")
 count = 0
-do option over formats
+do option over options
   do string over strings
-    do informat over formats
-      select
-        when option == \"''\" then fault = '40.904 1'
-        when informat \\== \"''\" then iterate
-        when string == '' then fault = '40.5 2'
-        otherwise fault = '40.904 3'
-      end
-      call check 'TIME', option','string','informat, fault
+    do informat over informats
+      call check 'TIME', option','string','informat, time_fault()
       do osep over separators
         do isep over separators
-          call check 'DATE', option','string','informat','osep','isep, fault
+          call check 'DATE', option','string','informat','osep','isep, date_fault()
         end
       end
     end
@@ -456,22 +452,60 @@ do option over formats
 end
 say count
 exit
+
+date_fault:
+  select
+    when option == \"''\" then return '40.904 1'
+    when string == '', informat \\== '' | isep \\== '' then return '40.5 2'
+    when informat == \"''\" then return '40.904 3'
+    when osep \\== '', wordpos(option, \"'X' 'W'\") > 0 then return '40.44 1 4'
+    when wordpos(osep, \"'a' 'ab'\") > 0 then return '40.43 4'
+    when wordpos(isep, \"'a' 'ab'\") > 0 then return '40.43 5'
+    when wordpos(informat, \"'Q' 'H'\") > 0 then return '40.904 3'
+    when isep \\== '', wordpos(informat, \"'W' 'D'\") > 0 then return '40.44 3 5'
+    when informat == \"'W'\" then return '40.904 3'
+    when string == '' then nop
+    when informat == \"'D'\" then if string \\== \"'5'\" then return '40.19'
+    when isep == '' then if string \\== \"'1 Jan 2000'\" then return '40.19'
+    otherwise
+      between = strip(isep, , \"'\")
+      if string \\== \"'1\"between\"Jan\"between\"2000'\" then return '40.44 2 5'
+  end
+  if option == \"'X'\" then return '40.904 1'
+  return ''
+
+time_fault:
+  select
+    when option == \"''\" then return '40.904 1'
+    when string == '', informat \\== '' then return '40.5 2'
+    when informat == \"''\" then return '40.904 3'
+    when string \\== '', option == \"'E'\" then return '40.29'
+    when wordpos(informat, \"'Q' 'W' 'D'\") > 0 then return '40.904 3'
+    when string == '' then nop
+    when informat == \"'H'\" then if string \\== \"'5'\" then return '40.19'
+    otherwise if string \\== \"'10:00:00'\" then return '40.19'
+  end
+  if wordpos(option, \"'X' 'W'\") > 0 then return '40.904 1'
+  return ''
+
 check: procedure expose count
   parse arg name, list, fault
   count += 1
+  given = ''
   signal on syntax
   interpret 'answer =' name'('list')'
-  say name'('list') answers' answer
-  return
+  signal compare
 syntax:
-  given = condition('O')~code word(condition('O')~additional~toString(, ' '), 2)
-  if given \\== fault then say name'('list') raises' given
+  given = condition('O')~code
+  values = condition('O')~additional
+  if wordpos(given, '40.19 40.29') == 0 then given = given values[2]
+  if word(given, 1) == '40.44' then given = given values[4]
+compare:
+  if given \\== fault then say name'('list') gives \"'given'\", not \"'fault'\"'
   return
 ",
     );
-    // For a null option, for an omitted string, and for a null informat.
-    let calls = (6 * 5 + 5 + 5 * 4) * (1 + 16);
-    assert_eq!(answers, format!("{calls}\n"));
+    assert_eq!(answers, format!("{}\n", 6 * 8 * 7 * (1 + 5 * 5)));
 }
 
 #[test]
@@ -498,6 +532,24 @@ fn faults_of_one_call_are_reported_in_their_order() {
         ("date('W','x','N','-')", "40.44¦DATE¦1¦W¦4"),
         ("date('S','x','W','-','-')", "40.44¦DATE¦3¦W¦5"),
         ("date('S','x','q','--')", "40.43¦DATE¦4¦--"),
+        ("date('W','junk','Q','-','ab')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W','junk','Q','ab','cd')", "40.44¦DATE¦1¦W¦4"),
+        ("date('X','junk','N','-')", "40.44¦DATE¦1¦X¦4"),
+        ("date('X','junk','N','ab')", "40.44¦DATE¦1¦X¦4"),
+        ("date('W','20260101','S','')", "40.44¦DATE¦1¦W¦4"),
+        ("date('W',,,'-')", "40.44¦DATE¦1¦W¦4"),
+        ("date('X',,,'-')", "40.44¦DATE¦1¦X¦4"),
+        ("date('S','junk','Q','--','ab')", "40.43¦DATE¦4¦--"),
+        ("date('S',,,'ab')", "40.43¦DATE¦4¦ab"),
+        ("date('S','junk','Q',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('X','junk','N',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('X','junk','Q',,'ab')", "40.43¦DATE¦5¦ab"),
+        ("date('S','junk','N',,'a')", "40.43¦DATE¦5¦a"),
+        ("date('S','junk','Q',,'-')", "40.904¦DATE¦3¦BDEFINOSTU¦Q"),
+        ("date('S','junk','W',,'-')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','junk','D','','-')", "40.44¦DATE¦3¦D¦5"),
+        ("date('S',,,,'ab')", "40.5¦DATE¦2"),
+        ("date('',,,'ab')", "40.904¦DATE¦1¦BDEFILMNOSTUW¦"),
         ("time('E','x','q')", "40.29¦TIME¦E"),
         ("time('E','x')", "40.29¦TIME¦E"),
         ("time('E',,'')", "40.5¦TIME¦2"),
