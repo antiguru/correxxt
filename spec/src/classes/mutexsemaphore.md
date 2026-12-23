@@ -206,6 +206,34 @@ bad: say condition('o')~code
 93.902
 ```
 
+r[class.mutexsemaphore.unguarded]
+`acquire` and `release` are unguarded, so
+[`isGuarded`](r:class.method.isguarded) answers `0` for each. An activity that
+waits in `acquire` therefore does not keep the owner from the `release` that
+ends the wait. The methods that a subclass inherits and the copies of the
+method objects are unguarded too, and
+[`setGuarded`](r:class.method.setguarded) on a copy leaves the method of the
+class as it is.
+
+```rexx
+do name over .array~of('ACQUIRE', 'RELEASE')
+  m = .mutexsemaphore~method(name)
+  c = m~copy
+  say name m~isGuarded c~isGuarded,
+    .turnstile~new~instanceMethod(name)~isGuarded
+  c~setGuarded
+  say c~isGuarded m~isGuarded
+end
+::class turnstile subclass MutexSemaphore
+```
+
+```output
+ACQUIRE 0 0 0
+1 0
+RELEASE 0 0 0
+1 0
+```
+
 r[class.mutexsemaphore.copy]
 `copy` answers a new semaphore that no activity owns, whatever the state of the
 original: the copy of a free semaphore is free, and so is the copy of one that
