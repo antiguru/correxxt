@@ -13,10 +13,10 @@ builtin/stream.rs stream b"COMMAND"
 builtin/stream.rs stream b"DESCRIPTION"
 builtin/stream.rs stream b"STATE"
 classic.rs current_queue_name b"GET"
-command/environments.rs run_rexx_command b"COMMAND"
-command/environments.rs run_rexx_command b"FINISH"
-command/environments.rs run_rexx_command b"NEW"
-command/environments.rs run_rexx_command b"PENDING"
+command/environments.rs hand_over_command b"COMMAND"
+command/environments.rs hand_over_command b"FINISH"
+command/environments.rs hand_over_command b"NEW"
+command/environments.rs hand_over_command b"PENDING"
 dispatch/object_protocol.rs default_name_sent DEFAULTNAME
 dispatch/object_protocol.rs native_message_notify MESSAGE_COMPLETE
 dispatch/object_protocol.rs native_request make

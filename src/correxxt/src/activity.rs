@@ -333,6 +333,13 @@ pub(crate) struct Activity {
     /// How many `INTERPRET` fragments are running, counted from zero outside
     /// any of them.
     pub(crate) fragment_depth: usize,
+    /// The activation, and the [`Activity::fragment_depth`] of its clause,
+    /// that takes a halt asked of this activity while a method that correxxt
+    /// writes in Rexx runs for the command that clause issued, before or after
+    /// the handler written in Rexx has it: the `init`, `finish` and `pending`
+    /// of its `CommandContext`. Such a halt is the issuing code's, as it is for
+    /// a command issued directly (`r[class.nativecommandhandler.command.halt]`).
+    pub(crate) halt_owner: Option<(crate::activation::ActivationId, usize)>,
     /// The activation whose running clause turned interactive tracing on
     /// through a call of the `TRACE` function, so that the clause owes a stop
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
@@ -803,6 +810,7 @@ impl Activity {
             failure_reraised: _,
             clause_line_override: _,
             fragment_depth: _,
+            halt_owner: _,
             debug_stop_owed: _,
             tested_by_do: _,
             trace_request: _,
@@ -987,6 +995,7 @@ impl Activity {
             input_dispatch_syntax: None,
             clause_line_override: None,
             fragment_depth: 0,
+            halt_owner: None,
             debug_stop_owed: None,
             tested_by_do: false,
             trace_request: None,
@@ -1213,6 +1222,7 @@ impl Activity {
             input_dispatch_syntax: _,
             clause_line_override: _,
             fragment_depth: _,
+            halt_owner: _,
             debug_stop_owed: _,
             tested_by_do: _,
             trace_request: _,
