@@ -511,7 +511,7 @@ impl Interp {
         };
         let code = super::RaisedCode::of(raised);
         let trap = self.resolve_catch(code, &[], |interp| {
-            interp.trap_or_catch_for(raised.condition.as_bytes(), code)
+            interp.signal_or_catch_for(raised.condition.as_bytes(), code)
         })?;
         let Some(trap) = trap else {
             return Ok(None);

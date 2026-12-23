@@ -204,19 +204,9 @@ impl Interp {
         if ignored_in_debug_pause(frame, condition) {
             return None;
         }
-        let traps = &frame.traps;
         // A delayed trap is answered too: its condition queues as for any
         // `CALL ON` trap, and its delivery holds it (`Interp::hold_delayed`).
-        // A `CALL ON ANY` trap does not take what only `SIGNAL` can trap,
-        // whoever raises it (`call_on_any_takes`).
-        traps
-            .get(condition)
-            .or_else(|| {
-                traps
-                    .get(b"ANY".as_slice())
-                    .filter(|any| !any.call || call_on_any_takes(condition))
-            })
-            .cloned()
+        trap_in_force(frame, condition).map(|held| held.trap.clone())
     }
 
     /// Raises `NOTREADY` for the stream named `name` -- the name **as the
@@ -672,9 +662,13 @@ impl Interp {
         {
             return Err(failure);
         }
-        // An active CATCH clause of this activation, or of a caller whose
-        // trap this internal routine inherited, takes it where the failure
-        // reaches that block (`r[instr.catch.precedence]`).
+        // It passes the traps of the internal routines between the one that
+        // raised it and the CATCH clause that takes it.
+        if raised.delivery.marks.passes_traps() && self.activation().entry == Entry::InternalCall {
+            return Err(failure);
+        }
+        // An active CATCH clause of this activation, or of a caller, takes it
+        // where the failure reaches that block (`r[instr.catch.precedence]`).
         // A claimed trap is out of the table already.
         let claimed = claim.take().map(|claim| claim.trap);
         let from_claim = claimed.is_some();
@@ -683,7 +677,7 @@ impl Interp {
             None => {
                 let code = crate::ir::drive::RaisedCode::of(raised);
                 let searched = self.resolve_catch(code, &[], |interp| {
-                    interp.trap_or_catch_for(raised.condition.as_bytes(), code)
+                    interp.signal_or_catch_for(raised.condition.as_bytes(), code)
                 });
                 match searched {
                     Ok(Some(trap)) => trap,
@@ -695,6 +689,10 @@ impl Interp {
             }
         };
         if trap.call || trap.catch {
+            let mut failure = failure;
+            if let Failure::Raised(raised) = &mut failure {
+                raised.delivery.marks.set_passes_traps(trap.catch);
+            }
             return Err(failure);
         }
         // Resolved **before** anything is cleared or removed, because a label
@@ -797,6 +795,7 @@ impl Interp {
         fired: Option<&[u8]>,
         opening: Option<CatchOpening<'_, '_>>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
+        raised.delivery.marks.set_passes_traps(false);
         // A thrown `HALT` calls the halt exit's clear at each level that
         // takes it, before anything of the taking is done, as a `RAISE`d one
         // its caller takes does at the raise. Measured on the oracle
@@ -1460,18 +1459,12 @@ impl Interp {
         // Where the frame is an internal routine, the CATCH clauses of its
         // callers come before a trap it inherited, as for a condition raised
         // in it (`r[instr.catch.covers]`).
-        if self.catch_at(frame, condition, code) || self.callers_catch(frame, condition, code) {
+        let held = trap_in_force(frame, condition);
+        if self.catch_at(frame, condition, code) || self.callers_catch(frame, condition, code, held)
+        {
             return Some(Trap::caught());
         }
-        let traps = &frame.traps;
-        traps
-            .get(condition)
-            .or_else(|| {
-                traps
-                    .get(b"ANY".as_slice())
-                    .filter(|any| !any.call || call_on_any_takes(condition))
-            })
-            .cloned()
+        held.map(|held| held.trap.clone())
     }
 
     /// Resolves a `SIGNAL`/`SIGNAL VALUE` target against the running
@@ -1576,6 +1569,45 @@ fn ignored_while_delayed(condition: &[u8]) -> bool {
 /// A `RAISE`'s condition name as `Raised::condition` carries it.
 fn condition_name(name: &[u8]) -> Cow<'static, str> {
     Cow::Owned(String::from_utf8_lossy(name).into_owned())
+}
+
+/// A trap in the table of an activation, under `name`: the condition it is for,
+/// or `ANY`.
+#[derive(Copy, Clone)]
+pub(crate) struct TrapInForce<'a> {
+    name: &'a [u8],
+    pub(crate) trap: &'a Trap,
+}
+
+impl TrapInForce<'_> {
+    /// Whether `trap` is this one, set by the same instruction execution.
+    pub(crate) fn is(&self, trap: &Trap) -> bool {
+        Rc::ptr_eq(&self.trap.label, &trap.label) && self.trap.call == trap.call
+    }
+
+    /// Whether `caller` has it too, so that the internal routine it called
+    /// inherited it.
+    pub(crate) fn inherited_from(&self, caller: &crate::activation::Activation) -> bool {
+        caller
+            .traps
+            .get(self.name)
+            .is_some_and(|trap| self.is(trap))
+    }
+}
+
+/// The trap of `frame` that answers `condition`. A `CALL ON ANY` trap does not
+/// take what only `SIGNAL` can trap, whoever raises it (`call_on_any_takes`).
+pub(crate) fn trap_in_force<'a>(
+    frame: &'a crate::activation::Activation,
+    condition: &'a [u8],
+) -> Option<TrapInForce<'a>> {
+    let named = |name| {
+        let trap = frame.traps.get(name)?;
+        Some(TrapInForce { name, trap })
+    };
+    named(condition).or_else(|| {
+        named(b"ANY".as_slice()).filter(|any| !any.trap.call || call_on_any_takes(condition))
+    })
 }
 
 /// Whether a `CALL ON ANY` trap takes `condition` .

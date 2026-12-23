@@ -684,6 +684,56 @@ back
 trap 14
 ```
 
+r[instr.catch.precedence.callers]
+For a condition that an internal routine raises, the trap in force in that
+routine decides whether the traps or the CATCH clauses of its callers come
+first. A trap that one of the callers set yields to the CATCH clauses of that
+caller and of the routines between, and comes before those further out. Where
+no trap for the condition is in force, the CATCH clauses of all the callers
+come before any trap that a caller set. A CALL ON trap does not count for a
+thrown condition. The condition passes the traps of the routines it leaves on
+its way to the CATCH clause. A FINALLY clause that runs on that way ends this:
+after it the condition goes on as one raised by the instructions of its block,
+and is offered to the traps in force in that routine then.
+
+```rexx
+do
+  call middle
+catch syntax
+  say 'the block, past the trap of MIDDLE'
+end
+do
+  call middle_with_finally
+catch syntax
+  say 'not this one'
+end
+exit
+middle:
+  signal on syntax name first
+  call inner
+  return
+middle_with_finally:
+  signal on syntax name first
+  do
+    call inner
+  finally
+    say 'finally'
+  end
+  return
+inner:
+  signal off syntax
+  x = 1/0
+  return
+first: say 'the trap'
+  return
+```
+
+```output
+the block, past the trap of MIDDLE
+finally
+the trap
+```
+
 r[instr.catch.trapped]
 NOVALUE, NOSTRING and LOSTDIGITS are raised only where a trap for them is on.
 A CATCH naming the condition or ANY counts as such a trap while its block
