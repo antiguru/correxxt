@@ -332,8 +332,9 @@ r[instr.call.qualified]
 `CALL namespace:name` evaluates its arguments from left to right, then looks
 up the namespace and the routine it makes visible as [the namespace lookup
 rule](r:dir.requires.namespace.lookup) says. A change to the namespace made
-by an argument is seen by the lookup. The call sets or drops `RESULT` as
-[the result rule](r:instr.call.result) says.
+by an argument is seen by the lookup. ON and OFF are names of a namespace too
+when a colon follows them. The call sets or drops `RESULT` as [the result
+rule](r:instr.call.result) says.
 
 ```rexx
 p = .context~package
@@ -406,12 +407,12 @@ disables it, and neither calls a routine. The condition is ERROR, FAILURE,
 HALT or NOTREADY, or ANY, or USER followed by the name of a user condition, a
 symbol read as a constant in upper case, not a string. ON may be followed by
 `NAME` and a routine name, a symbol or a string, and the default name is the
-name of the condition. The routine is not looked for when the trap is enabled,
-so a CALL ON for a name that is not a routine is not an error then. What a
-trap does when its condition occurs belongs to [the chapter on
-conditions](../conditions/traps.md). The conditions that only SIGNAL can trap
-are not accepted: NOVALUE, SYNTAX, LOSTDIGITS, NOMETHOD and NOSTRING raise
-`SYNTAX 25.1` after ON and `25.2` after OFF.
+name of the condition, for a user condition the name after USER. The routine is
+not looked for when the trap is enabled, so a CALL ON for a name that is not a
+routine is not an error then. What a trap does when its condition occurs
+belongs to [the chapter on conditions](../conditions/traps.md). The conditions
+that only SIGNAL can trap are not accepted: NOVALUE, SYNTAX, LOSTDIGITS,
+NOMETHOD and NOSTRING raise `SYNTAX 25.1` after ON and `25.2` after OFF.
 
 ```rexx
 do c over .array~of('error', 'failure', 'halt', 'notready', 'any')
@@ -423,9 +424,14 @@ call on user foo name lbl
 call off user foo
 call on error name nolabel
 call off error
+call on user foo
+call raiser
 say 'done'
 exit
 lbl: return
+foo: say 'at FOO'; return
+::routine raiser
+  raise user foo
 ```
 
 ```output
@@ -434,6 +440,7 @@ failure on and off
 halt on and off
 notready on and off
 any on and off
+at FOO
 done
 ```
 
@@ -494,6 +501,8 @@ call try 'call on error name'
 call try 'call on error name lbl extra'
 call try 'call off error name lbl'
 call try 'call on error lbl'
+call try 'call on : x'
+call try 'call off :'
 exit
 try:
   signal on syntax name e
@@ -517,4 +526,6 @@ call on error name => 19.3
 call on error name lbl extra => 21.903
 call off error name lbl => 21.904
 call on error lbl => 25.914
+call on : x => 98.987
+call off : => 20.922
 ```

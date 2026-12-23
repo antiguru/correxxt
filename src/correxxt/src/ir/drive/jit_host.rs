@@ -645,11 +645,15 @@ fn pass_of(
                 Op::Exec { index }
                     if matches!(
                         kind_at(code, index),
-                        Some(InstructionKind::End {
-                            closes: Some(closes),
+                        Some(&InstructionKind::End {
+                            block: Some(block),
                             ..
-                        }) if matches!(closes.style, correxxt_parse::EndStyle::Do)
-                            && !guarded(code, closes.block)
+                        }) if matches!(
+                            code.body.instructions.get(block).map(|clause| &clause.kind),
+                            Some(InstructionKind::Do(body))
+                                if matches!(body.kind, correxxt_parse::LoopKind::Simple)
+                                    && body.label.is_none()
+                        ) && !guarded(code, block)
                     ) =>
                 {
                     continue;

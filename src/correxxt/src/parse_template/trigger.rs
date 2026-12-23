@@ -8,27 +8,16 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         trigger: &ParseTrigger,
+        caseless: bool,
         source: &SourceText,
         cursor: &mut Cursor,
         indent: usize,
     ) -> Result<(), Failure> {
-        // `End` is the only kind with no operand, so every other arm below
-        // can ask for one. A missing operand on a kind that needs one is not
-        // representable from a program that parsed -- `parse_template`
-        // (`correxxt-parse`) fills `value` on every trigger it builds except
-        // `End`, and refuses a trigger with nothing after it (38.901) -- and
-        // it is reported as the gap it would be rather than defaulted to a
-        // position.
-        let operand = match trigger.kind {
-            TriggerKind::End => {
-                cursor.move_to_end();
-                return Ok(());
-            }
-            _ => match &trigger.value {
-                Some(operand) => code.body.expr(*operand),
-                None => return Err(Loud::parse_trigger_operand().into()),
-            },
+        let Some(operand) = trigger.place.expression() else {
+            cursor.move_to_end();
+            return Ok(());
         };
+        let operand = code.body.expr(operand);
         // Read before the operand only to gate the literal search, which
         // evaluates nothing; the `>>>` line below reads it again, after an
         // operand that may have changed it (`(trace('R'))`).
@@ -37,21 +26,20 @@ impl Interp {
         // no line will show it: its value would be a string holding exactly
         // those bytes, which is its own string value, so building it changes
         // nothing a search can see.
-        if let (TriggerKind::String | TriggerKind::Mixed, ExprView::Literal(needle)) =
-            (trigger.kind, operand.kind())
+        if let (TriggerPlace::Text(_), ExprView::Literal(needle)) = (trigger.place, operand.kind())
             && !results
             && !self.tracing_intermediates()
         {
             let string = source.bytes(self);
-            if trigger.kind == TriggerKind::String {
-                cursor.search(string, needle);
-            } else {
+            if caseless {
                 cursor.caseless_search(string, needle);
+            } else {
+                cursor.search(string, needle);
             }
             return Ok(());
         }
         let value = self.trigger_operand(code, operand)?;
-        self.apply_trigger_value(trigger, value, source, cursor, indent)
+        self.apply_trigger_value(trigger, caseless, value, source, cursor, indent)
     }
 
     /// [`Interp::apply_trigger`] once the operand of a trigger that has one is
@@ -60,6 +48,7 @@ impl Interp {
     pub(super) fn apply_trigger_value(
         &mut self,
         trigger: &ParseTrigger,
+        caseless: bool,
         value: ObjRef,
         source: &SourceText,
         cursor: &mut Cursor,
@@ -82,27 +71,21 @@ impl Interp {
             let rendered = self.traced_string_value_text(value)?;
             self.trace_result(indent, &rendered);
         }
-        match trigger.kind {
+        match trigger.place {
             // Convert before borrowing the source because conversion can allocate.
             // Both source and needle bytes are borrowed only for the search.
-            TriggerKind::String => {
+            TriggerPlace::Text(_) => {
                 let needle = self.required_string_value(value)?;
                 // The operand's earlier root still protects an unchanged answer.
                 if needle != value {
                     self.roots.activity_mut().push_temp(needle);
                 }
                 let needle = self.render(needle);
-                cursor.search(source.bytes(self), needle.text(self));
-                Ok(())
-            }
-            TriggerKind::Mixed => {
-                let needle = self.required_string_value(value)?;
-                // A different answer needs its own root before rendering.
-                if needle != value {
-                    self.roots.activity_mut().push_temp(needle);
+                if caseless {
+                    cursor.caseless_search(source.bytes(self), needle.text(self));
+                } else {
+                    cursor.search(source.bytes(self), needle.text(self));
                 }
-                let needle = self.render(needle);
-                cursor.caseless_search(source.bytes(self), needle.text(self));
                 Ok(())
             }
             _ => {
@@ -130,17 +113,14 @@ impl Interp {
                 // indistinguishable from one past the string's own end, and
                 // every operation below treats those the same way.
                 let offset = usize::try_from(offset).unwrap_or(usize::MAX);
-                match trigger.kind {
-                    TriggerKind::Plus => cursor.forward(offset),
-                    TriggerKind::Minus => cursor.backward(offset),
-                    TriggerKind::Absolute => cursor.absolute(offset),
-                    TriggerKind::PlusLength => cursor.forward_length(offset),
-                    TriggerKind::MinusLength => cursor.backward_length(offset),
-                    // Handled above; the operand kinds and the movement
-                    // kinds partition `TriggerKind`, and this arm is what
-                    // keeps that a compile-time exhaustive match rather than
-                    // an assumption.
-                    TriggerKind::End | TriggerKind::String | TriggerKind::Mixed => {}
+                match trigger.place {
+                    TriggerPlace::Forward(_) => cursor.forward(offset),
+                    TriggerPlace::Backward(_) => cursor.backward(offset),
+                    TriggerPlace::At(_) => cursor.absolute(offset),
+                    TriggerPlace::LengthForward(_) => cursor.forward_length(offset),
+                    TriggerPlace::LengthBackward(_) => cursor.backward_length(offset),
+                    // Handled above.
+                    TriggerPlace::Rest | TriggerPlace::Text(_) => {}
                 }
                 Ok(())
             }

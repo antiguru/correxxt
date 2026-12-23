@@ -5,8 +5,9 @@
 mod rex_files;
 
 use crate::ast::PrefixOp;
+use crate::operator::Operator;
 use crate::selector::SelectorTable;
-use crate::token::{Operator, SymbolId};
+use crate::symbols::SymbolId;
 
 use super::{Bounds, CallTarget, ExprId, Exprs, Inconsistent, NodeKind};
 use rex_files::rex_files_under;
@@ -886,7 +887,7 @@ fn a_long_chain_and_a_deep_nesting_render_on_a_small_thread() {
         .stack_size(64 * 1024)
         .spawn(|| {
             let n = 200_000;
-            let symbols = crate::token::SymbolTable::default();
+            let symbols = crate::symbols::SymbolTable::default();
             let plus = |left, right| NodeKind::Binary {
                 op: Operator::Plus,
                 left,

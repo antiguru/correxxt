@@ -135,16 +135,8 @@ fn cases() -> Vec<Case> {
     cases
 }
 
-/// Parses on a 512 MiB thread, as `tests/deep.rs` does, so that the nesting
-/// row reaches `MAX_EXPR_DEPTH` before the native stack ends.
 fn parse(program: &[u8]) -> Result<(), ParseError> {
-    let program = program.to_vec();
-    std::thread::Builder::new()
-        .stack_size(512 * 1024 * 1024)
-        .spawn(move || parse_program(program).map(|_| ()))
-        .expect("spawns")
-        .join()
-        .expect("the parse does not panic")
+    parse_program(program.to_vec()).map(|_| ())
 }
 
 // ---- the corpus decoder, asserted before anything relies on it ----
@@ -644,12 +636,16 @@ fn an_interpret_fragment_that_is_legal_is_still_accepted() {
 enum Unreached {
     /// Only `INTERPRET` text raises it, so it is in [`INTERPRET_ONLY`].
     InterpretOnly,
+    /// Only a text of 4 GiB or more raises it, which the scanner's own tests stand in for
+    /// with a smaller limit.
+    TooLong,
     /// No program reaches it. `probes` are the programs tried.
     NoProgram { probes: &'static [&'static [u8]] },
 }
 
 /// The messages the parser names that no corpus row raises, with why.
 const UNREACHED_BY_FILE: &[((u16, u16), Unreached)] = &[
+    ((5, 0), Unreached::TooLong),
     ((47, 1), Unreached::InterpretOnly),
     ((99, 908), Unreached::InterpretOnly),
     ((99, 912), Unreached::InterpretOnly),
@@ -668,59 +664,6 @@ const UNREACHED_BY_FILE: &[((u16, u16), Unreached)] = &[
                 b"say \"1234567\"U\n",
                 b"say \"110000\"U\n",
                 b"say \"D800\"U\n",
-            ],
-        },
-    ),
-    (
-        (27, 903),
-        Unreached::NoProgram {
-            probes: &[
-                b"do with\nend\n",
-                b"do with index\nend\n",
-                b"do with item i\nend\n",
-                b"do with over x\nend\n",
-                b"do with x over y\nend\n",
-            ],
-        },
-    ),
-    (
-        (37, 1),
-        Unreached::NoProgram {
-            probes: &[
-                b"x = ,\n",
-                b"x = 1 + ,\n",
-                b"x = (1,)\n",
-                b"x = (,1)\n",
-                b"say f(1,,2)\n",
-                b"x = a[,]\n",
-            ],
-        },
-    ),
-    (
-        (49, 2),
-        Unreached::NoProgram {
-            probes: &[
-                b"do i = 1 to 2 by 1 to 3\nend\n",
-                b"do i = 1 for 2 while 1 until 2\nend\n",
-                b"do forever while 1 until 2\nend\n",
-                b"loop 3 while 1 until 2\nend\n",
-                b"then nop\n",
-                b"else nop\n",
-                b"otherwise nop\n",
-                b"when 1 then nop\n",
-                b"end\n",
-            ],
-        },
-    ),
-    (
-        (89, 2),
-        Unreached::NoProgram {
-            probes: &[
-                b"parse arg .a\n",
-                b"parse arg 5\n",
-                b"parse var x .a\n",
-                b"parse value 1 with .\n",
-                b"parse arg a.b. c\n",
             ],
         },
     ),
@@ -876,6 +819,7 @@ fn every_unreached_reason_still_holds() {
                 INTERPRET_ONLY.iter().any(|(_, p)| p == pair),
                 "{pair:?} is recorded as INTERPRET-only but INTERPRET_ONLY does not hold it"
             ),
+            Unreached::TooLong => {}
             Unreached::NoProgram { probes } => {
                 assert!(!probes.is_empty(), "{pair:?}: no probe was recorded");
                 for probe in *probes {

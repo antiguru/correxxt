@@ -1,11 +1,11 @@
-//! The instruction and directive nodes. An instruction names its
-//! expressions by [`ExprId`] in the arena of the code body that holds it.
+//! The nodes of instructions and directives. An instruction names its expressions by
+//! their [`ExprId`] in the `Exprs` of the body that holds it.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
 use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
-use crate::token::SymbolId;
+use crate::symbols::SymbolId;
 
 /// The prefix operators.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -56,26 +56,16 @@ pub fn compound_parts(name: &str) -> (&str, Vec<Tail<'_>>) {
     (stem, tails)
 }
 
-/// One code body: an instruction chain and the labels declared in it.
+/// One code body: its instructions and its labels.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct CodeBody {
-    /// In source order, which is also the execution chain: control falls from
-    /// each instruction to the next index unless a jump target says
-    /// otherwise. Ends where the first `::` directive clause begins or the
-    /// source ends -- `translate_block` stops there and leaves the cursor
-    /// sitting on it for the caller, so an instruction after that point
-    /// belongs to the next code body, never this one.
+    /// In the order of the text. A target of an instruction is an index here, and
+    /// control goes from each instruction to the next one unless a target says
+    /// otherwise.
     pub instructions: Vec<Instruction>,
-    /// Keyed by the label token's VALUE, not by `SymbolId`: upcased for a
-    /// symbol label, verbatim for a literal one. `Box<[u8]>` rather than
-    /// `Box<str>`, because a literal label is not required to be valid UTF-8
-    /// any more than any other literal is -- measured, a label spelled with a
-    /// raw non-UTF-8 byte is a legal `SIGNAL VALUE` target under
-    /// `build/bin/rexx`. Interning the key would be wrong in both directions;
-    /// The first occurrence of a duplicated
-    /// label wins -- measured, two labels spelled `a:` in one program is
-    /// accepted and `signal a` reaches the first -- so this is built with
-    /// "insert if absent", never an unconditional overwrite.
+    /// The index of the label instruction for each name: in upper case for a
+    /// symbol, as written for a string, which can hold any byte. Of two labels with
+    /// one name the first one counts.
     pub labels: BTreeMap<Box<[u8]>, usize>,
     /// The expressions of every instruction above, each subtree a contiguous
     /// range in evaluation order.
@@ -227,38 +217,6 @@ impl std::fmt::Debug for Body {
     }
 }
 
-/// Which closure action an `END` performs, as the end style and `SELECT` end
-/// matching set it.
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum EndStyle {
-    /// A `DO` with no control expression and no `LABEL`.
-    Do,
-    /// A `DO` with no control expression but with a `LABEL`.
-    LabeledDo,
-    /// Every other `DO`/`LOOP` form, labelled or not: the end style is the
-    /// plain loop block for all of them, so the label makes no difference here
-    /// where it does for the block form.
-    Loop,
-    /// A `SELECT` with no `OTHERWISE`, labelled or not. Reaching this `END` at
-    /// run time is error 7.3, because every `WHEN` was false.
-    Select,
-    /// A `SELECT` with an `OTHERWISE` and no `LABEL`.
-    Otherwise,
-    /// A `SELECT` with an `OTHERWISE` and a `LABEL`.
-    LabeledOtherwise,
-}
-
-/// What an `END` turned out to close, and how.
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub struct EndTarget {
-    /// The block instruction this `END` closes: a `Do`, a `Loop` or a
-    /// `Select`. Never the `Otherwise`, even when `style` says the `SELECT` had
-    /// one: the parser pops the `OTHERWISE` and matches the `END` against the
-    /// `SELECT` behind it.
-    pub block: usize,
-    pub style: EndStyle,
-}
-
 /// One instruction, and the clause `TRACE` prints for it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Instruction {
@@ -268,11 +226,11 @@ pub struct Instruction {
     pub clause_span: Range<usize>,
 }
 
-/// One instruction form: the 35 keyword instructions, plus the four clause
-/// shapes that no keyword introduces.
+/// What an instruction is: one that starts with a keyword, or one of the four
+/// clauses that don't.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum InstructionKind {
-    // ---- the four clause shapes with no keyword ----
+    // Clauses that start with no keyword.
     /// `name = expr`, and also `name (op)= expr`, whose right-hand side is
     /// already the expanded `name op expr`, its read of `name` a node of its
     /// own before the value's.
@@ -299,7 +257,7 @@ pub enum InstructionKind {
         expression: Option<ExprId>,
     },
 
-    // ---- control flow (12) ----
+    // Blocks and branches.
     Do(Box<Loop>),
     Loop(Box<Loop>),
     If {
@@ -317,8 +275,7 @@ pub enum InstructionKind {
     },
     Select {
         label: Option<SymbolId>,
-        /// `SELECT CASE expr`, a different instruction class from the plain
-        /// `SELECT`.
+        /// The value of `SELECT CASE expr`.
         case: Option<ExprId>,
         /// The `WHEN` instructions this `SELECT` collected, in source order.
         whens: Vec<usize>,
@@ -338,8 +295,7 @@ pub enum InstructionKind {
         /// `WHEN` ends the whole `SELECT`. `None` is the end of this body.
         exit: Option<usize>,
     },
-    /// A `WHEN` inside `SELECT CASE`, a different kind from the plain `WHEN`
-    /// because the clause means something else.
+    /// A `WHEN` of a `SELECT CASE`, whose expressions are values to compare.
     WhenCase {
         /// At least one, and none may be omitted: an empty element is 35.934.
         values: Vec<ExprId>,
@@ -360,11 +316,12 @@ pub enum InstructionKind {
     },
     End {
         name: Option<SymbolId>,
-        /// What this `END` closes, and how.
-        closes: Option<EndTarget>,
+        /// The `DO`, `LOOP` or `SELECT` that this `END` closes. Set when the parser
+        /// assembles the block.
+        block: Option<usize>,
     },
 
-    // ---- data (8) ----
+    // Variables and data.
     Drop {
         variables: Vec<VariableRef>,
     },
@@ -384,7 +341,7 @@ pub enum InstructionKind {
         expression: Option<ExprId>,
     },
 
-    // ---- procedure (11) ----
+    // Routines and conditions.
     Call(Box<Call>),
     Return {
         expression: Option<ExprId>,
@@ -410,7 +367,7 @@ pub enum InstructionKind {
     Throw(Box<Raise>),
     Use(Box<Use>),
 
-    // ---- settings (4) ----
+    // Settings.
     Numeric {
         setting: NumericSetting,
         expression: Option<ExprId>,
@@ -421,13 +378,11 @@ pub enum InstructionKind {
         expression: ExprId,
     },
 
-    // ---- and NOP ----
     Nop,
 }
 
 impl InstructionKind {
-    /// The instruction keyword that introduced this node, or `None` for the
-    /// four clause shapes that no keyword introduces.
+    /// The keyword that the instruction starts with, if it starts with one.
     pub fn keyword(&self) -> Option<&'static str> {
         Some(match self {
             InstructionKind::Assignment { .. }
@@ -440,9 +395,6 @@ impl InstructionKind {
             InstructionKind::Then => "THEN",
             InstructionKind::Else { .. } => "ELSE",
             InstructionKind::Select { .. } => "SELECT",
-            // Both spellings are the WHEN keyword. They are separate variants
-            // because they are separate instruction classes and the clause
-            // means something else in each, not because the keyword differs.
             InstructionKind::When { .. } | InstructionKind::WhenCase { .. } => "WHEN",
             InstructionKind::Otherwise => "OTHERWISE",
             InstructionKind::Catch(_) => "CATCH",
@@ -481,16 +433,15 @@ impl InstructionKind {
 
 impl InstructionKind {
     /// Whether the instruction's parts agree as the parser builds them,
-    /// where the compiler relies on more than the arena check: a controlled
-    /// `DO`/`LOOP` header's evaluation order, a message instruction's term,
-    /// which is a message node (`r[instr.message.clause]`), a `WHEN CASE`'s
-    /// values, of which there is at least one (`r[instr.select.case.syntax]`),
+    /// where the compiler relies on more than the arena check: a message
+    /// instruction's term, which is a message node (`r[instr.message.clause]`), a
+    /// `WHEN CASE`'s values, of which there is at least one
+    /// (`r[instr.select.case.syntax]`),
     /// and an `ADDRESS` that issues a command, whose environment is a name
     /// and never a computed one (`r[instr.address.command]`). Every other
     /// instruction answers true.
     fn is_parsed_shape(&self, exprs: &Exprs) -> bool {
         match self {
-            InstructionKind::Do(header) | InstructionKind::Loop(header) => header.is_parsed_shape(),
             // A term outside the arena is the arena check's to report.
             InstructionKind::Message { term, .. } => {
                 term.index() >= exprs.len()
@@ -678,14 +629,13 @@ pub enum VariableRef {
 /// A `DO` or `LOOP` header.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Loop {
-    /// `DO LABEL name`. For a controlled or `OVER` loop with no `LABEL`, the
-    /// control variable's name becomes the label, .
+    /// The name that an `END`, a `LEAVE` or an `ITERATE` can give: that of `DO LABEL
+    /// name`, or else that of the control variable of a controlled or `OVER` loop.
     pub label: Option<SymbolId>,
     /// `DO COUNTER name`.
     pub counter: Option<SymbolId>,
     pub kind: LoopKind,
-    /// A trailing `WHILE` or `UNTIL`. Never both: the loop conditional requires
-    /// the end of the clause after the one it parsed.
+    /// A `WHILE` or an `UNTIL` at the end. There is never more than one.
     pub conditional: Option<LoopConditional>,
     /// The `END` that closes this block.
     pub end: Option<usize>,
@@ -694,36 +644,6 @@ pub struct Loop {
 }
 
 impl Loop {
-    /// Whether a controlled header's evaluation order names each of its
-    /// `TO`, `BY` and `FOR` expressions once and nothing else, as the parser
-    /// records it (`r[instr.do.control]`). The header's compiled slots are its
-    /// order's entries, so an order naming a part the header lacks would give
-    /// a slot no expression, and one leaving a part out would never evaluate
-    /// it.
-    fn is_parsed_shape(&self) -> bool {
-        let LoopKind::Controlled(controlled) = &self.kind else {
-            return true;
-        };
-        let mut named = [false; 3];
-        for entry in &controlled.order {
-            let seen = &mut named[match entry {
-                ControlExpr::To => 0,
-                ControlExpr::By => 1,
-                ControlExpr::For => 2,
-            }];
-            if *seen {
-                return false;
-            }
-            *seen = true;
-        }
-        named
-            == [
-                controlled.to.is_some(),
-                controlled.by.is_some(),
-                controlled.for_count.is_some(),
-            ]
-    }
-
     /// [`InstructionKind::for_each_root`] for a `DO` or `LOOP` header.
     fn for_each_root(&self, f: &mut impl FnMut(ExprId)) {
         match &self.kind {
@@ -779,7 +699,9 @@ pub enum LoopKind {
     },
 }
 
-/// The control expressions of `DO i = initial TO t BY b FOR f`.
+/// The control expressions of `DO i = initial TO t BY b FOR f`. They are evaluated in
+/// the order they are written in (`r[instr.do.control]`), which is the order of their
+/// ids.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Controlled {
     pub control: SymbolId,
@@ -787,19 +709,6 @@ pub struct Controlled {
     pub to: Option<ExprId>,
     pub by: Option<ExprId>,
     pub for_count: Option<ExprId>,
-    /// The order the three keyword expressions were written in, which is the
-    /// order they are evaluated in (`control.expressions[keyslot++]`).
-    /// Evaluation order is observable, because an expression can have side
-    /// effects, so it is recorded rather than fixed.
-    pub order: Vec<ControlExpr>,
-}
-
-/// One entry of a controlled loop's evaluation order.
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum ControlExpr {
-    To,
-    By,
-    For,
 }
 
 /// A `WHILE` or `UNTIL` on a loop.
@@ -818,8 +727,7 @@ pub struct Parse {
     pub upper: bool,
     pub lower: bool,
     pub caseless: bool,
-    /// The templates. `None` is the comma fence between one template and the
-    /// next, which is pushed as a null entry.
+    /// The templates, one after the other, with `None` for the comma between two.
     pub template: Vec<Option<ParseTrigger>>,
 }
 
@@ -830,8 +738,7 @@ impl Parse {
             f(value);
         }
         for trigger in self.template.iter().flatten() {
-            trigger.value.iter().copied().for_each(&mut *f);
-            trigger.targets.iter().flatten().copied().for_each(&mut *f);
+            trigger.for_each_root(f);
         }
     }
 }
@@ -850,44 +757,71 @@ pub enum ParseSource {
     Value(Option<ExprId>),
 }
 
-/// One template trigger and the variables it assigns.
+/// One part of a template: the targets, and then the trigger that ends their piece of the
+/// string (parse.index.pieces). A piece may have no target, as at the start of
+/// `parse arg 5 a`.
+///
+/// Whoever runs a part first evaluates the expression of the trigger and finds the place in
+/// the string, and only then assigns the targets (parse.index.order). In the
+/// [`Exprs`] the targets stand first, because the text has them first.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ParseTrigger {
-    pub kind: TriggerKind,
-    /// The pattern or column: a literal, a numeric symbol, or a
-    /// parenthesised expression. Absent for `TriggerKind::End`.
-    pub value: Option<ExprId>,
-    /// The targets assigned when this trigger fires. `None` is a `.`
-    /// placeholder, which consumes a field and assigns nothing.
+    /// What the piece is assigned to, in order: a variable or a message term, or `None` for
+    /// a period.
     pub targets: Vec<Option<ExprId>>,
+    /// Where the piece ends.
+    pub place: TriggerPlace,
 }
 
-/// What a `PARSE` template trigger matches on.
+/// The place in the string where a part of a template looks (parse.index.elements). A
+/// number is a node for its symbol, and nothing has checked it yet (parse.patterns.number).
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum TriggerKind {
-    /// The implicit trigger that assigns whatever is left.
-    End,
-    /// `+n`, relative forward.
-    Plus,
-    /// `-n`, relative backward.
-    Minus,
-    /// `=n` and a bare numeric symbol, both absolute.
-    Absolute,
-    /// `<n`.
-    MinusLength,
-    /// `>n`.
-    PlusLength,
-    /// A literal or `(expr)` pattern.
-    String,
-    /// The same, under `PARSE CASELESS`.
-    Mixed,
+pub enum TriggerPlace {
+    /// The end of the string, for the targets after the last trigger of a template. A part
+    /// with this place has at least one target.
+    Rest,
+    /// Where the value next occurs: a string or `(x)`.
+    Text(ExprId),
+    /// A position from the start of the string: `n`, `=n` or `=(x)`.
+    At(ExprId),
+    /// So many characters after the start of the previous break: `+n` or `+(x)`.
+    Forward(ExprId),
+    /// So many characters before it: `-n` or `-(x)`.
+    Backward(ExprId),
+    /// A length after it: `>n` or `>(x)`.
+    LengthForward(ExprId),
+    /// A length before it: `<n` or `<(x)`.
+    LengthBackward(ExprId),
+}
+
+impl TriggerPlace {
+    /// The expression of the trigger, which every place but the rest has.
+    pub fn expression(self) -> Option<ExprId> {
+        match self {
+            TriggerPlace::Rest => None,
+            TriggerPlace::Text(expr)
+            | TriggerPlace::At(expr)
+            | TriggerPlace::Forward(expr)
+            | TriggerPlace::Backward(expr)
+            | TriggerPlace::LengthForward(expr)
+            | TriggerPlace::LengthBackward(expr) => Some(expr),
+        }
+    }
+}
+
+impl ParseTrigger {
+    /// [`InstructionKind::for_each_root`] for one part of a template.
+    fn for_each_root(&self, f: &mut impl FnMut(ExprId)) {
+        self.targets.iter().flatten().copied().for_each(&mut *f);
+        self.place.expression().into_iter().for_each(f);
+    }
 }
 
 /// A `CALL` instruction, in all four of its forms.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Call {
     /// `CALL name arg, arg`. `literal` is true for `CALL "name"`, which
-    /// bypasses the internal label search.
+    /// is no label of this body.
     Named {
         name: Box<[u8]>,
         literal: bool,
@@ -926,8 +860,7 @@ pub struct ConditionTrap {
     pub on: bool,
     /// The condition name, `USER name` spelled out for a user condition.
     pub condition: Box<[u8]>,
-    /// The label to trap to. `None` for the `OFF` form, which is how the two
-    /// forms are told apart.
+    /// The label to go to, which `OFF` has none of.
     pub label: Option<Box<[u8]>>,
 }
 
@@ -1009,17 +942,14 @@ pub struct UseTarget {
 /// An `ADDRESS` instruction.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Address {
-    /// `ADDRESS env`, the constant target. A symbol contributes its upcased
-    /// spelling and a literal its bytes, which is what the token value yields
-    /// for each.
+    /// `ADDRESS env`: the name of a symbol in upper case, or the value of a string.
     pub environment: Option<Box<[u8]>>,
     /// `ADDRESS VALUE expr`, and the implicit form where the target is
     /// neither a symbol nor a literal.
     pub dynamic: Option<ExprId>,
     /// `ADDRESS env command`.
     pub command: Option<ExprId>,
-    /// The `WITH` redirections. Absent means the plain `ADDRESS` form rather
-    /// than the `WITH` form.
+    /// The redirections, where there is a `WITH`.
     pub io: Option<Box<AddressIo>>,
 }
 
@@ -1077,12 +1007,9 @@ pub enum NumericSetting {
 pub enum Trace {
     /// `TRACE` alone: the default setting.
     Default,
-    /// A validated option string, kept as written. Only its leading `?`s and
-    /// first other character mean anything, and the rest is retained because the
-    /// setting is echoed back by `TRACE()`.
+    /// A valid setting, as written.
     Setting(Box<[u8]>),
-    /// A whole number, which skips that many debug pauses. Negative for the
-    /// `TRACE -n` spelling.
+    /// A whole number, negative for `TRACE -n`.
     Skip(i64),
     /// `TRACE VALUE expr`, and the implicit form where what follows is not a
     /// symbol, a literal, or a signed number.
@@ -1097,7 +1024,7 @@ pub struct Directive {
     pub clause_span: Range<usize>,
 }
 
-/// One directive form, one variant per row of the directive table.
+/// What a directive is.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum DirectiveKind {
     Annotate(Box<Annotate>),
@@ -1105,11 +1032,8 @@ pub enum DirectiveKind {
     Class(Box<ClassDirective>),
     Constant(Box<ConstantDirective>),
     Method(Box<MethodDirective>),
-    /// `::OPTIONS`, whose options may repeat and whose order is observable, so
-    /// this is a list and not a struct of fields. Measured with
-    /// `build/bin/rexx`: `::options digits 12` then `::options digits 5` makes
-    /// `digits()` report 5, and the two directives swapped make it report 12,
-    /// so a later option overrides an earlier one.
+    /// Its options in the order they are written. One may stand here more than once,
+    /// and the last one counts.
     Options(Vec<PackageOption>),
     Requires(Box<Requires>),
     Resource(Box<Resource>),
@@ -1177,17 +1101,12 @@ pub struct ExternalSpec {
 /// A `::CLASS` directive.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ClassDirective {
-    /// The name as written. The class is also exported under the upcased
-    /// spelling, which is what a duplicate is detected on, but that is the
-    /// accumulator's business and not this node's.
+    /// The name as written.
     pub name: Box<[u8]>,
-    /// `PUBLIC` or `PRIVATE`. `Package` never appears: measured,
-    /// `::CLASS c PACKAGE` is 25.901.
+    /// `PUBLIC` or `PRIVATE`, never `Package`.
     pub access: Access,
     pub abstract_: bool,
-    /// `SUBCLASS c` and `MIXINCLASS c`, which fill the same slot (setting the
-    /// mixin class sets the subclass too), which is why a directive carrying
-    /// both is 25.901 whichever order they come in.
+    /// The class of `SUBCLASS c` or `MIXINCLASS c`.
     pub subclass: Option<ClassRef>,
     /// True when the subclass came from `MIXINCLASS`.
     pub mixin: bool,
@@ -1203,18 +1122,14 @@ pub struct ClassRef {
     /// `ns:name`, restricted to the symbol spelling. A literal cannot carry a
     /// namespace.
     pub namespace: Option<SymbolId>,
-    /// Upcased for both spellings. A symbol arrives upcased from the scanner and
-    /// a literal is upcased here, because the upcased token value is what the
-    /// literal form uses.
+    /// In upper case, also where it is written as a string.
     pub name: Box<[u8]>,
 }
 
 /// A `::METHOD` directive.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MethodDirective {
-    /// The name as written, which is the method object's own name. The lookup
-    /// name is its upcased spelling, and the two differ observably for
-    /// `::METHOD "abc"`.
+    /// The name as written. The method is looked up by it in upper case.
     pub name: Box<[u8]>,
     /// `CLASS`, making this a class method rather than an instance method.
     pub class_method: bool,
@@ -1226,9 +1141,9 @@ pub struct MethodDirective {
     pub guard: GuardOption,
     pub external: Option<ExternalSpec>,
     /// `DELEGATE property`, forwarding every message to that property's value.
-    /// A symbol only: measured, `::METHOD m DELEGATE "p"` is 20.926.
+    /// It is always written as a symbol.
     pub delegate: Option<SymbolId>,
-    /// This method's code body: the clauses after this directive, assembled.
+    /// The code that follows the directive.
     pub body: Option<Body>,
 }
 
@@ -1246,8 +1161,7 @@ pub struct AttributeDirective {
     pub guard: GuardOption,
     pub external: Option<ExternalSpec>,
     pub delegate: Option<SymbolId>,
-    /// This attribute method's code body: the clauses after this directive,
-    /// assembled.
+    /// The code that follows the directive.
     pub body: Option<Body>,
 }
 
@@ -1275,9 +1189,8 @@ pub enum ConstantValue {
     /// No value at all, whose value is the constant's own name AS WRITTEN and
     /// not upcased.
     Name,
-    /// A literal, a symbol, or a signed constant symbol, taken as text. The
-    /// signed form is concatenated so that `::CONSTANT c - 5` yields `-5` with
-    /// the blank dropped.
+    /// A string, a symbol, or a sign and a number, as text. A blank after the sign is
+    /// left out, so `::CONSTANT c - 5` is `-5`.
     Text(Box<[u8]>),
     /// `(expr)`, which is evaluated when the package is installed rather than
     /// now. The expression is outside any code body, so it has an arena of
@@ -1316,8 +1229,7 @@ pub enum AnnotationTarget {
     Class(Box<[u8]>),
     Routine(Box<[u8]>),
     Method(Box<[u8]>),
-    /// The getter name. Whichever of the getter/setter pair exists is
-    /// annotated, so the setter name is derived rather than stored.
+    /// The name of the attribute, whose two methods are annotated.
     Attribute(Box<[u8]>),
     Constant(Box<[u8]>),
 }
@@ -1325,8 +1237,7 @@ pub enum AnnotationTarget {
 /// One `name value` pair of a `::ANNOTATE` directive.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Annotation {
-    /// The name, which must be a symbol: measured, `::ANNOTATE PACKAGE "a" 1`
-    /// is 20.919.
+    /// The name, which is always written as a symbol.
     pub name: SymbolId,
     /// The value as text, with the same three forms a `::CONSTANT` value has
     /// minus the parenthesised one, which is not accepted here.
@@ -1340,8 +1251,7 @@ pub enum PackageOption {
     Digits(usize),
     Fuzz(usize),
     Form(OptionsForm),
-    /// A validated `TRACE` option string, kept as written for the same reason
-    /// `Trace::Setting` keeps one.
+    /// A valid setting of TRACE, as written.
     Trace(Box<[u8]>),
     /// One of the seven conditions that can be raised as a SYNTAX error
     /// instead of as a condition. `syntax` is true for the `SYNTAX` spelling
@@ -1382,12 +1292,9 @@ pub struct Requires {
     /// the symbol spelling arrives upcased.
     pub name: Box<[u8]>,
     /// `LIBRARY`, which makes this a native library rather than a package
-    /// file. Never true together with a namespace: measured,
-    /// `::REQUIRES x LIBRARY NAMESPACE ns` is 25.904 whichever order the two
-    /// come in.
+    /// file. Never true together with a namespace.
     pub library: bool,
-    /// `NAMESPACE ns`. A symbol only, so always upcased, and never `REXX`:
-    /// measured, `::REQUIRES "x" NAMESPACE REXX` is 99.944.
+    /// `NAMESPACE ns`, always written as a symbol, and never `REXX`.
     pub namespace: Option<SymbolId>,
 }
 
@@ -1412,12 +1319,11 @@ pub struct RoutineDirective {
     /// The name as written and NOT upcased, because a quoted routine name is
     /// looked up case-sensitively.
     pub name: Box<[u8]>,
-    /// `PUBLIC` or `PRIVATE`. `Package` never appears: measured,
-    /// `::ROUTINE r PACKAGE` is 25.903.
+    /// `PUBLIC` or `PRIVATE`, never `Package`.
     pub access: Access,
     pub external: Option<ExternalSpec>,
-    /// This routine's code body: the clauses after this directive, assembled.
-    /// `Some` for every routine that is not external.
+    /// The code that follows the directive. It is there for every routine that isn't
+    /// external.
     pub body: Option<Body>,
 }
 

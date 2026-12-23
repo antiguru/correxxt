@@ -436,6 +436,7 @@ impl Interp {
                     match start {
                         Start::Operand(value) => self.apply_trigger_value(
                             trigger,
+                            parse.caseless,
                             value,
                             &walk.source,
                             &mut walk.cursor,
@@ -445,6 +446,7 @@ impl Interp {
                             self.apply_trigger(
                                 code,
                                 trigger,
+                                parse.caseless,
                                 &walk.source,
                                 &mut walk.cursor,
                                 indent,

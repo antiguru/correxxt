@@ -30,7 +30,9 @@ All under `src/`, each in a directory named for the crate without its
 ## Parsing
 
 A hand-written scanner turns retained source bytes into tokens, a clause splitter cuts them at
-`;`, line ends and continuations, and a hand-written recursive-descent parser builds the AST.
+`;`, line ends and continuations, and a hand-written parser builds the AST, with a stack of open
+blocks for the instructions and operator precedence for the expressions. Neither recurses, so the
+nesting of a program costs no native stack.
 Keyword-ness is decided by position, never by the scanner, because Rexx has no reserved words.
 Blanks are significant (`f(x)` is a call, `f (x)` is abuttal), so the scanner reports them. The AST
 is plain owned Rust data, not heap objects: nothing in the language or the C API exposes code
@@ -379,7 +381,7 @@ only, with the reason beside its `cfg`.
 | D7 | a Rust API daemon with its own protocol; no wire compatibility with ooRexx's `rxapi` | no C++ at run time, and no shared daemon with ooRexx |
 | D8 | conformance ladder: differential corpus (L0), extracted assertions (L1), the ooTest framework boots (L2), the suite passes (L3) | the suite needs a nearly complete interpreter to run at all |
 | D9 | performance regressions judged by instruction counts against a pinned binary | instruction counts are deterministic; wall clock is not on this host |
-| D10 | hand-written recursive-descent parser over a hand-written scanner | measured faster, smaller and dependency-free against `chumsky` |
+| D10 | hand-written parser over a hand-written scanner: a stack of open blocks for the clauses, operator precedence for expressions | measured faster, smaller and dependency-free against `chumsky` |
 | D11 | RexxUtil routines are internal packages of the interpreter, not a loaded library | ooRexx resolves them as internal packages, after `::ROUTINE`s and before files |
 | D12 | the security manager has one check mechanism with hooks at each interception site | one mechanism, call sites added as subsystems land |
 | D13 | the AST is plain owned Rust data | nothing exposes code below Method, Routine and Package |

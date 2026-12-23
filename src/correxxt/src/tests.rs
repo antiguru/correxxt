@@ -1322,7 +1322,7 @@ fn the_library_program_passes_the_declaration_checks() {
     if let Err(error) = parse_program(correxxt_lib::LIBRARY.source.to_vec()) {
         panic!(
             "{}",
-            correxxt_lib::describe_parse_error(error.byte, error.code(), error.sub())
+            correxxt_lib::describe_parse_error(error.clause().start, error.code(), error.sub())
         );
     }
 }

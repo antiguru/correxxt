@@ -712,7 +712,8 @@ r[instr.address.with.error]
 Syntax that does not fit the forms is found when the program is read, so a
 program file with one writes nothing and ends with the return code of the
 error. The subcodes show in INTERPRET text. `SYNTAX 35.914` is VALUE with no
-expression. `SYNTAX 20.933` is WITH with nothing after it, and `SYNTAX 20.932`
+expression. `SYNTAX 20.933` is WITH with nothing or something
+that is no symbol after it, and `SYNTAX 20.932`
 is STEM with no stem symbol. `SYNTAX 25.933` is a word that is not a type
 where the type is due, among them APPEND or REPLACE before NORMAL or before an
 input type, and the end of the clause; `SYNTAX 25.930`, `SYNTAX 25.931` and
@@ -740,6 +741,7 @@ address value
 ```rexx
 call try 'address value'
 call try 'address system with'
+call try 'address system with "output" normal'
 call try 'address system with output foo'
 call try 'address system with output replace normal'
 call try 'address system with output stem o. error'
@@ -765,6 +767,7 @@ e: say arg(1) condition('o')~code
 ```output
 address value 35.914
 address system with 20.933
+address system with "output" normal 20.933
 address system with output foo 25.933
 address system with output replace normal 25.933
 address system with output stem o. error 25.933

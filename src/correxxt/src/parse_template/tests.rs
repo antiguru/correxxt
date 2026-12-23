@@ -322,7 +322,7 @@ fn word_carving_keeps_leading_blanks_only_on_the_last_target() {
     assert_eq!(pieces("a\tb", &[End, Targets(2)]), ["a", "b"]);
 }
 
-/// Every `TriggerKind` reaches the [`Cursor`] operation that belongs to
+/// Every `TriggerPlace` reaches the [`Cursor`] operation that belongs to
 /// it, and every source reaches its own string -- run through
 /// `run_program`, so the `step` arm and [`Interp::apply_trigger`]'s own
 /// dispatch are inside what is being tested.

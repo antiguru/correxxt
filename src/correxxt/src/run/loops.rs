@@ -1,12 +1,12 @@
 //! `DO`/`LOOP`: the header, each kind of repetition, and the flat-loop path the op driver takes.
 
 use super::{
-    ArithError, BehaviourId, Body, ClauseOutcome, Code, CodeBody, CompareOp, ConditionTrace,
-    ControlExpr, Cow, Decoded, ExprRef, Failure, Flow, Instruction, InstructionKind, Interp, Loop,
-    LoopConditional, LoopKind, Loud, NameShape, Novalue, Number, ObjRef, ProgramSource, Raised,
-    RegFrame, SymbolId, compare_decoded, exact_small_int, raised_available_not_logical,
-    raised_for_count_not_whole, raised_iterate_wrong_kind, raised_repetition_count_not_whole,
-    raised_until_not_logical, raised_while_not_logical, shape_of, within_digits,
+    ArithError, BehaviourId, Body, ClauseOutcome, Code, CodeBody, CompareOp, ConditionTrace, Cow,
+    Decoded, ExprRef, Failure, Flow, Instruction, InstructionKind, Interp, Loop, LoopConditional,
+    LoopKind, Loud, NameShape, Novalue, Number, ObjRef, ProgramSource, Raised, RegFrame, SymbolId,
+    compare_decoded, exact_small_int, raised_available_not_logical, raised_for_count_not_whole,
+    raised_iterate_wrong_kind, raised_repetition_count_not_whole, raised_until_not_logical,
+    raised_while_not_logical, shape_of, within_digits,
 };
 use crate::clause::{ClauseEntry, DeadlineCounted};
 use crate::ir::Chunk;
@@ -619,12 +619,18 @@ pub(crate) fn loop_header_plan(body: &Loop) -> HeaderPlan {
         LoopKind::Count(Some(_)) => plan.push(HeaderRole::Count),
         LoopKind::Controlled(ctrl) => {
             plan.push(HeaderRole::Initial);
-            for entry in &ctrl.order {
-                plan.push(match entry {
-                    ControlExpr::To => HeaderRole::To,
-                    ControlExpr::By => HeaderRole::By,
-                    ControlExpr::For => HeaderRole::For,
-                });
+            // In the order they are written in, which is the order of the ids
+            // (r[instr.do.control]).
+            let mut parts = [
+                (ctrl.to, HeaderRole::To),
+                (ctrl.by, HeaderRole::By),
+                (ctrl.for_count, HeaderRole::For),
+            ];
+            parts.sort_unstable_by_key(|&(expr, _)| expr);
+            for (expr, role) in parts {
+                if expr.is_some() {
+                    plan.push(role);
+                }
             }
         }
         LoopKind::Over { for_count, .. } => {

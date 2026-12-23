@@ -2643,3 +2643,10 @@ correxxt, like the class's other documented methods
 ([rule](r:class.commandcontext.deviation.264)). On ooRexx these three are
 unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
 it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
+
+## 270. A sign after a number that ends with its E
+
+A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
+is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
+In ooRexx it is one too, except right before a sign that no digit follows:
+`.5E+a` looks up an entry of the environment named `5E` there and uses its value.

@@ -2931,10 +2931,10 @@ fn parse_opening(exprs: &Exprs, parse: &correxxt_parse::Parse, plan: &Plan) -> P
 /// Whether `parse` is `PARSE VAR name w1 ... rest` with no message-term
 /// target, which the template engine has a walk of its own for.
 fn engine_words(exprs: &Exprs, parse: &correxxt_parse::Parse) -> bool {
-    use correxxt_parse::TriggerKind;
+    use correxxt_parse::TriggerPlace;
     matches!(
         parse.template.as_slice(),
-        [Some(trigger)] if trigger.kind == TriggerKind::End
+        [Some(trigger)] if trigger.place == TriggerPlace::Rest
             && !trigger.targets.iter().flatten().any(|&target| message_target(exprs, target))
     )
 }
@@ -2998,8 +2998,8 @@ fn push_template<'a>(
     ) -> Option<ExprRef<'a>> {
         entry
             .as_ref()
-            .and_then(|trigger| trigger.value.as_ref())
-            .map(|operand| body.expr(*operand))
+            .and_then(|trigger| trigger.place.expression())
+            .map(|operand| body.expr(operand))
             .filter(|operand| {
                 !matches!(
                     operand.kind(),
