@@ -2263,13 +2263,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).
 
-## 237. Withdrawn
+## 237. A HALT inside a method correxxt writes in Rexx
 
-A HALT that a signal asks for while a handler written in Rexx forwards a
-command, or while the interpreter makes the command's `CommandContext`, is
-taken by the code that issued the command, as in ooRexx
-([rule](r:class.nativecommandhandler.command.halt)). Withdrawn on 2026-12-23
-(#2106).
+Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as `lineOut` of a command's output stream and `register` of
+`CommandHandler`. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes `SYNTAX 4.1` in the code
+that sent the message ([rule](r:conc.halt.deviation.237)). ooRexx takes such a
+HALT in the calling code in some runs and as `SYNTAX 4.1` in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and `SYNTAX 4.1` in the other 3, and
+correxxt's took `SYNTAX 4.1` in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's `CommandContext`, is the
+HALT of the code that issued the command in both
+([rule](r:class.nativecommandhandler.command.halt)); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).
 
 ## 238. A package native code loads is answered before another activity's prologue ends
 

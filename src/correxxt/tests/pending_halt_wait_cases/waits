@@ -460,6 +460,28 @@ rc> 0
 out> handler ran
 out> halted 3 3
 
+# A halt queued as a clause of `register` of CommandHandler starts, a method
+# correxxt writes in Rexx, is taken there and becomes 4.1 in the code that
+# sent the message, which its SYNTAX trap takes; its HALT trap takes nothing
+# (r[conc.halt.deviation.237]). K is the boundary that starts the first
+# clause of that `register`.
+program halt=4
+signal on halt name h
+signal on syntax name s
+x = .commandhandler~register('w', .w~new)
+say 'not halted'
+exit
+h: say 'halted' sigl
+exit
+s: say 'syntax' condition('o')~code sigl
+exit
+::class w inherit CommandHandler
+::method command
+  return 0
+----
+rc> 0
+out> syntax 4.1 3
+
 # A halt for the clause that calls a routine is taken when the routine
 # returns (r[conc.halt.signal]): it does not end the routine's sleep.
 program halt=3
