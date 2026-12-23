@@ -2550,8 +2550,8 @@ value, folded blocks, tags, merge keys, long numbers and documents that are null
 ooRexx reads such a text without an error and answers another object, often a
 string. Flow collections more than 255 deep are refused, a limit of the parser
 that ooRexx does not have. In double quotes `\x` stands for a character, and ooRexx
-answers a byte. A text that is no YAML is refused, while ooRexx often answers what
-comes before the fault. One kind is read all the same: a plain scalar in a flow
+answers a byte. A text that is no YAML is refused, while ooRexx often answers an
+object, such as what comes before the fault. One kind is read all the same: a plain scalar in a flow
 collection that goes on at the left edge. Ruled by the owner on 2026-12-23 (#2069, #2082).
 
 ## 260. YAML that is written reads back as the same object
