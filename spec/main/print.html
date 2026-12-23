@@ -7821,6 +7821,79 @@ own trap
 back
 trap 14
 </code></pre>
+<div class="rule" id="r-instr.catch.precedence.callers"><a href="instructions/catch.html#r-instr.catch.precedence.callers">[instr.catch.precedence.callers]</a></div>
+<p>For a condition that an internal routine raises, the trap in force in that
+routine decides whether the traps or the CATCH clauses of its callers come
+first. A trap that one of the callers set yields to the CATCH clauses of that
+caller and of the routines between, and comes before those further out. Where
+no trap for the condition is in force, the CATCH clauses of all the callers
+come before any trap that a caller set. A CALL ON trap does not count for a
+thrown condition. The condition passes the traps of the routines it leaves on
+its way to the CATCH clause. A FINALLY clause that runs on that way ends this:
+after it the condition goes on as one raised by the instructions of its block,
+and is offered to the traps in force in that routine then.</p>
+<pre><code class="language-rexx">do
+  call middle
+catch syntax
+  say 'the block, past the trap of MIDDLE'
+end
+do
+  call middle_with_finally
+catch syntax
+  say 'not this one'
+end
+exit
+middle:
+  signal on syntax name first
+  call inner
+  return
+middle_with_finally:
+  signal on syntax name first
+  do
+    call inner
+  finally
+    say 'finally'
+  end
+  return
+inner:
+  signal off syntax
+  x = 1/0
+  return
+first: say 'the trap'
+  return
+</code></pre>
+<pre><code class="language-output">the block, past the trap of MIDDLE
+finally
+the trap
+</code></pre>
+<pre><code class="language-rexx">do
+  call middle
+catch user late
+  say 'not this one'
+end
+exit
+middle:
+  call on user late name first
+  do
+    call inner
+  finally
+    say 'finally'
+  end
+  say 'after the block'
+  return
+inner:
+  call off user late
+  call raises
+  return
+first: say 'the trap'
+  return
+::routine raises
+  raise user late
+</code></pre>
+<pre><code class="language-output">finally
+the trap
+after the block
+</code></pre>
 <div class="rule" id="r-instr.catch.trapped"><a href="instructions/catch.html#r-instr.catch.trapped">[instr.catch.trapped]</a></div>
 <p>NOVALUE, NOSTRING and LOSTDIGITS are raised only where a trap for them is on.
 A CATCH naming the condition or ANY counts as such a trap while its block
@@ -29654,7 +29727,8 @@ after 4
 <div class="rule" id="r-cond.traps.catch"><a href="conditions/traps.html#r-cond.traps.catch">[cond.traps.catch]</a></div>
 <p>While a block with CATCH clauses runs, a condition raised in it is settled
 before the levels it is raised in end. A trap that an internal routine below
-the block set itself, in that routine or in a routine it calls, answers first.
+the block set itself, and that is in force where the condition is raised,
+answers first.
 Otherwise the CATCH clauses of the running blocks are tried, innermost first,
 in the level that raised the condition and in the levels that called it
 through internal routines and INTERPRET, and the first that matches catches it
