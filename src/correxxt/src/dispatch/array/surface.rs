@@ -217,14 +217,15 @@ fn clear_array_slot(interp: &mut Interp, receiver: ObjRef, offset: usize) -> Res
 
 // ---- Array's own surface ----
 
-/// The four methods that only work on a single-dimensional array.
+/// The four methods that only work on an array of one dimension, or of none yet. One made from an
+/// empty list of sizes never gets a dimension (`r[class.array.new.no-sizes]`).
 fn single_dimension_only(
     interp: &mut Interp,
     receiver: ObjRef,
     method: &str,
 ) -> Result<(), Failure> {
     let receiver = store_of(interp, receiver)?;
-    if dimensions_of(interp, receiver)?.is_some_and(|shape| shape.len() > 1) {
+    if dimensions_of(interp, receiver)?.is_some_and(|shape| shape.len() != 1) {
         return Err(Raised::single_dimension_only(method).into());
     }
     Ok(())
@@ -398,7 +399,7 @@ fn native_array_append(
     let at = if let Some(Body::Array { slots, dimensions }) =
         interp.heap.get(receiver).map(|object| &object.body)
     {
-        if dimensions.as_ref().is_some_and(|shape| shape.len() > 1) {
+        if dimensions.as_ref().is_some_and(|shape| shape.len() != 1) {
             return Err(Raised::single_dimension_only("APPEND").into());
         }
         append_to_array_body(interp, receiver, item, slots.last_item(), slots.len())?
@@ -604,12 +605,12 @@ fn native_array_dimensions(
 ) -> Result<Option<ObjRef>, Failure> {
     // **A single-dimensional array answers its SIZE, not the extent it was
     // fixed at.** For one, `dimensions` is `new_array(new_integer(size()))`,
-    // and only a multi-dimensional array reports the stored shape. Measured:
+    // and any other array reports the stored shape. Measured:
     // `.Array~new(0)~append('q')` then `~dimensions` is `1` -- and
     // `.Array~of()` the same -- where reading the fixed list answered the
     // stale `0`.
     let extents = match dimensions_of(interp, receiver)? {
-        Some(shape) if shape.len() > 1 => shape,
+        Some(shape) if shape.len() != 1 => shape,
         _ => vec![read_slots(interp, receiver, <[_]>::len)?],
     };
     let items = extents
