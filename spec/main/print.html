@@ -131268,7 +131268,9 @@ on every system, whatever the system's name for the error is: <code>TIMEOUT</cod
 timeout, the package's own or the system's; <code>REFUSED</code> for a connection to
 which nobody listens; <code>UNREACHABLE</code> where there is no route to the machine or
 to its network; <code>NAME</code> for every failure to look a name up, a refused lookup
-beyond the <a href="oosockets/index.html#r-oosockets.index.lookups.limit">limit</a> included; <code>CLOSED</code> for a
+beyond the <a href="oosockets/index.html#r-oosockets.index.lookups.limit">limit</a> included, except a
+timeout and what the socket of a name server met
+(<a href="oosockets/dns.html#r-oosockets.dns.lookup.errors">the lookup errors</a>); <code>CLOSED</code> for a
 use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (<code>ECONNRESET</code>) and a write to one that cannot take output (<code>EPIPE</code>);
@@ -131938,7 +131940,9 @@ answer code (<code>NXDOMAIN</code>, <code>SERVFAIL</code>, <code>REFUSED</code>,
 the DNS gives the others, or <code>RCODE</code> and the number for one it gives no name:
 <a href="oosockets/dns.html#r-oosockets.dns.deviation.230">the deviation rule</a>), or <code>BADANSWER</code> for an
 answer that cannot be read; the third its number (0 for
-<code>BADANSWER</code>), the fourth the null string, and the fifth <code>DNS</code>. A connection over
+<code>BADANSWER</code>), the fourth the null string, the fifth <code>DNS</code> and the sixth <code>NAME</code>
+(<a href="oosockets/index.html#r-oosockets.index.errors.kind">the kind rule</a>). What a server's socket met
+has the kind that rule gives that failure. A connection over
 TCP that the server ends before its answer is whole, before any of it or inside
 it, is not an answer of the server but what its socket met: <code>ECONNRESET</code>, about
 the server's address and port, its fifth item <code>SOCKET</code>. A message of no bytes
@@ -131952,7 +131956,7 @@ syntax:
   a = condition("o")~additional
   say condition("o")~code
   say a[1]
-  say a[2] a[3] "["a[4]"]" a[5]
+  say a[2] a[3] "["a[4]"]" a[5] a[6]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -131974,16 +131978,16 @@ syntax:
 </code></pre>
 <pre><code class="language-output">48.3
 name not found (nothing.example.test)
-NXDOMAIN 3 [] DNS
+NXDOMAIN 3 [] DNS NAME
 </code></pre>
 <div class="rule" id="r-oosockets.dns.lookup.timeout"><a href="oosockets/dns.html#r-oosockets.dns.lookup.timeout">[oosockets.dns.lookup.timeout]</a></div>
 <p>The timeout limits the whole lookup, every server and round, as <a href="oosockets/index.html#r-oosockets.index.timeouts.argument">the timeout
 rule</a> takes it; without one,
 <a href="oosockets/network.html#r-oosockets.network.lookuptimeout.limits"><code>lookupTimeout</code></a> does, and without
 that the servers' waits and rounds alone. When it runs out, <code>48.3</code> is raised,
-<code>timed out</code> about the name, its error name <code>ETIMEDOUT</code> and its place <code>SOCKET</code>
-(<a href="oosockets/dns.html#r-oosockets.dns.deviation.231">the deviation rule</a>). A <code>HALT</code> ends the
-lookup's wait, and is raised at the line that called it.</p>
+<code>timed out</code> about the name, its error name <code>ETIMEDOUT</code>, its place <code>SOCKET</code>
+(<a href="oosockets/dns.html#r-oosockets.dns.deviation.231">the deviation rule</a>) and its kind <code>TIMEOUT</code>.
+A <code>HALT</code> ends the lookup's wait, and is raised at the line that called it.</p>
 <pre><code class="language-rexx">u = .UDPSocket~new(0, "127.0.0.1")           -- a server that does not answer
 .Network~nameServers = .array~of("127.0.0.1" u~localPort)
 signal on syntax
@@ -131991,10 +131995,10 @@ t = time("e")
 x = .Network~lookup("example.test", "A", 0.2)
 syntax:
   a = condition("o")~additional
-  say a[1] a[2] (time("e") - t &lt; 2)
+  say a[1] a[2] a[6] (time("e") - t &lt; 2)
 ::requires "oosockets.cls"
 </code></pre>
-<pre><code class="language-output">timed out (example.test) ETIMEDOUT 1
+<pre><code class="language-output">timed out (example.test) ETIMEDOUT TIMEOUT 1
 </code></pre>
 <h2 id="the-name-servers"><a class="header" href="#the-name-servers">The name servers</a></h2>
 <div class="rule" id="r-oosockets.dns.servers"><a href="oosockets/dns.html#r-oosockets.dns.servers">[oosockets.dns.servers]</a></div>
@@ -132231,7 +132235,7 @@ signal on syntax
 r = .Network~lookup("example.test", 6)[1]
 syntax:
 c = condition("o")
-say c~code c~additional[2]
+say c~code c~additional[2] c~additional[6]
 ::requires "oosockets.cls"
 ::class Dns
 ::method init
@@ -132255,7 +132259,7 @@ say c~code c~additional[2]
 000A046D61696C076578616D706C65047465737400
 TYPE257 \# 5 0005697373 1
 TYPE17 \# 30 016D076578616D706C65047465737400076578616D706C65047465737400
-48.3 BADANSWER
+48.3 BADANSWER NAME
 </code></pre>
 <div class="rule" id="r-oosockets.dns.record.rdata.names"><a href="oosockets/dns.html#r-oosockets.dns.record.rdata.names">[oosockets.dns.record.rdata.names]</a></div>
 <p>The names in the data of an <code>SOA</code>, <code>MB</code>, <code>MG</code>, <code>MR</code> or <code>MINFO</code> record, and of

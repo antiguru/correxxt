@@ -349,7 +349,9 @@ on every system, whatever the system's name for the error is: <code>TIMEOUT</cod
 timeout, the package's own or the system's; <code>REFUSED</code> for a connection to
 which nobody listens; <code>UNREACHABLE</code> where there is no route to the machine or
 to its network; <code>NAME</code> for every failure to look a name up, a refused lookup
-beyond the <a href="#r-oosockets.index.lookups.limit">limit</a> included; <code>CLOSED</code> for a
+beyond the <a href="#r-oosockets.index.lookups.limit">limit</a> included, except a
+timeout and what the socket of a name server met
+(<a href="dns.html#r-oosockets.dns.lookup.errors">the lookup errors</a>); <code>CLOSED</code> for a
 use of a socket that is closed, and for a connection that is closed: the
 other end's close of it before a TLS handshake was made, its reset of it
 (<code>ECONNRESET</code>) and a write to one that cannot take output (<code>EPIPE</code>);
