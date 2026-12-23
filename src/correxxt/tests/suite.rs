@@ -387,7 +387,12 @@ pub fn crate_bin(run: &Path) -> PathBuf {
 /// `oosockets.cls`, the package of the ooSockets extension, would besides run
 /// ooRexx's native library under this crate's C API; a nightly build ships it
 /// and the stable build does not (`r[oosockets.index.nightly]`).
-pub const WITHHELD_CLASS_FILES: &[&str] = &["oosockets.cls", "logicalwrapper.cls", "json.cls"];
+pub const WITHHELD_CLASS_FILES: &[&str] = &[
+    "oosockets.cls",
+    "logicalwrapper.cls",
+    "json.cls",
+    "checksum.cls",
+];
 
 /// Copies the oracle `bin`'s Rexx class files (`*.cls`) but
 /// [`WITHHELD_CLASS_FILES`], and its directories, whole, into the crate

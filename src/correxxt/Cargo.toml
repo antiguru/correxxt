@@ -111,6 +111,9 @@ nix = { version = "0.32.0", default-features = false, features = ["event", "net"
 # host's name service configuration names, and which no safe crate offers
 # directly (`src/builtin/rxsock/hosts.rs`).
 dns-lookup = "4"
+# The CRC-32 of the shipped `checksum.cls` (`src/builtin/checksum.rs`), with the
+# processor's instructions for it where there are any.
+crc32fast = "1"
 # The reading of a JSON text for the shipped `json.cls` (`src/builtin/json.rs`):
 # it keeps a number as it is written, and has no dependencies.
 json-event-parser = "0.3.0"

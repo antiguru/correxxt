@@ -160,6 +160,33 @@ fn a_condition_guard_keeps_its_lines_and_replaces_the_test_only_for_its_tests() 
 }
 
 #[test]
+fn a_guarded_expectation_keeps_the_code_and_drops_the_inserts() {
+    let file = std::env::temp_dir().join(format!(
+        "suite-row-expects-{}.testGroup",
+        std::process::id()
+    ));
+    let expects = "self~expectSyntax((93.989, 1, \"a, b\"))";
+    let text = format!("::method test_a\n  {expects}\n  self~expectSyntax(93.989)\n");
+    std::fs::write(&file, &text).unwrap();
+    let named = |line| BTreeMap::from([(line, BTreeSet::from(["TEST_A".to_string()]))]);
+    guard_assertions(&file, &named(2));
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        format!(
+            "::method test_a\n  if wordpos(.{RUNNING_TEST}, 'TEST_A') > 0 then \
+             self~expectSyntax(93.989); else {expects}\n  self~expectSyntax(93.989)\n"
+        )
+    );
+    std::fs::write(&file, &text).unwrap();
+    let copy = file.clone();
+    assert!(
+        std::panic::catch_unwind(move || guard_assertions(&copy, &named(3))).is_err(),
+        "an expected code is not dropped"
+    );
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
 fn a_guard_keeps_its_lines_and_skips_the_assertion_only_for_its_tests() {
     let file =
         std::env::temp_dir().join(format!("suite-row-guard-{}.testGroup", std::process::id()));

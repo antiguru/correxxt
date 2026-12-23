@@ -1,18 +1,18 @@
 # Extension libraries
 
-`rxmath`, `rxregexp`, `rxunixsys`, `rxsock` and `oosockets` are built into the interpreter as
-Rust internal packages: naming them binds to Rust before any `dlopen`, and no `.so` is
-involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
-`streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and
-compiled into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only
-after every search route has missed, so a file of that name on the search path is loaded in its
-place. `logicalwrapper.cls` and `json.cls` are written for correxxt in the same way and belong
-to no library. The Rust routines such a package calls are in one internal library,
-`correxxt_packages`, whose name no library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
-their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu` and
-`orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
-`scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the
-tests builds them.
+`rxmath`, `rxregexp`, `rxunixsys`, `rxsock` and `oosockets` are built into the interpreter as Rust
+internal packages: naming them binds to Rust before any `dlopen`, and no `.so` is involved. The Rexx
+packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
+`smtp.cls`, `oosockets.cls`) are written for correxxt and compiled into the interpreter
+(`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has missed,
+so a file of that name on the search path is loaded in its place. `logicalwrapper.cls`, `json.cls`
+and `checksum.cls` are written for correxxt in the same way and belong to no library. The Rust
+routines such a package calls are in one internal library, `correxxt_packages`, whose name no
+library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable build has
+neither, though their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu`
+and `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
+`scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the tests
+builds them.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
 `unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
@@ -234,6 +234,10 @@ see; `Network`'s are class methods and unguarded.
   objects stay in Rexx. The crate reads UTF-8 while a Rexx string is bytes, so each byte goes in
   as the character of its number, and an escape sequence of no single byte is kept from the crate
   by a second backslash. Writing and the XML form are Rexx.
+* **`checksum.cls`**: `Checksum` over the native `ChecksumCrc32`, which is the `crc32fast` crate
+  (`src/correxxt/src/builtin/checksum.rs`). The native takes and answers a checksum as text, so an
+  instance holds a string and `append` can compute the new value aside and keep the old one after
+  an error. ooRexx needs a library `rxchecksum` for this, which correxxt does not have.
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
 * **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the local host's name as

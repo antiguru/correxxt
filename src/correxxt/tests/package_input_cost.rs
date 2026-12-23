@@ -65,3 +65,14 @@ fn nested_json_is_read_in_time_proportional_to_its_depth() {
         "value = .Json~fromJson(text)",
     );
 }
+
+#[test]
+fn nested_collections_are_summed_in_time_proportional_to_their_depth() {
+    assert_cost_follows_depth(
+        "checksum",
+        "checksum.cls",
+        500,
+        "data = 'abc'\ndo depth\ndata = .Array~of(data)\nend",
+        "sum = .Checksum~crc32~for(data)",
+    );
+}
