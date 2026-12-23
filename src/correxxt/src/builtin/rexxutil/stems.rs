@@ -243,8 +243,10 @@ pub(crate) fn delete(
 
     // util.sysstemdelete.delete, and util.sysstemdelete.fail for an item without a value
     for index in last + 1..=size {
-        let item = item_at(interp, stem, index)?;
-        set_element(interp, stem, index - removed, item);
+        // The error names the place that the item was to go to.
+        let place = index - removed;
+        let item = element(interp, stem, index).ok_or_else(|| Raised::stem_element_unset(place))?;
+        set_element(interp, stem, place, item);
     }
     let left = size - removed;
     drop_items(interp, stem, left + 1, size);
@@ -338,7 +340,9 @@ pub(crate) fn copy(
     // util.sysstemcopy.copy, one item at a time because the two can be one stem
     // (util.sysstemcopy.same)
     for offset in 0..count {
-        let item = item_at(interp, source, from + offset)?;
+        // The error counts from the first item to be copied, which is 0.
+        let item = element(interp, source, from + offset)
+            .ok_or_else(|| Raised::stem_element_unset(offset))?;
         set_element(interp, target, to + offset, item);
     }
     let last = to + count - 1;

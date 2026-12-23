@@ -167,6 +167,65 @@ fn a_failed_sort_changes_nothing_and_a_copy_into_itself_reads_what_it_moved() {
     assert_eq!(printed, "40.924\nArray a 3\n0 5 a b c b c\n");
 }
 
+/// The position that a 40.924 names: SysStemDelete names the place that the missing item was to
+/// move to, and SysStemInsert the missing item itself.
+#[test]
+fn a_missing_item_is_named_by_its_place_after_a_delete_and_by_its_own_in_an_insert() {
+    for (call, missing, named) in [
+        ("SysStemDelete('s.', 1, 2)", 3, 1),
+        ("SysStemDelete('s.', 1, 2)", 6, 4),
+        ("SysStemDelete('s.', 2, 1)", 3, 2),
+        ("SysStemDelete('s.', 4, 2)", 6, 4),
+        ("SysStemInsert('s.', 3, 'x')", 5, 5),
+        ("SysStemInsert('s.', 1, 'x')", 1, 1),
+        ("SysStemInsert('s.', 6, 'x')", 6, 6),
+    ] {
+        let printed = output(&format!(
+            "do i = 0 to 6; s.i = i; end\n\
+             s.0 = 6; drop s.{missing}\n\
+             signal on syntax\n\
+             say {call}\n\
+             exit\n\
+             syntax: say condition('o')~code condition('o')~additional~makeString('L', ' ')\n"
+        ));
+        assert_eq!(
+            printed,
+            format!("40.924 {named}\n"),
+            "{call} without item {missing}"
+        );
+    }
+}
+
+/// The position that a 40.924 of SysStemCopy names counts the items to be copied from 0, wherever
+/// they go. The count of the target is the new one by then with `I`, and the old one with `O`.
+#[test]
+fn a_missing_item_is_named_by_its_place_among_the_copied_ones() {
+    for (from, to, count, missing, named) in [
+        (1, 1, 4, 3, 2),
+        (1, 1, 4, 1, 0),
+        (3, 1, 4, 3, 0),
+        (3, 1, 4, 6, 3),
+        (4, 2, 3, 5, 1),
+        (4, 7, 3, 5, 1),
+    ] {
+        for (option, size) in [('O', 6), ('I', 6 + count)] {
+            let printed = output(&format!(
+                "do i = 0 to 6; s.i = i; t.i = -i; end\n\
+                 s.0 = 6; t.0 = 6; drop s.{missing}\n\
+                 signal on syntax\n\
+                 say SysStemCopy('s.', 't.', {from}, {to}, {count}, '{option}')\n\
+                 exit\n\
+                 syntax: say condition('o')~code condition('o')~additional~makeString('L', ' ') t.0\n"
+            ));
+            assert_eq!(
+                printed,
+                format!("40.924 {named} {size}\n"),
+                "{count} from {from} to {to} with {option}, without item {missing}"
+            );
+        }
+    }
+}
+
 /// The key of `item`, with its bytes in place of where they are.
 fn key(first: usize, last: Option<usize>, caseless: bool, item: &str) -> SortKey<Vec<u8>> {
     let columns = Columns {
