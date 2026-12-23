@@ -20,7 +20,7 @@ pub const MAX_EXPR_DEPTH: usize = 50_000;
 
 /// Reads the expressions of a program, one at a time, and builds their trees. One parser
 /// serves a whole program, so that every use of a message name has the same
-/// [`Selector`].
+/// [`Selector`](crate::Selector).
 ///
 /// The trees of one body of code share one [`Exprs`], which the parser holds until
 /// [`end_body`](Self::end_body) gives it away.
