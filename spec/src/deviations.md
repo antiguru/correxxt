@@ -2609,7 +2609,7 @@ chapter 2, "EXECIO".
   for a full disk and 3 for an input or output error. The owner chose CMS's on
   2026-12-23.
 
-## 265. A negative fraction that rounds to -1 keeps its sign as an exponent
+## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
 
 `**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
 rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
@@ -2617,7 +2617,7 @@ rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
 exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
 its sign on both. Ruled by the owner on 2026-12-23 (#2103).
 
-## 266. A power within the exponent range is answered however its base is written
+## 267. A power within the exponent range is answered however its base is written
 
 A power whose result fits the exponent range answers that result. ooRexx
 refuses some of these with 42.902: near the lower end of the range it counts

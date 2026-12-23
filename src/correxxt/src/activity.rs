@@ -61,6 +61,9 @@ pub(crate) struct Activity {
                   return the very thing this parks"
     )]
     pub(crate) spare_activations: Vec<Box<Activation>>,
+    /// The time zone that `DATE` and `TIME` read with the clock, for each clause here
+    /// that has read it: a `TZ` set later does not move that clause.
+    pub(crate) zone_readings: crate::clause_clock::ZoneReadings,
     /// An ended method activation's emptied `EXPOSE` list, kept for its
     /// allocations until the next `EXPOSE` takes it.
     pub(crate) spare_exposed: Option<Box<crate::activation::Exposures>>,
@@ -701,6 +704,7 @@ impl Activity {
             reading_debug_input: _,
             suspended: _,
             spare_activations: _,
+            zone_readings: _,
             spare_exposed: _,
             outer_streams: _,
             native_handles: _,
@@ -874,6 +878,7 @@ impl Activity {
             running: None,
             suspended: Vec::new(),
             spare_activations: Vec::new(),
+            zone_readings: crate::clause_clock::ZoneReadings::default(),
             spare_exposed: None,
             outer_streams: None,
             thread: None,
@@ -1075,6 +1080,7 @@ impl Activity {
             // A finished activation's leftovers, overwritten at reuse and read
             // by nothing in between.
             spare_activations: _,
+            zone_readings: _,
             // Empty whenever it is kept.
             spare_exposed: _,
             outer_streams,

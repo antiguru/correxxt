@@ -3,8 +3,8 @@
 
 use correxxt_num::{Form, Number};
 
-/// The predicate written the way it used to be: render at this precision,
-/// reject anything that is not a plain run of digits, and read the rest back.
+/// The answer by the definition: render at this precision, reject anything that
+/// is not a plain run of digits, and read the rest back.
 /// This is the oracle for every assertion in this file.
 fn by_rendering(value: &Number, digits: u64, form: Form) -> Option<i64> {
     let text = value.format_form(digits, form);

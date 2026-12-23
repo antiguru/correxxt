@@ -137,6 +137,26 @@ fn a_running_clock_answers_with_six_decimals() {
     );
 }
 
+/// A zone that a called routine or method sets holds from the caller's next clause
+/// on, though the callee has read the clock in it.
+#[test]
+fn a_zone_that_a_callee_sets_waits_for_the_next_clause() {
+    for call in ["label()", "outside()", ".o~new~m"] {
+        let source = format!(
+            "numeric digits 20\ncall value 'TZ', 'UTC', 'ENVIRONMENT'\n\
+             say time('O') {call} time('O') (date('F') == time('F'))\nsay time('O')\nexit\n\
+             label:\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n\
+             ::routine outside\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n\
+             ::class o\n::method m\n  call value 'TZ', 'UTC-2', 'ENVIRONMENT'\n  return time('O')\n"
+        );
+        assert_eq!(
+            output(source.as_bytes()),
+            "0 7200000000 0 1\n7200000000\n",
+            "{call}"
+        );
+    }
+}
+
 /// A callee's own `TIME('R')` resets its copy of the elapsed clock and
 /// leaves the caller's running: oracle `0.001349 0.000003 0.001359`, the
 /// caller's reading after the call at least the callee's reading before its

@@ -25,7 +25,7 @@ impl Number {
         let power = exponent
             .whole_value(precision)
             // A fraction that rounds to one has no sign there, and keeps it here:
-            // num.arithmetic.deviation.265.
+            // num.arithmetic.deviation.266.
             .map(|value| {
                 if exponent.negative {
                     -value.abs()
@@ -68,10 +68,6 @@ impl Number {
         let place = i64::from(self.exponent) + signed_len(length - keep + base.strip_zeros());
         let negative = self.negative && times % 2 == 1;
 
-<<<<<<< HEAD
-        // The products are rounded to DIGITS, the digits of the exponent and one, as
-        // M. F. Cowlishaw's *The Rexx Language* describes for `**`.
-=======
         // A power that is only divided into one may pass the top of the range: which
         // error that is depends on how long it is.
         let bounded = power > 0;
@@ -79,8 +75,8 @@ impl Number {
         let end = (i64::from(self.exponent) + signed_len(length - keep))
             .saturating_mul(i64::try_from(times).unwrap_or(i64::MAX));
 
-        // The products are rounded to DIGITS, the digits of the exponent and one.
->>>>>>> a0f403b46 (Raise the range errors of small powers and wide integer quotients)
+        // The products are rounded to DIGITS, the digits of the exponent and one, as
+        // M. F. Cowlishaw's *The Rexx Language* describes for `**`.
         let working = precision
             .saturating_add(usize::cast_from(times.ilog10()))
             .saturating_add(2);
@@ -149,19 +145,10 @@ fn check_divisor(length: usize, place: i64, end: i64, working: usize) -> Result<
 /// A positive magnitude and the place of its last digit.
 type Placed<T> = (T, i64);
 
-<<<<<<< HEAD
-/// `base` to the power `times`, at least 1, by the left-to-right binary method that
-/// Cowlishaw's *The Rexx Language* describes:
-/// for every bit of `times` after its first, the product so far is squared, and is
-/// multiplied by the base where the bit is set. `multiply` answers a rounded
-/// product, how many digits it has and how many places it dropped. Only a product
-/// above the range is an error here.
-=======
 /// `base` to the power `times`, at least 1, as exact as the products that `multiply`
 /// answers: a rounded product, how many digits it has and how many places it
 /// dropped. A power above the range is an error where it is `bounded`; one below it
 /// never is.
->>>>>>> a0f403b46 (Raise the range errors of small powers and wide integer quotients)
 fn raise<T: Clone>(
     times: u64,
     base: Placed<T>,
@@ -176,8 +163,9 @@ fn raise<T: Clone>(
             _ => Ok((product, place)),
         }
     };
-    // The left-to-right binary method: for every bit after the first, the product so
-    // far is squared, and is multiplied by the base where the bit is set.
+    // The left-to-right binary method that Cowlishaw's *The Rexx Language* describes:
+    // for every bit after the first, the product so far is squared, and is multiplied
+    // by the base where the bit is set.
     let mut product = base.clone();
     for bit in (0..times.ilog2()).rev() {
         product = step(&product, &product)?;

@@ -110,14 +110,15 @@ fn real_clock_base_time(interp: &Interp) -> i64 {
 
 /// The moment of the clause that runs, in microseconds since
 /// 0001-01-01T00:00:00 UTC: the system's clock is read at the first call in the
-/// clause (bif.index.dt.stamp). `interp.clock_zone` holds the last reading made
-/// and the seconds that the program's zone is ahead of UTC at it.
+/// clause (bif.index.dt.stamp), and the program's zone with it (bif.time.zone).
 fn now_base_time(interp: &mut Interp) -> i64 {
     if let Some(moment) = interp.activation().clock.moment() {
         return moment;
     }
     let micros = real_clock_base_time(interp);
-    interp.clock_zone = (micros, program_zone_offset(interp, micros));
+    let seconds = program_zone_offset(interp, micros);
+    let level = interp.activity.suspended.len();
+    interp.activity.zone_readings.note(level, micros, seconds);
     interp.activation_mut().clock.set_moment(micros);
     micros
 }
@@ -139,9 +140,8 @@ fn host_zone() -> jiff::tz::TimeZone {
 /// Microseconds in 400 Gregorian years, after which the calendar, and so a
 /// zone's rule for the years past its last transition, repeats.
 const CYCLE_MICROS: i64 = 146_097 * MICROSECONDS_IN_DAY;
-/// The instants an offset is read for: -262,143-01-01 to the end of
-/// 262,142, the range chrono read when this offset came from it. Outside it
-/// the offset is 0, as it was.
+/// The first instant a zone's offset is read for, -262,143-01-01. Outside the
+/// years -262,143 to 262,142 the offset is 0.
 const OFFSET_FIRST: i64 = -8_334_601_228_800 * MICROSECONDS;
 const OFFSET_LAST: i64 = 8_210_266_876_800 * MICROSECONDS - 1;
 
@@ -203,15 +203,13 @@ fn zone_offset_seconds(zone: &tz::TimeZone, utc_micros: i64) -> i32 {
 }
 
 /// The clause's reading, and how many microseconds the program's zone is ahead of
-/// UTC at it.
+/// UTC at it, whatever a routine that the clause called has done to the zone since.
 fn now_and_offset(interp: &mut Interp) -> (i64, i64) {
     let utc = now_base_time(interp);
-    let (read, seconds) = interp.clock_zone;
-    // A routine that the clause called has made a reading of its own since.
-    let seconds = if read == utc {
-        seconds
-    } else {
-        program_zone_offset(interp, utc)
+    let level = interp.activity.suspended.len();
+    let seconds = match interp.activity.zone_readings.at(level, utc) {
+        Some(seconds) => seconds,
+        None => program_zone_offset(interp, utc),
     };
     (utc, i64::from(seconds) * MICROSECONDS)
 }

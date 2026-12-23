@@ -504,8 +504,9 @@ pub(crate) struct MethodIdentity {
     pub(crate) receiver: ObjRef,
 }
 
-/// An activation's flags in one byte: forwarded, `ActivationSettings::
-/// isGuarded`, `objectScope == SCOPE_RESERVED`, and `debugPause`.
+/// An activation's flags in one byte: whether it was forwarded, whether it runs
+/// guarded, whether it holds its object's scope, and whether it is in a debug
+/// pause.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ActivationFlags(u8);
 
@@ -1363,7 +1364,7 @@ pub(crate) struct Inherited {
     pub(crate) cold: Option<Box<ActivationCold>>,
     /// The caller's clock as a label begins with it ([`ClauseClock::for_label`]).
     pub(crate) clock: ClauseClock,
-    /// `putSettings` copies the debug flags and the skip count with the rest.
+    /// The caller's debug settings, the pauses still to skip included.
     pub(crate) debug: DebugState,
 }
 

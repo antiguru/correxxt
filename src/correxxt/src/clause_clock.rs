@@ -1,12 +1,10 @@
 //! The clock that DATE and TIME read in one activation: the one moment that a
-//! clause has (bif.index.dt.stamp), and the elapsed time that TIME answers for E
-//! and R (bif.time.elapsed.*).
+//! clause has (bif.index.dt.stamp), the elapsed time that TIME answers for E and R
+//! (bif.time.elapsed.*), and the time zone of a clause's moment (bif.time.zone).
 //!
-//! Both rules speak of clauses, so the state does too: what the clause that runs
-//! goes by, and what the clauses after it count elapsed time from. A start or a
-//! reset sets the second at once and leaves with the first what the clause itself
-//! counts from, so every call in one clause answers the same figure and a new
-//! clause has nothing to take over.
+//! Every call in one clause answers for the same moment, the same elapsed time and
+//! the same zone. A start or a reset of the elapsed time, and a change of the zone,
+//! show from the next clause on.
 
 /// A moment that has not come: it is later than every reading of the system's clock.
 const NOT_YET: i64 = i64::MAX;
@@ -95,9 +93,63 @@ impl ClauseClock {
     }
 }
 
+/// How far the program's zone is ahead of UTC at the moment of each clause of an
+/// activity that has one: the clause that runs, and those that wait for a routine or
+/// a method they called.
+#[derive(Default)]
+pub(crate) struct ZoneReadings(Vec<ZoneReading>);
+
+/// The zone of one clause's moment. `level` counts the activations that entered
+/// before the clause's own.
+struct ZoneReading {
+    level: usize,
+    moment: i64,
+    seconds: i32,
+}
+
+impl ZoneReadings {
+    /// Notes that a clause at `level` has read the clock at `moment`, `seconds` ahead
+    /// of UTC. What an earlier clause at `level` or an ended callee read goes.
+    pub(crate) fn note(&mut self, level: usize, moment: i64, seconds: i32) {
+        while self.0.pop_if(|reading| reading.level >= level).is_some() {}
+        self.0.push(ZoneReading {
+            level,
+            moment,
+            seconds,
+        });
+    }
+
+    /// The seconds noted for the clause at `level` whose moment is `moment`; `None`
+    /// where that clause read the clock on another activity.
+    pub(crate) fn at(&mut self, level: usize, moment: i64) -> Option<i32> {
+        while self.0.pop_if(|reading| reading.level > level).is_some() {}
+        self.0
+            .last()
+            .filter(|reading| reading.level == level && reading.moment == moment)
+            .map(|reading| reading.seconds)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::ClauseClock;
+    use super::{ClauseClock, ZoneReadings};
+
+    #[test]
+    fn a_clause_keeps_its_zone_over_the_readings_of_its_callees() {
+        let mut zones = ZoneReadings::default();
+        zones.note(1, 100, 0);
+        zones.note(2, 110, 60);
+        zones.note(3, 120, 120);
+        zones.note(2, 130, 180);
+        assert_eq!(zones.at(2, 130), Some(180));
+        assert_eq!(zones.at(1, 100), Some(0));
+        // The callee's clause is over, and nothing of it is left.
+        assert_eq!(zones.at(2, 130), None);
+        assert_eq!(zones.at(1, 101), None);
+        zones.note(1, 140, 240);
+        assert_eq!(zones.at(1, 140), Some(240));
+        assert_eq!(zones.0.len(), 1);
+    }
 
     /// Begins a clause at `moment` and answers its clock.
     fn clause(clock: &mut ClauseClock, moment: i64) -> &mut ClauseClock {

@@ -3,7 +3,7 @@ element: "Number limits"
 kind: concept
 ansi: "4.2, 7.4, 7.4.10"
 rexxref: "Numbers and Arithmetic > Arithmetic Errors"
-deviations: [266]
+deviations: [267]
 ---
 
 # Number limits
@@ -257,7 +257,7 @@ of the exponent and one together, as in `6E83333333 ** -12`, and `42.901` when
 it has more, as in `11 ** -999999999`. Only the result decides whether there is
 an error: an intermediate value of the computation that is out of range raises
 nothing when the result is in range (see [Deviation
-266](r:num.limits.deviation.266)). The powers of the second example pass the
+267](r:num.limits.deviation.267)). The powers of the second example pass the
 pre-test and have results within the range, although the base to the positive
 exponent has its last digit below the range.
 
@@ -345,10 +345,10 @@ say datatype('1e18', 'N') abs('1e999999999')
 1 1E+999999999
 ```
 
-r[num.limits.deviation.266]
+r[num.limits.deviation.267]
 A power whose result is within the range answers it, however its base is
 written, so that zeros at the end of the base make no difference (Deviation
-266). ooRexx raises `SYNTAX 42.902` for some of these: it tests a value of the
+267). ooRexx raises `SYNTAX 42.902` for some of these: it tests a value of the
 computation with the zeros that end it, and when the last of them stands below
 the range it refuses the power. In the example it answers the first and the
 third power as shown and raises 42.902 for the second and the fourth.
