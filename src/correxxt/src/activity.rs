@@ -216,7 +216,7 @@ pub(crate) struct Activity {
     /// The `==` answers of the CATCH searches being resolved
     /// (`r[instr.catch.code.object]`).
     pub(crate) catch_compares: crate::ir::drive::CatchCompares,
-    /// The last answer of [`Interp::callers_catch`], for the levels below the
+    /// The last answer of [`crate::Interp::callers_catch`], for the levels below the
     /// one that asked.
     pub(crate) callers_caught: std::cell::RefCell<Option<crate::ir::drive::CallersCaught>>,
     /// A copy of the condition object an extension raised a condition from,
