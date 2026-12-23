@@ -1,0 +1,219 @@
+# A `SELECT CASE` expression runs as native ops, filed by `Op::SelectCase`.
+# Each stanza answers what the walked expression answered.
+
+# trace i: the expression's intermediates, then the `>K>` line
+program
+trace i
+s = 'abc'
+select case length(s) + 1
+  when 4 then say 'four'
+  otherwise say 'other'
+end
+----
+rc> 0
+out> four
+err>      2 *-* s = 'abc'
+err>        >L>   "abc"
+err>        >>>   "abc"
+err>        >=>   S <= "abc"
+err>      3 *-* select case length(s) + 1
+err>        >V>   S => "abc"
+err>        >A>   "abc"
+err>        >F>   LENGTH => "3"
+err>        >L>   "1"
+err>        >O>   "+" => "4"
+err>        >K>   "CASE" => "4"
+err>      4 *-*   when 4 
+err>        >L>     "4"
+err>        >>>     "4"
+err>        >>>     "1"
+err>      4 *-*     then
+err>      4 *-*       say 'four'
+err>        >L>         "four"
+err>        >>>         "four"
+
+# trace r: only the `>K>` line
+program
+trace r
+o = .array~of(1, 2)
+select case o~items
+  when 2 then say 'two'
+  otherwise nop
+end
+----
+rc> 0
+out> two
+err>      2 *-* o = .array~of(1, 2)
+err>        >>>   "an Array"
+err>      3 *-* select case o~items
+err>        >K>   "CASE" => "2"
+err>      4 *-*   when 2 
+err>        >>>     "2"
+err>        >>>     "1"
+err>      4 *-*     then
+err>      4 *-*       say 'two'
+err>        >>>         "two"
+
+# a raise in the middle of the expression is the SELECT's
+program
+select case 1 + f()
+  when 1 then nop
+end
+exit
+f: return 'x'
+----
+rc> 215
+err>      1 *-* select case 1 + f()
+err> Error 41 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 41.1:
+
+# a CALL ON handler queued by the expression runs at the SELECT's boundary,
+# inside the block
+program
+call on user zz name h
+select case g()
+  when 1 then say 'one'
+end
+say 'after'
+exit
+g: raise user zz return 1
+h:
+say 'handler' sigl
+return
+----
+rc> 0
+out> handler 2
+out> one
+out> after
+
+# no WHEN matches and there is no OTHERWISE
+program
+select case 'b' || 'c'
+  when 'bd' then nop
+end
+----
+rc> 249
+err>      3 *-* end
+err> Error 7 running /nonexistent/ir-dual-case.rex line 3:
+err> Error 7.3:
+
+# a WHEN CASE value is tested as soon as it has its value, so a value after
+# the first that matches never runs: f(3) prints nothing. trace r: two `>>>`
+# lines per value tested, the value's own and the comparison's outcome
+program
+trace r
+select case 2
+  when f(1), f(2), f(3) then say 'matched'
+  otherwise say 'other'
+end
+exit
+f: procedure
+  say 'f' arg(1)
+  return arg(1)
+----
+rc> 0
+out> f 1
+out> f 2
+out> matched
+err>      2 *-* select case 2
+err>        >K>   "CASE" => "2"
+err>      3 *-*   when f(1), f(2), f(3) 
+err>      7 *-*     f:
+err>      7 *-*     procedure
+err>      8 *-*     say 'f' arg(1)
+err>        >>>       "f 1"
+err>      9 *-*     return arg(1)
+err>        >>>       "1"
+err>        >>>     "1"
+err>        >>>     "0"
+err>      7 *-*     f:
+err>      7 *-*     procedure
+err>      8 *-*     say 'f' arg(1)
+err>        >>>       "f 2"
+err>      9 *-*     return arg(1)
+err>        >>>       "2"
+err>        >>>     "2"
+err>        >>>     "1"
+err>      3 *-*     then
+err>      3 *-*       say 'matched'
+err>        >>>         "matched"
+err>      6 *-* exit
+
+# the same under trace i: each value's intermediates come before its pair of
+# `>>>` lines
+program
+trace i
+select case 2
+  when f(1), f(2), f(3) then say 'matched'
+  otherwise say 'other'
+end
+exit
+f: procedure
+  say 'f' arg(1)
+  return arg(1)
+----
+rc> 0
+out> f 1
+out> f 2
+out> matched
+err>      2 *-* select case 2
+err>        >L>   "2"
+err>        >K>   "CASE" => "2"
+err>      3 *-*   when f(1), f(2), f(3) 
+err>        >L>     "1"
+err>        >A>     "1"
+err>      7 *-*     f:
+err>      7 *-*     procedure
+err>      8 *-*     say 'f' arg(1)
+err>        >L>       "f"
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "1"
+err>        >O>       " " => "f 1"
+err>        >>>       "f 1"
+err>      9 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "1"
+err>        >>>       "1"
+err>        >F>     F => "1"
+err>        >>>     "1"
+err>        >>>     "0"
+err>        >L>     "2"
+err>        >A>     "2"
+err>      7 *-*     f:
+err>      7 *-*     procedure
+err>      8 *-*     say 'f' arg(1)
+err>        >L>       "f"
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "2"
+err>        >O>       " " => "f 2"
+err>        >>>       "f 2"
+err>      9 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "2"
+err>        >>>       "2"
+err>        >F>     F => "2"
+err>        >>>     "2"
+err>        >>>     "1"
+err>      3 *-*     then
+err>      3 *-*       say 'matched'
+err>        >L>         "matched"
+err>        >>>         "matched"
+err>      6 *-* exit
+
+# an `==` that answers something other than 0 or 1 is 34.905, at the WHEN
+program
+select case .b~new
+  when 1 then say 'no'
+end
+::class b
+::method '=='
+  return 'banana'
+----
+rc> 222
+err>      2 *-*   when 1 
+err> Error 34 running /nonexistent/ir-dual-case.rex line 2:
+err> Error 34.905:

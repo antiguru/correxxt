@@ -1,0 +1,45 @@
+name: "Licenses"
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  # No tracked file may name the ooRexx licence (scripts/check-licence-text.sh).
+  licence-text:
+    name: no ooRexx licence text
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-licence-text.sh
+
+  # No file of the workspace may cite an ooRexx source file
+  # (scripts/check-oorexx-citations.sh).
+  oorexx-citations:
+    name: no ooRexx source citations
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-oorexx-citations.sh
+
+  # Every dependency's licence must be one deny.toml allows.
+  dependencies:
+    name: dependency licences
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-deny@0.20.2
+      - run: cargo deny check licenses
+      # The `jit` feature's dependencies (Cranelift) are outside the default graph.
+      - run: cargo deny --features correxxt/jit check licenses

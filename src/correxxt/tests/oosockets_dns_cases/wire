@@ -1,0 +1,497 @@
+# spec: oosockets.dns.lookup.name oosockets.dns.lookup.ptr oosockets.dns.record.names
+# spec: oosockets.dns.record.rdata oosockets.dns.record.data oosockets.dns.record.type
+# The names of Network~lookup, and the reading of an answer.
+#
+# name: each input line is a name as a program gives it; the output is the
+# number of its labels and the name as a record writes it, or "not a name".
+# reverse: an address given for PTR, and its reverse name, or "name" where
+# the text is a name. reply: a message that came back, in hexadecimal, for
+# the question id 4660 (1234 hex) of example.test and type kind; the output
+# is the records (name, type, ttl, data, and rdata in hexadecimal), or what
+# else the message is.
+
+# names as they are written, a final dot changing nothing; the root
+name
+"example.test"
+"example.test."
+"."
+"Example.TEST"
+----
+2 example.test
+2 example.test
+0 .
+2 Example.TEST
+
+# escapes: \DDD a byte, \ before any other character that character
+name
+"a\.b.example.test"
+"x\046y.c\\d.example.test"
+"\065.x"
+"a\d"
+"c\\.example.test."
+"a b"
+"é"
+"tab	here"
+----
+3 a\.b.example.test
+4 x\.y.c\\d.example.test
+2 A.x
+1 ad
+3 c\\.example.test
+1 a\032b
+1 \195\169
+1 tab\009here
+
+# the labels before the last _service._tcp or _service._udp pair are a service
+# instance's UTF-8 text, written as it is but for a dot, a backslash, a byte
+# that is not UTF-8 and the bytes of a hidden character (U+200B, U+0085,
+# U+2028, U+2065, U+E0010); the pair and what follows are written as ever
+name
+"Büro Drucker._ipp._tcp.example.test"
+"a\.b\\c._ipp._UDP.é"
+"a\252b.x\226\128\139y._ipp._tcp"
+"a\194\133\226\128\168\226\129\165\243\160\128\144._x._tcp"
+"é ü._sub._ipp._tcp.é._y._udp.é"
+"é._é._tcp"
+"é._._tcp"
+"é._x._tcpx"
+"_x._tcp"
+"é ü.example.test"
+----
+5 Büro Drucker._ipp._tcp.example.test
+4 a\.b\\c._ipp._UDP.\195\169
+4 a\252b.x\226\128\139y._ipp._tcp
+3 a\194\133\226\128\168\226\129\165\243\160\128\144._x._tcp
+8 é ü._sub._ipp._tcp.é._y._udp.\195\169
+3 é._\195\169._tcp
+3 \195\169._._tcp
+3 \195\169._x._tcpx
+2 _x._tcp
+3 \195\169\032\195\188.example.test
+
+# not names: an empty label, a lone or short escape, a byte past 255
+name
+"a..b"
+".a"
+".."
+"a\"
+"a.\"
+"a\12"
+"a\1x2.b"
+"a\00:.b"
+"a\999.example.test"
+"\256.x"
+----
+not a name
+not a name
+not a name
+not a name
+not a name
+not a name
+not a name
+not a name
+not a name
+not a name
+
+# a label of 63 bytes and a name of 255 on the wire are the longest
+name
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.test"
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.test"
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+----
+2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.test
+not a name
+4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+not a name
+
+# PTR: an address in dotted decimal or IPv6 form is its reverse name
+reverse
+"192.0.2.1"
+"2001:DB8::1"
+"::ffff:1.2.3.4"
+"fe80::1%999999"
+"127.1"
+"0x7f000001"
+"1.2.3.4."
+"example.test"
+----
+1.2.0.192.in-addr.arpa
+1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa
+4.0.3.0.2.0.1.0.f.f.f.f.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa
+1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.e.f.ip6.arpa
+name
+name
+name
+name
+
+# two A records, named by a pointer to the question's name
+reply kind=1
+1234 8180 0001 0002 0000 0000          # header: an answer, two records
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000012C 0004 C0000201
+C00C 0001 0001 0000012C 0004 C0000202
+----
+example.test A 300 192.0.2.1 | C0000201
+example.test A 300 192.0.2.2 | C0000202
+
+# AAAA, written as RFC 5952 says
+reply kind=28
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 001C 0001
+C00C 001C 0001 0000003C 0010 20010DB8000000000001000000000001
+C00C 001C 0001 0000003C 0010 20010DB8000000010000000000000000
+----
+example.test AAAA 60 2001:db8::1:0:0:1 | 20010DB8000000000001000000000001
+example.test AAAA 60 2001:db8:0:1:: | 20010DB8000000010000000000000000
+
+# only an IPv4-mapped address ends in dotted decimal; the deprecated
+# IPv4-compatible range and the rest are in hexadecimal
+reply kind=28
+1234 8180 0001 0003 0000 0000
+07 6578616D706C65 04 74657374 00 001C 0001
+C00C 001C 0001 0000003C 0010 00000000000000000000000000010002
+C00C 001C 0001 0000003C 0010 00000000000000000000FFFF01020304
+C00C 001C 0001 0000003C 0010 00000000000000000000000001020304
+----
+example.test AAAA 60 ::1:2 | 00000000000000000000000000010002
+example.test AAAA 60 ::ffff:1.2.3.4 | 00000000000000000000FFFF01020304
+example.test AAAA 60 ::102:304 | 00000000000000000000000001020304
+
+# MX whose host is compressed: rdata has it in full
+reply kind=15
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 000F 0001
+C00C 000F 0001 00000E10 0009 000A 04 6D61696C C00C
+----
+example.test MX 3600 10 mail.example.test | 000A046D61696C076578616D706C65047465737400
+
+# SRV, its target compressed
+reply kind=33
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0021 0001
+C00C 0021 0001 00015180 000C 000A 0005 13C4 03 736970 C00C
+----
+example.test SRV 86400 10 5 5060 sip.example.test | 000A000513C403736970076578616D706C65047465737400
+
+# TXT: each string quoted, a quote and a backslash escaped; an empty string
+reply kind=16
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 0010 0001
+C00C 0010 0001 0000012C 0007 03 616222 02 635C
+C00C 0010 0001 0000012C 0001 00
+----
+example.test TXT 300 "ab\"" "c\\" | 0361622202635C
+example.test TXT 300 "" | 00
+
+# a CNAME whose target has a blank, a backslash, bytes past ASCII and a 0
+reply kind=5
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0005 0001
+C00C 0005 0001 0000003C 000E 03 782079 03 635C64 02 C3A9 01 00 00
+----
+example.test CNAME 60 x\032y.c\\d.\195\169.\000 | 0378207903635C6402C3A9010000
+
+# a type without a name or names: its bytes as they are, and a record of
+# another type (a CNAME) and of another class skipped
+reply kind=99
+1234 8180 0001 0003 0000 0000
+07 6578616D706C65 04 74657374 00 0063 0001
+C00C 0005 0001 0000003C 0002 C00C
+C00C 0063 0003 0000003C 0001 FF
+C00C 0063 0001 0000003C 0002 0102
+----
+example.test TYPE99 60 \# 2 0102 | 0102
+
+# a SOA asked by its number: both names in full, the five numbers as they are
+reply kind=6
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0006 0001
+C00C 0006 0001 00000E10 0018 C00C C00C 00000001 00000002 00000003 00000004 00000005
+----
+example.test TYPE6 3600 \# 48 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005 | 076578616D706C65047465737400076578616D706C650474657374000000000100000002000000030000000400000005
+
+# MB (one name) and MINFO (two): in full
+reply kind=7
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0007 0001
+C00C 0007 0001 0000003C 0006 03 686F73 C00C
+----
+example.test TYPE7 60 \# 18 03686F73076578616D706C65047465737400 | 03686F73076578616D706C65047465737400
+
+reply kind=14
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 000E 0001
+C00C 000E 0001 0000003C 0007 03 616263 C00C 00
+----
+example.test TYPE14 60 \# 19 03616263076578616D706C6504746573740000 | 03616263076578616D706C6504746573740000
+
+# data of such a type that ends before its last name, as a name cut short,
+# fails the answer; what follows the last name is kept as it came, however
+# many bytes it is: a SOA without its numbers, a MB with a byte past its name
+reply kind=7
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0007 0001
+C00C 0007 0001 0000003C 0003 03 6162
+----
+unreadable
+
+reply kind=6
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0006 0001
+C00C 0006 0001 00000E10 0004 C00C C00C
+----
+example.test TYPE6 3600 \# 28 076578616D706C65047465737400076578616D706C65047465737400 | 076578616D706C65047465737400076578616D706C65047465737400
+
+reply kind=7
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0007 0001
+C00C 0007 0001 0000003C 0003 C00C FF
+----
+example.test TYPE7 60 \# 15 076578616D706C65047465737400FF | 076578616D706C65047465737400FF
+
+# a record of another type is passed over, but a SOA of two bytes, which has
+# no name, fails the answer
+reply kind=6
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 0006 0001
+C00C 0005 0001 00000E10 0002 C00C
+C00C 0006 0001 00000E10 0002 0102
+----
+unreadable
+
+# the other types RFC 3597 section 4 names as holding names a server may
+# compress: RP, AFSDB, RT, SIG, PX, NXT and NAPTR, each name in full
+reply kind=17
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0011 0001
+C00C 0011 0001 0000003C 0006 01 6D C00C C00C
+----
+example.test TYPE17 60 \# 30 016D076578616D706C65047465737400076578616D706C65047465737400 | 016D076578616D706C65047465737400076578616D706C65047465737400
+
+reply kind=18
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0012 0001
+C00C 0012 0001 0000003C 0004 0001 C00C
+----
+example.test TYPE18 60 \# 16 0001076578616D706C65047465737400 | 0001076578616D706C65047465737400
+
+reply kind=21
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0015 0001
+C00C 0015 0001 0000003C 0006 000A 01 6D C00C
+----
+example.test TYPE21 60 \# 18 000A016D076578616D706C65047465737400 | 000A016D076578616D706C65047465737400
+
+reply kind=24
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0018 0001
+C00C 0018 0001 0000003C 0016 010101010101010101010101010101010101 C00C ABCD
+----
+example.test TYPE24 60 \# 34 010101010101010101010101010101010101076578616D706C65047465737400ABCD | 010101010101010101010101010101010101076578616D706C65047465737400ABCD
+
+reply kind=26
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 001A 0001
+C00C 001A 0001 0000003C 0008 000A C00C 01 6D C00C
+----
+example.test TYPE26 60 \# 32 000A076578616D706C65047465737400016D076578616D706C65047465737400 | 000A076578616D706C65047465737400016D076578616D706C65047465737400
+
+reply kind=30
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 001E 0001
+C00C 001E 0001 0000003C 0003 C00C 62
+----
+example.test TYPE30 60 \# 15 076578616D706C6504746573740062 | 076578616D706C6504746573740062
+
+reply kind=35
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0023 0001
+C00C 0023 0001 0000003C 000D 0001 0002 01 73 03 534950 00 C00C
+----
+example.test TYPE35 60 \# 25 0001000201730353495000076578616D706C65047465737400 | 0001000201730353495000076578616D706C65047465737400
+
+# AFSDB without its number, NAPTR whose string runs past the data: unreadable
+reply kind=18
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0012 0001
+C00C 0012 0001 0000003C 0001 00
+----
+unreadable
+
+reply kind=35
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0023 0001
+C00C 0023 0001 0000003C 0006 0001 0002 FF 73
+----
+unreadable
+
+# a type by its number with no data
+reply kind=257
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0101 0001
+C00C 0101 0001 0000012C 0000
+----
+example.test TYPE257 300 \# 0 | 
+
+# a record with a name of another case is of the name asked for
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 4558414D504C45 04 54455354 00 0001 0001
+C00C 0001 0001 0000012C 0004 C0000201
+----
+EXAMPLE.TEST A 300 192.0.2.1 | C0000201
+
+# none of the type asked for
+reply kind=15
+1234 8180 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 000F 0001
+----
+no records
+
+# not the answer: another id, a question, another question
+reply kind=1
+1235 8180 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+----
+not ours
+
+reply kind=1
+1234 0100 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+----
+not ours
+
+reply kind=1
+1234 8180 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 001C 0001
+----
+not ours
+
+reply kind=1
+1234 8180 0001 0000 0000 0000
+05 6F74686572 04 74657374 00 0001 0001
+----
+not ours
+
+reply kind=1
+1234 81
+----
+not ours
+
+# answer codes, with the question or without it
+reply kind=1
+1234 8183 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+----
+code 3
+
+reply kind=1
+1234 8181 0000 0000 0000 0000
+----
+code 1
+
+# truncated: over UDP asked again; over TCP whole
+reply kind=1
+1234 8380 0001 0000 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+----
+truncated
+
+reply kind=1 tcp
+1234 8380 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000012C 0004 C0000201
+----
+example.test A 300 192.0.2.1 | C0000201
+
+# answers that cannot be read: an A record of 3 bytes, fewer records than
+# said, a name pointing to itself, an MX whose name runs past its data,
+# no question with NOERROR
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0003 C00002
+----
+unreadable
+
+reply kind=1
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0004 C0000201
+----
+unreadable
+
+reply kind=5
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0005 0001
+C00C 0005 0001 0000003C 0002 C02A
+----
+unreadable
+
+reply kind=15
+1234 8180 0001 0002 0000 0000
+07 6578616D706C65 04 74657374 00 000F 0001
+C00C 000F 0001 0000003C 0003 000A 04 6D61696C 00
+C00C 0001 0001 0000003C 0004 C0000201
+----
+unreadable
+
+reply kind=1
+1234 8180 0000 0000 0000 0000
+----
+unreadable
+
+# hostile messages: a header cut short is no answer to the question; a pointer
+# forward (to a root name the reading would otherwise take), a name of 257
+# bytes and data running past the message cannot be read (a pointer loop is
+# a_pointer_loop_is_unreadable, apart, as without the bound it never ends)
+reply kind=1
+1234 8180 0001
+----
+not ours
+
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C024 0001 0001 00000000 0004 C0000201
+----
+unreadable
+
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+3F787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878 3F787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878 3F787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878 3F787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878 00 0001 0001 0000003C 0004 C0000201
+----
+unreadable
+
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0004 C000
+----
+unreadable
+
+# an A record with a byte past its address, and an answer to the question of
+# class CH, are not taken
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0005 C0000201FF
+----
+unreadable
+
+reply kind=1
+1234 8180 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0003
+C00C 0001 0001 0000003C 0004 C0000201
+----
+not ours
+
+# an answer of another opcode than QUERY is not an answer to the question
+reply kind=1
+1234 8980 0001 0001 0000 0000
+07 6578616D706C65 04 74657374 00 0001 0001
+C00C 0001 0001 0000003C 0004 C0000201
+----
+not ours

@@ -1,0 +1,178 @@
+# What promoting the message-send clause has to keep, and why an engine-against-
+# engine sweep is the instrument for it.
+
+# the plain and the ~~ forms as whole clauses, traced: the clause echo, the
+# `>M>` line the send owes, and the RESULT each settles
+program
+trace i
+'abc'~length
+say result
+'abc'~~length
+say result
+----
+rc> 0
+out> 3
+out> abc
+err>      2 *-* 'abc'~length
+err>        >L>   "abc"
+err>        >M>   "LENGTH" => "3"
+err>      3 *-* say result
+err>        >V>   RESULT => "3"
+err>        >>>   "3"
+err>      4 *-* 'abc'~~length
+err>        >L>   "abc"
+err>        >M>   "LENGTH" => "abc"
+err>      5 *-* say result
+err>        >V>   RESULT => "abc"
+err>        >>>   "abc"
+
+# a send inside a DO, whose clause echo and value lines carry the body's own
+# indent and re-fire on every pass
+program
+trace i
+do ii = 1 to 2
+  'abc'~length
+end
+say result
+----
+rc> 0
+out> 3
+err>      2 *-* do ii = 1 to 2
+err>        >L>   "1"
+err>        >L>   "2"
+err>        >K>   "TO" => "2"
+err>        >=>   II <= "1"
+err>      3 *-*   'abc'~length
+err>        >L>     "abc"
+err>        >M>     "LENGTH" => "3"
+err>      4 *-* end
+err>      2 *-* do ii = 1 to 2
+err>        >V>     II => "1"
+err>        >>>     "1"
+err>        >>>     "2"
+err>        >=>     II <= "2"
+err>      3 *-*   'abc'~length
+err>        >L>     "abc"
+err>        >M>     "LENGTH" => "3"
+err>      4 *-* end
+err>      2 *-* do ii = 1 to 2
+err>        >V>     II => "2"
+err>        >>>     "2"
+err>        >>>     "3"
+err>        >=>     II <= "3"
+err>      5 *-* say result
+err>        >V>   RESULT => "3"
+err>        >>>   "3"
+
+# the failing clause's own site, resolved from inside a DO: the method's
+# traceback line above the sending clause, at that clause's own indent
+program
+say 'before'
+do ii = 1 to 1
+  'abc'~length(1)
+end
+----
+rc> 163
+out> before
+err>      3 *-*   'abc'~length(1)
+err> Error 93 running /nonexistent/ir-dual-case.rex line 3:
+err> Error 93.902:
+
+# a send inside an INTERPRET fragment, which is a body of its own with its own
+# clause line and its own driver entry
+program
+trace i
+interpret "'abc'~length"
+say result
+----
+rc> 0
+out> 3
+err>      2 *-* interpret "'abc'~length"
+err>        >L>   "'abc'~length"
+err>        >>>   "'abc'~length"
+err>      2 *-* 'abc'~length
+err>        >L>   "abc"
+err>        >M>   "LENGTH" => "3"
+err>      3 *-* say result
+err>        >V>   RESULT => "3"
+err>        >>>   "3"
+
+# a SIGNAL ON SYNTAX trap over a failing send: `sigl` is the sending clause's
+# own line, which is what says the clause the region opened is the one the
+# condition was raised in
+program
+signal on syntax name oops
+'abc'~nosuch
+say 'not reached'
+exit
+oops:
+say 'trapped' rc 'at line' sigl
+say condition('D')
+----
+rc> 0
+out> trapped 97 at line 2
+out> 
+
+# the message-assignment form, whose name gains its `=` inside the same clause
+program
+x = 'abc'
+say 'before'
+x[1] = 2
+----
+rc> 159
+out> before
+err>      3 *-* x[1] = 2
+err> Error 97 running /nonexistent/ir-dual-case.rex line 3:
+err> Error 97.1:
+
+# a ~~ clause on a method that answers nothing leaves RESULT the receiver
+# rather than dropping it, and one with arguments, an omitted one among them,
+# or a scope override traces its arguments and then `>M>` with the receiver,
+# which RESULT then holds
+program
+a = .k~new
+result = 'unset'
+a~~none
+say (result == a)
+trace i
+a~~m(1, , 2)
+say result~class
+a~~m:.k(3)
+say result~class
+exit
+::class k
+::method none
+  return
+::method m
+  say 'm' arg()
+  return 'answer'
+----
+rc> 0
+out> 1
+out> m 3
+out> The K class
+out> m 1
+out> The K class
+err>      6 *-* a~~m(1, , 2)
+err>        >V>   A => "a K"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >A>   ""
+err>        >L>   "2"
+err>        >A>   "2"
+err>        >M>   "M" => "a K"
+err>      7 *-* say result~class
+err>        >V>   RESULT => "a K"
+err>        >M>   "CLASS" => "The K class"
+err>        >>>   "The K class"
+err>      8 *-* a~~m:.k(3)
+err>        >V>   A => "a K"
+err>        >E>   .K => "The K class"
+err>        >L>   "3"
+err>        >A>   "3"
+err>        >M>   "M" => "a K"
+err>      9 *-* say result~class
+err>        >V>   RESULT => "a K"
+err>        >M>   "CLASS" => "The K class"
+err>        >>>   "The K class"
+err>     10 *-* exit

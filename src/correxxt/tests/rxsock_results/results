@@ -1,0 +1,1071 @@
+# Loading (extensions-behaviour.md, "Loading"): not loaded by default; a
+# package library by every route; SockLoadFuncs and SockDropFuncs answer
+# the null string and write nothing.
+program
+say rxfuncquery('SockSocket')
+signal on syntax
+say SockSocket('AF_INET', 'SOCK_STREAM', 0)
+syntax: say condition('o')~code
+say .context~package~loadLibrary('RXSOCK') .context~package~loadLibrary('rxsock')
+say rxfuncquery('SockSocket') rxfuncquery('socksoclose') rxfuncquery('SockPSock_Errno')
+say rxfuncadd('SockLoadFuncs', 'rxsock', 'SockLoadFuncs')
+say '['SockLoadFuncs()']['SockLoadFuncs('x')']['SockDropFuncs()']'
+say SockVersion()
+----
+rc 0
+[stdout]
+1
+43.1
+0 1
+0 0 0
+0
+[][][]
+5.3.0
+[stderr]
+
+# Argument conversion: arity, omitted arguments, 32-bit integers, doubles,
+# strings with no string value, and the routine failures of bad names.
+eval
+SockVersion(1)
+SockInit(1)
+SockSock_Errno(1)
+SockGetHostId(1)
+SockGetHostName(1)
+SockLoadFuncs(1, 2)
+SockDropFuncs(1)
+SockPSock_Errno(1, 2)
+SockClose()
+SockClose(,)
+SockClose('x')
+SockClose(1.5)
+SockClose(2147483648)
+SockClose(' 99999 ')
+SockSoClose(99999)
+SockSend(99999)
+SockSend(99999, .object~new)
+SockSend(99999, 'x', 'MSG_OOB', 1)
+SockRecv(99999, 'v')
+SockRecv(99999, 'v', 'x')
+SockRecv(99999, 'v', -1)
+SockShutDown(99999, 'x')
+SockShutDown(99999, 0)
+SockListen(99999, 'x')
+SockListen(99999, 1)
+SockSelect(, , , 'x')
+SockSelect(, , , , 1)
+SockSelect(, , , 0)
+SockGetHostByAddr('127.0.0.1', 'g.', 'x')
+SockGetHostByAddr('127.0.0.1')
+SockSendTo(99999, 'x')
+SockSendTo(99999, 'x', 'a', 'b', 'c')
+SockRecvFrom(99999, 'v', 1)
+SockRecvFrom(99999, 'v', 1, 'a', 'b', 'c')
+SockAccept(99999, 'x.', 1)
+SockAccept()
+SockBind(99999)
+SockSocket()
+SockSocket('AF_INET', 'SOCK_STREAM')
+SockSocket(, 'SOCK_STREAM', '0')
+SockSocket('AF_INET6', 'SOCK_STREAM', '0')
+SockSocket('AF_INET', 'SOCK_SEQPACKET', '0')
+SockSocket('AF_INET', 'SOCK_STREAM', '6')
+SockGetSockOpt(99999, 'IPPROTO_TCP', 'SO_TYPE', 'v')
+SockSetSockOpt(99999, 'IPPROTO_TCP', 'SO_TYPE', 1)
+SockIoctl(99999, 'FIONBIO', 'x')
+SockIoctl(99999, 'FIONBIO', 1)
+SockIoctl(99999, 'FIONREAD', 'v')
+SockIoctl(99999, 'BOGUS', 1)
+----
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.922
+ERR 88.901
+ERR 88.901
+ERR 88.907
+ERR 88.907
+ERR 88.907
+"-1"
+"-1"
+ERR 88.901
+ERR 88.909
+ERR 88.922
+ERR 88.901
+ERR 88.907
+ERR 40.1
+ERR 88.907
+"-1"
+ERR 88.907
+"-1"
+ERR 88.921
+ERR 88.922
+"0"
+ERR 88.907
+ERR 88.901
+ERR 88.901
+ERR 88.922
+ERR 88.901
+ERR 88.922
+ERR 88.922
+ERR 88.901
+ERR 88.901
+ERR 88.901
+ERR 88.901
+ERR 88.901
+ERR 40.1
+ERR 40.1
+ERR 40.1
+ERR 40.1
+ERR 40.1
+ERR 40.1
+"-1"
+"-1"
+"-1"
+
+# errno and h_errno: set by most routines, symbolically for the socket
+# errors and in decimal for the rest; not by SockVersion, SockSock_Errno,
+# the loaders, a stem argument that names no stem, an
+# unknown ioctl, or SO_TYPE and SO_ERROR set.
+program
+c = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+call t "SockVersion()"
+call t "SockInit()"
+call t "SockGetHostName() \== ''"
+call t "SockDropFuncs()"
+call t "SockLoadFuncs()"
+call t "SockClose(9999)"
+call t "SockSoClose(9999)"
+call t "SockSocket('AF_INET','SOCK_STREAM','0') > 0"
+call t "SockSocket(' af_inet ', ' sock_dgram ', ' ipproto_udp ') > 0"
+call t "SockGetHostByName('127.1', 'h.')"
+call t "SockGetHostByAddr('127.0.0.1', 'h.', 7)"
+call t "SockGetHostByAddr('127.0.0.1', 'h.', 10)"
+call t "SockGetSockName(c, 'h.')"
+call t "SockGetSockName(c, '1h.')"
+call t "SockGetSockName(c, '')"
+call t "SockGetPeerName(c, 'h.')"
+call t "SockIoctl(c, 'bogus', 1)"
+call t "SockSetSockOpt(c, 'SOL_SOCKET', 'SO_TYPE', 1)"
+call t "SockSetSockOpt(c, 'SOL_SOCKET', 'SO_ERROR', 1)"
+call t "SockSetSockOpt(c, 'SOL_SOCKET', 'SO_BOGUS', 1)"
+call t "SockGetSockOpt(c, 'SOL_SOCKET', 'SO_BOGUS', 'v') v"
+call t "SockShutDown(c, 0)"
+call t "SockShutDown(c, 5)"
+call t "SockSelect(,,,0)"
+exit
+t: procedure expose c
+  drop errno h_errno
+  interpret 'r = ' arg(1)
+  say left(arg(1), 60) '=>' r '|' errno '|' h_errno
+  return
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+SockVersion()                                                => 5.3.0 | ERRNO | H_ERRNO
+SockInit()                                                   => 0 | 0 | 0
+SockGetHostName() \== ''                                     => 1 | 0 | 0
+SockDropFuncs()                                              =>  | ERRNO | H_ERRNO
+SockLoadFuncs()                                              =>  | ERRNO | H_ERRNO
+SockClose(9999)                                              => -1 | 9 | 0
+SockSoClose(9999)                                            => -1 | 9 | 0
+SockSocket('AF_INET','SOCK_STREAM','0') > 0                  => 1 | 0 | 0
+SockSocket(' af_inet ', ' sock_dgram ', ' ipproto_udp ') > 0 => 1 | 0 | 0
+SockGetHostByName('127.1', 'h.')                             => 1 | 0 | 0
+SockGetHostByAddr('127.0.0.1', 'h.', 7)                      => 0 | EAFNOSUPPORT | 0
+SockGetHostByAddr('127.0.0.1', 'h.', 10)                     => 0 | EAFNOSUPPORT | 0
+SockGetSockName(c, 'h.')                                     => 0 | 0 | 0
+SockGetSockName(c, '1h.')                                    => 0 | ERRNO | H_ERRNO
+SockGetSockName(c, '')                                       => 0 | ERRNO | H_ERRNO
+SockGetPeerName(c, 'h.')                                     => -1 | ENOTCONN | 0
+SockIoctl(c, 'bogus', 1)                                     => -1 | ERRNO | H_ERRNO
+SockSetSockOpt(c, 'SOL_SOCKET', 'SO_TYPE', 1)                => -1 | ERRNO | H_ERRNO
+SockSetSockOpt(c, 'SOL_SOCKET', 'SO_ERROR', 1)               => -1 | ERRNO | H_ERRNO
+SockSetSockOpt(c, 'SOL_SOCKET', 'SO_BOGUS', 1)               => -1 | ENOPROTOOPT | 0
+SockGetSockOpt(c, 'SOL_SOCKET', 'SO_BOGUS', 'v') v           => -1 0 | ENOPROTOOPT | 0
+SockShutDown(c, 0)                                           => -1 | ENOTCONN | 0
+SockShutDown(c, 5)                                           => -1 | 22 | 0
+SockSelect(,,,0)                                             => 0 | 0 | 0
+[stderr]
+
+# The options rustix and nix do not name, by raw number as C ints:
+# SO_DEBUG, SO_RCVLOWAT, SO_SNDLOWAT and SO_USELOOPBACK (64 on Linux); a
+# negative or closed descriptor answers EBADF.
+program
+c = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+call t "SockGetSockOpt(c, 'SOL_SOCKET', 'SO_DEBUG', 'v') v"
+call t "SockGetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v"
+call t "SockSetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 5)"
+call t "SockGetSockOpt(c, 'SOL_SOCKET', 'so_rcvlowat', 'v') v"
+call t "SockSetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', ' 7x')"
+call t "SockGetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v"
+call t "SockGetSockOpt(9999, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v"
+call t "SockSetSockOpt(9999, 'SOL_SOCKET', 'SO_DEBUG', 1)"
+call t "SockGetSockOpt(-1, 'SOL_SOCKET', 'SO_DEBUG', 'v') v"
+call t "SockListen(-1, 1)"
+exit
+t: procedure expose c
+  drop errno h_errno
+  interpret 'r = ' arg(1)
+  say left(arg(1), 60) '=>' r '|' errno '|' h_errno
+  return
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+SockGetSockOpt(c, 'SOL_SOCKET', 'SO_DEBUG', 'v') v           => 0 0 | 0 | 0
+SockGetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v        => 0 1 | 0 | 0
+SockSetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 5)            => 0 | 0 | 0
+SockGetSockOpt(c, 'SOL_SOCKET', 'so_rcvlowat', 'v') v        => 0 5 | 0 | 0
+SockSetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', ' 7x')        => 0 | 0 | 0
+SockGetSockOpt(c, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v        => 0 7 | 0 | 0
+SockGetSockOpt(9999, 'SOL_SOCKET', 'SO_RCVLOWAT', 'v') v     => -1 0 | 9 | 0
+SockSetSockOpt(9999, 'SOL_SOCKET', 'SO_DEBUG', 1)            => -1 | 9 | 0
+SockGetSockOpt(-1, 'SOL_SOCKET', 'SO_DEBUG', 'v') v          => -1 0 | 9 | 0
+SockListen(-1, 1)                                            => -1 | 9 | 0
+[stderr]
+
+# A receive on a blocking stream socket that is listening does not wait for
+# a connection: it fails at once with ENOTCONN, as on one never bound.
+program
+srv = SockSocket("AF_INET", "SOCK_STREAM", 0)
+a.family = "AF_INET"; a.port = 0; a.addr = "127.0.0.1"
+call SockBind srv, "a."
+call SockListen srv, 5
+say SockRecv(srv, "d", 10) errno
+say SockRecvFrom(srv, "d", 10, 0, "f.") errno
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+-1 ENOTCONN
+-1 ENOTCONN
+[stderr]
+
+# The stream data path: NULs kept, MSG_PEEK, FIONREAD into a variable,
+# a compound variable as the target, FIONBIO's EWOULDBLOCK, end of file
+# once a shutdown has arrived (macOS delivers it to loopback a moment later), EPIPE without dying, and a negative length.
+program
+l = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind l, 'a.'; call SockGetSockName l, 'a.'; call SockListen l, 5
+c = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+call SockConnect c, 'a.'
+s = SockAccept(l)
+say 'send' SockSend(c, 'hello'||'00'x||'x') errno
+call SysSleep 0.1
+say 'recv' SockRecv(s, 'buf', 3) c2x(buf) errno
+say 'peek' SockRecv(s, 'buf', 100, 'msg_peek bogus') c2x(buf)
+say 'ioctl' SockIoctl(s, 'fionread', 'n') n
+say 'recv' SockRecv(s, 'x.y', 100) c2x(x.y)
+say 'nbio' SockIoctl(s, 'FIONBIO', ' 1 ') errno
+say 'recv' SockRecv(s, 'buf', 100) '['buf']' errno
+say 'shut' SockShutDown(c, 1) errno
+call SysSleep 0.1
+say 'recv' SockRecv(s, 'buf', 100) '['buf']' errno
+say 'close' SockClose(s)
+call SysSleep 0.1
+say 'send' SockSend(c, 'more') errno
+call SysSleep 0.1
+say 'send' SockSend(c, 'more') errno
+signal on syntax
+say 'recv' SockRecv(c, 'buf', -1)
+syntax: say 'ERR' condition('o')~code
+say SockClose(c) SockClose(l)
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+send 7 0
+recv 3 68656C 0
+peek 4 6C6F0078
+ioctl 0 4
+recv 4 6C6F0078
+nbio 0 0
+recv -1 [] EWOULDBLOCK
+shut 0 0
+recv 0 [] 0
+close 0
+send -1 32
+send -1 32
+ERR 40.1
+0 0
+[stderr]
+
+# SockSelect: each set rewritten with its ready sockets in order, elements
+# above the new count left; a timeout rewrites nothing; a negative timeout
+# is 0; a set whose count is not a whole number, that names no stem, or
+# whose name has a tail, takes no part; a closed descriptor answers -1 with
+# errno 9, one past the descriptor table is never ready; the sockets
+# written back are numbers.
+program
+l = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind l, 'a.'; call SockGetSockName l, 'a.'; call SockListen l, 5
+c = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+call SockConnect c, 'a.'
+s = SockAccept(l)
+r.0 = 3; r.1 = s; r.2 = c; r.3 = l; r.4 = 'keep'
+w.0 = 2; w.1 = s; w.2 = c
+say 'sel' SockSelect('r.', 'w.', , 0) r.0 r.4 w.0 (w.1 = s) (w.2 = c) errno
+r.0 = 2; r.1 = s; r.2 = c
+say 'sel' SockSelect('r.', , , 0.2) r.0 (r.1 = s) (r.2 = c) errno
+call SockSend c, 'x'
+r.0 = 2; r.1 = s; r.2 = c
+say 'sel' SockSelect('r.', , , ) r.0 (r.1 = s) errno
+r.0 = 2; r.1 = c; r.2 = s
+say 'sel' SockSelect('r.', , , -5) r.0 (r.1 = s)
+r.0 = 'x'; r.1 = s
+say 'sel' SockSelect('r.', '', , 0) r.0 (r.1 = s)
+q.x0 = 1; q.x1 = s; q.0 = 1; q.1 = s
+say 'sel' SockSelect('q.x', , , 0) q.x0
+say 'sel' SockSelect('q', , , 0) q.0
+z. = .stem~new; z.0 = 1; z.1 = s
+say 'sel' SockSelect(z., , , 0) z.0
+e.0 = 1; e.1 = 50
+say 'sel' SockSelect(, , 'e.', 0) errno e.0 e.1
+e.0 = 1; e.1 = 9999
+say 'sel' SockSelect(, , 'e.', 0) errno e.0 e.1
+e.0 = ' 1 '; e.1 = ' 1.0 '
+say 'sel' SockSelect(, 'e.', , 0) errno e.0 e.1
+say SockClose(c) SockClose(s) SockClose(l)
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+sel 2 0 keep 2 1 1 0
+sel 0 2 1 1 0
+sel 1 1 1 0
+sel 1 1 1
+sel 0 x 1
+sel 0 1
+sel 1 1
+sel 1 1
+sel -1 9 1 50
+sel 0 0 1 9999
+sel 1 0 1 1
+0 0 0
+[stderr]
+
+# SockSelect with an entry that is not a number: the oracle ends with
+# SIGSEGV; this crate raises 40.1 (Deviation 88).
+ruled
+w.0 = 2; w.1 = 1; w.2 = 'z'
+signal on syntax
+call SockSelect , 'w.', , 0
+say 'not raised'
+exit
+syntax: say condition('o')~code
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+40.1
+[stderr]
+
+# Host lookups that do not depend on the host's names: a numeric name is
+# its own address, an invalid one and the null string find nothing, and a
+# domain other than AF_INET answers EAFNOSUPPORT. A lookup that finds
+# nothing sets errno to C's errno, which an invalid numeric name leaves as
+# the interpreter's own I/O left it, so those are not shown.
+program
+say SockGetHostByName('127.1', 'h.') h.name h.addrtype h.addr h.addr.0 h.addr.1 h.alias.0
+say SockGetHostByName('1.2.3.4.5', 'h2.') h2.name
+say SockGetHostByName('', 'h3.')
+say SockGetHostByAddr('127.0.0.1', 'h4.', 7) errno h4.name
+say SockGetHostByName('127.1', '') SockGetHostByName('127.1', '1abc')
+say SockGetHostByName('127.0.0.1', 'q.ab.') q.ab.name q.ab.addr
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+1 127.1 AF_INET 127.0.0.1 1 127.0.0.1 0
+0 H2.NAME
+0
+0 EAFNOSUPPORT H4.NAME
+0 0
+1 127.0.0.1 127.0.0.1
+[stderr]
+
+# SockPSock_Errno writes to standard error.
+program
+say '['SockPSock_Errno('hi there')']'
+call SockPSock_Errno
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+[]
+[stderr]
+RxSOCK Error: hi there
+RxSOCK Error: 
+
+# Blocking calls block only their own activity: an accept and then a
+# receive wait in a second activity while the first runs, connects and
+# sends (extensions-behaviour.md, "SockAccept, SockRecv ... block only the
+# calling activity").
+program
+l = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind l, 'a.'; call SockGetSockName l, 'a.'; call SockListen l, 1
+m = .waiter~new~start('serve', l)
+call SysSleep 0.3
+say 'main runs while the accept waits'
+c = SockSocket('AF_INET', 'SOCK_STREAM', '0')
+r = SockConnect(c, 'a.')
+call SysSleep 0.3
+say 'connect' r
+say 'main runs while the receive waits'
+r = SockSend(c, 'hello')
+call SysSleep 0.3
+say 'send' r
+say 'result' m~result
+say SockClose(c) SockClose(l)
+::requires 'rxsock' LIBRARY
+::class waiter
+::method serve
+  use arg l
+  s = SockAccept(l)
+  say 'accepted' (s > 0)
+  n = SockRecv(s, 'buf', 100)
+  say 'received' n buf errno
+  call SockClose s
+  return buf
+----
+rc 0
+[stdout]
+main runs while the accept waits
+accepted 1
+connect 0
+main runs while the receive waits
+received 5 hello 0
+send 5
+result hello
+0 0
+[stderr]
+
+# A select with a timeout and a receive under SO_RCVTIMEO wait out their
+# time and answer as the OS calls do, and another activity runs meanwhile.
+program
+d = SockSocket('AF_INET', 'SOCK_DGRAM', '0')
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind d, 'a.'
+m = .ticker~new~start('tick')
+r.0 = 1; r.1 = d
+say 'select' SockSelect('r.', , , 0.3) r.0 (r.1 = d)
+call SockSetSockOpt d, 'SOL_SOCKET', 'SO_RCVTIMEO', 300
+say 'recv' SockRecv(d, 'v', 10) '['v']' errno
+say 'ticks' m~result
+::requires 'rxsock' LIBRARY
+::class ticker
+::method tick
+  do i = 1 to 3
+    call SysSleep 0.05
+  end
+  return i - 1
+----
+rc 0
+[stdout]
+select 0 1 1
+recv -1 [] EWOULDBLOCK
+ticks 3
+[stderr]
+
+# socket.cls against a local listener (PR 4 plan, Review Focus 4): connect,
+# send, receive and close, no descriptor left open by the session, and a
+# refused connection answered as -1 with errno ECONNREFUSED, by StreamSocket
+# as NOTREADY.
+program
+call SysFileTree '/proc/self/fd/*', 'before.', 'O'
+server = .Socket~new
+say 'reuse' server~setOption('SO_REUSEADDR', 1)
+say 'bind' server~bind(.InetAddress~new('127.0.0.1', 0))
+port = server~getSockName~port
+say 'listen' server~listen(1)
+m = .echo~new~start('serve', server)
+client = .Socket~new
+say 'connect' client~connect(.InetAddress~new('localhost', port)) client~errno
+say 'send' client~send('ping')
+say 'recv' client~recv(100)
+say 'peer' client~getPeerName~address (client~getPeerName~port = port) client~getPeerName~family
+say 'close' client~close client~string
+say 'close' client~close client~errno
+say 'served' m~result
+say 'close' server~close
+call SysFileTree '/proc/self/fd/*', 'after.', 'O'
+say 'leaked' after.0 - before.0
+refused = .Socket~new
+say 'refused' refused~connect(.InetAddress~new('127.0.0.1', port)) refused~errno
+say 'closed' refused~close
+s = .StreamSocket~new('127.0.0.1', port)
+say 'stream' s~open s~state '['s~description']' (s~string = '127.0.0.1:'port)
+say 'lineout' s~lineOut('x') s~lineIn s~charIn
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::class echo
+::method serve
+  use arg server
+  connection = server~accept
+  data = connection~recv(100)
+  connection~send(data)
+  connection~close
+  return data
+----
+rc 0
+[stdout]
+reuse 0
+bind 0
+listen 0
+connect 0 0
+send 4
+recv ping
+peer 127.0.0.1 1 AF_INET
+close 0 -1
+close -1 9
+served ping
+close 0
+leaked 0
+refused -1 ECONNREFUSED
+closed 0
+stream NOTREADY: ECONNREFUSED NOTREADY [NOTREADY: ECONNREFUSED] 1
+lineout 0  
+[stderr]
+
+# socket.cls's argument errors and its class methods.
+eval-packages
+.Socket~new('AF_INET6')
+.Socket~new(0)
+.Socket~new(1.5)
+.Socket~new('AF_INET6', 'SOCK_STREAM')
+.Socket~new(, 'SOCK_SEQPACKET')
+.Socket~new(, , 6)
+.Socket~new(, , 'ipproto_udp')~string > 0
+.Socket~new(1, 2, 3, 4)
+.Socket~new~errno
+.Socket~new~getOption
+.Socket~new~getOption('bogus')
+.Socket~new~getOption('so_keepalive', '')
+.Socket~new~getOption('so_type')
+.Socket~new~getOption('so_linger')
+.Socket~new~setOption
+.Socket~new~setOption(, .true)
+.Socket~new~setOption('so_keepalive', '')
+.Socket~new~setOption('so_keepalive', .true)
+.Socket~new~setOption('so_type', 0)
+.Socket~new~setOption('so_error', 0)
+.Socket~new~setOption('SO_LINGER', '1 5')
+.Socket~new~bind('127.0.0.1')
+.Socket~new~connect(.object~new)
+.Socket~new~listen(-1)
+.Socket~new~listen('x')
+.Socket~new~recv(-1)
+.Socket~new~recv(0)
+.Socket~new~recvFrom(0, .InetAddress~new('127.0.0.1', 1))
+.Socket~new~recvFrom(5, 'x')
+.Socket~new~select(.array~new, .array~new, .array~new)
+.Socket~new~select('x', .array~new, .array~new, 0)
+.Socket~new~select(.array~new, .array~new, .array~new, 0)
+.Socket~new~ioctl('FIONREAD', 'x')
+.Socket~new~ioctl('bogus', 1)
+.Socket~new~getPeerName
+.Socket~new~getSockName~address
+.Socket~new~getSockName~family
+.Socket~gethostbyname
+.Socket~gethostbyaddr('127.0.0.1', 1)
+.Socket~gethostid('x')
+.Socket~gethostbyaddr('127.0.0.1')~name
+.Socket~gethostbyname('127.1')~address
+.InetAddress~new('127.0.0.1')
+.InetAddress~new('127.0.0.1', 1, 'AF_INET', 4)
+.InetAddress~new('127.0.0.1', 70000)
+.InetAddress~new('127.0.0.1', 'x')
+.InetAddress~new('127.0.0.1', 1, 'af_inet6')
+.InetAddress~new('127.0.0.1', 1, 'af_inet')~family
+.InetAddress~new('1.2.3.4.5', 1)~address
+.InetAddress~new('INADDR_any', 1)~address
+.InetAddress~new('127.0.0.1', ' 80 ')~port
+.HostInfo~new('')
+.HostInfo~new('a', 'b')
+.HostInfo~new('127.1')~addr
+.HostInfo~new('127.1')~alias
+.HostInfo~new('no.such.invalid')~address
+.HostInfo~new('no.such.invalid')~addr
+.HostInfo~new('127.1')~makeStem['!ADDR.0']
+----
+ERR 88.905
+ERR 88.905
+ERR 88.905
+ERR 93.914
+ERR 93.914
+ERR 93.914
+"0"
+ERR 93.902
+"0"
+ERR 93.901
+ERR 93.914
+ERR 93.902
+"STREAM"
+"0 0"
+ERR 93.901
+ERR 93.903
+ERR 93.907
+"0"
+"The NIL object"
+"The NIL object"
+"0"
+ERR 88.914
+ERR 88.914
+ERR 88.904
+ERR 88.904
+ERR 88.911
+"The NIL object"
+ERR 88.905
+ERR 88.914
+ERR 93.901
+ERR 88.914
+"0"
+"0"
+"The NIL object"
+"The NIL object"
+"0.0.0.0"
+"AF_INET"
+ERR 93.901
+ERR 93.902
+ERR 93.902
+"localhost"
+"127.0.0.1"
+ERR 93.901
+ERR 93.902
+ERR 88.907
+ERR 88.907
+ERR 93.914
+"AF_INET"
+"1.2.3.4.5"
+"INADDR_any"
+" 80 "
+ERR 93.901
+ERR 93.902
+Array[1]: 127.0.0.1
+Array[0]: 
+""
+Array[0]: 
+"1"
+
+# Public class IDs retain the exact spelling of their bundled declarations.
+program
+do name over .array~of('socket.cls', 'streamsocket.cls', 'mime.cls', 'smtp.cls', 'rxregexp.cls')
+  pkg = .context~package~loadPackage(name)
+  classes = pkg~publicClasses
+  do key over classes~allIndexes~sort
+    say name key classes[key]~id
+  end
+end
+----
+rc 0
+[stdout]
+socket.cls HOSTINFO HOSTINFO
+socket.cls INETADDRESS INETADDRESS
+socket.cls SOCKET Socket
+streamsocket.cls STREAMSOCKET StreamSocket
+mime.cls MIMEMULTIPART MIMEMULTIPART
+mime.cls MIMEPART MIMEPART
+smtp.cls SMTP SMTP
+smtp.cls SMTPMSG SMTPMSG
+rxregexp.cls REGULAREXPRESSION RegularExpression
+[stderr]
+
+# mime.cls: a part's string byte for byte, its headers only where set, a
+# lone period doubled, and a multipart's boundary and part layout.
+program
+p = .mimepart~new
+say c2x(p~string)
+say c2x(p~crlf) c2x(.mimepart~crlf)
+p~addContent('one')
+p~addContent('.')
+p~addContent('..')
+p~encoding = '7bit'; p~id = '<id>'; p~description = 'desc'; p~disposition = 'inline'
+say p~string~changeStr('0d0a'x, '|')
+q = .mimepart~new('')
+say q~string~changeStr('0d0a'x, '|')
+m = .mimemultipart~new
+say m~type m~encoding '['m~id']'
+text = m~string
+parse var text 'boundary="' boundary '"'
+say text~changeStr(boundary, 'B')~changeStr('0d0a'x, '|')
+say boundary~left(22) boundary~right(2) (boundary~length > 26)
+m~addPart(p)
+m~addPart(.mimepart~new('text/html'))
+text = m~string
+parse var text 'boundary="' boundary '"'
+say text~changeStr(boundary, 'B')~changeStr('0d0a'x, '|')
+signal on syntax
+m~addPart(.mimemultipart~new)
+syntax: say condition('o')~code
+::requires 'mime.cls'
+----
+rc 0
+[stdout]
+4D494D452D56657273696F6E3A20312E300D0A436F6E74656E742D547970653A20746578742F706C61696E0D0A0D0A0D0A
+0D0A 0D0A
+MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|..|..||
+MIME-Version: 1.0|||
+multipart/mixed  []
+MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||
+===ooRexx=Mime=Part=== == 1
+MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version: 1.0|Content-Type: text/plain|Content-Transfer-Encoding: 7bit|Content-ID: <id>|Content-Description: desc|Content-Disposition: inline||one|..|..|||--B|MIME-Version: 1.0|Content-Type: text/html||||--B--|
+93.948
+[stderr]
+
+# smtp.cls without a server: its defaults, the content setter, and a
+# refused connection. Its localhost, which Deviation 219 makes the host's
+# name with no setter, is on the spec's smtp page.
+program
+msg = .smtpmsg~new
+say '['msg~from']['msg~subject']['msg~content']' msg~recipients~items
+msg~content = 'plain'
+say msg~content
+msg~content = .mimepart~new
+say msg~content~changeStr('0d0a'x, '|')
+signal on syntax name e1
+msg~content = .object~new
+e1: say condition('o')~code
+m = .smtp~new
+say '['m~authid']['m~password']['m~response']' m~cmdresponse~items m~debug
+say m~connect('127.0.0.1:1') '['m~cmdresponse~toString('L', '|')']'
+say m~connect('127.0.0.1:x')
+signal on syntax name e2
+m~send('x')
+e2: say condition('o')~code
+say m~connect('127.0.0.1:1')
+::requires 'smtp.cls'
+----
+rc 0
+[stdout]
+[][][] 0
+plain
+MIME-Version: 1.0|Content-Type: text/plain|||
+93.948
+[][][] 0 0
+-1 []
+-1
+93.948
+-1
+[stderr]
+
+# smtp.cls's smtperrno is the null string until a command has been answered,
+# also after a refused connection (Deviation 216: ooRexx's own smtp.cls
+# answers SMTPERRNO, the attribute's name, but both sides run this crate's).
+program
+m = .smtp~new
+say '['m~smtperrno']'
+say m~connect('127.0.0.1:1') '['m~smtperrno']'
+::requires 'smtp.cls'
+----
+rc 0
+[stdout]
+[]
+-1 []
+[stderr]
+
+# smtp.cls connect sets an authid or password it is not given to the null
+# string, also where it fails before connecting (#1349, measured on ooRexx
+# r13878 with its own smtp.cls).
+program
+m = .smtp~new
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:1') '['m~authid']['m~password']'
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:x', 'a') '['m~authid']['m~password']'
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:1', , 'b') '['m~authid']['m~password']'
+::requires 'smtp.cls'
+----
+rc 0
+[stdout]
+-1 [][]
+-1 [a][]
+-1 [][b]
+[stderr]
+
+# The interpreter's own descriptors (the timer's wake socket the signal
+# handler writes to, its deadline timer) sit at 1000 and above and are not
+# a program's to close: closing every lower number and refilling it with
+# sockets leaves a later HALT trapped, and closing the interpreter's numbers
+# fails as for a closed one (PR 4 review I3). Measured on the oracle, which
+# holds nothing at 1000 to 1003.
+program
+call on halt name caught
+say SockClose(1000) SockClose(1001) SockClose(1002) SockSock_Errno() SysClose(1003) SysGeterrno()
+do n = 3 to 999
+  call SockClose n
+end
+do 24
+  call SockSocket 'AF_INET', 'SOCK_DGRAM', 0
+end
+call SysKill SysGetpid(), 2
+call SysSleep 0.3
+say 'after'
+exit
+caught:
+  say 'halt trapped'
+  return
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+-1 -1 -1 9 -1 9
+halt trapped
+after
+[stderr]
+
+# SIGINT during a blocked SockSend raises HALT on the SockSend line (PR 4
+# review M1).
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+'(sleep 0.5; kill -INT' SysGetpid()') >/dev/null 2>&1 &'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0)
+say 'next clause'
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 252
+[stdout]
+[stderr]
+     9 *-* n = SockSend(c, copies('x', 50000000))
+Error 4 running {dir}/probe.rex line 9:
+Error 4.1:
+
+# A SIGINT a CALL ON HALT traps ends a blocked SockSend that has sent part of
+# its string: the send answers the count sent, with errno 0, and the handler
+# runs after it. The count is the socket buffers' size, so only its range is
+# shown.
+program
+call on halt name caught
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+'(sleep 0.5; kill -INT' SysGetpid()') >/dev/null 2>&1 &'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno
+say 'next clause'
+exit
+caught:
+  say 'halt trapped'
+  return
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+sent 1 1 0
+halt trapped
+next clause
+[stderr]
+
+# A send longer than the socket's buffers on a blocking socket, while another
+# activity receives: the send waits for room without holding up the receiver,
+# and sends all of it.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+counting = .peer~new~start('count', k)
+call SysSleep 0.2
+say 'send' SockSend(c, copies('0123456789', 400000)) errno
+say 'close' SockClose(c)
+say 'received' counting~result
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg k
+  n = 0
+  do while SockRecv(k, 'data', 65536) > 0
+    n = n + length(data)
+  end
+  return n
+----
+rc 0
+[stdout]
+send 4000000 0
+close 0
+received 4000000
+[stderr]
+
+# StreamSocket's charOut over a non-blocking socket whose peer reads only
+# later: it sends one part after another until a send fails, answers the
+# characters written, and raises NOTREADY.
+program
+server = .Socket~new
+say 'bind' server~bind(.InetAddress~new('127.0.0.1', 0))
+say 'listen' server~listen(1)
+client = .Socket~new
+say 'connect' client~connect(server~getSockName)
+accepted = server~accept
+say 'nonblocking' client~ioctl('FIONBIO', 1)
+stream = .StreamSocket~new(client)
+counting = .peer~new~start('count', accepted)
+call on notready name failed
+written = stream~charOut(copies('0123456789', 400000))
+say 'written' (written > 0) (written < 4000000) stream~state
+say 'close' stream~close
+say 'all' (counting~result = written)
+exit
+failed:
+  say 'notready' condition('c') condition('o')~additional~toString('L', ',')
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg s
+  call SysSleep 0.5
+  n = 0
+  do forever
+    data = s~recv(65536)
+    if data == .nil | data == '' then leave
+    n = n + data~length
+  end
+  return n
+----
+rc 0
+[stdout]
+bind 0
+listen 0
+connect 0
+nonblocking 0
+notready NOTREADY Socket
+written 1 1 NOTREADY
+close READY:
+all 1
+[stderr]
+
+# StreamSocket's reads at the end of what the peer sends: a CR before the end
+# is dropped from the last line, then lineIn raises NOTREADY; a write that
+# succeeds afterwards makes the stream READY again.
+program
+server = .Socket~new
+server~bind(.InetAddress~new('127.0.0.1', 0))
+server~listen(1)
+client = .Socket~new
+client~connect(server~getSockName)
+stream = .StreamSocket~new(server~accept)
+call on notready name ended
+say 'send' client~send('one' || '0d0a'x || 'ab' || '0d'x)
+say 'shutdown' SockShutDown(client~string, 1)
+do 3
+  say '['stream~lineIn~c2x']' stream~state '['stream~description']'
+end
+say 'lineOut' stream~lineOut('x') stream~state '['stream~description']'
+say 'peer' client~recv(100)~c2x
+exit
+ended:
+  say 'notready'
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+send 8
+shutdown 0
+[6F6E65] READY [READY:]
+[6162] READY [READY:]
+[] NOTREADY [NOTREADY: 0]
+notready
+lineOut 3 READY [READY:]
+peer 780D0A
+[stderr]
+
+# StreamSocket~new with a Socket that has no peer raises SYNTAX 97.1.
+program
+signal on syntax
+ss = .StreamSocket~new(.Socket~new)
+say 'created' ss~class~id
+exit
+syntax: say 'syntax' condition('o')~code
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+----
+rc 0
+[stdout]
+syntax 97.1
+[stderr]
+
+# A blocking send nobody receives gives up at SO_SNDTIMEO and answers the
+# count it sent.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+say 'timeout' SockSetSockOpt(c, 'SOL_SOCKET', 'SO_SNDTIMEO', 300)
+call time 'r'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno (time('e') < 5)
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+timeout 0
+sent 1 1 0 1
+[stderr]
+
+# Two activities accepting on one listening socket: each connection reaches
+# one of them, and the other waits on (PR 4 review M3).
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 5
+call SockGetSockName s, 'a.'
+r1 = .acceptor~new~start('take', s)
+r2 = .acceptor~new~start('take', s)
+call SysSleep 0.3
+c1 = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say 'first' SockConnect(c1, 'a.')
+call SysSleep 0.3
+c2 = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+say 'second' SockConnect(c2, 'a.')
+say 'accepted' (r1~result > 0) (r2~result > 0)
+::class acceptor
+::method take
+  use arg s
+  return SockAccept(s)
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+first 0
+second 0
+accepted 1 1
+[stderr]

@@ -1,0 +1,7 @@
+27	0	Invalid DO or LOOP syntax.
+27	1	WHILE or UNTIL condition must not appear more than once on a loop.
+27	901	Invalid data following FOREVER keyword; found "&1".
+27	902	DO or LOOP keyword &1 must not appear more than once.
+27	903	WITH loop requires an INDEX or ITEM control variable.
+27	904	WITH loop requires an OVER keyword.
+27	905	COUNTER keyword must not be used in a simple DO instruction.

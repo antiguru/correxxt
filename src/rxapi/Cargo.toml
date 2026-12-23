@@ -1,0 +1,46 @@
+[package]
+name = "correxxt-rxapi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The API service of correxxt: external queues, registrations and the macrospace"
+
+[features]
+# Exposes `transport::direct`; never in a default build.
+test-direct = []
+
+[dependencies]
+# Every numeric conversion, named for whether it is exact or truncates.
+correxxt-cast.workspace = true
+# `classic_procedure`: `rxsubcom LOAD` loads a registration's library and finds its handler.
+correxxt-api.workspace = true
+correxxt-inventory.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# The Unix daemon stamps replies with the local time and uses Unix signals and descriptors.
+# The local zone as `correxxt`'s `Cargo.toml` describes it, for the stamp.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-concatenated"] }
+libc = "0.2.192"
+rustix = { version = "1.1.6", features = ["fs", "net", "process"] }
+
+# `getpeereid`, the peer's user where the kernel has no `SO_PEERCRED`.
+[target.'cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))'.dependencies]
+nix = { version = "0.32.0", default-features = false, features = ["socket", "user"] }
+
+# `tests/daemon.rs` starts the daemon with `SIGTERM` blocked, as a client may, through a mask a
+# shell cannot set.
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.32.0", default-features = false, features = ["signal"] }
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The local zone, for the daemon's stamp: the zone Windows is set to, named in the IANA
+# database jiff bundles there.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
+interprocess = "=2.4.11"
+widestring = "1"
+windows-sys = { version = "0.101.0", features = ["Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }

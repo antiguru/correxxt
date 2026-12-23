@@ -1,0 +1,15 @@
+[package]
+name = "correxxt-upstream"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Regenerates and checks the interface tables derived from the pinned ooRexx sources"
+
+[dependencies]
+# Reads the message catalogue.
+quick-xml = "0.43"
+
+[lints]
+workspace = true

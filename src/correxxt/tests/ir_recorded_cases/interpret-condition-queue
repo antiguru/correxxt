@@ -1,0 +1,239 @@
+# Which clause boundaries a queued CALL ON condition is offered when an
+# INTERPRET fragment is running, pinned on the oracle's own bytes.
+
+# A plain DO in the fragment, with a condition already queued when the
+# INTERPRET clause begins. The DO has a header clause and an END clause -- both
+# boundaries the oracle has for a DO in a program -- and neither of them may
+# take this condition: the oracle prints `body` first and only then the second
+# handler, whose SIGL is the INTERPRET clause's line 4.
+program
+call on user c1 name h1
+call on user c2 name h2
+zr = raiser()
+interpret 'do; say ''body''; end'
+say 'after' zr
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> body
+out> h2 4
+out> after 5
+
+# The same fragment, with the condition raised INSIDE it instead. Now the DO's
+# header clause is exactly where the oracle delivers, ahead of `body`, so the
+# fragment's boundaries are live rather than suppressed. SIGL is 3 for both
+# handlers, because every clause of a fragment reports the enclosing INTERPRET
+# clause's own line.
+program
+call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser(); do; say ''body''; end'
+say 'after' zq
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> h2 3
+out> body
+out> after 5
+
+# No construct in the fragment at all, which is what says the rule is about the
+# fragment rather than about DO. Two SAY clauses, and the condition queued
+# before the INTERPRET waits past both of them.
+program
+call on user c1 name h1
+call on user c2 name h2
+zr = raiser()
+interpret 'say ''a''; say ''b'''
+say 'after' zr
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> a
+out> b
+out> h2 4
+out> after 5
+
+# An IF in the fragment, whose condition clause ends before the THEN branch
+# runs and is therefore another boundary the fragment offers ahead of `body`.
+program
+call on user c1 name h1
+call on user c2 name h2
+zr = raiser()
+interpret 'if 1 = 1 then say ''body'''
+say 'after' zr
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> body
+out> h2 4
+out> after 5
+
+# A controlled loop in the fragment, whose per-pass re-test clause is a boundary
+# a plain DO does not have, opened by `run_repeating` rather than by the
+# `Simple` arm.
+program
+call on user c1 name h1
+call on user c2 name h2
+zr = raiser()
+interpret 'do zi = 1 to 1; say ''body''; end'
+say 'after' zr
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> body
+out> h2 4
+out> after 5
+
+# A condition left queued when the fragment ends. The fragment's only clause
+# queues the first, its own boundary delivers it, and the handler requeues --
+# with no fragment clause left to take the requeue. The INTERPRET clause owes
+# it, and its boundary runs the second handler (Deviation 199). The oracle does
+# the same only where the host has a halt exit installed; run as here, with no
+# exits, it never runs the second handler.
+program not-oracle-bytes=interpret-leftover-owed
+call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser()'
+say 'after' zq
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> h2 3
+out> after 5
+
+# A second fragment after the one that left a condition queued. The two
+# fragments run at the same nesting, so an implementation that left the
+# leftover at the fragment's depth would hand it to the second one's clause and
+# print the second handler after `second`; the first INTERPRET clause's own
+# boundary takes it (Deviation 199). The oracle with no exits defers it to
+# the next condition a CALL ON trap takes, and with none to come, loses it.
+program not-oracle-bytes=interpret-leftover-owed
+call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser()'
+interpret 'say ''second'''
+say 'after' zq
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> h2 3
+out> second
+out> after 5
+
+# The same, one fragment deeper. The requeue is left in the INNER fragment's
+# queue when it ends, so the inner INTERPRET clause owes it, and that clause's
+# boundary in the outer fragment runs the second handler (Deviation 199). The
+# oracle with no exits defers it to the next condition a CALL ON trap takes,
+# and with none to come, loses it.
+program not-oracle-bytes=interpret-leftover-owed
+call on user c1 name h1
+call on user c2 name h2
+interpret 'interpret "zq = raiser()"'
+say 'after' zq
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> h2 3
+out> after 5
+
+# The row that says the key is a nesting level and not a "some fragment is
+# running" flag, and the only one here that does. The condition is queued in the
+# OUTER fragment and an inner fragment runs while it waits: the oracle prints
+# both of the inner fragment's clauses and only then the second handler, so the
+# inner fragment's boundaries are no more available to it than the program's
+# are. A flag makes the inner fragment's boundaries match, delivering after `1`
+# and ahead of `2` -- built and run, that is the byte difference.
+program
+call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser(); interpret "say 1; say 2"; say 3'
+say 'after' zq
+exit 0
+raiser:
+raise user c1 return 5
+h1:
+say 'h1' sigl
+raise user c2 return 1
+h2:
+say 'h2' sigl
+return
+----
+rc> 0
+out> h1 3
+out> 1
+out> 2
+out> h2 3
+out> 3
+out> after 5

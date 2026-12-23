@@ -1,0 +1,10 @@
+[book]
+title = "The correxxt Language Specification"
+language = "en"
+src = "src"
+
+[preprocessor.rexx-spec]
+command = "mdbook-rexx-spec"
+
+[output.html]
+additional-js = ["assets/version-picker.js", "assets/rexx-highlight.js"]

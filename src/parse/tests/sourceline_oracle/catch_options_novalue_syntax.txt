@@ -1,0 +1,3 @@
+count 2
+/* c17: r[instr.catch.trapped]. */
+::options novalue syntax

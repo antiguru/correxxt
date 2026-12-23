@@ -1,0 +1,84 @@
+# spec: oosockets.options.linger.wait oosockets.options.linger oosockets.tcpsocket.failure
+# close with linger set waits for the peer's close.
+
+# the peer closes its end: close returns READY:, after sending what was kept
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Peer~new~start("drain", s)
+c~linger = 5
+c~bufferOutput = .true
+c~lineOut("last words")
+t = time("e")
+say c~close c~state (time("e") - t < 4)
+say m~result
+srv~close
+::class Peer
+::method drain
+  use arg s
+  got = s~lineIn
+  s~lineOut("dropped by the closer")
+  call SysSleep 0.2
+  s~close
+  return got
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> READY: UNKNOWN 1
+out> last words
+
+# the time runs out first: NOTREADY, and the socket is closed anyway; the
+# peer reads the end of the stream
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~linger = 0.3
+call on notready name caught
+t = time("e")
+say c~close c~state (time("e") - t >= 0.25)
+say c~failure[2] c~failure[6]
+say "["s~lineIn"]" s~state
+s~close; srv~close
+exit
+caught:
+say "NOTREADY"
+return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> NOTREADY:TIMEOUT UNKNOWN 1
+out> NOTREADY
+out> ETIMEDOUT TIMEOUT
+out> [] NOTREADY
+out> NOTREADY
+
+# a read waiting in another activity ends when the lingering close begins,
+# as at any close
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Reader~new~start("read", c)
+call SysSleep 0.3
+c~linger = 0.5
+call on notready name caught
+say c~close
+say m~result
+s~close; srv~close
+exit
+caught: return
+::class Reader
+::method read
+  use arg c
+  do
+    return "read" c~lineIn
+  catch notready
+    return "NOTREADY" c~description
+  end
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> NOTREADY:TIMEOUT
+out> NOTREADY NOTREADY:closed

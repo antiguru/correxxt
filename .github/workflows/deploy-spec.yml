@@ -1,0 +1,187 @@
+name: "Deploy documentation"
+# Builds the language specification (spec/, an mdBook), the API
+# documentation of the workspace's published libraries (rustdoc) and the C and
+# C++ API reference of the headers in include/ (Doxygen) and publishes them to
+# the gh-pages branch under `spec/`, `api/` and `capi/`, one directory per
+# version: `<doc>/main/` for every push to main, `<doc>/<tag>/` for every `v*`
+# tag. The deploy starts from the published branch, deletes the directories of
+# its own version and writes them afresh, so a page for an item that is gone
+# goes too, while the other versions stay as they are. Each document's
+# `versions.json` lists the version directories it has, which is not the same
+# list for all, since tags deployed before a document was added have no
+# directory of it; the book's version picker reads `spec/versions.json`.
+# `spec/index.html`, `api/index.html` and `capi/index.html` redirect to that
+# document's newest tag, or to `main/` while it has none. Other documents get
+# their own top-level directory beside these: the gate workflow publishes the
+# conformance summary to `conformance/` (`gate.yml`), and the site root links it
+# once it is there.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-docs
+  cancel-in-progress: false
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  MDBOOK_VERSION: "0.4.40"
+
+jobs:
+  deploy:
+    name: Build and publish the documentation
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # For the book's Rexx highlighter.
+          target: wasm32-unknown-unknown
+      - name: Install mdBook
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the preprocessor
+        run: |
+          cargo build --locked --release -p correxxt-spec --bin mdbook-rexx-spec
+          echo "$PWD/target/release" >> "$GITHUB_PATH"
+      - name: Name the version
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=main" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Start from the published site
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          site="$RUNNER_TEMP/site"
+          mkdir -p "$site"
+          if git fetch --depth=1 origin gh-pages 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x -C "$site"
+          fi
+          rm -rf "$site/spec/$VERSION" "$site/api/$VERSION" "$site/capi/$VERSION"
+      - name: Build the book
+        run: mdbook build spec -d "$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
+      - name: The wasm-bindgen version the highlighter is built with
+        # As the `wasm` job of `test.yml` reads it: the tool refuses a module from another version.
+        id: bindgen
+        run: >-
+          echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
+          -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
+          | tee -a "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+      - name: Build the book's Rexx highlighter
+        # `spec/assets/rexx-highlight.js` loads the module and its glue from the book's root;
+        # without the release profile's debug information, which a page never needs.
+        run: |
+          cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown \
+            --config profile.release.debug=false --config profile.release.strip=true
+          wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight" \
+            target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
+          book="$RUNNER_TEMP/site/spec/${{ steps.version.outputs.name }}"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$book/rexx-highlight.wasm"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$book/rexx-highlight-glue.js"
+      - name: Build the API documentation
+        # Libraries only, and only of the crates that are published: the binaries' pages and
+        # the `publish = false` tool crates (bench, oracle, extract, spec, upstream) add nothing
+        # a reader of the API needs. Rustdoc writes no top-level index, so
+        # `api/<version>/index.html` redirects to the `correxxt` crate, whose sidebar lists
+        # the others.
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          excludes=$(cargo metadata --locked --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.publish == []) | "--exclude=\(.name)"')
+          # A restored cache could hold pages of crates this run leaves out.
+          rm -rf target/doc
+          # shellcheck disable=SC2086
+          cargo doc --locked --workspace $excludes --no-deps --lib
+          api="$RUNNER_TEMP/site/api/$VERSION"
+          mkdir -p "$(dirname "$api")"
+          cp -r target/doc "$api"
+          cat > "$api/index.html" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>correxxt API documentation</title>
+          <meta http-equiv="refresh" content="0; url=correxxt/">
+          <link rel="canonical" href="correxxt/">
+          <p><a href="correxxt/">correxxt API documentation</a></p>
+          EOF
+      - name: Build the C API reference
+        # Doxygen, pinned in the script, as docs/capi/Doxyfile configures it.
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" "$VERSION"
+          mkdir -p "$RUNNER_TEMP/site/capi"
+          cp -r "$RUNNER_TEMP/capi/html" "$RUNNER_TEMP/site/capi/$VERSION"
+      - name: Update the version lists and the redirects
+        run: |
+          site="$RUNNER_TEMP/site"
+          # Each document's versions are the directories it has: main first, then tags newest
+          # first by version order.
+          for doc in spec api capi; do
+            all=$(find "$site/$doc" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -u)
+            { printf '%s\n' "$all" | grep -x main || true
+              printf '%s\n' "$all" | grep -vx main | sort -rV || true
+            } | jq -R . | jq -s . > "$site/$doc/versions.json"
+          done
+          redirect() { # file, title, target
+            cat > "$1" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>$2</title>
+          <meta http-equiv="refresh" content="0; url=$3/">
+          <link rel="canonical" href="$3/">
+          <p><a href="$3/">$2</a></p>
+          EOF
+          }
+          latest() { jq -r '[.[] | select(. != "main")][0] // "main"' "$site/$1/versions.json"; }
+          redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
+          redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
+          redirect "$site/capi/index.html" "correxxt C and C++ API reference" "$(latest capi)"
+          # The site root lists the documents.
+          conformance=
+          if [ -f "$site/conformance/index.html" ]; then
+            conformance='<li><a href="conformance/">Conformance summary against the pinned ooRexx</a></li>'
+          fi
+          cat > "$site/index.html" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>correxxt documentation</title>
+          <ul>
+          <li><a href="spec/">The correxxt Language Specification</a></li>
+          <li><a href="api/">correxxt API documentation</a></li>
+          <li><a href="capi/">correxxt C and C++ API reference</a></li>
+          $conformance
+          </ul>
+          EOF
+          touch "$site/.nojekyll"
+          cat "$site/spec/versions.json" "$site/api/versions.json" "$site/capi/versions.json"
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          # The whole branch is replaced with the site, which holds what the branch had except
+          # this version's directories.
+          publish_dir: ${{ runner.temp }}/site
+          keep_files: false

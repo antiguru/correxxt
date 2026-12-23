@@ -1,0 +1,38 @@
+/* As handoffturn.rex, with a third activity that keeps calling a routine that pauses for longer
+   than a scheduling slice, inside INTERPRET, so that another thread runs the two that take turns
+   with the guard. POKE still gets its turn.
+   spec: native.threads.attach.deviation.178, native.threads.blocking */
+o = .contended~new
+call AtSendAfter o, 'POKE', 200
+a = o~start('SPIN')
+b = o~start('SPIN')
+p = o~start('PAUSE')
+say a~result
+say b~result
+say p~result
+::requires 'attach' LIBRARY
+::class contended
+::method init
+  expose poked
+  poked = 0
+::method spin unguarded
+  expose poked
+  do 500 until poked
+    self~step
+    call SysSleep 0.003
+  end
+  if poked then return 'ended by poke'
+  return 'not poked'
+::method pause unguarded
+  expose poked
+  do 100 until poked
+    interpret 'call AtPause 50'
+  end
+  if poked then return 'paused until poke'
+  return 'not poked'
+::method step
+  call SysSleep 0.01
+::method poke
+  expose poked
+  poked = 1
+  say 'poke'

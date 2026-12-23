@@ -1,0 +1,38 @@
+[package]
+name = "correxxt-capi-rxapi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The shared library librexxapi.so forwarding the classic API names to librexx.so"
+
+[lib]
+name = "rexxapi"
+# `rlib` beside the `cdylib` so `cargo test` builds the shared object its tests read.
+crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+# The file names the build script records and links by.
+correxxt-names.workspace = true
+
+[dependencies]
+# The `#[repr(C)]` structs of `api/rexx.h` the forwarded signatures name.
+correxxt-api.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# `dlopen` and `dlsym` find each forwarded name in the interpreter library.
+libc = "0.2.192"
+
+[target.'cfg(windows)'.dependencies]
+# Find and load the interpreter DLL installed beside the forwarding DLL.
+windows-sys = { version = "0.101.0", features = ["Win32_System_LibraryLoader"] }
+# The numeric conversions, each named for what it keeps.
+correxxt-cast.workspace = true
+
+[dev-dependencies]
+# Reads `cargo metadata` in the dependency test.
+serde_json = "1"
+
+[lints]
+workspace = true

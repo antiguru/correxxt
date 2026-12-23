@@ -1,0 +1,1370 @@
+# Parse errors, both directions, against build/bin/rexxc.
+#
+# One row per program, tab-separated fields.
+#
+# `class` says what KIND of answer the oracle gave, and it is recorded per row
+# rather than derived from the number at test time:
+#
+#   translation  rexxc refused to TRANSLATE the program. This parser must
+#                reject it with the same major, sub and line.
+#   install      rexxc rejected it, but for something outside the program
+#                text: it could not bind the program to a library or an
+#                external routine. This parser accepts it, or rejects it for a
+#                later error having recorded the directive the oracle names as
+#                one whose EXTERNAL it reached first, because loading a library
+#                is not parsing. Every install row is a
+#                ::ROUTINE or ::METHOD with EXTERNAL "LIBRARY x" or
+#                EXTERNAL "REGISTERED x". Two error classes, 98.903 and
+#                90.999, so a `98.9xx` prefix rule would miss half of it --
+#                which is exactly why this is a field and not a rule.
+#                Evidence for the classification, per row: the message names
+#                the library or the routine it could not find, never anything
+#                about the program text, so the failure depends on the machine
+#                and never on the source. A clean-room parser cannot reproduce
+#                it and must not try.
+#
+#                BOTH CODES FIRE DURING TRANSLATION, NOT AFTER IT. None of
+#                the install rows is a ::REQUIRES, which is the only path
+#                through the library directive's install step. The sites are
+#                inside the parser: 90.999 comes from the ROUTINE directive's
+#                external-library handling and 98.903 from the library lookup,
+#                which the parser reaches at parse time, both for a routine
+#                and for a native method.
+#                rexxc has no install step at all, yet reports both. Measured:
+#                `nop` then `::routine r external "LIBRARY x"` gives 98.903 on
+#                line 2 with rc 158, and `::routine r external "registered x"`
+#                gives 90.999 on line 1, both from rexxc alone.
+#   -            rexxc answered rc 0. The program translates.
+#
+# A row holds the error's code and the line, not its message: the text of a
+# message is not specified (`r[conv.error.text]`), so no row records one.
+#
+# Re-derived from the oracle, and checked against `expect` and `line`, by
+# (run from a fresh empty SCRATCH directory)
+#   corpus/errors/derive.sh SCRATCH > NEW && mv NEW corpus/errors/parse-errors.tsv
+#
+# `expect` is `ok` for an accepted program and `major.sub` otherwise. `line` is
+# the line the oracle's MAIN message names, or `-` for an accepted program.
+# `program` is the program's bytes, with `\\`, `\t`, `\n`, `\r` and `\xNN` the
+# only escapes. It is last because it is the only field that can contain
+# anything.
+#
+# The rows cover the programs parsed by the `ok`/`err` helpers of
+# src/instruction/tests.rs, src/directive/tests.rs and src/block/tests.rs, the
+# case tables of tests/scanner.rs and src/expr/tests.rs (the latter as the
+# program `r = <expr>`), the error programs of tests/program.rs, and the
+# `error(...)` and `logical_error(...)` assertions of src/expr/tests.rs (the
+# latter as the `if <condition>` programs). Each row is what build/bin/rexxc
+# answered for that program.
+#
+# Nothing here is our parser's own answer. A row records only what the oracle
+# said, so a divergence shows up as a test failure rather than as an expected
+# value.
+class	expect	line	program
+translation	25.937	1	::attribute a guarded unguarded\n
+translation	31.3	1	drop (.a)
+-	ok	-	::class m1 mixinclass object\n::class m2 mixinclass object\n::class c inherit m1 m2\n
+translation	31.3	1	drop (.5)
+-	ok	-	::method m\nuse local x\nguard on when a.1\n
+-	ok	-	::resource d\nthis is 'unmatched and /* unclosed\n::END\n
+-	ok	-	lab:\nnop\n
+-	ok	-	::options digits 123456789012345678\n
+translation	47.3	7	nop\n\nif 1 = 1 then nop\n\nlab:\n\nelse nop\n
+-	ok	-	use local
+translation	18.1	2	if 1 = 1\nnop
+-	ok	-	drop a b c.
+-	ok	-	do label a while 1\nnop\nend\n
+translation	20.909	3	do\nnop\nend "x"
+translation	20.925	1	::options form "scientific"\n
+-	ok	-	::resource d; say 'x'\nbody\n::END\n
+translation	24.1	1	trace 1234567890
+-	ok	-	say 1
+-	ok	-	do i = 1 to 3\nend
+-	ok	-	::method m\nexpose a.\nparse value 1 with a.1\nguard on when a.1\n
+-	ok	-	arg a
+translation	21.903	1	call on error name lab x
+-	ok	-	use strict arg a
+translation	99.916	1	::junk\n
+-	ok	-	guard on
+-	ok	-	use arg a, b
+translation	19.916	1	::constant c *5\n
+translation	18.1	5	nop\n\nnop\n\nif 1 = 1\n
+-	ok	-	::requires "nosuch"\n
+-	ok	-	select\nwhen 1 then nop\notherwise nop\nend
+translation	35.929	1	if
+-	ok	-	select case 1\nwhen 1 then nop\nwhen 2, 3 then nop\notherwise nop\nend\n
+translation	21.913	1	::constant c 5 6\n
+translation	21.905	1	signal lab x
+translation	7.2	5	nop\n\nselect\n\ndo\n\nend\n\nend\n
+translation	25.904	1	::requires x DELEGATE\n
+translation	25.936	1	::attribute a class class\n
+-	ok	-	if 1 then   \nnop
+translation	49.2	1	do i over x for 1 to 2\nend
+-	ok	-	if(1) then nop
+-	ok	-	numeric fuzz 1
+translation	35.916	1	trace value
+translation	14.4	5	nop\n\nif 1 = 1 then nop\n\nelse\n
+-	ok	-	::options all syntax\n
+translation	20.903	1	parse
+translation	18.1	2	if 1 = 1\nlab: nop
+translation	25.904	1	::requires x DIGITS\n
+translation	21.904	1	call off error x
+translation	25.904	1	::requires x NOPROLOG\n
+translation	99.930	1	use arg ..., a
+-	ok	-	::attribute a get\n::attribute b set\n
+translation	31.3	1	use local .a
+-	ok	-	::routine r public\n  return 1\n
+-	ok	-	signal "lab"\nlab: nop
+-	ok	-	::options notready syntax\n
+translation	25.901	1	::class c LIBRARY\n
+-	ok	-	::class c\n::annotate class c k 1\n
+translation	25.909	1	raise error 1 additional (1) array (2)
+-	ok	-	do a.b = 1 to 2\nend
+translation	99.925	1	::attribute "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\n
+-	ok	-	do forever while 1\nend
+-	ok	-	do 1\nend
+-	ok	-	trace '0.9999999999'
+-	ok	-	::options error syntax\n
+-	ok	-	::class c metaclass class\n
+translation	20.924	1	::annotate\n
+translation	99.938	2	::constant c 5\n  return 1\n
+translation	7.2	5	nop\n\nselect\n\nif 1 = 1 then nop\n\nend\n
+-	ok	-	::method m\nexpose a.\naddress a.1\nguard on when a.1\n
+translation	19.919	1	::options trace -1\n
+-	ok	-	::routine r\n  return 1\n
+-	ok	-	nop\n\ndo label a\n\nnop\n\nend\n
+-	ok	-	address
+-	ok	-	parse arg a.b
+-	ok	-	do with item v over x\nend
+translation	14.1	7	do\n\nnop\n\nnop\n\nnop\n
+translation	26.5	1	::options digits "9.5"\n
+translation	18.1	3	nop\nnop\nif 1 = 1\n
+-	ok	-	do i = 1 by 2 to 3\nend
+translation	24.1	1	trace 1e-2
+translation	31.3	1	do .5 = 1 to 2\nend
+translation	25.12	1	parse upper lower arg a
+translation	19.920	1	::resource\n
+translation	24.1	1	trace 1e20
+translation	25.917	1	forward to 1 to 2
+translation	25.904	1	::requires x FUZZ\n
+-	ok	-	::options nostring condition\n
+-	ok	-	do i over x for 2 while 1\nend
+translation	19.904	1	::requires\n
+translation	99.925	1	::attribute 3\n
+translation	20.901	1	drop "x"
+-	ok	-	a += 1
+-	ok	-	::attribute a\n
+-	ok	-	parse arg +(x) a
+translation	14.3	3	nop\n\nif 1 = 1 then\n
+translation	99.925	1	::attribute .a\n
+install	98.903	2	nop\n::routine r external "LIBRARY x"\n
+-	ok	-	::method m\nguard on\n
+translation	21.901	1	nop 1
+translation	25.935	1	::options numeric syntax\n
+-	ok	-	forward
+translation	19.901	1	::class\n
+-	ok	-	if 1 then nop\nelse nop
+-	ok	-	select\nwhen 1 then nop\notherwise say 2\nend
+-	ok	-	select\nwhen 1 = 1 then say 1\notherwise say 2\nend\n
+-	ok	-	call off error
+translation	25.904	1	::requires x UNGUARDED\n
+-	ok	-	call on any\nany: return
+translation	35.1	1	address system with error using x
+-	ok	-	/* Note: uses explicit || rather than abuttal. A symbol abutting a preceding\n   string literal can be read as its hex/binary suffix -- say a"|"b parses\n   "|"b as a binary literal and fails with error 15. */\nparse value "alpha beta gamma" with p1 p2 p3\nsay p1 || "/" || p2 || "/" || p3\nparse value "2026-07-27" with yy "-" mm "-" dd\nsay yy || ":" || mm || ":" || dd\nparse value "one two three four" with first rest\nsay first || "[" || rest || "]"\nparse value "abcdef" with 3 mid 5 tail\nsay mid || "," || tail\nparse upper value "MiXeD" with u\nsay u\nparse value "a,b,c" with f1 "," f2 "," f3\nsay f1 f2 f3\n
+-	ok	-	parse arg "lit" a
+-	ok	-	nop
+translation	20.933	1	address system with
+translation	99.917	1	::method m attribute external "junk"\n
+translation	20.905	1	numeric "x"
+-	ok	-	::routine r\n  return\n::annotate routine r k 1\n
+translation	25.901	1	::class c junk\n
+translation	25.937	1	::method m protected unprotected\n
+-	ok	-	raise halt
+-	ok	-	expose a\n\nnop\n
+-	ok	-	select\nwhen 1 = 1 then nop\notherwise nop\nend\n
+translation	25.937	1	::attribute a get set\n
+translation	10.5	5	nop\n\nselect\n\nwhen 1 = 1 then end\n
+-	ok	-	drop a (v) b
+translation	27.901	1	do forever x\nend
+translation	8.1	1	then
+translation	25.934	1	address system with using x
+translation	25.915	1	signal on error label lab
+-	ok	-	do\ndo\ndo\nnop\nend\nend\nend\n
+-	ok	-	::attribute a package\n
+-	ok	-	do until 1\nend
+translation	25.904	1	::requires x UNPROTECTED\n
+translation	25.936	1	::method m abstract abstract\n
+translation	25.927	1	::options lostdigits error\n
+-	ok	-	::method m private\n  return 1\n
+-	ok	-	signal on novalue\nnovalue: nop
+-	ok	-	numeric form value 1
+translation	10.5	7	nop\n\nselect\n\nwhen 1 = 1 then\n\nend\n
+-	ok	-	::options novalue condition\n
+-	ok	-	do label a label b\nend
+translation	99.925	1	::attribute "1e+5"\n
+translation	25.904	1	::requires x TRACE\n
+translation	10.6	7	nop\n\nif 1 = 1 then nop\n\nelse\n\nend\n
+-	ok	-	call on user x\nx: return
+-	ok	-	::options digits "9."\n
+translation	20.924	1	::annotate "package"\n
+-	ok	-	::options numeric inherit\n
+-	ok	-	raise user x
+-	ok	-	do i = 1 to 3 by 2 for 4\nend
+translation	25.933	1	address system with output append
+translation	20.929	1	::options novalue\n
+translation	31.2	1	do with index 1 over x\nend
+translation	25.904	1	::requires x FORM\n
+-	ok	-	trace 123456789
+translation	47.2	5	nop\n\nloop forever\n\nlab:\n\nnop\n\nend\n
+translation	20.919	1	::annotate package "a" 1\n
+translation	14.1	5	nop\n\ndo\n\nnop\n
+translation	25.904	1	::requires x PACKAGE\n
+translation	19.923	1	::annotate package a *\n
+translation	25.926	1	::resource d junk\nbody\n::END\n
+-	ok	-	::options digits "0009"\n
+translation	99.937	2	::attribute a\n  return 1\n
+-	ok	-	if 1 = 1\nthen nop
+-	ok	-	raise error 1
+translation	19.916	1	::constant c -.true\n
+translation	24.1	1	trace zzz
+translation	25.902	5	::class c\n\n\n\n::method m junk\n
+translation	25.937	1	::routine r public private\n
+-	ok	-	::annotate package a 1 b "x"\n
+translation	10.3	7	nop\n\ndo\n\nnop\n\nend 1\n
+translation	99.936	2	::method m external "LIBRARY x"\n  return 1\n
+-	ok	-	::options digits " 9 "\n
+-	ok	-	::method m\nexpose a.\nnumeric digits a.1\nguard on when a.1\n
+-	ok	-	parse linein a
+-	ok	-	::requires x library\n
+-	ok	-	::method m protected\n  return 1\n
+-	ok	-	::annotate package\n
+-	ok	-	trace ??r
+-	ok	-	code = "say 'interpreted'"\ninterpret code\nv = 0\ninterpret "v = 6 * 7"\nsay v\ndo i = 1 to 3\n  interpret "say 'loop" i "'"\nend\n
+translation	99.913	2	::method m\nguard off when a\n
+translation	25.906	1	raise any
+translation	25.936	1	::method m class class\n
+translation	25.17	1	procedure foo
+translation	25.904	1	::requires x CONDITION\n
+translation	99.934	2	::method m attribute external "junk"\n  return 1\n
+translation	99.913	3	::method m\nexpose a.1\nguard on when a.1\n
+translation	99.925	1	::method m delegate 5\n  return 1\n
+-	ok	-	::method m\nexpose a.\na.1~string\nguard on when a.1\n
+-	ok	-	::method m\nexpose i\nguard on when a.i\n
+translation	47.3	5	nop\n\nif 1 = 1 then\n\nlab:\n\nnop\n
+translation	25.1	1	call on nostring
+-	ok	-	trace i\nx = 1 + 1\ny = x * 3\nif y > 5 then say "big"\ntrace off\nsay "done" y\n
+translation	20.918	1	do label\nend
+-	ok	-	parse arg >2 a
+-	ok	-	procedure expose a
+-	ok	-	::method m delegate p attribute\n
+-	ok	-	do label a.\nnop\nend a.
+-	ok	-	::method m\nexpose a.\ndo a.1 = 1 to 2\nnop\nend\nguard on when a.1\n
+translation	25.936	1	::requires x namespace a namespace b\n
+translation	25.933	1	address system with input
+translation	99.925	1	::attribute 3\n  return 1\n
+-	ok	-	use arg , b
+-	ok	-	::method m\nexpose a.\nparse var a.1 x\nguard on when a.1\n
+-	ok	-	top:\nnop\n::routine r\ntop:\nnop\n
+-	ok	-	::options error condition\n
+-	ok	-	nop;
+-	ok	-	::method m\n  return 1\n
+translation	25.923	1	select "x"\nend
+-	ok	-	use arg a.b
+translation	35.930	1	use arg a =
+translation	46.903	1	use arg a b
+translation	25.904	1	::requires x METACLASS\n
+-	ok	-	do\nif 1 = 1\nthen nop\nend\n
+-	ok	-	address system with output replace stream "f"
+translation	25.937	1	::class c mixinclass object subclass object\n
+-	ok	-	::class m mixinclass object\n::class c inherit m\n
+translation	27.904	1	do with index i x\nend
+translation	25.904	1	::requires x EXTERNAL\n
+translation	27.902	1	do i = 1 by 2 by 3\nend
+translation	99.925	1	::attribute "a.e+5"\n
+-	ok	-	guard off
+translation	35.914	1	address value with input normal
+translation	18.2	7	nop\n\nselect\n\nwhen 1 = 1\n\n::routine r\nnop\n
+-	ok	-	use arg a
+translation	31.2	1	use arg 1
+translation	25.924	1	::options junk\n
+translation	26.5	1	::options digits 1234567890123456789\n
+-	ok	-	a.b = 2
+translation	35.931	1	parse arg +()
+translation	7.2	5	nop\n\nselect case 1\n\nnop\n\nend\n
+-	ok	-	address "sys" "cmd"
+-	ok	-	signal on syntax name oops\nsay 1/0\noops:\nsay "trapped" rc condition("C")\n
+-	ok	-	say(1)
+-	ok	-	trace '999999999.4'
+translation	24.1	1	trace '999999999.6'
+translation	99.925	1	::attribute 3 abstract\n
+translation	25.905	1	use foo
+translation	20.915	1	call on user
+translation	35.914	1	address value
+translation	19.3	1	call on error name
+-	ok	-	/* Keywords are not reserved words. Every instruction keyword is also a legal\n   variable name, so a symbol is a keyword only by *position* -- first token of\n   a clause that is not an assignment. A scanner that classifies keywords\n   lexically cannot produce this program's output. */\n\n/* Each of these is an assignment, because the second token is `=`. */\nif = 2\ndo = 3\nsay = 4\nend = 5\nparse = 6\nthen = 7\ncall = 8\nselect = 9\nwhen = 10\notherwise = 11\nreturn = 12\nexit = 13\nsignal = 14\ntrace = 15\nnumeric = 16\n\nsay if do say end parse then\nsay call select when otherwise\nsay return exit signal trace numeric\n\n/* The same spelling as keyword and as variable in one clause. */\nif if = 2 then say "if-as-keyword saw if-as-variable =" if\n                 else say "wrong branch"\n\n/* DO still loops while `do` holds a value. */\ndo i = 1 to 2\n  say "iteration" i "and do =" do\nend\n\n/* SELECT/WHEN/OTHERWISE while all three are variables. */\nselect\n  when when = 10 then say "when-as-keyword saw when =" when\n  otherwise say "otherwise"\nend\n\n/* A stem whose name is a keyword. */\nend. = 0\nend.1 = 7\nsay "end.1 =" end.1\n\n/* Keyword as a compound tail, and as a function-call target spelling. */\nstem. = 0\nstem.if = 99\nsay "stem.if =" stem.if\n\n/* PARSE using a variable named parse. */\nparse value "a b" with first second\nsay "parsed" first second "while parse =" parse\n\n/* A label may also spell a keyword. */\ncall trace_label\nexit 0\n\ntrace_label:\n  say "called a label named trace_label; trace =" trace\n  return\n
+-	ok	-	::resource a\nfirst\n::END\n::resource b\nsecond\n::END\n
+translation	19.925	1	::annotate class\n
+translation	25.937	1	::requires x library namespace ns\n
+-	ok	-	use local a\n\nnop\n
+-	ok	-	address system with output append stream "f"
+translation	25.926	1	::resource d "end" x\nbody\n::END\n
+translation	20.905	1	numeric
+-	ok	-	raise syntax 1
+translation	35.912	1	interpret
+translation	25.936	1	::class c abstract abstract\n
+-	ok	-	::requires x\n
+translation	99.925	1	::attribute a delegate 5\n
+translation	25.916	1	forward foo
+translation	31.2	1	do 1 over x\nend
+translation	25.904	1	::requires x ERROR\n
+-	ok	-	::method m\nexpose a.\nguard on when a.1\nsay a.1\n
+-	ok	-	nop\nif 1 = 1 then say 1\nnop\n
+-	ok	-	::method m\nexpose a.\nguard on when a.1 & a.1\n
+translation	25.904	1	::requires x METHOD\n
+-	ok	-	do label a\nnop\nend\n
+-	ok	-	::attribute a get\n
+-	ok	-	parse lower caseless arg a
+-	ok	-	do label a\nend a
+translation	19.4	1	signal
+translation	31.2	1	drop (1)
+-	ok	-	drop a
+translation	31.3	1	drop .
+translation	20.906	1	drop (
+translation	31.2	1	drop 5
+translation	10.7	7	nop\n\nselect\n\nwhen 1 = 1 then nop\n\nend 1\n
+translation	35.935	1	address system with input stream
+-	ok	-	do with index i item v over x for 2\nend
+translation	7.1	3	nop\n\nselect case 1\n\notherwise nop\n\nend\n
+-	ok	-	drop (v)
+-	ok	-	::options all condition\n
+translation	10.6	9	nop\n\ndo\n\nif 1 = 1 then nop\n\nelse\n\nend\n\nend\n
+-	ok	-	::method m\nexpose a.\nsay a.1\nguard on when a.1\n
+-	ok	-	select label a\nwhen 1 = 1 then nop\notherwise nop\nend\n
+translation	14.2	5	nop\n\nselect case 1\n\nwhen 1 then nop\n
+-	ok	-	leave
+-	ok	-	::method m\nexpose a. b.\nsay a.1\nguard on when a.1 & b.1\n
+translation	25.904	1	::requires x FAILURE\n
+translation	18.2	3	select\nwhen 1 = 1\nlab: nop\nend
+translation	25.936	1	::class c public public\n
+translation	36.901	1	::constant c (1+2\n
+translation	25.912	1	guard on foo
+translation	25.904	1	::requires x CONSTANT\n
+-	ok	-	do label a.1\nnop\nend a.1
+translation	31.3	1	do with index .a over x\nend
+translation	25.904	1	::requires x GUARDED\n
+translation	25.901	1	::class c NAMESPACE\n
+-	ok	-	do\ndo\nnop\nend\nend\n
+translation	10.2	7	nop\n\ndo i = 1 to 3\n\nnop\n\nend j\n
+-	ok	-	nop\n\ndo i = 1 to 3\n\nnop\n\nend i\n
+-	ok	-	do i = 1 for 4 to 3 by 2\nend
+translation	8.2	7	nop\n\nif 1 = 1 then nop\n\nnop\n\nelse\n
+translation	25.932	1	address system with error normal error normal
+-	ok	-	do with index i over x\nend
+-	ok	-	::options digits 12 fuzz 3\n
+-	ok	-	::method m abstract\n
+-	ok	-	::class c;\n::class d   \n
+translation	10.7	7	nop\n\nselect case 1\n\nwhen 1 then nop\n\nend 1\n
+translation	18.2	5	select\nwhen 1 = 1\n\n\nnop\nend\n
+-	ok	-	nop\n\ndo label a\n\nnop\n\nend a\n
+translation	19.917	1	::options digits -1\n
+-	ok	-	::method m unguarded\n  return 1\n
+translation	10.2	7	nop\n\ndo label a\n\nnop\n\nend b\n
+translation	27.905	1	do counter c\nend
+translation	38.2	1	parse arg +x a
+-	ok	-	::options failure syntax\n
+-	ok	-	use arg a = 1
+-	ok	-	::method m\nexpose a.\nsignal on syntax name a.1\nguard on when a.1\n
+-	ok	-	::resource d end stop\nline\nSTOP\n
+-	ok	-	::method m\nexpose a\nguard on when a & b\n
+translation	7.1	3	nop\n\nselect\n\nend\n
+translation	20.935	1	::options numeric\n
+translation	24.1	1	trace '+ - 9'
+-	ok	-	::method m attribute\n
+-	ok	-	parse arg . a
+translation	99.925	1	::method m delegate .p\n
+translation	25.936	1	::attribute a get get\n
+-	ok	-	call on error\nerror: return
+-	ok	-	trace '+ 9'
+-	ok	-	here: ; nop
+-	ok	-	nop\ndo\nnop\nend\nnop\n
+-	ok	-	do with index i over x to 2\nend
+-	ok	-	::constant c -.5\n
+-	ok	-	parse version a
+-	ok	-	select\nwhen 1 = 1 then say 1\nwhen 2 = 2 then say 2\nend\nnop\n
+-	ok	-	::class c abstract\n
+translation	18.1	5	nop\n\nif 1 = 1\n\n::routine r\nnop\n
+-	ok	-	::options notready condition\n
+translation	25.936	1	::routine r external "LIBRARY x" external "LIBRARY y"\n
+-	ok	-	use arg
+translation	25.934	1	address system with foo
+-	ok	-	select case 1\nwhen 1 then nop\nend
+translation	38.3	1	parse value "x" a
+-	ok	-	::method m\nguard off\n
+-	ok	-	parse arg 1 a
+translation	19.905	1	::routine r external nostring\n
+-	ok	-	::method m\nexpose a.\nselect label a.1\nwhen 1 = 1 then nop\nend a.1\nguard on when a.1\n
+translation	20.934	1	do counter "x" 3\nend
+translation	99.907	3	::method m\nlab:\nexpose a\n
+-	ok	-	::method m\nuse local a\nnop\n
+translation	19.906	1	::class c metaclass\n
+translation	19.905	1	::method m external nostring\n
+-	ok	-	::class c subclass object\n
+translation	25.919	1	forward continue continue
+translation	25.902	1	::method m subclass object\n
+translation	35.1	3	select\nwhen 1 = 1\nthen: nop\nend
+translation	20.902	1	procedure expose
+translation	99.917	1	::method m external "junk"\n  return 1\n
+translation	35.933	1	select case\nend
+translation	25.936	1	::class c metaclass class metaclass class\n
+translation	99.925	1	::method .a attribute\n
+-	ok	-	trace 1e8
+translation	24.1	1	trace 1e9
+-	ok	-	trace 1e2
+translation	14.5	5	nop\n\ndo i over x\n\nnop\n
+translation	24.1	1	trace 1.5
+translation	26.5	1	::options digits "1e-2"\n
+-	ok	-	if 1 = 1 then say 1\n
+-	ok	-	::method m\nexpose a.\ndrop a.1\nguard on when a.1\n
+-	ok	-	a b c
+translation	99.917	1	::attribute a get external "junk"\n
+translation	14.901	7	nop\n\nselect\n\nwhen 1 = 1 then nop\n\notherwise\n
+-	ok	-	parse arg =5 a
+-	ok	-	::resource d\nfirst\nsecond\n::END\n
+-	ok	-	address (e)
+-	ok	-	::class c subclass rexx:object\n
+translation	19.908	1	::class c inherit\n
+-	ok	-	interpret "nop"
+translation	9.1	9	nop\n\nselect\n\nwhen 1 = 1 then\n\ndo\n\nwhen 2 = 2 then nop\n\nend\n\nend\n
+-	ok	-	select\nwhen 1 = 1 then nop\nend\n
+translation	14.5	5	nop\n\ndo 3\n\nnop\n
+-	ok	-	push
+-	ok	-	::class c\n
+-	ok	-	stem.if = 99
+-	ok	-	::attribute a delegate p.\n
+translation	25.911	1	raise error 1 return 2 exit 3
+-	ok	-	do while 1\nend
+translation	25.904	1	::requires x PROLOG\n
+-	ok	-	::constant c "x"\n
+-	ok	-	do label a\nleave a\nend a
+translation	20.914	1	raise
+translation	25.15	1	numeric foo
+translation	25.936	1	::requires x library library\n
+translation	31.2	1	use local 1
+-	ok	-	use local a
+-	ok	-	address system with input normal
+-	ok	-	forward to 1
+translation	35.925	1	forward to
+translation	46.1	1	drop (v x
+-	ok	-	::attribute "aB"\n
+translation	25.906	1	raise foo
+-	ok	-	select case 2\nwhen 1 then nop\nend
+translation	10.4	9	nop\n\nselect label a\n\nwhen 1 = 1 then nop\n\notherwise nop\n\nend b\n
+-	ok	-	nop\n\nselect label a\n\nwhen 1 = 1 then nop\n\notherwise nop\n\nend a\n
+translation	99.925	1	::attribute "a-b"\n
+translation	19.918	1	::options fuzz -1\n
+-	ok	-	if: nop
+translation	99.913	3	::method m\nuse local a\nguard on when self\n
+-	ok	-	address system with output stream "f"
+-	ok	-	parse arg a +3
+-	ok	-	::method .a\n  return 1\n
+translation	20.918	1	select label\nend
+-	ok	-	::constant c\n
+-	ok	-	::constant c abc\n
+translation	26.6	1	::options fuzz "-1"\n
+translation	19.916	1	::constant c -1e\n
+-	ok	-	::method m\nexpose a\nnop\n
+-	ok	-	parse arg a b +3 c
+translation	99.925	1	::attribute "a b"\n
+translation	9.1	9	nop\n\nselect\n\nwhen 1 = 1 then nop\n\notherwise nop\n\nwhen 2 = 2 then nop\n\nend\n
+-	ok	-	do i = 1 to 3 by 2\nend
+translation	99.935	2	::attribute a set external "LIBRARY x"\n  return 1\n
+translation	21.906	1	trace r x
+translation	35.1	1	raise syntax
+translation	25.925	1	::attribute a inherit x\n
+translation	25.903	1	::routine r package\n
+translation	35.934	2	select case 1\nwhen 1 = 1, then nop\nend
+translation	25.904	1	::requires x SUBCLASS\n
+-	ok	-	parse upper arg a
+-	ok	-	::resource d\nbody\n::END\n::method m\n  return 1\n
+-	ok	-	trace +5
+translation	26.7	1	trace -a
+-	ok	-	trace -5
+-	ok	-	::method m package\n  return 1\n
+-	ok	-	trace ''
+-	ok	-	trace ?r
+translation	9.1	5	nop\n\ndo\n\nwhen 1 = 1 then nop\n\nend\n
+-	ok	-	::class d\n::constant c (1+2)\n
+translation	20.935	1	::options numeric "inherit"\n
+translation	25.937	1	::method m guarded unguarded\n
+translation	99.925	1	::attribute 3 external "LIBRARY x"\n
+-	ok	-	::options digits 12\n
+-	ok	-	if 1 then nop\nelse say 2
+translation	20.915	1	call on user "x"
+translation	25.901	1	::class c guarded\n
+-	ok	-	::method "abc"\n  return 1\n
+-	ok	-	call (e) 1
+translation	99.940	2	::attribute a get abstract\n  return 1\n
+translation	99.934	2	::method m attribute\n  return 1\n
+translation	25.913	1	guard foo
+-	ok	-	do label a.\nnop\nend a.\n
+-	ok	-	then = 7
+-	ok	-	::routine r private\n  return 1\n
+-	ok	-	::class c\n::method m class\n  return 1\n
+translation	25.913	1	guard 1
+-	ok	-	::constant c -1e2\n
+translation	18.2	3	select\nwhen 1 = 1\nnop\nend\n
+translation	14.3	3	nop\n\nif 1 = 1 then\n\n::routine r\n
+translation	99.913	3	::method m\nexpose a\nguard on when a.1\n
+translation	14.5	5	nop\n\ndo while 1\n\nnop\n
+translation	25.904	1	::requires x SET\n
+translation	38.2	1	parse arg +a. a
+-	ok	-	::options fuzz 3\n
+-	ok	-	::options fuzz 0\n
+install	90.999	1	::routine r external "REGISTERED x y"\n
+translation	35.929	1	if then nop
+-	ok	-	say
+-	ok	-	say 1 2
+-	ok	-	1 + 2
+translation	99.950	1	use arg >a = 1
+translation	99.939	2	::routine r external "LIBRARY x"\n  return 1\n
+-	ok	-	reply 1
+-	ok	-	::method m\nexpose a.\nsay a.\nguard on when a.1\n
+-	ok	-	::method m\nexpose a.\na.1\nguard on when a.1\n
+translation	18.1	3	nop\nif 1 = 1\nnop\n
+translation	14.5	5	nop\n\nloop\n\nnop\n
+-	ok	-	numeric form
+translation	25.937	1	::class c public private\n
+translation	99.917	1	::routine r external "junk"\n  return 1\n
+-	ok	-	s = "Hello World"\nsay length(s)\nsay substr(s, 7, 5)\nsay pos("World", s)\nsay translate(s)\nsay reverse(s)\nsay word(s, 2) words(s)\nsay left(s, 5)"|"right(s, 5)\nsay strip("  pad  ")"|"\nsay changestr("o", s, "0")\nsay copies("ab", 3)\nsay center("x", 7, "-")\nsay abbrev("Hello", "Hel")\nsay compare("abc", "abd")\nsay verify("abc", "abc")\nsay delstr(s, 6, 6)\nsay countstr("l", s)\nsay c2x("AB")\nsay x2c("4142")\nsay d2x(255)\nsay x2d("FF")\n
+translation	18.1	2	nop\nif 1 = 1,\n   1 = 1\n
+-	ok	-	address value 1 with input normal
+install	98.903	1	::routine r external "LIBRARY x"\n
+-	ok	-	::options noprolog\n
+-	ok	-	::class d\n::constant c (1,2)\n
+translation	99.925	1	::attribute 3 get\n
+translation	25.918	1	forward arguments (1) array (2)
+translation	99.913	2	::method m\nguard on when a\n
+translation	25.936	1	::method m delegate p delegate q\n
+-	ok	-	::method m\nexpose a.\ndo label a.1\nleave a.1\nend a.1\nguard on when a.1\n
+translation	25.933	1	address system with input foo
+-	ok	-	raise novalue
+translation	25.1	1	call on propagate
+-	ok	-	::method m\nexpose i\nsay a.i\nguard on when a.i\n
+-	ok	-	select\nwhen 1 = 1\nthen nop\nend\n
+translation	35.918	1	r =
+-	ok	-	::class c\n::constant k 1\n::annotate constant k x 1\n
+translation	20.921	1	::class c subclass rexx:\n
+translation	21.906	1	trace 5 x
+-	ok	-	nop\n\nif 1 = 1 then nop\n\nlab:\n\nnop\n
+-	ok	-	::method m\nexpose a.\nuse arg a.1\nguard on when a.1\n
+-	ok	-	parse arg q~x
+-	ok	-	::options novalue syntax\n
+translation	19.913	1	::class c mixinclass\n
+translation	14.1	3	nop\n\ndo\n\n::routine r\n
+-	ok	-	::attribute a set\n
+-	ok	-	::attribute "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\n
+-	ok	-	then: nop
+translation	47.2	5	nop\n\ndo\n\nlab:\n\nnop\n\nend\n
+-	ok	-	::options lostdigits condition\n
+-	ok	-	select\nwhen 1 = 1 then\nselect\nwhen 2 = 2 then nop\nend\nend\n
+-	ok	-	::options failure condition\n
+-	ok	-	trace "?r"
+translation	25.904	1	::requires x END\n
+-	ok	-	::annotate package a -1\n
+translation	25.902	1	::method m junk\n
+-	ok	-	trace (e)
+-	ok	-	do label 1\nnop\nend 1\n
+translation	10.5	5	nop\n\nif 1 = 1 then\n\nend\n
+-	ok	-	signal lab\nlab: nop
+translation	25.937	1	::method m abstract external "LIBRARY x"\n
+translation	9.2	5	nop\n\ndo\n\notherwise nop\n\nend\n
+-	ok	-	forward message "x" class .a arguments (1) continue
+translation	99.944	1	::requires "x" namespace rexx\n
+translation	25.927	1	::options failure error\n
+translation	25.924	1	::options "digits" 9\n
+translation	25.904	1	::requires x junk\n
+translation	25.937	1	::method m external "LIBRARY x" abstract\n
+-	ok	-	do v = 1 to 4\n  select\n    when v = 1 then say "one"\n    when v = 2 then say "two"\n    when v > 3 then say "big"\n    otherwise say "other"\n  end\nend\nselect case 2\n  when 1 then say "c1"\n  when 2 then say "c2"\n  otherwise say "cn"\nend\n
+translation	25.927	1	::options all error\n
+translation	25.1	1	call on syntax
+translation	10.1	3	nop\n\nend\n
+-	ok	-	::method m\nexpose a.\nguard on when a.1\n
+translation	99.913	3	::method m\nexpose (a)\nguard on when a\n
+-	ok	-	call f
+-	ok	-	call 1
+translation	19.921	1	::resource d end\nbody\n::END\n
+translation	99.937	2	::attribute a external "junk"\n  return 1\n
+-	ok	-	::class c public\n
+-	ok	-	::resource d end "%%"\nbody\n%%\n
+translation	35.929	1	if 1 = 1, then nop
+-	ok	-	::attribute a.\n
+translation	19.917	1	::options digits\n
+-	ok	-	::options digits 12 digits 5\n
+translation	25.904	1	::requires x LOSTDIGITS\n
+-	ok	-	parse arg -2 a
+-	ok	-	::method m abstract\n::method n\n  return 1\n
+translation	99.907	4	expose a\n::method m\nnop\nexpose b\n
+-	ok	-	options "x"
+translation	19.916	1	::constant c -5x\n
+-	ok	-	do with over x\nend
+-	ok	-	address system with error using (x)
+-	ok	-	if 1 = 1 then say 1\nelse say 2\nnop\n
+-	ok	-	a ||= 'x'
+-	ok	-	::class c mixinclass object\n
+translation	20.925	1	::options form\n
+-	ok	-	address system
+-	ok	-	use strict arg a, b = 2
+translation	25.928	1	::annotate public k 1\n
+translation	24.1	1	trace '9 5'
+translation	25.937	1	::class c private public\n
+-	ok	-	::constant c 5\n
+-	ok	-	::method m\nexpose a.\na.1 = 1\nguard on when a.1\n
+translation	8.2	7	nop\n\nselect\n\nwhen 1 = 1 then nop\n\nelse nop\n\nend\n
+-	ok	-	address system with output normal error normal
+translation	25.923	1	select label a "x"\nend
+-	ok	-	a. = 2
+translation	9.2	3	nop\n\notherwise nop\n
+-	ok	-	q~~append(1)
+-	ok	-	if 1 = 1 then do\nsay 1\nend\nnop\n
+translation	19.915	1	::constant\n
+translation	18.1	4	nop\nif 1 = 1,\n   1 = 1\nnop\n
+translation	14.901	7	nop\n\nselect\n\nwhen 1 = 1 then nop\n\notherwise nop\n
+translation	35.1	1	a == 1
+-	ok	-	g = "global"\ncall show 1, 2\ncall exposed\nsay "after" g\ncall recurse 3\nexit 0\n\nshow: procedure\n  use arg a, b\n  say "show" a b arg()\n  return\n\nexposed: procedure expose g\n  say "exposed sees" g\n  g = "changed"\n  return\n\nrecurse: procedure\n  use arg n\n  if n = 0 then return 0\n  say "depth" n\n  return recurse(n - 1)\n
+translation	25.1	1	call on novalue
+translation	24.1	1	trace '99999999.6'
+translation	25.936	1	::method m attribute attribute\n
+-	ok	-	::method m\nexpose a.\ndo label a.1\niterate a.1\nend a.1\nguard on when a.1\n
+-	ok	-	::options form engineering\n
+translation	20.903	1	parse "x" a
+-	ok	-	::resource d end stop\nbody\nSTOP\n
+translation	99.917	1	::method m external "junk"\n
+translation	20.931	1	use arg >a.b
+translation	20.916	1	::\n
+-	ok	-	::method m unprotected\n  return 1\n
+translation	25.904	1	::requires x CLASS\n
+translation	19.919	1	::options trace\n
+-	ok	-	call f 1, 2
+translation	21.905	1	signal 1+1
+-	ok	-	::method m\nuse local b\nguard on when a\n
+-	ok	-	interpret "x"
+translation	99.925	1	::attribute a get delegate 5\n
+translation	25.12	1	parse upper upper arg a
+translation	25.904	1	::requires x MIXINCLASS\n
+translation	20.907	1	leave "x"
+translation	24.1	1	::options trace zzz\n
+translation	27.902	1	do i over x for 1 for 2\nend
+translation	25.926	1	::resource d public x\nbody\n::END\n
+translation	35.934	2	select case 1\nwhen , 1 = 1 then nop\nend
+-	ok	-	raise error 1 return
+translation	18.1	5	nop\nif 1 = 1\n\n\nnop\n
+translation	21.914	1	::resource d end "x" extra\nbody\nx\n
+translation	25.913	1	guard
+-	ok	-	::options numeric noinherit\n
+translation	99.917	1	::method m external "libraryx x"\n
+translation	38.901	1	parse arg +
+-	ok	-	parse arg a
+-	ok	-	::method m\nexpose a\nsay a\nguard on when a\n
+translation	25.937	1	::attribute a abstract delegate p\n
+translation	99.917	1	::method m external "REGISTERED x"\n
+translation	25.923	1	select x\nwhen 1 then nop\nend
+-	ok	-	::options lostdigits syntax\n
+-	ok	-	if 1 then nop
+translation	25.912	1	guard on 1
+-	ok	-	loop counter c\nend
+-	ok	-	do label a counter c 3\nend a
+-	ok	-	'abc'~length
+translation	25.937	1	::class c subclass object mixinclass object\n
+-	ok	-	exit 1
+translation	25.936	1	::class c subclass object subclass object\n
+translation	20.911	1	call on
+-	ok	-	call ~x
+translation	20.920	1	::requires "x" namespace "ns"\n
+-	ok	-	raise propagate
+-	ok	-	raise error 1 return 2
+translation	27.902	1	do with item v item w over x\nend
+translation	99.907	3	::method m\nnop\nexpose a\n
+-	ok	-	do a. = 1 to 2\nend
+translation	47.4	5	nop\n\nselect\n\nlab:\n\nwhen 1 = 1 then nop\n\nend\n
+translation	19.2	1	call +1
+translation	19.2	1	call ,1
+translation	25.904	1	::requires x PRIVATE\n
+translation	20.915	1	raise user
+translation	25.931	1	address system with output normal output normal
+-	ok	-	select\nwhen 1 then nop\nend
+translation	7.2	5	nop\n\nselect\n\nnop\n\nend\n
+-	ok	-	call on error name lab\nlab: return
+-	ok	-	::options form scientific\n
+translation	19.923	1	::annotate package a -abc\n
+translation	25.927	1	::options error error\n
+-	ok	-	queue
+translation	27.1	1	do while 1 until 2\nend
+-	ok	-	::method m\nexpose a.\nsay a.2\nguard on when a.1\n
+-	ok	-	address system with input stem a.
+translation	19.916	1	::constant c -abc\n
+-	ok	-	expose a b
+translation	35.934	2	select case 1\nwhen then nop\nend
+-	ok	-	do label loop\nnop\nend loop
+-	ok	-	parse arg (e) a
+translation	20.916	1	:: "x"\n
+translation	99.925	1	::method 3 attribute\n
+-	ok	-	say~length
+translation	25.904	1	::requires x ABSTRACT\n
+translation	99.933	5	::method m abstract\n\n\n\n  return 1\n
+translation	25.934	1	address system with 1
+-	ok	-	pull a
+translation	19.2	1	call
+translation	25.904	1	::requires x NOSTRING\n
+translation	99.946	2	::method m delegate p\n  return 1\n
+translation	99.917	1	::method m external "LIBRARY a b c"\n
+-	ok	-	nop\n\nselect label a\n\nwhen 1 = 1 then nop\n\nend a\n
+translation	10.4	7	nop\n\nselect label a\n\nwhen 1 = 1 then nop\n\nend b\n
+-	ok	-	'echo hi'
+-	ok	-	::attribute a set\n  return 1\n
+translation	25.904	1	::requires x INHERIT\n
+translation	25.12	1	parse caseless caseless arg a
+translation	25.901	1	::class c, public\n
+-	ok	-	::method m\nexpose a.\ndrop (a.1)\nguard on when a.1\n
+-	ok	-	do i = 1 to 2 over x\nend
+translation	25.904	1	::requires x ALL\n
+translation	14.1	5	nop\n\ndo label a\n\nnop\n
+-	ok	-	::method m\nuse local x\nsay a.1\nguard on when a.1\n
+-	ok	-	trace '1.0000000001'
+translation	35.1	2	if 1 = 1\nthen: nop
+-	ok	-	trace - 5
+-	ok	-	forward array (1,2)
+-	ok	-	::method m\nexpose a\nguard on when a\n
+translation	99.913	3	::method m\nexpose a\nguard on when b\n
+translation	27.1	1	do i = 1 to 3 while 1 until 2\nend
+translation	20.932	1	address system with input stem a
+-	ok	-	trace -"5"
+translation	99.907	3	nop\n\nexpose a\n
+-	ok	-	::routine "r"\n  return 1\n
+translation	19.903	1	::routine\n
+translation	99.944	1	::requires "x" namespace REXX\n
+translation	25.914	1	call on error label lab
+-	ok	-	select\nwhen 1, 2 then nop\nend
+-	ok	-	::method m\nexpose a.\nsay a.1\n::method n\nexpose a.\nguard on when a.1\n
+-	ok	-	parse value "a b" with a b
+-	ok	-	::attribute a\n::method m attribute\n
+translation	99.917	1	::method m external "LIBRARY"\n
+translation	38.1	1	parse arg *3
+-	ok	-	parse arg +3
+translation	31.3	1	parse arg .a
+-	ok	-	if = 2
+-	ok	-	::attribute a get\n  return 1\n
+-	ok	-	::method m\nexpose a.\nif a.1 = 1 then nop\nguard on when a.1\n
+-	ok	-	select\nwhen 1 = 1 then nop\notherwise\nnop\nend\n
+translation	9.1	9	nop\n\nselect case 1\n\nwhen 1 then nop\n\notherwise nop\n\nwhen 2 then nop\n\nend\n
+-	ok	-	address system "cmd"
+-	ok	-	do counter c 3\nend
+translation	27.902	1	do i = 1 to 3 to 4\nend
+translation	31.2	1	1 = 2
+-	ok	-	parse var v a b
+-	ok	-	::options\n
+translation	25.901	1	::class c package\n
+translation	20.918	1	select label "x"\nend
+-	ok	-	::method m\n  return\n::annotate method m k 1\n
+-	ok	-	nop\n::routine r\nif 1 = 1 then say 1\nnop\n
+-	ok	-	::annotate package k 1\n
+translation	25.904	1	::requires x SYNTAX\n
+translation	31.2	1	drop .5
+translation	46.901	1	drop (v
+-	ok	-	::method m guarded\n  return 1\n
+-	ok	-	return
+translation	38.2	1	parse arg +"x"
+-	ok	-	use arg q~x
+-	ok	-	expose a\nguard on when a
+translation	9.1	3	select\nwhen 1 = 1 then\nwhen 2 = 2 then nop\nend\n
+translation	20.908	1	iterate "x"
+translation	25.904	1	::requires x NOVALUE\n
+translation	99.917	1	::method m external ""\n
+translation	19.923	1	::annotate package a -5x\n
+-	ok	-	numeric digits
+-	ok	-	use arg <a.
+translation	25.904	1	::requires x PUBLIC\n
+install	98.903	1	::method m external "\tLIBRARY\tx"\n
+-	ok	-	::method m\nexpose a.\ncall a.1\nguard on when a.1\n
+translation	19.916	1	::constant c -"5"\n
+translation	10.5	3	nop\n\nif 1 = 1 then end\n
+-	ok	-	::constant c + 5\n
+-	ok	-	::method m\nexpose a.\nsignal a.1\nguard on when a.1\n
+-	ok	-	::constant k 1\n
+translation	31.2	1	do 1 = 1 to 2\nend
+translation	35.913	1	options
+-	ok	-	do i = 1 to 3\nnop\nend\n
+translation	21.907	1	leave a b
+translation	25.903	1	::routine r junk\n
+-	ok	-	parse pull a
+translation	31.3	1	.a = 2
+-	ok	-	do forever\nend
+translation	25.907	1	raise error 1 foo
+-	ok	-	address (e) with input normal
+-	ok	-	trace results
+translation	25.1	1	call on nomethod
+-	ok	-	call "f" 1
+translation	35.1	2	nop\n:junk\n
+install	98.903	1	::method m external "  library   x  "\n
+translation	47.4	9	nop\n\nselect\n\nwhen 1 = 1 then nop\n\notherwise\n\nlab:\n\nnop\n\nend\n
+translation	7.2	5	nop\n\nselect\n\nelse nop\n\nend\n
+-	ok	-	do label loop\nnop\nend loop\n
+translation	99.913	1	guard on when 1
+-	ok	-	use arg a, ...
+-	ok	-	signal on syntax\nsyntax: nop
+translation	21.909	3	do\nnop\nend a b
+-	ok	-	::attribute a.b\n
+-	ok	-	::class "c"\n
+-	ok	-	q[1] += 2
+translation	31.3	1	do .a = 1 to 2\nend
+-	ok	-	numeric form (e)
+-	ok	-	use arg >a, b
+-	ok	-	select label a\nwhen 1 then nop\nend a
+translation	20.902	1	expose "x"
+-	ok	-	::method 3\n  return 1\n
+-	ok	-	do label a.1\nnop\nend a.1\n
+translation	25.937	1	::method m delegate p abstract\n
+-	ok	-	raise error 1 description "d" additional (1)
+-	ok	-	do i over x\nend
+translation	20.929	1	::options novalue "syntax"\n
+-	ok	-	do = 3
+-	ok	-	raise failure 1
+-	ok	-	trace value 1
+translation	19.902	1	::method\n
+-	ok	-	do\nend
+translation	18.2	3	select\nwhen 1 = 1\nnop\nend
+-	ok	-	do 3\nend
+-	ok	-	expose a\n::method m\nexpose b\n
+translation	26.5	1	::options digits abc\n
+-	ok	-	::method m delegate p\n
+translation	25.1	1	call on foo
+-	ok	-	trace 0
+-	ok	-	trace 5
+-	ok	-	trace i
+-	ok	-	trace n
+-	ok	-	trace o
+-	ok	-	trace l
+-	ok	-	trace c
+-	ok	-	trace a
+-	ok	-	trace f
+-	ok	-	trace e
+-	ok	-	trace r
+translation	99.925	1	::method m delegate 5\n
+translation	26.6	1	::options fuzz abc\n
+-	ok	-	::method "m"\n  return\n::annotate method "m" k 1\n
+translation	35.924	1	forward array 1
+translation	35.929	2	select\nwhen then nop\nend
+-	ok	-	parse source a
+-	ok	-	queue 1
+translation	35.929	2	select\nwhen , 1 = 1 then nop\nend
+translation	25.1	1	call on lostdigits
+translation	99.913	1	guard on when 1\n
+install	98.903	1	::method m external "LIBRARY foo"\n
+translation	25.925	1	::attribute a junk\n
+-	ok	-	::class c private\n
+translation	25.904	1	::requires x PROTECTED\n
+-	ok	-	::class c subclass "rexx:object"\n
+-	ok	-	::resource d\nbody\n::END\n
+translation	99.933	2	::method m abstract\n  return 1\n
+-	ok	-	signal value 1
+-	ok	-	parse arg a, b
+translation	10.3	7	nop\n\nloop forever\n\nnop\n\nend 1\n
+-	ok	-	::constant c -5\n
+translation	99.934	2	::method 3 attribute\n  return 1\n
+-	ok	-	do\nnop\nend\n::routine r\ndo\nnop\nend\n
+-	ok	-	expose a
+-	ok	-	f(1)
+-	ok	-	do i = 1 to 3 while 1 x\nend
+-	ok	-	::options novalue error\n
+-	ok	-	select label a\nwhen 1 = 1 then nop\nend\n
+translation	19.924	1	::annotate package a\n
+-	ok	-	procedure
+-	ok	-	do i = 1 to 3\n  say "to" i\nend\ndo i = 10 to 1 by -4\n  say "by" i\nend\ndo 2\n  say "count"\nend\ni = 0\ndo while i < 2\n  i = i + 1\n  say "while" i\nend\ni = 5\ndo until i >= 7\n  i = i + 1\n  say "until" i\nend\ndo i = 1 to 5\n  if i = 2 then iterate\n  if i = 4 then leave\n  say "ctl" i\nend\ndo i over .array~of("x", "y")\n  say "over" i\nend\n
+-	ok	-	::options digits "+9"\n
+translation	26.5	1	::options digits 0\n
+-	ok	-	address value 1
+-	ok	-	numeric digits 5
+-	ok	-	trace
+-	ok	-	::method m\nexpose a.\nsay a.\nguard on when a.\n
+-	ok	-	loop\nend
+-	ok	-	signal (e)
+translation	25.937	1	::requires x namespace ns library\n
+-	ok	-	s. = "default"\ns.1 = "one"\ns.2 = "two"\nsay s.1 s.2 s.3\ni = 2\nsay s.i\na.b.c = "nested"\nsay a.b.c\nt. = 0\ndo k = 1 to 3\n  t.k = k * k\nend\ndo k = 1 to 3\n  say "t."k"="t.k\nend\ndrop s.1\nsay s.1\nsay s.\n
+translation	25.916	1	forward 1
+translation	8.2	3	nop\n\nelse nop\n
+-	ok	-	raise error 1 array (1,2)
+translation	25.904	1	::requires x ROUTINE\n
+-	ok	-	push 1
+translation	25.937	1	::attribute a set get\n
+translation	25.904	1	::requires x NOTREADY\n
+translation	99.917	1	::routine r external "REGISTERED a b c"\n
+translation	31.2	1	parse var 1 a
+-	ok	-	::resource d\n::END\n
+-	ok	-	use arg >a
+-	ok	-	parse value with a
+-	ok	-	address system "cmd" with input normal
+translation	19.914	1	::attribute\n
+-	ok	-	iterate
+-	ok	-	::requires "nosuch" namespace ns\n
+-	ok	-	q~append(1)
+translation	25.927	1	::options nostring error\n
+translation	25.904	1	::requires x ATTRIBUTE\n
+translation	25.938	1	::options form value\n
+-	ok	-	::method m\nexpose a.\ninterpret a.1\nguard on when a.1\n
+-	ok	-	loop forever\nleave\nend\n
+translation	14.1	2	do\nnop\n::routine r\nend\n
+translation	26.5	1	::options digits 1E18\n
+-	ok	-	::method m\nexpose a.\nguard on when a.1\nguard on when a.1\n
+-	ok	-	do\nnop\nend\n
+-	ok	-	exit
+translation	14.2	5	nop\n\nselect\n\nwhen 1 = 1 then nop\n
+translation	26.5	1	::options digits ""\n
+install	98.903	1	::method 3 attribute external "LIBRARY x"\n
+translation	20.912	1	call off
+translation	21.911	1	numeric form scientific x
+translation	25.927	1	::options notready error\n
+translation	25.928	1	::annotate junk k 1\n
+translation	99.913	3	::method m\nuse local a\nguard on when a\n
+-	ok	-	::options trace r\n
+-	ok	-	call ns:name 1
+-	ok	-	::method m public protected unguarded\n  return 1\n
+install	90.999	1	::routine r external "registered x"\n
+-	ok	-	::class c\n::attribute a get class private protected unguarded\n
+-	ok	-	numeric digits 9\nsay 1/3\nnumeric digits 20\nsay 1/3\nsay 2**100\nsay 1e10 + 1\nnumeric form engineering\nsay 12345678901 * 1\nnumeric form scientific\nsay 12345678901 * 1\nsay 0.1 + 0.2\nsay 7 // 3\nsay 7 % 3\n
+translation	9.1	3	nop\n\nwhen 1 = 1 then nop\n
+-	ok	-	::method m\nexpose a.\ndo label a.1\nnop\nend a.1\nguard on when a.1\n
+translation	20.902	1	expose
+-	ok	-	select case 2\nwhen 1, 2 then nop\nend
+-	ok	-	do label 1\nnop\nend 1
+translation	25.937	1	::attribute a public private\n
+-	ok	-	if 1 = 1 then say 1\nelse do\nsay 2\nend\nnop\n
+-	ok	-	::options digits "9.0"\n
+translation	99.916	1	:: 5\n
+translation	99.917	1	::routine r external "REGISTERED"\n
+translation	99.910	3	nop\n\nuse local a\n
+-	ok	-	return 1
+translation	25.937	1	::attribute a protected unprotected\n
+translation	21.903	1	signal on error name lab x
+translation	25.929	1	use strict foo
+-	ok	-	q[1] = 2
+translation	25.904	1	::requires x GET\n
+-	ok	-	parse arg <2 a
+translation	20.922	1	call ns:
+translation	10.6	5	nop\n\nif 1 = 1 then nop\n\nelse end\n
+translation	99.910	3	::method m\nnop\nuse local a\n
+translation	25.904	1	::requires x NUMERIC\n
+translation	10.3	7	nop\n\ndo 3\n\nnop\n\nend 1\n
+-	ok	-	trace ' 9 '
+translation	99.925	1	::attribute a get delegate 5\n  return 1\n
+-	ok	-	expose a.\nprocedure expose a.1\nguard on when a.1\n
+translation	20.901	1	drop
+translation	18.1	5	nop\nnop\nnop\nif 1 = 1\nnop\n
+translation	35.929	2	select\nwhen 1 = 1, then nop\nend
+-	ok	-	parse source src\nparse var src sys mode .\nsay sys mode\nsay sourceline(1)\nsay sourceline()\nsay arg()\nsay arg(1, "o")\ncall sub "given"\nexit 0\nsub:\n  say arg(1)\n  say arg(1, "e")\n  return\n
+translation	35.929	1	if , 1 = 1 then nop
+-	ok	-	trace '- 9'
+translation	25.936	1	::routine r public public\n
+translation	35.936	1	::constant c ()\n
+translation	25.903	1	::routine r class\n
+-	ok	-	reply
+-	ok	-	::options prolog\n
+-	ok	-	::attribute a\n::annotate attribute a k 1\n
+-	ok	-	if 1 = 1;\nthen say "a"
+translation	99.948	1	use local a.b
+-	ok	-	numeric form engineering
+translation	25.936	1	::attribute a abstract abstract\n
+-	ok	-	select label a case 1\nwhen 1 then nop\nend a
+-	ok	-	::options digits 1e2\n
+-	ok	-	parse caseless arg "lit" a
+-	ok	-	a:\nnop\na:\nnop\n
+-	ok	-	if 1 = 1 then if 2 = 2 then say 1\nelse say 2\nnop\n
+translation	99.935	2	::attribute a get external "junk"\n  return 1\n
+translation	18.1	1	if 1 = 1
+-	ok	-	/* Note: .integer is not an environment symbol -- Integer is internal and not\n   exposed. .rexxinfo is an instance rather than a class, so it has no ~id. */\nsay .array~id\nsay .string~id\nsay .directory~id\nsay .stringtable~id\nsay .identitytable~id\nsay .table~id\nsay .stem~id\nsay .queue~id\nsay .list~id\nsay .set~id\nsay .bag~id\nsay .relation~id\nsay .method~id\nsay .routine~id\nsay .package~id\nsay .supplier~id\nsay .message~id\nsay .pointer~id\nsay .buffer~id\nsay .mutablebuffer~id\nsay .comparable~id\nsay .orderable~id\nsay .monitor~id\nsay .stackframe~id\nsay .file~id\nsay .object~id\nsay .class~id\nsay "1"~class~id\nsay (1+1)~class~id\nsay .nil~string\nsay .true .false\n
+translation	99.937	2	::attribute a delegate 5\n  return 1\n
+-	ok	-	::method m attribute abstract\n
+translation	21.908	1	iterate a b
+translation	14.3	5	nop\n\nselect\n\nwhen 1 = 1 then\n
+translation	25.930	1	address system with input normal input normal
+translation	20.926	1	::method m delegate "p"\n
+translation	25.12	1	parse foo a
+translation	14.3	5	nop\n\nif 1 = 1\n\nthen\n
+translation	99.925	1	::attribute "3"\n
+-	ok	-	::options nostring syntax\n
+-	ok	-	numeric form scientific
+-	ok	-	here: nop
+-	ok	-	::method 3 attribute abstract\n
+translation	14.5	5	nop\n\nloop forever\n\nnop\n
+translation	20.904	1	parse var
+-	ok	-	end. = 0
+translation	19.907	1	::class c subclass\n
+install	98.903	1	::method m external "LIBRARY foo bar"\n
+-	ok	-	if 1 = 1   then    say "a"
+translation	25.937	1	::method m public private\n
+translation	25.11	1	numeric form foo
+translation	99.947	2	::attribute a get delegate p\n  return 1\n
+translation	25.3	1	signal on propagate
+translation	47.4	7	nop\n\nselect\n\nwhen 1 = 1 then nop\n\nlab:\n\nwhen 2 = 2 then nop\n\nend\n
+translation	6.1	1	/* unclosed\nsay 1
+translation	6.1	2	say 1\nsay 2 /* opened here\nmore
+translation	6.1	1	say 1,\n/* unclosed
+translation	6.1	2	say 1\n/* a /* b */ still open
+translation	6.2	1	say 'abc
+translation	6.3	1	say "abc
+translation	6.2	3	say 1\nsay 2\nsay 'abc
+translation	6.3	1	say 1,\n"abc
+translation	13.1	1	b\xc3\xa4c = 2
+translation	13.1	2	say 1\nx @ y
+translation	13.1	1	z = $foo
+translation	15.1	1	say c2x(' 41'x)
+translation	15.2	1	say c2x(' 1010'b)
+translation	15.3	1	say c2x('4g'x)
+translation	15.4	1	say c2x('1012'b)
+translation	15.5	1	say c2x('4 1'x)
+translation	15.6	1	say c2x('101 01'b)
+translation	99.943	2	say 1\n::resource data\nnever terminated
+translation	30.1	1	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx = 1
+translation	37.2	1	r = )\n
+translation	37.901	1	r = ]\n
+translation	37.901	1	r = a[1]]\n
+translation	37.2	1	r = 1 2 3)\n
+translation	37.2	1	r = a b )\n
+translation	37.2	1	r = (a))\n
+translation	35.1	1	r = a +\n
+translation	35.1	1	r = a ||\n
+translation	35.1	1	r = a || || b\n
+translation	35.1	1	r = a + * b\n
+translation	35.1	1	r = **2\n
+translation	35.1	1	r = ~a\n
+translation	35.1	1	r = a %% b\n
+translation	35.1	1	r = a \\(1 = 2)\n
+translation	35.1	1	r = ()\n
+translation	35.901	1	r = \\\n
+translation	36.901	1	r = (a\n
+translation	36.901	1	r = ((a)\n
+translation	36.901	1	r = f(a b\n
+translation	36.902	1	r = a[\n
+translation	36.902	1	r = a[1\n
+translation	36.902	1	r = (a[1\n
+translation	19.909	1	r = a~\n
+translation	19.909	1	r = a~~\n
+translation	19.909	1	r = a~b~\n
+translation	19.909	1	r = .array~of(1,2)~[1]\n
+translation	37.2	1	r = a[1)\n
+translation	37.901	1	r = a(1]\n
+translation	35.1	1	r = a [1]\n
+translation	35.1	1	r = a[1] [2]\n
+translation	35.1	1	r = a += 1\n
+translation	99.916	2	::class c\nnop\n
+translation	99.916	2	::options digits 9\nnop\n
+translation	99.916	2	::requires "nosuch"\nnop\n
+translation	99.916	2	::annotate package k 1\nnop\n
+translation	99.916	4	::resource d\nbody\n::END\nnop\n
+translation	20.923	1	r = a:\n
+translation	20.923	1	r = (a:)\n
+translation	18.1	3	say "main"\n::routine r\nif 1 = 1\n
+translation	37.2	2	::routine r\nsay )\n
+translation	99.916	2	::class c\nsay "trailing"\n
+translation	99.916	2	::options digits 5\nsay "trailing"\n
+translation	99.916	2	::requires "x"\nsay "trailing"\n
+translation	99.916	2	::annotate package a 1\nsay "trailing"\n
+translation	99.916	5	::resource d\nsome\ndata\n::END\nsay "trailing"\n
+translation	99.938	2	::constant c\nsay "trailing"\n
+translation	20.917	1	r = a~b:1\n
+translation	20.917	1	r = a~b:1e5\n
+translation	20.917	1	r = a~b:.\n
+translation	20.917	1	r = a~b:'c'\n
+translation	20.930	1	r = >a.b\n
+translation	20.930	1	r = >1\n
+translation	20.930	1	r = >"x"\n
+translation	35.929	1	if then nop\n
+translation	35.929	1	if , 1 = 1 then nop\n
+translation	35.929	1	if 1 = 1, then nop\n
+translation	36.901	1	address x with input stream (1
+translation	36.901	1	parse arg a (b
+translation	20.930	1	r = >\n
+translation	36.901	1	r = 1 +,\n    (2\n
+translation	13.1	1	x = a \x00 b\n
+translation	13.1	1	x = a \x80 b\n
+translation	13.1	1	x = a \xf0\x9f\x98\x80 b\n
+translation	20.930	1	r = >'80'x\n
+translation	20.930	1	r = >'&1'\n
+translation	99.943	1	::resource '&1' end '&2'\nline\n
+translation	6.1	3	say 1\n\nsay 2 /* open /* nested */\nmore\n
+translation	35.1	2	o = .object~new\ncall o~string('x')\n
+translation	35.1	1	a~b == 1\n
+translation	35.1	1	a~b =\n
+translation	35.1	1	a~b +=\n
+translation	35.917	1	numeric form value\n
+-	ok	-	trace -\n
+translation	35.1	1	trace -;\n
+translation	35.1	1	trace -(1)\n
+translation	24.1	1	trace ?s\n
+translation	25.916	1	forward 'x'\n
+translation	25.921	1	forward class (1) class (2)\n
+translation	35.928	1	forward class\n
+translation	25.922	1	forward message 'a' message 'b'\n
+translation	35.927	1	forward message\n
+translation	25.918	1	forward arguments (1) arguments (2)\n
+translation	35.926	1	forward arguments\n
+translation	25.906	1	raise 1\n
+translation	20.915	1	raise user 'x'\n
+translation	25.907	1	raise halt 1\n
+translation	25.908	1	raise halt description 'a' description 'b'\n
+translation	35.922	1	raise halt description\n
+translation	25.909	1	raise halt additional 'a' additional 'b'\n
+translation	35.923	1	raise halt additional\n
+translation	35.924	1	raise halt array 1\n
+translation	20.931	1	use arg >\n
+translation	20.931	1	use arg >1\n
+translation	46.902	1	use arg >a b\n
+translation	89.1	1	use arg (a)\n
+translation	35.930	1	use arg a = 1 b\n
+translation	20.927	1	use local 'a'\n
+translation	20.922	1	call ns:'x'\n
+translation	35.932	1	call ()\n
+translation	35.915	1	signal value\n
+translation	25.1	1	call on 1\n
+translation	19.3	1	call on error name (x)\n
+translation	20.906	1	drop ('a')\n
+translation	20.904	1	parse var 'a'\n
+translation	35.931	1	parse arg a ()\n
+translation	38.1	1	parse arg a )\n
+translation	35.1	1	do label == 1\nend\n
+translation	35.1	1	do i == 1\nend\n
+translation	35.904	1	do i =\nend\n
+translation	35.906	1	do i = 1 to\nend\n
+translation	35.905	1	do i = 1 by\nend\n
+translation	35.907	1	do i = 1 for\nend\n
+translation	35.911	1	do i over\nend\n
+translation	35.911	1	do with index i over\nend\n
+translation	20.929	1	do with index 'a' over x\nend\n
+translation	35.907	1	do i over x for\nend\n
+translation	49.2	1	do i over x for 1 by 2\nend\n
+translation	49.2	1	do with index i over x for 1 to 2\nend\n
+translation	20.933	1	address system with 'input'\n
+translation	25.933	1	address system with input 'x'\n
+translation	20.932	1	address system with input stem\n
+translation	21.901	1	nop 1\n
+translation	21.903	1	signal on error name lab x\n
+translation	20.914	1	raise 'x'\n
+translation	25.907	1	raise halt 'x'\n
+translation	20.931	1	use arg >'a'\n
+translation	20.911	1	call on 'x'\n
+translation	10.2	2	do i = 1 to 2\nend j\n
+translation	36.901	1	call foo bar(\n
+translation	47.2	1	do i=1 to 2; signal on syntax name s1; s1: end\n
+translation	14.3	5	nop\n\nif 1 = 1\n\nthen\n\n::routine r\n
+translation	25.901	1	::class c '&1'\n
+translation	25.904	1	::requires x 'a"b'\n
+translation	47.2	2	do\n'\x80':\nnop\nend\n
+translation	10.2	2	do label x\nend aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n
+translation	25.2	1	call off junk\n
+translation	25.4	1	signal off junk\n
+translation	11.1	1	r = (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1\n
+translation	19.908	1	::class c inherit a +\n
+translation	19.905	1	::attribute a external nostring\n
+translation	20.926	1	::attribute a delegate "p"\n
+translation	19.925	1	::annotate routine\n
+translation	19.925	1	::annotate method\n
+translation	19.925	1	::annotate attribute\n
+translation	19.925	1	::annotate constant\n
+translation	47.3	2	nop\nif 1 = 1 then lab: nop\n
+translation	47.3	3	nop\nif 1 = 1 then nop\nelse lab: nop\n
+translation	47.3	2	nop\nif 1 = 1 then lab: do\nnop\nend\n
+translation	47.4	3	nop\nselect\nwhen 1 = 1 then lab: nop\nend\n
+translation	47.4	4	nop\nselect\nwhen 1 = 1 then nop\notherwise lab: nop\nend\n
+translation	47.4	3	nop\nselect case 1\nwhen 1 then lab: nop\nend\n
+translation	47.3	3	nop\nif 1 = 1\nthen lab: nop\n
+translation	47.3	2	nop\nif 1 = 1 then 'lab': nop\n
+translation	47.3	2	nop\nif 1 = 1 then ,\nlab: nop\n
+translation	47.3	2	nop\nif 1 = 1 then lab:\n
+translation	99.905	1	::attribute 'foo' class\nsay hi\n
+translation	99.905	1	::attribute a get class\nif\n
+translation	99.905	1	::method m class\nif\n
+translation	99.905	1	::method m class delegate 5\n
+translation	99.905	1	::attribute a class external "LIBRARY x"\n
+translation	99.905	2	::routine r\n::attribute a class\nsay hi\n
+translation	99.905	1	::attribute a class\n
+translation	99.905	9	/* The CLASS keyword on a member directive with no ::CLASS above it.\n\n   The message names ::METHOD whatever directive carried the keyword, and\n   this file carries it on an ::ATTRIBUTE to say so. Not a duplicate: it is\n   the other refusal the same check makes, and it fires on the first\n   directive to reach it rather than on a second. */\nsay 'prolog'\n\n::ATTRIBUTE p CLASS\n
+translation	35.1	2	nop\nif 1 = 1 then: nop\n
+translation	35.1	3	nop\nselect\nwhen 1 = 1 then: nop\nend\n
+-	ok	-	nop\nif 1 = 1 then nop\nelse: nop\n
+translation	47.4	4	nop\nselect\nwhen 1 = 1 then nop\notherwise: nop\nend\n
+translation	47.3	1	a: if 1 = 1 then b: nop\n
+translation	47.3	1	'x': if 1 = 1 then b: nop\n
+translation	47.3	3	nop\na: ,\nif 1 = 1 then b: nop\n
+translation	47.3	1	a: b: if 1 = 1 then c: nop\n
+translation	47.4	2	a: select\nwhen 1 = 1 then b: nop\nend\n
+translation	35.1	2	say 1\nsay (\nsay `\n
+translation	35.1	1	x = 1 + ;\nsay 2\nsay 3 \x01\n
+translation	35.1	2	say 1\nsay (\n/* never closed\n
+translation	35.1	1	say (\nsay "abc\n
+translation	14.5	1	do i = 1 to 2\n::resource r\nabc\n
+translation	35.1	3	say 1\n::routine r\nsay (\n::resource q\nx\n
+translation	13.1	2	if 1\nsay `\n
+translation	13.1	1	say 1; say `; say (\n
+install	98.903	1	::routine r external "LIBRARY x"\n::options digits 0\n
+install	98.903	1	::method m attribute external "LIBRARY x"\n::options digits 0\n
+translation	99.902	3	::class c\n::method a\n::method a\n::routine r\nsay (\n
+translation	99.902	3	::class c\n::method a\n::method a\nx = 1 +\n
+translation	99.931	3	::class c\n::attribute a\n::attribute a\nsay hi\n
+translation	99.902	3	::class c\n::method m\n::method m\nif\n
+translation	99.902	3	::class c\n::method a\n::method a attribute\nsay 1\n
+translation	99.945	2	::routine r\n::annotate routine nosuch a\n
+translation	99.942	4	::resource a\nx\n::END\n::resource a\ny\n
+install	98.903	2	::routine q\n::routine r external "LIBRARY x"\n::routine q\n
+translation	99.903	2	::routine r\n::routine r\nsay (\n
+translation	99.901	2	::class c\n::class c\n::routine r external "LIBRARY x"\n
+translation	33.1	1	::options fuzz 9\n::routine r\n::routine r\n
+translation	99.938	3	::constant k 1\n::constant k (1+2)\nsay (\n
+translation	99.932	2	::constant k 1\n::constant k (1+2)\n
+translation	99.906	1	::constant k (1+2)\n::routine r\n::routine r\n
+translation	99.902	3	::class c\n::constant k\n::method k class\n
+translation	99.932	3	::class c\n::method k class\n::constant k\n
+translation	10.8	1	catch syntax
+translation	10.9	1	do; if 1 then catch syntax; end
+translation	10.11	1	do; if 1 then nop; else catch syntax; end
+translation	20.936	1	do; catch any,; end
+translation	25.939	1	do; catch potato; end
+translation	35.937	1	do; catch syntax '1E1'; end
+translation	35.937	1	do; catch syntax 42.0; end
+translation	35.937	1	do; catch syntax ' 42 '; end
+translation	35.937	1	do; catch syntax '0042'; end
+translation	35.937	1	do; catch syntax '42.0000'; end
+-	ok	-	do; catch syntax '42.0001'; end
+-	ok	-	do; catch syntax '099.0999'; end
+translation	35.937	1	do; catch syntax '100'; end
+translation	35.937	1	do; catch syntax '42.'; end
+translation	35.937	1	do; catch syntax '42.1.1'; end
+translation	35.937	1	do; catch syntax '0'; end
+translation	35.937	1	do; catch syntax '99.1000'; end
+-	ok	-	do; catch syntax '001'; end
+-	ok	-	do; catch syntax '99.999'; end
+translation	35.937	1	do; catch syntax 42.1234; end
+translation	21.904	1	do; catch any notready; end
+translation	21.904	1	do; catch error 5 notready; end
+-	ok	-	do; catch syntax notready; end
+-	ok	-	do; catch error notready; end
+translation	10.12	1	finally\n say 1
+translation	10.13	1	do; if 1 then finally; end
+translation	10.13	2	select\n when 1 then finally\nend
+translation	10.14	1	do; if 1 then nop; else finally; end
+translation	10.15	5	do\n nop\nfinally\n nop\ncatch syntax\n nop\nend
+translation	10.15	5	do\n nop\nfinally\n nop\nfinally\n nop\nend
+translation	10.12	1	do; nop; finally; nop; end; finally; nop
+translation	99.951	4	do\n nop\nfinally\n return\nend
+translation	99.951	4	do\n nop\nfinally\n exit 1\nend
+translation	99.951	4	do\n nop\nfinally\n signal x\nend\nx: nop
+translation	99.951	4	do\n nop\nfinally\n signal value "X"\nend\nx: nop
+translation	99.951	4	do\n nop\nfinally\n signal (x)\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x return\nend
+translation	99.951	4	do\n nop\nfinally\n raise syntax 4 exit\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x return 1/\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x exit exit\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x return 1 return 2\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x,\n  exit 1/\nend
+translation	35.1	4	do\n nop\nfinally\n return 1/\nend
+translation	35.1	4	do\n nop\nfinally\n exit 1/\nend
+translation	25.907	2	nop\nraise user x return 1/
+translation	35.1	2	nop\nraise user x exit exit
+translation	99.951	4	do\n nop\nfinally\n reply 1\nend
+translation	99.951	6	::class t\n::method m\n do\n  nop\n finally\n  reply\n end
+translation	99.951	6	::class t\n::method m\n do\n  nop\n finally\n  forward to (self)\n end
+translation	99.951	5	loop i = 1 to 2\n do\n  nop\n finally\n  leave\n end\nend
+translation	99.951	4	loop i = 1 to 2\n nop\nfinally\n leave\nend
+translation	99.951	4	loop label l i = 1 to 2\n nop\nfinally\n iterate l\nend
+translation	99.951	3	do i = 1 to 2\nfinally\n leave i\nend
+translation	99.951	3	do\nfinally\n leave\nend
+translation	99.951	3	do\nfinally\n leave zz\nend
+translation	99.951	4	do\nfinally\n do\n  leave\n end\nend
+translation	99.951	6	loop i = 1 to 2\n do\n  nop\n finally\n  do j = 1 to 2\n   iterate i\n  end\n end\nend
+translation	99.951	6	do\nfinally\n loop 2\n  nop\n finally\n  leave\n end\nend
+translation	99.951	7	do\nfinally\n loop label a 2\n  do label a\n   nop\n  finally\n   leave a\n  end\n end\nend
+translation	99.951	5	do\n nop\nfinally\n do i = 1 to 2\n  if i = 2 then return\n end\nend
+translation	99.951	7	do\n nop\nfinally\n do\n  nop\n catch syntax\n  exit\n end\nend
+translation	99.951	4	do\nfinally\n if 1 then nop\n else return\nend
+translation	99.951	4	do\nfinally\n select\n  return\n end\nend
+translation	99.951	4	loop\nfinally\n select\n  when 1 then leave\n end\nend
+translation	99.951	4	loop\nfinally\n select\n  when 1 then iterate\n end\nend
+translation	99.951	4	do\n nop\nfinally\n return\nx: nop\nend
+translation	99.951	4	do\n nop\nfinally\n return\n
+translation	99.951	3	do\nfinally\n x = 1; leave\nend
+-	ok	-	interpret "do; nop; finally; return; end"
+translation	99.952	5	::class t\n::method m\n do\n  forward to (self)\n finally\n  nop\n end
+translation	99.952	9	::class t\n::method m\n do\n  nop\n catch syntax\n  do\n   forward to (self)\n  end\n finally\n  nop\n end
+translation	99.952	5	::class t\n::method m\n select\n  when 1 then forward to (self)\n finally\n  nop\n end
+translation	99.952	5	::class t\n::method m\n do\n  forward to (self)\n finally\n  return\n end
+translation	99.952	6	::class t\n::method m\n do\n  do\n   forward to (self)\n  finally\n   nop\n  end\n finally\n  nop\n end
+translation	99.952	9	::class t\n::method m\n do\n  forward to (self)\n  do\n   forward to (self) message "x"\n  end\n  nop\n finally\n  nop\n end
+translation	99.952	3	do\n forward to (.nil)\nfinally\n nop\nend
+-	ok	-	::class t\n::method m\n forward to (self)\n do\n  nop\n finally\n  nop\n end
+-	ok	-	::class t\n::method m\n do\n  forward continue to (self)\n finally\n  forward continue to (self) message "n"\n end
+-	ok	-	do\nfinally\n do label q\n  iterate q\n end\nend
+-	ok	-	do\nfinally\n select label s\n  when 1 then leave s\n end\nend
+-	ok	-	do\nfinally\n do i = 1 to 2\n  leave i\n end\nend
+-	ok	-	do\nfinally\n loop 2\n  nop\n catch syntax\n  leave\n end\nend
+-	ok	-	do\n nop\nfinally\n loop j = 1 to 3\n  if j = 2 then leave\n end\nend
+-	ok	-	do\n nop\nfinally\n do label q\n  leave q\n end\nend
+-	ok	-	do\n nop\nfinally\n signal on syntax\n signal off syntax\n call on error\n raise user x\n interpret "return"\nend
+-	ok	-	do\n nop\ncatch syntax\n return\nfinally\n nop\nend
+-	ok	-	select\n when 1 then nop\nfinally\n say "f"\nend
+-	ok	-	select\n when 0 then nop\n otherwise\n  nop\nfinally\n nop\nend
+-	ok	-	select case 1\n when 1 then nop\ncatch syntax\n nop\nfinally\n nop\nend
+-	ok	-	select\n when 1 then nop\n otherwise finally\n say "f"\nend
+-	ok	-	do; say 1; finally say "f"; end
+-	ok	-	do\nfinally\nend
+-	ok	-	finally = 6; say finally
+-	ok	-	signal finally\nfinally: say "label"
+translation	47.2	6	do\n nop\nfinally\n signal on syntax name h\n x = 1/0\n h: say "h"\nend
+translation	47.2	4	select\n when 1 then nop\nfinally\n l: nop\nend
+translation	47.2	4	select\n when 1 then nop\ncatch syntax\n l: nop\nend
+translation	47.2	6	select\n when 0 then nop\n otherwise\n  nop\ncatch syntax\n l: nop\nend
+translation	14.1	4	do\n nop\nfinally\n nop
+translation	14.2	4	select\n when 1 then nop\nfinally\n nop
+translation	14.5	3	loop 2\nfinally\n nop
+translation	10.2	5	do label a\n nop\nfinally\n nop\nend b
+translation	10.4	5	select label s\n when 1 then nop\nfinally\n nop\nend t
+translation	7.1	1	select\nfinally\n nop\nend
+translation	9.1	4	select\n when 1 then nop\nfinally\n when 2 then nop\nend
+translation	9.2	4	select\n when 1 then nop\nfinally\n otherwise\n nop\nend
+translation	8.2	4	do\n nop\nfinally\n else nop\nend
+translation	20.937	1	throw
+translation	20.937	2	say 1\nthrow;
+translation	20.937	1	throw "user"
+translation	20.937	1	throw(x)
+translation	25.940	1	throw foo
+translation	25.940	1	throw any
+translation	25.940	1	throw 1
+translation	20.915	1	throw user
+translation	20.915	1	throw user "x"
+translation	25.941	1	throw user x foo
+translation	25.941	1	throw halt 'x'
+translation	25.941	1	throw user x return 1
+translation	25.941	1	throw user x exit
+translation	25.941	1	throw propagate return
+translation	25.941	1	throw propagate propagate
+translation	25.941	1	throw notready description "a" || "b"
+translation	35.938	1	throw user x description
+translation	35.938	1	throw propagate description
+translation	35.939	1	throw user x additional
+translation	25.908	1	throw user x description "a" description "b"
+translation	25.909	1	throw user x array (1) additional (2)
+translation	25.909	1	throw syntax 4 additional 3 additional 2
+translation	35.924	1	throw user x array 1
+translation	35.924	1	throw user x array
+translation	35.1	1	throw syntax
+translation	35.1	1	throw error
+-	ok	-	throw failure -1
+-	ok	-	throw user x
+-	ok	-	throw halt
+-	ok	-	throw propagate
+-	ok	-	throw propagate description "d" additional (1)
+-	ok	-	throw syntax 40.1 array ("F")
+-	ok	-	throw syntax 42.3.1
+-	ok	-	throw error 1 description "d" additional (1)
+-	ok	-	throw failure (-1) array (1,2)
+-	ok	-	throw user x description ("a" || "b")
+-	ok	-	throw = 3; say throw
+-	ok	-	signal throw\nthrow: say "label"
+-	ok	-	do\n nop\nfinally\n throw user x\nend
+-	ok	-	do\n throw user x\ncatch user x\n throw propagate\nend

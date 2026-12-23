@@ -1,0 +1,3 @@
+24	0	Invalid TRACE request.
+24	1	TRACE request letter must be one of "ACEFILNOR"; found "&1".
+24	901	Numeric TRACE request is valid only in interactive tracing.

@@ -1,0 +1,477 @@
+# A condition raised again while its CALL ON trap is delayed, which rexxref
+# (condtra.xml, CALL ON) holds until the handler returns or a trap
+# instruction for the condition is processed. The oracle drops it, so the
+# expected blocks are this crate's own output.
+
+# a RETURN from the handler calls it again for a USER condition
+program
+call on user ping name h
+n = 0
+call rp 'first'
+say 'after first, n =' n
+exit
+rp: parse arg dd; raise user ping description (dd) return
+h:
+  n = n + 1
+  say 'handler' n condition('d')
+  if n = 1 then call rp 'again'
+  say 'handler' n 'returns'
+  return
+----
+rc> 0
+out> handler 1 first
+out> handler 1 returns
+out> handler 2 again
+out> handler 2 returns
+out> after first, n = 2
+
+# and for HALT
+program
+call on halt name hh
+call rh 'one'
+say 'after halt'
+exit
+rh: parse arg dd; raise halt description (dd) return
+hh:
+  say 'hh' condition('d')
+  if condition('d') == 'one' then call rh 'two'
+  say 'hh returns' condition('d')
+  return
+----
+rc> 0
+out> hh one
+out> hh returns one
+out> hh two
+out> hh returns two
+out> after halt
+
+# a RAISE ... RETURN in the handler itself
+program
+call on user ping name h
+n = 0
+call rp 'first'
+say 'after first, n =' n
+exit
+rp: parse arg dd; raise user ping description (dd) return
+h:
+  n = n + 1
+  say 'h' n condition('d')
+  if n = 1 then raise user ping description 'again' return
+  say 'h' n 'returns'
+  return
+----
+rc> 0
+out> h 1 first
+out> h 2 again
+out> h 2 returns
+out> after first, n = 2
+
+# a CALL ON re-issued in the handler calls it at once
+program
+call on user ping name h
+n = 0
+call rp 'first'
+say 'after first, n =' n
+exit
+rp: parse arg dd; raise user ping description (dd) return
+h:
+  n = n + 1
+  say 'handler' n condition('d')
+  if n = 1 then do
+    call rp 'again'
+    say 'raised again'
+    call on user ping name h
+    say 'after call on'
+  end
+  say 'handler' n 'returns'
+  return
+----
+rc> 0
+out> handler 1 first
+out> raised again
+out> handler 2 again
+out> handler 2 returns
+out> after call on
+out> handler 2 returns
+out> after first, n = 2
+
+# a SIGNAL ON re-issued in the handler signals at once, with the held
+# condition's ADDITIONAL, RESULT, POSITION and TRACEBACK; SIGL names the
+# SIGNAL ON
+program
+call on user sig name hs
+call rs 'one'
+say 'not reached'
+exit
+rs: parse arg dd; raise user sig description (dd) additional (dd'-add') return (dd'-res')
+hs:
+  say 'hs' condition('d') condition('i') condition('a')
+  call rs 'two'
+  say 'hs raised again'
+  signal on user sig name sg
+  say 'hs not reached'
+  return
+sg:
+  say 'sg' condition('d') condition('i') sigl condition('a') condition('o')~result
+  say 'sg' condition('o')~position condition('o')~traceback~firstitem
+  exit
+----
+rc> 0
+out> hs one CALL one-add
+out> hs raised again
+out> sg two SIGNAL 10 two-add two-res
+out> sg 5      5 *-*     raise user sig description (dd) additional (dd'-add') return (dd'-res')
+
+# a CALL OFF in the handler: a USER condition is ignored
+program
+call on user off name h
+call rp 'one'
+say 'after user'
+exit
+rp: parse arg dd; raise user off description (dd) return
+h:
+  say 'h' condition('d')
+  call rp 'two'
+  call off user off
+  say 'h after off'
+  return
+----
+rc> 0
+out> h one
+out> h after off
+out> after user
+
+# and a HALT takes its default action at the end of the CALL OFF
+program
+call on halt name hh
+call rh 'one'
+say 'not reached'
+exit
+rh: parse arg dd; raise halt description (dd) return
+hh:
+  say 'hh' condition('d')
+  call rh 'two'
+  say 'hh before off'
+  call off halt
+  say 'hh not reached'
+  return
+----
+rc> 252
+out> hh one
+out> hh before off
+err>     10 *-*   call off halt
+err>      2 *-* call rh 'one'
+err> Error 4 running /t.rex line 10:  Program interrupted.
+err> Error 4.1:  Program interrupted with HALT condition.
+
+# NOTREADY raised again is ignored, and a CALL ON ANY trap holds USER
+program
+call on notready name hn
+n = 0
+x = linein('no_such_file_zz.txt')
+say 'after notready, n =' n
+call on any name ha
+m = 0
+call rp 'first'
+say 'after any, m =' m
+exit
+rp: parse arg dd; raise user anyc description (dd) return
+hn:
+  n = n + 1
+  say 'hn' n condition('c') condition('d')
+  if n = 1 then x = linein('no_such_file_zz2.txt')
+  say 'hn' n 'returns'
+  return
+ha:
+  m = m + 1
+  say 'ha' m condition('c') condition('d')
+  if m = 1 then call rp 'again'
+  return
+----
+rc> 0
+out> hn 1 NOTREADY no_such_file_zz.txt
+out> hn 1 returns
+out> after notready, n = 1
+out> ha 1 USER ANYC first
+out> ha 2 USER ANYC again
+out> after any, m = 2
+
+# NOTREADY is ignored under a CALL ON ANY trap whose handler runs, and
+# raised twice in one clause calls the handler twice (r[cond.traps.delay])
+program
+call on any name ha
+m = 0
+x = linein('no_such_file_zz.txt')
+say 'after any, m =' m
+call on notready name hn
+n = 0
+x = linein('no_such_file_zz3.txt') || linein('no_such_file_zz4.txt')
+say 'after two, n =' n
+exit
+ha:
+  m = m + 1
+  say 'ha' m condition('c') condition('d')
+  x = linein('no_such_file_zz2.txt')
+  say 'ha' m 'returns'
+  return
+hn:
+  n = n + 1
+  say 'hn' n condition('c') condition('d')
+  return
+----
+rc> 0
+out> ha 1 NOTREADY no_such_file_zz.txt
+out> ha 1 returns
+out> after any, m = 1
+out> hn 1 NOTREADY no_such_file_zz3.txt
+out> hn 2 NOTREADY no_such_file_zz4.txt
+out> after two, n = 2
+
+# A single CALL ON ANY handler answers NOTREADY before USER, even when
+# the clause raised USER first.
+program
+call on any name ha
+m = 0
+x = ru('one') || linein('no_such_file_zz.txt')
+say 'after a, m =' m
+exit
+ru: raise user u description (arg(1)) return 'r'
+ha:
+  m = m + 1
+  say 'ha' m condition('c') condition('d')
+  return
+----
+rc> 0
+out> ha 1 NOTREADY no_such_file_zz.txt
+out> ha 2 USER U one
+out> after a, m = 2
+
+# a NOTREADY inside an internal routine the clause calls after queueing
+# one is held: the routine's is answered at its own clause, first
+program
+call on notready name hn
+m = 0
+x = linein('no_such_file_zz.txt') || rn()
+say 'after a, m =' m
+exit
+rn: return linein('no_such_file_zz2.txt')
+hn:
+  m = m + 1
+  say 'hn' m condition('c') condition('d')
+  return
+----
+rc> 0
+out> hn 1 NOTREADY no_such_file_zz2.txt
+out> hn 2 NOTREADY no_such_file_zz.txt
+out> after a, m = 2
+
+# and under a CALL ON ANY after a USER condition the clause queued
+program
+call on any name ha
+m = 0
+x = ru('one') || rn()
+say 'after a, m =' m
+exit
+ru: raise user u description (arg(1)) return 'r'
+rn: return linein('no_such_file_zz.txt')
+ha:
+  m = m + 1
+  say 'ha' m condition('c') condition('d')
+  return
+----
+rc> 0
+out> ha 1 NOTREADY no_such_file_zz.txt
+out> ha 2 USER U one
+out> after a, m = 2
+
+# an internal routine's own CALL ON NOTREADY is not delayed by the NOTREADY
+# its caller's clause queued: a trap the routine sets is its own
+program
+call on notready name hn
+m = 0
+x = linein('no_such_file_zz.txt') || rn()
+say 'after a, m =' m
+exit
+rn:
+  call on notready name hn
+  y = linein('no_such_file_zz2.txt')
+  say 'rn after its linein'
+  return y
+hn:
+  m = m + 1
+  say 'hn' m condition('c') condition('d')
+  return
+----
+rc> 0
+out> hn 1 NOTREADY no_such_file_zz2.txt
+out> rn after its linein
+out> hn 2 NOTREADY no_such_file_zz.txt
+out> after a, m = 2
+
+# a condition the debug pause's input read raises is an ordinary read's:
+# trapped, and held while its handler runs (the handler pauses too)
+program
+.local~debuginput = .src~new
+.local~reads = 0
+call on user ping name h
+n = 0
+trace ?r
+nop
+say 'after' n
+exit
+h:
+  n = n + 1
+  say 'h' n condition('d')
+  return
+::class src
+::method linein
+  .local~reads = .local~reads + 1
+  say 'linein' .local~reads
+  if .local~reads > 6 then return ''
+  raise user ping description 'from input' return ''
+----
+rc> 0
+out> linein 1
+out> linein 2
+out> linein 3
+out> h 1 from input
+out> linein 4
+out> linein 5
+out> linein 6
+out> h 2 from input
+out> linein 7
+out> linein 8
+out> linein 9
+out> h 3 from input
+out> linein 10
+out> linein 11
+out> linein 12
+out> h 4 from input
+out> linein 13
+out> linein 14
+out> linein 15
+out> h 5 from input
+out> linein 16
+out> linein 17
+out> linein 18
+out> h 6 from input
+out> linein 19
+out> after 6
+out> linein 20
+err>        +++ "LINUX COMMAND /t.rex"
+err>      6 *-* nop
+err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "1"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 1 from input"
+err>     12 *-*   return
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "2"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 2 from input"
+err>     12 *-*   return
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "3"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 3 from input"
+err>     12 *-*   return
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "4"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 4 from input"
+err>     12 *-*   return
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "5"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 5 from input"
+err>     12 *-*   return
+err>      9 *-*   h:
+err>     10 *-*   n = n + 1
+err>        >>>     "6"
+err>     11 *-*   say 'h' n condition('d')
+err>        >>>     "h 6 from input"
+err>     12 *-*   return
+err>      7 *-* say 'after' n
+err>        >>>   "after 6"
+err>      8 *-* exit
+
+# a SYNTAX condition the debug pause's input read raises is trapped
+program
+.local~debuginput = .src~new
+.local~reads = 0
+signal on syntax name s
+trace ?r
+nop
+say 'not reached'
+exit
+s:
+  trace off
+  say 's' condition('o')~code condition('o')~message
+  exit
+::class src
+::method linein
+  .local~reads = .local~reads + 1
+  say 'linein' .local~reads
+  if .local~reads > 1 then return ''
+  raise syntax 98.900 array('from input') return ''
+----
+rc> 0
+out> linein 1
+out> linein 2
+out> linein 3
+out> s 98.900 from input.
+out> linein 4
+err>        +++ "LINUX COMMAND /t.rex"
+err>      5 *-* nop
+err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+err>      8 *-* s:
+err>      9 *-* trace off
+err>     10 *-* say 's' condition('o')~code condition('o')~message
+err>        >>>   "s 98.900 from input."
+err>     11 *-* exit
+
+# ERROR and FAILURE raised again are ignored, and a FAILURE does not
+# become an ERROR
+program
+call on failure name hf
+call on error name he
+address system 'no_such_command_zz 2>/dev/null'
+say 'after failure'
+call on error name he2
+k = 0
+call re 5
+say 'after error, k =' k
+exit
+re: raise error (arg(1)) return
+hf:
+  say 'hf' condition('c')
+  address system 'no_such_command_zz 2>/dev/null'
+  say 'hf returns'
+  return
+he:
+  say 'he' condition('c') rc
+  return
+he2:
+  k = k + 1
+  say 'he2' k rc
+  if k = 1 then raise error 6 return
+  return
+----
+rc> 0
+out> hf FAILURE
+out> hf returns
+out> after failure
+out> he2 1 5
+out> after error, k = 1
+err>      3 *-* address system 'no_such_command_zz 2>/dev/null'
+err>        >>>   "no_such_command_zz 2>/dev/null"
+err>        +++   "RC(127)"
+err>     13 *-*   address system 'no_such_command_zz 2>/dev/null'
+err>        >>>     "no_such_command_zz 2>/dev/null"
+err>        +++     "RC(127)"

@@ -1,0 +1,2386 @@
+# a message send clause with a cascade or a scope override ends in one send op
+# A `~~` message instruction ends in one `Op::SendWith` whose form settles
+# `RESULT` to the receiver, whatever the send answered; a scope override ends
+# in one `Op::SendWith` that settles `RESULT` to the answer.
+compile
+'abc'~~length
+----
+0: CallingClause index=0 end=3
+1: Const dst=0 konst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=CascadeClause
+registers: 1
+consts: 'abc'
+
+compile
+zz = 'abc'; zz~length:.object
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: CallingClause index=1 end=8
+4: Load read=Simple at=0 dst=0
+5: Load read=Environment site=0 dst=1
+6: SendScope recv=0 scope=1
+7: SendWith site=0 recv=0 argc=0 dst=0 scope=1 form=Clause
+registers: 2
+consts: 'abc'
+
+# a message send clause whose term compiles ends in one send op
+# A message send as a whole clause whose term compiles ends in one
+# `super::Op::Send` that settles `RESULT`, the assignment form's value
+# pushed as its first argument.
+compile
+'abc'~length
+----
+0: CallingClause index=0 end=3
+1: Const dst=0 konst=0
+2: Send site=0 recv=0 argc=0 dst=0 form=Clause
+registers: 1
+consts: 'abc'
+
+compile
+zz = 'abc'; zz[1] = 2
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: CallingClause index=1 end=10
+4: Load read=Simple at=0 dst=0
+5: LoadConstant dst=1
+6: PushArg src=1
+7: LoadConstant dst=2
+8: PushArg src=2
+9: Send site=0 recv=0 argc=2 dst=0 form=Assign
+registers: 3
+consts: 'abc'
+
+# a call promotes at the root and below it
+# A call compiles to `super::Op::CallArgs` wherever it sits in a slot that
+# compiles natively, and the op names the call's own node: the same call at
+# the root, as a left operand and as a right operand gets the same op naming a
+# different node each time.
+compile
+zz = length('abc')
+----
+0: CallingClause index=0 end=5
+1: Const dst=0 konst=0
+2: PushArg src=0
+3: CallArgs node=2 site=0 argc=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 1
+consts: 'abc'
+
+compile
+zz = length('abc') + 1
+----
+0: CallingClause index=0 end=7
+1: Const dst=0 konst=0
+2: PushArg src=0
+3: CallArgs node=2 site=0 argc=1 dst=0
+4: LoadConstant dst=1
+5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+6: Store index=0 at=0 src=0
+registers: 2
+consts: 'abc'
+
+compile
+zz = 1 + length('abc')
+----
+0: CallingClause index=0 end=7
+1: LoadConstant dst=0
+2: Const dst=1 konst=0
+3: PushArg src=1
+4: CallArgs node=3 site=0 argc=1 dst=1
+5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+6: Store index=0 at=0 src=0
+registers: 2
+consts: 'abc'
+
+compile
+zz = length('ab') + length('cd')
+----
+0: CallingClause index=0 end=9
+1: Const dst=0 konst=0
+2: PushArg src=0
+3: CallArgs node=2 site=0 argc=1 dst=0
+4: Const dst=1 konst=1
+5: PushArg src=1
+6: CallArgs node=4 site=1 argc=1 dst=1
+7: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+8: Store index=0 at=0 src=0
+registers: 2
+consts: 'ab' 'cd'
+
+# a call's result takes its first argument's register
+# The first argument's register is the call's own: the call op reads its
+# arguments off the driver's argument stack before it writes its answer.
+compile
+x = f(1)
+----
+0: CallingClause index=0 end=5
+1: LoadConstant dst=0
+2: PushArg src=0
+3: CallArgs node=2 site=0 argc=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+# an omitted argument takes no register
+# An omitted position pushes `ARG_OMITTED` and holds no register, so a call
+# whose leading positions are omitted costs the registers of its present
+# arguments and its own.
+compile
+x = 1 + f(,,,2)
+----
+0: CallingClause index=0 end=10
+1: LoadConstant dst=0
+2: PushArg src=omitted
+3: PushArg src=omitted
+4: PushArg src=omitted
+5: LoadConstant dst=1
+6: PushArg src=1
+7: CallArgs node=6 site=0 argc=4 dst=1
+8: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+9: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# an operand's register is held while its later siblings run
+# A node's value stays in its register until its parent's op has read it:
+# the inner sum's register is not handed to the `4` that follows it.
+compile
+zz = 1 + (2 + 3) * 4
+----
+0: Clause index=0 end=9
+1: LoadConstant dst=0
+2: LoadConstant dst=1
+3: LoadConstant dst=2
+4: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+5: LoadConstant dst=2
+6: Arith op=* hint=1 lhs=1 rhs=2 dst=1
+7: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
+8: Store index=0 at=0 src=0
+registers: 3
+consts:
+
+# every instruction of an all delegating body compiles to one exec op
+# An instruction whose whole execution is one `Interp::exec_instruction`
+# call gets a clause region of its own holding exactly one
+# `super::Op::Exec`, carrying its own index.
+compile
+drop n1
+drop n2
+numeric digits 5
+----
+0: Clause index=0 end=2
+1: Exec index=0
+2: Clause index=1 end=4
+3: Exec index=1
+4: Clause index=2 end=7
+5: LoadConstant dst=0
+6: ExecValue index=2 src=0
+registers: 1
+consts:
+
+# an assignment of a literal compiles to a constant load and a store
+# **A native expression op.** An assignment whose value is a
+# literal compiles to a constant load, the literal's own value line, and the
+# write.
+compile
+n1 = 'abc'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts: 'abc'
+
+# two assignments and two says in one body reuse one register
+# **Two assignments in one body reserve one register between them**, which is
+# the release at a promoted clause's own end doing its job.
+compile
+n1 = 'a'
+n2 = 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Store index=1 at=1 src=0
+registers: 1
+consts: 'a' 'b'
+
+compile
+say 'a'
+say 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Say index=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Say index=1 src=0
+registers: 1
+consts: 'a' 'b'
+
+# one literal written twice is one interned constant
+# **One literal written twice is one entry in the constant table, and both
+# occurrences load it.**
+compile
+say 'dup'
+say 'dup'
+say 'x'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Say index=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=0
+5: Say index=1 src=0
+6: Clause index=2 end=9
+7: Const dst=0 konst=1
+8: Say index=2 src=0
+registers: 1
+consts: 'dup' 'x'
+
+# a bare symbol compiles to a native read in each of its three kinds
+# **A whole expression that is a bare symbol compiles to a native read**, in
+# each of the three kinds, with the `>V>` line that reading it owes behind
+# the load exactly as a literal's `>L>` line sits behind its `Const`.
+compile
+zw = zv
+----
+0: Clause index=0 end=3
+1: Load read=Simple at=1 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = zs.
+----
+0: Clause index=0 end=3
+1: Load read=Stem at=1 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = za.zi
+----
+0: Clause index=0 end=3
+1: Load read=Compound at=- dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+# a say of a bare symbol compiles to a native read
+# A `SAY` whose whole expression is a bare symbol reads it natively too, so
+# the promotion is the expression's rather than the assignment's.
+compile
+say zv
+----
+0: Clause index=0 end=3
+1: Load read=Simple at=0 dst=0
+2: Say index=0 src=0
+registers: 1
+consts:
+
+# an expression that only contains a symbol is more than that symbols read
+# **An expression that merely *contains* a symbol is not a read**, and the
+# symbol's own load is not the expression's value.
+compile
+zw = zv + 1
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+zw = .nil
+----
+0: Clause index=0 end=3
+1: Load read=Environment site=0 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = >zv
+----
+0: Clause index=0 end=3
+1: Reference node=1 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+# a chain of operators reuses the destination register
+# A chain of operators reuses **two** registers however long it runs, because
+# each operator writes its result back into the register the next one reads as
+# its left operand.
+compile
+zw = za + zb + zc + zd
+----
+0: Clause index=0 end=9
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Load read=Simple at=3 dst=1
+5: Arith op=+ hint=1 lhs=0 rhs=1 dst=0
+6: Load read=Simple at=4 dst=1
+7: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
+8: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# precedence decides which operator is the inner one
+# Precedence decides the nesting, and the nesting decides the op order -- so
+# `za + zb * zc` multiplies first and needs a third register to hold the
+# product while `za` waits below it.
+compile
+zw = za + zb * zc
+----
+0: Clause index=0 end=7
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Load read=Simple at=3 dst=2
+4: Arith op=* hint=0 lhs=1 rhs=2 dst=1
+5: Arith op=+ hint=1 lhs=0 rhs=1 dst=0
+6: Store index=0 at=0 src=0
+registers: 3
+consts:
+
+# a cascade and a reference compile beside the rest of the expression
+# A cascade and a reference compile to ops of their own, alone and beside
+# ordinary operators and calls. A call, send or list of more argument
+# positions than an op's `argc` counts refuses its clause instead, which
+# `golden_tests.rs` builds.
+compile
+zw = za~~x
+----
+0: CallingClause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = za~~x || zb
+----
+0: CallingClause index=0 end=6
+1: Load read=Simple at=1 dst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
+3: Load read=Simple at=2 dst=1
+4: Binary op=|| lhs=0 rhs=1 dst=0
+5: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+zw = >za
+----
+0: Clause index=0 end=3
+1: Reference node=1 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = za~~x || length('a')
+----
+0: CallingClause index=0 end=8
+1: Load read=Simple at=1 dst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
+3: Const dst=1 konst=0
+4: PushArg src=1
+5: CallArgs node=4 site=0 argc=1 dst=1
+6: Binary op=|| lhs=0 rhs=1 dst=0
+7: Store index=0 at=0 src=0
+registers: 2
+consts: 'a'
+
+compile
+zw = zv || za
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op=|| lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# every binary operator but arithmetic compiles to one op
+# A concatenation, a comparison and a logical operator each compile to
+# `Op::Binary`, and arithmetic still compiles to `Op::Arith`.
+compile
+za = zb || zc
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op=|| lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+za = zb = zc
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op== lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+za = zb & zc
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op=& lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+za = zb zc
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+za = zb + zc
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# a prefix operator compiles to a native op and its own echo
+# A prefix operator compiles to its own op and its own echo, and the echo
+# carries the operator: `\` and `-` trace different lines from one value.
+compile
+za = +zb
+----
+0: Clause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: Prefix op=+ src=0 dst=0
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+za = -zb
+----
+0: Clause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: Prefix op=- src=0 dst=0
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+za = \zb
+----
+0: Clause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: Prefix op=\ src=0 dst=0
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+# a constant symbol is a native load
+# A bare constant symbol is a native load of its own, the way a quoted literal
+# is -- and the two produce the same `>L>` echo, so one op serves both.
+compile
+zw = 1
+----
+0: Clause index=0 end=3
+1: LoadConstant dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile
+zw = '1'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts: '1'
+
+# a traced counted loop echoes its do clause from the stream
+# The same loop under `TRACE R`: the clause echo is an op of the region, and
+# so is the header's own `>K>` line.
+compile trace=r
+do i = 1 to 3
+  nop
+end
+----
+0: Clause index=0 end=8
+1: TraceClause index=0
+2: LoadConstant dst=0
+3: LoopHeaderValue role=Initial src=0
+4: LoadConstant dst=1
+5: TraceKeyword role=To src=1
+6: LoopHeaderValue role=To src=1
+7: LoopRun index=0
+8: Clause index=1 end=10
+9: TraceClause index=1
+10: LoopNext index=0
+registers: 2
+consts:
+
+# a block has an empty header region and a do over for echoes both its target and count
+# A block, and a `DO OVER`: the two ends of how much header a `DO`/`LOOP` can
+# have, and both still one clause region ending in the construct.
+compile
+do
+  nop
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: Clause index=1 end=3
+3: Clause index=2 end=5
+4: Exec index=2
+registers: 0
+consts:
+
+compile
+do qq over 4.5 for 2
+  nop
+end
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Over src=0
+3: LoadConstant dst=1
+4: LoopHeaderValue role=OverFor src=1
+5: LoopRun index=0
+6: Clause index=1 end=7
+7: LoopNext index=0
+registers: 2
+consts:
+
+# a header bound that is a symbol and one that is a call take their own ops
+# A header bound that is a bare symbol, and one that is a call.
+compile
+do i = 1 to zn
+  nop
+end
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Initial src=0
+3: Load read=Simple at=1 dst=1
+4: LoopHeaderValue role=To src=1
+5: LoopRun index=0
+6: Clause index=1 end=7
+7: LoopNext index=0
+registers: 2
+consts:
+
+compile
+do i = 1 to length(zs)
+  nop
+end
+----
+0: CallingClause index=0 end=8
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Initial src=0
+3: Load read=Simple at=1 dst=1
+4: PushArg src=1
+5: CallArgs node=2 site=0 argc=1 dst=1
+6: LoopHeaderValue role=To src=1
+7: LoopRun index=0
+8: Clause index=1 end=9
+9: LoopNext index=0
+registers: 2
+consts:
+
+# a cascade in a header slot compiles to ops of its own
+# A cascade in a `DO` header's slot compiles to its own ops, and the header's
+# other slots beside it; each slot is its own decision.
+compile
+do i = za~~x to 3
+  nop
+end
+----
+0: CallingClause index=0 end=7
+1: Load read=Simple at=1 dst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
+3: LoopHeaderValue role=Initial src=0
+4: LoadConstant dst=1
+5: LoopHeaderValue role=To src=1
+6: LoopRun index=0
+7: Clause index=1 end=8
+8: LoopNext index=0
+registers: 2
+consts:
+
+# a header operands register goes back to the body
+# **A register `compile_slot` took for an operand inside a header goes back
+# before the body's clauses are emitted**, and the header's own registers do
+# not.
+compile
+do i = 1 to zn + 1
+  zx = 5
+end
+----
+0: Clause index=0 end=8
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Initial src=0
+3: Load read=Simple at=1 dst=1
+4: LoadConstant dst=2
+5: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+6: LoopHeaderValue role=To src=1
+7: LoopRun index=0
+8: Clause index=1 end=11
+9: LoadConstant dst=2
+10: Store index=1 at=2 src=2
+11: LoopNext index=0
+registers: 3
+consts:
+
+# a nested loops registers sit above the enclosing loops and a later loops reuse them
+# **A nested loop's header registers sit above the enclosing loop's, and a
+# following loop's reuse them.** This is the plan's Decisions section in an
+# emitted stream: "a construct whose state outlives its member clauses
+# allocates in the enclosing scope, before emitting them, so those releases
+# cannot reclaim it."
+compile
+do i = 1 to 2
+  do j = 1 to 2
+    nop
+  end
+end
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Initial src=0
+3: LoadConstant dst=1
+4: LoopHeaderValue role=To src=1
+5: LoopRun index=0
+6: Clause index=1 end=12
+7: LoadConstant dst=2
+8: LoopHeaderValue role=Initial src=2
+9: LoadConstant dst=3
+10: LoopHeaderValue role=To src=3
+11: LoopRun index=1
+12: Clause index=2 end=13
+13: LoopNext index=1
+14: LoopNext index=0
+registers: 4
+consts:
+
+compile
+do i = 1 to 2
+  nop
+end
+do j = 1 to 2
+  nop
+end
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: LoopHeaderValue role=Initial src=0
+3: LoadConstant dst=1
+4: LoopHeaderValue role=To src=1
+5: LoopRun index=0
+6: Clause index=1 end=7
+7: LoopNext index=0
+8: Clause index=3 end=14
+9: LoadConstant dst=0
+10: LoopHeaderValue role=Initial src=0
+11: LoadConstant dst=1
+12: LoopHeaderValue role=To src=1
+13: LoopRun index=3
+14: Clause index=4 end=15
+15: LoopNext index=3
+registers: 2
+consts:
+
+# an if with no else emits no branch end jump
+# Without an `ELSE` **no jump is emitted at all**: the two targets are the
+# same instruction, and an op that jumps to where control was already going
+# is one the driver would run for nothing.
+compile
+if 1 = 0 then say 'a'
+say 'b'
+----
+0: Clause index=0 end=5
+1: LoadConstant dst=0
+2: LoadConstant dst=1
+3: Binary op== lhs=0 rhs=1 dst=0
+4: ConditionJump index=0 reg=0 keyword=IF target=10
+5: Clause index=1 end=6
+6: Clause index=2 end=9
+7: Const dst=0 konst=0
+8: Say index=2 src=0
+9: EndBranch
+10: Clause index=3 end=13
+11: Const dst=0 konst=1
+12: Say index=3 src=0
+registers: 2
+consts: 'a' 'b'
+
+# a cascade in a condition compiles to ops of its own
+# A cascade in an `IF` condition compiles to its own ops and a
+# `ConditionJump`, as the two streams above do. A condition whose call is too
+# wide for its op, which refuses the `IF`, is in `golden_tests.rs`.
+compile
+if za~~x then nop
+----
+0: CallingClause index=0 end=4
+1: Load read=Simple at=0 dst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
+3: ConditionJump index=0 reg=0 keyword=IF target=7
+4: Clause index=1 end=5
+5: Clause index=2 end=6
+6: EndBranch
+registers: 1
+consts:
+
+# nested ifs reuse their registers
+# **One `EndBranch` per `IF`, inner before outer.** Control leaves the inner
+# branch first, and the oracle runs one synthetic end-of-branch instruction
+# per branch rather than one per position -- so a handler delivered at the
+# inner one that queues again has the outer one left to deliver it. The
+# outer `IF`'s false path lands past both; the inner one's lands on the outer
+# one's, because the inner `IF` is the outer branch and a false inner
+# condition finishes it -- measured, a handler the inner `IF`'s condition
+# queues and requeues is delivered before the clause after both.
+compile
+if 1 = 1 then
+  if 2 = 2 then say 'a'
+say 'b'
+----
+0: Clause index=0 end=5
+1: LoadConstant dst=0
+2: LoadConstant dst=1
+3: Binary op== lhs=0 rhs=1 dst=0
+4: ConditionJump index=0 reg=0 keyword=IF target=17
+5: Clause index=1 end=6
+6: Clause index=2 end=11
+7: LoadConstant dst=0
+8: LoadConstant dst=1
+9: Binary op== lhs=0 rhs=1 dst=0
+10: ConditionJump index=2 reg=0 keyword=IF target=16
+11: Clause index=3 end=12
+12: Clause index=4 end=15
+13: Const dst=0 konst=0
+14: Say index=4 src=0
+15: EndBranch
+16: EndBranch
+17: Clause index=5 end=20
+18: Const dst=0 konst=1
+19: Say index=5 src=0
+registers: 2
+consts: 'a' 'b'
+
+# a when case tests each value as soon as it has it
+# Each value's ops, its `CaseTest`, and a `JumpUnless` that leaves for the
+# branch's `EnterWhen` on a match; a miss at the last value falls off the
+# region onto the `Jump` past the `WHEN`.
+compile
+select case x
+  when 1, 2 then nop
+end
+----
+0: Clause index=0 end=3
+1: Load read=Simple at=0 dst=0
+2: SelectCase index=0 src=0
+3: Clause index=1 end=10
+4: LoadConstant dst=2
+5: CaseTest index=1 case=0 src=2 dst=1
+6: JumpUnless reg=1 target=11
+7: LoadConstant dst=2
+8: CaseTest index=1 case=0 src=2 dst=1
+9: JumpUnless reg=1 target=11
+10: Jump target=15
+11: EnterWhen select=0 when=1
+12: Clause index=2 end=13
+13: Clause index=3 end=14
+14: EndWhen
+15: Clause index=4 end=17
+16: Exec index=4
+registers: 3
+consts:
+
+# a select cases own value outlives the registers its whens take
+# A `SELECT CASE`'s own value is allocated in the **enclosing** scope, so the
+# register a `WHEN` takes for its own answer cannot reclaim it.
+compile
+select case 1 + 1
+  when 1 then say 'a'
+  when 2 then say 'b'
+end
+say 'after'
+----
+0: Clause index=0 end=5
+1: LoadConstant dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: SelectCase index=0 src=0
+5: Clause index=1 end=9
+6: LoadConstant dst=2
+7: CaseTest index=1 case=0 src=2 dst=1
+8: JumpUnless reg=1 target=10
+9: Jump target=16
+10: EnterWhen select=0 when=1
+11: Clause index=2 end=12
+12: Clause index=3 end=15
+13: Const dst=1 konst=0
+14: Say index=3 src=1
+15: EndWhen
+16: Clause index=4 end=20
+17: LoadConstant dst=2
+18: CaseTest index=4 case=0 src=2 dst=1
+19: JumpUnless reg=1 target=21
+20: Jump target=27
+21: EnterWhen select=0 when=4
+22: Clause index=5 end=23
+23: Clause index=6 end=26
+24: Const dst=1 konst=1
+25: Say index=6 src=1
+26: EndWhen
+27: Clause index=7 end=29
+28: Exec index=7
+29: Clause index=8 end=32
+30: Const dst=0 konst=2
+31: Say index=8 src=0
+registers: 3
+consts: 'a' 'b' 'after'
+
+# a whens branch end is emitted in front of an ifs
+# **A `WHEN` whose body is an `IF` owes two boundaries at one instruction,
+# and the branch's own goes first.** The `IF`'s `super::Op::EndBranch` and
+# the `WHEN`'s `super::Op::EndWhen` both sit in front of the `OTHERWISE`
+# here. Leaving the branch sends control to the `SELECT`'s own end, so with
+# `EndWhen` in front the `EndBranch` is never reached -- which is what the
+# driver did before the branch end was an op, when it tested for an ended
+# frame ahead of fetching anything.
+compile
+select
+  when 1 = 1 then if 1 = 1 then nop
+  otherwise nop
+end
+----
+0: Clause index=0 end=1
+1: Clause index=1 end=6
+2: LoadConstant dst=0
+3: LoadConstant dst=1
+4: Binary op== lhs=0 rhs=1 dst=0
+5: ConditionJump index=1 reg=0 keyword=WHEN target=17
+6: EnterWhen select=0 when=1
+7: Clause index=2 end=8
+8: Clause index=3 end=13
+9: LoadConstant dst=0
+10: LoadConstant dst=1
+11: Binary op== lhs=0 rhs=1 dst=0
+12: ConditionJump index=3 reg=0 keyword=IF target=15
+13: Clause index=4 end=14
+14: Clause index=5 end=15
+15: EndWhen
+16: EndBranch
+17: EnterOtherwise select=0
+18: Clause index=6 end=19
+19: Clause index=7 end=20
+20: EndWhen
+21: Clause index=8 end=23
+22: Exec index=8
+registers: 2
+consts:
+
+# a select with no otherwise scans out onto its own end
+# Without an `OTHERWISE` the scan runs out onto the `END`, whose own 7.3 is
+# what "every WHEN was false" means -- so the last `WHEN`'s `JumpUnless`
+# names the `END`'s **own** op (18, the `Op::Clause` that opens its region)
+# and no frame is open when it runs.
+compile
+select
+  when 1 = 0 then say 'a'
+end
+say 'after'
+----
+0: Clause index=0 end=1
+1: Clause index=1 end=6
+2: LoadConstant dst=0
+3: LoadConstant dst=1
+4: Binary op== lhs=0 rhs=1 dst=0
+5: ConditionJump index=1 reg=0 keyword=WHEN target=12
+6: EnterWhen select=0 when=1
+7: Clause index=2 end=8
+8: Clause index=3 end=11
+9: Const dst=0 konst=0
+10: Say index=3 src=0
+11: EndWhen
+12: Clause index=4 end=14
+13: Exec index=4
+14: Clause index=5 end=17
+15: Const dst=0 konst=1
+16: Say index=5 src=0
+registers: 2
+consts: 'a' 'after'
+
+# a call in a whens condition names its node
+# A call inside a `WHEN`'s condition takes an `super::Op::CallArgs` naming
+# the call's node, the left operand of the condition's `>`.
+compile
+zs = 'abcd'
+select
+  when length(zs) > 3 then nop
+end
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=4
+4: CallingClause index=2 end=11
+5: Load read=Simple at=0 dst=0
+6: PushArg src=0
+7: CallArgs node=3 site=0 argc=1 dst=0
+8: LoadConstant dst=1
+9: Binary op=> lhs=0 rhs=1 dst=0
+10: ConditionJump index=2 reg=0 keyword=WHEN target=15
+11: EnterWhen select=1 when=2
+12: Clause index=3 end=13
+13: Clause index=4 end=14
+14: EndWhen
+15: Clause index=5 end=17
+16: Exec index=5
+registers: 2
+consts: 'abcd'
+
+# a traced select echoes its header and each listed when
+# A traced `SELECT CASE`: **one echo per promoted clause, and exactly one**.
+compile trace=r
+select case 1 + 1
+  when 1 then say 'a'
+  when 2 then say 'b'
+end
+say 'after'
+----
+0: Clause index=0 end=6
+1: TraceClause index=0
+2: LoadConstant dst=0
+3: LoadConstant dst=1
+4: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+5: SelectCase index=0 src=0
+6: Clause index=1 end=11
+7: TraceClause index=1
+8: LoadConstant dst=2
+9: CaseTest index=1 case=0 src=2 dst=1
+10: JumpUnless reg=1 target=12
+11: Jump target=20
+12: EnterWhen select=0 when=1
+13: Clause index=2 end=15
+14: TraceClause index=2
+15: Clause index=3 end=19
+16: TraceClause index=3
+17: Const dst=1 konst=0
+18: Say index=3 src=1
+19: EndWhen
+20: Clause index=4 end=25
+21: TraceClause index=4
+22: LoadConstant dst=2
+23: CaseTest index=4 case=0 src=2 dst=1
+24: JumpUnless reg=1 target=26
+25: Jump target=34
+26: EnterWhen select=0 when=4
+27: Clause index=5 end=29
+28: TraceClause index=5
+29: Clause index=6 end=33
+30: TraceClause index=6
+31: Const dst=1 konst=1
+32: Say index=6 src=1
+33: EndWhen
+34: Clause index=7 end=37
+35: TraceClause index=7
+36: Exec index=7
+37: Clause index=8 end=41
+38: TraceClause index=8
+39: Const dst=0 konst=2
+40: Say index=8 src=0
+registers: 3
+consts: 'a' 'b' 'after'
+
+# two constructs ending at one instruction release to the lower mark
+# **Two constructs ending at the same instruction both hand their registers
+# back there.** A `DO` block closing one instruction before the `SELECT CASE`
+# whose `WHEN` holds it wants the same release point, and the point releases to
+# the *lower* of the two marks -- by that instruction both constructs are over,
+# so every register above the lower one is dead.
+compile
+select case 1
+  when 1 then do i = 1 to 2
+    nop
+  end
+end
+do j = 1 to 2
+            nop
+end
+----
+0: Clause index=0 end=3
+1: LoadConstant dst=0
+2: SelectCase index=0 src=0
+3: Clause index=1 end=7
+4: LoadConstant dst=2
+5: CaseTest index=1 case=0 src=2 dst=1
+6: JumpUnless reg=1 target=8
+7: Jump target=19
+8: EnterWhen select=0 when=1
+9: Clause index=2 end=10
+10: Clause index=3 end=16
+11: LoadConstant dst=1
+12: LoopHeaderValue role=Initial src=1
+13: LoadConstant dst=2
+14: LoopHeaderValue role=To src=2
+15: LoopRun index=3
+16: Clause index=4 end=17
+17: LoopNext index=3
+18: EndWhen
+19: Clause index=6 end=21
+20: Exec index=6
+21: Clause index=7 end=27
+22: LoadConstant dst=0
+23: LoopHeaderValue role=Initial src=0
+24: LoadConstant dst=1
+25: LoopHeaderValue role=To src=1
+26: LoopRun index=7
+27: Clause index=8 end=28
+28: LoopNext index=7
+registers: 3
+consts:
+
+# a call compiles its arguments to ops and one call op
+# A `CALL` compiles to a clause region whose arguments are ops of their own,
+# ending in `super::Op::CallNamed`.
+compile
+call zsub 1
+----
+0: Clause index=0 end=4
+1: LoadConstant dst=0
+2: PushArg src=0
+3: CallNamed index=0 site=0 argc=1
+registers: 1
+consts:
+
+# a call argument that is a call compiles to ops of its own
+# A call in a `CALL`'s argument compiles to ops of its own, naming the
+# argument's call node.
+compile
+call zsub 1, length('x')
+----
+0: CallingClause index=0 end=8
+1: LoadConstant dst=0
+2: PushArg src=0
+3: Const dst=1 konst=0
+4: PushArg src=1
+5: CallArgs node=2 site=0 argc=1 dst=1
+6: PushArg src=1
+7: CallNamed index=0 site=1 argc=2
+registers: 2
+consts: 'x'
+
+# a reference argument compiles to an op of its own
+# **A `>name` argument of a `CALL`** takes its `Op::Reference` and is pushed
+# as the plain values above are, so that what separates them is the argument
+# and nothing else.
+compile
+zp = 1
+call zsub >zp
+----
+0: Clause index=0 end=3
+1: LoadConstant dst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=7
+4: Reference node=2 dst=0
+5: PushArg src=0
+6: CallNamed index=1 site=0 argc=1
+registers: 1
+consts:
+
+# each call site takes a resolution site of its own
+# **Each call site takes a site index of its own, dense over the call ops.**
+compile
+call zsub 1
+call zsub 2
+----
+0: Clause index=0 end=4
+1: LoadConstant dst=0
+2: PushArg src=0
+3: CallNamed index=0 site=0 argc=1
+4: Clause index=1 end=8
+5: LoadConstant dst=0
+6: PushArg src=0
+7: CallNamed index=1 site=1 argc=1
+registers: 1
+consts:
+
+# a traced call carries its clause echo in front of the call
+# Under a setting that echoes, the region carries its clause echo op in front
+# of the call -- the position clause unit echoes at,
+# before anything the clause does.
+compile trace=r
+call zsub 1
+----
+0: Clause index=0 end=5
+1: TraceClause index=0
+2: LoadConstant dst=0
+3: PushArg src=0
+4: CallNamed index=0 site=0 argc=1
+registers: 1
+consts:
+
+# trap CALLs stay whole-clause ops
+compile
+call on error name zh
+call off error
+----
+0: Clause index=0 end=2
+1: Exec index=0
+2: Clause index=1 end=4
+3: Exec index=1
+registers: 0
+consts:
+
+# A qualified CALL shares the argument stream and has no cached target.
+compile
+call zns:zrtn zfirst(), , zlast
+----
+0: CallingClause index=0 end=7
+1: CallArgs node=0 site=0 argc=0 dst=0
+2: PushArg src=0
+3: PushArg src=omitted
+4: Load read=Simple at=0 dst=1
+5: PushArg src=1
+6: CallNamed index=0 site=65535 argc=3
+registers: 2
+consts:
+
+# a computed CALL evaluates its target into a register
+# Only the inner function has a call site. The outer CALL has a name that can
+# change between executions, and reads its register before running its arguments.
+compile
+call (ztarget()) 1
+----
+0: CallingClause index=0 end=9
+1: CallArgs node=0 site=0 argc=0 dst=0
+2: TraceFunction node=0 src=0
+3: CallTarget index=0 src=0
+4: LoadConstant dst=1
+5: TraceLiteral src=1
+6: PushArg src=1
+7: TraceArgument src=1
+8: CallDynamic index=0 src=0 argc=1
+registers: 2
+consts:
+
+# a computed CALL compiles its arguments between the target and the call
+# The target's ops and `CallTarget`, which converts and traces it, come before
+# the arguments' ops and pushes; `CallDynamic` resolves the name once they
+# have run.
+compile
+call (n) 1+1, f(2)
+----
+0: CallingClause index=0 end=21
+1: Load read=Simple at=0 dst=0
+2: TraceRead read=Simple src=0
+3: CallTarget index=0 src=0
+4: LoadConstant dst=1
+5: TraceLiteral src=1
+6: LoadConstant dst=2
+7: TraceLiteral src=2
+8: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+9: TraceOperator op=+ src=1
+10: PushArg src=1
+11: TraceArgument src=1
+12: LoadConstant dst=2
+13: TraceLiteral src=2
+14: PushArg src=2
+15: TraceArgument src=2
+16: CallArgs node=5 site=0 argc=1 dst=2
+17: TraceFunction node=5 src=2
+18: PushArg src=2
+19: TraceArgument src=2
+20: CallDynamic index=0 src=0 argc=2
+registers: 3
+consts:
+
+# a compiled write names a slot only for a simple target
+# **A compiled write carries the plan's slot for a simple target and carries
+# none for the other two**, which is the whole of what `write_slot` decides.
+compile
+zw = 'v'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts: 'v'
+
+compile
+zs. = 'v'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=- src=0
+registers: 1
+consts: 'v'
+
+compile
+zs.zk = 'v'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=- src=0
+registers: 1
+consts: 'v'
+
+# a compiled writes slot comes from the plan rather than from its position
+# The slot a write carries is the one the **plan** gives that name, not the
+# order the writes appear in.
+compile
+say zb za
+za = 1
+zb = 2
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=0 dst=0
+2: Load read=Simple at=1 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: Say index=0 src=0
+5: Clause index=1 end=8
+6: LoadConstant dst=0
+7: Store index=1 at=1 src=0
+8: Clause index=2 end=11
+9: LoadConstant dst=0
+10: Store index=2 at=0 src=0
+registers: 2
+consts:
+
+# a return and an exit compile to one op tagged with their keyword
+# **A `RETURN` and an `EXIT` compile to one op tagged with their keyword**,
+# with the value's own ops in front of it exactly as a `SAY`'s are, and
+# `src=-` for the bare form.
+compile
+return 1
+----
+0: Clause index=0 end=3
+1: LoadConstant dst=0
+2: Return index=0 src=0 keyword=RETURN
+registers: 1
+consts:
+
+compile
+return
+----
+0: Clause index=0 end=2
+1: Return index=0 src=- keyword=RETURN
+registers: 0
+consts:
+
+compile
+exit 1
+----
+0: Clause index=0 end=3
+1: LoadConstant dst=0
+2: Return index=0 src=0 keyword=EXIT
+registers: 1
+consts:
+
+compile
+exit
+----
+0: Clause index=0 end=2
+1: Return index=0 src=- keyword=EXIT
+registers: 0
+consts:
+
+# a push and a queue compile to one op tagged with their end
+# **A `PUSH` and a `QUEUE` compile to one op tagged with the end of the queue
+# the line lands on**, the bare form included.
+compile
+push 'a'
+queue 'b'
+push
+queue
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Queue index=0 src=0 keyword=PUSH
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Queue index=1 src=0 keyword=QUEUE
+6: Clause index=2 end=8
+7: Queue index=2 src=- keyword=PUSH
+8: Clause index=3 end=10
+9: Queue index=3 src=- keyword=QUEUE
+registers: 1
+consts: 'a' 'b'
+
+# a call in a returns expression names its node
+# A call that is the whole of a `RETURN`'s expression takes an
+# `super::Op::CallArgs` naming the expression's root.
+compile
+return length(zs)
+----
+0: CallingClause index=0 end=5
+1: Load read=Simple at=0 dst=0
+2: PushArg src=0
+3: CallArgs node=1 site=0 argc=1 dst=0
+4: Return index=0 src=0 keyword=RETURN
+registers: 1
+consts:
+
+# a traced exit carries its clause echo op
+# A promoted `EXIT` compiled under a setting that echoes carries its clause
+# echo as a `super::Op::TraceClause` of its own, in front of the value's
+# ops.
+compile trace=r
+exit 2
+----
+0: Clause index=0 end=4
+1: TraceClause index=0
+2: LoadConstant dst=0
+3: Return index=0 src=0 keyword=EXIT
+registers: 1
+consts:
+
+# a calls echo is compiled only under a setting that echoes values
+# **A call's `>F>` echo is compiled only where the clause echoes values**,
+# as every other value echo is: under `TRACE I` it follows the call op and
+# names its node, and under `TRACE R` and the default setting it is not
+# there at all (the goldens above), rather than being dispatched and refused
+# on every execution.
+compile trace=i
+zz = length('abc') + 1
+----
+0: CallingClause index=0 end=13
+1: TraceClause index=0
+2: Const dst=0 konst=0
+3: TraceLiteral src=0
+4: PushArg src=0
+5: TraceArgument src=0
+6: CallArgs node=2 site=0 argc=1 dst=0
+7: TraceFunction node=2 src=0
+8: LoadConstant dst=1
+9: TraceLiteral src=1
+10: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+11: TraceOperator op=+ src=0
+12: Store index=0 at=0 src=0
+registers: 2
+consts: 'abc'
+
+compile trace=r
+zz = length('abc') + 1
+----
+0: CallingClause index=0 end=8
+1: TraceClause index=0
+2: Const dst=0 konst=0
+3: PushArg src=0
+4: CallArgs node=2 site=0 argc=1 dst=0
+5: LoadConstant dst=1
+6: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+7: Store index=0 at=0 src=0
+registers: 2
+consts: 'abc'
+
+# a concatenation chain marks every link after the first
+# A concatenation whose left operand is a concatenation is marked `onto`,
+# and neither the first of a chain nor one whose left operand is anything
+# else -- a variable, a comparison, a parenthesised arithmetic -- is.
+compile
+za = zb || zc zd || ze
+----
+0: Clause index=0 end=9
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op=|| lhs=0 rhs=1 dst=0
+4: Load read=Simple at=3 dst=1
+5: Binary op=blank lhs=0 rhs=1 dst=0 onto
+6: Load read=Simple at=4 dst=1
+7: Binary op=|| lhs=0 rhs=1 dst=0 onto
+8: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile
+za = (zb = zc) || zd
+----
+0: Clause index=0 end=7
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: Binary op== lhs=0 rhs=1 dst=0
+4: Load read=Simple at=3 dst=1
+5: Binary op=|| lhs=0 rhs=1 dst=0
+6: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# A `WHILE` that sends is a test region between the header's region and the
+# body: `LoopTest`, the condition's ops at slot 65535, then `LoopTested`.
+compile
+do while s~available
+  say s~item
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: LoopTest index=0 end=6
+3: Load read=Simple at=0 dst=0
+4: Send site=0 recv=0 argc=0 dst=0 form=Value
+5: LoopTested index=0 src=0 list=false
+6: CallingClause index=1 end=10
+7: Load read=Simple at=0 dst=1
+8: Send site=1 recv=1 argc=0 dst=1 form=Value
+9: Say index=1 src=1
+10: LoopNext index=0
+registers: 2
+consts:
+
+# An `UNTIL` that calls has the same region, which its first pass jumps over.
+compile
+do until f(n) > 3
+  n = n + 1
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: LoopTest index=0 end=9
+3: Load read=Simple at=0 dst=0
+4: PushArg src=0
+5: CallArgs node=1 site=0 argc=1 dst=0
+6: LoadConstant dst=1
+7: Binary op=> lhs=0 rhs=1 dst=0
+8: LoopTested index=0 src=0 list=false
+9: Clause index=1 end=14
+10: Load read=Simple at=0 dst=1
+11: LoadConstant dst=2
+12: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+13: Store index=1 at=0 src=1
+14: LoopNext index=0
+registers: 3
+consts:
+
+# A condition of reads and operators stays in the side table.
+compile
+do while n < 3
+  n = n + 1
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: Clause index=1 end=7
+3: Load read=Simple at=0 dst=1
+4: LoadConstant dst=2
+5: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+6: Store index=1 at=0 src=1
+7: LoopNext index=0
+registers: 3
+consts:
+
+# Under `TRACE I` the test region carries the condition's echo ops.
+compile trace=i
+do while s~available
+  nop
+end
+----
+0: Clause index=0 end=3
+1: TraceClause index=0
+2: LoopRun index=0
+3: LoopTest index=0 end=8
+4: Load read=Simple at=0 dst=0
+5: TraceRead read=Simple src=0
+6: Send site=0 recv=0 argc=0 dst=0 form=Value
+7: LoopTested index=0 src=0 list=false
+8: Clause index=1 end=10
+9: TraceClause index=1
+10: LoopNext index=0
+registers: 1
+consts:
+
+# A `WHILE` comma list is a test region: each item followed by its
+# `ListDecide`, which skips to the `LoopTested` at a false item and at the
+# last one.
+compile
+do while f(1), 1
+  nop
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: LoopTest index=0 end=10
+3: LoadConstant dst=0
+4: PushArg src=0
+5: CallArgs node=1 site=0 argc=1 dst=0
+6: ListDecide src=0 last=false skip=2
+7: LoadConstant dst=0
+8: ListDecide src=0 last=true skip=0
+9: LoopTested index=0 src=0 list=true
+10: Clause index=1 end=11
+11: LoopNext index=0
+registers: 1
+consts:
+
+# A `SELECT CASE` expression is native ops, filed by `SelectCase` behind them.
+compile
+select case length(s)
+  when 1 then nop
+  otherwise nop
+end
+----
+0: CallingClause index=0 end=5
+1: Load read=Simple at=0 dst=0
+2: PushArg src=0
+3: CallArgs node=1 site=0 argc=1 dst=0
+4: SelectCase index=0 src=0
+5: Clause index=1 end=9
+6: LoadConstant dst=2
+7: CaseTest index=1 case=0 src=2 dst=1
+8: JumpUnless reg=1 target=10
+9: Jump target=14
+10: EnterWhen select=0 when=1
+11: Clause index=2 end=12
+12: Clause index=3 end=13
+13: EndWhen
+14: EnterOtherwise select=0
+15: Clause index=4 end=16
+16: Clause index=5 end=17
+17: EndWhen
+18: Clause index=6 end=20
+19: Exec index=6
+registers: 3
+consts:
+
+# The same under `TRACE I`, its intermediates echoed by the ops.
+compile trace=i
+select case s~size + 1
+  when 1 then nop
+  otherwise nop
+end
+----
+0: CallingClause index=0 end=10
+1: TraceClause index=0
+2: Load read=Simple at=0 dst=0
+3: TraceRead read=Simple src=0
+4: Send site=0 recv=0 argc=0 dst=0 form=Value
+5: LoadConstant dst=1
+6: TraceLiteral src=1
+7: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+8: TraceOperator op=+ src=0
+9: SelectCase index=0 src=0
+10: Clause index=1 end=16
+11: TraceClause index=1
+12: LoadConstant dst=2
+13: TraceLiteral src=2
+14: CaseTest index=1 case=0 src=2 dst=1
+15: JumpUnless reg=1 target=17
+16: Jump target=23
+17: EnterWhen select=0 when=1
+18: Clause index=2 end=20
+19: TraceClause index=2
+20: Clause index=3 end=22
+21: TraceClause index=3
+22: EndWhen
+23: EnterOtherwise select=0
+24: Clause index=4 end=26
+25: TraceClause index=4
+26: Clause index=5 end=28
+27: TraceClause index=5
+28: EndWhen
+29: Clause index=6 end=32
+30: TraceClause index=6
+31: Exec index=6
+registers: 3
+consts:
+
+# A `:scope` override is evaluated into a register of its own and checked by
+# `SendScope` before the arguments; the send names that register.
+compile
+x = self~m:super(1)
+----
+0: CallingClause index=0 end=8
+1: Load read=Simple at=1 dst=0
+2: Load read=Simple at=2 dst=1
+3: SendScope recv=0 scope=1
+4: LoadConstant dst=2
+5: PushArg src=2
+6: SendWith site=0 recv=0 argc=1 dst=0 scope=1 form=Value
+7: Store index=0 at=0 src=0
+registers: 3
+consts:
+
+# A cascade's send answers its receiver.
+compile
+a = b~~append(1)
+----
+0: CallingClause index=0 end=6
+1: Load read=Simple at=1 dst=0
+2: LoadConstant dst=1
+3: PushArg src=1
+4: SendWith site=0 recv=0 argc=1 dst=0 scope=- form=Cascade
+5: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# A reference and a namespace class name their node as a call does, and echo
+# through the same node-named line.
+compile trace=i
+zr = >zv
+zc = rexx:string
+----
+0: Clause index=0 end=5
+1: TraceClause index=0
+2: Reference node=1 dst=0
+3: TraceFunction node=1 src=0
+4: Store index=0 at=0 src=0
+5: Clause index=1 end=10
+6: TraceClause index=1
+7: ClassAt node=3 dst=0
+8: TraceFunction node=3 src=0
+9: Store index=1 at=2 src=0
+registers: 1
+consts:
+
+# A command clause: the expression's ops, then `ExecWith`, as for `INTERPRET`.
+compile
+'echo' zc
+----
+0: Clause index=0 end=5
+1: Const dst=0 konst=0
+2: Load read=Simple at=0 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: ExecWith index=0 src=0
+registers: 2
+consts: 'echo'
+
+# `INTERPRET`: the expression's ops, then `ExecWith`, which runs the fragment
+# from the value as `Exec` runs a whole instruction.
+compile
+interpret zi || ' = 1'
+----
+0: Clause index=0 end=8
+1: Load read=Simple at=0 dst=0
+2: TraceRead read=Simple src=0
+3: Const dst=1 konst=0
+4: TraceLiteral src=1
+5: Binary op=|| lhs=0 rhs=1 dst=0
+6: TraceOperator op=|| src=0
+7: ExecWith index=0 src=0
+registers: 2
+consts: ' = 1'
+
+# `OPTIONS`: the expression's ops, then `ExecValue`, as for `NUMERIC`.
+compile
+options zo || 'x'
+----
+0: Clause index=0 end=8
+1: Load read=Simple at=0 dst=0
+2: TraceRead read=Simple src=0
+3: Const dst=1 konst=0
+4: TraceLiteral src=1
+5: Binary op=|| lhs=0 rhs=1 dst=0
+6: TraceOperator op=|| src=0
+7: ExecValue index=0 src=0
+registers: 2
+consts: 'x'
+
+# `ADDRESS VALUE`: the expression's ops, then `ExecValue`, as for `NUMERIC`.
+compile
+address value za || 'X'
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=0 dst=0
+2: Const dst=1 konst=0
+3: Binary op=|| lhs=0 rhs=1 dst=0
+4: ExecValue index=0 src=0
+registers: 2
+consts: 'X'
+
+# `ADDRESS env command`: the command's ops, then `ExecWith`, as for a command
+# clause; the step function sends it to the named environment.
+compile
+address system 'echo' zc
+----
+0: Clause index=0 end=5
+1: Const dst=0 konst=0
+2: Load read=Simple at=0 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: ExecWith index=0 src=0
+registers: 2
+consts: 'echo'
+
+# An `ADDRESS env command WITH ...` opens its command after its expression,
+# then resolves each stream in turn, `INPUT`, `OUTPUT`, `ERROR`: the ops of
+# that stream's own expression, above the command's register, then its
+# `Redirect`. A stream with no expression of its own resolves from `omitted`.
+compile
+address system 'echo' zc with input using (zi) output stream (f()) error using (ze)
+----
+0: CallingClause index=0 end=12
+1: Const dst=0 konst=0
+2: Load read=Simple at=0 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: CommandOpen index=0 src=0
+5: Load read=Simple at=1 dst=1
+6: Redirect index=0 stream=Input src=1
+7: CallArgs node=4 site=0 argc=0 dst=1
+8: Redirect index=0 stream=Output src=1
+9: Load read=Simple at=2 dst=1
+10: Redirect index=0 stream=Error src=1
+11: ExecWith index=0 src=0
+registers: 2
+consts: 'echo'
+
+compile
+address system 'echo' with output stem o.
+----
+0: Clause index=0 end=7
+1: Const dst=0 konst=0
+2: CommandOpen index=0 src=0
+3: Redirect index=0 stream=Input src=omitted
+4: Redirect index=0 stream=Output src=omitted
+5: Redirect index=0 stream=Error src=omitted
+6: ExecWith index=0 src=0
+registers: 1
+consts: 'echo'
+
+# Under `TRACE C` an `ADDRESS` that issues a command is echoed as a command
+# clause is, by its region's first op, before the command's ops; one that only
+# names an environment is not echoed, nor is any other clause.
+compile trace=c
+address system 'echo' f()
+address system
+say 1
+----
+0: CallingClause index=0 end=6
+1: TraceClause index=0
+2: Const dst=0 konst=0
+3: CallArgs node=1 site=0 argc=0 dst=1
+4: Binary op=blank lhs=0 rhs=1 dst=0
+5: ExecWith index=0 src=0
+6: Clause index=1 end=8
+7: Exec index=1
+8: Clause index=2 end=11
+9: LoadConstant dst=0
+10: Say index=2 src=0
+registers: 2
+consts: 'echo'
+
+# `TRACE VALUE`: the expression's ops, then `ExecValue`, as for `NUMERIC`.
+compile
+trace value zt || 'r'
+----
+0: Clause index=0 end=8
+1: Load read=Simple at=0 dst=0
+2: TraceRead read=Simple src=0
+3: Const dst=1 konst=0
+4: TraceLiteral src=1
+5: Binary op=|| lhs=0 rhs=1 dst=0
+6: TraceOperator op=|| src=0
+7: ExecValue index=0 src=0
+registers: 2
+consts: 'r'
+
+# `NUMERIC` with an expression: the expression's ops, then `ExecValue`.
+compile
+numeric digits zd + 1
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=0 dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: ExecValue index=0 src=0
+registers: 2
+consts:
+
+# `REPLY` with an expression: `ReplyCheck`, so that the refusal outside a
+# method comes before the expression's ops, then those ops, then `ExecWith`,
+# which replies from the value.
+compile
+reply zr + 1
+----
+0: Clause index=0 end=6
+1: ReplyCheck index=0
+2: Load read=Simple at=0 dst=0
+3: LoadConstant dst=1
+4: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+5: ExecWith index=0 src=0
+registers: 2
+consts:
+
+# A bare `REPLY` has no expression and stays the one `Exec`.
+compile
+reply
+----
+0: Clause index=0 end=2
+1: Exec index=0
+registers: 0
+consts:
+
+# `RAISE` with every kind of expression: each expression's ops into the
+# registers of its part, the `RaisePart` that does what the instruction does
+# with that value before the next is evaluated, in the order the instruction
+# evaluates them whatever the order written, then `ExecWith` from the first
+# part's registers, which raises. The `ARRAY` items each have a register of
+# their own past the array's, and an omitted one has none.
+compile
+raise syntax (zn) return (zr) description ('d' zd) array (zf(1), , 'x')
+----
+0: CallingClause index=0 end=15
+1: Load read=Simple at=0 dst=0
+2: RaisePart index=0 part=Code src=0
+3: Const dst=2 konst=0
+4: Load read=Simple at=1 dst=8
+5: Binary op=blank lhs=2 rhs=8 dst=2
+6: RaisePart index=0 part=Description src=2
+7: LoadConstant dst=4
+8: PushArg src=4
+9: CallArgs node=6 site=0 argc=1 dst=4
+10: Const dst=6 konst=1
+11: RaisePart index=0 part=Array src=3
+12: Load read=Simple at=2 dst=7
+13: RaisePart index=0 part=Result src=7
+14: ExecWith index=0 src=0
+registers: 9
+consts: 'd' 'x'
+
+# A `RAISE` whose one expression is its code.
+compile
+raise error 5
+----
+0: Clause index=0 end=4
+1: LoadConstant dst=0
+2: RaisePart index=0 part=Code src=0
+3: ExecWith index=0 src=0
+registers: 2
+consts:
+
+# A `THROW` compiles as a `RAISE` does: each expression's ops and its
+# `RaisePart`, then `ExecWith`, which throws.
+compile
+throw syntax 40.1 array(1)
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: RaisePart index=0 part=Code src=0
+3: LoadConstant dst=3
+4: RaisePart index=0 part=Array src=2
+5: ExecWith index=0 src=0
+registers: 4
+consts:
+
+# A `RAISE PROPAGATE` with an `ADDITIONAL` value and an empty `RETURN`.
+compile
+raise propagate additional (zv) return
+----
+0: Clause index=0 end=4
+1: Load read=Simple at=0 dst=0
+2: RaisePart index=0 part=Additional src=0
+3: ExecWith index=0 src=0
+registers: 1
+consts:
+
+# A `RAISE` with no expression stays the one `Exec`, an empty `ARRAY` list
+# included.
+compile
+raise user zu array () exit
+----
+0: Clause index=0 end=2
+1: Exec index=0
+registers: 0
+consts:
+
+# a comma-list condition evaluates one element at a time in the clause
+compile trace=i
+if 1, ztail() then nop
+select
+  when 1, ztail() then nop
+end
+----
+0: CallingClause index=0 end=8
+1: TraceClause index=0
+2: LoadConstant dst=0
+3: TraceLiteral src=0
+4: ConditionJump index=0 reg=0 keyword=LIST ITEM target=13
+5: CallArgs node=1 site=0 argc=0 dst=0
+6: TraceFunction node=1 src=0
+7: ConditionJump index=0 reg=0 keyword=LIST LAST target=13
+8: Clause index=1 end=10
+9: TraceClause index=1
+10: Clause index=2 end=12
+11: TraceClause index=2
+12: EndBranch
+13: Clause index=3 end=15
+14: TraceClause index=3
+15: CallingClause index=4 end=23
+16: TraceClause index=4
+17: LoadConstant dst=0
+18: TraceLiteral src=0
+19: ConditionJump index=4 reg=0 keyword=LIST ITEM target=29
+20: CallArgs node=4 site=1 argc=0 dst=0
+21: TraceFunction node=4 src=0
+22: ConditionJump index=4 reg=0 keyword=LIST LAST target=29
+23: EnterWhen select=3 when=4
+24: Clause index=5 end=26
+25: TraceClause index=5
+26: Clause index=6 end=28
+27: TraceClause index=6
+28: EndWhen
+29: Clause index=7 end=32
+30: TraceClause index=7
+31: Exec index=7
+registers: 1
+consts:
+
+# a block with a CATCH clause opens its guard ahead of its own clause
+# `Op::GuardEnter` is the first op of the DO; the body's end jumps past the
+# CATCH clauses to the END, and each later CATCH clause starts with a jump
+# past the ones after it (`r[instr.catch.covers]`).
+compile
+do; x = 1; catch syntax; x = 2; catch notready; x = 3; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Jump target=18
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: LoadConstant dst=0
+11: Store index=3 at=0 src=0
+12: Jump target=18
+13: Clause index=4 end=15
+14: Exec index=4
+15: Clause index=5 end=18
+16: LoadConstant dst=0
+17: Store index=5 at=0 src=0
+18: Clause index=6 end=20
+19: Exec index=6
+registers: 1
+consts:
+
+# a loop with a CATCH clause gives its END a clause of its own
+# The body's end jumps to the loop's `LoopNext`, past the END's own clause,
+# which a CATCH clause runs into once it has ended the loop
+# (`r[instr.catch.ends]`).
+compile
+loop 2; x = 1; catch syntax; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=5
+2: LoadConstant dst=0
+3: LoopHeaderValue role=Count src=0
+4: LoopRun index=0
+5: Clause index=1 end=8
+6: LoadConstant dst=1
+7: Store index=1 at=0 src=1
+8: Jump target=16
+9: Clause index=2 end=11
+10: Exec index=2
+11: Clause index=3 end=14
+12: LoadConstant dst=1
+13: Store index=3 at=0 src=1
+14: Clause index=4 end=16
+15: Exec index=4
+16: LoopNext index=0
+registers: 2
+consts:
+
+# a SELECT with a CATCH clause ends its branches ahead of the clause
+compile
+select; when 1 then x = 1; otherwise x = 2; catch syntax; x = 3; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=2
+2: Clause index=1 end=5
+3: LoadConstant dst=0
+4: ConditionJump index=1 reg=0 keyword=WHEN target=11
+5: EnterWhen select=0 when=1
+6: Clause index=2 end=7
+7: Clause index=3 end=10
+8: LoadConstant dst=0
+9: Store index=3 at=0 src=0
+10: EndWhen
+11: EnterOtherwise select=0
+12: Clause index=4 end=13
+13: Clause index=5 end=16
+14: LoadConstant dst=0
+15: Store index=5 at=0 src=0
+16: EndWhen
+17: Clause index=6 end=19
+18: Exec index=6
+19: Clause index=7 end=22
+20: LoadConstant dst=0
+21: Store index=7 at=0 src=0
+22: Clause index=8 end=24
+23: Exec index=8
+registers: 1
+consts:
+
+# a labelled DO with a CATCH clause runs out at its first CATCH clause
+compile
+do label b; x = 1; catch syntax; x = 2; end b
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: EndWhen
+7: Jump target=13
+8: Clause index=2 end=10
+9: Exec index=2
+10: Clause index=3 end=13
+11: LoadConstant dst=0
+12: Store index=3 at=0 src=0
+13: Clause index=4 end=15
+14: Exec index=4
+registers: 1
+consts:
+
+# a block with a FINALLY clause and no CATCH clause opens its guard too
+# The body runs into the FINALLY clause, with no jump in front of it
+# (`r[instr.finally.runs]`).
+compile
+do; x = 1; finally; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Clause index=2 end=8
+7: Exec index=2
+8: Clause index=3 end=11
+9: LoadConstant dst=0
+10: Store index=3 at=0 src=0
+11: Clause index=4 end=13
+12: Exec index=4
+registers: 1
+consts:
+
+# a block with CATCH and FINALLY clauses jumps to the FINALLY clause
+# The body's end and each CATCH clause's end jump past the CATCH clauses
+# after them to the FINALLY clause (`r[instr.finally.runs]`).
+compile
+do; x = 1; catch syntax; x = 2; catch notready; x = 3; finally; x = 4; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Jump target=18
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: LoadConstant dst=0
+11: Store index=3 at=0 src=0
+12: Jump target=18
+13: Clause index=4 end=15
+14: Exec index=4
+15: Clause index=5 end=18
+16: LoadConstant dst=0
+17: Store index=5 at=0 src=0
+18: Clause index=6 end=20
+19: Exec index=6
+20: Clause index=7 end=23
+21: LoadConstant dst=0
+22: Store index=7 at=0 src=0
+23: Clause index=8 end=25
+24: Exec index=8
+registers: 1
+consts:
+
+# a loop with a FINALLY clause gives its END a clause of its own
+# The FINALLY clause runs into the END's clause once the loop has ended
+# (`r[instr.finally.runs]`).
+compile
+loop 2; x = 1; finally; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=5
+2: LoadConstant dst=0
+3: LoopHeaderValue role=Count src=0
+4: LoopRun index=0
+5: Clause index=1 end=8
+6: LoadConstant dst=1
+7: Store index=1 at=0 src=1
+8: Jump target=16
+9: Clause index=2 end=11
+10: Exec index=2
+11: Clause index=3 end=14
+12: LoadConstant dst=1
+13: Store index=3 at=0 src=1
+14: Clause index=4 end=16
+15: Exec index=4
+16: LoopNext index=0
+registers: 2
+consts:
+
+# a compound assignment shares its tail key only where its value calls nothing
+# The first two clauses read the compound in a value of literals, symbols and
+# operators, so the write shares the read's tail key. A `.zv` environment read
+# and a call in the value, a value that is itself a call or a send, a different
+# compound, and a plain variable target each leave it unshared.
+compile
+a.i = a.i + 1
+a.i = - a.i
+a.i = a.i + .zv
+a.i = a.i + f()
+a.i = f(a.i)
+a.i = a.i~x
+a.i = a.j + 1
+b = a.i + 1
+----
+0: Clause index=0 end=5
+1: Load read=CompoundShared at=- dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=- src=0 shared
+5: Clause index=1 end=9
+6: Load read=CompoundShared at=- dst=0
+7: Prefix op=- src=0 dst=0
+8: Store index=1 at=- src=0 shared
+9: Clause index=2 end=14
+10: Load read=Compound at=- dst=0
+11: Load read=Environment site=0 dst=1
+12: Arith op=+ hint=1 lhs=0 rhs=1 dst=0
+13: Store index=2 at=- src=0
+14: CallingClause index=3 end=19
+15: Load read=Compound at=- dst=0
+16: CallArgs node=13 site=0 argc=0 dst=1
+17: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
+18: Store index=3 at=- src=0
+19: CallingClause index=4 end=24
+20: Load read=Compound at=- dst=0
+21: PushArg src=0
+22: CallArgs node=17 site=1 argc=1 dst=0
+23: Store index=4 at=- src=0
+24: CallingClause index=5 end=28
+25: Load read=Compound at=- dst=0
+26: Send site=0 recv=0 argc=0 dst=0 form=Value
+27: Store index=5 at=- src=0
+28: Clause index=6 end=33
+29: Load read=Compound at=- dst=0
+30: LoadConstant dst=1
+31: Arith op=+ hint=3 lhs=0 rhs=1 dst=0
+32: Store index=6 at=- src=0
+33: Clause index=7 end=38
+34: Load read=Compound at=- dst=0
+35: LoadConstant dst=1
+36: Arith op=+ hint=4 lhs=0 rhs=1 dst=0
+37: Store index=7 at=3 src=0
+registers: 2
+consts:
+
+# a comparison with a literal that is not a number compares as text
+# A comparison with a literal operand that can never be a number is marked at
+# compile time to compare as strings, whichever side the literal is on; a
+# literal that is a number leaves the choice to run time.
+compile
+x = y = 'ok'
+x = 'ok' = y
+x = y = '1'
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Const dst=1 konst=0
+3: Binary op== lhs=0 rhs=1 dst=0 text
+4: Store index=0 at=0 src=0
+5: Clause index=1 end=10
+6: Const dst=0 konst=0
+7: Load read=Simple at=1 dst=1
+8: Binary op== lhs=0 rhs=1 dst=0 text
+9: Store index=1 at=0 src=0
+10: Clause index=2 end=15
+11: Load read=Simple at=1 dst=0
+12: Const dst=1 konst=1
+13: Binary op== lhs=0 rhs=1 dst=0
+14: Store index=2 at=0 src=0
+registers: 2
+consts: 'ok' '1'
+
+# a GUARD WHEN that calls runs its condition in its own clause
+# The condition's ops follow the clause's `Op::Exec`, and `Op::GuardTest` ends
+# the region, going back to the `Op::Exec` where the condition is false. The
+# call makes the clause a calling one.
+compile
+expose v
+guard on when f(v)
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: CallingClause index=1 end=8
+3: Exec index=1
+4: Load read=Simple at=0 dst=0
+5: PushArg src=0
+6: CallArgs node=1 site=0 argc=1 dst=0
+7: GuardTest index=1 src=0 list=false exec=3
+registers: 1
+consts:
+
+# a GUARD WHEN comma list runs each item in its own clause
+# Each item is followed by its `Op::ListDecide`, which skips to the test at a
+# false item and leaves the list's value for it.
+compile
+expose v
+guard on when a, f(v)
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: CallingClause index=1 end=11
+3: Exec index=1
+4: Load read=Simple at=1 dst=0
+5: ListDecide src=0 last=false skip=4
+6: Load read=Simple at=0 dst=0
+7: PushArg src=0
+8: CallArgs node=2 site=0 argc=1 dst=0
+9: ListDecide src=0 last=true skip=0
+10: GuardTest index=1 src=0 list=true exec=3
+registers: 1
+consts:
+
+# a GUARD WHEN of reads and operators runs in its own clause too
+# Nothing goes to the side table of loop conditions, and with no call the
+# clause stays a plain one.
+compile
+expose v
+guard off when v > 1
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: Clause index=1 end=8
+3: Exec index=1
+4: Load read=Simple at=0 dst=0
+5: LoadConstant dst=1
+6: Binary op=> lhs=0 rhs=1 dst=0
+7: GuardTest index=1 src=0 list=false exec=3
+registers: 2
+consts:
+
+# a PARSE VAR of a compound is walked, with a run after its computed operand
+# `PARSE VAR` of a compound is read by the walk's opening, which walks it on
+# to the computed operand.
+compile
+parse var s.i x (f()) y ' ' z
+----
+0: CallingClause index=0 end=4
+1: ParseBegin index=0 src=omitted base=0 to=0 opening=Compound
+2: CallArgs node=1 site=0 argc=0 dst=5
+3: ParseRun index=0 base=0 from=0 to=3 operand=5
+registers: 6
+consts:
+
+# a fold is walked compiled, with its runs
+# `UPPER` folds the parse string as the walk opens it, and each run folds
+# again the unfolded string the walk was filed with.
+compile
+parse upper value 'a b' with x (f()) y ' ' z
+----
+0: CallingClause index=0 end=5
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
+3: CallArgs node=2 site=0 argc=0 dst=6
+4: ParseRun index=0 base=1 from=0 to=3 operand=6
+registers: 7
+consts: 'a b'
+
+# a PARSE compiled to the walk has its operand's ops and no value region
+# The walk takes the clause whatever its parse string and whether or not a
+# line will be traced, so no pattern operand has a region.
+compile
+parse value 'a b' with x (f()) y
+----
+0: CallingClause index=0 end=5
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value
+3: CallArgs node=2 site=0 argc=0 dst=6
+4: ParseRun index=0 base=1 from=0 to=2 operand=6
+registers: 7
+consts: 'a b'
+
+# a PARSE's message-term targets stop the walk, and their parts and setter are ops
+# Each target's receiver, scope and arguments, in that order.
+compile
+parse value 'a b' with d~x d[k(), 2] self~y:super
+----
+0: CallingClause index=0 end=17
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=1 to=1 opening=Value
+3: Load read=Simple at=0 dst=11
+4: AssignTarget node=2 value=10 parts=11 count=1
+5: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+6: Load read=Simple at=0 dst=11
+7: CallArgs node=4 site=0 argc=0 dst=12
+8: TargetArgument src=12
+9: LoadConstant dst=13
+10: TargetArgument src=13
+11: AssignTarget node=6 value=10 parts=11 count=3
+12: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+13: Load read=Simple at=1 dst=11
+14: Load read=Simple at=2 dst=12
+15: AssignTarget node=9 value=10 parts=11 count=2
+16: ParseRun index=0 base=1 from=0 to=1 operand=omitted
+registers: 14
+consts: 'a b'
+
+# a USE ARG's message-term targets hold the argument, and their parts and setter are ops
+# The clause binds from its `UseArg` ops, one per target, defaults or
+# none; a target's regions may reuse its default's register, which the
+# binder has read before they run.
+compile
+use arg d~x, e[k()]
+use arg d~x, e[k()] = 'z'
+----
+0: CallingClause index=0 end=9
+1: UseArg Hold { slot: 0, held: 0, skip: 2 }
+2: Load read=Simple at=0 dst=1
+3: AssignTarget node=1 value=0 parts=1 count=1
+4: UseArg Hold { slot: 1, held: 0, skip: 4 }
+5: Load read=Simple at=1 dst=1
+6: CallArgs node=3 site=0 argc=0 dst=2
+7: TargetArgument src=2
+8: AssignTarget node=4 value=0 parts=1 count=2
+9: CallingClause index=1 end=20
+10: UseArg Hold { slot: 0, held: 0, skip: 2 }
+11: Load read=Simple at=0 dst=1
+12: AssignTarget node=6 value=0 parts=1 count=1
+13: UseArg Hold { slot: 1, held: 0, skip: 2 }
+14: Const dst=0 konst=0
+15: UseArg BindDefault { slot: 1, src: 0 }
+16: Load read=Simple at=1 dst=1
+17: CallArgs node=8 site=1 argc=0 dst=2
+18: TargetArgument src=2
+19: AssignTarget node=9 value=0 parts=1 count=2
+registers: 3
+consts: 'z'

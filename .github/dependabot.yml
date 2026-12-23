@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # The Cranelift crates are pinned to one exact version and only build together, so a bump
+      # of one alone fails the JIT builds.
+      cranelift:
+        patterns:
+          - "cranelift-*"

@@ -1,0 +1,230 @@
+checked
+arg(1, o)
+----
+value=[]
+after
+
+checked
+center('a', 5, o)
+----
+40.23
+
+checked
+centre('a', 5, o)
+----
+40.23
+
+checked
+charin('zz_nofile.txt', 1, o)
+----
+40.12
+
+checked
+d2c(1, o)
+----
+40.12
+
+checked
+d2x(1, o)
+----
+40.12
+
+checked
+date('N', o)
+----
+40.19
+
+checked
+date('N', '1 Jan 2020', o)
+----
+40.904
+
+checked
+date('S', , , o)
+----
+40.43
+
+checked
+date('S', '20200101', 'S', '-', o)
+----
+40.43
+
+checked
+delstr('abc', 1, o)
+----
+40.12
+
+checked
+delword('a b', 1, o)
+----
+40.12
+
+checked
+format(1, o)
+----
+40.12
+
+checked
+format(1, 1, o)
+----
+40.12
+
+checked
+format(1, 1, 1, o)
+----
+40.12
+
+checked
+format(1, 1, 1, 1, o)
+----
+40.12
+
+checked
+insert('a', 'b', 1, o)
+----
+40.12
+
+checked
+insert('a', 'b', 1, 1, o)
+----
+40.23
+
+checked
+lastpos('a', 'abc', 1, o)
+----
+40.12
+
+checked
+left('abc', 2, o)
+----
+40.23
+
+checked
+linein('zz_nofile.txt', , o)
+----
+40.12
+
+checked
+lower('abc', 1, o)
+----
+40.12
+
+checked
+overlay('a', 'b', 1, o)
+----
+40.12
+
+checked
+overlay('a', 'b', 1, 1, o)
+----
+40.23
+
+checked
+pos('a', 'abc', 1, o)
+----
+40.12
+
+checked
+random(1, o)
+----
+40.12
+
+checked
+random(1, 2, o)
+----
+40.12
+
+checked
+right('abc', 2, o)
+----
+40.23
+
+checked
+rxqueue('S', o)
+----
+40.26
+
+checked
+space('a b', 1, o)
+----
+40.23
+
+checked
+stream('zz_nofile.txt', 'C', o)
+----
+93.914
+
+checked
+substr('abc', 1, o)
+----
+40.12
+
+checked
+substr('abc', 1, 1, o)
+----
+40.23
+
+checked
+subword('a b', 1, o)
+----
+40.12
+
+checked
+time('N', o)
+----
+40.19
+
+checked
+time('N', '10:00:00', o)
+----
+40.904
+
+checked
+translate('abc', 'x', 'a', ' ', o)
+----
+40.12
+
+checked
+translate('abc', 'x', 'a', ' ', 1, o)
+----
+40.12
+
+checked
+trunc(1, o)
+----
+40.12
+
+checked
+upper('abc', 1, o)
+----
+40.12
+
+checked
+verify('abc', 'a', 'N', o)
+----
+40.12
+
+checked
+verify('abc', 'a', 'N', 1, o)
+----
+40.12
+
+checked
+x2d('a', o)
+----
+40.12
+
+checked
+max(1, o)
+----
+40.11
+
+checked
+min(1, o)
+----
+40.11
+
+checked
+xrange('a', o)
+----
+40.23

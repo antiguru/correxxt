@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  json.xsd: the XML form of JSON that json.cls writes with the schema "xsd".
+  Written for correxxt from the documented vocabulary.
+
+  A <string> or <n> holds the characters of the JSON string. A backslash there
+  starts an escape sequence as JSON has it: "\\" is one backslash, and \b, \f,
+  \r and \u00XX stand for control characters.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:json:xml:1.0"
+           targetNamespace="urn:json:xml:1.0"
+           elementFormDefault="qualified">
+
+  <xs:element name="json" type="holder"/>
+
+  <!-- An element that holds one value: the root, an item, an entry's value. -->
+  <xs:complexType name="holder">
+    <xs:choice>
+      <xs:element name="object" type="object"/>
+      <xs:element name="array" type="array"/>
+      <xs:element name="string" type="xs:string"/>
+      <xs:element name="number" type="number"/>
+      <xs:element name="boolean" type="boolean"/>
+      <xs:element name="null" type="null"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="object">
+    <xs:sequence>
+      <xs:element name="entry" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="n" type="xs:string"/>
+            <xs:element name="value" type="holder"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="array">
+    <xs:sequence>
+      <xs:element name="item" type="holder" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- A number as RFC 8259, section 6, writes it. -->
+  <xs:simpleType name="number">
+    <xs:restriction base="xs:token">
+      <xs:pattern value="-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+\-]?[0-9]+)?"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="boolean">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="true"/>
+      <xs:enumeration value="false"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="null"/>
+
+</xs:schema>

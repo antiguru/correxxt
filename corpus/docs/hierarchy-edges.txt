@@ -1,0 +1,81 @@
+# Table C's wiring edge set: the documented superclass-or-mixin edge per
+# class, from the indentation of provide.xml's `chi` <simplelist>.
+#
+# One `child<TAB>parent<TAB>level<TAB>line` per line, in document order.
+# `level` is the member's indentation in units of five &nbsp;; `line` is
+# its line in provide.xml. Each row claims the parent is PRESENT IN the
+# child's ~superClasses, never that it is the whole answer: the list
+# gives one edge per class by construction, and says so in its own
+# prose.
+#
+# Three rules. Comments are blanked before the members are read; the root
+# emits no self-edge; and these names emit no edge: RexxInfo.
+#
+# Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose
+# module is `src/docs/hierarchy.rs`. Re-derived and compared in both
+# directions by `tests/extract_docs.rs`.
+#
+# derived-at: oodocs/rexxref/en-US r14232
+
+Alarm	Object	0	841
+AlarmNotification	Object	0	842
+Buffer	Object	0	846
+Class	Object	0	847
+Collection	Object	0	848
+MapCollection	Collection	1	849
+Bag	MapCollection	2	850
+Directory	MapCollection	2	851
+Properties	Directory	3	852
+IdentityTable	MapCollection	2	853
+Relation	MapCollection	2	854
+Set	MapCollection	2	855
+Stem	MapCollection	2	856
+StringTable	MapCollection	2	857
+TraceObject	StringTable	3	858
+Table	MapCollection	2	859
+OrderedCollection	Collection	1	860
+Array	OrderedCollection	2	861
+List	OrderedCollection	2	862
+Queue	OrderedCollection	2	863
+CircularQueue	Queue	3	864
+SetCollection	Collection	1	865
+CommandContext	Object	0	866
+CommandHandler	Object	0	867
+NativeCommandHandler	CommandHandler	1	868
+Comparable	Object	0	869
+DateTime	Comparable	1	870
+File	Comparable	1	871
+String	Comparable	1	872
+TimeSpan	Comparable	1	873
+Comparator	Object	0	874
+CaselessColumnComparator	Comparator	1	875
+CaselessComparator	Comparator	1	876
+CaselessDescendingComparator	Comparator	1	877
+ColumnComparator	Comparator	1	878
+DescendingComparator	Comparator	1	879
+InvertingComparator	Comparator	1	880
+NumericComparator	Comparator	1	881
+InputStream	Object	0	882
+CommandInput	InputStream	1	883
+InputOutputStream	InputStream	1	884
+Stream	InputOutputStream	2	885
+MessageNotification	Object	0	886
+Message	MessageNotification	1	887
+Method	Object	0	888
+Monitor	Object	0	889
+MutableBuffer	Object	0	890
+Orderable	Object	0	892
+OutputStream	Object	0	893
+CommandOutput	OutputStream	1	894
+Package	Object	0	895
+Pointer	Object	0	896
+RexxContext	Object	0	897
+RexxQueue	Object	0	899
+Routine	Object	0	900
+StackFrame	Object	0	901
+Supplier	Object	0	902
+StreamSupplier	Supplier	1	903
+Ticker	Object	0	904
+Validate	Object	0	905
+VariableReference	Object	0	906
+WeakReference	Object	0	907

@@ -1,0 +1,22 @@
+[package]
+name = "correxxt-num"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Decimal arithmetic for Rexx numbers under NUMERIC DIGITS, FUZZ and FORM"
+
+[dependencies]
+correxxt-cast.workspace = true
+correxxt-inventory.workspace = true
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "arith"
+harness = false
+
+[lints]
+workspace = true

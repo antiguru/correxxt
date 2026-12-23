@@ -1,0 +1,248 @@
+# a body at a body-wide width compiles, and one past it is refused
+# Each width of the whole body is compared once with the finished compile:
+# the op stream with the loop conditions, the constants, and the arithmetic,
+# send and call sites. A body at the width renders its chunk; a body one past
+# it answers the width it passed, which raises SYNTAX 5 when it is entered.
+compile ops=6
+zz = 'a'; zz = 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Store index=1 at=0 src=0
+registers: 1
+consts: 'a' 'b'
+
+compile ops=5
+zz = 'a'; zz = 'b'
+----
+refused: Ops
+
+compile constants=2
+zz = 'a'; zz = 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Store index=1 at=0 src=0
+registers: 1
+consts: 'a' 'b'
+
+compile constants=2
+zz = 'a'; zz = 'b'; zz = 'c'
+----
+refused: Constants
+
+compile arithmetic_sites=1
+zz = x + 1
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile arithmetic_sites=1
+zz = x + 1; zz = x + 2
+----
+refused: ArithmeticSites
+
+compile send_sites=1
+zz = x~a
+----
+0: CallingClause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: Send site=0 recv=0 argc=0 dst=0 form=Value
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile send_sites=1
+zz = x~a; zz = x~b
+----
+refused: SendSites
+
+compile call_sites=1
+zz = f()
+----
+0: CallingClause index=0 end=3
+1: CallArgs node=1 site=0 argc=0 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile call_sites=1
+zz = f(); zz = g()
+----
+refused: CallSites
+
+# a loop condition counts against the op stream's width
+# A `WHILE` condition's ops live outside the stream, in the chunk's condition
+# table, and count against the same width: the width is the stream's ops and
+# the condition's together, and one fewer refuses.
+compile ops=6
+do while x < 1; end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: LoopNext index=0
+registers: 2
+consts:
+
+compile ops=5
+do while x < 1; end
+----
+refused: Ops
+
+# a clause past the register width compiles to a region that raises
+# A width of one clause refuses only that clause: its region holds its echo
+# and `Exhausted`, which raises SYNTAX 5 when the clause runs.
+compile registers=4
+x = 1 + (1 + (1 + (1 + 1)))
+----
+0: Clause index=0 end=2
+1: Exhausted index=0
+registers: 0
+consts:
+
+compile registers=4 trace=r
+x = 1 + (1 + (1 + (1 + 1)))
+----
+0: Clause index=0 end=3
+1: TraceClause index=0
+2: Exhausted index=0
+registers: 0
+consts:
+
+compile registers=4
+say 'a'; x = 1 + (1 + (1 + (1 + 1))); say 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Say index=0 src=0
+3: Clause index=1 end=5
+4: Exhausted index=1
+5: Clause index=2 end=8
+6: Const dst=0 konst=1
+7: Say index=2 src=0
+registers: 1
+consts: 'a' 'b'
+
+# a RAISE ARRAY's item registers count against the register width
+compile registers=4
+raise syntax 1 array(1, 2, 3, 4)
+----
+0: Clause index=0 end=2
+1: Exhausted index=0
+registers: 0
+consts:
+
+# a refused loop header refuses its END, which reads the header's registers
+compile registers=4
+do i = 1 + (1 + (1 + (1 + 1))) to 3
+say i
+end
+----
+0: Clause index=0 end=2
+1: Exhausted index=0
+2: Clause index=1 end=5
+3: Load read=Simple at=0 dst=0
+4: Say index=1 src=0
+5: Clause index=2 end=7
+6: Exhausted index=2
+registers: 1
+consts:
+
+# a refused loop header with CATCH clauses still opens its guard
+# The guard covers the header, whose 5 its CATCH clause catches. The END is
+# the clause that clause runs into, and closes the guard: it is not refused,
+# and with no pass boundary the body's end jumps to it as a block's does.
+compile registers=4
+do i = 1 + (1 + (1 + (1 + 1))) to 3
+say i
+catch syntax
+say rc
+end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: Exhausted index=0
+3: Clause index=1 end=6
+4: Load read=Simple at=0 dst=0
+5: Say index=1 src=0
+6: Jump target=12
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: Load read=Simple at=1 dst=0
+11: Say index=3 src=0
+12: Clause index=4 end=14
+13: Exec index=4
+registers: 1
+consts:
+
+# a refused SELECT CASE refuses its listed WHENs and its END
+# Each of them reads or releases the register the header would have held.
+compile registers=4
+select case 1 + (1 + (1 + (1 + 1)))
+when 1 then nop
+end
+----
+0: Clause index=0 end=2
+1: Exhausted index=0
+2: Clause index=1 end=4
+3: Exhausted index=1
+4: Clause index=2 end=5
+5: Clause index=3 end=6
+6: Clause index=4 end=8
+7: Exhausted index=4
+registers: 0
+consts:
+
+# a refused IF or WHEN condition refuses only its own clause
+compile registers=4
+if 1 + (1 + (1 + (1 + 1))) then nop
+else nop
+----
+0: Clause index=0 end=2
+1: Exhausted index=0
+2: Clause index=1 end=3
+3: Clause index=2 end=4
+4: Clause index=3 end=5
+5: Clause index=4 end=6
+registers: 0
+consts:
+
+compile registers=4
+select
+when 1 then nop
+when 1 + (1 + (1 + (1 + 1))) then nop
+otherwise nop
+end
+----
+0: Clause index=0 end=1
+1: Clause index=1 end=4
+2: LoadConstant dst=0
+3: ConditionJump index=1 reg=0 keyword=WHEN target=8
+4: EnterWhen select=0 when=1
+5: Clause index=2 end=6
+6: Clause index=3 end=7
+7: EndWhen
+8: Clause index=4 end=10
+9: Exhausted index=4
+10: Clause index=5 end=11
+11: Clause index=6 end=12
+12: EnterOtherwise select=0
+13: Clause index=7 end=14
+14: Clause index=8 end=15
+15: EndWhen
+16: Clause index=9 end=18
+17: Exec index=9
+registers: 1
+consts:

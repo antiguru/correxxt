@@ -1,0 +1,24 @@
+# Every extracted `base/keyword` body that does not pass today. One
+# `GROUP::METHOD<TAB>unblocked_by` per line; lines starting with # are
+# comments.
+#
+# Measured at ooTest r14231. This is the committed set `keyword_assertions.rs`
+# polices in both directions: a body here that starts passing is as red as a
+# body not here that starts failing, so an improvement shows up in a diff rather
+# than being quietly absorbed.
+#
+# For a body that fails loudly the `unblocked_by` column is not hand-written: it
+# is derived from the refusal on every run, using its owner or the known defect
+# it names. The attribution describes what the body hits first.
+#
+#   RAISED  Not an attribution: the harness's own word for "exited non-zero and
+#       named no construct". Each row carrying it needs its cause written here:
+#
+#       NUMERIC::test_42: `::method "test_42"` is the only method in its
+#       neighbourhood with no `return` before its trailing
+#       `dig: Return digits()`, so the extracted program falls into that
+#       subroutine and its RETURN value becomes the program's exit code. The
+#       C++ oracle exits 3 on the same program, so this is the extraction and
+#       not a divergence.
+#
+NUMERIC::test_42	RAISED

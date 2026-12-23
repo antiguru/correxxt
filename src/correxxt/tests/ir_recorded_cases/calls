@@ -1,0 +1,629 @@
+# What promoting the call forms has to keep, across both routes into one
+# resolution.
+
+# an internal label, with arguments and the RESULT it settles
+program
+zx = 4
+call zsub zx, 'q'
+say 'result=' result
+exit
+zsub:
+use arg za, zb
+say 'zsub' za zb
+return za + 1
+----
+rc> 0
+out> zsub 4 q
+out> result= 5
+
+# a CALL inside an INTERPRET fragment reaches the enclosing program's label
+# **The row a resolution against the compiled body cannot pass.** The fragment
+# is a body of its own whose label table is empty, and its `call zsub` still
+# finds `zsub:` in the program that ran the INTERPRET.
+program
+interpret "call zsub 1"
+say 'result=' result
+exit
+zsub:
+use arg za
+say 'zsub got' za
+return za + 1
+----
+rc> 0
+out> zsub got 1
+out> result= 2
+
+# the same under trace i, where the fragment's clause and the callee's echo at
+# lines and indents of their own
+program
+trace i
+interpret "call zsub"
+exit
+zsub:
+return 7
+----
+rc> 0
+err>      2 *-* interpret "call zsub"
+err>        >L>   "call zsub"
+err>        >>>   "call zsub"
+err>      2 *-* call zsub
+err>      4 *-*   zsub:
+err>      5 *-*   return 7
+err>        >L>     "7"
+err>        >>>     "7"
+err>        >>>   "7"
+err>      3 *-* exit
+
+# a CALL ON handler delivered at the calling clause's own boundary
+# The callee raises with RETURN, so the caller resumes and the trap is queued;
+# `sigl` reports the CALL's own line, which is what says the handler ran at that
+# clause's boundary rather than inside the callee or at the next clause.
+program
+call on user foo name uh
+zmark = 'NOMARK'
+call zsub
+say 'after call mark=' zmark 'result=' result
+exit
+zsub:
+raise user foo return 'SV'
+uh:
+zmark = 'HANDLER-AT' sigl
+return
+----
+rc> 0
+out> after call mark= HANDLER-AT 3 result= SV
+
+# a ::ROUTINE reached by CALL and as a function
+program
+call zrtn 3
+say 'result=' result
+say zrtn(4)
+exit
+::routine zrtn
+use arg zn
+return zn * 2
+----
+rc> 0
+out> result= 6
+out> 8
+
+# a builtin reached by CALL and as a function
+program
+call length 'abc'
+say result
+say length('abc')
+----
+rc> 0
+out> 3
+out> 3
+
+# the same two under trace i
+# **The row that separates the routes' trace.** Both emit `>A>` for the one
+# argument, from the same argument loop; only the function form emits `>F>`, and
+# only the CALL form emits the `>>>` its RESULT settle traces.
+program
+trace i
+call length 'abc'
+say result
+say length('abc')
+----
+rc> 0
+out> 3
+out> 3
+err>      2 *-* call length 'abc'
+err>        >L>   "abc"
+err>        >A>   "abc"
+err>        >>>   "3"
+err>      3 *-* say result
+err>        >V>   RESULT => "3"
+err>        >>>   "3"
+err>      4 *-* say length('abc')
+err>        >L>   "abc"
+err>        >A>   "abc"
+err>        >F>   LENGTH => "3"
+err>        >>>   "3"
+
+# a PROCEDURE EXPOSE callee
+# The callee's PROCEDURE is its first instruction, so the permission the calling
+# clause granted has to survive the call and be spent inside the callee.
+program
+zg = 'global'
+zl = 'local'
+call zsub
+say 'after' zg zl
+exit
+zsub:
+procedure expose zg
+say 'in sub' zg
+zg = 'changed'
+zl = 'shadow'
+return
+----
+rc> 0
+out> in sub global
+out> after changed local
+
+# arguments under trace i, one of them omitted
+# **The order row.** Each argument's own value lines precede its `>A>`, and an
+# omitted position traces an empty `>A>` rather than no line, holding its place
+# in the list.
+program
+trace i
+zx = 2
+call zsub zx + 1, , 'q'
+exit
+zsub:
+return 5
+----
+rc> 0
+err>      2 *-* zx = 2
+err>        >L>   "2"
+err>        >>>   "2"
+err>        >=>   ZX <= "2"
+err>      3 *-* call zsub zx + 1, , 'q'
+err>        >V>   ZX => "2"
+err>        >L>   "1"
+err>        >O>   "+" => "3"
+err>        >A>   "3"
+err>        >A>   ""
+err>        >L>   "q"
+err>        >A>   "q"
+err>      5 *-*   zsub:
+err>      6 *-*   return 5
+err>        >L>     "5"
+err>        >>>     "5"
+err>        >>>   "5"
+err>      4 *-* exit
+
+# the same call under trace r
+# **The negative direction.** `>A>` and the argument's own value lines are gated
+# on intermediates, so a call site that emitted them whenever it ran would add
+# four lines here that the oracle does not print. The two `>>>` that remain are
+# the callee's RETURN and the caller's RESULT, one value at two indents.
+program
+trace r
+zx = 2
+call zsub zx + 1
+say 'done'
+exit
+zsub:
+return 5
+----
+rc> 0
+out> done
+err>      2 *-* zx = 2
+err>        >>>   "2"
+err>      3 *-* call zsub zx + 1
+err>      6 *-*   zsub:
+err>      7 *-*   return 5
+err>        >>>     "5"
+err>        >>>   "5"
+err>      4 *-* say 'done'
+err>        >>>   "done"
+err>      5 *-* exit
+
+# a CALL inside a body entered while the setting was already in force
+# **The row that reaches the compiled clause echo at all.** A chunk is compiled
+# for the setting in force when its body is entered, so in every row above --
+# where the `trace` clause is in the same body as the calls -- the chunk was
+# compiled silent and the clause unit answers the setting at run time instead.
+# Here the callee's body is entered under `trace i`, so its own `call zsub 7`
+# clause carries the echo op that decides the `*-*` line below.
+program
+trace i
+call zouter
+exit
+zouter:
+call zsub 7
+say 'outer got' result
+return
+zsub:
+use arg zn
+return zn + 1
+----
+rc> 0
+out> outer got 8
+err>      2 *-* call zouter
+err>      4 *-*   zouter:
+err>      5 *-*   call zsub 7
+err>        >L>     "7"
+err>        >A>     "7"
+err>      8 *-*     zsub:
+err>      9 *-*     use arg zn
+err>        >>>       "7"
+err>        >=>       ZN <= "7"
+err>     10 *-*     return zn + 1
+err>        >V>       ZN => "7"
+err>        >L>       "1"
+err>        >O>       "+" => "8"
+err>        >>>       "8"
+err>        >>>     "8"
+err>      6 *-*   say 'outer got' result
+err>        >L>     "outer got"
+err>        >V>     RESULT => "8"
+err>        >O>     " " => "outer got 8"
+err>        >>>     "outer got 8"
+err>      7 *-*   return
+err>      3 *-* exit
+
+# CALL "name" never reaches the label table
+program
+call "ZSUB"
+say 'not reached'
+exit
+zsub:
+return 1
+----
+rc> 213
+err>      1 *-* call "ZSUB"
+err> Error 43 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 43.1:
+
+# a name that is neither a label, a builtin nor a ::ROUTINE
+program
+say 'before'
+call zorkolo
+say 'not reached'
+----
+rc> 213
+out> before
+err>      2 *-* call zorkolo
+err> Error 43 running /nonexistent/ir-dual-case.rex line 2:
+err> Error 43.1:
+
+# an argument expression that raises, reported against the CALL's own clause
+# The callee never runs, which is what says the arguments are evaluated in the
+# caller and before anything is pushed.
+program
+say 'before'
+call zsub 1/0
+say 'not reached'
+exit
+zsub:
+return 1
+----
+rc> 214
+out> before
+err>      2 *-* call zsub 1/0
+err> Error 42 running /nonexistent/ir-dual-case.rex line 2:
+err> Error 42.3:
+
+# a variable-reference argument, whose callee writes the caller's variable
+# `>zp` is the one argument form whose value is not the whole of what the callee
+# receives: the caller's slot travels with it, and a USE ARG > target writes
+# through it.
+program
+zp = 'orig'
+call zsub >zp
+say 'after' zp
+exit
+zsub:
+use arg >zq
+zq = 'written'
+return
+----
+rc> 0
+out> after written
+
+# one call site reached on every pass of a loop
+program
+do zi = 1 to 3
+  call zsub zi
+  say 'got' result
+end
+exit
+zsub:
+use arg zn
+return zn * 10
+----
+rc> 0
+out> got 10
+out> got 20
+out> got 30
+
+# resolution order, in both directions that can be shown at once
+# A builtin wins over a ::ROUTINE of the same name -- `max` reaches the builtin
+# through both spellings and the routine never runs -- and a label wins over
+# everything behind it.
+program
+say max(1, 9)
+call max 1, 9
+say result
+say 'label wins:' zlab(2)
+call zlab 3
+say result
+exit
+zlab:
+use arg zn
+return 'LABEL' zn
+::routine max
+return 'ROUTINE'
+----
+rc> 0
+out> 9
+out> 9
+out> label wins: LABEL 2
+out> LABEL 3
+
+# EXIT ends the program from a called label and only the routine from a ::ROUTINE
+program
+call zrtn
+say 'after routine' result
+call zlab
+say 'not reached'
+exit
+zlab:
+exit 3
+::routine zrtn
+exit 7
+----
+rc> 3
+out> after routine 7
+
+# two calls in one clause, under trace i
+# **The row that pins the calling clause's indent being restored.** The second
+# call's own `>A>` and `>F>` print at the caller's indent, not at the first
+# callee's last clause's, and the enclosing `>O>`/`>>>` follow at that indent
+# too.
+program
+trace i
+say zf(1) + zg(2)
+exit
+zf:
+use arg zn
+return zn * 10
+zg:
+use arg zn
+return zn * 100
+----
+rc> 0
+out> 210
+err>      2 *-* say zf(1) + zg(2)
+err>        >L>   "1"
+err>        >A>   "1"
+err>      4 *-*   zf:
+err>      5 *-*   use arg zn
+err>        >>>     "1"
+err>        >=>     ZN <= "1"
+err>      6 *-*   return zn * 10
+err>        >V>     ZN => "1"
+err>        >L>     "10"
+err>        >O>     "*" => "10"
+err>        >>>     "10"
+err>        >F>   ZF => "10"
+err>        >L>   "2"
+err>        >A>   "2"
+err>      7 *-*   zg:
+err>      8 *-*   use arg zn
+err>        >>>     "2"
+err>        >=>     ZN <= "2"
+err>      9 *-*   return zn * 100
+err>        >V>     ZN => "2"
+err>        >L>     "100"
+err>        >O>     "*" => "200"
+err>        >>>     "200"
+err>        >F>   ZG => "200"
+err>        >O>   "+" => "210"
+err>        >>>   "210"
+err>      3 *-* exit
+
+# CALL (expr), whose target is a value rather than a spelling
+# The value searches labels -- unlike CALL "name" -- and is not upcased on the
+# way in, so the two forms pull in opposite directions from each other.
+program
+znm = 'ZSUB'
+call (znm) 5
+say result
+exit
+zsub:
+use arg zn
+return zn + 1
+----
+rc> 0
+out> 6
+
+# target conversion and tracing precede arguments, and a bare return drops RESULT
+program
+n = .target~new
+result = 'previous'
+trace r
+call (n) zarg()
+say result
+exit
+zsub: return
+zarg:
+say 'argument'
+return 'value'
+::class target
+::method makeString
+say 'conversion'
+return 'ZSUB'
+----
+rc> 0
+out> conversion
+out> argument
+out> RESULT
+err>      4 *-* call (n) zarg()
+err>        >>>   "ZSUB"
+err>      8 *-*   zarg:
+err>      9 *-*   say 'argument'
+err>        >>>     "argument"
+err>     10 *-*   return 'value'
+err>        >>>     "value"
+err>      7 *-*   zsub:
+err>      7 *-*   return
+err>      5 *-* say result
+err>        >>>   "RESULT"
+err>      6 *-* exit
+
+# a recursive function call, one call site under many live activations
+program
+say zfact(5)
+exit
+zfact:
+use arg zn
+if zn <= 1 then return 1
+return zn * zfact(zn - 1)
+----
+rc> 0
+out> 120
+
+# a name that matches nothing reports 43.1 only after its arguments have run
+program
+signal on syntax name sx
+trace i
+call nosuch 1, 2
+exit
+sx:
+trace off
+say 'rc' rc
+----
+rc> 0
+out> rc 43
+err>      3 *-* call nosuch 1, 2
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >L>   "2"
+err>        >A>   "2"
+err>      5 *-* sx:
+err>      6 *-* trace off
+
+# the same for the function-call form, which resolves through its own path
+program
+signal on syntax name sx
+trace i
+zz = nosuch(1, 2)
+exit
+sx:
+trace off
+say 'rc' rc
+----
+rc> 0
+out> rc 43
+err>      3 *-* zz = nosuch(1, 2)
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >L>   "2"
+err>        >A>   "2"
+err>      5 *-* sx:
+err>      6 *-* trace off
+
+# an argument that raises wins over the missing routine
+# 42.3 and not 43.1, which is the same order stated as a precedence rather
+# than as a trace transcript -- a `>A>` line can be lost without this changing
+# and vice versa.
+program
+signal on syntax name sx
+call nosuch 1/0
+exit
+sx:
+say 'rc' rc
+----
+rc> 0
+out> rc 42
+
+
+# CALL (expr) to a name that matches nothing reports 43.1 only after its
+# arguments have run, as the named form does: the target's `>>>` line comes
+# first, then every argument's.
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+trace i
+call (nm) 1, 2
+exit
+sx:
+trace off
+say 'rc' rc
+----
+rc> 0
+out> rc 43
+err>      4 *-* call (nm) 1, 2
+err>        >V>   NM => "NOSUCH"
+err>        >>>   "NOSUCH"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >L>   "2"
+err>        >A>   "2"
+err>      6 *-* sx:
+err>      7 *-* trace off
+
+# the same untraced
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+call (nm) 1, 2
+exit
+sx:
+say 'rc' rc condition('o')~code
+----
+rc> 0
+out> rc 43 43.1
+
+# CALL (expr): an argument that raises wins over the missing routine
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+call (nm) 1/0
+exit
+sx:
+say 'rc' rc condition('o')~code
+----
+rc> 0
+out> rc 42 42.3
+
+# CALL (expr) to a routine an argument adds to the package
+# The routine search runs once the arguments have run, so the routine the
+# argument adds is the one called.
+program
+nm = 'LATER'
+call (nm) define()
+say 'result' result
+exit
+define:
+  .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+  return 'defined'
+----
+rc> 0
+out> later ran defined
+out> result back
+
+# the same traced
+program
+nm = 'LATER'
+trace i
+call (nm) define()
+trace off
+say 'result' result
+exit
+define:
+  .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+  return 'defined'
+----
+rc> 0
+out> later ran defined
+out> result back
+err>      3 *-* call (nm) define()
+err>        >V>   NM => "LATER"
+err>        >>>   "LATER"
+err>      7 *-*   define:
+err>      8 *-*   .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+err>        >E>     .CONTEXT => "a RexxContext"
+err>        >M>     "PACKAGE" => "a Package"
+err>        >L>     "LATER"
+err>        >A>     "LATER"
+err>        >E>     .ROUTINE => "The Routine class"
+err>        >L>     "later"
+err>        >A>     "later"
+err>        >L>     "say "later ran" arg(1); return "back""
+err>        >A>     "say "later ran" arg(1); return "back""
+err>        >M>     "NEW" => "a Routine"
+err>        >A>     "a Routine"
+err>        >M>     "ADDROUTINE" => "a Package"
+err>      9 *-*   return 'defined'
+err>        >L>     "defined"
+err>        >>>     "defined"
+err>        >F>   DEFINE => "defined"
+err>        >A>   "defined"
+err>        >>>   "back"
+err>      4 *-* trace off

@@ -1,0 +1,29 @@
+101	0	Error &1 running &2 line &3:
+101	1	Error
+101	2	running
+# Nothing reads 101.3; the row stays because the build requires a text for every row of errors.tsv.
+101	3	line
+101	4	+++ Interactive trace error
+101	5	+++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+101	6	January
+101	7	February
+101	8	March
+101	9	April
+101	10	May
+101	11	June
+101	12	July
+101	13	August
+101	14	September
+101	15	October
+101	16	November
+101	17	December
+101	18	Routine "&1", package "&2".
+101	19	Method "&1", scope "&2", package "&3".
+101	20	Built-in method "&1", scope "&2".
+101	21	Built-in routine "&1".
+101	22	Package "&1"; no source is available.
+101	23	Code of the interpreter; no source is available.
+101	24	Method "&1", scope "&2", package "&3"; no source is available.
+101	25	Routine "&1", package "&2"; no source is available.
+101	26	Program "&1"; no source is available.
+101	27	Compiled routine "&1".

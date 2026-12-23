@@ -1,0 +1,14 @@
+34	0	Logical value not "0" or "1".
+34	1	Value of expression following IF keyword must be exactly "0" or "1"; found "&1".
+34	2	Value of expression following WHEN keyword must be exactly "0" or "1"; found "&1".
+34	3	Value of expression following WHILE keyword must be exactly "0" or "1"; found "&1".
+34	4	Value of expression following UNTIL keyword must be exactly "0" or "1"; found "&1".
+34	5	Value of expression to left of logical operator "&1" must be exactly "0" or "1"; found "&2".
+34	6	Value of each expression in a logical list must be exactly "0" or "1"; found "&1".
+34	900	&1.
+34	901	Logical value must be exactly "0" or "1"; found "&1".
+34	902	Value of expression following GUARD keyword must be exactly "0" or "1"; found "&1".
+34	903	Authorization return value must be exactly "0" or "1"; found "&1".
+34	904	Property logical value must be exactly "0", "1", "true", or "false"; found "&1".
+34	905	SELECT CASE comparison result must be exactly "0" or "1"; found "&1".
+34	906	Result of a supplier's AVAILABLE method must be exactly "0" or "1"; found "&1".

@@ -1,0 +1,394 @@
+# The tests the framework does not run on this host, and the groups the gate
+# does not judge on correxxt.
+# One row per test: dir/group, TEST, NotRun, reason; or one row per group:
+# dir/group, *, Excluded, reason, the reason naming the issue whose resolution
+# ends the exclusion as `#N`. Both sides still run an excluded group; it is
+# red only when correxxt passes it, so the row then has to go. `platform windows`,
+# `restrictOS line N` and `test type NAME` rows are the ones
+# `suite_rows::derived_rows` derives from the group files, and
+# `the_row_files_hold_only_checked_rows` (`tests/suite.rs`) asserts each is
+# present. A `platform windows` row is a test of a group below
+# `extensions/platform/windows/`, which needs a Windows API this host lacks.
+# ootest revision 14231
+base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TESTCURPOS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TESTCURPOS2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TEST_CUR_WRONG_ARG_COUNT_1	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TEST_CUR_WRONG_ARG_COUNT_2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TEST_CUR_WRONG_ARG_COUNT_3	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurPos	TEST_NONNUMERIC_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurState	TESTCURSTATE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurState	TESTCURSTATE1	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysCurState	TESTCURSTATE2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDrive	TEST_DRIVEINFO_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_DRIVES	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_FILESYSTEMTYPE_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_NO_ARGS	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_NO_DRIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_VOLUMELABEL_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDrive	TEST_VOLUME_SPECIFICATIONS	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP1	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP3	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP4	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP5	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP6	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysDriveMap	TESTDRIVEMAP7	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysFileErrors	TEST_CLS_WITHOUT_CONSOLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_COPY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_COPY_DIRECTORY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_CREATION_TIME	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_DELETE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_JUNCTION	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MKDIR	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MOVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_MOVE_TO_ITSELF	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_OPEN_FILE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_RMDIR	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_SET_INVALID_DATE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileErrors	TEST_SYMBOLIC_LINKS	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX1	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX2	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX3	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTBASICSYNTAX4	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTCURRENTDIRECTORY	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTILLEGALCHARS	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTLEGALCHARS	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTNULLFILENAME	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTSHORTNAME	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTSPACES	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TESTSPACESWITHQUOTES	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TEST_BUG_1725	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TEST_NAME_LEADING_BLANKS	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TEST_NAME_UNC	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TEST_NEW_ATTRIBUTES_ARE_RETURNED	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_ABSOLUTE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_INVALID	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_LIMIT	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_NULL	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_RELATIVE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_LONG_NO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_LONG_TWO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_SHORT_NO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysGetXxxPathName	TEST_SHORT_TWO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_APPS_NO_STEM	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_APP_STEM_EXTRA	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_DELETE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_DELETE_EXTRA	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_KEYS_NO_STEM	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_KEY_STEM_EXTRA	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_NO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_ONE_ARG	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_QUERY_ALL_APPS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_QUERY_ALL_KEYS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_QUERY_SINGLE_KEY	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_SET	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_STEM_BAD	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_STEM_NO_ARRAY_NO_STEM	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_STEM_NULL	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIni	TEST_TWO_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY1	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY2	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY3	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY4	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY5	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysIsFileDirectory	TESTISFILEDIRECTORY6	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysSystemDirectory	TESTSYSTEM32	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysSystemDirectory	TESTSYSTEM32A	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_ARGS_NONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_ARGS_ONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_COL_NEGATIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_COL_TOO_HIGH	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_LEN_NEGATIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_NULL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_ROW_NEGATIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenRead	TEST_SCREENREAD_ROW_TOO_HIGH	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_NO_CONSOLE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_OPTIONS_DEFAULT	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_OPTIONS_GET	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_OPTION_INVALID	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_OPTION_NIL	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_OPTION_NULL	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_BUFFERSIZE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_BUFFERSIZE_NEGATIVE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_BUFFERSIZE_TOO_DEEP	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_BUFFERSIZE_TOO_LARGE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_DEFAULT_OMITTED_ARG	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_DEFAULT_TOO_FEW_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_DEFAULT_TOO_MANY_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_MAXWINDOWSIZE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_NEGATIVE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_OMITTED_ARG	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_TOO_FEW_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_TOO_LARGE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_TOO_MANY_ARGS	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysTextScreenSize	TEST_SET_WINDOWRECT_TOO_WIDE	NotRun	restrictOS line 43
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARGS_NONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARGS_ONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_FIVE_NO_STEM	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_FOUR_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_FOUR_TOO_LONG	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_ONE_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_ONE_ODD_LENGTH	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_THREE_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_THREE_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_INVALID_NUMBER	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_NEGATIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_NULL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_ARG_TWO_TOO_LARGE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_CODEPAGES	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_CODEPAGE_NUMERIC_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_DEFAULTCHAR	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_FLAGS	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_FLAGS_NO_COMPOSITECHECK	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_SIMPLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_FROMUNICODE_SOURCE_NULL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOFROMUNICODE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARGS_NONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARGS_ONE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARGS_TOO_MANY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_FOUR_NO_STEM	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_ONE_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_THREE_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_THREE_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_INVALID_NUMBER	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_NEGATIVE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_NIL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_NULL	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_ARG_TWO_TOO_LARGE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_CODEPAGES	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_CODEPAGE_NUMERIC_INVALID	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_FLAGS	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_FLAGS_NOT_ALLOWED	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_SIMPLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysUnicode	TEST_TOUNICODE_SOURCE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWinVer	TEST_WINVER_ONE_ARG	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWinVer	TEST_WINVER_VER	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWinVer	TEST_WINVER_WELLFORMED	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETDEFAULTPRINTER_RET	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETDEFAULTPRINTER_SYNTAX1	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETDEFAULTPRINTER_SYNTAX2	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETDEFAULTPRINTER_SYNTAX3	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_ARRAY	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_COUNT	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_RC	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_REASONABLE_STEM	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_STEM	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_SYNTX2	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_GETPRINTERS_SYNTX3	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_RET_NEW_STYLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_RET_OLD_STYLE	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_SYNTAX1	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_SYNTAX2	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_SYNTAX3	NotRun	restrictOS line 42
+base/rexxutil/platform/windows/SysWin_xxx_Printer	TEST_SETDEFAULTPRINTER_SYNTAX4	NotRun	restrictOS line 42
+doc/rexxref/chapter7/Section4	TEST_BEEP_EXAMPLE_7_4_6	NotRun	test type DOC_EXAMPLE_NOISE_TEST
+extensions/platform/windows/ole/ExcelQuickTest	TEST_GOODCREATION	NotRun	platform windows
+extensions/platform/windows/ole/ExcelQuickTest	TEST_GOODOS	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_ARRAY_TO_VARIANT_POINTER	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_CLSID_PROGID	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_ARGUMENTS_IN_ORDER	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_NO_VALUE_RETURNED	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_CANCEL	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_NOT_CONVERTED	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_OK	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_THIRD_OF_FOUR	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_HASOLEMETHOD	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_LONG_EXCEPTION_DESCRIPTION	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_TYPED_SAFE_ARRAYS	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_TYPE_MISMATCH_ARGUMENT_NUMBER	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_VT_BOOL_NOT_LOGICAL	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS01	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS02	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS03	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS04	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR01	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR02	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR03	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR04	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR05	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR06	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR07	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR08	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR09	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR10	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR11	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR12	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR13	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR14	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR15	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR16	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR17	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR18	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR19	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR20	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR21	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR22	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR23	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR24	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR25	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_ERROR26	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_INSTANTIATE_PROPER	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR01	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR02	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR03	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR04	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR05	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR06	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_PARAMFLAGSEQUALS_ERROR07	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR01	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR02	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR03	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR04	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR05	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR06	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR07	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR08	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR09	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR10	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR11	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR12	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR13	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR14	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR15	NotRun	platform windows
+extensions/platform/windows/ole/OLEVariant	TEST_VARTYPEEQUALS_ERROR16	NotRun	platform windows
+extensions/platform/windows/ole/Printers	TESTDEFAULTPRINTER	NotRun	platform windows
+extensions/platform/windows/ole/Printers	TESTPRINTERNAMES	NotRun	platform windows
+extensions/platform/windows/ole/RexxProcess	TESTPROCESS	NotRun	platform windows
+extensions/platform/windows/ole/SpecialFolders	TEST_SHELL_NAMESPACE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_0MSSLEEP_WORKS	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_1MSSLEEP_GOOD_VALUE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_CONTROL_RETURN_VALUES	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_DAMAGED_BITMAP	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_DIALOG_TEMPLATE_SIZE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_LOCATE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_LONG_FONT_NAME	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_PACKAGELOAD	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_PROPERTY_SHEET_PAGES	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_GOOD_VALUE	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_SLEEPMS_WORKS	NotRun	platform windows
+extensions/platform/windows/oodialog/Basic	TEST_TBBUTTON_KEYWORDS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_01CREATE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_02EMPTY	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_03ISDATAAVAILABLE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_04COPY	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_05MAKEARRAY	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_06PASTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_07COPYPASTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_08COPY_UTF8	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_09PASTE_UTF8	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_10COPY_UNICODE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_11PASTE_UNICODE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12LOCALE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_COPY_TRANSLATEFLAGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_DEFAULTCHAR	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_MAPPINGFLAGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UTF8_COPY_INVALID_CHARS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_13CLEANUP	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLEAR_LONG_BACKUP_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CURRENTHANDLE_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_DEINSTALL	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_EVENTS_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_EVENTS_ATTRIBUTE_SET	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETFIRST01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETFIRST02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETFIRST03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLAST01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLAST02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLAST03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES04	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES05	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETLOGNAMES06	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETNUMBER01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETNUMBER02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_GETNUMBER03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_INITCODE_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_ISFULL01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_ISFULL02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_ISFULL03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREAD	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADBUFFER_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADBUFFER_ATTRIBUTE_SET	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADEQUALS01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADEQUALS02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADEQUALS03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADEQUALS04	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADEQUALS05	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADMAX_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADMAX_ATTRIBUTE_SET	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADMIN_ATTRIBUTE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_MINIMUMREADMIN_ATTRIBUTE_SET	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_NEW	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_NEW_ARGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN01	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN02	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN04	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN_CLOSE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS03	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS05	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_BINARY_DATA	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_COUNT_OUT_OF_RANGE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_MANY_STRINGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_START_OUT_OF_RANGE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_ADDDESKTOPICON_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_ADDSHORTCUT_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEDESKTOPICON_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEDESKTOPICON_NO_SUCH_ICON	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEGROUP_EMPTY_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEGROUP_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_EMPTY_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_DELETEITEM_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsProgramManager	TEST_SHOWGROUP_LONG_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_LONG_STEM_NAME	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_QUERY	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_UNTERMINATED_STRING	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsRegistry	TEST_VALUES	NotRun	platform windows
+regressions/bug2061_newline_misalignment	TEST_STDERR_NEWLINE	NotRun	restrictOS line 41
+regressions/bug2061_newline_misalignment	TEST_STDOUT_NEWLINE	NotRun	restrictOS line 41
+samples/windows/adsi	TEST_ADSI1	NotRun	restrictOS line 42
+samples/windows/adsi	TEST_ADSI2	NotRun	restrictOS line 42
+samples/windows/adsi	TEST_ADSI3	NotRun	restrictOS line 42
+samples/windows/adsi	TEST_ADSI4	NotRun	restrictOS line 42
+samples/windows/adsi	TEST_ADSI5	NotRun	restrictOS line 42
+samples/windows/adsi	TEST_ADSI6	NotRun	restrictOS line 42
+samples/windows/fileNameDialog_demo	TEST_EXAMPLEEXISTS	NotRun	restrictOS line 52
+samples/windows/fileNameDialog_demo	TEST_EXAMPLEQUIT	NotRun	restrictOS line 52
+samples/windows/fileNameDialog_demo	TEST_EXAMPLESTART	NotRun	restrictOS line 52
+samples/windows/fileNameDialog_demo	TEST_FIRSTOPTION	NotRun	restrictOS line 52
+samples/windows/fileNameDialog_demo	TEST_MAINSCREEN	NotRun	restrictOS line 52
+samples/windows/samples	TEST_DRIVES	NotRun	restrictOS line 41
+samples/windows/wmi	TEST_ACCOUNTS	NotRun	restrictOS line 42
+samples/windows/wmi	TEST_OSINFO	NotRun	restrictOS line 42
+samples/windows/wmi	TEST_PROCESS	NotRun	restrictOS line 42
+samples/windows/wmi	TEST_SERVICES	NotRun	restrictOS line 42
+extensions/sockets/DTLSSocket	*	Excluded	it tests DTLS, which correxxt does not implement yet (#1970)
+extensions/sockets/Halt	*	Excluded	its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback
+extensions/sockets/Handles	*	Excluded	it tests native socket handles, which correxxt does not implement yet (#1954)
+extensions/sockets/HostNames	*	Excluded	it tests international host names, which correxxt does not implement yet (#1954), and its test of a bad name for each class needs DTLS, which correxxt does not implement yet (#1970)
+extensions/sockets/IsReachable	*	Excluded	it tests Network~isReachable, which correxxt does not implement yet (#2027)
+extensions/sockets/Lookup	*	Excluded	its tests are left out where oosockets_test_switches answers 0, as it does in ooRexx's build and in correxxt (r[oosockets.index.test-switches]), so neither side runs one, and correxxt reads none of the delays of the address families they set (#1954); running the group with the test switches on is #2030
+extensions/sockets/Online	*	Excluded	it tests online revocation checks over TLS and DTLS, which correxxt does not implement yet (#1954, #1970)
+extensions/sockets/Options	*	Excluded	its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its test of a UDPSocket's options compares the message text of error 88.938
+extensions/sockets/RawSocket	*	Excluded	it tests RawSocket, which correxxt does not implement yet (#2027)
+extensions/sockets/Revocation	*	Excluded	it tests revocation lists and OCSP over TLS and DTLS, which correxxt does not implement yet (#1954, #1970), and its test TEST_A_CERTIFICATE_READ_AGAIN expects a server to serve a certificate file again after it changed, which correxxt does not do yet (#1954)
+extensions/sockets/Select	*	Excluded	its DTLS tests need DTLS, which correxxt does not implement yet (#1970), and its tests of a bad select mode expect the mode Urgent, which correxxt does not implement yet (#1954)
+extensions/sockets/TCPSocket	*	Excluded	its test TEST_DO_OVER reads a TCPSocket as a collection of lines, which correxxt does not implement yet (#1954)
+extensions/sockets/TLSSocket	*	Excluded	its test TEST_THE_OPENSSL_VERSION expects an OpenSSL version, and correxxt runs without OpenSSL (r[oosockets.tlsoptions.opensslversion]), its test TEST_OPTIONS_STRING sets TLSOptions~onlineRevocation and ocspStapling, which correxxt does not implement yet (#1954), and TEST_EXPIRED, TEST_SELF_SIGNED and TEST_WRONG_HOST compare the text of a TLS error that a peer reads
+extensions/sockets/URL	*	Excluded	it tests the URL class, which correxxt does not implement yet (#2027)
+extensions/sockets/UnixDatagramSocket	*	Excluded	it tests UnixDatagramSocket, which correxxt does not implement yet (#1954)
+extensions/sockets/UnixSocket	*	Excluded	its tests TEST_A_PAIR, TEST_A_PEER_THAT_HAS_ENDED, TEST_THE_PEERS_CREDENTIALS, TEST_ABSTRACT_NAMES and TEST_A_NULL_BYTE_ELSEWHERE test UnixSocket~pair, the peer's credentials and abstract socket names, which correxxt does not implement yet (#1954)
+extensions/sockets/Urgent	*	Excluded	it tests urgent data, which correxxt does not implement yet (#1954)

@@ -1,0 +1,88 @@
+# spec: oosockets.dns.servers.system
+# spec: oosockets.dns.nameservers.set oosockets.dns.nameservers.get
+# The name servers and settings of Network~lookup.
+#
+# resolv: the text of /etc/resolv.conf, and the settings it says.
+# item: each line an item of nameServers as a program gives it, and the
+# server as nameServers shows it, or "not a server".
+
+# nameserver lines in order; comments, other lines, names and the other
+# forms of IPv4 passed over; the options within their bounds
+resolv
+# generated
+search example.test
+nameserver 192.0.2.53
+nameserver   2001:db8::53   # a comment after it
+; nameserver 192.0.2.99
+nameserver ns.example.test
+nameserver 127.1
+nameserver fe80::1%999999
+options ndots:2 timeout:3 attempts:4 rotate
+----
+servers 192.0.2.53, 2001:db8::53, fe80::1%999999; timeout 3; attempts 4
+
+resolv
+nameserver 192.0.2.53
+options timeout:0 attempts:0
+----
+servers 192.0.2.53; timeout 1; attempts 1
+
+resolv
+nameserver 192.0.2.53
+options timeout:99 attempts:99
+options attempts:x timeout:-1
+----
+servers 192.0.2.53; timeout 30; attempts 5
+
+# no servers: this machine, 5 seconds and 2 rounds
+resolv
+search example.test
+----
+servers 127.0.0.1; timeout 5; attempts 2
+
+resolv
+----
+servers 127.0.0.1; timeout 5; attempts 2
+
+# items: an address, then maybe blanks and a port in digits
+item
+"192.0.2.1 53"
+"192.0.2.2  5353"
+"::1 05353"
+"2001:DB8::1"
+"  192.0.2.3  "
+"192.0.2.4	5353"
+"fe80::1%999999 5353"
+----
+192.0.2.1
+192.0.2.2 5353
+::1 5353
+2001:db8::1
+192.0.2.3
+192.0.2.4 5353
+fe80::1%999999 5353
+
+item
+""
+"ns.example.test"
+"192.0.2"
+"127.1"
+"[::1]"
+"192.0.2.1 0"
+"192.0.2.1 65536"
+"192.0.2.1 +53"
+"192.0.2.1 53.0"
+"192.0.2.1 domain"
+"192.0.2.1 53 x"
+----
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server
+not a server

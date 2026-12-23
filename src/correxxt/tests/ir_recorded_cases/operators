@@ -1,0 +1,623 @@
+# What promoting a concatenation, a comparison, a logical operator or a
+# prefix operator has to keep, by kind.
+
+# every concatenation spelling, over the same two operands: `||`, the
+# abuttal between two terms with nothing between them, and the blank between
+# two terms with whitespace. **The blank inserts exactly one space however much
+# whitespace separated the terms** -- `say za zb` is written twice, once with
+# one space and once with four, and the two answer identically, because the
+# scanner has collapsed that distinction before the parser sees it.
+# The last rows chain the spellings, which is what makes one join's
+# result the next one's operand register.
+program
+za = 'p'
+zb = 'q'
+say za || zb
+say za'r'
+say za zb
+say za    zb
+say 'a' || za || zb
+say za || zb 'r'
+say za'r'zb
+----
+rc> 0
+out> pq
+out> pr
+out> p q
+out> p q
+out> apq
+out> pq r
+out> prq
+
+# both comparison families over the same operands. The non-strict one
+# compares numerically when both sides convert (`'1' = '1.0'`) and drops to a
+# string compare when either does not (`'ABC' < 'abd'`); the strict one
+# compares bytes always, so it separates `1` from `1.0` and keeps the blank in
+# `' 1'` that the numeric compare ignores.
+program
+za = '1'
+zb = '1.0'
+say za = zb
+say za == zb
+say ' 1' = 1
+say ' 1' == 1
+say 'ABC' < 'abd'
+say 'ABC' >> 'abd'
+say za \= zb
+say za \== zb
+say 2 <> 3
+say 2 >< 2
+----
+rc> 0
+out> 1
+out> 0
+out> 1
+out> 0
+out> 1
+out> 0
+out> 0
+out> 1
+out> 1
+out> 0
+
+# NUMERIC DIGITS narrowed, which a comparison reads and a concatenation does
+# not: the operands are rounded to the precision before they are compared, so
+# at DIGITS 4 `1.0001` and `1` are equal and at DIGITS 9 they are not. **The
+# strict rows are the control and there is one at each setting**, which is what
+# says the setting cannot move a byte comparison -- a single strict row would
+# only have said the families differ where it sat.
+program
+numeric digits 4
+say 1.0001 = 1
+say 1.001 = 1
+say 1.0001 == 1
+numeric digits 9
+say 1.0001 = 1
+say 1.0001 == 1
+----
+rc> 0
+out> 1
+out> 0
+out> 0
+out> 0
+out> 0
+
+# NUMERIC FUZZ, the other setting a comparison reads: it subtracts from the
+# precision the comparison works at, so at FUZZ 3 `1000000.0` and `1000001`
+# compare equal, differing in the seventh significant digit, while `1000000.0`
+# and `1000100`, differing in the fifth, do not. FUZZ then goes back to zero at
+# the same site, so the rows say the setting is read when the comparison runs
+# rather than when the clause was compiled. **The strict rows are the control
+# and there is one at each setting**, for the reason the DIGITS stanza above
+# gives.
+program
+numeric fuzz 3
+say 1000000.0 = 1000001
+say 1000000 = 1000001
+say 1000000.0 == 1000001
+say 1000000.0 = 1000100
+numeric fuzz 0
+say 1000000.0 = 1000001
+say 1000000.0 == 1000001
+----
+rc> 0
+out> 1
+out> 1
+out> 0
+out> 0
+out> 0
+out> 0
+
+# each logical operator over every combination of two logical operands, which
+# is what makes the rows separate the operators from each other rather than
+# only exercise them. `|` and `&&` agree everywhere except on two true
+# operands, so that is where the rows telling exclusive-or from inclusive have
+# to be: `say 1 && 1` answers `0` and catches `&&` computed as `|`, `say 1 | 1`
+# answers `1` and catches `|` computed as `&&`, and each catches its own
+# direction alone -- it takes both rows to cover both directions.
+program
+say 1 & 1
+say 1 & 0
+say 0 & 1
+say 0 & 0
+say 1 | 1
+say 1 | 0
+say 0 | 1
+say 0 | 0
+say 1 && 1
+say 1 && 0
+say 0 && 1
+say 0 && 0
+----
+rc> 0
+out> 1
+out> 0
+out> 0
+out> 0
+out> 1
+out> 1
+out> 1
+out> 0
+out> 0
+out> 1
+out> 1
+out> 0
+
+# **both operands are checked even when the first has already decided the
+# answer**: `0 & 'x'` is false whatever the right operand is, and the oracle
+# raises 34.901 on `"x"` all the same. An implementation that short-circuited
+# would print `0` here.
+program
+say (0 & 'x')
+----
+rc> 222
+err>      1 *-* say (0 & 'x')
+err> Error 34 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 34.901:
+
+# both operands bad, where the substitution says which one was checked first:
+# the report names `"y"`, the **left** operand's own text.
+program
+say ('y' & 'x')
+----
+rc> 222
+err>      1 *-* say ('y' & 'x')
+err> Error 34 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 34.901:
+
+# a failure reached through each family, trapped, so that one row says which
+# clause SIGL lands on for each. Concatenation and comparison have no raise of
+# their own -- a concatenation renders whatever it is given and a comparison
+# falls back to a string compare -- so what fails inside them is an operand,
+# and the clause the condition is reported against is the whole `SAY`'s. The
+# logical row is the operator's own 34.901 beside them.
+program
+signal on syntax name z1
+say (1/0) = 1
+z1:
+say 'compare' rc 'at' sigl
+signal on syntax name z2
+say 'a' || (1/0)
+z2:
+say 'concat' rc 'at' sigl
+signal on syntax name z3
+say ('y' & 'x')
+z3:
+say 'logical' rc 'at' sigl
+----
+rc> 0
+out> compare 42 at 2
+out> concat 42 at 6
+out> logical 34 at 10
+
+# an operand that is itself an operator, which is what puts an intermediate in
+# a compiled operand register rather than a read. Precedence decides which is
+# the inner one: concatenation binds tighter than comparison, so
+# `say (za || zb) = 'pq'` and `say za || zb = 'pq'` agree without the
+# parentheses mattering.
+program
+za = 'p'
+zb = 'q'
+say (za || zb) = 'pq'
+say za || zb = 'pq'
+say 1 = 1 & 2 = 2
+say ('a' 'b') || ('c' 'd')
+say (za = 'p') && (zb = 'q')
+say za || zb || za zb
+----
+rc> 0
+out> 1
+out> 1
+out> 1
+out> a bc d
+out> 0
+out> pqp q
+
+# trace i: the `>O>` line each operator's result owes, after both operands' own
+# lines and in the order the operators are applied -- the inner `>` and `<`
+# before the outer `&`. The tags are the operators' own spellings, including
+# the abuttal's empty string and the blank's single space.
+program
+trace i
+za = 2
+zb = 'q'
+zc = za || zb
+say zc = '2q'
+say za'r'
+say za zb
+say za > 1 & za < 9
+----
+rc> 0
+out> 1
+out> 2r
+out> 2 q
+out> 1
+err>      2 *-* za = 2
+err>        >L>   "2"
+err>        >>>   "2"
+err>        >=>   ZA <= "2"
+err>      3 *-* zb = 'q'
+err>        >L>   "q"
+err>        >>>   "q"
+err>        >=>   ZB <= "q"
+err>      4 *-* zc = za || zb
+err>        >V>   ZA => "2"
+err>        >V>   ZB => "q"
+err>        >O>   "||" => "2q"
+err>        >>>   "2q"
+err>        >=>   ZC <= "2q"
+err>      5 *-* say zc = '2q'
+err>        >V>   ZC => "2q"
+err>        >L>   "2q"
+err>        >O>   "=" => "1"
+err>        >>>   "1"
+err>      6 *-* say za'r'
+err>        >V>   ZA => "2"
+err>        >L>   "r"
+err>        >O>   "" => "2r"
+err>        >>>   "2r"
+err>      7 *-* say za zb
+err>        >V>   ZA => "2"
+err>        >V>   ZB => "q"
+err>        >O>   " " => "2 q"
+err>        >>>   "2 q"
+err>      8 *-* say za > 1 & za < 9
+err>        >V>   ZA => "2"
+err>        >L>   "1"
+err>        >O>   ">" => "1"
+err>        >V>   ZA => "2"
+err>        >L>   "9"
+err>        >O>   "<" => "1"
+err>        >O>   "&" => "1"
+err>        >>>   "1"
+
+# trace r: the other direction. An emission that ignored its own gate would
+# print a `>O>` line here, where the setting asks for results alone.
+program
+trace r
+za = 2
+zc = za || 'x'
+say zc = '2x'
+----
+rc> 0
+out> 1
+err>      2 *-* za = 2
+err>        >>>   "2"
+err>      3 *-* zc = za || 'x'
+err>        >>>   "2x"
+err>      4 *-* say zc = '2x'
+err>        >>>   "1"
+
+# each prefix operator over a read and over a literal, which is the whole of
+# what one applied to a plain term answers. `-0`, `+'7'` and `-'7.50'` each
+# have the `0 + x`/`0 - x` the operator is implemented as on the row below, so
+# that agreement is in the file rather than cited from a probe: the zero comes
+# back `0` and not `-0`, and the trailing zero survives, under both forms.
+# **What these rows cannot do is tell a sign flip from the subtraction**, since
+# a sign flip on the operand's own digits keeps a trailing zero too and answers
+# `0` for `-0` as well. The stanza that separates them is the `NUMERIC DIGITS`
+# one below.
+program
+za = 3
+zb = 0
+say +za
+say -za
+say \zb
+say +5
+say -5
+say \1
+say -0
+say 0 - 0
+say +'7'
+say 0 + 7
+say -'7.50'
+say 0 - 7.50
+----
+rc> 0
+out> 3
+out> -3
+out> 1
+out> 5
+out> -5
+out> 0
+out> 0
+out> 0
+out> 7
+out> 7
+out> -7.50
+out> -7.50
+
+# a prefix over something other than a plain term: over another prefix, over a
+# binary operator's result, and as a binary operator's own operand -- which is
+# what puts an intermediate in a compiled operand register rather than a read.
+# **A prefix takes a whole message subterm before any dyadic operator is
+# considered**, so `-2 ** 2` is 4 and `-za + 1` is `(-za) + 1`; the
+# parenthesised rows beside them are the pair that says so, since `-(2 ** 2)`
+# answers -4 and `-(za + 1)` answers -4 where the unparenthesised forms answer
+# 4 and -2.
+program
+za = 3
+zb = 1
+say - -za
+say -(-za)
+say \\zb
+say -(za + 1)
+say -(za || za)
+say \(za = 3)
+say \(za > 9)
+say -2 ** 2
+say -(2 ** 2)
+say -za + 1
+say \zb & zb
+----
+rc> 0
+out> 3
+out> 3
+out> 1
+out> -4
+out> -33
+out> 0
+out> 1
+out> 4
+out> -4
+out> -2
+out> 0
+
+# NUMERIC DIGITS, and **this is where a sign flip on the operand's own digits
+# and the subtraction `-` actually is come apart**: at DIGITS 1 the answer
+# comes back rounded to one significant digit, so `-12345` answers `-1E+4`
+# where a sign flip answers `-12345`. The `0 - 12345` beside it is what
+# says that answer is the subtraction's own, and the DIGITS 9 pair is the
+# control at the other setting -- both forms come back whole there, so the
+# rounding belongs to the setting and not to the operator.
+program
+numeric digits 1
+say -12345
+say 0 - 12345
+say +12345
+numeric digits 9
+say -12345
+say 0 - 12345
+----
+rc> 0
+out> -1E+4
+out> -1E+4
+out> 1E+4
+out> -12345
+out> -12345
+
+# `\` on a value that is not logical: a **text** check and never a numeric one,
+# so the report is 34.901 with the operand's own text and not the 41.1 an
+# arithmetic conversion would give.
+program
+say \'abc'
+----
+rc> 222
+err>      1 *-* say \'abc'
+err> Error 34 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 34.901:
+
+# `-` on the same value that is not numeric, which is the row beside the one
+# above: the operand is converted first, so this is 41.1 where `\` on the
+# identical operand is 34.901. Either row alone would be satisfied by an
+# implementation that gave one number to both.
+program
+say -'abc'
+----
+rc> 215
+err>      1 *-* say -'abc'
+err> Error 41 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 41.1:
+
+# trace i: the `>P>` line each prefix operator's result owes, after its
+# operand's own lines and in the order the operators are applied -- so a prefix
+# over a prefix prints the inner one's line first, and a prefix over a binary
+# operator prints after that operator's `>O>`. The tags are the operators' own
+# spellings, and each prefix of a chain prints its own rather than the outer
+# one's twice.
+program
+trace i
+za = 2
+zb = -za
+say \(za = 3)
+say -(za + 1)
+say - -za
+----
+rc> 0
+out> 1
+out> -3
+out> 2
+err>      2 *-* za = 2
+err>        >L>   "2"
+err>        >>>   "2"
+err>        >=>   ZA <= "2"
+err>      3 *-* zb = -za
+err>        >V>   ZA => "2"
+err>        >P>   "-" => "-2"
+err>        >>>   "-2"
+err>        >=>   ZB <= "-2"
+err>      4 *-* say \(za = 3)
+err>        >V>   ZA => "2"
+err>        >L>   "3"
+err>        >O>   "=" => "0"
+err>        >P>   "\" => "1"
+err>        >>>   "1"
+err>      5 *-* say -(za + 1)
+err>        >V>   ZA => "2"
+err>        >L>   "1"
+err>        >O>   "+" => "3"
+err>        >P>   "-" => "-3"
+err>        >>>   "-3"
+err>      6 *-* say - -za
+err>        >V>   ZA => "2"
+err>        >P>   "-" => "-2"
+err>        >P>   "-" => "2"
+err>        >>>   "2"
+
+# trace r: the other direction for `>P>`, which is a gate of its own rather
+# than the one the `>O>` row above tests. An emission that ignored it would
+# print a `>P>` line here, where the setting asks for results alone.
+program
+trace r
+za = 2
+zb = -za
+say \(za = 3)
+----
+rc> 0
+out> 1
+err>      2 *-* za = 2
+err>        >>>   "2"
+err>      3 *-* zb = -za
+err>        >>>   "-2"
+err>      4 *-* say \(za = 3)
+err>        >>>   "1"
+
+# an operand that is a call, which is where an operand register is filled by an
+# op that runs the call rather than by a read or by an inner operator. The call
+# stands on each side of the operator in turn, and under every family: an op
+# whose route always stepped into the left operand would land on `1` in
+# `say 1 + length(za)`, which is not a call at all.
+program
+za = 'ab'
+zb = 3
+say length(za) + 1
+say 1 + length(za)
+say 'n=' || length(za)
+say length(za) = 2
+say length(za) > 1 & zb > 1
+say length(za) length(za)
+say zb || length(za) || zb
+----
+rc> 0
+out> 3
+out> 3
+out> n=2
+out> 1
+out> 1
+out> 2 2
+out> 323
+
+# a call under a prefix operator, which is the one-operand case of the stanza
+# above. `- -length(za)` puts the call two steps down with neither step the
+# one a binary operator's right operand takes, so a route that spelled a
+# prefix's only operand the way it spells a right operand finds nothing there.
+program
+za = 'abc'
+say -length(za)
+say +length(za)
+say \(length(za) = 3)
+say - -length(za)
+say -length(za) + 1
+----
+rc> 0
+out> -3
+out> 3
+out> 0
+out> 3
+out> -2
+
+# two calls in one expression, and a call inside another call's argument. **The
+# two calls are of different routines**, which is what says each op resolves a
+# name of its own: measured, handing every call op in a chunk the same
+# resolution site reddens this stanza, where a stanza whose calls were all
+# `length` would pass under exactly that mutation. They stand in both orders so
+# that neither position is the only one covered.
+# The arguments are the other half. A call's arguments are not compiled, so the
+# `substr` in `length(substr(za, 2))` and the `||` in the row below it are
+# evaluated by the argument loop and by `eval.rs`, with the outer call the only
+# node here holding an op.
+program
+za = 'abcd'
+say length(za) + length(za)
+say length(za) || pos('c', za)
+say pos('c', za) || length(za)
+say length(substr(za, 2))
+say length(substr(za, 2) || 'xy')
+say max(length(za), length(substr(za, 2)))
+----
+rc> 0
+out> 8
+out> 43
+out> 34
+out> 3
+out> 5
+out> 4
+
+# a failure reached through a call in a nested position, trapped, so that one
+# row says what is reported and which clause SIGL lands on for each place the
+# failure comes from: the divide inside the call's own argument list gives 42,
+# the argument the callee wanted and did not get gives 40, and the operator
+# converting what the call answered gives 41. SIGL is the whole `SAY`'s clause
+# in every one, which is the same answer this file's other trapped stanza
+# records for an operand that is not a call.
+program
+signal on syntax name z1
+say 1 + length(1/0)
+z1:
+say 'in-arg' rc 'at' sigl
+signal on syntax name z2
+say 'q' + length('ab')
+z2:
+say 'operator' rc 'at' sigl
+signal on syntax name z3
+say 1 + substr('abc')
+z3:
+say 'callee' rc 'at' sigl
+----
+rc> 0
+out> in-arg 42 at 2
+out> operator 41 at 6
+out> callee 40 at 10
+
+# trace i: where the `>F>` line a nested call owes sits. **After the `>V>` and
+# `>A>` lines its own argument produced and before the `>O>` or `>P>` of the
+# operator holding it**, and in operand order when one expression holds two
+# calls -- so an echo emitted in front of its call op would print `>F>` ahead
+# of `>A>`, and one emitted at the end of the clause would print it after the
+# operator's line.
+program
+trace i
+za = 'ab'
+zb = length(za) + 1
+say 'n' || length(za)
+say -length(za)
+say length(za) + length(zb)
+----
+rc> 0
+out> n2
+out> -2
+out> 3
+err>      2 *-* za = 'ab'
+err>        >L>   "ab"
+err>        >>>   "ab"
+err>        >=>   ZA <= "ab"
+err>      3 *-* zb = length(za) + 1
+err>        >V>   ZA => "ab"
+err>        >A>   "ab"
+err>        >F>   LENGTH => "2"
+err>        >L>   "1"
+err>        >O>   "+" => "3"
+err>        >>>   "3"
+err>        >=>   ZB <= "3"
+err>      4 *-* say 'n' || length(za)
+err>        >L>   "n"
+err>        >V>   ZA => "ab"
+err>        >A>   "ab"
+err>        >F>   LENGTH => "2"
+err>        >O>   "||" => "n2"
+err>        >>>   "n2"
+err>      5 *-* say -length(za)
+err>        >V>   ZA => "ab"
+err>        >A>   "ab"
+err>        >F>   LENGTH => "2"
+err>        >P>   "-" => "-2"
+err>        >>>   "-2"
+err>      6 *-* say length(za) + length(zb)
+err>        >V>   ZA => "ab"
+err>        >A>   "ab"
+err>        >F>   LENGTH => "2"
+err>        >V>   ZB => "3"
+err>        >A>   "3"
+err>        >F>   LENGTH => "1"
+err>        >O>   "+" => "3"
+err>        >>>   "3"

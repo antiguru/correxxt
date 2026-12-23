@@ -1,0 +1,115 @@
+# Table C's class row set: every <section id="cls..."> across
+# fundclasses.xml, collclasses.xml, utilityclasses.xml and
+# streamclasses.xml.
+#
+# One `name<TAB>entry<TAB>section<TAB>book:line<TAB>status<TAB>reason
+# <TAB>construction<TAB>directives<TAB>waits-on`
+# per line, in book order then document order.
+#
+# Three departures from the sections, each named rather than mechanical.
+# RegularExpression is out of the set: it is delivered by `::requires
+# "rxregexp.cls"` and that file is not on this build's search path, measured
+# 43.901 rc 213. RexxInfo is an `instance` row rather than a `class` row:
+# its .environment entry is an instance, not the class object. ArgUtil is
+# added: it is an .environment class the books document nowhere, and its
+# only citation is the XML comment at provide.xml:838.
+#
+# `status` is the spec's three row statuses. `covered` is a class a bare
+# ~new constructs, or one opted in with a committed construction
+# program. `not-covered` says no construction program is committed and
+# CARRIES NO CLAIM ABOUT THE ORACLE. `unreachable` is grounded in a
+# passage of the reference itself and belongs to the classes whose
+# passage says instances come only from native code; each such
+# passage is re-read at the line it cites on every run.
+#
+# `construction` is the Rexx expression a method row's instance arm binds
+# `o` to, and it is what `covered` claims: every `covered` row carries one
+# and every other row carries `-`. A class whose bare ~new constructs
+# carries that bare ~new; one opted in by CONSTRUCTION_PROGRAMS carries the
+# book's own syntax for obtaining an instance. gate_table_c.rs derives the
+# instance-arm probe from this field, so a `covered` status and the program
+# the probe runs cannot say different things.
+#
+# `directives` is the directive the probe carries below its readbacks, for a
+# `covered` row whose expression reads what a directive defines; every other
+# row carries `-`.
+#
+# `waits-on` names the unfinished work a class's method rows wait on, which
+# keeps gate_table_c.rs from gating them; every other row carries `-`. A row
+# that can never agree is derived from `status` and the arm rather than
+# named here.
+#
+# Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose
+# module is `src/docs/classes.rs`. Re-derived and compared in both
+# directions by `tests/extract_docs.rs`.
+#
+# derived-at: oodocs/rexxref/en-US r14232
+
+Class	class	clsClass	fundclasses.xml:51	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Object~subclass('k')	-	-
+Message	class	clsMessage	fundclasses.xml:1093	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Message~new(.Object~new, 'STRING')	-	-
+Method	class	clsMethod	fundclasses.xml:2057	covered	a committed construction program answers an instance; a bare ~new raises 88.901 on the oracle	.Object~method('objectName')	-	-
+Object	class	clsObject	fundclasses.xml:2589	covered	a bare ~new constructs an instance on the oracle	.Object~new	-	-
+Package	class	clsPackage	fundclasses.xml:3635	covered	a committed construction program answers an instance; a bare ~new raises 88.901 on the oracle	.Class~package	-	-
+Routine	class	clsRoutine	fundclasses.xml:4763	covered	a committed construction program answers an instance; a bare ~new raises 88.901 on the oracle	.routines~r	::routine r	-
+String	class	clsString	fundclasses.xml:5070	covered	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle	.String~new('abc')	-	-
+Collection	class	clsCollection	collclasses.xml:170	covered	a bare ~new constructs an instance on the oracle	.Collection~new	-	-
+MapCollection	class	clsMapCollection	collclasses.xml:612	covered	a bare ~new constructs an instance on the oracle	.MapCollection~new	-	-
+OrderedCollection	class	clsOrderedCollection	collclasses.xml:741	covered	a bare ~new constructs an instance on the oracle	.OrderedCollection~new	-	-
+SetCollection	class	clsSetCollection	collclasses.xml:1222	covered	a bare ~new constructs an instance on the oracle	.SetCollection~new	-	-
+Array	class	clsArray	collclasses.xml:1267	covered	a bare ~new constructs an instance on the oracle	.Array~new	-	-
+Bag	class	clsBag	collclasses.xml:2574	covered	a bare ~new constructs an instance on the oracle	.Bag~new	-	-
+CircularQueue	class	clsCircularQueue	collclasses.xml:3260	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.CircularQueue~new(5)	-	-
+Directory	class	clsDirectory	collclasses.xml:3951	covered	a bare ~new constructs an instance on the oracle	.Directory~new	-	-
+IdentityTable	class	clsIdentityTable	collclasses.xml:4617	covered	a bare ~new constructs an instance on the oracle	.IdentityTable~new	-	-
+List	class	clsList	collclasses.xml:5008	covered	a bare ~new constructs an instance on the oracle	.List~new	-	-
+Properties	class	clsProperties	collclasses.xml:5675	covered	a bare ~new constructs an instance on the oracle	.Properties~new	-	-
+Queue	class	clsQueue	collclasses.xml:5992	covered	a bare ~new constructs an instance on the oracle	.Queue~new	-	-
+Relation	class	clsRelation	collclasses.xml:6753	covered	a bare ~new constructs an instance on the oracle	.Relation~new	-	-
+Set	class	clsSet	collclasses.xml:7428	covered	a bare ~new constructs an instance on the oracle	.Set~new	-	-
+Stem	class	clsStem	collclasses.xml:7972	covered	a bare ~new constructs an instance on the oracle	.Stem~new	-	-
+StringTable	class	clsStringTable	collclasses.xml:8512	covered	a bare ~new constructs an instance on the oracle	.StringTable~new	-	-
+Table	class	clsTable	collclasses.xml:9056	covered	a bare ~new constructs an instance on the oracle	.Table~new	-	-
+Alarm	class	clsAlarm	utilityclasses.xml:51	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Alarm~new(99999, .Message~new(.Object~new, 'STRING'))~~cancel	-	-
+AlarmNotification	class	clsAlarmNotification	utilityclasses.xml:322	covered	a bare ~new constructs an instance on the oracle	.AlarmNotification~new	-	-
+Buffer	class	clsBuffer	utilityclasses.xml:421	unreachable	the reference says instances come only from native code -- utilityclasses.xml:429	-	-	-
+CommandContext	class	clsCommandContext	utilityclasses.xml:482	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	gatekc()	::routine gatekc; .CommandHandler~register('GATEKC', .gatekc~new); address GATEKC 'x'; return .local~gatekc; ::class gatekc subclass CommandHandler; ::method command; use arg , context; .local~gatekc = context; return 0	-
+CommandHandler	class	clsCommandHandler	utilityclasses.xml:927	covered	a bare ~new constructs an instance on the oracle	.CommandHandler~new	-	-
+CommandInput	class	clsCommandInput	utilityclasses.xml:1179	not-covered	no construction program is committed; a bare ~new raises 93.901 on the oracle	-	-	-
+CommandOutput	class	clsCommandOutput	utilityclasses.xml:1227	not-covered	no construction program is committed; a bare ~new raises 93.901 on the oracle	-	-	-
+Comparable	class	clsComparable	utilityclasses.xml:1276	covered	a bare ~new constructs an instance on the oracle	.Comparable~new	-	-
+Comparator	class	clsComparator	utilityclasses.xml:1361	covered	a bare ~new constructs an instance on the oracle	.Comparator~new	-	-
+CaselessComparator	class	clsCaselessComparator	utilityclasses.xml:1434	covered	a bare ~new constructs an instance on the oracle	.CaselessComparator~new	-	-
+ColumnComparator	class	clsColumnComparator	utilityclasses.xml:1503	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.ColumnComparator~new(3, 100)	-	-
+CaselessColumnComparator	class	clsCaselessColumnComparator	utilityclasses.xml:1593	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.CaselessColumnComparator~new(3, 100)	-	-
+DescendingComparator	class	clsDescendingComparator	utilityclasses.xml:1683	covered	a bare ~new constructs an instance on the oracle	.DescendingComparator~new	-	-
+CaselessDescendingComparator	class	clsCaselessDescendingComparator	utilityclasses.xml:1760	covered	a bare ~new constructs an instance on the oracle	.CaselessDescendingComparator~new	-	-
+InvertingComparator	class	clsInvertingComparator	utilityclasses.xml:1833	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.InvertingComparator~new(.Comparator~new)	-	-
+NumericComparator	class	clsNumericComparator	utilityclasses.xml:1934	covered	a bare ~new constructs an instance on the oracle	.NumericComparator~new	-	-
+DateTime	class	clsDateTime	utilityclasses.xml:2029	covered	a bare ~new constructs an instance on the oracle	.DateTime~new	-	-
+EventSemaphore	class	clsEventSemaphore	utilityclasses.xml:3937	covered	a bare ~new constructs an instance on the oracle	.EventSemaphore~new	-	-
+File	class	clsFile	utilityclasses.xml:4177	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.File~new('/nonexistent-gate-table-c-file')	-	-
+MessageNotification	class	clsMessageNotification	utilityclasses.xml:5428	covered	a bare ~new constructs an instance on the oracle	.MessageNotification~new	-	-
+Monitor	class	clsMonitor	utilityclasses.xml:5496	covered	a bare ~new constructs an instance on the oracle	.Monitor~new	-	-
+MutableBuffer	class	clsMutableBuffer	utilityclasses.xml:5624	covered	a bare ~new constructs an instance on the oracle	.MutableBuffer~new	-	-
+MutexSemaphore	class	clsMutexSemaphore	utilityclasses.xml:7246	covered	a bare ~new constructs an instance on the oracle	.MutexSemaphore~new	-	-
+NativeCommandHandler	class	clsNativeCommandHandler	utilityclasses.xml:7445	covered	a committed construction program answers an instance; a bare ~new raises 97.2 on the oracle	.CommandHandler~handler('SYSTEM')	-	-
+Orderable	class	clsOrderable	utilityclasses.xml:7583	covered	a bare ~new constructs an instance on the oracle	.Orderable~new	-	-
+Pointer	class	clsPointer	utilityclasses.xml:7836	unreachable	the reference says instances come only from native code -- utilityclasses.xml:7844	-	-	-
+RexxContext	class	clsRexxContext	utilityclasses.xml:8467	covered	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8479	.context	-	-
+RexxInfo	instance	clsRexxInfo	utilityclasses.xml:8868	covered	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:8876	.RexxInfo	-	-
+RexxQueue	class	clsRexxQueue	utilityclasses.xml:9745	covered	a bare ~new constructs an instance on the oracle	.RexxQueue~new	-	-
+Singleton	class	clsSingleton	utilityclasses.xml:10194	not-covered	no construction program is committed; a bare ~new raises 93.901 on the oracle	-	-	-
+StackFrame	class	clsStackFrame	utilityclasses.xml:10330	not-covered	no construction program is committed; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:10341	-	-	rexxcontext-stackframes
+StreamSupplier	class	clsStreamSupplier	utilityclasses.xml:10688	covered	a committed construction program answers an instance; a bare ~new raises 97.1 on the oracle	.Stream~new(filespec('path', .context~package~name) || '../fixtures/streamsupplier_seed.txt')~supplier	-	-
+Supplier	class	clsSupplier	utilityclasses.xml:10837	covered	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle	.Supplier~new(.Array~new, .Array~new)	-	-
+Ticker	class	clsTicker	utilityclasses.xml:11103	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Ticker~new(99999, .Message~new(.Object~new, 'STRING'))~~cancel	-	-
+TimeSpan	class	clsTimeSpan	utilityclasses.xml:11376	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.TimeSpan~new(1)	-	-
+TraceObject	class	clsTraceObject	utilityclasses.xml:12235	covered	a bare ~new constructs an instance on the oracle	.TraceObject~new	-	-
+Validate	class	clsValidate	utilityclasses.xml:13135	covered	a bare ~new constructs an instance on the oracle	.Validate~new	-	-
+VariableReference	class	clsVariableReference	utilityclasses.xml:13482	covered	a committed construction program answers an instance; the reference says the user cannot create one and names a Rexx-level route instead -- utilityclasses.xml:13490-13491	>vr	-	-
+WeakReference	class	clsWeakReference	utilityclasses.xml:13632	covered	a committed construction program answers an instance; a bare ~new raises 93.903 on the oracle	.WeakReference~new(.Object~new)	-	-
+InputOutputStream	class	clsInputOutputStream	streamclasses.xml:57	covered	a bare ~new constructs an instance on the oracle	.InputOutputStream~new	-	-
+InputStream	class	clsInputStream	streamclasses.xml:103	covered	a bare ~new constructs an instance on the oracle	.InputStream~new	-	-
+OutputStream	class	clsOutputStream	streamclasses.xml:245	covered	a bare ~new constructs an instance on the oracle	.OutputStream~new	-	-
+Stream	class	clsStream	streamclasses.xml:389	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Stream~new('/nonexistent-gate-table-c-stream')	-	-
+ArgUtil	class	-	provide.xml:838	covered	a bare ~new constructs an instance on the oracle	.ArgUtil~new	-	-

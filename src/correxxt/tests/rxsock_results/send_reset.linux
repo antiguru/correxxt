@@ -1,0 +1,31 @@
+# The errno a reset leaves is the host's: Linux answers ECONNRESET, then EPIPE.
+# The peer closes while a blocking send waits for room: the send answers the
+# count it sent, and the next send the error the reset left.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+closer = .closer~new~start('close', k)
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno
+say 'next' SockSend(c, 'abc') errno
+say 'then' SockSend(c, 'abc') errno
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+::class closer
+::method close
+  use arg k
+  call SysSleep 0.5
+  return SockClose(k)
+----
+rc 0
+[stdout]
+sent 1 1 0
+next -1 ECONNRESET
+then -1 32
+[stderr]

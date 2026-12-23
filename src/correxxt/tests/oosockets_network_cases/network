@@ -1,0 +1,196 @@
+# spec: oosockets.network.resolve oosockets.network.hostname oosockets.network.interfaces
+# spec: oosockets.network.interface oosockets.network.lookuptimeout
+# spec: oosockets.index.timeouts.halt oosockets.index.timeouts.expired
+# spec: oosockets.index.timeouts.limit oosockets.index.errors.syntax oosockets.index.errors.codes
+# spec: oosockets.index.lookups oosockets.index.timeouts.activities
+# spec: oosockets.index.errors.what
+# The Network class's names and interfaces, run as programs
+# (`r[oosockets.network.resolve]` and the rules cited above). Output that depends on the machine is reduced to
+# what holds on every machine.
+
+# a halt ends a lookup's wait at once, and HALT is raised at the call; the
+# lookup goes on, and the same question asked again joins it
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 2017, "ENVIRONMENT"
+m = .Asker~new~start("ask")
+call SysSleep 0.3
+t = time("e")
+m~halt
+m~wait
+say m~result
+say "at once:" (time("e") - t < 1)
+say oo:Network~resolve("localhost")~items > 0
+::class Asker
+::method ask
+  do
+    x = oo:Network~resolve("localhost")
+  catch halt
+    return "HALT at" sigl
+  end
+  return "answered"
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> HALT at 13
+out> at once: 1
+out> 1
+
+# a lookup given no time at all times out, unless its answer is at hand
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 1, "ENVIRONMENT"
+signal on syntax
+say oo:Network~resolve("127.1")[1]
+x = oo:Network~resolve("localhost", 0)
+exit
+syntax:
+c = condition("o")
+say c~code
+do a over c~additional; say "["a"]"; end
+x = oo:Network~resolve("localhost")
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 127.0.0.1
+out> 48.3
+out> [timed out (localhost)]
+out> [ETIMEDOUT]
+out> [0]
+out> []
+out> [SOCKET]
+out> [TIMEOUT]
+
+# the arguments
+program
+n = .Network
+call try 'n~resolve("")'
+call try 'n~resolve()'
+call try 'n~resolve("a", 1, 2)'
+call try 'n~resolve("localhost", "")'
+call try 'n~resolve("localhost", -1)'
+call try 'n~hostName("localhost")'
+call try 'n~canonicalName("")'
+call try 'n~localHostName(1)'
+call try 'n~interfaces(1)'
+call try 'n~localAddresses(1)'
+say n~canonicalName("::FFFF:127.0.0.1")
+say n~lookupTimeout
+n~lookupTimeout = " 2 "
+say "["n~lookupTimeout"]"
+n~lookupTimeout = .nil
+say n~lookupTimeout
+call try 'n~lookupTimeout = "soon"'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no error"
+  return
+bad:
+  say condition("o")~code
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 88.908
+out> 93.901
+out> 93.902
+out> 88.917
+out> 88.925
+out> 88.917
+out> 88.908
+out> 93.902
+out> 93.902
+out> 93.902
+out> 127.0.0.1
+out> The NIL object
+out> [ 2 ]
+out> The NIL object
+out> 88.917
+
+# an interface and its attributes; the loopback interface's addresses are
+# among the local addresses, and last
+program
+found = 0
+do i over .Network~interfaces
+  if \i~loopback then iterate
+  found = 1
+  say (i~string == i~name) i~up i~multicast~datatype("O") i~index~datatype("W")
+  say i~addresses~hasItem("127.0.0.1") | i~addresses~hasItem("::1")
+  local = .Network~localAddresses
+  say local~lastItem == i~addresses~lastItem
+end
+say found (.Network~localHostName \== "")
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 1 1 1
+out> 1
+out> 1
+out> 1 1
+
+# a lookup that waits in one activity holds up no other activity, which may
+# call the package meanwhile
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 1063, "ENVIRONMENT"
+m = oo:Network~start("resolve", "localhost")
+call SysSleep 0.2
+t = time("e")
+say oo:Network~canonicalName("127.1") (oo:Network~localHostName \== "")
+say "at once:" (time("e") - t < 0.5)
+say m~result~items > 0
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 127.0.0.1 1
+out> at once: 1
+out> 1
+
+# an activity whose lookup is answered first goes on first, whatever lookup
+# another activity that began after it still waits for
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 300, "ENVIRONMENT"
+t = time("e")
+a = oo:Network~start("resolve", "localhost")
+call SysSleep 0.1
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 3000, "ENVIRONMENT"
+b = oo:Network~start("resolve", "localhost")
+call SysSleep 0.1
+say (a~result~items > 0) "first:" (time("e") - t < 1.5)
+say b~result~items > 0
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 first: 1
+out> 1
+
+# a native method that waits while it holds its object's guard keeps it: a
+# guarded method of the same object runs once the wait has ended
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 400, "ENVIRONMENT"
+o = .Guarded~new
+t = time("e")
+m = o~start("ask", "localhost")
+call SysSleep 0.1
+say o~other "after the wait:" (time("e") - t >= 0.35)
+say m~result~items > 0
+::class Guarded
+::method ask external "LIBRARY oosockets Network_resolve"
+::method other
+  return "other"
+----
+rc> 0
+out> other after the wait: 1
+out> 1
+
+# a NetworkInterface that cannot be made: the condition its NEW raised
+program
+.NetworkInterface~define("INIT", "raise syntax 40.1")
+signal on syntax
+a = .Network~interfaces
+say "answered" a~class
+exit
+syntax: say "raised" condition("o")~code
+::requires "oosockets.cls"
+----
+rc> 0
+out> raised 40.1

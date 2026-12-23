@@ -1,0 +1,144 @@
+//! `Number::mul` and `Number::div`. The expected values are
+//! what a Rexx program shows for the same operation.
+
+use correxxt_num::{ArithError, DivOp, Number};
+
+fn n(s: &str) -> Number {
+    Number::parse(s).unwrap()
+}
+fn mul(a: &str, b: &str, d: u64) -> String {
+    n(a).mul(&n(b), d).unwrap().format(d)
+}
+fn div(a: &str, b: &str, d: u64, op: DivOp) -> Result<String, u16> {
+    n(a).div(&n(b), d, op)
+        .map(|r| r.format(d))
+        .map_err(ArithError::code)
+}
+
+#[test]
+fn a_product_of_an_operand_longer_than_digits() {
+    assert_eq!(mul("2", "1.5", 1), "3");
+    assert_eq!(mul("1", "1", 1), "1");
+    assert_eq!(mul("7", "8", 9), "56");
+    assert_eq!(mul("0.5", "0.5", 9), "0.25");
+    assert_eq!(mul("-3", "4", 9), "-12");
+    assert_eq!(mul("123456789", "0", 9), "0");
+}
+
+#[test]
+fn division_stops_when_it_comes_out_even() {
+    assert_eq!(div("1", "1", 9, DivOp::Divide).unwrap(), "1");
+    assert_eq!(div("1", "2", 9, DivOp::Divide).unwrap(), "0.5");
+    assert_eq!(div("1", "0.1", 9, DivOp::Divide).unwrap(), "10");
+}
+
+#[test]
+fn division_strips_trailing_zeros_where_the_other_operators_keep_them() {
+    assert_eq!(div("1", "7.7", 3, DivOp::Divide).unwrap(), "0.13");
+    assert_eq!(div("1", "999999999", 3, DivOp::Divide).unwrap(), "1E-9");
+    assert_eq!(
+        div("100", "6.66666665", 3, DivOp::Remainder).unwrap(),
+        "0.010"
+    );
+}
+
+#[test]
+fn recurring_quotients_fill_the_digits_setting() {
+    assert_eq!(div("1", "3", 9, DivOp::Divide).unwrap(), "0.333333333");
+    assert_eq!(div("2", "3", 9, DivOp::Divide).unwrap(), "0.666666667");
+    assert_eq!(div("1", "3", 3, DivOp::Divide).unwrap(), "0.333");
+}
+
+#[test]
+fn integer_divide_and_remainder_take_the_sign_of_the_dividend() {
+    assert_eq!(div("7", "3", 9, DivOp::IntegerDivide).unwrap(), "2");
+    assert_eq!(div("7", "3", 9, DivOp::Remainder).unwrap(), "1");
+    assert_eq!(div("-7", "3", 9, DivOp::IntegerDivide).unwrap(), "-2");
+    assert_eq!(div("-7", "3", 9, DivOp::Remainder).unwrap(), "-1");
+    assert_eq!(div("7", "-3", 9, DivOp::Remainder).unwrap(), "1");
+}
+
+#[test]
+fn dividing_by_zero_is_error_42_for_all_three_operators() {
+    for op in [DivOp::Divide, DivOp::IntegerDivide, DivOp::Remainder] {
+        assert_eq!(div("7", "0", 9, op), Err(42));
+    }
+}
+
+#[test]
+fn a_quotient_too_wide_to_be_whole_is_error_26() {
+    assert_eq!(div("1", "1e-9", 9, DivOp::IntegerDivide), Err(26));
+    assert_eq!(div("1", "1e-9", 9, DivOp::Remainder), Err(26));
+    assert_eq!(div("1", "1e-9", 9, DivOp::Divide).unwrap(), "1E+9");
+}
+
+#[test]
+fn a_division_at_a_digits_too_large_for_the_machine_is_error_5() {
+    let max_legal = 999_999_999_999_999_999;
+    assert_eq!(div("4.0", "2", max_legal, DivOp::Divide), Err(5));
+    assert_eq!(div("1", "7", max_legal, DivOp::Divide), Err(5));
+    assert_eq!(
+        div("123456.0", "2", max_legal, DivOp::IntegerDivide),
+        Err(5)
+    );
+    assert_eq!(div("123456", "2", u64::MAX, DivOp::IntegerDivide), Err(5));
+    assert_eq!(
+        div("0.001", "7", max_legal, DivOp::Remainder).unwrap(),
+        "0.001"
+    );
+    assert_eq!(
+        div("0.001", "7", max_legal, DivOp::IntegerDivide).unwrap(),
+        "0"
+    );
+}
+
+#[test]
+fn a_division_at_digits_24() {
+    assert_eq!(div("1", "8", 24, DivOp::Divide).unwrap(), "0.125");
+    assert_eq!(
+        div("1", "3", 24, DivOp::Divide).unwrap(),
+        "0.333333333333333333333333"
+    );
+}
+
+#[test]
+fn a_result_outside_the_representable_range_is_error_42() {
+    assert_eq!(
+        n("1e999999999")
+            .mul(&n("1e999999999"), 9)
+            .map_err(ArithError::code),
+        Err(42)
+    );
+    assert_eq!(
+        n("9e999999999")
+            .mul(&n("9e999999999"), 9)
+            .map_err(ArithError::code),
+        Err(42)
+    );
+}
+
+#[test]
+fn a_literal_outside_the_representable_range_is_not_a_number_at_all() {
+    assert!(Number::parse("1e1000000000").is_none());
+    assert!(Number::parse("1e-1000000000").is_none());
+    assert!(Number::parse("123456789e999999999").is_none());
+    assert!(Number::parse("123456789e999999991").is_some());
+    assert!(Number::parse(".96329e-999999995").is_none());
+    assert!(Number::parse("96329e-999999999").is_some());
+    assert!(Number::parse(".235468758140e1000000000").is_none());
+    assert_eq!(Number::parse("0e1000000996").unwrap().format(9), "0");
+    assert_eq!(Number::parse("-0e-1000000246").unwrap().format(9), "0");
+}
+
+#[test]
+fn a_product_of_a_thousand_nines() {
+    let nines = |count: usize| "9".repeat(count);
+    assert_eq!(
+        mul(&nines(999), &nines(999), 1000),
+        format!("9.{}80E+1997", "9".repeat(997))
+    );
+    assert_eq!(
+        mul(&nines(1001), &nines(1001), 1000),
+        format!("1.{}E+2002", "0".repeat(999))
+    );
+}

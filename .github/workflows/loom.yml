@@ -1,0 +1,108 @@
+name: "Loom"
+# The `loom` models of the baton, the inbox and the timer (`src/correxxt/tests/loom.rs`), which
+# compile those sources against `loom`'s primitives under `--cfg loom` and so build apart from every
+# other job. Too long to add to every pull request: a pull request runs them when it changes a
+# source the models compile or the models themselves, and the nightly on `main`, skipped when the
+# last successful scheduled run tested the same commit (`scripts/nightly-changed.sh`), catches a
+# change elsewhere that breaks their build. The `miri` job runs beside them the model of two threads
+# taking turns with the interpreter (`src/correxxt/src/island.rs`), on the current nightly
+# toolchain, so that a change in how Rust treats the marker it relies on shows here.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  pull_request:
+    paths:
+      - src/correxxt/src/baton.rs
+      - src/correxxt/src/island.rs
+      - src/correxxt/src/sync.rs
+      - src/correxxt/src/timer.rs
+      - src/correxxt/tests/loom.rs
+      - .github/workflows/loom.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  decide:
+    name: decide
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      # Reads this workflow's earlier runs.
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'schedule'
+        with:
+          submodules: false
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = schedule ]; then
+            scripts/nightly-changed.sh loom.yml >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  loom:
+    name: loom models
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # The toolchain action sets `RUSTFLAGS` only where it is unset, so the cfg goes here.
+      RUSTFLAGS: -D warnings --cfg loom
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # Its own: `--cfg loom` rebuilds every crate, so no other job's cache serves it.
+          cache-key: loom
+      # The model build has its own `cfg`, so the workspace clippy job never lints it.
+      - name: Clippy on the loom build
+        run: cargo clippy --locked -p correxxt --test loom -- -D warnings
+      - name: Loom models
+        run: cargo test --locked --release -p correxxt --test loom
+
+  miri:
+    name: miri models
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - borrows: stacked
+            flags: ""
+          - borrows: tree
+            flags: -Zmiri-tree-borrows
+    env:
+      MIRIFLAGS: ${{ matrix.flags }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: nightly
+          components: miri, rust-src
+          cache-key: miri
+      - name: Miri models
+        run: cargo +nightly miri test --locked -p correxxt --lib -- baton::tests island::tests

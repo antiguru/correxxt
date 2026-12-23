@@ -1,0 +1,2610 @@
+---
+element: "Deviations"
+kind: chapter
+---
+
+# Deviations
+
+A Deviation is a declared difference between correxxt and ooRexx. Every
+example on which the two answer differently belongs to one; any other
+difference is a defect. Each entry says what correxxt does and how ooRexx
+differs. A number is never reused: a withdrawn Deviation keeps its number and
+says what replaced it. This chapter is informative; where a Deviation touches
+a page of this book, that page states it as a rule whose identifier ends
+`deviation.N`. Every active Deviation is checked by such a rule, by a model
+test it licenses or by a witness that runs both interpreters, so that a change
+on either side is caught. One that none of these can check, because neither
+interpreter can show it in a test run, says so in its entry. An entry the
+owner ruled on says so, with the date and, in parentheses, the issue that
+records the ruling, or the pull request where no issue does; the date stands
+alone where neither records it. An entry the owner accepted only by merging
+the pull request that added it says so, with that pull request and the date it
+merged. An entry withdrawn or narrowed because ooRexx changed names the ooRexx
+revision and its upstream bugs in the parentheses instead.
+
+A Deviation named in this book links to its entry here, unless it links the
+rule that states it. Each entry ends with the rules that state it and the
+pages and other entries that cite it, as the book's build finds them.
+
+## 0. Trace indentation
+
+correxxt indents trace lines, and the indentation a program reads back
+through `~traceLine` or a condition's traceback, by block structure alone.
+ooRexx keeps the indent in a counter that drops a level too far when a loop
+ends on a failing control test, so its later lines sit one level short until
+an enclosing construct restores it.
+
+## 1. DO OVER order on a stem
+
+DO OVER on a stem, the `Stem` methods that list or search its tails
+(`allIndexes`, `allItems`, `makeArray`, `supplier`, `index`, `removeItem` and
+`hasItem`), the variable pool's `RXSHV_NEXTV` walk and `SysDumpVariables` visit
+the tails in the order they were first assigned, a tail that was dropped and
+assigned again counting from its new assignment. A dropped tail is not listed.
+`index` and `removeItem` choose the first match in that order. ooRexx visits
+them in an order fixed by its internal storage, which is neither insertion nor
+sorted order.
+
+## 2. Withdrawn
+
+correxxt evaluates an expression of any number of terms at one level.
+
+## 3. Withdrawn
+
+POS past the end of the haystack: current ooRexx agrees with correxxt.
+
+## 4. Identity of equal values
+
+Whether two equal strings or numbers produced separately are one object, and
+whether an operation that leaves a value unchanged answers the same object, is
+not specified; it shows only through `identityHash` and the identity
+collection `IdentityTable`. ooRexx's answers follow how each value was built.
+An empty stem's name in `USE ARG` is compared by its characters, where ooRexx
+compares identity.
+
+## 5. Withdrawn
+
+correxxt now runs a class object's UNINIT at the collection that reclaims
+it, as ooRexx does.
+
+## 6. Finalizer timing after a forced collection
+
+A forced collection can reclaim an object dropped just after it was made, so
+its UNINIT may run earlier relative to the program's other output. ooRexx
+keeps its most recent allocations alive through a forced collection.
+Only the position of the finalizer's output differs, and the same holds for
+a `~subclasses` count and a `WeakReference`.
+
+## 7. Order of concurrent trace lines
+
+When two activities trace at once, the order in which their lines reach
+standard error is not specified. ooRexx's order varies from run to run;
+correxxt gives one of the orders ooRexx can give.
+
+## 8. Withdrawn
+
+The order in which output lists a hash collection is Deviation
+33.
+
+## 9. MutableBuffer storage held by a native call
+
+A native routine that holds the address of a MutableBuffer's data keeps
+reading valid storage after the buffer grows, even across a collection. In
+ooRexx a collection reclaims the old storage and the routine reads garbage.
+
+## 10. Signals halt and wake
+
+SIGINT and SIGTERM halt the program with `4.1` even when SIGHUP is ignored, as
+under `nohup`; ooRexx installs no handler then and the signal kills it. A halt
+that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
+WHEN condition or for a semaphore, and ends a LINEIN's wait for a line of a
+named pipe, keeping the part of the line that had come for the next read; a
+wait for the result or the end of a
+message, or for a lock, is not woken. ooRexx ends only the SysSleep, the
+SysGetKey, the SysWaitEventSem or SysRequestMutexSem with no time limit and
+the wait for a command of the activity that the program began on, and can
+leave the other waits waiting for ever; its LINEIN on a named pipe goes on
+waiting until a line end or the end of the input comes. A halted wait for a command sets RC to -4, where
+ooRexx's RC is unpredictable. When native code asks for a halt of every
+activity, that halt wakes the same waits, and ooRexx ends none of them. The
+LINEIN wait was added by the owner on 2026-12-21 (#1960).
+
+## 11. SIGPIPE in a command's child
+
+A command started by ADDRESS starts with SIGPIPE at its default action. Under
+ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
+`yes | head -1` reports a broken pipe there and nothing here.
+
+## 12. Reads a halt does not end
+
+A halt ends the wait for a command and for a read of the default input
+stream, but not a read of another stream; the halt is taken when that read
+returns. For a redirected command interrupted by a signal, ooRexx raises
+`98.923`, while correxxt keeps what the command wrote to its output and
+error targets so far and raises `4.1` ([rule](r:conc.halt.deviation.12)).
+
+## 13. Reading the default input stream
+
+While one activity reads the default input stream, every other activity
+waits; in ooRexx they keep running. A halt during the read therefore misses an
+activity that has not yet started to run
+([rule](r:conc.activities.deviation.13)).
+
+## 14. A nested wait once no thread is left for the others
+
+Where an activity waits inside a nested construct, such as INTERPRET, a method
+that `run` runs, a package's prologue or the installation of a `::REQUIRES`,
+the other activities go on, as in ooRexx, on a thread that the interpreter
+gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
+and fewer where the process may use little address space. At a wait beyond
+these, where the system gives no further thread, and at a wait
+in a callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
+activities suspended beneath the wait go on only once it has ended. A wait for
+something, such as a lock, a result, the change of a variable, a line of a
+queue or the end of a package's prologue, that only such an activity can
+provide is then refused, exit code 120. ooRexx runs each activity on its own
+thread and completes. The refusal comes once nothing else can run, and only
+where the wait provably never ends: while no native code from outside the
+interpreter can run, as [the rule of Deviation
+20](r:conc.activities.deviation.20) defines such code. Once such code is
+present, a thread it started may still end the wait, so the wait goes on. A
+wait another process may end always goes on: for a line of a queue the API
+service holds, for a command's end, or for sockets without a timeout. Once it
+has waited five seconds with nothing else left to run, a line on stderr says
+so, and the program otherwise runs as it would without the line. A HALT the
+host asks for ends such a wait where it ends the same wait elsewhere. Under a
+`SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
+for a result ends first in the error the activity beneath ends in, and the
+program ends with exit code 252. A HALT sent to an activity that is suspended
+so is taken only once the wait above it has ended, where ooRexx takes it at the
+activity's next clause, and two activities that then busy-wait on each other
+never end. A trace line's delivery that holds a guard and spins inside a nested
+construct until another activity acts ([the locks page's
+rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
+or not a thread is left, and follows the same switch: it is refused only while
+no such code is present.
+
+On a 32-bit platform the stack of each thread that such a wait gets takes the
+address space of about 255 activities. There about 3,770 activities can be
+alive at once while no wait has a thread, about 3,000 beside three that do and
+about 2,740 beside four, and a program that starts more ends with a memory
+allocation failure. Ruled by the owner on 2026-12-23 (#2062).
+
+## 15. Withdrawn
+
+A REPLY inside a labelled DO group runs as it does in ooRexx.
+
+## 16. Blocking operations hold every activity
+
+While a stream builtin, SAY to a redirected `.OUTPUT`, trace output, ADDRESS
+WITH redirection, condition handling, package loading or a library routine
+call is blocked, every other activity waits. In ooRexx the others run
+([rule](r:conc.activities.deviation.16)).
+
+## 17. Withdrawn
+
+A HALT sent to an activity while others run during its nested wait is taken at
+the activity's next clause, as in ooRexx, except as
+[Deviation 14](r:conc.locks.deviation.14) says. Withdrawn on 2026-12-23.
+
+## 18. Withdrawn
+
+Two activities that busy-wait on each other inside nested constructs complete,
+as in ooRexx, except as [Deviation 14](r:conc.locks.deviation.14) says.
+Withdrawn on 2026-12-23.
+
+## 19. Callback from a foreign thread
+
+correxxt refuses callbacks through a call context from a thread that is
+running no native call of the interpreter. It also refuses callbacks through
+an attached context after its thread detaches. [The foreign-thread callback
+rule](r:native.threads.context.deviation.19) specifies the result and when
+the thread must wait. ooRexx aborts the process in these cases.
+
+## 20. A wait nothing can end
+
+A wait that no other activity, timer or call can end, such as the result of
+a message never sent or a GUARD WHEN nothing can make true, is refused, exit
+code 120, while no native code from outside the interpreter can run. ooRexx
+blocks for ever. Such code is an external library a program loads, through
+`::REQUIRES ... LIBRARY`, an `EXTERNAL` directive, `RxFuncAdd`,
+`~loadLibrary` or a call by name of a function another process registered with
+the API service, or behind a registered subcommand environment or a registered
+exit, and it is the host of an embedding, which runs the program through
+`RexxStart` or `RexxCreateInterpreter`, together with the libraries it
+registers. Each may start a thread that attaches later and ends the wait, so
+once one is present, correxxt waits as ooRexx does, for the rest of the run,
+also after a library is dropped. Neither SIGINT nor SIGTERM ends such a wait
+for the result of a message never sent, as Deviation 10 says of a wait for a
+message. The libraries that come with correxxt, such
+as RexxUtil, start no such thread and do not count, and the `rexx` command
+runs a program with no host. A wait for the result or the completion of a
+message whose method the waiting activity itself runs, and has not yet
+replied from, is refused whatever was loaded: the message completes only when
+that method returns, and the method is what waits. The refusal comes once
+nothing else can run, after the other activities' output and errors, also
+inside a message an attached thread sends or a routine an embedding host
+calls. ooRexx blocks for ever there too.
+
+## 21. Activities at program end
+
+Program end does not wait for activities that termination-time UNINIT
+methods start, REPLY continuations included, nor for any activity once the
+main program ends with a refusal. ooRexx's such activities race its exit and
+often print. A native call that any activity is in when a refusal ends the
+program runs on, and holds the program's interpreter in memory until it
+returns.
+
+## 22. One schedule for racing activities
+
+Activities switch only at slice ends, waits and ends, chosen by one
+scheduler, so a program whose ooRexx output depends on thread timing gets
+one order here, which ooRexx may give rarely or not at all. This covers how
+a REPLY's sender and continuation interleave and the clause at which a HALT
+from another activity lands.
+
+## 23. Threads of native calls
+
+Successive native calls of one activity may run on different threads, so a
+thread-affine extension sees more than one thread. ooRexx keeps each
+activity on one thread. The depth at which recursion through native callbacks
+raises `11.1` differs too.
+
+## 24. A call context used by another activity
+
+A native call context kept and used from another activity's call answers its
+digits, fuzz, form and routine, and raises `98.983` for every other query.
+In ooRexx some of those queries crash and others hang.
+
+## 25. DO loop tests on a user comparison
+
+When a DO loop's TO test or BY direction test calls a comparison method of an
+object, the answer is read as a logical value, as WHILE reads one: `1` ends
+the loop, `0` goes on, and anything else raises `34.901`. ooRexx ends the
+loop only when the answer is the `.true` object itself, and goes on for any
+other answer, a computed `1` included.
+
+## 26. `=` at the debug pause after an empty DO
+
+Entering `=` at the debug pause after a DO with no passes runs the DO again
+and continues. ooRexx damages its record of open blocks and later raises
+`10.1` at a valid END.
+
+## 27. Withdrawn
+
+A `.DebugInput` answer that is not a string is read alike by correxxt and
+ooRexx r13878: an Array, a `MutableBuffer`, a stem, a directory, a class and
+an object with only a `string` method each give the same result on both.
+Withdrawn by the owner on 2026-12-13 (#1618).
+
+## 28. A written entry or answer of the wrong class
+
+A `.ROUTINES` entry written to a package that is not a routine is refused when
+it is called, exit code 120. ooRexx casts the object unchecked and crashes.
+Not covered: a metaclass `NEW` that answers something other than a class
+raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
+native method run on a receiver of the wrong kind raises a trappable
+`SYNTAX 98.907`, as [the rule](r:class.object.borrowed-native) says.
+
+## 29. An entry assignment with no value
+
+`d~"A="()` on a Directory, a StringTable or a Properties, with no argument,
+is refused, exit code 120, and so is `d~unknown('A=', args)` sent directly
+with an argument array that holds no item. ooRexx stores an unrelated leftover
+value for the first and removes the entry for the second.
+
+## 30. Withdrawn
+
+A `STRING` method that answers an object with no string value: correxxt
+reads the object as its default string value, as ooRexx does since r13624
+([the answer rule](r:conv.string.answer)). Withdrawn by the owner on
+2026-11-24 (ooRexx r13624, upstream #1743).
+
+## 31. Withdrawn
+
+Replaced by Deviation 36.
+
+## 32. A NEW that answers another object
+
+When a class-side NEW reached through `enhanced` answers an object it did
+not build, that object comes back unchanged; ooRexx marks it enhanced, which
+changes every object of its class, every String for example. A metaclass NEW
+that answers a class that `subclass`, `mixinclass` or a `::CLASS` directive has
+already completed, or a class of the library such as `Array`, while a class
+with that metaclass is made, by `subclass`, by `mixinclass` or by a `::CLASS`
+directive with METACLASS, is refused, exit code 120, where ooRexx rewires that
+class in place.
+
+## 33. Hash iteration order
+
+A hash collection, a `Directory`, `StringTable`, `Properties`, `Table`,
+`IdentityTable`, `Set`, `Bag` or `Relation`, yields its entries in the order
+they were first put, and so does everything that lists or walks one. A `put`
+that replaces the item of an index already there keeps the entry in its place,
+and an entry that is removed and put again comes last. A `Directory` lists its
+entries first and then the names that `setMethod` gave it, each in the order
+they were put. Where several entries share an index or hold equal items, `at`,
+`[]`, `remove`, `index` and `removeItem` act on the oldest of them, a method
+that answers several of them lists them oldest first, and `uniqueIndexes`
+answers the oldest index of each group. ooRexx yields the entries in an order
+that its storage fixes, which is neither the order of insertion nor a sorted
+order, acts on the newest of several entries at one index, and searches the
+items in the order of its storage.
+
+Which entries are yielded, and how often, is specified. Which stored indexes or
+items a search compares, by `==` or `hashCode`, beyond those it must compare,
+and how often, is not specified. When a method that a search sends, `==` or
+`hashCode`, changes the collection being searched, which entry the search
+finds, answers or removes is not specified either, and it may act on none of
+them: a `removeAll` can answer an empty array while the entries under its index
+stay. The order is not specified for the methods that `methods` and
+`instanceMethods` list, for the variables that `.context~variables` and
+`SysDumpVariables` list, and for the entries that the interpreter itself puts
+in `.environment` and `.local`; the entries that a program puts there follow
+the order above.
+
+## 34. Withdrawn
+
+`..` in a file name: in every name correxxt qualifies, each `..` removes
+exactly the one component before it, as ooRexx does since r13878 (upstream bug
+#2209).
+
+## 35. Withdrawn
+
+HANDLE: streams: a `HANDLE:n` stream reads and writes descriptor `n` for every
+`n`, as ooRexx does since upstream bug #2166, ruled by the owner on 2026-11-21
+(#857).
+
+## 36. Strings and numbers are value-based
+
+A String with no subclass and no enhancement, every number included, is
+value-based: whether equal values are one object, whether `~copy` answers a
+new object, and when a WeakReference to one clears are not specified, and
+`objectName=` on one is refused, exit code 120. ooRexx keeps per-object state
+on strings, so a name set on one value can appear on another.
+
+## 37. SysStemSort writes back by tail
+
+SysStemSort assigns the sorted values to the stem by tail. If a STRING
+method run during the sort empties the stem, ooRexx writes into variables the
+stem no longer holds and leaves it empty.
+
+## 38. TO or BY after the FOR of DO OVER or DO WITH
+
+`TO` or `BY` after the FOR count of a DO OVER or DO WITH raises `25.927`,
+naming FOR and the keyword found. ooRexx raises the internal error `49.2`
+with an internal code in its message.
+
+## 39. A label spelled THEN
+
+A label spelled `THEN` where IF or WHEN expects THEN raises `18.1` or `18.2`.
+ooRexx raises `35.1` at the colon.
+
+## 40. Buffered standard output
+
+A standard output that is a pipe or a file is buffered and handed over
+before a read, before the program idles, before an ADDRESS command, at 64 KiB
+and at exit. For an instance that an embedding creates, exit is the
+embedding's call to `Terminate`.
+While it is buffered, the order of its text against what native
+code writes to the same descriptor itself, an external routine, a handler, an
+exit or the program that embeds the interpreter, is unspecified, except that
+what native code wrote through C's standard streams before the program's text
+lands before it. ooRexx writes each line at once, so here output still
+buffered at a kill or crash is lost, and standard output and standard error
+sharing one pipe interleave differently. The environment variable
+`REXX_UNBUFFERED`, set to anything but the empty string, or `rexx -u`, makes
+both streams unbuffered, which is ooRexx's order, and `.output~flush` hands the
+buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
+error on a buffered standard output is reported by the writes after the
+hand-over that met it.
+
+## 41. A damaged compiled image
+
+An encoded program image whose decoded bytes lack the image tag raises
+`3.903`. ooRexx runs the partly decoded buffer as source, with unpredictable
+results.
+
+## 42. SysFork is refused
+
+A call to SysFork is refused and forks nothing. In ooRexx both processes
+continue the program.
+
+## 43. Named RexxUtil semaphores are refused
+
+SysCreateEventSem and SysCreateMutexSem with a name, and SysOpenEventSem and
+SysOpenMutexSem with a name other than the null string, are refused; unnamed
+semaphores work. ooRexx shares named
+semaphores between processes.
+
+## 44. MAX and MIN round whole numbers
+
+`n~min` and `n~max` with no arguments, and MAX and MIN with a whole-number
+argument wider than NUMERIC DIGITS, round to the digits in force in both the
+function and the method form, and decide LOSTDIGITS by the value. ooRexx
+answers some integers unrounded, depending on how the number is held.
+
+## 45. Bag hasItem with an unequal index
+
+`Bag~hasItem` with an index unequal to the item answers 0. ooRexx answers
+`.nil`.
+
+## 46. Withdrawn
+
+LINEOUT on a binary record stream: a LINEOUT that closes or only positions
+completes the record the write position is inside of, as ooRexx does since
+upstream bugs #1742 and #2170, ruled by the owner on 2026-11-21 (#857).
+
+## 47. A DO count wider than NUMERIC DIGITS
+
+A DO repetitor or FOR count wider than NUMERIC DIGITS raises `26.2` or
+`26.3`, or LOSTDIGITS first when that is trapped. ooRexx refuses such a count
+too while NUMERIC DIGITS is below 9. At 9 or more it runs the loop when the
+count is an unquoted integer literal of at most 18 digits, written without a
+sign, a leading zero, a decimal point or an exponent, or that literal's own
+value carried unchanged through variables, arguments, returns and
+collections.
+
+## 48. Writing to a transient stream
+
+A write to a transient stream never seeks. On a FIFO, ooRexx fails a write
+that follows a still-buffered write, and a close after one, with NOTREADY
+`ERROR:29`.
+
+## 49. Read and write positions
+
+A persistent stream keeps separate read and write positions as the reference
+manual describes, buffered or not: a write starts at the write position, and
+a relative SEEK moves from the position it names. ooRexx tracks a stale
+position on a buffered stream, so a write can land on bytes the program never
+named, and on an unbuffered stream its relative and from-the-end seeks land
+elsewhere. A relative SEEK that names neither position, on a stream open for
+reading and writing, counts from the read position. ooRexx counts it from the
+position that the last read, write or SEEK used, and from the write position
+when there has been none since the stream was opened.
+
+## 50. Withdrawn
+
+A trace line that cannot be delivered stops `ADDRESS VALUE` and `PARSE` where
+ooRexx stops them ([rule](r:instr.trace.result.address-value.refused),
+[rule](r:instr.trace.result.parse.refused); #1617).
+
+## 51. `.context~rs` inside INTERPRET
+
+Inside an INTERPRET, `.context~rs` answers the same value as `.rs`. In ooRexx
+it answers the caller's earlier value until the INTERPRET ends.
+
+## 52. An ADDRESS target that fails
+
+When a write to an output or error redirection target raises a condition,
+that condition is raised whatever return code the command answered. ooRexx
+raises it only when the command answered 0, and otherwise ends the clause
+with the return code as if every write had succeeded.
+
+## 53. Numeric rules from the reference manual
+
+A comparison under NUMERIC FUZZ checks LOSTDIGITS whatever the signs, MAX and
+MIN apply FUZZ to whole numbers, and a divisor is checked for LOSTDIGITS when
+the dividend is zero. A LOSTDIGITS description renders its
+operand the same way however it was produced. ooRexx departs from each of
+these.
+
+## 54. Withdrawn
+
+CHARS and LINES on a transient stream answer alike on correxxt and ooRexx
+r14152: `0` with `/dev/null` as standard input, and on a named pipe both wait
+for a character, which the next read returns. See the [rule for
+CHARS](r:bif.chars.transient) and the [rule for LINES](r:bif.lines.transient).
+Withdrawn by the owner on 2026-12-19.
+
+## 55. A stream opened WRITE
+
+A stream opened WRITE reads nothing: reads fail with ERROR, CHARS and LINES
+answer 0, and line positioning on a text stream is NOTREADY. ooRexx opens it
+for reading and writing.
+
+## 56. Line positions
+
+A line position is counted in line ends from the start of the data, whatever
+an earlier operation left. ooRexx counts from a line number it tracks, which
+a character operation resets.
+
+## 57. QUERY POSITION by line
+
+`QUERY POSITION ... LINE` answers the line the position is in, and 0 for a
+READ stream's write position. ooRexx answers its tracked line number.
+
+## 58. LINES Count
+
+`lines(name, 'C')` answers the lines that remain after the read position.
+ooRexx's count can be wrong after a character read or a line positioning,
+negative included.
+
+## 59. An invalid SEEK
+
+A SEEK below position 1, or of a READ stream's write position, answers 0,
+raises NOTREADY and moves nothing. ooRexx answers a position it did not
+check.
+
+## 60. Ctrl-Z is data
+
+A `'1a'x` in a stream is data, at its end too. ooRexx treats a trailing one
+as end of file when it places writes, and overwrites it.
+
+## 61. LINEOUT on an APPEND record stream
+
+On a record stream opened APPEND, LINEOUT completes the record at the end of
+the stream. ooRexx can raise a bare `93` there.
+
+## 62. Withdrawn
+
+A CHARIN that reads nothing at the end, and a record-stream LINEIN that reads
+nothing, leave the stream `NOTREADY` with the description `NOTREADY:EOF` on
+correxxt and ooRexx r14152 alike. See the [rule for
+CHARIN](r:bif.charin.end.state) and the [rule for
+STREAM](r:bif.stream.description.end). Withdrawn by the owner on 2026-12-19.
+
+## 63. COPY of a class, a RexxContext or `.RexxInfo`
+
+Copying a class object, a RexxContext or `.RexxInfo` raises `93.970` on every
+route. ooRexx copies them when the copy is reached through a scope override.
+
+## 64. A failed trap handler call under SIGNAL ON SYNTAX
+
+When the CALL a CALL ON trap makes fails under SIGNAL ON SYNTAX, the signal
+happens at once and SIGL names the raising clause. ooRexx runs the next
+clause first.
+
+## 65. RAISE RETURN and EXIT values
+
+A value on RAISE's RETURN or EXIT option is the condition object's RESULT
+for every condition, and a RAISE PROPAGATE keeps it. ooRexx sets RESULT only
+for SYNTAX.
+
+## 66. Frame name for a 16.1 inside INTERPRET
+
+When a condition occurs in INTERPRET text and the SIGNAL ON trap for it names
+a label that does not exist, the one PROGRAM frame of the 16.1 condition keeps
+the program's name. ooRexx reports that frame's name as the null string.
+
+## 67. The line a started message's error names
+
+The error report of a started message names the line that raised the
+condition. ooRexx's report races with the waiter's re-raise and often names
+the waiter's line ([rule](r:conc.activities.deviation.67)).
+
+## 68. UNKNOWN of a Stem subclass
+
+A Stem subclass's own UNKNOWN method runs. ooRexx forwards the message to the
+stem's value and raises `97.1`.
+
+## 69. The method of a ::CONSTANT expression
+
+The method that evaluates a ::CONSTANT expression is that directive's own,
+with its own source. ooRexx joins every expression constant of a class into
+one method, so its source and a run of it differ.
+
+## 70. Variable lists run left to right
+
+DROP, EXPOSE and PROCEDURE EXPOSE process their names and parenthesised
+lists from left to right. ooRexx processes the parenthesised lists first, in
+reverse order, then the plain names.
+
+## 71. A USE ARG alias in `.context~variables`
+
+`.context~variables` lists a USE ARG alias under the name it is reachable by.
+ooRexx lists it under the name of the variable it aliases.
+
+## 72. The string value of a variable reference
+
+In every position that requires a string, a variable reference's string
+value is the referenced value's, and NOSTRING is raised only when that value
+has none. ooRexx uses the object name of the referenced value, its default
+name unless one was set, and raises NOSTRING for it in most positions.
+
+## 73. A standard descriptor closed at start
+
+A standard output or standard error closed when the interpreter starts is
+open on `/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
+([rule](r:bif.lineout.deviation.73)).
+
+## 74. APPEND on a write-only file
+
+A stream opened APPEND on a file it can only write writes every line at the
+file's current end. ooRexx writes at the end as it was when opened,
+overwriting what another writer appended meanwhile.
+
+## 75. A condition raised while its CALL trap is delayed
+
+An correxxt CALL ON trap [holds and delivers conditions](r:cond.traps.delay)
+as the reference manual describes. ooRexx can deliver a re-raised USER
+condition after the next clause, and a SIGNAL ON in the handler can leave the
+held condition undelivered. ooRexx can also deliver an explicit ERROR raised
+again by its own handler, where correxxt ignores it. ooRexx drops a
+USER or HALT condition that a `::routine` the handler calls raises again with
+RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
+handler again when it returns; ruled by the owner on 2026-12-04 (#1310).
+
+## 76. Package of an INTERPRET translation failure
+
+The condition object of an INTERPRET that fails to translate names the
+running package. ooRexx names another package object.
+
+## 77. The string value of a stem
+
+In every position that requires a string, a stem's string value is its
+default value's, and NOSTRING is raised, with the default's description, only
+when the default has no string value. ooRexx raises NOSTRING for every stem
+there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
+whose default is an Array reads as its items, one to a line, on correxxt and
+as `an Array` on ooRexx.
+
+## 78. Withdrawn
+
+A collection finds the very object it stores without sending it `==`, as ooRexx
+does.
+
+## 79. APPEND write positions
+
+On a stream opened APPEND, every write goes after the last character, and
+the write position cannot be moved into the file as it was when opened: such
+a SEEK answers 0, and a CHAROUT or LINEOUT naming a position there writes
+nothing, all NOTREADY. ooRexx moves the position there, and the write goes
+after the last character as any other does. After a write, the write position
+reported is just after the last character. ooRexx reports the position that
+a CHAROUT start named, or that a SEEK set, moved past the characters written.
+
+## 80. First SEEK of an unopened transient stream
+
+The first SEEK of a transient stream that nothing has opened raises
+`93.958`, as any positioning of a transient stream does. ooRexx answers 1.
+
+## 81. A stem's STRING method
+
+A stem's [`STRING`](r:class.stem.deviation.81) sends `STRING` to its default
+value. SAY uses that answer when it falls back to the stem's `STRING`.
+ooRexx uses the default's name in both cases. SAY on an unset compound
+variable converts the default object itself on both interpreters. A trace
+value line shows the default's name.
+
+## 82. Closing LINEOUT on a FIFO
+
+A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
+([rule](r:bif.lineout.deviation.82)).
+
+## 83. Withdrawn
+
+RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
+expression, taken at the clause, since ooRexx r13762
+([the DESCRIPTION rule](r:instr.raise.description), #1241).
+
+## 84. Emptying a Table during REMOVE
+
+When an index's equality method empties its Table, Relation, Set or Bag during
+REMOVE, or the argument's empties a Table, Relation, StringTable, Set or Bag
+during REMOVEITEM, or a Relation's or Bag's REMOVEALL or a Bag's ALLAT, the
+search ends and ITEMS stays 0. ooRexx answers -1 for REMOVE and REMOVEITEM, and
+its REMOVEALL and ALLAT go on comparing with an object that is no stored index.
+
+## 85. `.environment` per interpreter
+
+Each interpreter instance has its own `.environment`, and an object passed
+between instances through the native API is refused. ooRexx shares one
+`.environment` between every instance in a process.
+
+Each instance also has its own objects. A reference that native code got from
+one instance names no object in another: passed as an argument there it is
+omitted, a message sent to it answers `NULLOBJECT`, and any other call given
+it answers as for `NULLOBJECT`. A reference that carries its value, an
+integer, a string of at most 7 bytes or `.nil` (Deviation 95), is that same
+value in every instance.
+ooRexx keeps the objects of every instance in a process in one space, so an
+extension that holds an object it got from one instance, as BSF4ooRexx does
+for the objects it hands to Java, can use it from any other
+([rule](r:env.objects.deviation.85)).
+
+## 86. The API daemon
+
+The rxapi daemon starts only when a program first needs it, and prints its
+own messages. ooRexx starts it with every interpreter. The daemon runs
+detached, in a session of its own, and is no child of the program that started
+it; the one ooRexx starts is a child of that interpreter's process. Ruled by
+the owner on 2026-12-15 (#864).
+
+Its directory (`REXX_API_DIR`) has to belong to the user and give no access
+to anyone else. A directory the group or others can use is refused, and the
+first attempt to reach the service, for a queue, a registration or the
+macrospace, writes a line to standard error that says so
+([the rule](r:util.macrospace.deviation.86)). ooRexx accepts such a directory.
+A directory too long to hold the service's socket is refused the same way,
+never exchanged for another, ruled by the owner on 2026-12-18 (#1829).
+
+## 87. rxregexp refuses a pattern too large to compile
+
+A pattern whose counts are too large for its automaton to be built, such as
+`a{99999999999}`, is compile error 5 in correxxt. ooRexx uses memory until
+it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
+#2183 and #2184).
+
+## 88. Extension calls that crash ooRexx
+
+RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
+`parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
+SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
+raise a condition. ooRexx crashes. The RegularExpression cases raise
+`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
+pattern that nests groups and alternatives more than 99999 levels deep raises
+`SYNTAX 5`, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
+(#1562).
+
+## 89. Line numbers of rewritten extension packages
+
+`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls` and
+the packages of the [Packages chapter](packages/index.md) are written for
+correxxt, so a traceback through them names correxxt's
+lines of them, their numbers and text, and an error the package raises may be
+reported from another clause of it or from the caller. Codes and results match
+ooRexx.
+
+## 90. SysWordexp supports quoted word lists
+
+SysWordexp separates words at unquoted spaces and tabs, removes single
+and double quotes and backslash escapes, and keeps empty quoted words.
+Inside double quotes it expands simple variable names, with or without
+braces, from the interpreter's environment. An undefined name contributes
+an empty string. A value inserted there stays part of the same word.
+
+Command substitution, unquoted parameter expansion, parameter operators,
+arithmetic, unquoted tildes, pathname patterns, comments and line
+continuations raise `40.1`, as do malformed lists and embedded null
+characters. The whole call fails if any word uses unsupported syntax.
+Like ooRexx, the routine raises `40.1` for an empty argument and answers
+an empty array for text that contains only spaces or tabs.
+ooRexx also performs shell expansions, including command substitution.
+
+## 91. A command whose child was already reaped
+
+A command whose process was reaped before the wait answers RC -10 as an
+ERROR. ooRexx answers an unpredictable negative value, or 0
+([rule](r:env.commands.rc.deviation.91)).
+
+## 92. The interpreter's own descriptors
+
+The interpreter's own descriptors are numbered 1000 or above, and rxsock and
+SysClose calls answer EBADF for them. In ooRexx a program can close them
+([rule](r:rxunixsys.sysclose.deviation.92)).
+
+## 93. rxqueue with no session
+
+rxqueue run outside a Rexx program, with the session queue as its queue,
+prints an error and exits 9. ooRexx exits 0 and the lines go to a queue no
+later process reaches.
+
+## 94. Withdrawn
+
+A `tablei` given as the null string is an empty table on correxxt and on
+ooRexx r14230, however the null string was produced. See the [rule for
+TRANSLATE](r:bif.translate.tablei.empty.produced). Withdrawn on 2026-12-21.
+
+## 95. A native handle used after its object is collected
+
+An extension may keep a local object reference past the native call that
+received it and use it in a later call: the reference names the same object
+for as long as the object exists, as on ooRexx. A reference to an integer,
+a string of at most 7 bytes or `.nil` that the reference itself carries
+always names it. A reference whose object has since been collected ends
+the program with exit code 120 and a message that the handle names no live
+object. The API does not define such a use; ooRexx may reach the object that
+replaced it. An address that is no reference at all may read as such a carried
+value rather than be refused; ooRexx does not define that use either
+([rule](r:native.calls.deviation.95)).
+
+## 96. Version and library banners
+
+The version banner (`rexx -v`, `rexxc`, and what `RexxGetVersionInformation`
+returns) names correxxt, its version, the ooRexx version it follows and its
+licence. The `MathLoadFuncs` banner names the library and correxxt's version.
+Neither prints ooRexx's product line, copyright or licence lines.
+`PARSE VERSION` and `RexxInfo` are unchanged.
+
+## 97. ABS under a changed NUMERIC FORM
+
+ABS writes its answer in the current NUMERIC FORM, whatever form was in force
+when the same string was converted to a number before. ooRexx may answer such
+a string as it was written: under NUMERIC DIGITS 3, `abs('0.0000001')`
+answers `1E-7`, and after a change to NUMERIC FORM ENGINEERING it answers
+`0.0000001` where correxxt answers `100E-9`.
+
+## 98. Closing a standard stream
+
+A close of the standard input, output or error is a logical close, as for a
+file, whether it is a `CLOSE` command of STREAM or a call of CHAROUT or
+LINEOUT that gives no string. The state is then `UNKNOWN`, and the next stream
+builtin that reads from it, writes to it, counts what is left in it (CHARS or
+LINES) or opens it opens it again on the same input or output, so that later
+reads and writes carry on. In ooRexx, output written to the standard output or
+error after the close does not appear at once: it appears when the program
+next closes, flushes or opens the stream, and what is written after the last
+of these is lost. Output written before the close can be lost too, as when the
+stream is a file and the later output replaces it. On the standard input, a
+`CLOSE` has the same outcome on both until the program first reads from it;
+after a read, ooRexx can lose the input not yet read. A CHAROUT or LINEOUT
+that gives no string on the standard input leaves it in the `ERROR` state in
+ooRexx and raises NOTREADY there, and LINEOUT answers 1.
+
+## 99. Reading the standard output or error
+
+A read of the standard output or the standard error, by CHARIN or LINEIN with
+a count that is not 0, reads nothing and raises NOTREADY, whatever the stream
+is connected to. ooRexx reads from such a stream when it is open for reading
+as well, as a file opened for reading and writing is, and then answers the
+characters there.
+
+## 100. QUERY POSITION of a standard stream
+
+`QUERY POSITION` of a transient standard stream answers the null string,
+because a transient stream has no position. ooRexx answers 1.
+
+## 101. Withdrawn
+
+Which of the argument count and another fault of a native builtin or a
+RexxUtil function is reported is unspecified ([the precedence
+rule](r:conv.error.precedence)).
+
+## 102. Withdrawn
+
+Which of LOSTDIGITS and the error of the same operator is raised first is
+unspecified ([the precedence rule](r:conv.error.precedence)).
+
+## 103. TRACE() under ::OPTIONS TRACE ?
+
+Under `::OPTIONS TRACE ?`, the TRACE builtin answers `?N` when the code
+starts, as after the instruction `trace ?` at the start of a program: the
+question mark turns interactive tracing on and the letter stays `N`, the
+default. ooRexx answers the null string.
+
+## 104. A pending CALL trap at an EXIT in an internal routine or INTERPRET text
+
+When an EXIT inside an internal routine ends the program while a CALL trap is
+pending, the routine of the trap is called before the program ends, as for an
+EXIT in the main program, and it sees the variables of the routine that holds
+the EXIT, with `SIGL` the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+`::ROUTINE`, whose EXIT ends the routine with its own trap pending. ooRexx ends
+the program, or the routine, without calling it
+([rule](r:cond.traps.deviation.104)). Ruled by the owner on 2026-12-11, with
+the INTERPRET case (#1353).
+
+## 105. Access checks of started messages
+
+A message sent with START is checked for PRIVATE and PACKAGE access as the
+same message sent directly by the code that starts it. A method of a class may
+start a private method of its own class, code of a package may start a PACKAGE
+method of that package, and a PACKAGE method started from another package
+raises `SYNTAX 97.3`. ooRexx raises `97.2` for every started private message
+and `97.1` for every started PACKAGE message, whichever code starts it.
+
+## 106. CONDITION('S') after a CALL trap's routine renames the condition
+
+In the routine of a CALL trap, the option `S` of CONDITION answers the state
+of the trap that caught the condition, also after the routine has changed the
+`CONDITION` entry of its argument. ooRexx answers the state of the trap for
+the condition that the entry names at that moment, and `OFF` when no trap has
+that name as the entry spells it.
+
+## 107. Number literals are ordinary strings
+
+A string that names a number is the same string to every message, however it
+was written or computed. `request('ARRAY')` sent to a number literal such as
+`12` answers the array that `makeArray` answers. ooRexx answers `.nil` when the
+number is stored as a whole number, as a whole-number literal or the result of
+arithmetic is. Equal literals of a program share one stored value, so a quoted
+`'12'` behaves the same way when the literal `12` was used before it. The same
+storage shows where a string is read as text: an item of an `Array` whose
+`objectName` answers such a number is written by `makeString` and `toString`
+as the digits; ooRexx writes bytes of its stored form.
+
+## 108. Withdrawn
+
+A supplier that is not a Supplier: correxxt raises `SYNTAX 98.994` as ooRexx
+does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).
+
+## 109. String subclass instances are their characters
+
+An instance of a subclass of `String` is read by its own characters wherever a
+string, a number, a logical value or a whole number is needed, as receiver and
+as argument, and as the operand of SAY; `REQUEST`, `MAKESTRING` and `STRING`
+are not sent to it for that. ooRexx sends such an instance `request` with
+`STRING` or `MAKESTRING` in many of these places, as an argument of a method,
+an operator or a builtin function, as the receiver of the numeric and logical
+methods and operators, `dataType` and `?`, as the operand of SAY, and in
+`new`, so an override of either method can change what is read; elsewhere it
+reads the instance's own characters, so one instance can answer differently to
+`=` and to `==`. As the
+message name of `send`, `sendWith`, `start`, `startWith` or `Message~new`,
+ooRexx sends it `request('ARRAY')` instead and raises `SYNTAX 93.946`.
+
+## 110. Instances follow every change to their class
+
+An object sees every change made, at any time, to the methods of
+its class, of that class's superclasses and of their mixin classes, by
+`define`, `defineMethods`, `delete`, `inherit` and `uninherit`, also when the
+object has methods of its own from `setMethod` or `enhanced` and when the
+class has been changed before. ooRexx copies the method table into existing
+instances. A `define`, `defineMethods` or `delete` sent to a class, even one
+that changes nothing, does not reach the instances that exist already, and no
+later change reaches them after it: not to the class, not to its superclasses
+or their mixin classes, and not `inherit` or `uninherit`. An object given a
+method by `setMethod` sees no later change to its class or to the classes
+behind it. A class object sees no change to its metaclass or to the classes
+behind it that is made after the class itself.
+
+## 111. A REQUIRES name replaced at the first offer chooses the file
+
+A security manager is sent `requires` for a `::REQUIRES` name or a
+`loadPackage` name first with the name as it was written, and then, when
+nothing was replaced, with the full name of the file found for it. A NAME
+replaced in the information of the first message chooses the file: that file
+is loaded, and the manager is not sent a second `requires` message for it, so
+it is never asked to approve its own replacement. A NAME replaced in the
+second message chooses the file as well. When the replacement names no file
+that can be found, the error names the name as it was written, not the
+replacement, so the mapping the manager made is not revealed. ooRexx uses a replacement made at the
+first message only to look for a package that is already loaded under that
+name and for a macro of that name; otherwise it sends the second message
+with the full name of the file the program asked for, and loads that file.
+
+## 112. Array items of a loadPackage source are read through request
+
+An item of the source array of `loadPackage` that is not a string is read as
+`Method~new` and `Package~new` read one, by sending it `request` with the
+argument `STRING`; an answer that is not a string raises the same error as
+there, and a hole followed by an item raises the error that the source rule of
+`new` gives for it. ooRexx reads an instance of a subclass of `String` and a
+`MutableBuffer` by their text as well. Any other item it sends `objectName`,
+not `request`, and uses the answer as the line, so an item whose `request`
+answers no string raises no error; it crashes on a hole followed by an item.
+
+## 113. A message keeps a copy of its argument array
+
+`Message~new` with the option `A` keeps a copy of the argument array, so later
+changes to the caller's array do not reach the message, and the number of
+arguments is the position of the last item present, as for `Object~sendWith`;
+the array of arguments that `Message~sendWith`, `startWith` and `replyWith`
+take is copied and counted the same way. ooRexx keeps the caller's array
+itself and passes its size as the number of arguments, trailing empty
+positions included, in all four.
+
+## 114. Withdrawn
+
+A metaclass NEW that answers an object that is not a class: correxxt raises
+`SYNTAX 99.927` as ooRexx does since upstream bug #2164, ruled by the owner on
+2026-11-20 (#855).
+
+## 115. Withdrawn
+
+A request('ARRAY') answer that is neither an array nor .nil: correxxt raises
+`SYNTAX 93.961` as ooRexx does since upstream bug #2150, ruled by the owner on
+2026-11-20 (#855).
+
+## 116. A failing notification target is sent messageComplete once
+
+When a `messageComplete` sent to a notification target of a started message
+raises an error, that target is not sent `messageComplete` again. ooRexx sends
+it to that target three times in all.
+
+## 117. delete ends a hiding at once
+
+`define` with `.nil` puts a mark in the class's method table that hides the
+name, and `delete` of that name removes the mark: from then on the name is
+looked up in the classes behind. ooRexx keeps the name hidden after the
+`delete` until the class's table changes again.
+
+## 118. A List subclass is sent makeArray and request
+
+An instance of a subclass of `List` is read as any other collection is
+wherever an array is wanted: `DO OVER` and the collection methods that read a
+collection through `makeArray` send it `makeArray`, and the methods and
+instructions that read an argument array or a source through `request` with
+`ARRAY` (`sendWith`, `startWith`, `Message~new` with the option `A`,
+`Message~replyWith`, FORWARD with ARGUMENTS, `Method~new`, `Routine~new`,
+`Routine~callWith`, `Package~new`, `loadPackage`, `Supplier~new` and `init`,
+the `unknown` of a `Stem`, a `VariableReference`, a `Directory`, a
+`StringTable` or a `Monitor`, `File~writeLines` and `File~searchPath` with a
+path that is no string) send it `request`, so an override is used. ooRexx
+sends such an instance neither message and uses the items it holds, unlike the
+subclasses of the other collection classes. `DO OVER` treats a `List` that
+`enhanced` gave methods of its own the same way, and ooRexx again uses the
+items it holds ([rule](r:instr.do.deviation.118)); widened by the owner on
+2026-12-11 (#1097).
+
+## 119. A second cancel of an Alarm or a Ticker sends nothing
+
+A notification target of an `Alarm` or a `Ticker` is sent `cancel` once, when
+the alarm or ticker is cancelled while it is waiting; a second `cancel` of the
+same alarm or ticker sends it nothing. ooRexx sends the target `cancel` once or
+twice for a second `cancel`, depending on timing.
+
+## 120. previous of an index beyond the array answers the last item
+
+`previous` of an index with a component beyond its dimension, one or all of
+the components, answers the index of the last item in the order of `allItems`
+whichever index is given, and `next` answers `.nil`. ooRexx answers an index
+that depends on the position the beyond index names: in a 2 by 2 array holding
+items at 1,1 and 2,2, `previous(4, 4)` answers 1,1 and `previous(5, 5)`
+answers 2,2.
+
+## 121. Queue put beyond the last item
+
+`put` of a `Queue` or a `CircularQueue` with an index above the number of
+items raises `SYNTAX 93.966` however far above it the index is, and the queue
+keeps its items. ooRexx raises `93.966` or `93.918` according to the storage
+the queue holds beyond its items, which its earlier history decides.
+
+## 122. A right operand that is not a string is read once
+
+A comparison operator, and the method of the same name, converts a right
+operand that is not a string once. ooRexx converts the right operand twice for
+the normal comparisons `=`, `\=`, `<>`, `><`, `<`, `>`, `<=`, `>=`, `\<` and
+`\>` when the two operands are not both numbers.
+
+## 123. isEmpty of a directory that holds only methods
+
+`isEmpty` of a `Directory` agrees with `items`: it answers 0 for a directory
+that holds a method of a name other than `UNKNOWN`, also when that is all it
+holds, and 1 when `items` answers 0. ooRexx answers 1 for a directory that
+holds only methods.
+
+## 124. An argument array answered by request is an Array
+
+An answer of `request` with `ARRAY` that is used as an array of arguments
+(`sendWith`, `startWith` and `run` with the option `A` of `Object`, `new`,
+`sendWith`, `startWith` and `replyWith` of `Message`, `callWith` of `Routine`,
+`unknown` of `Stem`, `VariableReference`, `Directory`, `StringTable` and
+`Monitor`, and the value of ARGUMENTS of FORWARD) or as an array of items or
+indexes (`new` and `init` of `Supplier`) is accepted only when it is an
+`Array` or an instance of a subclass of `Array` of one dimension; any other
+object, a `Queue` included, raises the error that the reading method gives for
+an answer that is no array. ooRexx uses the items of a `Queue` or a
+`CircularQueue` as the arguments, or as the items or indexes of a `Supplier`,
+except that `Message` passes as many arguments as the queue has storage, the
+items followed by omitted ones, and for the arguments it crashes for a `List`,
+a `Bag`, a `Table` or a `Directory`.
+
+## 125. A List operand is read in its own order
+
+A `List` that `allItems` or `makeArray` answers for the argument of `putAll`,
+`union`, `intersection`, `xor` or `subset` of a `Set`, or of those and
+`difference` of a `Bag`, gives every item of the list, in the order of the
+list. ooRexx reads it as it reads an `Array`, by `items` and then `[]` with
+each position from 1 up to that number, so the members are what `[]` answers
+for those values rather than the items of the list: an item can be missed and
+`.nil` can become a member.
+
+## 126. compareTo with an argument of another class
+
+`compareTo` of a `DateTime`, a `TimeSpan` or a `File`, and every ordering
+operator that sends it, raises `SYNTAX 88.914` when the argument is not an
+instance of `DateTime`, `TimeSpan` or `File` respectively (an instance of a
+subclass is one). The error follows the `isA` that is sent to the argument and
+precedes every other message. ooRexx answers 1 or -1 for an argument of another
+class, whatever the receiver is. The equality operators answer that such an
+argument is not equal, as ooRexx does.
+
+## 127. Adding a span to a DateTime keeps the offset of the DateTime
+
+`DateTime + TimeSpan`, `DateTime - TimeSpan` and `TimeSpan + DateTime` answer
+an instance that has the offset of the `DateTime` operand. ooRexx gives the
+answer of `-` with a span, and of a span plus a `DateTime`, the offset of the
+host's zone, so that the same arithmetic on one instant answers another
+instant on a host in another zone.
+
+## 128. A DateTime hash code follows the instant
+
+`hashCode` of a `DateTime` is computed from the instant, so two instances that
+`=` finds equal have equal hash codes whatever their offsets, and an instance
+equal to another is found in a `Set` or `Table` that holds the other. ooRexx
+computes it from the fields, so equal instants at different offsets have
+different hash codes.
+
+## 129. elapsed lies between two instants
+
+`elapsed` of a `DateTime` answers the span from the instant the receiver
+stands for to the current instant, so the offset of the receiver does not
+change it: two instances of one instant answer the same span, within the time
+between the two calls. ooRexx subtracts the fields of the receiver from the
+host's current local time, so the answer moves by the difference between the
+offset of the receiver and the host's.
+
+## 130. Whole-number arguments of DateTime and TimeSpan are read as a builtin's are
+
+A method of `DateTime` or `TimeSpan` that reads a whole number (the fields and
+the offset of `new`, the offset of `today`, of the `from` methods and of
+`toTimezone`, the years of `addYears`, the days of `fromBaseDate`, the seconds
+of `fromTicks`, and the count and the parts of `TimeSpan` `new`) reads it as a
+whole-number argument of a builtin is read ([the form rule](r:conv.whole.form),
+[the digits rule](r:conv.whole.digits)), with the method's own error for a value
+those rules refuse: `2017.0`, `2.017E3` and `'2017 '` are 2017,
+`2017.0000000001` is refused, and `2017.00000000000000000001` is 2017. ooRexx
+reads some of these forms as an error, `2017.0` for a year among them, reads
+`2017.0000000001` as year 1, accepts `1.0000000001` for an hour, and rounds the
+days of `fromBaseDate` to nine digits.
+
+## 131. An instance whose init never ran is zero
+
+An instance of a subclass of `DateTime` or `TimeSpan` whose `init` did not
+forward to the superclass, and so never gave it a value, is the first moment
+of the class with the offset 0, or the span of no time, and every method of
+the class works on it as it works on that value. ooRexx raises errors from
+most of its methods, or answers text that is no value.
+
+## 132. The ISO reader and the span reader are strict
+
+`fromUtcIsoDate` and `fromStringFormat` of `TimeSpan` refuse with `SYNTAX
+88.918` every string that is not exactly one the writing methods can produce
+(for `fromUtcIsoDate`, the forms that `utcIsoDate` gives, and in addition a
+fraction of one to six digits or none and the offsets `+00:00` and `-00:00`). A
+blank anywhere, an offset whose minutes are above 59 or whose hour or minutes
+have one digit, a fraction of seven digits, a point with no digits after it, and
+a `Z` or an offset followed by anything are refused; so are, for a span, an
+hour, minute or second that is out of range or written with one digit, days with
+a leading zero or the days `0.`, a plus sign, and a minus sign before a span of
+0. ooRexx accepts most of these spellings and reads them in its own way,
+`+02:60` as `+03:00` and `24:00:00.000000` as one day.
+
+## 133. A negative span under an hour keeps its sign
+
+`fromStringFormat` of `TimeSpan` answers a negative span for the text of a
+negative span of any size, `-00:01:30.000000` included. ooRexx answers the
+positive span when the span has no days and no hours.
+
+## 134. The lines of a method's source do not change when read
+
+`source` of a `Method` answers an array with the same lines every time it is
+sent, however often it was read before: an empty last line of the source, of a
+`::METHOD` section or of what `new` or `newFile` is given, is left out once,
+when the method is made, and no read drops another. ooRexx drops one more
+trailing empty line after each read, until the last line is not empty, so the
+answers get shorter; when every line of the source is empty, the number of lines
+it answers changes from read to read, up as well as down, and a read can answer
+a line that is not in the source. `source` of a `Routine` does the same.
+
+## 135. An object whose init never ran raises an error
+
+A class that a program declares as a subclass of `Alarm`, `Ticker`,
+`RexxQueue`, `Supplier`, `StreamSupplier` or `Stream`, whose `init` does not
+send `init` to its superclass, makes an object that is not set up, and every
+instance method of the class other than `init` that the object is sent raises
+`SYNTAX 98.901`. ooRexx answers `triggered` of such an alarm with the string
+`TRIGGERED` and raises `SYNTAX 34.902` from its `cancel`, answers the readers
+of such a ticker without an error and raises `SYNTAX 88.914` from its
+`cancel`, and its `empty` of such a `RexxQueue` and its `available` of such a
+`Supplier` end the interpreter with a segmentation fault, as do the `state`,
+`description`, `qualify` and `query` of such a `Stream`.
+
+## 136. A copy of a MutexSemaphore is free
+
+`copy` of a `MutexSemaphore` answers a new semaphore that no activity owns,
+whether the original is free or owned, and by which activity and how many times.
+The two are separate from then on. ooRexx gives the copy the owner and the
+count of the original, and a copy that another activity owns stays owned after
+that activity ended, so that no activity can acquire it.
+
+## 137. An empty TMPDIR is as an unset one
+
+`temporaryPath` of `File` answers `/tmp` when the environment variable `TMPDIR`
+is set to the null string, as it does when it is not set. ooRexx answers a
+`File` for the null string.
+
+## 138. allItems after a second init of a Supplier
+
+`init` sent again to a `Supplier`, a `StreamSupplier` included, also drops the arrays that an earlier
+`allItems` or `allIndexes` collected, so the next call of either collects the
+entries of the new arrays. ooRexx answers the arrays collected before the
+`init`.
+
+## 139. The size of a stream that another stream wrote to
+
+A `Stream` answers `query('size')`, `chars` and `lines` for the file as it is
+when it is asked, also after data that another stream on the same file wrote
+and flushed. ooRexx answers the size that the stream found when it first read
+or was first asked, so that its size and `chars` do not count the data written
+since, and its `lines` can miss it.
+
+## 140. A supplier of a stream read part of the way into a line
+
+The `supplier` of a `Stream` that was read part of the way into a line is at
+that line, with the number of the line as its index and the rest of the line,
+as a plain `lineIn` answers it there, as its first item. ooRexx answers the
+whole of the line when the read position is in the first line. It sends
+`lineIn` with the number of the line, where this book sends it with no
+argument.
+
+## 141. The argument string of a program that rexx -e runs
+
+A program that `rexx -e` runs gets its argument string built as a program in a
+file gets it: the words after the text, joined by one blank, less the empty
+words at the head. ooRexx drops one leading blank of that string when it is
+longer than one character, so that the words `' '` and `x` give it `' x'`
+where a file gets `'  x'`.
+
+## 142. A copy of a Stream
+
+A copy of a `Stream` is a new stream that has the name of the original and is
+not open, as any new stream with that name is; the original is unchanged, and
+the copy and the original do not share a read position. ooRexx's copy shares
+the original's internal state, and the process ends abnormally when it ends.
+
+## 143. A REGISTERED routine whose entry is not a classic function
+
+A `::ROUTINE` directive with `EXTERNAL "REGISTERED library entry"`, whose
+library loads and whose entry is not a function that the library registers
+through the classic interface, is refused with `SYNTAX 90.999` when the
+directive ends. ooRexx accepts the directive for some such entries,
+`RxCalcTan` of `rxmath` among them, and the process ends when the routine is
+called; for others, `SysSleep` of `rexxutil` among them, it raises the same
+error.
+
+A library with a package entry is loaded as a package to find which kind its
+entry is, so its loader runs. When the loader raises a condition, the
+directive raises that condition instead, and leaves no registration behind.
+ooRexx looks the entry up in the library without loading it as a package: the
+loader does not run, the directive installs, the registration stays, and
+calling the routine calls the entry. Ruled by the owner on 2026-11-20 (#853).
+
+## 144. LINES of a standard stream in normal mode
+
+LINES with a name that denotes the standard input, output or error stream, and
+no option or an option other than `C`, sends the message `LINES` to that entry
+of `.local` and answers 0 when the string value of the answer is a number
+equal to zero and 1 otherwise, whatever the answer is: `abc`, `1.5`, `1E10`
+and a whole number of more than nine digits answer 1, and so does an object
+that is not a string whose string value is one of these, such as an Array.
+ooRexx answers each of
+these as the object answered it, an object that is not a string included.
+
+## 145. The state after a failed open with BINARY and no RECLENGTH
+
+When `open` with `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, as it does
+for a file that is missing or empty, the stream is `UNKNOWN` afterwards.
+ooRexx leaves it `READY`.
+
+## 146. A command string with a NUL character
+
+A command string that holds a NUL character is not run, in any native
+environment: the command raises FAILURE with the return code 127. ooRexx cuts
+the string at the NUL and runs the part before it.
+
+## 147. A file without a #! line that a PATH search finds
+
+ADDRESS PATH runs an executable file that its search of `PATH` finds and that
+has no `#!` line with `/bin/sh`, which reads it as a script, as a shell does.
+ooRexx cannot run such a file and answers FAILURE with the return code 127.
+
+## 148. The descriptors that a command inherits
+
+A command inherits no descriptor that the interpreter opened for its own work;
+descriptors 0, 1 and 2, and any that the interpreter was started with, are
+passed on. ooRexx also passes two descriptors that the interpreter itself
+keeps open, so that a command sees two more open descriptors than the three of
+the program.
+
+## 149. Environment variables set after `export` and `unset`
+
+Every set that VALUE makes in the `ENVIRONMENT` is kept, whatever `export` and
+`unset` the interpreter did before, and `export` with an empty name changes
+nothing. ooRexx loses some sets of VALUE that follow in-process `export` and
+`unset` commands, which ones depending on what the program ran before for
+any variable (the second `unset` of a name among them), so that the variable
+has no value afterwards. For `export` with an empty name it stores an entry
+with no name.
+
+## 150. An INTERPRET in a line read at an interactive trace stop
+
+The clauses of a string that an INTERPRET in such a line runs are not traced,
+like the rest of the line, and no stop follows them. ooRexx traces them and
+stops after each of them before the interpreter reads the next line.
+
+## 151. A RAISE in a line read at an interactive trace stop
+
+A RAISE without RETURN that becomes the line's error, whatever its condition,
+also one in an INTERPRET in the line or in an internal routine that the line
+calls, is reported as any error of the line is, and tracing, the stops and the
+program's traps go on as before. In ooRexx the clauses that follow are no
+longer shown, and the program may run on without a stop. ooRexx also reports
+the error of a later clause as an error of a typed line: no trap takes it, and
+the program ends with return code 0. A RAISE with RETURN is not part of this
+Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner on
+2026-12-09 to RAISE HALT (#1398), and on 2026-12-10 to a RAISE of any
+condition (#1509).
+
+A RAISE HALT typed in a FINALLY-protected block with no local CATCH acts at
+the stopped clause. The FINALLY runs before the caller catches error 4.
+ooRexx resumes the body and runs the FINALLY at the end of the block.
+
+## 152. An empty line after a line that failed as it was read
+
+An empty line that follows a line that failed as it was read, such as
+`trace 1.5`, whose setting does not exist, or an expression that cannot be
+parsed, goes on to the next stop. ooRexx ends interactive tracing at that empty
+line, and it reports the error of a later clause as one of a line read at a
+stop, so that no trap takes it and the program ends with return code 0.
+Widened by the owner on 2026-12-18 to the error of a later clause (#1942).
+
+## 153. A damaged compiled image is refused
+
+An image that ends too early, one that has bytes after its end, and one that
+has any changed byte of the decoded image after its `#!` line are refused with
+`3.903`, rc 253 (the image carries a SHA-256 digest of everything after its
+header), and an encoded
+image whose base64 text does not decode whole is refused with `3.905`, rc 253.
+ooRexx runs an image with bytes after its end and ignores some changed header
+bytes; it crashes on a truncated image and on other changed header bytes.
+
+## 154. An entry that SysFileTree cannot examine
+
+An entry of a directory that the program may read but not search is left out
+of the listing, and a symbolic link that points to nothing is listed as a
+file with the data of the link itself and the kind `l`. ooRexx lists both
+with the date, size and permissions that it left from another entry.
+
+## 155. SysFileCopy protects the target
+
+A `source` that is a directory answers `21` before `target` is opened, so
+`target` is neither made nor changed, and a `target` that is the same file as
+`source`, found by device and inode number through any name, hard link or
+symbolic link, answers `17` and changes nothing. ooRexx empties `target` in
+both cases, makes it when it is not there, and answers `0` for a hard link.
+
+## 156. SysSetPriority changes the priority of the process
+
+SysSetPriority changes the priority of the whole process, whichever activity
+calls it, so that every activity, running or started later, and every command
+started afterwards has the new niceness. ooRexx changes the priority of the
+system thread that runs the calling activity.
+
+## 157. SysWait with no child
+
+SysWait answers `-1` when the program has no child process to wait for. ooRexx
+answers a number that nothing set, which differs from run to run.
+
+## 158. A semaphore function with a handle that names no open semaphore
+
+A RexxUtil semaphore function called with a whole number that is not the
+handle of an open semaphore, such as the handle of a closed semaphore, a
+handle that arithmetic has rounded, a number that no call answered or the
+handle of an open semaphore of the other kind, answers `6` and changes no
+semaphore. A handle carries the kind of its semaphore and a generation, so
+that a stale handle never names a semaphore that reuses its place, and a
+number whose text is not exactly a live handle, a handle that is spelled again
+included, names no semaphore. ooRexx uses the number as an address. A closed
+handle can end the program with a signal. A repeated SysCloseEventSem answers
+`6`, and a repeated SysCloseMutexSem can answer `6` or end with a signal.
+A rounded handle, as SysPostEventSem shows, or a number that no call answered
+can also end the program with a signal. SysRequestMutexSem with an event
+semaphore's handle hangs.
+
+## 159. A save onto a file that may not be written
+
+A save of the macrospace onto a file that is there and may not be written
+answers `5` and leaves the file as it was. ooRexx answers `5` too, and keeps
+or removes the file depending on the calls the program made earlier.
+
+## 160. Withdrawn
+
+A GUARD WHEN on a compound variable or a stem: ooRexx r13532 evaluates the
+condition again when another activity assigns to or drops a tail it names (SF
+#2167), so the wait ends there as it does in correxxt.
+
+## 161. SysSleep and whitespace after the sign
+
+SysSleep reads its delay as a Rexx number, so that whitespace (a blank or a
+tab) may follow the sign: `'+ 0.5'` pauses for at least half a second, and `'-
+1'` is a negative delay, which raises `SYNTAX 88.907`. ooRexx answers `0` at
+once for any delay with whitespace after its sign, without a pause and without
+the range check.
+
+## 162. A second init of an Alarm or a Ticker
+
+An `init` sent to an `Alarm` or a `Ticker` after the one that `new` sent,
+with a number of arguments that `init` accepts, whatever their values, raises
+`SYNTAX 93.963` and leaves the object as it was: still set or still
+cancelled, with its first time, interval, target and attachment. ooRexx sets
+the object up again, without stopping the first setting, and crashes when a
+ticker that runs is set up again. The code was ruled by the owner on
+2026-12-07 (#1396).
+
+## 163. A failed init of a DateTime or a TimeSpan
+
+An `init` sent to a `DateTime` or a `TimeSpan` that raises an error leaves the
+receiver as it was: every argument is checked before anything is stored.
+ooRexx stores part of the arguments first. A `DateTime` keeps the new date
+when its offset is out of range, with the offset stored as given, and a
+`TimeSpan` keeps an argument that is not a number as its span, so that the
+span then raises errors of its own. correxxt's `TimeSpan` does the same
+until #47's `TimeSpan` task lands (#441).
+
+## 164. The error number of SysGeterrno and SockSock_Errno
+
+The error number that `SysGeterrno` and `SockSock_Errno` answer belongs to
+the activity. A failing call of the library sets the number of its activity, a
+call that does not fail leaves it as it is (a lookup of a user, group, service
+or host sets it to `0` first), and nothing else changes it: not a later clause
+of the activity that is no call of the library, and not any call on another
+activity. A program may read it in a later clause after a failed call, and
+cannot lose it to another activity between the two. ooRexx answers the C
+library's raw error number of the process, which any later clause on any
+activity can overwrite, even after a successful call: the number a program
+reads in a later clause, or while another activity runs, is whatever call set
+it last.
+
+## 165. A 0 byte as the letter of a DATE option or informat
+
+A 0 byte as the first character of the `option` or the `informat` of `DATE`
+or `TIME` is a character that is no letter, and is refused like any other: the
+`option` of `DATE` with an `osep` raises `SYNTAX 40.44` as `Q` does, and the
+`informat` with an `isep` raises `SYNTAX 40.904` as `Q` does. ooRexx tests the
+letter against the set of letters as a search of a C string does, which finds
+a 0 byte in every set: a 0 byte `option` with an `osep` raises `SYNTAX 40.904`
+and a 0 byte `informat` with an `isep` raises `SYNTAX 40.44`.
+
+## 166. Trace lines of code already running when native code first switches the trace
+
+When native code first turns the external trace of the interpreter, or of one
+activity, on or off, each run of a program, method, `::ROUTINE` or internal
+routine that an activity had begun, a caller that waits for a call to return
+included, may print fewer trace lines than the trace asks for until that run
+ends. It can leave out the `>K>` lines of a `DO` or `LOOP` header for `TO`,
+`BY`, `FOR`, `OVER` and `WITH`, and the `>L>`, `>V>`, `>E>`, `>O>`, `>P>` and
+`>A>` lines that `TRACE I` asks for once it is set at an interactive pause. A
+line is left out only at a clause where the setting the run began under, as
+the run's own TRACE instructions change it, did not print that line. Code
+entered after that first request prints every line. ooRexx prints every line
+in both.
+
+## 167. The line of a position after a last line with no line end
+
+The line that a position is in is one more than the number of line ends before
+it, for the write position as for the read position. For data `ab`, `cd` and
+`ef` with no line end after `ef`, `QUERY POSITION WRITE LINE` at the write
+position just after `ef` answers 3, and so does a `SEEK` by `LINE` past the
+last line. ooRexx answers 4 for the write position, and 3 for the read position
+at the same character; its `LINEOUT` at that write position continues line 3.
+
+## 168. A tab between the options of a stream command
+
+A tab is whitespace in every part of a command of `STREAM` and of the
+`Stream` methods `command`, `open`, `position`, `seek` and `query`: it separates
+the words of the options as a blank does, and a command may begin and end with
+one. ooRexx accepts a tab after the word that names a command, and raises
+`SYNTAX 93.0` for a tab between or around the options that follow it.
+
+## 169. Withdrawn
+
+The `SYNTAX 98.973` that a clause reading the bytes of such an answer raised:
+the answer counts as none, and the clause reads the default string value
+([the answer rule](r:conv.string.answer)). Withdrawn by the owner on
+2026-11-24 (ooRexx r13624, upstream #1743).
+
+## 170. Withdrawn
+
+A builtin's conversion of its arguments is part of its checks, and a call with
+no fault converts them from the left before the checks, as ooRexx does
+([the conversion rule](r:bif.index.call.convert)); no difference remains.
+
+## 171. QUERY POSITION SYS of a stream just opened for reading
+
+`QUERY POSITION SYS` of a stream that has just been opened for reading, before
+anything is read or positioned, answers 0, the host's offset when nothing has
+been consumed. ooRexx answers the size of the file.
+
+## 172. Withdrawn
+
+A list entry that holds nothing: current ooRexx refuses an omitted item to
+`put` and `insert`, as correxxt does, so no such entry exists.
+
+## 173. IsString answers true for every String
+
+The native API's `IsString` answers true for every instance of String, a number
+that an operator made included, so equal strings get the same answer however
+they were made. ooRexx answers false for a number that an operator made and for
+some numbers written as literals, such as `12`, `'12'` and `10000000000`, whose
+internal form is a number object rather than a string, and true for others,
+such as `3.5` and `'0'`. The same test decides whether the native API's
+`DecodeConditionInfo` reports the description of a condition object whose
+`DESCRIPTION` entry was set to a number, as a program may set it in a condition
+directory: correxxt reports it for any instance of String, where ooRexx
+reports none for a number such as `2 + 3` or `12`. So does whether `Message~result` takes
+the `CODE` of a changed SYNTAX condition object: correxxt takes any instance of String
+that names an error number, where ooRexx raises `SYNTAX 93.983` for a number an
+operator made, such as `40.1 + 0`. So does whether a condition object that the
+native API's `ThrowObject` throws, and that nothing takes, is reported as
+`SYNTAX 4.901` with its description: correxxt does so for a description that is
+an instance of String and not null, a number an operator made and a number
+written as a literal such as `12` included, where ooRexx reports `SYNTAX 4.1`
+for such a number, as `ThrowObject` does not convert the description. An
+instance of a subclass of String, which `IsString` refuses, is `SYNTAX 4.1` on
+both. `THROW` converts its description, and reports `4.901` on both. So does
+whether the native API's `Throw` takes
+a number as its description: correxxt takes one, where ooRexx raises
+`SYNTAX 93.982` for a number such as `1 + 2`. Ruled by the
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to `ThrowObject`
+on 2026-12-03 (#1241).
+
+## 174. An operand made by an operation takes part with the digits it shows
+
+An operand that an earlier arithmetic operation produced takes part in the next
+one with the digits of the number it is written as, trailing zeros included, as
+a literal with the same characters does. ooRexx keeps such a result as its
+significant digits and an exponent and carries that form into the next
+operation, so a product or a sum rounded at NUMERIC DIGITS can differ: under
+NUMERIC DIGITS 18, `999999999 * (9999E8 + 0)` is `9.99899999000100000E+20`
+here, as `999999999 * 999900000000` is, and `9.998999990001E+20` on ooRexx.
+Ruled by the owner on 2026-11-14 (#522).
+
+## 175. LOSTDIGITS counts the digits an operand made by an operation shows
+
+The digits that LOSTDIGITS counts in an operand that an earlier arithmetic
+operation produced, in an arithmetic operation or a numeric comparison, are
+those of the number it is written as, trailing zeros included. ooRexx counts the
+significant digits of the form it keeps, so `'1E3' + 0` made under NUMERIC
+DIGITS 20, written `1000`, raises LOSTDIGITS as an operand under NUMERIC DIGITS
+3 here, in `v + 0` and in `v > 5` alike, and raises nothing on ooRexx. Ruled by
+the owner on 2026-11-14 (#554).
+
+## 176. A callback after the embedding ends the interpreter
+
+A thread that stays attached after the embedding calls `Terminate` can still
+make callbacks through its context, and each one is refused: it answers the
+failure value of the member, runs nothing, and does not wait. The interpreter
+no longer exists once `Terminate` returns. ooRexx runs such a callback and
+answers its result.
+
+## 177. An attached thread's context used from another thread
+
+`DetachThread`, `HaltThread` and `SetThreadTrace` called through an attached
+thread's context from any other thread return at once and do nothing, and so
+does a second `DetachThread` from the thread that attached it. The attachment
+stays as the first detach left it, or as it was, and the call never waits for
+a message the attached thread runs. Halting or tracing the interpreter from
+another thread remains the work of the instance's `Halt` and `SetTrace`.
+ooRexx aborts the process or hangs in these cases.
+
+## 178. A message from an attached thread stops the activity it interrupts
+
+While a message that a thread attached to the interpreter sends runs, the
+activity that was running when it arrived, the main program or another, makes
+no progress in Rexx clauses. The message runs at that activity's next clause
+boundary, or during a wait of the activity, such as `SysSleep`, a semaphore's
+`wait`, a guard or a message's `result`, or during a call it makes into a
+native library that is not built into the interpreter. The activity goes on
+only once the message has finished, even where its wait or its call ended
+first. A message that arrives while another runs is held until that one has
+returned, waits or calls into such a library, the earliest held first, and so
+is a call back into the interpreter that a routine of such a library makes
+then, among the messages in the order they arrive. One
+that arrives while another waits runs on top of it, and the earlier goes on
+only once the later has finished. A message the thread sends with
+`SendMessage` or one of its variants, whose method needs at its entry a guard
+lock that a stopped activity holds, waits for the lock as in ooRexx: nothing of
+the message has run yet, so the interpreter sends it again, in the place in the
+lock's queue that its wait took when it began, and `TRACE` announces its
+method's entry once. A guard lock that a stopped activity acquires after a
+message began to wait for it counts from then as one it holds. Any other wait
+for a guard lock counts as one of a message that has begun: a wait in a method
+or routine the message's own code reaches, and a wait of a routine the thread
+calls with `CallRoutine` or of a method that another of the thread's API calls
+sends to, such as the `MAKESTRING` that `ObjectToString` sends. Once a message
+has begun, a wait of it for something only a stopped activity can give never
+ends. Where it waits for a guard lock that such an activity holds and no other
+message does, or for the completion of a message whose send such an activity
+runs, directly or through a chain of such waits, the wait is refused at once as
+Deviation 14 refuses an
+inverted wait: the thread's send answers nothing, and the program, which runs
+on to its end, ends with exit code 120. Any other such wait, such as a `GUARD
+WHEN`, a semaphore's `wait` with no timeout, or a wait for a guard lock another
+message holds, goes on for ever. Once it has waited five seconds, and nothing
+else is left that could end it, a line on stderr says so and says how many
+seconds it has waited: no activity is ready, none is asleep but one a message
+stopped, no message is held or to be sent again, and no call is in flight but
+those the waiting messages run above. A stopped activity's sleep does not hold
+the line back, since the activity cannot go on when it wakes. A wait that
+another sleeping activity or a call in flight may still end is not reported
+until they are gone. A loop that polls for such a change runs for ever, and
+nothing is said. ooRexx runs each attached thread's messages on that thread,
+alongside the other activities, and each such program completes. Issue #681
+tracks doing the same. Holding a library routine's call back with the messages
+was ruled by the owner on 2026-12-11 (#765).
+
+## 179. Withdrawn
+
+The language level: correxxt implements level 6.07, the level of ooRexx, and
+reads 6.07 where ooRexx does, the required level of a compiled image included.
+Ruled by the owner on 2026-11-27 (#804).
+
+## 180. Withdrawn
+
+ERRORTEXT's argument: correxxt takes an error code `nn.nnn` as ooRexx does,
+ruled by the owner on 2026-11-19 (#796).
+
+## 181. A TRACE in a string that an INTERPRET in a typed line runs
+
+A TRACE instruction or a call of the TRACE function with an argument in a
+string that an INTERPRET in a line read at an interactive trace stop runs takes
+effect, a number included, and ends the stop, as in the line itself. ooRexx
+ignores the instruction there, as the ANSI standard (8.3.26) ignores a TRACE
+instruction in program source while interactive tracing is on, so that
+`interpret 'trace off'` leaves tracing and the stop as they were. Ruled by the
+owner on 2026-11-16 (#758).
+
+## 182. A routine or method called from a line typed at a trace stop runs untraced
+
+A routine or method that a line read at an interactive trace stop calls shows
+no clause and takes no stop, and a TRACE instruction in it is ignored. A method
+that the line starts runs on an activity of its own and is traced as it would
+be in the program. ooRexx traces the routine and stops after its clauses,
+reading a line at each. The ANSI standard (8.2.4) has no tracing while the line
+runs. A SIGNAL in such a routine stays in the routine, so the label it reaches
+and the clauses after it run untraced as well, until the routine returns to the
+line (#1531). Ruled by the owner on 2026-11-16 (#758).
+
+## 183. Built-in method arguments are read as strings
+
+The option of `Stream`'s `arrayIn`, `makeArray` and `arrayOut` is read as a
+string argument, as the option of `open` is: through its `makeString` method,
+so an object whose `makeString` answers `L` or `C` is that option, and an
+object with no such method, `.nil` among them, raises `SYNTAX 88.909`. ooRexx
+sends the option `caselessStartsWith` and raises `SYNTAX 97.1` for any object
+that is no string and for `.nil`, whatever its `makeString` answers.
+
+`DateTime` converts calendar and time fields, numeric offsets and amounts,
+and the text for ordinal and week-number dates before using them. ooRexx
+sends comparisons, `RIGHT`, `*` or `CONTAINS` to the original arguments,
+which can raise `SYNTAX 97.1` even for objects that supply valid text
+([example](r:class.datetime.deviation.183)).
+
+`Alarm` and `Ticker` use a time object's string value as the number of
+seconds. ooRexx sends the original object a message for this form and can
+raise `SYNTAX 97.1` even when the conversion gives a valid number.
+
+`Object~send`, `sendWith`, `start` and `startWith`, and `Message~new`, can
+take a message name from an object that supplies a string when its array
+conversion gives no array. ooRexx ends with `SYNTAX 93.972` when the array
+conversion fails.
+
+`Validate` compares the converted string in its numeric and logical checks.
+ooRexx compares the argument object itself. An object that supplies valid
+text can therefore raise `SYNTAX 97.1` in a numeric check or `SYNTAX 88.927`
+in the logical check, depending on the comparisons the object answers.
+
+`CommandInput~lineIn` reads its count through the required-string protocol
+before comparing it with `0` and `1`. ooRexx refuses an object with
+`SYNTAX 93.963` even when its conversion gives one of those values.
+
+`TimeSpan` checks and computes with the converted number in multi-part
+constructors, conversions from days through seconds and additions from weeks
+through seconds. ooRexx sends comparisons and multiplication to the argument
+itself, which can raise `SYNTAX 97.1` even when it supplies a valid number
+([example](r:class.timespan.deviation.183)).
+
+`RexxQueue~init` and `set` read a supplied name through `REQUEST('STRING')`
+before uppercasing it. ooRexx sends `UPPER` to the name object, which raises
+`SYNTAX 97.1` for an object with `makeString` alone.
+
+`CommandContext~raise('SYNTAX', code)` sends a non-string code object
+`REQUEST('String')` and uses the returned string as the code. ooRexx sends
+`DATATYPE('N')` and `POS('.')` directly to the code object. An object that
+can supply valid code as text can still raise `SYNTAX 97.1` in the handler
+if it lacks a method ooRexx sends, and an object that supplies no text,
+which correxxt refuses with `SYNTAX 93.986`, raises `SYNTAX 97.1` there too.
+A variable name that `getVar`, `[]`, `setVar`, `[]=`, `hasVar` or `dropVar`
+takes, and the condition name of `raise`, are refused with `SYNTAX 93.985`
+and `SYNTAX 93.938` when what their `REQUEST('String')` answers is no string.
+ooRexx sends that answer `LEFT` for a variable name and `SPACE` for a
+condition name, so an answer without that method raises `SYNTAX 97.1` in the
+handler, even when it can supply valid text
+([example](r:class.commandcontext.deviation.183)).
+
+`Stream~new` refuses a name whose `REQUEST('STRING')` answers no string, and
+a name that claims to be a `File` whose `absolutePath` answers no string, with
+`SYNTAX 93.938`, `.nil` included, and sends that answer no message. ooRexx
+sends the answer `==` and converts it once more, with `REQUEST('STRING')` and
+then `makeString`: it takes the name when that gives a string, keeping the
+answer object as the name that `string` answers, and raises `SYNTAX 88.909`
+when it does not ([example](r:class.stream.deviation.183)).
+
+`CommandHandler~register` and `deregister` refuse a name whose
+`REQUEST('String')` answers no string with `SYNTAX 93.911`. ooRexx converts
+that answer once more, with `REQUEST('STRING')` and then `makeString`: it takes
+the name when that gives a string and raises `SYNTAX 88.909` when it does not
+([example](r:class.commandhandler.deviation.183)).
+
+`File~searchPath` can read a directory list through a string request when
+an object outside the array class hierarchy supplies no array. ooRexx raises
+`SYNTAX 98.913` when the array conversion fails.
+
+`File~writeChars` and `File~writeLines` convert their mode as a string
+argument. ooRexx sends `STRIP` to the mode itself, so a mode object without
+that method raises `SYNTAX 97.1` even if it can supply valid mode text.
+
+`File` reads what `absolutePath` answers for an argument that claims to be a
+`File` as `Stream~new` reads it: the `dir` of `new`, the argument of `renameTo`
+and of `compareTo`, and so of the comparison operators, an item of an array
+`path` of `searchPath`, and the name of `readChars`, `readLines`, `writeChars`
+and `writeLines`, and the receiver's own answer in `compareTo`. An answer that
+is no string, `.nil` included, raises `SYNTAX 93.938`, an instance of a
+subclass of `String` is read by its own characters, and no message is sent to
+the answer. ooRexx sends an argument's answer that is no string
+`REQUEST('STRING')`, and raises `SYNTAX 88.909` from `new`, `compareTo`, the
+comparison operators and `searchPath`; it sends the receiver's answer
+`compareTo`, which raises `SYNTAX 97.1` for an answer without that method; its
+`renameTo` sends the argument `qualifiedPath` instead of `absolutePath`, and
+raises `SYNTAX 97.1` for an object that is not a `File`
+([example](r:class.file.deviation.183)).
+
+`Properties` reads the string value of logical and whole-number arguments.
+ooRexx sends datatype or comparison messages to the objects themselves,
+and `getWhole` can return the original default object. When loading or
+saving, correxxt also accepts a filename through the string request of an
+object without the corresponding line method, where ooRexx sends the line
+message
+([examples](r:class.properties.deviation.183)).
+
+`CircularQueue` converts size, count, order and option arguments before
+checking their values. ooRexx sends `<`, `UPPER`, `CASELESSSTARTSWITH` or
+`CASELESSMATCHCHAR` to the arguments themselves, which can raise
+`SYNTAX 97.1` even for objects that supply valid text
+([example](r:class.circularqueue.deviation.183)).
+
+## 184. Instantiating a run-time subclass of TraceObject
+
+The normal subclass and constructor rules apply when `TraceObject~subclass`
+creates a class at run time. ooRexx creates the subclass, then raises
+`SYNTAX 41.1` when `NEW` first instantiates it. A class declared with
+`::CLASS ... SUBCLASS TraceObject` can be instantiated on both interpreters
+([example](r:class.traceobject.deviation.184)). Accepted by the owner on
+2026-11-25 (#1047).
+
+## 185. A macro's search position
+
+The native API's `RexxAddMacro` and `RexxReorderMacro` take only the two
+search positions a macro can have, `RXMACRO_SEARCH_BEFORE` (1) and
+`RXMACRO_SEARCH_AFTER` (2). Any other answers `RXMACRO_INVALID_POSITION` (8)
+and changes nothing, and a saved macrospace file with a macro of another
+position loads as a file cut short at that macro does. So `RexxQueryMacro`
+answers only 1 or 2 for a macro it finds. ooRexx stores any position with a
+return code of 0, and its `RexxQueryMacro` answers the stored position through
+an `unsigned short`, so a macro added at 65537 reads back as 1. A position other
+than 1 or 2 names no place in the search for a routine, so such a macro is
+reported as present but no call finds it. The RexxUtil functions take `B` and
+`A` only, on both interpreters ([rule](r:native.header.deviation.185)).
+Accepted by the owner on 2026-11-26 (#1056).
+
+## 186. Experimental language features
+
+On a nightly build, `::OPTIONS EXPERIMENTAL` with the name of an experimental
+language feature is accepted, and the package means what the feature's page in
+the chapter on experimental features says. ooRexx raises `SYNTAX 25.924` for
+the word `EXPERIMENTAL`, and a stable build of correxxt does so too. A name
+that is no feature raises `25.924` on both builds. One entry covers every
+feature of the chapter, whose examples run on a nightly build and are not
+compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
+feature like one of them, correxxt follows ooRexx's form and the feature
+leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
+a feature using codes ooRexx already defines (25.924, and error 15 for
+`UNICODE_LITERALS`).
+
+## 187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY
+
+A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
+when a RAISE with no RETURN raises it there, has a traceback with a line for
+each level the error leaves, the level of the RAISE first, and its position is
+the line of the RAISE. Each clause of that traceback shows at the indentation of
+its block, as for any other block. Where the error leaves a DO, LOOP or SELECT
+block with a FINALLY clause in those internal routines and that INTERPRET text,
+ooRexx drops the levels below the level of the outermost such block: the
+traceback starts at the clause of that level in the block, and the position of
+the error, and the line its report names, are that clause's. ooRexx also shows a
+clause of the traceback that is inside such a block at the indentation of the
+outermost such block around it. Where the blocks the error leaves have no
+FINALLY clause, and where they are in the code of the program, `::ROUTINE` or
+method itself, outside its internal routines and INTERPRET text, the two give
+the same traceback and position ([rule](r:instr.finally.deviation.187)). Ruled
+by the owner on 2026-11-27, for the dropped levels on 2026-12-04 (#1248), and
+for SYNTAX on 2026-12-08 (#1414).
+
+## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
+
+A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does:
+the FINALLY clause is traced when it starts, and its instructions and the END
+of the block as they run. ooRexx runs the clause without tracing the FINALLY
+itself after a typed RETURN or SIGNAL, and without tracing anything of the
+clause after a typed EXIT
+([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
+for EXIT and SIGNAL on 2026-11-28.
+
+## 189. A failed send's condition object that ooRexx changes once settled, or shares with other messages
+
+The condition object `errorCondition` answers for a failed send is fixed once
+the send is settled ([rule](r:class.message.errorcondition.fixed)), where
+ooRexx writes into it afterwards: the trap or CATCH clause that takes the
+send's condition adds its `INSTRUCTION`. Each message whose send one condition
+ends is given an object of its own, where ooRexx shares one among them: it
+gives a send that fails untrapped in an activity that `start` began the object
+of the `start` message, and a send made by the method that another message's
+send runs, whose condition ends that send too, the other message's object
+([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-12-01, and
+for the sends that share one condition on 2026-12-04 (#1255).
+
+## 190. Withdrawn
+
+r13934 holds the old queue until the original SIGNAL label executes its first clause. The internal handler then exits cleanly with 3. This fixes the earlier 98.953 in this case. See the [rule](r:cond.traps.signal.pending.finally).
+
+## 191. Withdrawn
+
+The r13934 oracle delivers the pending handler in both INTERPRET examples, at the CATCH and at the FINALLY. See the [rule](r:instr.interpret.pending.handlers).
+
+## 192. Withdrawn
+
+All three examples transfer the handler's condition on r13934. The separate RETURN witness in #1359 also reaches the enclosing CATCH. See the [rule](r:instr.catch.handler.error.transfer).
+
+## 193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block
+
+A request to halt that the host answers at the end of a clause that also
+raised a condition whose `CALL ON` trap calls an internal routine is raised as
+that routine starts. Where the clause is inside a DO block with a CATCH clause
+for HALT, the CATCH clause takes it and the block ends, as for any HALT the
+block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
+the routine, and goes on with the block's next clause without running the
+CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
+2026-12-03 (#1285).
+
+## 194. Withdrawn
+
+After FINALLY and the first NOVALUE label clause, both interpreters deliver the queued handler and end with its untrapped 41.1. See the [rule](r:instr.finally.handler.after.novalue).
+
+## 195. Withdrawn
+
+On r13934 the documented EXIT example takes SYNTAX once. The historical delayed-handler example ends earlier with 41.1. See the [rule](r:cond.traps.syntax.once).
+
+## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
+
+A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
+raises `SYNTAX 16.1` wherever the clause is. On r13934 the enclosing CATCH takes the error: the witness prints `caught`, `fin`, and `after` and exits 0. Correxxt raises the missing-label error outside that CATCH
+([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04
+(#1313).
+
+## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
+
+An EXIT typed at the interactive pause after a CATCH clause, where the clause
+the condition came from owes `CALL ON` handlers, ends the program, routine or
+method, as an EXIT in a clause does, after the handlers have run, traced and
+paused as at any other time. ooRexx runs the handler without pausing and traces
+it one level less deep, except where the block is in an internal routine, where
+it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on
+2026-12-04 (#1295).
+
+## 198. The state of a CALL trap whose handler an error left
+
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and the CALL trap is `ON` again, so a condition raised for it later calls the
+routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
+the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
+2026-12-04 (#1331).
+
+## 199. A condition left waiting when the text of an INTERPRET ends
+
+A condition that a `CALL ON` trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran is still waiting when the text ends.
+Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
+clause, before a RETURN that ended the text returns or a SIGNAL that ended it
+goes to its label, so that no such condition is lost, a HALT that a host asked
+for included. The same holds for a HALT that a host asks for while the last
+clause of the text runs, as when a signal ends a wait there, though that
+clause owes no handler: its `CALL ON HALT` handler runs at the INTERPRET
+clause's boundary. ooRexx does the same, for a condition the handlers took and
+for such a HALT alike, where the host has a halt exit installed. With no exits, as with its `rexx`
+command, it defers that condition, and such a HALT, to the next condition that
+a `CALL ON` trap takes in that activation, and runs its handler then, with
+that clause's line in `SIGL`; the condition is lost when the activation ends
+first. Where the text ends with an EXIT, both drop it
+([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04
+(#1344), and widened to a HALT asked for while the text's last clause runs on
+2026-12-18 (#1883).
+
+## 200. Withdrawn
+
+On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the [rule](r:instr.finally.handler.exit.queue).
+
+## 201. Where a condition a CALL trap's handler raises is taken
+
+A SYNTAX that a RAISE with EXIT raises in a `CALL ON` handler, or in a routine
+it calls, and that no trap of the handler's own takes (one it inherits counts),
+reaches the clause that owed the handler, so the unit's `SIGNAL ON SYNTAX` trap
+takes it before the unit's next clause runs. ooRexx runs that next clause first
+and reports its line in `SIGL` ([rule](r:instr.raise.deviation.201)). The same
+holds for any condition that a RAISE with RETURN raises in a `CALL ON` handler
+and that a `SIGNAL ON` trap of the unit takes. Ruled by the owner on 2026-12-04,
+and widened to the conditions a RAISE with RETURN raises on 2026-12-11 (#1361).
+
+## 202. The clause a close error names after the code ran off its end
+
+Where a stream replacement's close error that the owner does not trap is
+reported after the code ran off its end, correxxt names the last clause that
+ran, with no indent. ooRexx can name a clause that did not run: the `END` of a
+`SELECT` that is the instruction of a `THEN`, `ELSE` or `WHEN` and whose
+`WHEN` ran, or whose `WHEN` instruction is an `IF` whose `THEN` did not run;
+the `END` of a `DO` that is such an instruction and whose body never ran; the
+last clause of a skipped `ELSE` under an `IF` that is such an instruction; or
+the program's first directive. Where a loop whose body ran ended on its test
+under `IF`, it shows that loop's `END`, or a line it names after the loop, a
+level deeper, until a later loop runs. This comes from the indent counter of
+Deviation 0, which there leaves lines a level short
+([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
+2026-12-05 (#1368).
+
+## 203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting
+
+Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
+SELECT, so that the block no longer runs, and a LEAVE inside it that would
+select it then fails, correxxt calls a CALL trap that is waiting when the
+LEAVE runs before it reports the error. ooRexx reports the error without
+calling it, as at any LEAVE that fails ([rule](r:instr.leave.deviation.203)).
+Ruled by the owner on 2026-12-05 (#1364).
+
+## 204. A socket wait that a close from another activity ends
+
+A call of the `rxsock` library that waits on a socket lets other activities run,
+and a close of that socket from another of them, or from an activity of another
+interpreter instance of the process, ends the wait: the call answers
+as for a closed socket, a receive as at the end of the stream, without looking
+at the socket's number again. ooRexx leaves the call waiting after the close
+([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04 for
+a close from another activity of the same instance, and widened to a close from
+another interpreter instance on 2026-12-08 (#1448).
+
+## 205. Withdrawn
+
+The r13934 oracle reports error 4.1 at the prompt and reads the next line with a CATCH around the paused clause. The FINALLY-only block is covered by Deviation 151. See the [rule](r:env.debugging.input.raise.catch).
+
+## 206. A library method that uses its object's state, run in another scope
+
+An instance method of a class that the interpreter's library writes in Rexx
+(`File`, `Stream`, `RexxQueue`, `TimeSpan`, `DateTime` and the others), and that
+uses its object's state, raises `SYNTAX 98.907` before it does anything else
+where `define`, `setMethod`, `enhanced` or `run` gave it to an object that is
+not an instance of the class or of a subclass. On an instance of the class or of
+a subclass it runs in the class's scope and answers as the class does. A method
+uses its object's state where it reads or writes one of the object's variables,
+as an attribute and a method that exposes a variable do, or where it is native
+code that reads the state the class keeps for its receiver; a method that uses
+none runs wherever it is given. ooRexx runs such a method on an object of
+another class with the variables of the scope it runs in: it answers the name of
+a variable, raises an error of another kind from inside the class, or works on
+whatever that scope holds. On an instance of the class or of a subclass, ooRexx
+answers as the class does for some of the methods, such as `File`'s `name`,
+`isDirectory` and `parent`, and runs others as on an object of another class,
+such as `File`'s `path`, `Stream`'s `qualify` and the methods of the classes
+that ooRexx itself writes in Rexx, such as `CircularQueue`'s `size` and
+`DateTime`'s `year` ([rule](r:class.object.deviation.206)). Ruled by the owner
+on 2026-12-08 for `TimeSpan` and `DateTime` (#1401, #1432 and #1433), widened to
+every Rexx-written library method that uses its object's state on 2026-12-09
+(#1436), and narrowed on 2026-12-10 (#1436) so a method borrowed onto an
+instance of its class or a subclass runs in the class's scope.
+
+## 207. Withdrawn
+
+The recorded r13934 examples preserve TRACE and ADDRESS when control leaves interpreted text. See the [rule](r:instr.interpret.settings.transfer).
+
+## 208. CommandHandler~register, deregister and a handler's `==`
+
+`CommandHandler~register` and `deregister` tell a `.nil` handler apart by its
+identity and send the handler no `==`. ooRexx sends the handler `==` with `.nil`
+first, so an override sees the comparison: `register` refuses a handler whose
+`==` answers true with `SYNTAX 93.903`, and `deregister` takes such a handler
+off and then raises `SYNTAX 98.956`
+([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
+2026-12-09 (#1457), and for `deregister` on 2026-12-11 (#1510).
+
+## 209. SIGNAL timing and SIGL when a separate CALL handler raises a condition
+
+When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
+trap before the next instruction, just as it does for a plain routine call.
+For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
+more FINALLY instruction first and report its line in SIGL
+([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11
+(#1525).
+
+When an already-queued handler runs after the first executable clause at a
+SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
+On r13934 SIGL names the next clause. The control gives 11 on correxxt and
+12 on r13934 both with and without an intervening FINALLY.
+
+## 210. A DateTime period boundary outside the range
+
+`DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
+boundary they answer lies outside the range of a `DateTime`, and answer the
+last microsecond of 9999 as the end of a period that ends then. ooRexx raises
+`SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
+day, week, month or quarter is outside the range, and refuses `endOf` for a
+period that ends at the last microsecond of 9999. It also refuses both
+methods, whatever the shift, where the receiver's own week, decade, century or
+millennium starts before year 1 ([rule](r:class.datetime.deviation.210)).
+Ruled by the owner on 2026-12-11 (#1456).
+
+## 211. DateTime endOf's day abbreviation
+
+`DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
+takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
+and needs `DA` ([rule](r:class.datetime.deviation.211)). Ruled by the owner
+on 2026-12-11 (#1456).
+
+## 212. DateTime's negative first weekday
+
+A first weekday given to `DateTime`'s `startOf` or `endOf` raises `SYNTAX
+88.916` for a negative number, as for any other number outside 0 to 7. ooRexx
+takes a negative whole number and starts the week on the day it names modulo 7,
+while it refuses 8 and over ([rule](r:class.datetime.deviation.212)). Ruled by
+the owner on 2026-12-11 (#1456).
+
+## 213. An array read from a VariableReference
+
+Where an array is read from a `VariableReference`, it is read from the value of
+the variable: `DO OVER` a reference iterates the items of the array the variable
+holds, and `Method~new`, `Routine~new` and `sendWith` read their source or
+arguments from it. ooRexx raises `SYNTAX 98.913` for `DO OVER`, `SYNTAX 93.961`
+for `Method~new` and `Routine~new`, and `SYNTAX 88.913` for `sendWith`
+([rule](r:class.variablereference.deviation.213)).
+Ruled by the owner on 2026-12-11 (#1097).
+
+## 214. Withdrawn
+
+The other names a host lookup of the `rxsock` library reports, and the order of
+the host's addresses: the specification leaves both unspecified
+([the host rule](r:rxsock.sockets.host)). Withdrawn by the owner on 2026-12-12
+(#1551).
+
+## 215. An InetAddress keeps its value after a refused assignment
+
+An assignment to an attribute of an `InetAddress` from the `socket.cls` package
+that raises a condition leaves the attribute as it was. ooRexx stores the
+refused value before it raises the condition
+([rule](r:rxsock.socket.deviation.215)). Found in the review of #1532 and
+ruled by the owner on 2026-12-11 (#1557).
+
+## 216. An SMTP session's error number starts as the null string
+
+`smtperrno` of an `smtp` session from the `smtp.cls` package is the null string
+until a command has been answered, as the rxsock book says. ooRexx leaves the
+attribute unset, so that it answers its own name
+([rule](r:rxsock.smtp.deviation.216)). Ruled by the owner on 2026-12-11
+(#1550).
+
+## 217. SockGetHostId examines the last interface
+
+`SockGetHostId` of the `rxsock` library examines every entry of the interface
+list. ooRexx never examines the last entry, so where the only address outside
+the loopback range is there, it does not find it and answers an address that no
+interface has ([rule](r:rxsock.sockets.deviation.217)). Ruled by the owner on
+2026-12-11 (#1548).
+
+## 218. A MIME multipart takes its type
+
+`.mimemultipart~new` of the `mime.cls` package takes an optional content type,
+by default `multipart/mixed`, as the rxsock book says. ooRexx takes no
+argument and raises `SYNTAX 93.902` for one
+([rule](r:rxsock.mime.deviation.218)). Ruled by the owner on 2026-12-13
+(#1550).
+
+## 219. An SMTP session's local host is its name
+
+`localhost` of an `smtp` session from the `smtp.cls` package answers the local
+host's name as `SockGetHostName` answers it and cannot be assigned, as the
+rxsock book says. ooRexx answers a `HostInfo` for `127.0.0.1` and takes an
+assignment, after which `connect` raises `SYNTAX 97.1`
+([rule](r:rxsock.smtp.deviation.219)). Ruled by the owner on 2026-12-13
+(#1550).
+
+## 220. An SMTP session's response holds the last reply
+
+`response` of an `smtp` session from the `smtp.cls` package holds the text of
+the last reply that `connect` or `send` read, after its code, as the rxsock
+book says that it holds the parsed response to the last command. ooRexx leaves
+it the null string after `connect` and an empty `Array` after `send`
+([rule](r:rxsock.smtp.deviation.220)). Ruled by the owner on 2026-12-13
+(#1550).
+
+## 221. Withdrawn
+
+A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
+`Package` given only a name, find a macro in the macrospace as ooRexx does
+([the required rule](r:env.search.required)). Withdrawn (#1673).
+
+## 222. Network resolves no null string
+
+`resolve` of the `Network` class from the `oosockets.cls` package raises
+`SYNTAX 88.908` for a host that is the null string, as the ooSockets book says
+of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
+unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
+on 2026-12-15 (#1245).
+
+## 223. ooSockets methods without arguments take none
+
+A method of the `oosockets.cls` package that its book documents without
+arguments, such as `close`, `flush`, `description` or `localAddress`, raises
+`SYNTAX 93.902` when it is given one, as a built-in method does. ooRexx raises
+it for some of them, such as `shutdownInput` and the getters of attributes
+like `lineEnd` and `readTimeout`, and ignores the argument for the others,
+which then do what they do without it
+([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 224. Withdrawn
+
+A read or a write of a `TCPSocket` that waits while another activity closes
+the socket ends with the description `NOTREADY:closed` on correxxt and on
+ooRexx r14230. See the [rule for
+TCPSocket](r:oosockets.tcpsocket.close.others.description). Withdrawn on
+2026-12-21.
+
+## 225. bufferOutput takes no .nil
+
+Setting `bufferOutput` of a `TCPSocket` of the `oosockets.cls` package to
+`.nil` raises `SYNTAX 88.917`, as any other value that is not `.true`,
+`.false` or a positive whole number does. ooRexx raises `SYNTAX 97.1`
+([rule](r:oosockets.tcpsocket.deviation.225)). Ruled by the owner on
+2026-12-15 (#1245).
+
+## 226. select takes a collection's items
+
+`select` of the `Network` class from the `oosockets.cls` package takes the
+sockets of any collection from its items, a `Directory`'s and a `Stem`'s as
+well. ooRexx takes a `Directory`'s indexes and a `Stem`'s tails, and raises
+`SYNTAX 88.917` for them as items that are not sockets
+([rule](r:oosockets.network.deviation.226)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 227. read takes what has come since
+
+`read` of a `TCPSocket` of the `oosockets.cls` package returns, besides the
+bytes it has taken in already, what has come since, as far as it goes without
+waiting, as the ooSockets book's "the bytes that have come" says. ooRexx
+returns only the bytes it had taken in
+([rule](r:oosockets.tcpsocket.deviation.227)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 228. Withdrawn
+
+A value of `IP_TOS` outside 0 to 255 raises `SYNTAX 88.907` with the bounds on
+correxxt and on ooRexx r14230, as do values outside the bounds of
+`IPV6_TCLASS`, `IP_TTL` and `IPV6_UNICAST_HOPS`. See the [rule for the
+bounds](r:oosockets.options.range). Withdrawn on 2026-12-21.
+
+## 229. SO_LINGER takes a fraction of a second
+
+The option `SO_LINGER` of a `TCPSocket` of the `oosockets.cls` package takes
+its seconds with a fraction, as the `linger` attribute does, so that what it
+reads can be set again. ooRexx takes only whole seconds and raises
+`SYNTAX 88.917` for a fraction, though it reads the fraction `linger` was set
+to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 230. DNS answer codes 6 to 11 by their names
+
+The second item of `ADDITIONAL` of the error a `Network~lookup` of the
+`oosockets.cls` package raises for a name server's answer code from 6 to 11
+is the name the DNS gives that code (`YXDOMAIN`, `YXRRSET`, `NXRRSET`,
+`NOTAUTH`, `NOTZONE`, `DSOTYPENI`); `RCODE` and the number is kept for 12 to
+15, which have none. ooRexx writes `RCODE` and the number for 6 to 11 as
+well ([rule](r:oosockets.dns.deviation.230)). Ruled by the owner on
+2026-12-16 (#1245).
+
+## 231. A lookup's timeout is a SOCKET error
+
+A `Network~lookup` of the `oosockets.cls` package that runs out of time
+raises `SYNTAX 48.3` with `SOCKET` as the fifth item of `ADDITIONAL`, as the
+package's other waits that run out do. ooRexx gives `DNS` there
+([rule](r:oosockets.dns.deviation.231)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 232. An IPv4-mapped AAAA address in mixed form
+
+The `address` and `data` of an `AAAA` record that `Network~lookup` of the
+`oosockets.cls` package returns write an IPv4-mapped address with its last 32
+bits in dotted decimal (`::ffff:1.2.3.4`), as RFC 5952's section 5 recommends.
+ooRexx writes them as hexadecimal groups (`::ffff:102:304`)
+([rule](r:oosockets.dns.deviation.232)). Ruled by the owner on 2026-12-16
+(#1245).
+
+## 233. Withdrawn
+
+A `UDPSocket` made with `0.0.0.0` or `::` answers a sender from the address
+its datagram came to on correxxt and on ooRexx r14230. See the [rule for
+UDPSocket](r:oosockets.udpsocket.send.from.every). Withdrawn on 2026-12-21.
+
+## 234. Withdrawn
+
+A `UDPSocket`'s `peek` leaves an error the system reported for the next
+`receive` on correxxt and on ooRexx r14230. See the [rule for
+UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
+
+## 235. A blocked native call runs the others after a slice, and a callback's may return late
+
+While a call into a native library that is not built in, or a wait for an
+answer of the API service, keeps an activity off the interpreter, the other
+activities run on another thread only once it has done so for longer than a
+scheduling slice ([rule](r:native.threads.blocking.deviation.235)); a call
+that returns within the slice runs no other activity. ooRexx runs each
+activity on its own thread, so the others run throughout the call. Once the
+call has returned, its activity goes on as a ready activity does, also where
+the thread running the others is inside a nested construct, such as INTERPRET,
+a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
+lets it go on at once. A call made by a callback, where the thread that lent the
+baton for the callback runs the others, goes on only once that thread has left
+each nested construct it entered meanwhile (#1701); one there that waits for
+that activity waits until its wait ends some other way, or for ever. Ruled by
+the owner on 2026-12-16 (#1701). It held every call's activity back until such a
+construct ended, until the redesign that ruling called for narrowed it.
+
+## 236. A macro package that two activities load at once is installed once
+
+When a `::REQUIRES` directive, or `new` or `loadPackage` of `Package`, in one
+activity loads a macro from the macrospace as its package while a load of the
+same name in another activity waits for the macrospace and has not installed
+it, the later load is answered the package that the earlier installs: one
+package is installed, its prologue runs once, and both loads answer it
+([rule](r:env.search.required.deviation.236)). ooRexx installs a package for
+each such load, for a macro of either order, so that the two loads answer
+different packages, and runs the prologue of one of them or of both. Loads of
+the name that do not overlap answer one package on both. Ruled by the
+owner on 2026-12-17 (#1757).
+
+## 237. A HALT during a forwarded command is taken in the method that forwards it
+
+The classes of the interpreter that correxxt writes in Rexx behave as methods
+written in Rexx do in all that a program can see apart from their speed: the
+conditions they raise or leave untrapped, the HALT they take at their own
+clause boundaries, and the lines they add to a traceback. A HALT that a signal
+asks for while one of their methods runs is taken in that method and, where the
+method does not trap it, becomes `SYNTAX 4.1` in the code that sent the
+message. The method `command` of `NativeCommandHandler` is one of them
+([rule](r:class.nativecommandhandler.deviation.237)): a HALT that a signal asks
+for while it waits for the command it forwards ends that wait, and RC is `-4`,
+as for a command issued directly, but the HALT is taken in `command` and becomes
+`SYNTAX 4.1` in the handler that called it. The code that issued the command
+takes no HALT. So is the method `init` of the `CommandContext` that the
+interpreter makes for a command before it sends it to a handler written in
+Rexx: a HALT asked for while it runs becomes `SYNTAX 4.1` of the clause that
+issued the command. ooRexx's methods are native: the wait ends, RC is `0`, the
+handler sees nothing, and the code that issued the command takes the HALT, as
+it does for a command issued directly. A signal that comes while the clause that
+issues the command is evaluated, before any of these methods has been entered,
+asks for a HALT of the code that issued it in both: the forwarded command runs
+to its end, and that code takes the HALT afterwards. Ruled by the owner on
+2026-12-17 (#1799).
+
+## 238. A package native code loads is answered before another activity's prologue ends
+
+A load of a package by native code through the interface's `LoadPackage` or
+`LoadPackageFromData`, while another activity runs that package's prologue,
+answers the package at once, before the prologue has ended
+([rule](r:env.search.required.deviation.238)). ooRexx waits until the prologue
+has ended. A call into the interface is a callback from native code, so such
+a wait would be made with native code from outside the interpreter present and
+could keep the activity that runs the prologue from running; Deviation
+14 does not refuse a wait
+while such code is present, so the load could wait for ever. Ruled by the owner
+on 2026-12-17 (#1788); #1791 and #681, which let a buried activity run on,
+revisit it.
+
+## 239. An answer used as a truth value is read as an IF reads it
+
+Wherever an instruction or a built-in method uses the answer to a message as a
+truth value, correxxt reads it as the value of an IF is read
+([rule](r:expr.logical.truth)): an object counts as the string it converts to,
+an instance of a subclass of `String` counts as its own characters, and an
+answer that is then neither `0` nor `1` raises `SYNTAX 34`. ooRexx reads the
+answer otherwise in these places:
+
+* The `==` that a CATCH code that is not a string is sent
+  ([rule](r:instr.catch.deviation.239)): ooRexx matches only when it answers
+  the `.true` object, and takes every other answer, the string `1` included,
+  and no answer as no match without an error, where correxxt raises
+  `SYNTAX 34.1`, or `SYNTAX 91.999` for no answer.
+* The `isA` with the class `Collection` that the operations of
+  `OrderedCollection` send their argument
+  ([rule](r:class.orderedcollection.deviation.239)), and those of
+  `CircularQueue` ([rule](r:class.circularqueue.deviation.239)), the `hasIndex`
+  that `union` of `Collection` sends its copy of the receiver, the `isA` with
+  the class `Set` that `subset` of `Collection` sends its argument, and the
+  `hasItem` that it sends what the argument supplies
+  ([rule](r:class.collection.deviation.239)), and the `hasIndex` that `union` of
+  `Set` sends its copy of the receiver ([rule](r:class.set.deviation.239)):
+  ooRexx raises `SYNTAX 93.948` for an answer that is not a string, whatever
+  string it converts to, and sends an instance of a subclass of `String` the
+  operator it tests it with.
+* The `isA` that `register` of `CommandHandler` sends the handler
+  ([rule](r:class.commandhandler.deviation.239)), the `isA` and the `dimension`
+  that `of` of `MapCollection` sends an argument
+  ([rule](r:class.mapcollection.deviation.239)), the `isRedirected` that
+  `input`, `output` and `error` of `CommandContext` send the receiver and the
+  `isA` that its `raise` sends `additional`
+  ([rule](r:class.commandcontext.deviation.239)), the `isA` that `classType` and
+  `requestClassType` of `Validate` send
+  ([rule](r:class.validate.deviation.239)), the `isA` that `renameTo`,
+  `lastModified=`, `lastAccessed=`, `compareTo` and `writeLines` of `File` send
+  ([rule](r:class.file.deviation.239)), the `isA` that `compareTo` of `DateTime`
+  sends ([rule](r:class.datetime.deviation.239)), the `isA` that `-` and
+  `compareTo` of `TimeSpan` send ([rule](r:class.timespan.deviation.239)), and
+  the `isA` that `init` of `Alarm` and of `Ticker` sends the target
+  ([rule](r:class.alarm.deviation.239), [rule](r:class.ticker.deviation.239)):
+  ooRexx sends the answer the operator `\`, so an answer that does not define
+  it, `.nil` included, raises `SYNTAX 97.1`.
+
+Ruled by the owner on 2026-12-17 (#1806).
+
+## 240. A short escape in a DNS name is refused
+
+A name given to `Network~lookup` of the `oosockets.cls` package in which a
+`\` is followed by one or two digits and not a third raises `SYNTAX 88.917`,
+as a zone file's `\DDD` escape takes exactly three. ooRexx takes the digits as
+the label's text and asks for the name
+([rule](r:oosockets.dns.deviation.240)). Ruled by the owner on 2026-12-18
+(#1245).
+
+## 241. The session queue with no API service
+
+The `SESSION` queue works when the API service cannot be reached, whether no
+service runs and none can be started or its directory is refused (Deviation
+86): the queue is then kept in the program's process
+([rule](r:bif.rxqueue.session.deviation.241)). QUEUE and PUSH, and the
+`queue`, `push`, `lineOut` and `say` methods of a `.RexxQueue` on it, keep
+their lines, QUEUED and the `queued` method count them, and PULL, PARSE PULL
+and the `pull` method take them out. A command, which would share the queue,
+runs while the queue is empty and raises `SYNTAX 48.1` while it holds lines.
+A program that inherits the handle of a session queue in the environment
+variable `RXQUEUESESSION`, as one that a command of another program starts
+does when that program has a service, uses that queue, in the service, and
+with no service its QUEUE and PUSH raise `SYNTAX 48.1`, as in ooRexx.
+ooRexx keeps the `SESSION` queue in its service alone: with no service, QUEUE,
+PUSH and those methods raise `SYNTAX 48.1` with `RXAPI_NORXAPI`, and QUEUED
+answers `0`. The `lineIn` method on the empty `SESSION` queue is refused as a
+wait that nothing can end, exit code 120, as Deviation 20 says; ooRexx answers
+`.nil`. Ruled by the owner on 2026-12-18 (#1839).
+
+## 242. writeLines takes an Array subclass from request
+
+`File~writeLines` accepts an instance of a subclass of `Array` as the answer to
+the `request` with `ARRAY` that it sends the collection, since such an
+instance is an array, and writes its items; it sends the answer `hasIndex` for
+each position and reads that answer as an IF reads its value
+([rule](r:class.file.deviation.242)). ooRexx raises `SYNTAX 98.913` for such an
+answer and sends it no `hasIndex`. Ruled by the owner on 2026-12-18 (#1854).
+
+## 243. DO WITH: an index or item that answers nothing
+
+A supplier's `index` or `item` that answers nothing in a DO WITH loop raises
+`SYNTAX 91.999`, as the same message used as a term does, and the variable it
+was for keeps its value ([rule](r:instr.do.deviation.243)). ooRexx raises
+nothing: it drops that variable for the pass and goes on with the loop. Ruled
+by the owner on 2026-12-18 (#1863).
+
+## 244. A writeLines that raises leaves no file
+
+`File~writeLines` reads the collection and the strings of its items before it
+opens the file, so a call that raises neither creates the file nor changes one
+that exists ([rule](r:class.file.deviation.244)). ooRexx opens the file after
+it checks the mode and before it reads the collection: when it then raises,
+such as `SYNTAX 98.913` for a collection whose `request` answers no array, a
+file that did not exist is left behind empty, and with `Replace` an existing
+file is left emptied. Ruled by the owner on 2026-12-18 (#1855).
+
+## 245. A HALT pending as a CATCH or FINALLY clause starts
+
+A HALT that the host asks for while a clause runs, and that is still to be
+taken when the CATCH clause that takes the clause's condition, or the FINALLY
+clause that the clause left its block through, starts, is taken at the start
+of that CATCH or FINALLY clause, the clause boundary at which a host's request
+is raised: a `SIGNAL ON HALT` trap sees the line of the CATCH or FINALLY
+clause in `SIGL`, and a `CALL ON HALT` handler runs once the clause's first
+instruction has run ([rule](r:conc.halt.deviation.245)). ooRexx takes it one
+clause into the CATCH or FINALLY clause: the SIGNAL trap after the clause's
+first instruction, and the CALL handler after its second. Ruled by the owner
+on 2026-12-18 (#1883).
+
+## 246. A HALT pending at a CATCH after an INTERPRET
+
+A HALT that the host asks for while the last clause of the text of an
+INTERPRET runs, where that clause raises a condition that a CATCH clause
+takes, is taken at the start of the CATCH clause, as Deviation
+245 says, and a
+`CALL ON HALT` handler runs once the clause's first instruction has run, a SAY
+included ([rule](r:conc.halt.deviation.246)). ooRexx, where that first
+instruction is a SAY, raises the HALT while the SAY writes its line, where no
+trap for HALT is on. What ooRexx does depends on timing: in some runs it ends
+the program with Error 4.1 from the SAY's monitor before the line is written,
+in others it loses the HALT and prints only `end`. Ruled by the owner
+on 2026-12-18 (#1933).
+
+## 247. renameTo reads the argument's absolutePath
+
+`File~renameTo` moves the file to the path that the argument's `absolutePath`
+answers, so a subclass of `File` that overrides `absolutePath` decides where the
+file goes ([rule](r:class.file.deviation.247)). ooRexx sends the argument no
+`absolutePath` and moves the file to the path the instance was made with.
+Ruled by the owner on 2026-12-18 (#1917).
+
+## 248. A PEM key encrypted the older way is refused everywhere
+
+A private key that `TLSOptions~certificate` of the `oosockets.cls` package
+reads from PEM text encrypted in the older way, with `Proc-Type` and
+`DEK-Info` lines, raises `SYNTAX 48.4` on every system, as ooRexx's book says
+Windows refuses it. ooRexx on other systems decrypts it with the password and
+takes it ([rule](r:oosockets.tlsoptions.deviation.248)). Ruled by the owner on
+2026-12-18 (#1245).
+
+## 249. The key derivation budget
+
+A PKCS#12 keystore or an encrypted private key that `TLSOptions~trust` or
+`TLSOptions~certificate` of the `oosockets.cls` package reads, whose key
+derivations together take more than 10,000,000 iterations of their hash, raises
+`SYNTAX 48.4`, as a file made to stall its reader. ooRexx reads such a file
+([rule](r:oosockets.tlsoptions.deviation.249)). Ruled by the owner on
+2026-12-18 (#1245).
+
+## 250. Withdrawn
+
+The names in the data of an `SOA` record and the other types RFC 1035 defines
+with names are written out in full on correxxt and on ooRexx r14230. See the
+[rule for DNSRecord](r:oosockets.dns.record.rdata.names). Withdrawn on
+2026-12-21.
+
+## 251. A TLS name that is no host name is refused
+
+`startTLS` of the `oosockets.cls` package, given a name that is no host name
+or address, such as `""`, raises `SYNTAX 48.4` with `not a host name or
+address` before any handshake and closes the socket, and `TLSSocket~new` given
+such a host raises the same before it connects
+([rule](r:oosockets.tlssocket.deviation.251)). ooRexx r13934 starts the
+handshake with the name: with `""` it checks no name, so that a certificate
+made for another host is accepted, and another name is checked as a host name. Ruled by
+the owner on 2026-12-19 (#1245).
+
+## 252. Reads after a failed server handshake fail again at once
+
+After the handshake of a `TLSServerSocket`'s accepted socket has failed, every
+later read of the socket raises `NOTREADY` at once with the description
+`ERROR:TLS handshake failed:` and the failure's words, as the first did, and
+`chars` answers 0 ([rule](r:oosockets.tlsserversocket.deviation.252)). ooRexx
+r13934 fails only the first read: a later read waits out `readTimeout` and
+ends with `NOTREADY:TIMEOUT`, `chars` answers 1, and a read ends with
+`NOTREADY:EOF` only once the client has closed the connection. Ruled by the
+owner on 2026-12-19 (#1245).
+
+## 253. TLS records held after a write timed out
+
+Where a write of a `TLSSocket` has timed out with records that TLS has made
+and not written, `flush` waits for them and raises `NOTREADY` with
+`NOTREADY:TIMEOUT` if it cannot write them, and a `close` whose other end has
+gone before they were written reports `ERROR:ECONNRESET` and the system's
+words ([rule](r:oosockets.tlssocket.deviation.253)). ooRexx r13934 answers
+`READY:` from `flush` without writing them, and answers `READY:` from `close`
+and loses them. Ruled by the owner on 2026-12-19 (#1245).
+
+## 254. A UDP socket connected to itself loses its peer
+
+A `UDPSocket` with a peer that is connected to its own address and port raises
+`SYNTAX 48.3` with `ECONNREFUSED`, as ooRexx does, and has no peer afterwards:
+`connected` returns `.false` ([rule](r:oosockets.udpsocket.deviation.254)).
+ooRexx keeps `connected` at `.true`, although the system has dropped the old
+peer, so that its next `send` without a host and port raises `SYNTAX 48.3`.
+Ruled by the owner on 2026-12-19 (#1949).
+
+## 255. A position the system refuses moves nothing
+
+A `SEEK` by character to a position that the system refuses for the file, such
+as one past the largest file its file system can hold, answers 0, leaves both
+positions where they were and the state `ERROR` with the system's reason, and
+raises NOTREADY. A `CHAROUT` from such a `start` writes nothing and fails as a
+write does ([rule](r:bif.stream.deviation.255)). ooRexx answers and raises the
+same, but after the `SEEK` it answers -1 for the position, and the next
+`CHAROUT` lands where the stream's earlier operations leave it: at the end of
+the file after an open or a read, and one character past the position that an
+earlier `SEEK` set. After either refusal it can also leave the state
+`NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
+Ruled by the owner on 2026-12-21 (#1955).
+
+## 257. A queue time on Windows is a whole SYSTEMTIME
+
+On Windows, `RexxPullQueue` writes the time an item was queued as a
+`SYSTEMTIME` that holds the whole year and counts the month from 1 for January
+([rule](r:native.header.deviation.257)). ooRexx writes C's `struct tm` values
+into it unchanged: the year less 1900 and the month from 0, so an item queued
+in December 2026 reads as month 11 of year 126, and a program that adds 1900
+and 1 itself reads a wrong date from correxxt. Both write the weekday from 0
+for Sunday, the day of the month, the hour, minute and second, and 0
+milliseconds. The Unix `REXXDATETIME` and `RexxPullFromQueue` count as ooRexx
+does. ooRexx's Windows values come from a reading of the ooRexx 5.3.0 source
+that the owner approved, not from a run on Windows. Ruled by the owner on
+2026-12-21 (#1721).
+
+## 258. A failed connection to an unset address on macOS
+
+On macOS, a stream socket remains unbound and reusable after `SockConnect`
+fails with an address read as all zeros. In the observed ooRexx run, the socket
+received a local port and a subsequent connection failed with `EISCONN`. The
+owner ruled on 2026-12-21 that correxxt preserves the reusable socket state
+([rule](r:rxsock.sockets.deviation.258), #1894).
+
+## 259. YAML is read as its specification says
+
+Where ooRexx's `yaml.cls` reads valid YAML as something else than the YAML 1.2.2
+specification says, correxxt's follows the specification
+([rule](r:pkg.yaml.deviation.259)). The rule lists the kinds of text: flow
+collections with an anchor or a tag, pairs in flow sequences, keys without a
+value, folded blocks, tags, merge keys, long numbers and documents that are null.
+ooRexx reads such a text without an error and answers another object, often a
+string. Flow collections more than 255 deep are refused, a limit of the parser
+that ooRexx does not have. Ruled by the owner on 2026-12-23 (#2069).
+
+## 260. YAML that is written reads back as the same object
+
+correxxt's `yaml.cls` writes a negative number plain, and quotes each string that
+would be read as something else ([rule](r:pkg.yaml.deviation.260)). ooRexx's puts
+a negative number in quotes, which makes it a string for other YAML readers, and
+writes some strings, anchors and merged mappings so that they do not come back.
+A collection that is in more than one place gets an anchor also where the program
+gives none, so it is still one object when it is read, and a short text of nested
+aliases does not grow without bound when it is written again. The owner ruled on
+the negative numbers, the strings and the anchors on 2026-12-23 (#2069).
+
+## 261. CSV that is written is valid
+
+correxxt's `csvStream.cls` writes valid CSV and reads all of it
+([rule](r:pkg.csvstream.deviation.261)). ooRexx's writes some values, column names
+and rows so that the file cannot be read back or a row is lost, and answers
+`ERROR` as its state after a valid field with a line end in it. Its book promises
+the closing qualifier and fields with line ends. As there, a value that is a field
+in qualifiers already is written as it is, so it is read back without them. Ruled
+by the owner on 2026-12-23 (#2070).
+
+## 262. EXECIO loses no data
+
+correxxt's `EXECIO` ([rule](r:hostemu.index.deviation.262)) works in seven cases where
+ooRexx's loses data, refuses the work or hides an error. `HostEmu` stands for the
+command of that name in IBM's TSO/E and CMS, so IBM's manuals decide where they say
+something. TSO/E is the z/OS 2.1 TSO/E REXX Reference (SA32-0972-00), chapter 10,
+"EXECIO"; CMS is the z/VM 7.5 CMS Commands and Utilities Reference (SC24-6260-75),
+chapter 2, "EXECIO".
+
+* A file that the program may not write is read. ooRexx's refuses it. In TSO/E,
+  `DISKR` opens for input and only `DISKRU` for update. CMS opens a file for reading
+  when the first thing done to it is a read (z/VM 7.4 CMS Macros and Functions
+  Reference, SC24-6262-74, "FSREAD", usage note 16).
+* A line keeps what comes after a `'00'x`. ooRexx's cuts it there. Neither manual
+  gives that character a meaning in a line. In CMS a null line is one of length 0, and
+  a record can be made of nothing but `'00'x` ("FSREAD", usage note 7).
+* `SKIP LIFO` puts nothing on the queue. ooRexx's queues the lines. In both manuals
+  `SKIP` reads lines and puts them nowhere.
+* A number of lines above 2,147,483,647 is taken as it is. ooRexx's takes it modulo
+  4,294,967,296. CMS allows every whole number from 0 on and TSO/E every decimal
+  number, and neither names a limit.
+* `DISKW` without a line to write leaves a file alone that is not open: with a count of
+  0, and with `*` or a higher count where the queue is empty or the stem has no line.
+  ooRexx's makes the file, or empties it if it is there, so that a program that closes a
+  file twice loses it. Both manuals do no input or output for a count of 0 but to close
+  an open file, and in TSO/E to open one with `OPEN`, which `HostEmu` doesn't have.
+  TSO/E says the same of `*` without a line. For a higher count neither says what
+  becomes of the file, but CMS always writes behind what a file has, so it is never
+  emptied there. The owner chose IBM's rule on 2026-12-23.
+* A read that fails answers 103 and raises `FAILURE`. ooRexx's takes it for the end of
+  the file. In CMS it is 100 and the return code of the read, which is 3 for a failed
+  operation ("FSREAD"), and in TSO/E 20.
+* Lines that can't be written answer 113 on a full disk and 103 after any other error.
+  ooRexx's answers 0. Both manuals have a return code other than 0 for this, but not the
+  same one: 20 in TSO/E, and in CMS 100 and the return code of the write, which is 13
+  for a full disk and 3 for an input or output error. The owner chose CMS's on
+  2026-12-23.

@@ -1,0 +1,349 @@
+name: Windows port checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/windows-check.yml
+      - .gitmodules
+      - ci/windows-*
+      - ci/windows-*/**
+      - include/**
+      - .cargo/**
+      - Cargo.lock
+      - Cargo.toml
+      - src/**
+      - rust-toolchain.toml
+      - third_party/ooRexx
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One group per ref. Each run has its own runner and its own artifacts, and `cache: false` leaves no
+# shared cache, so nothing needs runs of different pull requests to queue behind each other. A
+# single global group let one pull request's pending run replace another's. Within a ref, a newer
+# pending run replaces an older pending one and a run in progress finishes.
+concurrency:
+  group: windows-cargo-check-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
+  # with the Windows calling convention; the `jit` job of `test.yml` runs them as tests on x86-64
+  # Linux. The library's tests do not build on Windows, so the cases run through a `rexx.exe`
+  # built with the feature. The script that checks them (`ci/jit-cases.rex`) runs on a `rexx.exe`
+  # built without it, so that its own loops are not compiled by what it tests.
+  # Debug, so the Cranelift verifier runs on every loop compiled.
+  jit:
+    name: Windows jit tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - name: Build rexx.exe with jit
+        run: cargo build --locked --target-dir target/jit -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --features correxxt/jit
+      - name: Build rexx.exe without jit, to run the checking script
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+      - name: JIT cases, debug
+        shell: pwsh
+        run: |
+          $driver = (Resolve-Path target/debug/rexx.exe).Path
+          $rexx = (Resolve-Path target/jit/debug/rexx.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'jit-cases'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          & $driver ci/jit-cases.rex $rexx $work src/correxxt/src/ir/drive/jit_cases/run src/correxxt/src/ir/drive/jit_cases/catch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  api-libraries:
+    name: Windows interpreter and library tests
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - run: cargo test --locked --lib -p correxxt-rxapi -p correxxt-capi-rxapi
+      - name: Test interpreter paths and search on Windows
+        shell: pwsh
+        run: |
+          @'
+          #[path = "src/correxxt/src/paths.rs"]
+          mod paths;
+          #[path = "src/correxxt/src/require.rs"]
+          mod require;
+          '@ | Set-Content -Encoding utf8 windows-path-tests.rs
+          rustc --edition=2024 --test windows-path-tests.rs -o windows-path-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./windows-path-tests.exe
+
+      - name: Build rexx.exe and the interpreter SDK
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
+      - name: Build and stage the x64 MSVC SDK
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path sdk/bin, sdk/lib | Out-Null
+          Copy-Item -Recurse include sdk/include
+          Copy-Item target/debug/rexx.exe,target/debug/rxapi.exe sdk/bin
+          foreach ($name in 'rexx', 'rexxapi') {
+            Copy-Item "target/debug/$name.dll" sdk/bin
+            $import = @("target/debug/$name.dll.lib", "target/debug/$name.lib") |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $import) { throw "Missing $name MSVC import library" }
+            Copy-Item $import "sdk/lib/$name.lib"
+          }
+
+      - name: Run the staged Windows interpreter
+        shell: pwsh
+        run: |
+          $rexx = (Resolve-Path sdk/bin/rexx.exe).Path
+          function Check-Rexx($expected, $arguments) {
+            $output = @(& $rexx @arguments)
+            if ($LASTEXITCODE -ne 0 -or $output.Count -ne 1 -or $output[0] -cne $expected) {
+              throw "Expected '$expected', got '$($output -join '|')' (exit $LASTEXITCODE)"
+            }
+          }
+          Check-Rexx '4' @('-e', 'say 2 + 2')
+          Check-Rexx 'local queue' @('-e', "queue 'local queue'; parse pull answer; say answer")
+          Check-Rexx 'child process' @('-e', "address system 'echo child process'")
+          $script = Join-Path $env:RUNNER_TEMP 'échantillon.rex'
+          'say 2 + 2' | Set-Content -Encoding ascii $script
+          Check-Rexx '4' @($script)
+          $wrong = Join-Path $env:RUNNER_TEMP 'wrong-interpreter'
+          New-Item -ItemType Directory -Path $wrong | Out-Null
+          Copy-Item $rexx "$wrong/rexx.exe"
+          Copy-Item sdk/bin/rexxapi.dll "$wrong/rexx.dll"
+          $diagnostic = (& "$wrong/rexx.exe" -e 'say 2 + 2' 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 1 -or $diagnostic -notmatch 'no matching interpreter library') {
+            throw "Expected rejection of a mismatched DLL, got: $diagnostic"
+          }
+          Write-Host 'The staged launcher rejected a mismatched DLL.'
+          exit 0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rexx-windows-x64
+          path: sdk/bin/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Link and run C clients against the SDK
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cl /nologo /W4 /WX /TP /c /I sdk\include /I sdk\include\platform\windows ci\windows-sdk-smoke.cpp /Fo:sdk-smoke.obj || exit /b 1
+          cl /nologo /W4 /WX /TC /c /I sdk\include /I sdk\include\platform\windows ci\windows-rxapi-smoke.c /Fo:rxapi-smoke.obj || exit /b 1
+          link /nologo /OUT:sdk\bin\sdk-smoke.exe sdk-smoke.obj sdk\lib\rexx.lib || exit /b 1
+          link /nologo /OUT:target\debug\rxapi-smoke.exe rxapi-smoke.obj sdk\lib\rexxapi.lib || exit /b 1
+          sdk\bin\sdk-smoke.exe || exit /b 1
+          target\debug\rxapi-smoke.exe || exit /b 1
+          cl /nologo /W4 /WX /LD /I sdk\include /I sdk\include\platform\windows ci\cli-registration.cpp sdk\lib\rexxapi.lib /link /OUT:sdk\bin\cli-registration.dll || exit /b 1
+          pushd sdk\bin
+          rexx.exe ..\..\ci\cli-registration.rex || exit /b 1
+          popd
+          del sdk\bin\cli-registration.dll
+          del sdk\bin\sdk-smoke.exe
+          cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-rexxutil-console.rex"
+          if errorlevel 1 (
+            echo RexxUtil console fixture failed at check %ERRORLEVEL%
+            exit /b 1
+          )
+          for %%p in (1252 437) do (
+            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
+          )
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
+          rustc --edition=2024 --test src\correxxt\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
+          target\debug\console-input-tests.exe || exit /b 1
+          echo RexxUtil console and key byte checks passed.
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: correxxt-sdk-windows-x64
+          path: sdk/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Exercise the Windows RXAPI service across processes
+        shell: pwsh
+        run: |
+          cargo build --locked -p correxxt-rxapi --bins
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p correxxt-rxapi --test windows_transport
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:REXX_API_DIR = Join-Path $env:RUNNER_TEMP "correxxt-rxapi-$env:GITHUB_RUN_ID"
+          $rexx = (Resolve-Path target/debug/rexx.exe).Path
+          $rxapi = (Resolve-Path target/debug/rxapi.exe).Path
+          try {
+            & $rexx -e "call rxqueue 'create', 'SMOKE'; call rxqueue 'set', 'SMOKE'; queue 'cross process'"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not write to the service' }
+            $lines = @(& $rexx -e "call rxqueue 'set', 'SMOKE'; if queued() <> 1 then exit 1; parse pull item; say item; call rxqueue 'delete', 'SMOKE'")
+            if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 1 -or $lines[0] -cne 'cross process') {
+              throw "Expected queue text, got '$($lines -join '|')'"
+            }
+            & $rexx -e "call rxqueue 'create', 'C_SMOKE'; call rxqueue 'set', 'C_SMOKE'; queue 'from the interpreter'"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the legacy C queue test' }
+            & ./target/debug/rxapi-smoke.exe C_SMOKE
+            if ($LASTEXITCODE -ne 0) { throw "Legacy C queue test failed ($LASTEXITCODE)" }
+          } finally {
+            & $rxapi --stop
+          }
+
+      - name: Exercise Windows RxSock TCP and UDP loopback
+        shell: pwsh
+        run: |
+          $rexx = Resolve-Path target/debug/rexx.exe
+          $smoke = Start-Process $rexx -NoNewWindow -PassThru -ArgumentList 'src/correxxt/tests/windows-rxsock-smoke.rex'
+          if (-not $smoke.WaitForExit(30000)) {
+            $smoke.Kill()
+            throw 'RxSock smoke timed out'
+          }
+          if ($smoke.ExitCode -ne 0) { throw "RxSock smoke failed at check $($smoke.ExitCode)" }
+
+      - name: Exercise Windows RexxUtil filesystem routines
+        shell: pwsh
+        run: |
+          $env:REXX_TEST_WINDOWS_VERSION = 'Windows ' + [Environment]::OSVersion.Version.ToString(3)
+          $env:REXX_TEST_SYSTEM_DIRECTORY = [Environment]::SystemDirectory
+          $env:REXX_TEST_BOOT_DRIVE = [IO.Path]::GetPathRoot($env:REXX_TEST_SYSTEM_DIRECTORY).TrimEnd([char]92)
+          $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot((Get-Location).Path))
+          $env:REXX_TEST_CURRENT_DRIVE = $drive.Name.TrimEnd([char]92)
+          $env:REXX_TEST_VOLUME_FORMAT = $drive.DriveFormat
+          $env:REXX_TEST_VOLUME_LABEL = $drive.VolumeLabel
+          $driveNames = [Environment]::GetLogicalDrives() | ForEach-Object { $_.TrimEnd([char]92) }
+          $env:REXX_TEST_USED_DRIVES = ($driveNames | Sort-Object) -join ' '
+          $env:REXX_TEST_FREE_DRIVES = ((65..90 | ForEach-Object { [string][char]$_ + ':' }) |
+            Where-Object { $_ -notin $driveNames }) -join ' '
+          $env:REXX_TEST_VOLUME_SIZE = $drive.TotalSize.ToString([cultureinfo]::InvariantCulture)
+          $probe = Join-Path $env:RUNNER_TEMP 'rexxutil-efs-probe'
+          $caseRoot = Join-Path $env:RUNNER_TEMP 'rexxutil-case-probe'
+          [IO.File]::WriteAllText($probe, 'test data')
+          New-Item -ItemType Directory -Path $caseRoot | Out-Null
+          $pipeName = 'correxxt-smoke-' + [Guid]::NewGuid().ToString()
+          $pipe = [IO.Pipes.NamedPipeServerStream]::new($pipeName)
+          $env:REXX_TEST_NAMED_PIPE = '\\.\pipe\' + $pipeName
+          try {
+            try {
+              [IO.File]::Encrypt($probe)
+              $env:REXX_TEST_EFS_PROBE = $probe
+            } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+              Write-Host 'The runner cannot encrypt a file on its temporary volume.'
+            }
+            $caseStatus = fsutil.exe file setCaseSensitiveInfo $caseRoot enable
+            if ($LASTEXITCODE -eq 0) {
+              $upper = [IO.Directory]::CreateDirectory((Join-Path $caseRoot 'Foo'))
+              $lower = [IO.Directory]::CreateDirectory((Join-Path $caseRoot 'foo'))
+              [IO.File]::WriteAllText((Join-Path $upper.FullName 'entry.txt'), 'upper')
+              [IO.File]::WriteAllText((Join-Path $lower.FullName 'entry.txt'), 'lower')
+              $env:REXX_TEST_CASE_PARENT = $caseRoot
+            } else {
+              Write-Host "The runner cannot enable case sensitivity for the live fixture: $caseStatus"
+            }
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-rexxutil-smoke.rex $env:RUNNER_TEMP
+            if ($LASTEXITCODE -ne 0) { throw "RexxUtil smoke failed at check $LASTEXITCODE" }
+            if ($env:REXX_TEST_CASE_PARENT) { Write-Host 'The case-sensitive NTFS sibling check passed.' }
+          } finally {
+            $pipe.Dispose()
+            Remove-Item -LiteralPath $probe
+            Remove-Item -LiteralPath $caseRoot -Recurse
+          }
+
+      - name: Exercise RexxUtil with a Windows print queue
+        shell: pwsh
+        timeout-minutes: 2
+        run: ci/windows-rexxutil-printers.ps1
+
+      - name: Verify Windows file timestamps across daylight saving time
+        shell: pwsh
+        run: |
+          $originalZone = (tzutil /g).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the Windows time zone' }
+          $dir = Join-Path $env:RUNNER_TEMP 'rexxutil-timezone'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          try {
+            tzutil /s 'Eastern Standard Time'
+            if ($LASTEXITCODE -ne 0) { throw 'Could not set the Windows time zone' }
+            foreach ($name in 'winter', 'summer', 'partial') {
+              [IO.File]::WriteAllText((Join-Path $dir $name), '')
+            }
+            $expected = @{
+              winter = '2024-01-15T17:00:00Z'
+              summer = '2024-07-15T16:00:00Z'
+              partial = '2024-01-15T17:00:00Z'
+            }
+            [IO.File]::SetLastWriteTimeUtc((Join-Path $dir 'partial'), [DateTimeOffset]::Parse($expected.summer).UtcDateTime)
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-rexxutil-timezone-smoke.rex $dir
+            if ($LASTEXITCODE -ne 0) { throw "RexxUtil timezone smoke failed at check $LASTEXITCODE" }
+            foreach ($name in $expected.Keys) {
+              $actual = [IO.File]::GetLastWriteTimeUtc((Join-Path $dir $name))
+              if ($actual -ne [DateTimeOffset]::Parse($expected[$name]).UtcDateTime) {
+                throw "Unexpected UTC timestamp for ${name}: $($actual.ToString('o'))"
+              }
+            }
+          } finally {
+            tzutil /s $originalZone
+            if ($LASTEXITCODE -ne 0) { throw 'Could not restore the Windows time zone' }
+            Remove-Item -LiteralPath $dir -Recurse
+          }
+
+      - name: Check out the pinned ooRexx sources
+        run: git submodule update --init --depth 1 -- third_party/ooRexx
+      - name: Build the pinned ooDialog packages and launchers
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          cmake -S ci\windows-oodialog -B oodialog-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCORREXXT_SDK=%CD%\sdk" "-DOOREXX_SOURCE=%CD%\third_party\ooRexx" || exit /b 1
+          cmake --build oodialog-build --parallel 2 || exit /b 1
+          for %%p in (oodialog ooshapes) do (
+            dumpbin /exports sdk\bin\%%p.dll | findstr /r /c:" RexxGetPackage$" || exit /b 1
+          )
+          for %%p in (ooDialog.exe ooDialog.com) do (
+            dumpbin /imports sdk\bin\%%p | findstr /i /c:"rexx.dll" || exit /b 1
+          )
+
+      - name: Generate the ooDialog class libraries
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $bin = (Resolve-Path sdk/bin).Path
+          $source = (Resolve-Path third_party/ooRexx/extensions/platform/windows/oodialog).Path
+          Copy-Item "$source/ooShapes.cls" $bin
+          Copy-Item ci/windows-oodialog/smoke.rex $bin
+          Push-Location $source
+          try {
+            & "$bin/rexx.exe" build_ooDialog_cls.rex $bin
+            if ($LASTEXITCODE -ne 0) { throw "ooDialog class generation failed ($LASTEXITCODE)" }
+          } finally { Pop-Location }
+          foreach ($class in 'ooDialog.cls', 'oodPlain.cls', 'oodWin32.cls') {
+            if (!(Test-Path "$bin/$class")) { throw "Missing $class" }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: correxxt-oodialog-windows-x64
+          path: sdk/bin/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Run the ooDialog launcher and exercise a dialog callback
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          Push-Location sdk/bin
+          try {
+            $version = @(& ./ooDialog.com --version)
+            if ($LASTEXITCODE -ne 0 -or ($version -join ' ') -notmatch 'ooDialog') {
+              throw "ooDialog launcher failed ($LASTEXITCODE): $($version -join '|')"
+            }
+            & ../../ci/windows-oodialog/smoke.ps1
+          } finally { Pop-Location }

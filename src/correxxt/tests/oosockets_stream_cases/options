@@ -1,0 +1,393 @@
+# spec: oosockets.options.names oosockets.options.family
+# spec: oosockets.options.readonly oosockets.options.absent oosockets.options.server
+# spec: oosockets.options.options oosockets.options.attributes oosockets.options.keepalive
+# spec: oosockets.options.linger.attribute oosockets.options.closed oosockets.options.nodelay
+# spec: oosockets.options.range oosockets.options.sizes oosockets.options.unknown
+# The options of the socket classes: the names, what each class has, what a
+# closed socket answers, and the attributes.
+
+# the names are matched in either case, and the tables have every one
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+t = c~options
+say t~items t~hasIndex("TCP_KEEPINTVL") t~hasIndex("SO_USELOOPBACK")
+say c~option("So_Type") c~option("so_reuseaddr")
+c~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 26 1 1
+out> STREAM 0
+
+# either name of a pair is the option of the socket's own family
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+say c~option("IPV6_UNICAST_HOPS", 9) c~option("IP_TTL")
+say c~option("IPV6_TCLASS", 32) c~option("IP_TOS")
+c~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 9 9
+out> 32 32
+
+# the options that can only be asked
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+call try 'c~option("SO_ERROR", 0)'
+call try 'c~option("SO_REUSEPORT", 0)'
+call try 'c~option("SO_REUSEADDR", 1)'
+call try 'c~option("IPV6_V6ONLY", 1)'
+call try 'c~option("SO_SNDTIMEO", 1)'
+call try 'srv~option("SO_RCVTIMEO", 1)'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.936
+out> 88.936
+out> 88.936
+out> 88.936
+out> 88.937
+out> 88.937
+
+# the name and the value are checked before the socket is
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+c~close
+call try 'c~option(.array~new)'
+call try 'c~option("SO_NOPE")'
+call try 'c~option("SO_RCVBUF", "big")'
+call try 'c~option("SO_KEEPALIVE", 1.5)'
+call try 'c~option("SO_KEEPALIVE", 2)'
+call try 'c~option("TCP_KEEPIDLE", 0)'
+call try 'c~option("SO_RCVBUF", 4096)'
+call try 'c~option("SO_KEEPALIVE", 1, 2)'
+srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.909
+out> 88.917
+out> 88.903
+out> 88.903
+out> 88.927
+out> 88.905
+out> 48.3
+out> 93.902
+
+# an option this system lacks raises 48.3 with ENOPROTOOPT; where the
+# system has it, it is on or off
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+signal on syntax
+v = c~option("SO_USELOOPBACK")
+say "ok" (v == 0 | v == 1)
+signal done
+syntax:
+o = condition("o")
+say "ok" (o~code == 48.3 & o~additional[2] == "ENOPROTOOPT")
+done:
+c~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> ok 1
+
+# a server sets an option on every address it listens on
+program
+srv = oo:TCPServerSocket~new(0)
+say srv~option("SO_KEEPALIVE", 1) srv~option("TCP_NODELAY", 1)
+say srv~options["SO_KEEPALIVE"] srv~options["SO_LINGER"]
+srv~close
+say srv~option("SO_LINGER") srv~option("SO_REUSEADDR") srv~option("SO_RCVBUF")
+say (srv~options["SO_TYPE"] == .nil) srv~receiveBufferSize
+signal on syntax
+srv~option("SO_TYPE")
+syntax:
+what = condition("o")~additional[1]
+say condition("o")~code left(what, pos(" (", what) - 1)
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1
+out> 1 0 0
+out> 0 0 1 0
+out> 1 0
+out> 48.3 SO_TYPE: socket is closed
+
+# the keep-alive numbers are .nil until set, and what was set after close
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+say (c~keepAliveIdle == .nil) (c~keepAliveInterval == .nil) c~keepAlive
+c~keepAlive = 1
+c~keepAliveIdle = 60
+say c~option("TCP_KEEPINTVL", 5) c~keepAliveInterval c~keepAliveIdle c~keepAlive
+call try 'c~keepAlive = "yes"'
+call try 'c~keepAliveCount = 2.5'
+c~close
+say c~keepAliveIdle c~keepAliveInterval (c~keepAliveCount == .nil) c~keepAlive
+say c~option("TCP_KEEPIDLE") c~option("SO_KEEPALIVE") c~option("TCP_NODELAY")
+call try 'c~keepAlive = 1'
+call try 'c~keepAliveIdle = 5'
+srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1 0
+out> 5 5 60 1
+out> 88.927
+out> 88.905
+out> 60 5 1 0
+out> 60 0 0
+out> 48.3
+out> 48.3
+
+# linger is .nil or seconds more than 0, set on a closed socket too
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+say (c~linger == .nil)
+c~linger = 2.5
+say c~linger c~option("SO_LINGER")
+call try 'c~linger = 0'
+call try 'c~linger = -1'
+call try 'c~linger = "soon"'
+c~linger = .nil
+say (c~linger == .nil) c~option("SO_LINGER")
+c~close
+c~linger = 3
+say c~linger c~option("SO_LINGER")
+srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1
+out> 2.5 1 2.5
+out> 88.917
+out> 88.917
+out> 88.917
+out> 1 0 0
+out> 3 1 3
+
+# SO_LINGER reads what can be set again, fractions of seconds included
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+c~linger = 0.5
+v = c~option("SO_LINGER")
+say v c~option("SO_LINGER", v) c~linger
+say c~option("SO_LINGER", "1 2.25") c~linger
+c~linger = "5.0"
+say c~option("SO_LINGER", c~option("SO_LINGER")) c~linger
+call try 'c~option("SO_LINGER", "1 0.0")'
+call try 'c~option("SO_LINGER", "2 1")'
+call try 'c~option("SO_LINGER", "1 1 1")'
+call try 'c~option("SO_LINGER", "1 soon")'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 0.5 1 0.5 0.5
+out> 1 2.25 2.25
+out> 1 5.0 5.0
+out> 88.937
+out> 88.917
+out> 88.917
+out> 88.917
+
+# noDelay set on a closed socket raises NOTREADY, as a write does
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+c~noDelay = .true
+say c~noDelay c~option("TCP_NODELAY")
+c~close
+call on notready name caught
+c~noDelay = 1
+say "after" c~noDelay c~state
+srv~close
+exit
+caught:
+say "NOTREADY" (condition("d") == c~string)
+return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1
+out> NOTREADY 1
+out> after 0 NOTREADY
+
+# each name of the traffic class and the hop limit takes its own bounds, checked before a closed socket is
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+call try 'c~option("IP_TOS", -1)'
+call try 'c~option("IP_TOS", 256)'
+call try 'c~option("IP_TOS", 0)'
+call try 'c~option("IPV6_TCLASS", -1)'
+call try 'c~option("IPV6_TCLASS", 256)'
+call try 'c~option("IP_TTL", 0)'
+call try 'c~option("IP_TTL", 1)'
+call try 'c~option("IP_TTL", 255)'
+call try 'c~option("IP_TTL", 256)'
+call try 'c~option("IPV6_UNICAST_HOPS", -2)'
+call try 'c~option("IPV6_UNICAST_HOPS", 256)'
+call try 'c~option("IPV6_UNICAST_HOPS", 9)'
+call try 'c~option("IP_TOS", "0300")'
+call try 'c~option("IP_TOS", 1.5)'
+c~close; srv~close
+call try 'c~option("IP_TOS", 300)'
+call try 'c~option("IP_TOS", 40)'
+exit
+try:
+  signal on syntax name bad
+  interpret "say" arg(1)
+  return
+bad: o = condition("o")
+  if o~code == 48.3 then say o~code o~additional[2]
+  else say o~code o~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.907 value 0 255 -1
+out> 88.907 value 0 255 256
+out> 0
+out> 88.907 value 0 255 -1
+out> 88.907 value 0 255 256
+out> 88.907 value 1 255 0
+out> 1
+out> 255
+out> 88.907 value 1 255 256
+out> 88.907 value -1 255 -2
+out> 88.907 value -1 255 256
+out> 9
+out> 88.907 value 0 255 0300
+out> 88.903 value 1.5
+out> 88.907 value 0 255 300
+out> 48.3 EBADF
+
+# a server's and a datagram socket's buffer sizes take what the attributes
+# take; a connection's any whole number, which goes to the system as it is
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+u = oo:UDPSocket~new(0, "127.0.0.1")
+m = oo:MulticastSocket~new(0)
+call try 'srv~option("SO_RCVBUF", 0)'
+call try 'srv~option("SO_SNDBUF", -1)'
+call try 'u~option("SO_RCVBUF", "x")'
+call try 'u~option("SO_SNDBUF", 0)'
+call try 'm~option("SO_RCVBUF", 1.5)'
+call try 'c~option("SO_RCVBUF", "x")'
+call asks 'c~option("SO_RCVBUF", 0)'
+call asks 'c~option("SO_SNDBUF", -1)'
+say datatype(u~option("SO_SNDBUF", 4096), "W") datatype(srv~option("SO_RCVBUF", 4096), "W")
+u~close
+call try 'u~option("SO_RCVBUF", 0)'
+c~close; srv~close; m~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code condition("o")~additional~makeString("L", " ")
+  return
+asks:
+  signal on syntax name refused
+  interpret arg(1)
+  say "asked the system"
+  return
+refused: e = condition("o")
+  if e~code~left(3) == "48." then say "asked the system"
+  else say e~code e~additional~makeString("L", " ")
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.905 receiveBufferSize 0
+out> 88.905 sendBufferSize -1
+out> 88.905 receiveBufferSize x
+out> 88.905 sendBufferSize 0
+out> 88.905 receiveBufferSize 1.5
+out> 88.903 value x
+out> asked the system
+out> asked the system
+out> 1 1
+out> 88.905 receiveBufferSize 0
+
+# an unknown option's name names the nearest of the package's classes the socket is an instance of
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+u = oo:UDPSocket~new(0, "127.0.0.1")
+m = .OwnMulticast~new(0)
+o = .OwnServer~new(0, "127.0.0.1")
+do s over c, srv, u, m, o
+  do
+    s~option("NO_SUCH")
+  catch e = syntax
+    parse value e~additional[2] with " ." class "~"
+    say e~code class
+  end
+end
+c~close; srv~close; u~close; m~close; o~close
+::requires "oosockets.cls" namespace oo
+::class OwnMulticast subclass oo:MulticastSocket
+::class OwnServer subclass oo:TCPServerSocket
+::class UDPSocket
+----
+rc> 0
+out> 88.917 TCPSocket
+out> 88.917 TCPServerSocket
+out> 88.917 UDPSocket
+out> 88.917 MulticastSocket
+out> 88.917 TCPServerSocket

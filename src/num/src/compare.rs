@@ -1,0 +1,216 @@
+//! Rexx comparison operators.
+
+use std::cmp::Ordering;
+
+use crate::{ArithError, Number};
+
+/// The twelve Rexx comparison operators. `\=`, `<>` and `><` all mean
+/// `NotEqual`.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum CompareOp {
+    Equal,
+    NotEqual,
+    Greater,
+    Less,
+    GreaterEqual,
+    LessEqual,
+    StrictEqual,
+    StrictNotEqual,
+    StrictGreater,
+    StrictLess,
+    StrictGreaterEqual,
+    StrictLessEqual,
+}
+
+impl CompareOp {
+    fn is_strict(self) -> bool {
+        use CompareOp::*;
+        matches!(
+            self,
+            StrictEqual
+                | StrictNotEqual
+                | StrictGreater
+                | StrictLess
+                | StrictGreaterEqual
+                | StrictLessEqual
+        )
+    }
+
+    /// Turns an already-computed `Ordering` into the boolean this operator
+    /// asks for. Shared by both families: numeric and strict comparisons
+    /// differ in how the `Ordering` is produced, not in how it is read.
+    pub(crate) fn holds(self, ord: Ordering) -> bool {
+        use CompareOp::*;
+        match self {
+            Equal | StrictEqual => ord.is_eq(),
+            NotEqual | StrictNotEqual => ord.is_ne(),
+            Greater | StrictGreater => ord.is_gt(),
+            Less | StrictLess => ord.is_lt(),
+            GreaterEqual | StrictGreaterEqual => ord.is_ge(),
+            LessEqual | StrictLessEqual => ord.is_le(),
+        }
+    }
+}
+
+/// Evaluates a Rexx comparison between two operand strings.
+pub fn compare(
+    a: &str,
+    b: &str,
+    digits: u64,
+    fuzz: u64,
+    op: CompareOp,
+) -> Result<bool, ArithError> {
+    compare_decoded(a.as_bytes(), None, b.as_bytes(), None, digits, fuzz, op)
+}
+
+/// [`compare`], over the bytes a Rexx string actually is.
+pub fn compare_bytes(
+    a: &[u8],
+    b: &[u8],
+    digits: u64,
+    fuzz: u64,
+    op: CompareOp,
+) -> Result<bool, ArithError> {
+    compare_decoded(a, None, b, None, digits, fuzz, op)
+}
+
+/// [`compare_bytes`], for a caller that already holds one or both operands' parsed
+/// `Number`. `None` means that the operand is parsed here where a numeric operator
+/// needs its value.
+pub fn compare_decoded(
+    a: &[u8],
+    a_number: Option<&Number>,
+    b: &[u8],
+    b_number: Option<&Number>,
+    digits: u64,
+    fuzz: u64,
+    op: CompareOp,
+) -> Result<bool, ArithError> {
+    if op.is_strict() {
+        return Ok(compare_strings(a, b, op));
+    }
+
+    let mut parsed_a = None;
+    let mut parsed_b = None;
+    let a_number = a_number.or_else(|| {
+        parsed_a = parse_bytes(a);
+        parsed_a.as_ref()
+    });
+    let b_number = b_number.or_else(|| {
+        parsed_b = parse_bytes(b);
+        parsed_b.as_ref()
+    });
+
+    match (a_number, b_number) {
+        (Some(na), Some(nb)) => Ok(op.holds(numeric_order(na, nb, digits, fuzz)?)),
+        _ => Ok(compare_strings(a, b, op)),
+    }
+}
+
+/// The comparison as text: the strict family, and what a non-strict operator
+/// answers when an operand is not a number.
+pub fn compare_strings(a: &[u8], b: &[u8], op: CompareOp) -> bool {
+    if op.is_strict() {
+        op.holds(a.cmp(b))
+    } else {
+        op.holds(string_order(a, b))
+    }
+}
+
+/// [`compare_strings`] against the null string, on either side, for the
+/// operators that need no ordering: equal by the string rule is all blanks,
+/// equal strictly is empty. `None` for an ordering operator, which
+/// [`compare_strings`] answers.
+pub fn compare_with_null(a: &[u8], op: CompareOp) -> Option<bool> {
+    let blank = || a.iter().all(|byte| is_blank(*byte));
+    match op {
+        CompareOp::Equal => Some(blank()),
+        CompareOp::NotEqual => Some(!blank()),
+        CompareOp::StrictEqual => Some(a.is_empty()),
+        CompareOp::StrictNotEqual => Some(!a.is_empty()),
+        _ => None,
+    }
+}
+
+/// The non-strict comparison of two numbers.
+pub fn compare_numbers(
+    a: &Number,
+    b: &Number,
+    digits: u64,
+    fuzz: u64,
+    op: CompareOp,
+) -> Result<bool, ArithError> {
+    debug_assert!(
+        !op.is_strict(),
+        "a strict comparison compares spellings and has no numeric arm"
+    );
+    Ok(op.holds(numeric_order(a, b, digits, fuzz)?))
+}
+
+/// `Number::parse_bytes`, named locally for the call sites above.
+fn parse_bytes(bytes: &[u8]) -> Option<Number> {
+    Number::parse_bytes(bytes)
+}
+
+/// The order of two numbers at `digits` and `fuzz`: num.comparison.numeric,
+/// num.comparison.fuzz.
+fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Ordering, ArithError> {
+    todo!()
+}
+
+/// The bytes the text rule of the non-strict operators takes as blank.
+fn is_blank(byte: u8) -> bool {
+    byte == b' ' || byte == b'\t'
+}
+
+/// The order of two byte strings by the text rule of the non-strict operators:
+/// the chapter on comparison expressions.
+fn string_order(a: &[u8], b: &[u8]) -> Ordering {
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Against the null string, on either side, the shortcut answers what
+    /// the string rule answers, and declines exactly the ordering operators.
+    #[test]
+    fn a_comparison_with_the_null_string_answers_what_the_string_rule_answers() {
+        use CompareOp::*;
+        let ops = [
+            Equal,
+            NotEqual,
+            Greater,
+            Less,
+            GreaterEqual,
+            LessEqual,
+            StrictEqual,
+            StrictNotEqual,
+            StrictGreater,
+            StrictLess,
+            StrictGreaterEqual,
+            StrictLessEqual,
+        ];
+        let texts: &[&[u8]] = &[
+            b"", b" ", b"\t", b"  \t ", b"a", b" a", b"a ", b"\ta\t", b"\n", b"\r", b"\x0b",
+            b"\x0c", b"\0", b" \n ", b"0", b"\xa0", b"\x1f",
+        ];
+        let mut answered = 0;
+        for text in texts {
+            for op in ops {
+                if let Some(holds) = compare_with_null(text, op) {
+                    answered += 1;
+                    assert_eq!(holds, compare_strings(text, b"", op), "{text:?} {op:?} ''");
+                    assert_eq!(holds, compare_strings(b"", text, op), "'' {op:?} {text:?}");
+                } else {
+                    assert!(!matches!(
+                        op,
+                        Equal | NotEqual | StrictEqual | StrictNotEqual
+                    ));
+                }
+            }
+        }
+        assert_eq!(answered, texts.len() * 4);
+    }
+}

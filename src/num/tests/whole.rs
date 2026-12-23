@@ -1,0 +1,149 @@
+//! `Number::whole_value` and `whole_i64`. The expected values are
+//! what a Rexx program shows for the same operation.
+
+use correxxt_num::{ARGUMENT_DIGITS, Number};
+
+const TRACE_DIGITS: usize = 9;
+
+fn whole(text: &str, digits: usize) -> Option<i64> {
+    Number::parse(text)?.whole_value(digits)
+}
+
+#[test]
+fn a_whole_number_may_be_written_any_way_rexx_writes_one() {
+    assert_eq!(whole("12", ARGUMENT_DIGITS), Some(12));
+    assert_eq!(whole("1e2", ARGUMENT_DIGITS), Some(100));
+    assert_eq!(whole("0009", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("9.0", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("9.", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("+9", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("+ 9", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("  +   9  ", ARGUMENT_DIGITS), Some(9));
+    assert_eq!(whole("- 9", ARGUMENT_DIGITS), Some(-9));
+}
+
+#[test]
+fn a_number_that_is_not_whole_has_no_whole_value() {
+    assert_eq!(whole("9.5", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("1e-2", ARGUMENT_DIGITS), None);
+    assert_eq!(whole(".9", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("0.4", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("-.5", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("1.5", TRACE_DIGITS), None);
+    assert_eq!(whole("1.4", TRACE_DIGITS), None);
+}
+
+#[test]
+fn the_conversion_rounds_to_the_precision_before_asking_if_it_is_whole() {
+    assert_eq!(whole("999999999.4", TRACE_DIGITS), Some(999_999_999));
+    assert_eq!(whole("1.0000000001", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("0.9999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("999999999.6", TRACE_DIGITS), None);
+    assert_eq!(whole("99999999.6", TRACE_DIGITS), None);
+    assert_eq!(
+        whole("999999999999999999.4", ARGUMENT_DIGITS),
+        Some(999_999_999_999_999_999)
+    );
+    assert_eq!(whole("1.0000000000000000001", ARGUMENT_DIGITS), Some(1));
+    assert_eq!(whole("0.99999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("0.99999999989", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("0.9999999994", TRACE_DIGITS), None);
+    assert_eq!(whole("0.99999999899", TRACE_DIGITS), None);
+    assert_eq!(whole("0.4999999999", TRACE_DIGITS), None);
+    assert_eq!(whole("1.0000000004", TRACE_DIGITS), Some(1));
+}
+
+#[test]
+fn the_digit_limit_is_the_precision_the_caller_passed() {
+    assert_eq!(
+        whole("123456789012345678", ARGUMENT_DIGITS),
+        Some(123_456_789_012_345_678)
+    );
+    assert_eq!(whole("1234567890123456789", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("1000000000000000000", ARGUMENT_DIGITS), None);
+    assert_eq!(whole("123456789", TRACE_DIGITS), Some(123_456_789));
+    assert_eq!(whole("1234567890", TRACE_DIGITS), None);
+    assert_eq!(whole("1E18", ARGUMENT_DIGITS), None);
+    assert_eq!(
+        whole("1e17", ARGUMENT_DIGITS),
+        Some(100_000_000_000_000_000)
+    );
+    assert_eq!(whole("1e9", TRACE_DIGITS), None);
+    assert_eq!(whole("1e8", TRACE_DIGITS), Some(100_000_000));
+}
+
+#[test]
+fn zero_is_zero_however_it_is_spelled() {
+    assert_eq!(whole("0", ARGUMENT_DIGITS), Some(0));
+    assert_eq!(whole("0.000", ARGUMENT_DIGITS), Some(0));
+    assert_eq!(whole("-0", ARGUMENT_DIGITS), Some(0));
+    assert_eq!(whole("0e9999", ARGUMENT_DIGITS), Some(0));
+    assert_eq!(whole("- 0", ARGUMENT_DIGITS), Some(0));
+}
+
+#[test]
+fn a_negative_whole_number_keeps_its_sign() {
+    assert_eq!(whole("-9", TRACE_DIGITS), Some(-9));
+    assert_eq!(whole("-1e2", TRACE_DIGITS), Some(-100));
+    assert_eq!(whole("-999999999.4", TRACE_DIGITS), Some(-999_999_999));
+}
+
+#[test]
+fn a_fraction_that_rounds_to_one_is_one_for_either_sign() {
+    assert_eq!(whole("0.9999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("-0.9999999999", TRACE_DIGITS), Some(1));
+    assert_eq!(whole("0.0000000000", TRACE_DIGITS), Some(0));
+}
+
+#[test]
+fn acceptance_and_conversion_are_separate_questions() {
+    assert!(Number::parse("1234567890123456789012345678901234567890").is_some());
+    assert_eq!(
+        whole("1234567890123456789012345678901234567890", ARGUMENT_DIGITS),
+        None
+    );
+    assert!(Number::parse("abc").is_none());
+    assert!(Number::parse("-1e").is_none());
+    assert!(Number::parse("9 5").is_none());
+}
+
+#[test]
+fn whole_i64_agrees_with_building_the_number() {
+    let mut converted = 0usize;
+    let mut refused = 0usize;
+    for digits in [1usize, 2, 3, 9, 17, 18, 19, 40] {
+        for value in [
+            0i64,
+            1,
+            -1,
+            9,
+            -9,
+            10,
+            99,
+            -100,
+            1000,
+            1234,
+            -1234,
+            999_999_999,
+            1_000_000_000,
+            999_999_999_999_999_999,
+            1_000_000_000_000_000_000,
+            -999_999_999_999_999_999,
+            -1_000_000_000_000_000_000,
+            i64::MAX,
+            i64::MIN,
+        ] {
+            let built = Number::from_i64(value).whole_value(digits);
+            let fast = correxxt_num::whole_i64(value, digits);
+            assert_eq!(fast, built, "value {value}, digits {digits}");
+            if fast.is_some() {
+                assert_eq!(fast, Some(value), "value {value}, digits {digits}");
+                converted += 1;
+            } else {
+                refused += 1;
+            }
+        }
+    }
+    assert!(converted > 0, "nothing in the grid converted");
+    assert!(refused > 0, "nothing in the grid was refused");
+}

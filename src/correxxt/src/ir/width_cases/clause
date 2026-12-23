@@ -1,0 +1,143 @@
+# A clause past a width of one clause raises SYNTAX 5 when it runs, at that
+# clause: the clauses before it have run, the body's own trap sees it with SIGL
+# at the clause, and a clause that never runs never raises. Each case lowers
+# the registers to 64, which the nested sum below passes and the built-in
+# bodies a run enters do not.
+
+# the clause raises 5 where it stands, after the clauses before it ran
+program registers=64
+signal on syntax
+say 'before'
+x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+say 'after'
+exit
+syntax: say rc condition('o')~code sigl
+----
+rc> 0
+out> before
+out> 5 5.0 3
+
+# a clause that never runs never raises
+program registers=64
+say 'first'
+if 0 then x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+say 'second'
+exit
+x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+----
+rc> 0
+out> first
+out> second
+
+# an INTERPRET string's clause raises 5 after the string's earlier clauses ran
+# The running body's trap sees it with SIGL at the INTERPRET.
+program registers=64
+signal on syntax
+interpret 'say 1;' copies('x = 1 + (', 64) '1' copies(')', 64)
+say 'not here'
+exit
+syntax: say rc sigl
+----
+rc> 0
+out> 1
+out> 5 2
+
+# a traced clause echoes before it raises
+# The string is compiled under TRACE R, so the clause's echo is an op of its
+# region: its `*-*` line comes before the error's own.
+program registers=64
+trace r
+interpret 'x =' copies('1 + (', 64) '1' copies(')', 64)
+----
+rc> 251
+err>      2 *-* interpret 'x =' copies('1 + (', 64) '1' copies(')', 64)
+err>        >>>   "x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + ( 1 ))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+err>      2 *-* x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + ( 1 ))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+err>      2 *-* x = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + ( 1 ))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+err>      2 *-* interpret 'x =' copies('1 + (', 64) '1' copies(')', 64)
+err> Error 5 running /w/case.rex line 2:  System resources exhausted.
+
+# a refused clause leaves nothing behind in the body-wide tables
+# Each body width is lowered to what the program takes without the refused
+# clause, so an entry the refused clause left behind would refuse the body when
+# it is entered. The clause after the trap takes its entries and runs.
+program registers=64 constants=49 arithmetic_sites=5 send_sites=50 call_sites=2
+signal on syntax
+zp = 5 + 1; zq = zp~abs; zr = abs(1)
+say 'c01' 'c02' 'c03' 'c04' 'c05' 'c06' 'c07' 'c08' 'c09' 'c10' 'c11' 'c12' 'c13' 'c14' 'c15' 'c16' 'c17' 'c18' 'c19' 'c20' 'c21' 'c22' 'c23' 'c24' 'c25' 'c26' 'c27' 'c28' 'c29' 'c30' 'c31' 'c32' 'c33' 'c34' 'c35' 'c36' 'c37' 'c38' 'c39' 'c40' 'c41' 'c42' 'c43' 'c44' 'c45' 'c46' 'c47' 'c48'
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs; zq = zp~abs
+zs = 'b' + 2 + zp~sign + g(3) + .true + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+exit
+syntax:
+zt = 7 + 8 + zp~sign + min(9) + .false
+say 'v ran' zt rc sigl
+----
+rc> 0
+out> c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 c29 c30 c31 c32 c33 c34 c35 c36 c37 c38 c39 c40 c41 c42 c43 c44 c45 c46 c47 c48
+out> v ran 25 5 10
+
+# a refused block header opens its guard, whose CATCH clauses catch its 5
+# The header's 5 is raised where its expressions are evaluated, which the
+# block's CATCH clauses cover. Past the CATCH clause, the END closes the block
+# and the clause after it runs; a FINALLY clause runs, and the END raises the
+# 5 it held again, where the body's own trap sees it.
+program registers=64
+signal on syntax
+do i = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) to 3
+  say 'not here'
+catch syntax
+  say 'loop caught' rc
+end
+say 'after the loop'
+select case 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  when 1 then say 'not here'
+  otherwise say 'not here'
+catch syntax
+  say 'select caught' rc
+end
+say 'after the select'
+do i = 1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (1 + (,
+  1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) to 3
+  say 'not here'
+finally
+  say 'finally'
+end
+say 'not here'
+exit
+syntax: say rc condition('o')~code
+----
+rc> 0
+out> loop caught 5
+out> after the loop
+out> select caught 5
+out> after the select
+out> finally
+out> 5 5.0

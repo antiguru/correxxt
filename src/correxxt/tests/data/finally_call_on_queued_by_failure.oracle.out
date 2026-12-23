@@ -1,0 +1,9 @@
+handler 14 no-such-file.txt
+handler 14 no-such-file-2.txt
+clause, sigl 14
+caught 42
+clause before the trap
+trapped 42 26
+handler 32 no-such-file.txt
+handler 37 no-such-file.txt
+clause before the exit

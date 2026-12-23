@@ -1,0 +1,620 @@
+# Each side's rexxc compiles the fixture's programs, and each side's rexx
+# then runs its own images. The recorded block is the oracle's, with the
+# side's directory as DIR.
+
+compile
+observe.rex
+observe.rxo
+-s
+----
+rc> 0
+
+compile
+observe.rex
+observee.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+levels.rex
+levels.rxo
+-s
+----
+rc> 0
+
+compile
+debug.rex
+debug.rxo
+-s
+----
+rc> 0
+
+compile
+interpret.rex
+interpret.rxo
+-s
+----
+rc> 0
+
+compile
+lib.rex
+lib.rxo
+-s
+----
+rc> 0
+
+compile
+lib.rex
+libe.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+uses.rex
+usese.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+install.rex
+install.rxo
+-s
+----
+rc> 0
+
+compile
+frames.rex
+frames.rxo
+-s
+----
+rc> 0
+
+compile
+fail.rex
+fail.rxo
+-s
+----
+rc> 0
+
+compile
+fail.rex
+faile.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+named.rex
+named.rxo
+-s
+----
+rc> 0
+
+compile
+named.rex
+namede.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+sub/p.rex
+sub/p.rxo
+-s
+----
+rc> 0
+
+compile
+entries.rex
+entries.rxo
+-s
+----
+rc> 0
+
+compile
+options.rex
+options.rxo
+-s
+----
+rc> 0
+
+compile
+options.rex
+optionse.rxo
+-s
+-e
+----
+rc> 0
+
+compile
+optdirective.rex
+optdirective.rxo
+-s
+----
+rc> 0
+
+# SOURCELINE, PARSE SOURCE, the package's and a routine's source, 40.34,
+# TRACE R and TRACE I, and an error's traceback.
+rexx
+observe.rxo
+----
+rc> 215
+out> sl() 0
+out> ps LINUX COMMAND DIR/observe.rxo
+out> pkgsrc 0
+out> ctxsrc 0
+out> rsrc 0
+out> in r
+out> cond 40.34
+out> tb 1
+out>     10 *-* <no source>
+out> 3
+out> raise
+err>     27 *-*   <no source>
+err>     17 *-* <no source>
+err> Error 41 running DIR/observe.rxo line 27:
+err> Error 41.1:
+
+rexx
+observee.rxo
+----
+rc> 215
+out> sl() 0
+out> ps LINUX COMMAND DIR/observee.rxo
+out> pkgsrc 0
+out> ctxsrc 0
+out> rsrc 0
+out> in r
+out> cond 40.34
+out> tb 1
+out>     10 *-* <no source>
+out> 3
+out> raise
+err>     27 *-*   <no source>
+err>     17 *-* <no source>
+err> Error 41 running DIR/observee.rxo line 27:
+err> Error 41.1:
+
+# A method's, a routine's and the program's traceback lines, and an
+# INTERPRET string, which shows its own text.
+rexx
+levels.rxo
+----
+rc> 215
+out> R
+out> 2
+out> sub
+out> |
+out> DIR/levels.rxo
+out> 0
+out> 0
+out> 0
+out> rt
+err>      3 *-* say 1+1
+err>        >>>   "2"
+err>     17 *-* <no source>
+err>     20 *-* <no source>
+err>     25 *-* call rt
+err>     25 *-* <no source>
+err>      9 *-* <no source>
+err> Error 41 running DIR/levels.rxo line 17:
+err> Error 41.1:
+
+# A restored routine's and method's >I> and <I< lines still print.
+rexx
+entries.rxo
+----
+rc> 0
+out> in rt
+out> 2
+out> trapped 40.1
+err>        >I>
+err>        <I<
+err>        >I>
+err>        <I<
+err>        >I>
+err>        <I<
+
+# Interactive trace pauses only inside an INTERPRET string.
+rexx stdin=typed.txt
+debug.rxo
+----
+rc> 0
+out> a
+out> b
+out> x
+out> c
+out> typed
+out> d
+out> ?R
+err>        +++ "LINUX COMMAND DIR/debug.rxo"
+err>      5 *-* say "c";
+err>        >>>   "c"
+err> +++
+err>      5 *-* say "d"
+err>        >>>   "d"
+
+rexx
+interpret.rxo
+----
+rc> 0
+out> 0
+out> 0
+out> lab
+out> back
+out> 3
+out>      5 *-* x = 1 + "z"
+out>      5 *-* <no source>
+out> 5
+err>      2 *-* say sourceline();
+err>        >>>   "0"
+err>      2 *-* say .context~package~sourceSize;
+err>        >>>   "0"
+err>      2 *-* call lab;
+err>      2 *-* say "back"
+err>        >>>   "back"
+err>      3 *-* interpret "say 1+2"
+err>        >>>   "say 1+2"
+err>      3 *-* say 1+2
+err>        >>>   "3"
+err>      5 *-* x = 1 + "z"
+
+# The command line, an external CALL, ::REQUIRES, newFile, the array forms
+# of .Routine~new, .Method~new, .Package~new and loadPackage, and the string
+# form of .Package~new, which is source.
+rexx
+routes.rex
+----
+rc> 0
+out> lib main 0
+out> 1 call
+out> lib main 0
+out> libret
+out> 2 req
+out> pub 0
+out> 3 rnf
+out> lib main 0
+out> libret
+out> 0 0
+out> 4 mnf
+out> 0
+out> 5 rnew
+out> lib main 0
+out> libret
+out> rn
+out> 6 mnew
+out> 0 mn
+out> 7 pnew
+out> lib main 0
+out> 1 0 pa
+out> 8 lp
+out> lib main 0
+out> 1 0
+out> 9 pstr
+out> 0 1
+out> 10 fn
+out> pub 0
+out> 11 cls
+out> hi
+
+# A binary image given as an array of lines is source.
+rexx
+binary.rex
+----
+rc> 243
+err>      2 *-* /**/@
+err>      1 *-* r = .Routine~new('rb', .stream~new('lib.rxo')~arrayin)
+err> Error 13 running rb line 2:
+err> Error 13.1:
+
+# A restored executable inherits no context.
+rexx
+context.rex
+----
+rc> 0
+out> routine src callerfn
+out> method src 1
+out> trap1 43.1
+out> trap2 98.985
+
+rexx
+method.rex
+----
+rc> 0
+out> d 0
+out> trap2 43.1
+out>      1 *-* <no source>
+out>      6 *-* say 'method rxo' .k~new~zz
+
+rexx
+install.rxo
+----
+rc> 158
+err>      2 *-* <no source>
+err> Error 98 running DIR/install.rxo line 2:
+err> Error 98.909:
+
+rexx
+frames.rxo
+----
+rc> 0
+out>      1 *-* <no source>
+out> 1
+out>      4 *-*   <no source>
+out>      2 *-* <no source>
+
+rexx
+external.rex
+----
+rc> 0
+out> in fail
+out>      2 *-* <no source>
+out>      2 *-* call 'fail.rxo'
+out> in fail
+out>      2 *-* <no source>
+out>      5 *-* x = fail.rxo()
+
+rexx
+requires.rex
+----
+rc> 215
+out> in fail
+err>      2 *-* <no source>
+err>      2 *-* ::requires 'fail.rxo'
+err> Error 41 running DIR/fail.rxo line 2:
+err> Error 41.1:
+
+rexx
+prologue.rex
+----
+rc> 159
+out> in fail
+out>      2 *-* <no source>
+out>      2 *-* p = .Package~new('pk', .stream~new('faile.rxo')~arrayin)
+err>      4 *-* say .Routine~newFile('fail.rxo')~name
+err> Error 97 running DIR/prologue.rex line 4:
+err> Error 97.1:
+
+# rexx -o and -od reach a program only when it is compiled: an image
+# neither takes them nor spends the count, so the source it requires does.
+rexx
+-o
+digits 5
+options.rex
+----
+rc> 0
+out> main 5 SCIENTIFIC
+out> req 9 SCIENTIFIC
+
+rexx
+-o
+digits 5
+options.rxo
+----
+rc> 0
+out> main 9 SCIENTIFIC
+out> req 5 SCIENTIFIC
+
+rexx
+-o
+digits 5
+optionse.rxo
+----
+rc> 0
+out> main 9 SCIENTIFIC
+out> req 5 SCIENTIFIC
+
+rexx
+-od
+digits 7 form engineering
+optdirective.rxo
+----
+rc> 0
+out> 12 SCIENTIFIC
+
+rexx
+-od
+digits 7 form engineering
+optdirective.rex
+----
+rc> 0
+out> 12 ENGINEERING
+
+# Review Focus 5: names resolve from the image's own directory.
+rexx
+sub/p.rxo
+----
+rc> 0
+out> p helper
+out> in ext
+out> extret
+
+rexx
+relative.rex
+----
+rc> 0
+out> p helper
+out> in ext
+out> extret
+
+# Review Focus 2: source whose first line starts with the tag.
+rexx
+tagline.rex
+----
+rc> 243
+err>      1 *-* /**/@
+err> Error 13 running DIR/tagline.rex line 1:
+err> Error 13.1:
+
+# rexxc translates an image it is given as source.
+rexxc
+lib.rxo
+copy.rxo
+-s
+----
+rc> 243
+err>      2 *-* /**/@
+err> Error 13 running DIR/lib.rxo line 2:
+err> Error 13.1:
+
+rexxc
+libe.rxo
+-s
+----
+rc> 243
+err>      2 *-* /**/@
+err> Error 13 running DIR/libe.rxo line 2:
+err> Error 13.1:
+
+# A routine restored from an image and run by Routine~call keeps the name
+# rexxc gave it, the path of the file it translated; called by name it is
+# named by the call.
+rexx
+names.rex
+----
+rc> 0
+out> newfile DIR/named.rex | DIR/named.rex | named.rxo
+out> new DIR/named.rex | DIR/named.rex | rn
+out> call named.rxo | named.rxo | DIR/named.rxo
+out> in fail
+out>      2 *-* <no source>
+out>      6 *-* .Routine~newFile('fail.rxo')~call
+
+# The string of -o goes to the first program translated from source: an image
+# takes none of it. (env.invocation.rexxc.options)
+compile
+optmain.rex
+optmain.rxo
+-s
+----
+rc> 0
+
+compile
+optonly.rex
+optonly.rxo
+-s
+----
+rc> 0
+
+rexx
+-o
+digits 5
+optmain.rxo
+----
+rc> 0
+out> ra 5
+out> rb 9
+out> main 9
+out> ext 9
+out> back
+
+rexx
+-od
+digits 5
+optmain.rxo
+----
+rc> 0
+out> ra 5
+out> rb 5
+out> main 9
+out> ext 5
+out> back
+
+rexx
+-o
+digits 5
+optonly.rxo
+----
+rc> 0
+out> only 9
+out> ext 5
+
+rexx
+-od
+digits 5
+optonly.rxo
+----
+rc> 0
+out> only 9
+out> ext 5
+
+# A name without an ending does not find an image whose name ends in .rxo.
+# (env.invocation.rexxc.run)
+compile
+fail.rex
+solo.rxo
+-s
+----
+rc> 0
+
+rexx
+solo
+----
+rc> 253
+err> Error 3:
+err> Error 3.901:
+
+# What a program can still read from its image: the source of the routines
+# and methods and of the package is empty, but the data of a ::RESOURCE and
+# the values of ::ANNOTATE directives are kept. (env.invocation.rexxc.source)
+compile
+data.rex
+data.rxo
+-s
+----
+rc> 0
+
+rexx
+data.rxo
+----
+rc> 0
+out> psl []
+out> rs 1 line one -- not a comment
+out> pa 1
+out> ra 1 0
+out> ca 1 0
+
+# An image that records 6.07 (r[env.invocation.rexxc.required-level]) runs,
+# in both forms.
+compile
+level607.rex
+level607.rxo
+-s
+----
+rc> 0
+
+compile
+level607.rex
+level607e.rxo
+-s
+-e
+----
+rc> 0
+
+rexx
+level607.rxo
+----
+rc> 0
+out> caught USER OOPS thrown
+out> finally
+out> c.rex
+out> External routine "F" failed.
+out> caught syntax
+
+rexx
+level607e.rxo
+----
+rc> 0
+out> caught USER OOPS thrown
+out> finally
+out> c.rex
+out> External routine "F" failed.
+out> caught syntax

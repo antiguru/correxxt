@@ -1,0 +1,15 @@
+[package]
+name = "correxxt-oracle"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Runs a Rexx program under an interpreter and captures stdout, stderr and exit status"
+publish = false
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.6", features = ["process"] }
+
+[lints]
+workspace = true

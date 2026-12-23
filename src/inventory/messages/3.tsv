@@ -1,0 +1,7 @@
+3	0	Failure during initialization.
+3	1	Program file "&1" cannot be read.
+3	900	&1.
+3	901	Program "&1" not found.
+3	902	Output file "&1" cannot be written.
+3	903	Program "&1" is in a format this interpreter cannot run.
+3	905	Compiled program "&1" has an invalid encoding.

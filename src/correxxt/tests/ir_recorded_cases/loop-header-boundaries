@@ -1,0 +1,346 @@
+# Where a DO/LOOP header's clause boundaries fall, which is the axis a
+# flattened header can get wrong and no shape case asks about.
+
+# a call on handler queued by a TO expression
+# The handler is queued while the header is being evaluated and has to run
+# before the first body clause reads the variable it sets -- both passes print
+# `set`. A header whose clause never ends would print `unset` twice.
+program
+call on user zx name h
+zv = 'unset'
+do i = 1 to raiser()
+  say 'body' zv
+end
+say 'after' zv
+exit
+raiser:
+raise user zx return 2
+h:
+zv = 'set'
+return
+----
+rc> 0
+out> body set
+out> body set
+out> after set
+
+# a handler queued by a TO expression that queues again
+# The premise a single boundary per construct gets wrong: `h` runs at the
+# header's boundary and its own RAISE queues `zy`, which nothing at that same
+# boundary delivers. SIGL 4 is the first body clause, so the second delivery is
+# the *next* boundary rather than the header's own -- and a header that
+# delivered both would report 3.
+program
+call on user zx name h
+call on user zy name g
+do i = 1 to raiser()
+  nop
+end
+say 'after'
+exit
+raiser:
+raise user zx return 1
+h:
+raise user zy return 1
+g:
+say 'G ran' sigl
+return
+----
+rc> 0
+out> G ran 4
+out> after
+
+# the same requeue with zero passes
+# The row above with `raiser` returning 0 instead of 1, so the loop runs no
+# pass and no body clause stands between the two deliveries. SIGL 6 names the
+# `say` after the loop, not the `end` on line 5 and not the `do` on line 3, and
+# `after` prints before `G ran 6` rather than after it. The row above, with one
+# pass, reports `G ran 4` and prints it first, so it does not cover this shape.
+program
+call on user zx name h
+call on user zy name g
+do i = 1 to raiser()
+  nop
+end
+say 'after'
+exit
+raiser:
+raise user zx return 0
+h:
+raise user zy return 1
+g:
+say 'G ran' sigl
+return
+----
+rc> 0
+out> after
+out> G ran 6
+
+# a call on handler failing at a DO header's own boundary
+# The failure the handler raises is attributed to the clause whose boundary ran
+# it, which is the DO's own -- the defect one construct over was a promoted IF
+# recording its own failure site but not its boundary's.
+program
+call on user zx name h
+call on user zy name g
+zv = 'unset'
+zw = raiser()
+do
+say 'body'
+end
+say 'after' zv zw
+exit
+raiser:
+raise user zx return 5
+h:
+zv = 'set'
+raise user zy return 1
+g:
+say 'G ran' sigl
+return
+----
+rc> 0
+out> G ran 5
+out> body
+out> after set 5
+
+# The `END`'s own boundary, which only a second requeue reaches. The first
+# delivery is owed to the `do` on line 5 and the second to the `end` on line 6,
+# so both land before the `say` that follows the block.
+program
+call on user zx name h
+call on user zy name g
+call on user zw name k
+zn = raiser1()
+do
+end
+say 'after' zn
+exit
+raiser1:
+raise user zx return 5
+h:
+raise user zy return 1
+g:
+say 'G ran' sigl
+raise user zw return 1
+k:
+say 'K ran' sigl
+return
+----
+rc> 0
+out> G ran 5
+out> K ran 6
+out> after 5
+
+# The `DO UNTIL`, which runs the other way. The `UNTIL` test is the `END`'s own
+# clause and takes the first delivery at line 6; the requeue is owed to the
+# `say` on line 7, so that line prints before its handler rather than after.
+program
+call on user zx name h
+call on user zy name g
+zv = 'unset'
+do until raiser1() > 0
+nop
+end
+say 'after' zv
+exit
+raiser1:
+raise user zx return 5
+h:
+say 'H ran' sigl
+zv = 'set'
+raise user zy return 1
+g:
+say 'G ran' sigl
+return
+----
+rc> 0
+out> H ran 6
+out> after set
+out> G ran 7
+
+program not-oracle-bytes=loop-header-traceback-indent
+call on user zx name h
+do i = 1 to raiser()
+  nop
+end
+say 'after'
+exit
+raiser:
+raise user zx return 1
+h:
+say 1/0
+return
+----
+rc> 214
+err>     10 *-*     say 1/0
+err>      2 *-* do i = 1 to raiser()
+err> Error 42 running /nonexistent/ir-dual-case.rex line 10:
+err> Error 42.3:
+
+# a call on handler queued by a WHILE condition
+# A different boundary from the header's: the re-test before pass 2 is its own
+# clause, and the handler it queues runs before that pass's body. So pass 1
+# reads `unset` and pass 2 reads `set`, which no single delivery point produces.
+program
+call on user zx name h
+zn = 0
+zv = 'unset'
+do while zn < 2 & cond()
+  zn = zn + 1
+  say 'pass' zn zv
+end
+say 'after' zv
+exit
+cond:
+if zn = 1 then raise user zx return 1
+return 1
+h:
+zv = 'set'
+return
+----
+rc> 0
+out> pass 1 unset
+out> pass 2 set
+out> after set
+
+# a handler queued by a WHILE condition that queues again
+# The re-queue at the per-pass boundary rather than at the header's. `zn` is 0
+# when `cond` raises, so this is the *first* test, whose clause is the DO's own
+# -- and SIGL 5 is the END, the clause of the boundary that took the second
+# delivery. The loop then runs one pass and stops.
+program
+call on user zx name h
+call on user zy name g
+zn = 0
+do while cond()
+  zn = zn + 1
+end
+say 'after' zn
+exit
+cond:
+if zn = 0 then raise user zx return 1
+return 0
+h:
+raise user zy return 1
+g:
+say 'G ran' sigl
+return
+----
+rc> 0
+out> G ran 5
+out> after 1
+
+# a call on handler queued by an UNTIL condition
+# UNTIL's own test is a third boundary, and SIGL 5 is the END rather than the
+# DO: an UNTIL is reached from whichever instruction transferred control back to
+# the loop, and after a pass that fell through that is the END.
+program
+call on user zx name h
+zn = 0
+do until done()
+  zn = zn + 1
+end
+say 'after' zn
+exit
+done:
+if zn = 1 then raise user zx return 0
+return zn >= 2
+h:
+say 'H ran' sigl
+return
+----
+rc> 0
+out> H ran 5
+out> after 2
+
+# a call on handler queued by a DO OVER target
+# The same header boundary for the one LoopKind whose header value survives the
+# whole construct: the target is bound to the control variable on the single
+# pass, and the handler still runs before that pass's body.
+program
+call on user zx name h
+zv = 'unset'
+do qq over raiser()
+  say 'body' qq zv
+end
+say 'after' zv
+exit
+raiser:
+raise user zx return 'T'
+h:
+zv = 'set'
+return
+----
+rc> 0
+out> body T set
+out> after set
+
+# procedure as a loop body's first instruction
+# A loop body does not inherit the first-instruction permission any more than a
+# branch does, so this is 17.1 -- the observable that says the header's promoted
+# clause spends the permission exactly as the unpromoted instruction did.
+program
+call sub 1
+exit
+sub:
+  do i = 1 to 1
+    procedure
+  end
+  return
+----
+rc> 239
+err>      5 *-*     procedure
+err>      1 *-* call sub 1
+err> Error 17 running /nonexistent/ir-dual-case.rex line 5:
+err> Error 17.1:
+
+# a TO bound that is not numeric
+# The header's own failure, attributed to the DO clause and echoed with the
+# clause text up to the END of the header.
+program
+do i = 1 to 'a'
+  nop
+end
+----
+rc> 215
+err>      1 *-* do i = 1 to 'a'
+err> Error 41 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 41.1:
+
+# a bad TO bound in front of a BY with a side effect
+# **The row that says each header value is validated before the next one is
+# evaluated.** `zf` says so when it runs, and it never runs: the TO bound fails
+# first. A stream that evaluated every value and then validated them would
+# print `zf ran` before the same error.
+program
+do i = 1 to 'a' by zf()
+  nop
+end
+exit
+zf:
+say 'zf ran'
+return 1
+----
+rc> 215
+err>      1 *-* do i = 1 to 'a' by zf()
+err> Error 41 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 41.1:
+
+# a bad TO bound under trace r
+# **The row that says each header value is echoed before it is validated.** The
+# `>K>  "TO"` line is printed for the very value that then fails, so an echo
+# emitted after the validation would be missing here and nowhere else -- every
+# other traced header row echoes values that all pass.
+program
+trace r
+do i = 1 to 'a' by 2
+  nop
+end
+----
+rc> 215
+err>      2 *-* do i = 1 to 'a' by 2
+err>        >K>   "TO" => "a"
+err>      2 *-* do i = 1 to 'a' by 2
+err> Error 41 running /nonexistent/ir-dual-case.rex line 2:
+err> Error 41.1:

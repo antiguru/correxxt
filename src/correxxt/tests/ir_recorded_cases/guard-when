@@ -1,0 +1,304 @@
+# A `GUARD ... WHEN` runs its condition on every test, the first and each
+# one after a wake: one of reads and operators from the side table while
+# `TRACE` shows no intermediates, and from its value region otherwise.
+
+# a condition true at once, under trace r
+program
+say .g~new~m
+::class g
+::method init
+  expose n
+  n = 2
+::method m
+  expose n
+  trace r
+  guard on when n * 2 = 4 & n > 1
+  return n
+----
+rc> 0
+out> 2
+err>        >I>
+err>      9 *-* guard on when n * 2 = 4 & n > 1
+err>        >K>   "WHEN" => "1"
+err>     10 *-* return n
+err>        >>>   "2"
+err>        <I<
+
+# trace i: the condition's intermediates
+program
+say .g~new~m
+::class g
+::method init
+  expose n s.
+  n = 2; s.2 = 'x'
+::method m
+  expose n s.
+  trace i
+  guard off when s.n == 'x'
+  return n
+----
+rc> 0
+out> 2
+err>        >I>
+err>      9 *-* guard off when s.n == 'x'
+err>        >C>   S.N => "S.2"
+err>        >V>   S.N => "x"
+err>        >L>   "x"
+err>        >O>   "==" => "1"
+err>        >K>   "WHEN" => "1"
+err>     10 *-* return n
+err>        >V>   N => "2"
+err>        >>>   "2"
+err>        <I<
+
+# a condition that is not 0 or 1
+program
+say .g~new~m
+::class g
+::method m
+  expose x
+  x = 'abc'
+  guard on when x
+  return 'no'
+----
+rc> 222
+err>      6 *-* guard on when x
+err>      1 *-* say .g~new~m
+err> Error 34 running /nonexistent/ir-dual-case.rex line 6:
+err> Error 34.902:
+
+# NOVALUE raised in the condition, trapped and not
+program
+o = .g~new
+say o~m
+say o~k
+::class g
+::method m
+  expose v
+  signal on novalue
+  drop v
+  guard on when v = 1
+  return 'no'
+novalue: return 'novalue' condition('d') sigl
+::method k
+  expose v
+  drop v
+  guard on when v = 'V'
+  return 'k' v
+----
+rc> 0
+out> novalue V 9
+out> k V
+
+# a syntax error in the condition, trapped by the caller
+program
+signal on syntax
+say .g~new~m
+exit
+syntax: say 'syntax' rc condition('o')~code sigl; exit
+::class g
+::method m
+  expose z
+  z = 0
+  guard on when 1 / z > 0
+  return 'no'
+----
+rc> 0
+out> syntax 42 42.3 2
+
+# a condition false at first, retested after each store until it holds
+program
+o = .pp~new
+o~start('pong')
+do i = 1 to 5
+  o~ping(i)
+end
+say o~last
+::class pp
+::method init
+  expose turn last
+  turn = 0; last = 0
+::method ping
+  expose turn last
+  use arg i
+  guard on when turn = 0
+  last = i; turn = 1
+::method pong
+  expose turn last
+  do 5
+    guard on when turn = 1 & last > 0
+    turn = 0
+  end
+::method last
+  expose turn last
+  guard on when turn = 0
+  return last
+----
+rc> 0
+out> 5
+
+# a reference argument names the exposed variable the condition watches
+program
+say .g~new~m
+::class g
+::method init
+  expose x
+  x = 1
+::method m
+  expose x
+  guard on when check(>x)
+  return 'passed'
+::routine check
+  use arg r
+  return r~value = 1
+----
+rc> 0
+out> passed
+
+# a condition that calls, under trace i: the call's lines and the `>K>` line
+# on every test, the first and the one after a wake from another activity
+program
+o = .g~new
+m = o~start('waiter')
+call SysSleep 0.05
+o~set
+say m~result
+::class g
+::method init
+  expose v
+  v = 0
+::method set unguarded
+  expose v
+  v = 1
+::method waiter
+  expose v
+  trace i
+  guard off when check(v)
+  trace o
+  return 'passed'
+::routine check
+  return arg(1) = 1
+----
+rc> 0
+out> passed
+err>        >I>
+err>     16 *-* guard off when check(v)
+err>        >V>   V => "0"
+err>        >A>   "0"
+err>        >F>   CHECK => "0"
+err>        >K>   "WHEN" => "0"
+err>        >V>   V => "1"
+err>        >A>   "1"
+err>        >F>   CHECK => "1"
+err>        >K>   "WHEN" => "1"
+err>     17 *-* trace o
+
+# a comma list: a false item ends the test, and the items after it do not
+# run; each item that ran shows its `>>>` line
+program
+o = .g~new
+m = o~start('waiter')
+call SysSleep 0.05
+o~set
+say m~result
+::class g
+::method init
+  expose v
+  v = 0
+::method set unguarded
+  expose v
+  v = 1
+::method waiter
+  expose v
+  trace r
+  guard off when s('a', 1), s('b', v), s('c', 1)
+  trace o
+  return 'passed'
+::routine s
+  say 'item' arg(1) arg(2)
+  return arg(2)
+----
+rc> 0
+out> item a 1
+out> item b 0
+out> item a 1
+out> item b 1
+out> item c 1
+out> passed
+err>        >I>
+err>     16 *-* guard off when s('a', 1), s('b', v), s('c', 1)
+err>        >>>   "1"
+err>        >>>   "0"
+err>        >K>   "WHEN" => "0"
+err>        >>>   "1"
+err>        >>>   "1"
+err>        >>>   "1"
+err>        >K>   "WHEN" => "1"
+err>     17 *-* trace o
+
+# a comma-list item that is not 0 or 1 raises 34.6, whatever the keyword
+program
+say .g~new~m
+::class g
+::method m
+  expose x
+  x = 'abc'
+  guard on when 1, x
+  return 'no'
+----
+rc> 222
+err>      6 *-* guard on when 1, x
+err>      1 *-* say .g~new~m
+err> Error 34 running /nonexistent/ir-dual-case.rex line 6:
+err> Error 34.6:
+
+# a condition re-tested after a pinned wait: the guard is reached from a
+# method a native method calls, so its wait holds the activity's Rust frames
+program
+o = .g~new
+m = o~start('waiter')
+call SysSleep 0.05
+o~set
+say m~result
+::class g
+::method init
+  expose v
+  v = 0
+::method set unguarded
+  expose v
+  v = 1
+::method waiter unguarded
+  a = .array~of(2, 1)
+  a~sortWith(self)
+  return a~makeString('l', ' ')
+::method compare unguarded
+  expose v
+  use arg l, r
+  guard off when check(v)
+  return l - r
+::routine check
+  say 'check' arg(1)
+  return arg(1) = 1
+----
+rc> 0
+out> check 0
+out> check 1
+out> 1 2
+
+# a condition that raises under a CATCH clause is caught once
+program
+say .g~new~m
+::class g
+::method m
+  expose z
+  z = 0
+  do
+    guard on when 1, 1 / z > 0
+  catch c = syntax
+    say 'caught' c~code
+  end
+  return 'after'
+----
+rc> 0
+out> caught 42.3
+out> after

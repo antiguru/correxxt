@@ -1,0 +1,15 @@
+[package]
+name = "correxxt-lib"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The Rexx-written class library sources correxxt runs at start-up"
+
+[build-dependencies]
+# The library is parsed when it is built, and its parse embedded as an image.
+correxxt-parse.workspace = true
+
+[lints]
+workspace = true

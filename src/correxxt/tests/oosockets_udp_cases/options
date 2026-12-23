@@ -1,0 +1,100 @@
+# spec: oosockets.udpsocket.options oosockets.options.datagram oosockets.udpsocket.sendtimeout
+# spec: oosockets.multicastsocket.closed oosockets.multicastsocket.interface
+# The options of the datagram sockets, a closed MulticastSocket, and the
+# interfaces a MulticastSocket takes.
+
+# the package's own options, and the refused ones
+program
+u = .UDPSocket~new(0, "127.0.0.1")
+say u~option("SO_SNDTIMEO") u~option("SO_REUSEPORT") u~option("so_type")
+call try 'u~option("SO_RCVTIMEO", 1)'
+call try 'u~option("SO_SNDTIMEO", 1)'
+call try 'u~option("SO_REUSEADDR", 1)'
+do
+  u~option("TCP_NODELAY")
+catch c = syntax
+  say c~code c~additional[1]~word(1)
+end
+u~option("SO_BROADCAST", 1)
+say u~broadcast
+t = .UDPSocket~options
+say t["SO_TYPE"] t["SO_LINGER"] t["SO_REUSEADDR"] (t["SO_RCVBUF"] >= 131072)
+m = .MulticastSocket~new(0, "127.0.0.1")
+say m~option("SO_REUSEADDR") m~option("SO_REUSEPORT") m~options["SO_TYPE"]
+u~close; m~close
+call try 'u~broadcast = 1'
+call try 'u~sendBufferSize = 4096'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  c = condition("o")
+  say c~code c~additional[1]~word(1) c~additional[2]
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 0 0 DGRAM
+out> 88.937 SO_RCVTIMEO the receiveTimeout attribute
+out> 88.937 SO_SNDTIMEO the sendTimeout attribute
+out> 88.936 SO_REUSEADDR The NIL object
+out> 48.3 TCP_NODELAY:
+out> 1
+out> DGRAM The NIL object 0 1
+out> 1 1 DGRAM
+out> 48.3 the EBADF
+out> 48.3 the EBADF
+
+# a closed MulticastSocket keeps its settings, and refuses to change them
+program
+m = .MulticastSocket~new(0)
+m~timeToLive = 5; m~loopback = .false; m~networkInterface = "127.0.0.1"
+port = m~localPort
+m~close
+say m~timeToLive m~loopback m~networkInterface
+call try 'm~timeToLive = 3'
+call try 'm~joinGroup("239.255.42.3", "127.0.0.1")'
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  c = condition("o")
+  say c~code (c~additional[1] = "the UDP socket is closed (port" port")")
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 5 0 127.0.0.1
+out> 48.3 1
+out> 48.3 1
+
+# an interface by an address of it, and one that is not the machine's
+program
+m = .MulticastSocket~new(0)
+m~joinGroup("239.255.42.4", "127.0.0.1")
+m~leaveGroup("239.255.42.4", "127.0.0.1")
+call try 'm~joinGroup("239.255.42.4", "nosuch0")'
+call try 'm~joinGroup("239.255.42.4", "192.0.2.77")'
+call try 'm~networkInterface = "nosuch0"'
+say "["m~networkInterface"]"
+m~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad:
+  c = condition("o")
+  say c~code c~additional[1]~word(5) c~additional[2]
+  return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 48.3 nosuch0 ENXIO
+out> 48.3 192.0.2.77 ENXIO
+out> 48.3 nosuch0 ENXIO
+out> []

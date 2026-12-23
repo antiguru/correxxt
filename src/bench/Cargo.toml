@@ -1,0 +1,23 @@
+[package]
+name = "correxxt-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Benchmark harness for correxxt"
+publish = false
+
+[dependencies]
+correxxt-cast.workspace = true
+correxxt-oracle.workspace = true
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "interpreter"
+harness = false
+
+[lints]
+workspace = true

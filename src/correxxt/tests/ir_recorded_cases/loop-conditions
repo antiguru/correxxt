@@ -1,0 +1,791 @@
+# A `WHILE`/`UNTIL` condition that calls or sends runs from the loop's test
+# region; under `TRACE I` or interactive debug, and where its clause can change
+# the setting, it runs from its value region, as a comma list always does.
+
+# a sending WHILE re-tested at the DO, after an END and after an ITERATE,
+# under trace r: the `>K>` of each test follows the method's own clauses
+program
+trace r
+o = .c~new
+do while o~more
+  if o~n = 2 then iterate
+  say o~n
+end
+exit
+::class c
+::method init
+  expose n
+  n = 0
+::method more
+  expose n
+  n = n + 1
+  return n < 4
+::method n
+  expose n
+  return n
+----
+rc> 0
+out> 1
+out> 3
+err>      2 *-* o = .c~new
+err>        >>>   "a C"
+err>      3 *-* do while o~more
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   if o~n = 2 
+err>        >>>     "0"
+err>      5 *-*   say o~n
+err>        >>>     "1"
+err>      6 *-* end
+err>      3 *-* do while o~more
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   if o~n = 2 
+err>        >>>     "1"
+err>      4 *-*     then
+err>      4 *-*       iterate
+err>      3 *-* do while o~more
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   if o~n = 2 
+err>        >>>     "0"
+err>      5 *-*   say o~n
+err>        >>>     "3"
+err>      6 *-* end
+err>      3 *-* do while o~more
+err>        >K>     "WHILE" => "0"
+err>      7 *-* exit
+
+# the same loop under trace i, which runs the condition's value region
+program
+trace i
+o = .c~new
+do while o~more
+  if o~n = 2 then iterate
+end
+exit
+::class c
+::method init
+  expose n
+  n = 0
+::method more
+  expose n
+  n = n + 1
+  return n < 3
+::method n
+  expose n
+  return n
+----
+rc> 0
+err>      2 *-* o = .c~new
+err>        >E>   .C => "The C class"
+err>        >M>   "NEW" => "a C"
+err>        >>>   "a C"
+err>        >=>   O <= "a C"
+err>      3 *-* do while o~more
+err>        >V>     O => "a C"
+err>        >M>     "MORE" => "1"
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   if o~n = 2 
+err>        >V>     O => "a C"
+err>        >M>     "N" => "1"
+err>        >L>     "2"
+err>        >O>     "=" => "0"
+err>        >>>     "0"
+err>      5 *-* end
+err>      3 *-* do while o~more
+err>        >V>     O => "a C"
+err>        >M>     "MORE" => "1"
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   if o~n = 2 
+err>        >V>     O => "a C"
+err>        >M>     "N" => "2"
+err>        >L>     "2"
+err>        >O>     "=" => "1"
+err>        >>>     "1"
+err>      4 *-*     then
+err>      4 *-*       iterate
+err>      3 *-* do while o~more
+err>        >V>     O => "a C"
+err>        >M>     "MORE" => "0"
+err>        >K>     "WHILE" => "0"
+err>      6 *-* exit
+
+# an UNTIL calling a function, skipped on the first pass, under trace r
+program
+trace r
+k = 0
+do until f(k) > 2
+  k = k + 1
+end
+say k
+exit
+f: return arg(1)
+----
+rc> 0
+out> 3
+err>      2 *-* k = 0
+err>        >>>   "0"
+err>      3 *-* do until f(k) > 2
+err>      4 *-*   k = k + 1
+err>        >>>     "1"
+err>      5 *-* end
+err>      3 *-* do until f(k) > 2
+err>      8 *-*     f:
+err>      8 *-*     return arg(1)
+err>        >>>       "1"
+err>        >K>     "UNTIL" => "0"
+err>      4 *-*   k = k + 1
+err>        >>>     "2"
+err>      5 *-* end
+err>      3 *-* do until f(k) > 2
+err>      8 *-*     f:
+err>      8 *-*     return arg(1)
+err>        >>>       "2"
+err>        >K>     "UNTIL" => "0"
+err>      4 *-*   k = k + 1
+err>        >>>     "3"
+err>      5 *-* end
+err>      3 *-* do until f(k) > 2
+err>      8 *-*     f:
+err>      8 *-*     return arg(1)
+err>        >>>       "3"
+err>        >K>     "UNTIL" => "1"
+err>      6 *-* say k
+err>        >>>   "3"
+err>      7 *-* exit
+
+# a raise from a send in the middle of the DO's first test is blamed on the DO
+program
+o = .c~new
+do while 1 & o~bad
+  say 'never'
+end
+exit
+::class c
+::method bad
+  raise syntax 40.1
+----
+rc> 216
+err>      8 *-* raise syntax 40.1
+err>      2 *-*   do while 1 & o~bad
+err> Error 40 running /nonexistent/ir-dual-case.rex line 8:
+err> Error 40.1:
+
+# a non-logical answer at the test after an END is blamed on the END
+program
+o = .c~new
+do while o~ok
+  say o~n
+end
+exit
+::class c
+::method init
+  expose n
+  n = 0
+::method n
+  expose n
+  return n
+::method ok
+  expose n
+  n = n + 1
+  if n = 3 then return 'nope'
+  return 1
+----
+rc> 222
+out> 1
+out> 2
+err>      4 *-*   end
+err> Error 34 running /nonexistent/ir-dual-case.rex line 4:
+err> Error 34.3:
+
+# a raise at the test after an ITERATE is blamed on the ITERATE
+program
+o = .c~new
+do while o~ok
+  if o~n = 2 then iterate
+  say o~n
+end
+exit
+::class c
+::method init
+  expose n
+  n = 0
+::method n
+  expose n
+  return n
+::method ok
+  expose n
+  n = n + 1
+  if n = 2 then return 1
+  if n = 3 then return 1 + 'a'
+  return 1
+----
+rc> 215
+out> 1
+err>     18 *-*     return 1 + 'a'
+err>      3 *-*   iterate
+err> Error 41 running /nonexistent/ir-dual-case.rex line 18:
+err> Error 41.1:
+
+# a non-logical UNTIL is blamed on the END, under trace r
+program
+trace r
+k = 0
+do until f(k)
+  k = k + 1
+end
+exit
+f: return arg(1) + 1
+----
+rc> 222
+err>      2 *-* k = 0
+err>        >>>   "0"
+err>      3 *-* do until f(k)
+err>      4 *-*   k = k + 1
+err>        >>>     "1"
+err>      5 *-* end
+err>      3 *-* do until f(k)
+err>      7 *-*     f:
+err>      7 *-*     return arg(1) + 1
+err>        >>>       "2"
+err>        >K>     "UNTIL" => "2"
+err>      5 *-*   end
+err> Error 34 running /nonexistent/ir-dual-case.rex line 5:
+err> Error 34.4:
+
+# a USER condition the sent method raises is not the caller's to trap, so it
+# ends the program as 91.999, blamed on the END whose test sent it
+program
+call on user zz name h
+o = .c~new
+do while o~more
+  say 'pass'
+end
+say 'after'
+exit
+h:
+say 'handler' sigl
+return
+::class c
+::method init
+  expose n
+  n = 0
+::method more
+  expose n
+  n = n + 1
+  if n = 2 then raise user zz
+  return n < 3
+----
+rc> 165
+out> pass
+err>      5 *-*   end
+err> Error 91 running /nonexistent/ir-dual-case.rex line 5:
+err> Error 91.999:
+
+# a LEAVE out of an UNTIL loop, and a NOVALUE in an argument of the send
+program
+signal on novalue
+o = .c~new
+do until o~id(1)
+  leave
+end
+do while o~id(zq)
+end
+exit
+novalue:
+say 'novalue' sigl condition('D')
+exit
+::class c
+::method id
+  return arg(1)
+----
+rc> 0
+out> novalue 6 ZQ
+
+# an UNTIL or WHILE that calls or sends, in a loop with a COUNTER, with and
+# without a control variable: every pass advances and counts
+program
+k = 0
+do counter c i = 1 to 3 until f(i)
+  k = k + 1; if k > 9 then leave
+  say i c
+end
+say 'after' i c
+do counter c 3 until f(0)
+  k = k + 1; if k > 19 then leave
+  say c
+end
+say 'after' c
+o = .c~new
+do counter c j = 1 to 2 until o~no
+  k = k + 1; if k > 29 then leave
+  say j c
+end
+say 'after' j c
+do counter c i = 1 to 3 while f(i) = 0
+  say i c
+end
+say 'after' i c
+do counter c 2 while o~no = 0
+  say c
+end
+say 'after' c
+exit
+f: return 0
+::class c
+::method no
+  return 0
+----
+rc> 0
+out> 1 1
+out> 2 2
+out> 3 3
+out> after 4 3
+out> 1
+out> 2
+out> 3
+out> after 3
+out> 1 1
+out> 2 2
+out> after 3 2
+out> 1 1
+out> 2 2
+out> 3 3
+out> after 4 3
+out> 1
+out> 2
+out> after 2
+
+# the same calling UNTIL with a COUNTER under trace r
+program
+trace r
+k = 0
+do counter c i = 1 to 2 until f(i)
+  k = k + 1; if k > 4 then leave
+end
+say 'after' i c
+exit
+f: return 0
+----
+rc> 0
+out> after 3 2
+err>      2 *-* k = 0
+err>        >>>   "0"
+err>      3 *-* do counter c i = 1 to 2 until f(i)
+err>        >K>   "COUNTER" => "0"
+err>        >K>   "TO" => "2"
+err>        >K>     "COUNTER" => "1"
+err>      4 *-*   k = k + 1;
+err>        >>>     "1"
+err>      4 *-*   if k > 4 
+err>        >>>     "0"
+err>      5 *-* end
+err>      3 *-* do counter c i = 1 to 2 until f(i)
+err>      8 *-*     f:
+err>      8 *-*     return 0
+err>        >>>       "0"
+err>        >K>     "UNTIL" => "0"
+err>        >>>     "1"
+err>        >>>     "2"
+err>        >K>     "COUNTER" => "2"
+err>      4 *-*   k = k + 1;
+err>        >>>     "2"
+err>      4 *-*   if k > 4 
+err>        >>>     "0"
+err>      5 *-* end
+err>      3 *-* do counter c i = 1 to 2 until f(i)
+err>      8 *-*     f:
+err>      8 *-*     return 0
+err>        >>>       "0"
+err>        >K>     "UNTIL" => "0"
+err>        >>>     "2"
+err>        >>>     "3"
+err>      6 *-* say 'after' i c
+err>        >>>   "after 3 2"
+err>      7 *-* exit
+
+# a TRACE() call in the condition switches to TRACE I mid-test: the rest of
+# that test is echoed, so such a loop runs its condition's value region
+program
+n = 0
+do while trace('I') \== 'x' & n < 1
+  n = n + 1
+end
+----
+rc> 0
+err>        >F>     TRACE => "N"
+err>        >L>     "x"
+err>        >O>     "\==" => "1"
+err>        >V>     N => "0"
+err>        >L>     "1"
+err>        >O>     "<" => "1"
+err>        >O>     "&" => "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   n = n + 1
+err>        >V>     N => "0"
+err>        >L>     "1"
+err>        >O>     "+" => "1"
+err>        >>>     "1"
+err>        >=>     N <= "1"
+err>      4 *-* end
+err>      2 *-* do while trace('I') \== 'x' & n < 1
+err>        >L>     "I"
+err>        >A>     "I"
+err>        >F>     TRACE => "I"
+err>        >L>     "x"
+err>        >O>     "\==" => "1"
+err>        >V>     N => "1"
+err>        >L>     "1"
+err>        >O>     "<" => "0"
+err>        >O>     "&" => "0"
+err>        >K>     "WHILE" => "0"
+
+# TRACE('?R') in an UNTIL: interactive debug starts after the next clause,
+# not at the end of the test
+program
+n = 0
+do until n > 0 & trace('?R') \== 'x'
+  n = n + 1
+end
+say 'after' n
+----
+rc> 0
+out> after 1
+err>        >K>     "UNTIL" => "1"
+err>        +++ "LINUX COMMAND /nonexistent/ir-dual-case.rex"
+err>      5 *-* say 'after' n
+err>        >>>   "after 1"
+err> +++
+
+# a WHILE comparing a function's answer, under trace i and trace r: every
+# test echoes the call and the comparison, then the `>K>`
+program
+trace i
+do i = 1 while f(i) < 3
+  nop
+end
+say i
+exit
+f: return arg(1)
+----
+rc> 0
+out> 3
+err>      2 *-* do i = 1 while f(i) < 3
+err>        >L>   "1"
+err>        >=>   I <= "1"
+err>        >V>     I => "1"
+err>        >A>     "1"
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "1"
+err>        >>>       "1"
+err>        >F>     F => "1"
+err>        >L>     "3"
+err>        >O>     "<" => "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do i = 1 while f(i) < 3
+err>        >V>     I => "1"
+err>        >>>     "1"
+err>        >>>     "2"
+err>        >=>     I <= "2"
+err>        >V>     I => "2"
+err>        >A>     "2"
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "2"
+err>        >>>       "2"
+err>        >F>     F => "2"
+err>        >L>     "3"
+err>        >O>     "<" => "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do i = 1 while f(i) < 3
+err>        >V>     I => "2"
+err>        >>>     "2"
+err>        >>>     "3"
+err>        >=>     I <= "3"
+err>        >V>     I => "3"
+err>        >A>     "3"
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "3"
+err>        >>>       "3"
+err>        >F>     F => "3"
+err>        >L>     "3"
+err>        >O>     "<" => "0"
+err>        >K>     "WHILE" => "0"
+err>      5 *-* say i
+err>        >V>   I => "3"
+err>        >>>   "3"
+err>      6 *-* exit
+
+program
+trace r
+do i = 1 while f(i) < 3
+  nop
+end
+say i
+exit
+f: return arg(1)
+----
+rc> 0
+out> 3
+err>      2 *-* do i = 1 while f(i) < 3
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >>>       "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do i = 1 while f(i) < 3
+err>        >>>     "1"
+err>        >>>     "2"
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >>>       "2"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do i = 1 while f(i) < 3
+err>        >>>     "2"
+err>        >>>     "3"
+err>      7 *-*     f:
+err>      7 *-*     return arg(1)
+err>        >>>       "3"
+err>        >K>     "WHILE" => "0"
+err>      5 *-* say i
+err>        >>>   "3"
+err>      6 *-* exit
+
+# an UNTIL calling a function, under trace i
+program
+trace i
+k = 0
+do until g(k) > 1
+  k = k + 1
+end
+say k
+exit
+g: return arg(1)
+----
+rc> 0
+out> 2
+err>      2 *-* k = 0
+err>        >L>   "0"
+err>        >>>   "0"
+err>        >=>   K <= "0"
+err>      3 *-* do until g(k) > 1
+err>      4 *-*   k = k + 1
+err>        >V>     K => "0"
+err>        >L>     "1"
+err>        >O>     "+" => "1"
+err>        >>>     "1"
+err>        >=>     K <= "1"
+err>      5 *-* end
+err>      3 *-* do until g(k) > 1
+err>        >V>     K => "1"
+err>        >A>     "1"
+err>      8 *-*     g:
+err>      8 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "1"
+err>        >>>       "1"
+err>        >F>     G => "1"
+err>        >L>     "1"
+err>        >O>     ">" => "0"
+err>        >K>     "UNTIL" => "0"
+err>      4 *-*   k = k + 1
+err>        >V>     K => "1"
+err>        >L>     "1"
+err>        >O>     "+" => "2"
+err>        >>>     "2"
+err>        >=>     K <= "2"
+err>      5 *-* end
+err>      3 *-* do until g(k) > 1
+err>        >V>     K => "2"
+err>        >A>     "2"
+err>      8 *-*     g:
+err>      8 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "2"
+err>        >>>       "2"
+err>        >F>     G => "2"
+err>        >L>     "1"
+err>        >O>     ">" => "1"
+err>        >K>     "UNTIL" => "1"
+err>      6 *-* say k
+err>        >V>   K => "2"
+err>        >>>   "2"
+err>      7 *-* exit
+
+# a WHILE and an UNTIL of reads and operators, under trace i: each test
+# echoes its reads and operators
+program
+trace i
+do k = 1 while k < 3
+  nop
+end
+do until k > 4
+  k = k + 1
+end
+trace o
+say k
+----
+rc> 0
+out> 5
+err>      2 *-* do k = 1 while k < 3
+err>        >L>   "1"
+err>        >=>   K <= "1"
+err>        >V>     K => "1"
+err>        >L>     "3"
+err>        >O>     "<" => "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do k = 1 while k < 3
+err>        >V>     K => "1"
+err>        >>>     "1"
+err>        >>>     "2"
+err>        >=>     K <= "2"
+err>        >V>     K => "2"
+err>        >L>     "3"
+err>        >O>     "<" => "1"
+err>        >K>     "WHILE" => "1"
+err>      3 *-*   nop
+err>      4 *-* end
+err>      2 *-* do k = 1 while k < 3
+err>        >V>     K => "2"
+err>        >>>     "2"
+err>        >>>     "3"
+err>        >=>     K <= "3"
+err>        >V>     K => "3"
+err>        >L>     "3"
+err>        >O>     "<" => "0"
+err>        >K>     "WHILE" => "0"
+err>      5 *-* do until k > 4
+err>      6 *-*   k = k + 1
+err>        >V>     K => "3"
+err>        >L>     "1"
+err>        >O>     "+" => "4"
+err>        >>>     "4"
+err>        >=>     K <= "4"
+err>      7 *-* end
+err>      5 *-* do until k > 4
+err>        >V>     K => "4"
+err>        >L>     "4"
+err>        >O>     ">" => "0"
+err>        >K>     "UNTIL" => "0"
+err>      6 *-*   k = k + 1
+err>        >V>     K => "4"
+err>        >L>     "1"
+err>        >O>     "+" => "5"
+err>        >>>     "5"
+err>        >=>     K <= "5"
+err>      7 *-* end
+err>      5 *-* do until k > 4
+err>        >V>     K => "5"
+err>        >L>     "4"
+err>        >O>     ">" => "1"
+err>        >K>     "UNTIL" => "1"
+err>      8 *-* trace o
+
+# a TRACE instruction in the body turns intermediates on mid-loop: the tests
+# after it echo the condition's terms
+program
+do i = 1 while i * 2 < 7
+  if i = 2 then trace i
+end
+trace o
+say i
+----
+rc> 0
+out> 4
+err>      3 *-* end
+err>      1 *-* do i = 1 while i * 2 < 7
+err>        >V>     I => "2"
+err>        >>>     "2"
+err>        >>>     "3"
+err>        >=>     I <= "3"
+err>        >V>     I => "3"
+err>        >L>     "2"
+err>        >O>     "*" => "6"
+err>        >L>     "7"
+err>        >O>     "<" => "1"
+err>        >K>     "WHILE" => "1"
+err>      2 *-*   if i = 2 
+err>        >V>     I => "3"
+err>        >L>     "2"
+err>        >O>     "=" => "0"
+err>        >>>     "0"
+err>      3 *-* end
+err>      1 *-* do i = 1 while i * 2 < 7
+err>        >V>     I => "3"
+err>        >>>     "3"
+err>        >>>     "4"
+err>        >=>     I <= "4"
+err>        >V>     I => "4"
+err>        >L>     "2"
+err>        >O>     "*" => "8"
+err>        >L>     "7"
+err>        >O>     "<" => "0"
+err>        >K>     "WHILE" => "0"
+err>      4 *-* trace o
+
+# a calling WHILE under interactive debug, with the debug input queued
+program
+queue ''
+queue ''
+queue ''
+queue ''
+queue ''
+queue ''
+trace ?r
+do i = 1 while f(i) < 3
+  nop
+end
+trace o
+say i
+exit
+f: return arg(1)
+----
+rc> 0
+out> 3
+err>        +++ "LINUX COMMAND /nonexistent/ir-dual-case.rex"
+err>      8 *-* do i = 1 while f(i) < 3
+err>     14 *-*     f:
+err> +++
+err>     14 *-*     return arg(1)
+err>        >>>       "1"
+err>        >K>     "WHILE" => "1"
+err> +++
+err>      9 *-*   nop
+err>     10 *-* end
+err>      8 *-* do i = 1 while f(i) < 3
+err>        >>>     "1"
+err>        >>>     "2"
+err>     14 *-*     f:
+err>     14 *-*     return arg(1)
+err>        >>>       "2"
+err>        >K>     "WHILE" => "1"
+err>      9 *-*   nop
+err>     10 *-* end
+err>      8 *-* do i = 1 while f(i) < 3
+err>        >>>     "2"
+err>        >>>     "3"
+err>     14 *-*     f:
+err>     14 *-*     return arg(1)
+err>        >>>       "3"
+err>        >K>     "WHILE" => "0"
+err>     11 *-* trace o
+err>     12 *-* say i
+err>        >>>   "3"
+err>     13 *-* exit

@@ -1,0 +1,1021 @@
+name: "Test Suite"
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Every rustc and rustdoc warning fails the build, whichever toolchain a job installs and
+  # however: a job-level value keeps `-D warnings` first (scripts/check-workflow-warnings.sh).
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  # One archive name and one cache key shape shared by every job below.
+  ARCHIVE: nextest-archive.tar.zst
+
+jobs:
+  # The unmodified third-party trees the tests compare against. Built once per script or
+  # submodule revision and restored from the cache by every job that runs tests. The oracle's
+  # build tree records the absolute directory it was built in as its libraries' search path, so
+  # the key names the checkout's directory too: a tree built elsewhere cannot find its own
+  # librexx.so.4.
+  third-party:
+    name: third-party trees
+    runs-on: ubuntu-26.04
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - id: key
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ steps.key.outputs.key }}
+      - name: Install oracle build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
+      - name: Build third-party trees
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/setup-third-party.sh
+
+  # Compiles every test binary once and packs them for the shards.
+  build:
+    name: build test archive
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # A cache saved by a job that had the submodule could hold a build script's output for
+          # an input that is gone here, so this job keeps its own.
+          cache-key: no-submodule
+      - name: Assert the upstream tier is absent
+        # This job sees no submodule, no oracle build and no `build` link: a build script or a
+        # test that reads one fails here instead of passing on a tree only some jobs have.
+        run: |
+          # The gitlink checks out as an empty directory without the submodule.
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Archive the test binaries
+        # Debug info is off, as setup-rust-toolchain sets it, and pinned here so the archive
+        # does not grow if that default changes. The test binaries each link the whole
+        # interpreter, so they are alike over long distances: the long-distance window is what
+        # lets the compressor see that (220 MiB to 91 MiB at level 10, where level 16 saved 14 MiB more for 40 s of compression on a runner).
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: >
+          cargo nextest archive --locked --workspace --features correxxt/nightly
+          --archive-file "$ARCHIVE" --zstd-long --zstd-level 10
+      - name: Check the conformance summary renderer
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the glibc floor check
+        # The release workflow runs the check itself; its controls run here with the other script
+        # tests, through stand-ins for `readelf` and `find`.
+        run: bash scripts/check_glibc_floor_tests.sh
+      - name: Check the simulation trace shrinker
+        # The archive build leaves `bounded-run` beside `rexx`, where the shrinker looks for it.
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/shrink_sim_trace_tests.sh
+      - name: Check the test preflight
+        # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
+        # controls run here with the other script tests.
+        run: python3 scripts/test_preflight_tests.py
+      - name: Check the standalone filter names
+        # Every test the `standalone` profile filters out must still exist in the archive, so a
+        # renamed test cannot silently leave the upstream set. A step here, not a test, because
+        # a test would build the workspace from within itself.
+        run: |
+          mkdir "$RUNNER_TEMP/list"
+          cargo nextest list --archive-file "$ARCHIVE" --extract-to "$RUNNER_TEMP/list" \
+            --workspace-remap . --run-ignored all --message-format oneline --color never \
+            > "$RUNNER_TEMP/test-list.txt"
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/check_standalone_filter_tests.sh
+          target/debug/rexx scripts/check_standalone_filter.rex .config/nextest.toml \
+            < "$RUNNER_TEMP/test-list.txt"
+      - name: Compile the headers in include/ as C and as C++
+        # Each header on its own, with the warnings an embedder's build commonly turns on.
+        # `-Wextern-c-compat` flags a C++ handle type declared inside an `extern "C"` block,
+        # which the header generator must keep outside it.
+        run: |
+          for lang in c c++; do
+            for header in rexx.h oorexxapi.h; do
+              echo "#include \"$header\"" | clang -x "$lang" -fsyntax-only -Iinclude -Iinclude/platform/unix \
+                -Wall -Wextra -Werror -Wextern-c-compat -
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nextest-archive
+          path: ${{ env.ARCHIVE }}
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  # Each shard runs every sixth test of the workspace's list, dealt round-robin. Tests that are
+  # shards of one big test have consecutive names, so this spreads them over the shards, which a
+  # hash of the name left to chance (all four sweep shards landed on one runner).
+  shard:
+    name: nextest shard ${{ matrix.shard }}/6
+    needs: [third-party, build]
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Remove everything of the upstream tier
+        # Only ootest and oodocs are kept from the cache: the regular tier reads them, and
+        # nothing of the oracle build or the submodule may be there for a test to find.
+        run: |
+          rm -rf third_party/oracle build
+          # The gitlink checks out as an empty directory without the submodule.
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+          test -d ootest
+          test -d oodocs
+      - uses: actions/download-artifact@v8
+        with:
+          name: nextest-archive
+          path: .
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Install svn
+        # The extractor tests ask the oodocs working copy for its revision.
+        run: scripts/apt-install.sh subversion
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, and fails where it is refused.
+        run: scripts/allow-network-namespaces.sh
+      - name: Cargo nextest
+        run: >
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
+          --partition slice:${{ matrix.shard }}/6 --profile standalone
+
+  # The specification's examples on the oracle, from the same archive.
+  spec-oracle:
+    name: spec examples against the oracle
+    needs: [third-party, build]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: nextest-archive
+          path: .
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Spec examples against the oracle
+        env:
+          REXX_SPEC_ORACLE: "1"
+        run: >
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
+          -E 'package(correxxt) & binary(spec)' --profile ci
+
+  # The attached-thread tests that are too long for every shard: the stress runs that stand in
+  # for simulation seeds, since the simulation refuses an attached thread's callback.
+  attached-stress:
+    name: attached-thread stress runs
+    needs: [third-party, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: nextest-archive
+          path: .
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Ignored attached-thread tests
+        run: >
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
+          -E 'package(correxxt) & (binary(attached_threads) | binary(instance_identity))' --run-ignored ignored-only --profile ci
+
+  # BSF4ooRexx's test suite on a release build, through its JNI library compiled against
+  # include/. The groups in ci/bsf-expected-failures.txt fail the tests listed there (#731). A group
+  # in ci/bsf-retried-tests.txt runs again when it fails only the timing tests listed there (#1224).
+  # Any other group that does not pass fails the job, and so does a listed group that passes or
+  # fails other tests.
+  bsf4oorexx:
+    name: BSF4ooRexx test suite
+    needs: [third-party]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # No symbols: the release profile's debug info changes no code and only slows the build.
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      BSF_SOURCES: ${{ github.workspace }}/bsf4oorexx/sources
+      BSF_WORK: ${{ github.workspace }}/bsf4oorexx/work
+      # Seconds one group may run: low enough that every group running into it, each with its kill
+      # grace, still ends with the setup and the build inside timeout-minutes.
+      BSF_TIMEOUT: "30"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # No other job builds the release profile, so this one keeps its own cache. It holds the
+          # compiled dependencies only, not the workspace crates, and only main saves it: pull
+          # requests restore main's and add none.
+          cache-key: bsf4oorexx-release
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/cache/restore@v6
+        with:
+          # The paths the third-party job saves, which the entry is looked up by too. Only ootest
+          # is used: the next step removes the rest.
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Remove everything of the upstream tier
+        # The JNI library compiles against include/ only, so no ooRexx header may be there to find.
+        run: |
+          rm -rf third_party/oracle build oodocs
+          # The gitlink checks out as an empty directory without the submodule.
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+          test ! -e oodocs
+          test -d ootest
+      - name: Provide memcap
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/bin/sh\nshift\nexec "$@"\n' > "$HOME/.local/bin/memcap"
+          chmod +x "$HOME/.local/bin/memcap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - id: source
+        name: Pinned BSF4ooRexx sources
+        # The pinned branch and revision, which the source cache is keyed by.
+        run: |
+          id=$(scripts/run-bsf4oorexx.sh --source-id)
+          test -n "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - id: sources
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.BSF_SOURCES }}
+          key: bsf4oorexx-sources-${{ steps.source.outputs.id }}
+      - name: Install svn
+        if: steps.sources.outputs.cache-hit != 'true'
+        # The script retries, as a mirror can fail for a moment.
+        run: scripts/apt-install.sh subversion
+      - id: fetch
+        name: Export the BSF4ooRexx sources
+        if: steps.sources.outputs.cache-hit != 'true'
+        run: scripts/run-bsf4oorexx.sh --fetch
+      - uses: actions/cache/save@v6
+        # Saved as soon as the export succeeds, so a failing run later in the job keeps it.
+        if: steps.fetch.outcome == 'success'
+        with:
+          path: ${{ env.BSF_SOURCES }}
+          key: bsf4oorexx-sources-${{ steps.source.outputs.id }}
+      - name: Release build
+        run: >
+          cargo build --locked --release
+          -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
+      - name: Stable build refuses the experimental option
+        # The shipped default build's gate, checked end to end: the archive above is the
+        # nightly build, so only this binary shows that a stable build rejects the option.
+        # The `U` literal ahead of the directive pins that a stable build does not read it:
+        # the answer is 25.924, not the 15.3 a rewritten `"4G"U` would raise.
+        run: |
+          prog="$RUNNER_TEMP/experimental.rexx"
+          printf '%s\n' 'say "4G"U' '::options experimental unicode_literals' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 231
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '25\.924' "$RUNNER_TEMP/err"
+      - name: Stable build does not ship ooSockets
+        # The shipped default build's package gate, checked end to end as the option's above:
+        # `::requires "oosockets.cls"` is 43.901, as for a file that does not exist
+        # (`r[oosockets.index.nightly]`).
+        run: |
+          prog="$RUNNER_TEMP/oosockets.rexx"
+          printf '%s\n' 'say .TCPSocket~id' '::requires "oosockets.cls"' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 213
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '43\.901' "$RUNNER_TEMP/err"
+      - name: BSF4ooRexx test groups
+        run: scripts/run-bsf4oorexx.sh
+      - uses: actions/upload-artifact@v7
+        # Also when the job is cancelled, as on its timeout.
+        if: failure() || cancelled()
+        with:
+          name: bsf4oorexx-logs
+          path: ${{ env.BSF_WORK }}/logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  doctest:
+    name: cargo doc tests
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # A cache saved by a job that had the submodule could hold a build script's output for
+          # an input that is gone here, so this job keeps its own.
+          cache-key: no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - run: cargo test --locked --workspace --doc
+      - name: Rustdoc builds without warnings
+        # Every library's documentation, the published ones and the tool crates', with
+        # rustdoc's warnings (broken links, links to private items) as errors. Private items
+        # are documented too, so a broken link in a doc comment on one fails here as well.
+        # The deploy (`deploy-spec.yml`) builds the published ones, without private items,
+        # and fails on the same warnings.
+        run: cargo doc --locked --workspace --no-deps --lib --document-private-items
+      - name: The C API reference builds without warnings
+        # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
+        # in include/ with no documentation, fails the build, as does a rule ID a header cites
+        # that is no rule of the specification.
+        run: scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" check
+
+  # Every publishable crate builds from its packaged tarball, as the release job publishes it:
+  # no file read from outside the package, and no versioned dev-dependency cycle.
+  packaging:
+    name: packaged crates build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # See the doctest job.
+          cache-key: no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - run: cargo publish --locked --workspace --dry-run
+
+  # The `pinning` feature's reports, which the archive above is not built with: the
+  # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
+  # scheduler's unit tests under the feature, and the pinning report over the corpus.
+  pinning:
+    name: pinning reports
+    needs: [third-party]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: clippy
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Install svn
+        run: scripts/apt-install.sh subversion
+      - name: Cargo clippy with pinning
+        run: cargo clippy --locked -p correxxt --all-targets --features pinning -- -D warnings
+      - name: Pinning tests
+        run: >
+          cargo nextest run --locked -p correxxt --features pinning --profile ci
+          --lib --test concurrency_tests --test corpus
+          -E 'kind(lib) | (binary(concurrency_tests) & test(/^measured::/)) | (binary(corpus) & test(=pinning_report_over_the_corpus))'
+
+  # The checked-in tables derived from the pinned ooRexx sources must match them. Needs the
+  # submodule but no oracle build, so it does not wait for the third-party trees.
+  upstream-interface:
+    name: upstream interface
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Check the generated tables
+        # Regenerates every table in memory and fails, printing the differing rows, when one
+        # differs from the checked-in file (a submodule bump or an edited row). The fix is
+        # `cargo run -p correxxt-upstream -- write`, see docs/developing.md.
+        env:
+          REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
+        run: cargo run --locked -p correxxt-upstream -- check
+      - name: Internal routine names agree with the pinned sources
+        run: cargo nextest run --locked -p correxxt --test internal_routines --profile ci
+      - name: The Rust layout is the pinned headers' layout
+        # The ABI dump compiled as C and as C++ against the pinned `api/` headers. Named here so the
+        # check stays in the job that owns the pinned tree.
+        env:
+          REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
+        run: >
+          cargo nextest run --locked -p correxxt-api --test abi_dump
+          -E 'test(upstream_headers)' --profile ci
+      - name: include/ declares the names of the pinned headers, and no others
+        # Every header of both trees, as C++ and as C: macros with their expansion from the
+        # preprocessor, declarations from clang's syntax tree; the exceptions are listed in the
+        # test with their reasons.
+        env:
+          REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
+        run: cargo nextest run --locked -p correxxt-api --test names_diff --profile ci
+
+  # The tests the `standalone` profile holds out: they run the built ooRexx or read the
+  # submodule. `not default()` is the complement of that profile's `default-filter`, so the
+  # two runs together are every test of the archive and the filter stays written once.
+  # `--ignore-default-filter` is needed because nextest intersects every `-E` with the default
+  # filter, which would leave this run empty.
+  upstream-tier:
+    name: upstream tier
+    needs: [third-party, build]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: nextest-archive
+          path: .
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Install svn
+        # The extractor tests ask the oodocs working copy for its revision.
+        run: scripts/apt-install.sh subversion
+      - name: Cargo nextest
+        run: >
+          cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
+          --profile standalone --ignore-default-filter -E 'not default()'
+
+  # The toolchain floor the workspace declares. `rust-version` in Cargo.toml is its only source.
+  msrv:
+    name: determine MSRV
+    runs-on: ubuntu-26.04
+    outputs:
+      msrv: ${{ steps.msrv.outputs.msrv }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: msrv
+        # An empty answer would fall back to the channel of rust-toolchain.toml and pass
+        # without testing the floor, so it fails the job instead.
+        run: |
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          test -n "$msrv"
+          echo "msrv=$msrv" >> "$GITHUB_OUTPUT"
+
+  # The declared MSRV, on a checkout without the submodule. It builds every target and runs the
+  # unit tests of the `standalone` profile and the doc tests, so the floor holds for the code and
+  # for the tests that need no tree, and the job stays off the critical path. Lints, the header
+  # compile and the integration suites run on stable in the jobs above.
+  msrv-standalone:
+    name: standalone (no submodule, rust ${{ needs.msrv.outputs.msrv }})
+    needs: [third-party, msrv]
+    runs-on: ubuntu-26.04
+    env:
+      # Overrides the `stable` channel of rust-toolchain.toml for every cargo call below.
+      RUSTUP_TOOLCHAIN: ${{ needs.msrv.outputs.msrv }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: ${{ needs.msrv.outputs.msrv }}
+          # Keyed by toolchain, and saved by this job only: a cache from a job that had the
+          # submodule could hold a build script's output for an input that is gone here.
+          cache-key: msrv-no-submodule-${{ needs.msrv.outputs.msrv }}
+      - uses: actions/cache/restore@v6
+        with:
+          # Only ootest and oodocs are kept below.
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Remove everything of the upstream tier
+        # Only ootest and oodocs are kept from the cache: the regular tier reads them, and
+        # nothing of the oracle build or the submodule may be there for a test to find.
+        run: |
+          rm -rf third_party/oracle build
+          # The gitlink checks out as an empty directory without the submodule.
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+          test -d ootest
+          test -d oodocs
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Install svn
+        # The extractor tests ask the oodocs working copy for its revision.
+        run: scripts/apt-install.sh subversion
+      - name: Cargo build
+        run: cargo build --locked --workspace --all-targets
+      - name: Cargo nextest
+        run: cargo nextest run --locked --workspace --profile standalone --lib
+      - name: Cargo doc tests
+        run: cargo test --locked --workspace --doc
+
+  # Check all i686 targets independently of the test run and third-party trees.
+  i686-check:
+    name: 32-bit x86 cargo check (i686)
+    runs-on: ubuntu-26.04
+    env:
+      RUSTUP_TOOLCHAIN: stable-i686-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - name: Assert the upstream tier is absent
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Install the 32-bit libraries
+        # zlib is the one library the i686 compiler itself needs beyond the C library.
+        run: |
+          sudo dpkg --add-architecture i386
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386
+      - name: Install the i686 toolchain
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
+          rustc -vV | grep -qx 'host: i686-unknown-linux-gnu'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # See the build job.
+          key: no-submodule-i686-check
+      - name: Put the 32-bit compiler wrappers first
+        run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
+      - name: Cargo check
+        # Nightly, the superset of the stable build (only the gate differs), so that the
+        # ooSockets test targets, which the stable-build jobs skip at run time, compile on
+        # 32-bit too (`docs/design/experimental.md`).
+        run: cargo check --locked --workspace --all-targets --features correxxt/nightly
+
+  # 32-bit x86: run tests with Rust's i686 Linux toolchain as the host, on a
+  # checkout without the submodule. Run selected tests on PRs and the full standalone
+  # suite on main and manual runs. The 32-bit compiler, build
+  # scripts and test binaries run on the runner's kernel; the wrappers in `ci/m32` make the C and
+  # C++ code they compile, link and load 32-bit too. With the host itself i686, no target triple
+  # lengthens the paths under `target/`.
+  i686:
+    name: 32-bit x86 standalone (i686)
+    needs: [third-party]
+    runs-on: ubuntu-26.04
+    env:
+      RUSTUP_TOOLCHAIN: stable-i686-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions/cache/restore@v6
+        with:
+          # Only ootest and oodocs are kept below.
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Remove everything of the upstream tier
+        # See msrv-standalone.
+        run: |
+          rm -rf third_party/oracle build
+          # The gitlink checks out as an empty directory without the submodule.
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+          test -d ootest
+          test -d oodocs
+      - name: Install the 32-bit libraries and the tools the tests run
+        # zlib is the one library the i686 compiler itself needs beyond the C library.
+        run: |
+          sudo dpkg --add-architecture i386
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 subversion time
+      - name: Install the i686 toolchain
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
+          rustc -vV | grep -qx 'host: i686-unknown-linux-gnu'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # See the build job.
+          key: no-submodule-i686
+      - name: Install nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: nextest@0.9.150
+      - name: Put the 32-bit compiler wrappers first
+        run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
+      # Nightly build, so the ooSockets tests (sizes, descriptors and lengths, which 32-bit hosts
+      # break) run on a 32-bit host; the stable build runs none of them
+      # (`docs/design/experimental.md`).
+      # Keep unit tests and native ABI/integration coverage on PRs. Main and manual runs
+      # retain the full standalone suite, including expensive architecture-independent stress tests.
+      - name: Cargo nextest (pull request)
+        if: github.event_name == 'pull_request'
+        run: >-
+          cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
+          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
+      - name: Allow unprivileged network namespaces
+        # tests/udp_send_timeout.rs needs one, fails where it is refused, and runs on this nightly
+        # build. The pull-request filter above leaves it out.
+        if: github.event_name != 'pull_request'
+        run: scripts/allow-network-namespaces.sh
+      - name: Cargo nextest (full standalone)
+        if: github.event_name != 'pull_request'
+        run: cargo nextest run --locked --workspace --features correxxt/nightly --profile standalone
+      - name: The jit feature compiles nothing on a 32-bit host
+        # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
+        # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
+        run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
+
+  # macOS: every target built, linked and linted on Apple's toolchain, on a checkout without the
+  # submodule. Code that only one host compiles (`cfg`) is checked by this job and `clippy`
+  # between them. The tests run on macOS nightly (`macos-nightly.yml`), not per pull request.
+  macos-build:
+    name: macOS build and clippy
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: clippy
+          # See the build job.
+          cache-key: macos-no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Cargo clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Cargo build
+        run: cargo build --locked --workspace --all-targets
+      - name: The host module's unit tests
+        # The raw calls only Apple's arms of `host` make, tested on every pull request rather than
+        # only by the nightly. The build above made the test binaries, so this links and runs them.
+        run: cargo test --locked --workspace --lib -- 'host::tests::'
+      - name: Share the installed CLI's state with a linked extension
+        run: |
+          repo="$PWD"
+          prefix="$RUNNER_TEMP/correxxt"
+          mkdir -p "$prefix/bin" "$prefix/lib"
+          cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
+          cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
+          cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
+          clang++ -dynamiclib -I include -I include/platform/unix \
+            ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
+            -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
+          cd "$prefix/lib"
+          ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
+          "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
+      - name: Share the Cargo CLI's state with a linked extension
+        run: |
+          repo="$PWD"
+          cd target/debug
+          ln -sf librexx.dylib librexx.4.dylib
+          ln -sf librexxapi.dylib librexxapi.4.dylib
+          clang++ -dynamiclib -I "$repo/include" -I "$repo/include/platform/unix" \
+            "$repo/ci/cli-registration.cpp" ./librexxapi.4.dylib \
+            -Wl,-rpath,@loader_path -o libcli-registration.dylib
+          "$repo/scripts/rss-cap.sh" 8388608 ./rexx "$repo/ci/cli-registration.rex"
+
+  # The check branch protection requires; it passes when every job above did.
+  test:
+    name: cargo test # the name branch protection requires; keep it
+    if: always()
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, wasm, macos-build, i686-check, i686]
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read # to ask which runner, if any, the macOS job got
+    steps:
+      - name: Every test job succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_RESULT: ${{ needs.macos-build.result }}
+        run: |
+          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, wasm: ${{ needs.wasm.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
+          test "${{ needs.shard.result }}" = success
+          test "${{ needs.upstream-tier.result }}" = success
+          test "${{ needs.msrv-standalone.result }}" = success
+          test "${{ needs.spec-oracle.result }}" = success
+          test "${{ needs.attached-stress.result }}" = success
+          test "${{ needs.bsf4oorexx.result }}" = success
+          test "${{ needs.doctest.result }}" = success
+          test "${{ needs.pinning.result }}" = success
+          test "${{ needs.packaging.result }}" = success
+          test "${{ needs.upstream-interface.result }}" = success
+          test "${{ needs.clippy.result }}" = success
+          test "${{ needs.fmt.result }}" = success
+          test "${{ needs.jit.result }}" = success
+          test "${{ needs.jit-eager.result }}" = success
+          test "${{ needs.wasm.result }}" = success
+          # macOS alone may be skipped for want of a runner. GitHub's hosted macOS arm64 pool can
+          # have no capacity for hours; the job then ends without ever starting a step. Its check
+          # run reads `cancelled`, and `needs` hands this job either `cancelled` or `abandoned`
+          # (seen on #1710 and #1711). That says nothing about the code, so it passes here with a
+          # warning. A macOS job that ran and failed, or that was cancelled after a step began (a
+          # timeout, a newer push), still fails. Only a cancelled or abandoned job with no runner
+          # and no steps counts as never having started.
+          # --paginate prints one result per page; --slurp gathers the pages so the count is one number.
+          if [ "$MACOS_RESULT" = cancelled ] || [ "$MACOS_RESULT" = abandoned ]; then
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --slurp \
+              | jq '[.[].jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
+            if [ "$started" = 0 ]; then
+              echo "::warning::macOS was not built: GitHub provided no macOS runner for the job."
+              MACOS_RESULT=success
+            fi
+          fi
+          test "$MACOS_RESULT" = success
+          test "${{ needs.i686-check.result }}" = success
+          test "${{ needs.i686.result }}" = success
+
+  # The `jit` feature (Cranelift), which no other job builds: clippy with it, and the JIT's
+  # own tests in debug, where the Cranelift verifier runs on every loop compiled, a refused
+  # function panics, and the slot window is checked after each unbracketed call.
+  jit:
+    name: jit feature
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: clippy
+          # See the build job.
+          cache-key: no-submodule-jit
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Cargo clippy with jit
+        run: cargo clippy --locked --workspace --all-targets --features correxxt/jit -- -D warnings
+      - name: JIT tests, debug
+        run: cargo test --locked -p correxxt --features jit --lib -- jit
+
+  # The highlighter a page of the specification would load (`src/highlight`), built as a page
+  # loads it, for `wasm32-unknown-unknown`, through `wasm-bindgen` at the version `Cargo.lock`
+  # pins, with the module's and its script glue's sizes in the job's summary; the glue and the
+  # module are then loaded in Node and asked for two programs' spans, and the book's script
+  # (`spec/assets/rexx-highlight.js`) highlights a page of blocks with them.
+  wasm:
+    name: wasm highlighter
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: wasm32-unknown-unknown
+          components: clippy
+          cache-key: wasm
+      - name: Clippy for wasm32
+        # The binding module is compiled only for wasm32, so the workspace's clippy job never
+        # sees it.
+        run: cargo clippy --locked -p correxxt-highlight --target wasm32-unknown-unknown -- -D warnings
+      - name: Build the highlighter for wasm32
+        # Without the release profile's debug information, which a page never needs and which
+        # is most of the module otherwise.
+        run: >-
+          cargo build --locked --release -p correxxt-highlight --target wasm32-unknown-unknown
+          --config profile.release.debug=false --config profile.release.strip=true
+      - name: The wasm-bindgen version the highlighter is built with
+        # The tool refuses a module from another version, so it is read from the build, where
+        # `src/highlight/Cargo.toml` pins it, and not written again here.
+        id: bindgen
+        run: >-
+          echo "version=$(cargo tree --locked -p correxxt-highlight --target wasm32-unknown-unknown
+          -e normal --depth 1 --prefix none | awk '$1 == "wasm-bindgen" { print substr($2, 2) }')"
+          | tee -a "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+      - name: Generate the script glue
+        run: >-
+          wasm-bindgen --target no-modules --no-typescript --out-dir "$RUNNER_TEMP/highlight"
+          target/wasm32-unknown-unknown/release/correxxt_highlight.wasm
+      - name: Sizes
+        run: |
+          for f in "$RUNNER_TEMP"/highlight/correxxt_highlight_bg.wasm "$RUNNER_TEMP"/highlight/correxxt_highlight.js; do
+            echo "$(basename "$f"): $(wc -c < "$f") bytes, $(gzip -9c "$f" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: The glue and module answer a program's spans
+        run: node scripts/check-highlight-glue.cjs "$RUNNER_TEMP/highlight"
+      - name: The book's script highlights a page's blocks
+        # With the files named as the spec's deploy names them.
+        run: |
+          mkdir "$RUNNER_TEMP/book"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight_bg.wasm" "$RUNNER_TEMP/book/rexx-highlight.wasm"
+          cp "$RUNNER_TEMP/highlight/correxxt_highlight.js" "$RUNNER_TEMP/book/rexx-highlight-glue.js"
+          node scripts/check-highlight-page.cjs "$RUNNER_TEMP/book"
+
+  # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
+  # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that
+  # compiled code prints what the interpreter prints. Debug, as in the `jit` job, so the Cranelift
+  # verifier and the JIT's debug checks run on every loop compiled. The corpus runs in gate mode,
+  # against the oracle, under `cargo test` as the gate does. The JIT's own tests are left out:
+  # they expect the real threshold.
+  jit-eager:
+    name: spec and corpus with every loop compiled
+    needs: [third-party]
+    runs-on: ubuntu-26.04
+    env:
+      # See the gate workflow.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      # The toolchain action sets `RUSTFLAGS` only where it is unset, so the cfg goes here.
+      RUSTFLAGS: -D warnings --cfg jit_eager
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: jit-eager
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: The build compiles every loop
+        # The spec examples and the corpus pass without the JIT too: this fails if the cfg did
+        # not reach the crate.
+        run: cargo test --locked -p correxxt --features jit,nightly --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
+      - name: Spec examples and corpus, every loop compiled
+        env:
+          REXX_CORPUS_GATE: "1"
+        # Nightly, so that the examples of nightly-only packages (ooSockets) run with every loop
+        # compiled too (`r[oosockets.index.nightly]`); the stable build differs only in the gate.
+        run: cargo test --locked -p correxxt --features jit,nightly --test spec --test corpus
+
+  fmt:
+    name: Cargo fmt
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: rustfmt
+      - name: Cargo fmt
+        run: cargo fmt --all -- --check --config error_on_line_overflow=true
+      - name: Every workflow denies warnings
+        run: scripts/check-workflow-warnings.sh
+
+  clippy:
+    name: Cargo clippy
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: clippy
+          # See the build job.
+          cache-key: no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - name: Cargo clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings

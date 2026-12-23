@@ -1,0 +1,69 @@
+caller of inner
+[read 1: raise nomethod]
+caller caught 97
+[read 1: trace off; call ext]
+error 4
+error 4.1
+inner2 goes on
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: interpret 'raise nomethod']
+error 97
+error 97.5
+[read 3: trace off; call r]
+error 4
+error 4.1
+program goes on
+[read 1: raise nomethod]
+error 97
+error 97.5
+[read 2: trace off; call ext]
+error 4
+error 4.1
+routine returned 1
+[read 1: interpret 'raise halt']
+error 4
+error 4.1
+[read 2: trace off; call r]
+error 4
+error 4.1
+method returned 2
+[read 1: raise nomethod]
+mi caught 97
+[read 1: trace off; call r]
+ri caught 4
+ri returned 3
+[read 1: raise halt]
+rs returned rs trapped 4
+[read 1: raise halt]
+rf finally
+rf failed 4
+[read 1: raise halt]
+error 4
+error 4.1
+rb goes on
+rb caller finally
+[read 1: raise nomethod]
+error 97
+error 97.5
+rb finally goes on
+[read 1: raise nomethod]
+mf finally
+mf returned mf trapped 97
+[read 1: raise halt]
+rx finally
+rx returned rx trapped 41
+[read 1: raise halt]
+rn inner finally
+rn outer finally
+rn returned rn trapped 4
+[read 1: raise halt]
+rir finally
+rir failed 41
+[read 1: raise halt]
+rii finally
+rii failed 41
+[read 1: raise halt]
+interp caught 4
+end

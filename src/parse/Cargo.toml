@@ -1,0 +1,45 @@
+[package]
+name = "correxxt-parse"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Source scanner, clause splitter and grammar for correxxt; produces the syntax tree"
+
+[dependencies]
+# Every numeric conversion, named for whether it is exact or truncates.
+correxxt-cast.workspace = true
+
+# A hasher with no per-process seed.
+rustc-hash = "2.1.5"
+
+# `convert.rs` consults `Number::parse` for number ACCEPTANCE, so that "is this
+# text a Rexx number" has exactly one implementation in the workspace. The C++
+# layers it the same way: `LanguageParser` calls `RexxString::numberString()`
+# rather than implementing number syntax itself. The throwaway evaluator in
+# `src/expr/differential.rs` uses the arithmetic as well; the grammars do no
+# arithmetic of their own.
+correxxt-num.workspace = true
+
+# `error.rs` renders a `ParseError`'s message from the inventory's message
+# table, so no message text is written out in this crate.
+correxxt-inventory.workspace = true
+
+[dev-dependencies]
+criterion = "0.8.2"
+# The interpreter's own library program: the parse bench's input. Path-only, so packaging drops
+# it: `correxxt-lib` depends on this crate.
+correxxt-lib = { path = "../lib" }
+
+[[bench]]
+name = "parse"
+harness = false
+
+[features]
+# Accepts `::OPTIONS EXPERIMENTAL`: the nightly channel (`docs/design/experimental.md`).
+# No crate enables this for another, so a plain build is stable.
+nightly = []
+
+[lints]
+workspace = true

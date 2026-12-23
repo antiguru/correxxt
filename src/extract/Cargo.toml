@@ -1,0 +1,15 @@
+[package]
+name = "correxxt-extract"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Extracts test programs and reference tables from the ooTest and documentation sources"
+publish = false
+
+[dependencies]
+correxxt-cast.workspace = true
+
+[lints]
+workspace = true

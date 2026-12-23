@@ -1,0 +1,23 @@
+# cargo deny: only licences compatible with distributing correxxt under
+# MIT OR Apache-2.0 may appear in the dependency graph. Run from the
+# repository root: `cargo deny check licenses`.
+
+[licenses]
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+# The root certificates `rustls-platform-verifier` takes on wasm32 only, a
+# target correxxt is not built for.
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]

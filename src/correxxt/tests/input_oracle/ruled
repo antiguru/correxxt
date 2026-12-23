@@ -1,0 +1,507 @@
+# Programs taken off the oracle differential by a ruling, with this crate's
+# answers (corpus/unfiled.txt names each one's reason).
+
+run
+lang/stream_append_writes_at_end.rex
+----
+rc> 0
+out> charout at 1 : C1=2 w13 C=0 w14
+out>    [line1|line2|Z]
+out> lineout at line 1 : L1=1 w13 L=0 w18
+out>    [line1|line2|tail|]
+out> seek then charout : S=0 w13 C=0 w14
+out>    [line1|line2|Q]
+out> write append : C1=2 w13 L=0 w16
+out>    [line1|line2|cd|]
+out> charout past the end : C30=0 w16 L=0 w20
+out>    [line1|line2|farend|]
+out> record append : L1=1 w9 C3=1 w9
+out>    [AAAABBBB]
+out> lines count after a read past the end : NOTREADY 2 READY
+
+# Outside lang/, so corpus/unfiled.txt does not name it. Deviation 110
+# (r[class.methods.deviation.110]): the instance made before the define
+# has the new method, where the oracle's has not; gate_table_c licenses the
+# same row.
+run
+gate-tables/concepts/objcla.rex
+----
+rc> 0
+out> before 0
+out> after 1
+out> fresh 1
+
+run
+lang/define_methods_runs.rex
+----
+rc> 0
+out> a ub K
+out> return "a"
+out> ub K K U
+
+run
+lang/instance_method_after_define.rex
+----
+rc> 0
+out> new new
+out> return "new" 0 1
+out> return "new" 1
+out> return "third" 1 0
+
+run
+lang/message_send_site_method_changes.rex
+----
+rc> 0
+out> start: K.m
+out> define, instance made before: K.m defined
+out> define, instance made after: K.m defined
+out> subclass inherits the define: K.m defined
+out> subclass sees a second define: K.m again
+out> delete: unknown M
+out> delete, instance made after: unknown M
+out> inherit: Mix.m
+out> uninherit: unknown M
+out> setMethod: own m
+out> unsetMethod: unknown M
+out> enhanced: enhanced m
+out> after enhanced: unknown M
+out> class method: C.m
+out> metaclass define: C.m
+out> class made after the metaclass define: Meta.m
+out> class setMethod: C own m
+out> alternating K: unknown M
+out> alternating S: unknown M
+out> alternating MIX2USER: Mix.m
+out> alternating S: unknown M
+out> alternating K: unknown M
+out> public: P.m
+out> private: error 97
+out> made and dropped: 0 wrong
+
+run
+lang/class_behaviour_snapshot_delete.rex
+----
+rc> 159
+out> a 0
+err>     13 *-* say 'b' o~gone
+err> Error 97 running <dir>/class_behaviour_snapshot_delete.rex line 13:  Object method not found.
+err> Error 97.1:  Method "GONE" not found in object "a K".
+
+run
+lang/date_time_conversion_refusals.rex
+----
+rc> 0
+out> 1 raised 40.19
+out> 2 raised 40.19
+out> 3 raised 40.19
+out> 4 raised 40.19
+out> 5 00:00:00 12:59:00 13:05:00
+out> 6 raised 40.19
+out> 7 raised 40.19
+out> 8 -62135534028
+out> 9 17:26:12
+out> 10 -62135596800 -62135510401
+out> 11 -62135596800 -86400 0
+out> 12 32303037003039003232
+out> 13 32322D30392D3037
+out> 14 raised 40.44
+out> 15 raised 40.904
+out> 16 raised 40.43
+
+run
+lang/sys_semaphores_unnamed.rex
+----
+rc> 0
+out> handle 0 1
+out> post 0 0
+out> wait 0 0
+out> timed 121
+out> polled long enough 1
+out> timed1 121
+out> polled once 1
+out> negative 0
+out> post 0 reset 0 wait 121
+out> close 0
+out> mutex handle 0
+out> request 0 121
+out> release 0 0 0 121
+out> release 0 post 6 6 request 0 121 121 121
+out> event release 6 6 121 121
+out> close 0 6
+out> error 88.901
+out> error 88.907
+out> error 88.907
+out> error 88.907
+out> error 88.922
+out> error 88.922
+out> error 88.907
+out> error 88.907
+out> error 88.922
+
+run
+lang/sys_semaphores_across_activities.rex
+----
+rc> 0
+out> post 0
+out> for ever 0
+out> nothing left 121
+out> post 0
+out> polled 0
+out> main request 0
+out> contended 6
+out> worker release 0
+out> main request again 0
+out> close 0 0
+
+run
+lang/requires_manager_rename.rex
+----
+rc> 0
+out> -- an existing file renamed to another
+out> loaded the replaced file 1
+out> event name ends with the original 1
+out> -- a missing file renamed to an existing one
+out> <dir>/rq_replaced.cls
+out> 1 events
+out> -- a file loaded twice
+out> first load 1 2 events
+out> second load 1 2 events
+out> by its full name 1 2 events
+
+run
+lang/security_manager_requires_replacement.rex
+----
+rc> 0
+out> nil 43.901
+out> nil events: 1
+out> missing 43.901
+out> missing events: 1
+out> removed 43.901
+out> removed events: 1
+out> smreq loaded
+out> unchanged smreq.cls
+out> unchanged events: 2
+
+run
+lang/debug_call_return.rex
+----
+rc> 0
+out> in s
+out> main
+err>        +++ "LINUX COMMAND <dir>/debug_call_return.rex"
+err>      4 *-* x = 1
+err>        >>>   "1"
+err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+err> T1
+err>      5 *-* say 'main'
+err>        >>>   "main"
+err> T2
+err>      6 *-* exit
+
+run
+lang/scope_debug_pause_routine.rex
+----
+rc> 0
+out> in s
+out> main
+err>        +++ "LINUX COMMAND <dir>/scope_debug_pause_routine.rex"
+err>      5 *-* x = 1
+err>        >>>   "1"
+err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+err> T1
+err>      6 *-* say 'main'
+err>        >>>   "main"
+err> T2
+err>      7 *-* exit
+
+# Whether the oracle writes the bell for an accepted BEEP call depends on the
+# host it runs on (r[bif.beep.bell]); each line starts with the bell, code 7.
+run
+lang/builtin_beep_accepted_arguments.rex
+----
+rc> 0
+out> beep('4E1', 0) -> 
+out> beep(' 40.0 ', 0) -> 
+out> beep(32767, ' 0E2 ') -> 
+out> []
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced.rex
+----
+rc> 0
+out> -- user, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller call on
+out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
+out> call on handler USER BOOM 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller signal on
+out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
+out> caller trapped USER BOOM 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, untrapped
+out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
+out> after call
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- halt, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught halt
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- error, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught error
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- syntax, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 42.3
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- same code, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 40.1 second
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- finally catches its own
+out> messageComplete 1 SYNTAX 40.1 first
+out> finally caught 42.3 1 1
+out> caller caught 40.1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap set before
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap set in finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, catch in sender
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender caught NOVALUE 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap past an outer finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> outer finally 1 1
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- outer finally of the sender
+out> messageComplete 1 SYNTAX 40.1 first
+out> outer finally 1 1
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- internal routine, the raise ends the program
+out> messageComplete 1 SYNTAX 40.1 first
+out> internal, finally 1
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_instruction.rex
+----
+rc> 0
+out> trap 0 0 The NIL object
+out> notified 0
+out> trap 1 0 The NIL object
+out> clause The NIL object
+out> trap 0 1 The NIL object
+out> notified 0
+out> clause The NIL object
+out> trap 1 1 The NIL object
+out> catch 0 The NIL object
+out> notified 0
+out> catch 1 The NIL object
+out> inner clause The NIL object
+out> caught The NIL object
+out> sender clause 1
+out> caller trap The NIL object
+out> sender clause 1
+out> caller catch The NIL object
+out> sender clause 1
+out> middle clause The NIL object
+out> trap over a clause The NIL object
+out> routine caller trap The NIL object
+out> sender clause 1
+out> unhandled middle clause 0
+out> trap past a clause The NIL object
+out> method caller trap The NIL object
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/condition_object_hash.rex
+----
+rc> 0
+out> The Directory class 14
+out>  ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
+out> 1 0 0
+out> 42.3 42.3 42.3
+out> 0 1 CODE
+out> 14 14 The Supplier class
+out> 0 15
+out> 16 14 1
+out> 1 0 1 14 58
+out> call-on 11: ADDITIONAL CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> novalue 10: CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> propagated 1 15: ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT INSTRUCTION MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
+out> 1
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_errorcondition_fixed.rex
+----
+rc> 0
+out> -- sender catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- sender signal on
+out> result trapped 40.1 SIGNAL
+out>   trapped code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- caller catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- re-raised result fails another send
+out>   caught code 40.1 instruction 0 position 106 propagated 1
+out>   first code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> -- propagated condition fails another send
+out>   trapped code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> -- untrapped in a started activity
+out>   started code 40.1 instruction 0 position 102 propagated 1
+out> start result raised 40.1 0
+out>   after code 40.1 instruction 0 position 102 propagated 1
+out>   start message code 40.1 instruction 0 position 102 propagated 1
+out> -- result after Rexx code changed the object
+out>   changed code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught code 40.1 rc 40 additional 1
+out>     Incorrect call to routine. | External routine "ZROUT" failed.
+out>   after code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught additional 0
+out>   removed code 40.1 rc 42 additional 0
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+err>    102 *-* raise syntax 40.1 array('first')
+err>        *-* Built-in method "SEND", scope "Message".
+err>    115 *-* m~send
+err> Error 40 running <dir>/message_errorcondition_fixed.rex line 102:  Incorrect call to routine.
+err> Error 40.1:  External routine "first" failed.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_propagated.rex
+----
+rc> 0
+out> direct: position 86 propagated 1 instruction CATCH description thrown
+out> catch: position 86 propagated 1 instruction CATCH description thrown
+out> catch errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> finally clause 1
+out> finally: position 86 propagated 1 instruction CATCH description thrown
+out> finally errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> signal: position 86 propagated 1 instruction SIGNAL description thrown
+out> signal errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> sender clause 0
+out> unhandled: position 86 propagated 1 instruction CATCH description thrown
+out> unhandled errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> result: position 92 propagated 1 instruction CATCH description thrown
+out> result errorCondition: position 92 propagated 1 instruction The NIL object description thrown
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced_thrown.rex
+----
+rc> 0
+out> notified syntax, finally throws: SYNTAX 0 0
+out> caught USER Y 1 1 SYNTAX 40.1
+out> notified thrown, finally divides: USER X 0 1
+out> caught 42.3 1 1 USER X own
+out> notified thrown, finally throws: USER X 0 1
+out> caught USER Y USER X
+out> notified syntax, finally propagates: SYNTAX 0 0
+out> caught USER Y SYNTAX
+out> notified thrown, finally propagates: USER X 0 1
+out> caught USER Y USER X
+out> fixed CATCH 0 1 0
+out> again SIGNAL 0 1 1
+out> notified sent again: USER X 0 1
+out> notified sent again: no error
+out> sent again: good
+out> caught USER X 0 good
+
+run
+lang/message_send_unsettled_later_syntax.rex
+----
+rc> 0
+out> caught user; completed 0 hasError 0
+out> caught syntax
+out> finally: completed 0 hasError 0
+out> end: completed 0 hasError 0

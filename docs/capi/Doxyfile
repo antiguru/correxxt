@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Doxygen configuration of the C and C++ API reference, built from the headers
+# in include/ (#1131). scripts/build-capi-docs.sh runs it from the repository
+# root, with CAPI_OUT set to the directory to write into, CAPI_VERSION to the
+# version it documents, and CAPI_SPEC_LINKS to the filter that links rule IDs:
+#
+#     CAPI_OUT=target/capi CAPI_VERSION=main \
+#       CAPI_SPEC_LINKS="target/release/capi-spec-links spec ../../spec/main/" \
+#       doxygen docs/capi/Doxyfile
+#
+# The HTML lands in $CAPI_OUT/html. It lives outside include/, which declares
+# ooRexx's names and no others. Only the Unix platform directory is read, since
+# each platform directory defines the same names.
+
+PROJECT_NAME           = "correxxt C and C++ API"
+PROJECT_NUMBER         = $(CAPI_VERSION)
+PROJECT_BRIEF          = "The native interface of the correxxt interpreter"
+OUTPUT_DIRECTORY       = $(CAPI_OUT)
+
+INPUT                  = include/rexx.h \
+                         include/rexxapidefs.h \
+                         include/oorexxapi.h \
+                         include/oorexxerrors.h \
+                         include/platform/unix/rexxapitypes.h \
+                         include/platform/unix/rexxplatformdefs.h \
+                         include/platform/unix/rexxplatformapis.h
+# Each r[rule.id] a header cites becomes a link to that rule in the published
+# specification (src/spec/src/bin/capi-spec-links.rs); the build script sets
+# the command, with the specification and the URL of the book beside this one.
+INPUT_FILTER           = "$(CAPI_SPEC_LINKS)"
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = include
+
+# The headers' comments are Doxygen blocks whose first sentence is the brief
+# description, written in Markdown. A comment before a Doxygen member group
+# documents its first member, which the others share.
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+DISTRIBUTE_GROUP_DOC   = YES
+
+# Read the headers as C++ sees them, so that the context structs' methods are
+# documented. The calling-convention macros expand to nothing, so that each
+# table member reads as the pointer to a function it is; no other macro is
+# expanded. The CORREXXT_ macros are the headers' own, not part of the API.
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SEARCH_INCLUDES        = YES
+INCLUDE_PATH           = include include/platform/unix
+PREDEFINED             = __cplusplus \
+                         RexxEntry= \
+                         REXXENTRY=
+EXCLUDE_SYMBOLS        = CORREXXT_*
+
+# Every declaration is documented, so a warning is a fault.
+EXTRACT_ALL            = NO
+WARN_IF_UNDOCUMENTED   = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+QUIET                  = YES
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+SEARCHENGINE           = YES

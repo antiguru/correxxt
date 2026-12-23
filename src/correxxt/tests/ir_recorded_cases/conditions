@@ -1,0 +1,78 @@
+# What promoting an `IF`'s condition has to keep.
+
+# 34.6, a comma list: each element's `Op::ConditionJump` tests it as a list
+# item, which raises 34.6 rather than the IF keyword's 34.1.
+program
+if 1, 'x' then nop
+----
+rc> 222
+err>      1 *-* if 1, 'x' 
+err> Error 34 running /nonexistent/ir-dual-case.rex line 1:
+err> Error 34.6:
+
+# trace i over an IF whose condition is an operator above a call, for the
+# intermediate lines and their order: the argument, the function's own `>F>`,
+# the right operand, the operator, and the condition's `>>>` last.
+# The call takes an `Op::CallArgs` naming the call's node, the left operand of
+# the condition's `>`.
+program
+trace i
+zs = 'abcd'
+if length(zs) > 3 then say 'long'
+----
+rc> 0
+out> long
+err>      2 *-* zs = 'abcd'
+err>        >L>   "abcd"
+err>        >>>   "abcd"
+err>        >=>   ZS <= "abcd"
+err>      3 *-* if length(zs) > 3 
+err>        >V>   ZS => "abcd"
+err>        >A>   "abcd"
+err>        >F>   LENGTH => "4"
+err>        >L>   "3"
+err>        >O>   ">" => "1"
+err>        >>>   "1"
+err>      3 *-*   then
+err>      3 *-*     say 'long'
+err>        >L>       "long"
+err>        >>>       "long"
+
+# a condition that is not a logical value under trace: its `Op::ConditionJump`
+# owes the `>>>` and the refusal, and both are here. The `>>>` appears once,
+# and the refusal is 34.1 because a single expression is not a list.
+program
+trace r
+if .nil then nop
+say 'after'
+----
+rc> 222
+err>      2 *-* if .nil 
+err>        >>>   "The NIL object"
+err>      2 *-* if .nil 
+err> Error 34 running /nonexistent/ir-dual-case.rex line 2:
+err> Error 34.1:
+
+# a declining condition under trace that does not refuse: a comma list prints
+# a `>>>` per element it evaluates, from that element's `Op::ConditionJump`,
+# and the last element's prints one more for the list's own result. The count
+# catches a second validating op after the list, whose `>>>` the oracle does
+# not print, where the row above raises before such an op could run at all.
+program
+trace r
+if 1, 1 then say 'both'
+say 'after'
+----
+rc> 0
+out> both
+out> after
+err>      2 *-* if 1, 1 
+err>        >>>   "1"
+err>        >>>   "1"
+err>        >>>   "1"
+err>      2 *-*   then
+err>      2 *-*     say 'both'
+err>        >>>       "both"
+err>      3 *-* say 'after'
+err>        >>>   "after"
+

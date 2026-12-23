@@ -1,0 +1,1212 @@
+call string=object
+changestr(o, 'a', 'b')
+----
+rc 0
+[stdout]
+a
+after
+[stderr]
+
+call string=object
+changestr('a', 'a', o)
+----
+rc 0
+[stdout]
+a Q
+after
+[stderr]
+
+call string=object
+countstr(o, 'zaz')
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=object
+pos(o, 'zzz')
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=object
+lastpos(o, 'zzz')
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=object
+overlay(o, 'abc')
+----
+rc 0
+[stdout]
+a Q
+after
+[stderr]
+
+call string=object
+insert(o, 'abc')
+----
+rc 0
+[stdout]
+a Qabc
+after
+[stderr]
+
+call string=object
+translate('abc', o, 'abc')
+----
+rc 0
+[stdout]
+a Q
+after
+[stderr]
+
+call string=object
+verify('abc', o)
+----
+rc 0
+[stdout]
+2
+after
+[stderr]
+
+call string=object
+verify('abc', 'a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say verify('abc', 'a', o)
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+strip('zz', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say strip('zz', o)
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+strip('zabz', 'B', o)
+----
+rc 0
+[stdout]
+zabz
+after
+[stderr]
+
+call string=object
+compare('zzz', o)
+----
+rc 0
+[stdout]
+1
+after
+[stderr]
+
+call string=object
+abbrev('zzz', o)
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=object
+wordpos(o, 'a zzz b')
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=object
+bitand('a', o)
+----
+rc 0
+[stdout]
+a Q
+after
+[stderr]
+
+call string=object
+datatype('1', o)
+----
+rc 0
+[stdout]
+1
+after
+[stderr]
+
+call string=object
+insert('a', 'b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say insert('a', 'b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+space('a b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say space('a b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+copies('a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say copies('a', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+d2x(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say d2x(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+c2d('a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say c2d('a', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+format(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say format(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+trunc(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say trunc(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+random(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say random(o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+random(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say random(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+random(1, 2, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say random(1, 2, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+sourceline(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say sourceline(o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+errortext(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say errortext(o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+arg(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say arg(o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+changestr('a', 'a', 'b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say changestr('a', 'a', 'b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+pos('z', 'zz', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say pos('z', 'zz', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+pos('z', 'zz', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say pos('z', 'zz', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+substr('abc', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say substr('abc', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+left('abc', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say left('abc', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+abbrev('zz', 'z', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say abbrev('zz', 'z', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+wordindex('a b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say wordindex('a b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+wordlength('a b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say wordlength('a b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+overlay('a', 'b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say overlay('a', 'b', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+space('a b', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say space('a b', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+substr('abc', 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say substr('abc', 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+center('a', 5, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say center('a', 5, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+translate('abc', 'x', 'y', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say translate('abc', 'x', 'y', o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+compare('a', 'b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say compare('a', 'b', o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+date('N', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say date('N', o)
+Error 40 running PROGRAM line 2:
+Error 40.19:
+
+call string=object
+time('N', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say time('N', o)
+Error 40 running PROGRAM line 2:
+Error 40.19:
+
+call string=object
+xrange(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say xrange(o)
+Error 40 running PROGRAM line 2:
+Error 40.28:
+
+call string=object
+condition(o)
+----
+rc 0
+[stdout]
+The NIL object
+after
+[stderr]
+
+call string=object
+max(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say max(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
+
+call string=directory
+changestr('a', 'a', o)
+----
+rc 0
+[stdout]
+a Q
+after
+[stderr]
+
+call string=directory
+strip('zabz', 'B', o)
+----
+rc 0
+[stdout]
+zabz
+after
+[stderr]
+
+call string=directory
+datatype('1', o)
+----
+rc 0
+[stdout]
+1
+after
+[stderr]
+
+call string=directory
+copies('a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say copies('a', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=directory
+random(1, 2, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say random(1, 2, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=directory
+substr('abc', 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say substr('abc', 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=directory
+compare('a', 'b', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say compare('a', 'b', o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=directory
+date('N', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say date('N', o)
+Error 40 running PROGRAM line 2:
+Error 40.19:
+
+call string=directory
+xrange(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say xrange(o)
+Error 40 running PROGRAM line 2:
+Error 40.28:
+
+call string=directory
+condition(o)
+----
+rc 0
+[stdout]
+The NIL object
+after
+[stderr]
+
+call string=directory
+max(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say max(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
+
+call string=object
+changestr('a', 'a', o, 'x')
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say changestr('a', 'a', o, 'x')
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+pos(o, 'zz', 'x')
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say pos(o, 'zz', 'x')
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+verify('abc', o, 'Q')
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say verify('abc', o, 'Q')
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+insert(o, 'b', -1)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say insert(o, 'b', -1)
+Error 40 running PROGRAM line 2:
+Error 40.13:
+
+call string=object
+lastpos(o, 'zz', 0)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say lastpos(o, 'zz', 0)
+Error 40 running PROGRAM line 2:
+Error 40.14:
+
+call string=object
+strip('zz', 'Q', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say strip('zz', 'Q', o)
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+abs(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say abs(o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
+
+call string=object
+d2c(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say d2c(o)
+Error 93 running PROGRAM line 2:
+Error 93.929:
+
+call string=object
+x2b(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say x2b(o)
+Error 93 running PROGRAM line 2:
+Error 93.933:
+
+call string=object
+b2x(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say b2x(o)
+Error 93 running PROGRAM line 2:
+Error 93.934:
+
+call string=object
+trace(o)
+----
+rc 0
+[stdout]
+N
+after
+[stderr]
+     3 *-* say "after"
+     4 *-* exit
+
+call string=object
+rxqueue('S', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say rxqueue('S', o)
+Error 40 running PROGRAM line 2:
+Error 40.26:
+
+call string=object
+date('S', , , o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say date('S', , , o)
+Error 40 running PROGRAM line 2:
+Error 40.43:
+
+call string=object
+arg(1, o)
+----
+----
+rc 0
+[stdout]
+
+after
+[stderr]
+----
+----
+
+call string=object
+xrange('a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say xrange('a', o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+charin(o)
+----
+----
+rc 0
+[stdout]
+
+after
+[stderr]
+----
+----
+
+call string=object
+stream(o)
+----
+rc 0
+[stdout]
+UNKNOWN
+after
+[stderr]
+
+call string=object
+min(1, 2, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say min(1, 2, o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
+
+call string=object
+'abc'~left(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say 'abc'~left(o)
+Error 93 running PROGRAM line 2:
+Error 93.923:
+
+call string=object
+'abc'~substr(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say 'abc'~substr(o)
+Error 93 running PROGRAM line 2:
+Error 93.924:
+
+call string=object
+'1'~max(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say '1'~max(o)
+Error 93 running PROGRAM line 2:
+Error 93.904:
+
+call string=object
+'abc'~copies(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say 'abc'~copies(o)
+Error 93 running PROGRAM line 2:
+Error 93.906:
+
+call string=object
+'7'~modulo(o)
+----
+rc 163
+[stdout]
+[stderr]
+     2 *-* say '7'~modulo(o)
+Error 93 running PROGRAM line 2:
+Error 93.907:
+
+call string=object
+'abc'~left(2, o)
+----
+rc 168
+[stdout]
+[stderr]
+     2 *-* say 'abc'~left(2, o)
+Error 88 running PROGRAM line 2:
+Error 88.909:
+
+# a .nil the program passes is its own string value, armed, oracle 2 of 2 runs
+call string=object
+changestr('a', 'a', .nil)
+----
+rc 0
+[stdout]
+The NIL object
+after
+[stderr]
+
+# a .nil the program passes is its own string value, armed, oracle 2 of 2 runs
+call string=object
+translate('abc', .nil, 'abc')
+----
+rc 0
+[stdout]
+The
+after
+[stderr]
+
+# a .nil the program passes is its own string value, armed, oracle 2 of 2 runs
+call string=object
+copies('a', .nil)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say copies('a', .nil)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+# a .nil the program passes is its own string value, unarmed, oracle 2 of 2 runs
+program
+say changestr('a', 'a', .nil)
+say copies('a', .nil)
+----
+rc 216
+[stdout]
+The NIL object
+[stderr]
+     2 *-* say copies('a', .nil)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+changestr('a', o, 'b')
+----
+rc 0
+[stdout]
+b Q
+after
+[stderr]
+
+call string=object
+pos('z', o)
+----
+rc 0
+[stdout]
+0
+after
+[stderr]
+
+call string=directory
+trunc(o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say trunc(o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
+
+call string=object
+centre('a', 5, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say centre('a', 5, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+charin('zz_nofile.txt', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say charin('zz_nofile.txt', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+d2c(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say d2c(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+date('N', '1 Jan 2020', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say date('N', '1 Jan 2020', o)
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+date('S', '20200101', 'S', '-', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say date('S', '20200101', 'S', '-', o)
+Error 40 running PROGRAM line 2:
+Error 40.43:
+
+call string=object
+delstr('abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say delstr('abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+delword('a b', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say delword('a b', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+format(1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say format(1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+format(1, 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say format(1, 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+format(1, 1, 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say format(1, 1, 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+insert('a', 'b', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say insert('a', 'b', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+insert('a', 'b', 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say insert('a', 'b', 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+lastpos('a', 'abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say lastpos('a', 'abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+left('abc', 2, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say left('abc', 2, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+linein('zz_nofile.txt', , o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say linein('zz_nofile.txt', , o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+lower('abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say lower('abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+overlay('a', 'b', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say overlay('a', 'b', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+overlay('a', 'b', 1, 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say overlay('a', 'b', 1, 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+call string=object
+pos('a', 'abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say pos('a', 'abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+right('abc', 2, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say right('abc', 2, o)
+Error 40 running PROGRAM line 2:
+Error 40.23:
+
+# Trapped, so that the report shows no level of the `Stream` method
+program
+o = .q~new
+signal on syntax
+say stream('zz_nofile.txt', 'C', o)
+exit
+syntax: say condition('o')~code
+exit
+::class q
+::method string
+  return .object~new
+----
+rc 0
+[stdout]
+93.914
+[stderr]
+
+call string=object
+substr('abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say substr('abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+subword('a b', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say subword('a b', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+time('N', '10:00:00', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say time('N', '10:00:00', o)
+Error 40 running PROGRAM line 2:
+Error 40.904:
+
+call string=object
+translate('abc', 'x', 'a', ' ', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say translate('abc', 'x', 'a', ' ', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+translate('abc', 'x', 'a', ' ', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say translate('abc', 'x', 'a', ' ', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+upper('abc', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say upper('abc', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+verify('abc', 'a', 'N', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say verify('abc', 'a', 'N', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+verify('abc', 'a', 'N', 1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say verify('abc', 'a', 'N', 1, o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+x2d('a', o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say x2d('a', o)
+Error 40 running PROGRAM line 2:
+Error 40.12:
+
+call string=object
+min(1, o)
+----
+rc 216
+[stdout]
+[stderr]
+     2 *-* say min(1, o)
+Error 40 running PROGRAM line 2:
+Error 40.11:
