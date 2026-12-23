@@ -50,13 +50,19 @@ impl ArraySlots {
     }
 
     /// How many slots hold an object.
+    ///
+    /// A debug build checks the kept count against the slots, but only for
+    /// arrays of at most [`CHECKED_LEN`] slots, so that the read stays cheap
+    /// for large arrays there too and a test can time it in any build.
     #[inline]
     pub fn item_count(&self) -> usize {
-        debug_assert_eq!(
-            self.count,
-            occupied(&self.items),
-            "the cached item count disagrees with the slots"
-        );
+        if cfg!(debug_assertions) && self.items.len() <= CHECKED_LEN {
+            debug_assert_eq!(
+                self.count,
+                occupied(&self.items),
+                "the cached item count disagrees with the slots"
+            );
+        }
         self.count
     }
 
@@ -235,6 +241,10 @@ impl From<Vec<Option<ObjRef>>> for ArraySlots {
         ArraySlots::new(items)
     }
 }
+
+/// The most slots an array may have for a debug build to check its kept item
+/// count on a read.
+const CHECKED_LEN: usize = 4096;
 
 /// How many of `items` hold an object.
 fn occupied(items: &[Option<ObjRef>]) -> usize {

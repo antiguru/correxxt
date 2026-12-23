@@ -532,10 +532,9 @@ circular resize 1 0\n\
 
 /// `Array~items`, `Array~isEmpty` and `Queue~items` take the same time on
 /// 100,000 items as on 100, where counting the slots on each call takes about
-/// a thousand times as long (#2072). Release builds only: a debug build counts
-/// the slots on every read to check the kept count.
+/// a thousand times as long (#2072). A debug build checks the kept count only
+/// for small arrays, so this runs in every build.
 #[test]
-#[cfg(not(debug_assertions))]
 fn items_and_is_empty_take_constant_time() {
     let source = "\
 t. = 0
