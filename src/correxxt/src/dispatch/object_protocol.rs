@@ -8,11 +8,12 @@ use crate::scheduler::{First, ParkReason, Scheduler, StartedSend};
 
 use super::{
     Behaviour, BehaviourId, Body, Cleared, DEFAULTNAME, Failure, Interp, Loud, MESSAGE_ARGUMENTS,
-    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RESULT, MESSAGE_SCOPE,
-    MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod, ObjectMethodWrite, Operator,
-    Primitive, Raised, Resolution, SourceTaker, Started, Then, UNNAMED_METHOD, class_argument,
-    compile_method_source, is_enhanced_instance, method_name_argument, pointer_address,
-    required_string_argument, required_string_named_argument, scoped_method,
+    MESSAGE_CONDITION, MESSAGE_NAME, MESSAGE_PARTIES, MESSAGE_RECORD, MESSAGE_RESULT,
+    MESSAGE_SCOPE, MESSAGE_TARGET, NativeStarted, OBJECTNAME, ObjRef, ObjectMethod,
+    ObjectMethodWrite, Operator, Primitive, Raised, Resolution, SourceTaker, Started, Then,
+    UNNAMED_METHOD, class_argument, compile_method_source, is_enhanced_instance,
+    method_name_argument, pointer_address, required_string_argument,
+    required_string_named_argument, scoped_method,
 };
 
 /// It takes no arguments, does nothing, and answers nothing.
@@ -758,6 +759,7 @@ fn copy_nil(interp: &mut Interp) -> ObjRef {
 fn reset_copied_message(interp: &mut Interp, copy: ObjRef) {
     interp.remove_native_entry(copy, MESSAGE_RESULT);
     interp.remove_native_entry(copy, MESSAGE_CONDITION);
+    interp.remove_native_entry(copy, MESSAGE_RECORD);
     if let Some(parties) = interp.native_entry(copy, MESSAGE_PARTIES) {
         let slots = interp.array_slots_of(parties).unwrap_or_default();
         let parties = interp.alloc_charged(
@@ -1268,6 +1270,7 @@ fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.unnotified_messages.remove(&message);
     interp.remove_native_entry(message, MESSAGE_RESULT);
     interp.remove_native_entry(message, MESSAGE_CONDITION);
+    interp.remove_native_entry(message, MESSAGE_RECORD);
 }
 
 /// `Message~start([receiver] [, argument ...])`: the send a `Message~new`
@@ -1584,14 +1587,7 @@ impl Interp {
         let messages = self.activity.failed_sends.clone();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
-        let activity = &self.activity;
-        let supplied = [
-            activity.pending_additional,
-            activity.pending_result,
-            activity.pending_description,
-            activity.pending_rc,
-            activity.pending_entries,
-        ];
+        let supplied = self.activity.supplied();
         let frame = self.roots.activity_mut().push_frame();
         for &object in messages.iter().chain(supplied.iter().flatten()) {
             self.roots.activity_mut().push_temp(object);
@@ -1606,13 +1602,7 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            let [additional, result, description, rc, entries] = supplied;
-            let activity = &mut self.activity;
-            activity.pending_additional = additional;
-            activity.pending_result = result;
-            activity.pending_description = description;
-            activity.pending_rc = rc;
-            activity.pending_entries = entries;
+            self.activity.swap_supplied(supplied);
         }
         self.roots.activity_mut().pop_frame(frame);
         notified.err()
@@ -1823,7 +1813,7 @@ fn message_result(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>
     match interp.message_outcomes.get(&message) {
         Some(Some(raised)) => {
             let raised = raised.clone();
-            let Some(object) = interp.native_entry(message, MESSAGE_CONDITION) else {
+            let Some(object) = interp.message_condition(message)? else {
                 return Err(Failure::Raised(raised));
             };
             // A copy, which the rebuild below and the trap that takes it
@@ -1923,7 +1913,8 @@ pub(super) fn native_message_error_condition(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(interp.hash_entry_read(receiver, MESSAGE_CONDITION)))
+    let object = interp.message_condition(receiver)?;
+    Ok(Some(object.unwrap_or(ObjRef::NIL)))
 }
 
 /// `Message~target`.

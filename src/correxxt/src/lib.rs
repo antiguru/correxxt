@@ -1847,6 +1847,9 @@ struct Interp {
     /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
+    /// What each record of a failed send's condition object holds beside its
+    /// objects ([`condition::deferred`]).
+    settled_records: FxHashMap<ObjRef, std::rc::Rc<condition::deferred::Settled>>,
     /// The failure of each held send that has failed and is not yet settled
     /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
     /// is: until then the message reads as not run. Each is in its
@@ -2920,6 +2923,7 @@ impl Interp {
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
             message_outcomes: FxHashMap::default(),
+            settled_records: FxHashMap::default(),
             unsettled_sends: FxHashMap::default(),
             started_messages: rustc_hash::FxHashSet::default(),
             unnotified_messages: rustc_hash::FxHashSet::default(),
@@ -4120,6 +4124,7 @@ impl Interp {
             traced_variable,
             method_flag_writes: _,
             message_outcomes: _,
+            settled_records: _,
             unsettled_sends: _,
             started_messages: _,
             unnotified_messages: _,
@@ -4500,6 +4505,7 @@ impl Interp {
         self.method_flag_writes.retain(|object, _| live(object));
         self.executable_objects.retain(live);
         self.message_outcomes.retain(|message, _| live(message));
+        self.settled_records.retain(|record, _| live(record));
         self.unsettled_sends.retain(|message, _| live(message));
         self.started_messages.retain(live);
         self.unnotified_messages.retain(live);

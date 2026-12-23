@@ -1385,6 +1385,9 @@ const MESSAGE_RESULT: &[u8] = b"RESULT";
 /// The entry a `Message` object keeps the condition object its send failed
 /// with under.
 pub(crate) const MESSAGE_CONDITION: &[u8] = b"ERRORCONDITION";
+/// What a [`MESSAGE_CONDITION`] no program has asked for is built from
+/// ([`Interp::message_condition`]).
+pub(crate) const MESSAGE_RECORD: &[u8] = b"CONDITIONRECORD";
 
 /// The entries a `Message~new` object keeps its unsent message in:
 /// the `receiver`, `message`, `startscope` and `args`.
