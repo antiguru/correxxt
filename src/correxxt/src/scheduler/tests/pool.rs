@@ -522,46 +522,6 @@ fn main_goes_on_where_its_nested_construct_runs() {
     assert_eq!(ran.stdout(), "main goes on 1 napped\n");
 }
 
-/// Two activities install packages that inherit `NUMERIC` settings at once. The first one's
-/// constant calls `NAP`, which outlasts a slice, so another thread installs the second's
-/// meanwhile, and the first goes on before the second is done: each constant reads the settings
-/// of its own package's caller.
-// spec: native.threads.blocking
-#[test]
-fn installs_that_take_turns_keep_their_callers_settings() {
-    let ran = run(
-        ".environment~wait = .true\n\
-         napper = .worker~new~start('load', 'napper', 4, '(.helper~nap)')\n\
-         waiter = .worker~new~start('load', 'waiter', 7, '(.helper~wait)')\n\
-         napper~wait\n\
-         .environment~wait = .false\n\
-         waiter~wait\n\
-         say 'end' .environment~waited\n\
-         ::requires 'pooltest' LIBRARY\n\
-         ::class worker\n\
-         ::method load unguarded\n\
-           use arg name, digits, first\n\
-           numeric digits digits\n\
-           package = .package~new(name, .array~of('::options numeric inherit', '::class c public',,\n\
-             '::constant first' first, '::constant second (digits())'), .context~package)\n\
-           say name package~findClass('c')~second\n\
-         ::class helper public\n\
-         ::method wait class unguarded\n\
-           .environment~waited = .environment~napped\n\
-           do 3000 while .environment~wait\n\
-             call syssleep 0.01\n\
-           end\n\
-           return 1\n\
-         ::method nap class unguarded\n\
-           .environment~napped = 'napping'\n\
-           call NAP\n\
-           return 1\n",
-        None,
-    );
-    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
-    assert_eq!(ran.stdout(), "napper 4\nwaiter 7\nend napping\n");
-}
-
 /// Two activities install packages that inherit `NUMERIC` settings at once, one a package made
 /// from source and one a called program, each of which requires a file that waits and then one
 /// that says its `DIGITS`. The first one's wait is `NAP`, which outlasts a slice, so another
@@ -570,7 +530,7 @@ fn installs_that_take_turns_keep_their_callers_settings() {
 /// first package's constant sees a level named for that package, as a called program's is not.
 // spec: native.threads.blocking
 #[test]
-fn installs_that_take_turns_run_their_prologues_with_their_own_callers_settings() {
+fn installs_that_take_turns_keep_their_callers_settings() {
     let directory =
         std::env::temp_dir().join(format!("correxxt-turned-installs-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("a directory");
