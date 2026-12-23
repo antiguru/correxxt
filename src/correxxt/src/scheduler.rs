@@ -3519,7 +3519,7 @@ impl Interp {
     /// which the caller gives back as it was handed. Either way the
     /// interpreter is not this thread's to touch afterwards.
     pub(crate) fn serve_vacancy(&mut self, base: usize, room: usize) -> bool {
-        let Some(vacancy) = self.activities.strand.vacancies.last_mut() else {
+        let Some(vacancy) = self.activities.strand.vacancies.last() else {
             return false;
         };
         let caller = self.activities.running;
@@ -3527,16 +3527,36 @@ impl Interp {
             vacancy.activity == caller,
             "a vacancy served with another activity running than its call's"
         );
-        vacancy.served = true;
         let (frame, thread) = (vacancy.frame, vacancy.thread);
-        self.activities.in_flight += 1;
+        self.begin_strand_above(caller, frame, thread);
+        self.run_unowned(base, room);
+        true
+    }
+
+    /// Begins the strand of the thread that serves the innermost vacancy,
+    /// which `caller`'s call in the native frame `frame` made on `thread`,
+    /// whose strand is set aside. The caller is ready at once where the
+    /// call's return has been filed already, as by a callback that ran in the
+    /// vacancy before this thread was handed it.
+    fn begin_strand_above(
+        &mut self,
+        caller: ActivityId,
+        frame: u64,
+        thread: std::thread::ThreadId,
+    ) {
         self.switch_to_nobody(false);
         self.activities.put_back(0);
         let below = std::mem::take(&mut self.activities.strand);
         self.park_strand(below, thread, caller, Some(frame));
         self.activities.strand.serves = Some((caller, frame));
-        self.run_unowned(base, room);
-        true
+        let vacancy = (self.activities.vacancy_mut(caller, frame))
+            .expect("the strand just set aside has the vacancy");
+        vacancy.served = true;
+        if vacancy.returned {
+            self.activities.make_ready(caller);
+        } else {
+            self.activities.in_flight += 1;
+        }
     }
 
     /// Has [`NOBODY`] running in place of the running activity, which has
