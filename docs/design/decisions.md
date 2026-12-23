@@ -266,7 +266,8 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
   `unsafe` call this needs is granted to `src/api/src/scan.rs` (D-U6), so a pointer string reads
   as ooRexx reads it on the same host, rather than as one measured C library does.
 * **`SysCrypt` calls the system's `crypt_r`** (2026-12-23, #2107), from the system's crypt library,
-  loaded at the first call, rather than hashing in Rust. The `unsafe` this needs is granted to
+  loaded at the first call, rather than hashing in Rust. macOS has `crypt` but no `crypt_r`, so
+  `SysCrypt` calls `crypt` there, behind a lock. The `unsafe` this needs is granted to
   `src/api/src/crypt.rs` (D-U7).
 
 ## Interactive RAISE and FINALLY (#1525)

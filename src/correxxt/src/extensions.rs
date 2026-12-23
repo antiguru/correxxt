@@ -848,8 +848,7 @@ static LIBRARIES: &[RustLibrary] = &[
             ("SysGetservbyname", crate::builtin::rxunixsys::getservbyname),
             ("SysGetservbyport", crate::builtin::rxunixsys::getservbyport),
             ("SysWordexp", crate::builtin::rxunixsys::wordexp),
-            // macOS has no `crypt_r`.
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             ("SysCrypt", crate::builtin::rxunixsys::crypt),
             ("SysSetxattr", crate::builtin::rxunixsys::setxattr),
             ("SysGetxattr", crate::builtin::rxunixsys::getxattr),

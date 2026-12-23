@@ -1128,6 +1128,29 @@ fn sigint_ends_a_command_wait() {
     );
 }
 
+/// A signal that comes while `SysCrypt` makes a long hash asks for a HALT at
+/// the end of the clause that calls it: the hash is finished first, and the
+/// clause after it does not run.
+// spec: rxunixsys.syscrypt.answer
+#[cfg(target_os = "linux")]
+#[test]
+fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
+    halts_after(
+        "crypt",
+        "signal on halt name stopped\nx = ''\nsay 'a'\n\
+         x = SysCrypt('abc', '$6$rounds=4000000$salt$')\nsay 'b'\nexit\n\
+         stopped: say 'stopped at' sigl length(x)\n::requires 'rxunixsys' library\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped at 4 109\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A command that a handler written in Rexx forwards to the native SYSTEM
 /// handler (`r[class.nativecommandhandler.command]`) waits for its child in
 /// the method that forwards it; a signal during that wait ends it as it ends a command's issued

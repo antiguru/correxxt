@@ -782,12 +782,12 @@ pub(crate) fn getservbyport(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
     service_answer(interp, found, &which)
 }
 
-/// `SysCrypt(text, setting)`: the system's `crypt_r`
+/// `SysCrypt(text, setting)`: the system's own hash
 /// ([`correxxt_api::crypt`]). A setting can ask for a hash that takes long, so
-/// the other activities run meanwhile. Where the system has no `crypt_r`, the
-/// call is one of a routine that does not exist
+/// the other activities run meanwhile. Where the system has no crypt library,
+/// the call is one of a routine that does not exist
 /// (`r[rxunixsys.syscrypt.library]`).
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     use correxxt_api::crypt::{Crypted, crypt};
 
@@ -799,12 +799,16 @@ pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjR
             return Err(Raised::routine_null_argument("SYSCRYPT", index + 1).into());
         }
     }
+    // What was written before a hash that takes long is seen meanwhile.
+    interp.hand_over_output();
     let hash = || crypt(&text, &setting);
     let hashed = if interp.others_live() {
         interp.wait_vacated_holding(&[], hash)
     } else {
         hash()
     };
+    // A signal that came meanwhile asks for a HALT at the end of this clause.
+    interp.serve_signal_now();
     match hashed {
         None => Err(Raised::routine_not_found(b"SYSCRYPT").into()),
         Some(Crypted::Hash(answer)) => Ok(string(interp, &answer)),
