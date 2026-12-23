@@ -610,6 +610,23 @@ pub(crate) enum Piece {
 }
 
 impl Block {
+    /// The wait for `running`, whose streams go where `io` sends them.
+    fn new(
+        running: std::process::Child,
+        input: Option<Vec<u8>>,
+        merged: Option<std::io::PipeReader>,
+        io: Option<&IoContext>,
+    ) -> Self {
+        Self {
+            running,
+            input,
+            merged,
+            captures_output: io.is_some_and(IoContext::redirects_output),
+            captures_error: io
+                .is_some_and(|context| context.redirects_error() && !context.shares_one_target()),
+        }
+    }
+
     /// Waits for the child, handing each piece it writes to `written` as it
     /// arrives; standard error going to a target arrives as
     /// [`Piece::CapturedError`], which the clause keeps until the end.
@@ -634,14 +651,16 @@ impl Block {
     }
 }
 
-/// A command clause whose child runs off the baton, on its activity's record
-/// until the clause runs again with what the child left.
+/// A command clause, or a forwarded command, whose child runs off the baton, on
+/// its activity's record until it goes on with what the child left.
 pub(crate) struct Blocked {
     command: Vec<u8>,
     indent: usize,
     /// The activation and instruction index of the clause, which is the one
-    /// that takes the wait up when it runs again.
-    at: (crate::activation::ActivationId, usize),
+    /// that takes the wait up when it runs again. `None` for a forwarded
+    /// command ([`Interp::wait_for_forwarded`]), which waits for the end alone
+    /// and leaves the pieces for its output target in `captured`.
+    at: Option<(crate::activation::ActivationId, usize)>,
     token: u64,
     io: Option<Rc<IoContext>>,
     /// Output pieces that arrived for the output target and are not yet
@@ -688,7 +707,8 @@ impl Blocks {
     }
 
     /// Records a piece for the output target, or with `error` for the error
-    /// target, of the wait `token` names; answers whether there is one.
+    /// target, of the wait `token` names; answers whether there is one whose
+    /// clause writes the output as it arrives.
     pub(crate) fn capture(&mut self, token: u64, error: bool, bytes: Vec<u8>) -> bool {
         match self.find(token) {
             Some(blocked) if error => {
@@ -697,7 +717,7 @@ impl Blocks {
             }
             Some(blocked) => {
                 blocked.captured.extend_from_slice(&bytes);
-                true
+                blocked.at.is_some()
             }
             None => false,
         }
@@ -1078,15 +1098,7 @@ impl Interp {
                 input,
                 merged,
             } => {
-                let block = Block {
-                    running,
-                    input,
-                    merged,
-                    captures_output: io.is_some_and(IoContext::redirects_output),
-                    captures_error: io.is_some_and(|context| {
-                        context.redirects_error() && !context.shares_one_target()
-                    }),
-                };
+                let block = Block::new(running, input, merged, io);
                 let token = self.exit_for_block(block, worker);
                 return Ok(Commanded::Left(token));
             }
@@ -1256,6 +1268,45 @@ impl Interp {
                 }
             }
         }
+    }
+
+    /// Waits off the baton for the child of a forwarded command, `block`, while
+    /// the other activities run. The handler written in Rexx that forwards it
+    /// was sent its command by this interpreter's own code, so the wait is a
+    /// pinned one. A halt ends it as it ends a parked command's
+    /// ([`Blocks::abandon`]).
+    fn wait_for_forwarded(
+        &mut self,
+        block: Block,
+        worker: ReservedWorker,
+        io: Option<Rc<IoContext>>,
+    ) -> Result<Waited, Failure> {
+        let token = self.exit_for_block(block, worker);
+        self.activity.blocked.0.push(Blocked {
+            command: Vec::new(),
+            indent: 0,
+            at: None,
+            token,
+            io,
+            captured: Vec::new(),
+            captured_error: Vec::new(),
+            raised: None,
+            halted: false,
+            ended: None,
+        });
+        let failure = self.pinned_wait(crate::scheduler::ParkReason::Block);
+        let blocked = self.activity.blocked.take(token);
+        if let Some(failure) = failure {
+            return Err(failure);
+        }
+        let ended = blocked.and_then(|blocked| {
+            let out = blocked.captured;
+            blocked.ended.map(|ended| Waited { out, ..ended })
+        });
+        ended.ok_or_else(|| {
+            crate::Loud::scheduler_inconsistency("a forwarded command resumed before its end")
+                .into()
+        })
     }
 
     /// A piece a command's child wrote, taken on the baton: written to this
@@ -1567,7 +1618,7 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
         let outcome = match outcome {
             Ok(Commanded::Left(token)) => {
-                let at = (self.activation().id, index);
+                let at = Some((self.activation().id, index));
                 self.activity.blocked.0.push(Blocked {
                     command,
                     indent,
@@ -1623,7 +1674,7 @@ impl Interp {
             .blocked
             .0
             .last()
-            .is_some_and(|blocked| blocked.at == (self.activation().id, index))
+            .is_some_and(|blocked| blocked.at == Some((self.activation().id, index)))
     }
 
     /// The command clause whose child waits off the baton, run again: the
