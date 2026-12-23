@@ -2635,3 +2635,20 @@ session and a reply to `PASV` without an address answer -1 with `FTPCOMMAND`, as
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
+
+## 267. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 268. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).
