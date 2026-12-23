@@ -305,4 +305,13 @@ impl Interp {
             .and_then(|method| self.special_methods.get(method))
             .is_some_and(|scope| scope.protected)
     }
+
+    /// Whether the method `object` stands for is an unguarded primitive of the
+    /// class table, or a copy of one.
+    pub(crate) fn installed_is_unguarded(&mut self, object: ObjRef) -> bool {
+        self.executable_sources
+            .get(&object)
+            .and_then(|record| record.installed)
+            .is_some_and(|method| self.native_is_unguarded(method))
+    }
 }
