@@ -822,11 +822,9 @@ the string after the blanks names, and answers 0. The whole rest is the name,
 so a blank in it or at its end is part of it, and a name that no variable has
 removes nothing. `unset` followed only by blanks answers 0 and removes nothing.
 `unset` alone, one with another character than a blank right after it, and one
-with a `=` in its argument are run as any other string is.
-
-A value that VALUE sets afterwards, or set before, is the value of the variable
-and is what a command sees, whatever `export` and `unset` the interpreter has
-done.
+with a `=` in its argument are run as any other string is. A value that VALUE
+sets, before or afterwards, is the value of the variable and is what a command
+sees, whatever `export` and `unset` the interpreter has done.
 
 ```rexx
 e = 'ENVIRONMENT'
