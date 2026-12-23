@@ -4,7 +4,7 @@ kind: instruction
 syntax: "TRACE [setting | VALUE expression | (expression)]"
 ansi: "6.3.2.85, 8.3.26"
 rexxref: "Keyword Instructions > TRACE; Keyword Instructions > TRACE > The Format of Trace Output"
-deviations: [0, 7, 267, 268]
+deviations: [0, 7, 268, 269]
 ---
 
 # TRACE
@@ -2235,10 +2235,10 @@ exit
 caught 93.900 a oldz
 ```
 
-r[instr.trace.deviation.267]
+r[instr.trace.deviation.268]
 The text of an IF or WHEN clause ends before THEN, as [the text
 rule](r:instr.trace.text) says, also where a continuation puts THEN on the next
-line (Deviation 267). ooRexx shows `if 1,then say 'x'` for the first clause of
+line (Deviation 268). ooRexx shows `if 1,then say 'x'` for the first clause of
 the example, because its THEN is the first character of the line, and shows the
 second as correxxt does.
 
@@ -2264,9 +2264,9 @@ x
      6 *-*     nop
 ```
 
-r[instr.trace.deviation.268]
+r[instr.trace.deviation.269]
 A SIGNAL that runs in the text of an INTERPRET sets the level to zero as [any
-other](r:instr.trace.indent.signal) does (Deviation 268). ooRexx keeps the level
+other](r:instr.trace.indent.signal) does (Deviation 269). ooRexx keeps the level
 of the INTERPRET clause, so it shows the clauses from the label on one level
 further to the right in the example.
 
