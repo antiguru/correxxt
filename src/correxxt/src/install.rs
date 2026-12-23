@@ -446,7 +446,9 @@ impl Interp {
         if let Some(code) = self.defined_library_codes.get(&method) {
             return self.library_code_program(*code);
         }
-        self.external_packages.get(&method).copied()
+        self.external_packages
+            .get(&method)
+            .map(|declared| declared.program)
     }
 
     /// Loads every library and package this program's `::REQUIRES` directives
@@ -482,7 +484,7 @@ impl Interp {
         program: &Rc<Program>,
         directive: usize,
     ) -> Option<(SlotFrame, SavedClauseState)> {
-        let call_type = self.install_call?;
+        let call_type = self.activity.install_call?;
         if self.frames().any(|activation| activation.program_id == id) {
             return None;
         }
@@ -797,7 +799,7 @@ impl Interp {
         // activation. Measured: a `DIGITS 4` package requiring an inheriting
         // file reports `digits()` 4 in that file's prologue, and so do both
         // run-time loads under `NUMERIC DIGITS 4`.
-        let requirer = match (from, &self.install_caller) {
+        let requirer = match (from, &self.activity.install_caller) {
             (Some(from), Some(caller)) => Some(self.start_settings(from, caller.as_ref())),
             _ => self
                 .running_activation()
@@ -1558,6 +1560,9 @@ impl Interp {
                 return Err(failure);
             }
         };
+        // The class answers its package from its creation on, so inside `INIT`
+        // too (`r[dir.class.package]`).
+        self.record_class_package(program_id, id)?;
         self.record_literal_constants(program_id, program, attached);
         // **The class-side members are the enhancing methods the class is built
         // with**: the class methods go to `mixinClass`/`subclass`, which merges
@@ -1918,10 +1923,10 @@ impl Interp {
                 }) =>
             {
                 self.guarded_externals.insert(method);
-                self.record_external(method, program, body)
+                self.record_external(method, program, directive, body)
             }
             InstallBody::Native(_) | InstallBody::Library(_) => {
-                self.record_external(method, program, body)
+                self.record_external(method, program, directive, body)
             }
         };
         debug_assert!(
@@ -1932,14 +1937,21 @@ impl Interp {
 
     /// [`Interp::record_method_body`] for an `EXTERNAL` method, answering
     /// whether `method` was recorded before.
-    fn record_external(&mut self, method: MethodId, program: ProgramId, body: InstallBody) -> bool {
+    fn record_external(
+        &mut self,
+        method: MethodId,
+        program: ProgramId,
+        directive: usize,
+        body: InstallBody,
+    ) -> bool {
+        let declared = InstalledMethodBody { program, directive };
         match body {
             InstallBody::Native(entry) => {
-                self.external_packages.insert(method, program);
+                self.external_packages.insert(method, declared);
                 self.native_externals.insert(method, entry).is_some()
             }
             InstallBody::Library(binding) => {
-                self.external_packages.insert(method, program);
+                self.external_packages.insert(method, declared);
                 self.library_externals.insert(method, binding).is_some()
             }
             InstallBody::Written | InstallBody::Generated(_) => false,
@@ -2255,11 +2267,11 @@ impl Interp {
         let running = self
             .running_activation()
             .map(|activation| activation.settings.clone());
-        let outer = self.install_caller.replace(running.clone());
-        let outer_call = self.install_call.replace(CallType::Requires);
+        let outer = self.activity.install_caller.replace(running.clone());
+        let outer_call = self.activity.install_call.replace(CallType::Requires);
         let installed = self.install_directives(id, &program);
-        self.install_caller = outer;
-        self.install_call = outer_call;
+        self.activity.install_caller = outer;
+        self.activity.install_call = outer_call;
         if let Err(failure) = installed {
             self.seal_package_level(&failure, id);
             return Err(failure);
@@ -2378,8 +2390,11 @@ impl Interp {
                 directive: generated.directive,
             };
         }
-        if let Some(program) = self.external_packages.get(&method) {
-            return ExecutableSource::External { program: *program };
+        if let Some(declared) = self.external_packages.get(&method) {
+            return ExecutableSource::External {
+                program: declared.program,
+                directive: declared.directive,
+            };
         }
         ExecutableSource::Native
     }
@@ -2408,7 +2423,7 @@ impl Interp {
             ExecutableSource::Directive { program, .. }
             | ExecutableSource::ConstantExpression { program, .. }
             | ExecutableSource::Main { program }
-            | ExecutableSource::External { program } => Some(Package::Program(program)),
+            | ExecutableSource::External { program, .. } => Some(Package::Program(program)),
             ExecutableSource::Native => Some(Package::Rexx),
             ExecutableSource::Loaded { code } => self
                 .library_codes
@@ -3069,7 +3084,7 @@ impl Interp {
             executable,
             arguments: args,
         };
-        let outer = self.install_call.take();
+        let outer = self.activity.install_call.take();
         let evaluated = self.eval_constant_expression(
             generated.program,
             &program,
@@ -3078,7 +3093,7 @@ impl Interp {
             (exprs, *root),
             None,
         );
-        self.install_call = outer;
+        self.activity.install_call = outer;
         match evaluated {
             Ok(_) => Ok(None),
             Err(failure) => {

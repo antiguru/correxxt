@@ -398,9 +398,9 @@ mod tests {
     }
 
     /// A halt readies a deadline-woken activity that a nested loop has set
-    /// aside only once: main's timed wait in an `INTERPRET` is due while
-    /// another activity's pinned wait runs a busy one, and a second entry would
-    /// end main's later `SysSleep` at once. The halt queued in the `INTERPRET`
+    /// aside only once: without threads, main's timed wait in an `INTERPRET` is
+    /// due while another activity's pinned wait above it runs a busy one, and a
+    /// second entry would end main's later `SysSleep` at once. The halt queued in the `INTERPRET`
     /// runs main's handler at the `INTERPRET` clause's end
     /// (`r[instr.interpret.deviation.199]`), before the sleep.
     #[test]
@@ -413,18 +413,17 @@ mod tests {
             super::PENDING.store(true, super::Ordering::Release);
             crate::timer::serve_signal();
         });
-        let outcome = crate::run_program(
-            "/no/such/dir/t.rex",
-            b"s = .EventSemaphore~new\nu = .EventSemaphore~new\ncall on halt name mh\n\
+        let outcome = crate::run_program_without_threads(
+            "s = .EventSemaphore~new\nu = .EventSemaphore~new\ncall on halt name mh\n\
               b = .b~new; b~start('go', u)\nc = .c~new; c~start('go', u)\n\
               interpret 'r = s~wait(0.3)'\ncall time 'R'\ncall SysSleep 1\n\
               say 'slept' (time('E') >= 1)\nexit\nmh: say 'mh'; return\n\
               ::class b\n::method go\n  use arg u\n  call on halt name bh\n\
               interpret 'u~wait'\n  return\nbh: return\n\
               ::class c\n::method go\n  use arg u\n  call on halt name ch\n  call time 'R'\n\
-              do forever; if time('E') >= 2 then leave; end\n  u~post\n  return\nch: return\n"
-                .to_vec(),
+              do forever; if time('E') >= 2 then leave; end\n  u~post\n  return\nch: return\n",
             crate::Invocation::none(),
+            crate::INTERPRETER_STACK_BYTES,
         );
         raiser.join().expect("the raiser");
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), "mh\nslept 1\n");

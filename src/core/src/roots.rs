@@ -586,6 +586,12 @@ impl ActivityRoots {
         popped
     }
 
+    /// Discards every temporary above `length`, a length
+    /// [`ActivityRoots::temps_len`] answered.
+    pub fn truncate_temps(&mut self, length: usize) {
+        self.temps.truncate(length);
+    }
+
     /// The register frame arena, whose frames are roots while reserved. A
     /// frame borrows the handle this answers, not `self`.
     pub fn frames(&self) -> Rc<FrameArena> {

@@ -366,6 +366,11 @@ From the repository root, under the memory cap:
   they name. A new reference from those files to another module breaks that build. The
   `loom` CI workflow runs them on a pull request that changes one of those files or the models,
   and nightly on `main`. A change to the baton's protocol adds a model of it there.
+* `cargo +nightly miri test -p correxxt --lib -- baton::tests island::tests` runs the baton's unit
+  tests, and the model of two threads that take turns with the interpreter, under Miri's Stacked
+  Borrows, and with `MIRIFLAGS=-Zmiri-tree-borrows` under Tree Borrows. It needs the nightly
+  toolchain with the `miri` and `rust-src` components. The `miri` job of the `Loom` CI workflow runs
+  both, when the workflow runs the models.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
 * Fuzz targets live in `fuzz/` and run on a nightly toolchain; [Fuzzing](design/testing.md#fuzzing)
   says how.

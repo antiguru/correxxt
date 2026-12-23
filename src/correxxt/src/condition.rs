@@ -578,6 +578,14 @@ impl Interp {
         Ok(object)
     }
 
+    /// Marks the condition object a native call has asked for as taken by a
+    /// `CALL ON` trap, leaving its other entries.
+    #[cold]
+    pub(crate) fn call_trap_condition_object(&mut self, object: ObjRef) -> Result<(), Failure> {
+        let instruction = self.text(b"CALL");
+        self.condition_put(object, key::INSTRUCTION, instruction)
+    }
+
     /// Marks a condition object `PROPAGATED` and taken by a `CALL ON` trap,
     /// as `RAISE PROPAGATE` passes it to the caller's trap.
     pub(crate) fn propagate_to_call_trap(&mut self, object: ObjRef) -> Result<(), Failure> {
@@ -799,20 +807,8 @@ impl Interp {
             };
             self.roots.activity_mut().push_temp(code);
             entries.push((key::CODE, code));
-            let errortext = raised.message(raised.number, 0);
-            let errortext = self.text_built(errortext);
-            self.roots.activity_mut().push_temp(errortext);
+            let (errortext, message) = self.syntax_texts(raised);
             entries.push((key::ERRORTEXT, errortext));
-            // A code with no sub has no secondary message: measured, `raise
-            // syntax 93` carries `MESSAGE` `.nil`.
-            let message = match raised.sub {
-                0 => ObjRef::NIL,
-                sub => {
-                    let message = raised.message(raised.number, sub);
-                    self.text_built(message)
-                }
-            };
-            self.roots.activity_mut().push_temp(message);
             entries.push((key::MESSAGE, message));
         }
         // **Rendered bytes, not the object the raise named.** `Raised`
@@ -861,6 +857,47 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
         self.roots.activity_mut().push_temp(object);
         Ok(object)
+    }
+
+    /// The `ERRORTEXT` and `MESSAGE` entries of the `SYNTAX` condition
+    /// `raised`, both rooted.
+    fn syntax_texts(&mut self, raised: &Raised) -> (ObjRef, ObjRef) {
+        let errortext = raised.message(raised.number, 0);
+        let errortext = self.text_built(errortext);
+        self.roots.activity_mut().push_temp(errortext);
+        // A code with no sub has no secondary message: measured, `raise
+        // syntax 93` carries `MESSAGE` `.nil`.
+        let message = match raised.sub {
+            0 => ObjRef::NIL,
+            sub => {
+                let message = raised.message(raised.number, sub);
+                self.text_built(message)
+            }
+        };
+        self.roots.activity_mut().push_temp(message);
+        (errortext, message)
+    }
+
+    /// Puts back, in the condition object a native call has asked for and may
+    /// have changed, the entries that `raised`, a `SYNTAX` condition, sets
+    /// from its code (`r[native.calls.condition-object.shared]`).
+    #[cold]
+    pub(crate) fn restate_syntax(
+        &mut self,
+        object: ObjRef,
+        raised: &Raised,
+    ) -> Result<(), Failure> {
+        if let Some(rc) = raised.rc.as_deref() {
+            let rc = self.text(rc);
+            self.condition_put(object, key::RC, rc)?;
+        }
+        if self.condition_entry_held(object, key::ADDITIONAL).is_none() {
+            let additional = self.additional_array(&[]);
+            self.condition_put(object, key::ADDITIONAL, additional)?;
+        }
+        let (errortext, message) = self.syntax_texts(raised);
+        self.condition_put(object, key::ERRORTEXT, errortext)?;
+        self.condition_put(object, key::MESSAGE, message)
     }
 
     /// A copy of the entries `directory` holds, for the condition object of

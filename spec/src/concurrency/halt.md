@@ -46,10 +46,8 @@ description, and an error that no call traps ends the message with `4.1`
 sees HALT with the description that `halt` was given. Which clause of the
 target is the first to see a HALT that is sent while the target runs is not
 specified (Deviation
-22). Deviation
-17 names a case
-in which correxxt takes such a HALT only when a nested region that runs
-beneath the activity has ended; no example here shows it.
+22). [Deviation 14](r:conc.locks.deviation.14) names a case in which correxxt
+takes such a HALT only when another activity's nested wait has ended.
 
 ```rexx
 g = .gate~new

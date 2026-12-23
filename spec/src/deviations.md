@@ -130,15 +130,21 @@ waits; in ooRexx they keep running. A halt during the read therefore misses an
 activity that has not yet started to run
 ([rule](r:conc.activities.deviation.13)).
 
-## 14. A nested wait only a buried activity can end
+## 14. A nested wait once no thread is left for the others
 
-An activity waiting inside a nested construct, such as INTERPRET, a method that
-`run` runs, a package's prologue or the installation of a `::REQUIRES`, for
+Where an activity waits inside a nested construct, such as INTERPRET, a method
+that `run` runs, a package's prologue or the installation of a `::REQUIRES`,
+the other activities go on, as in ooRexx, on a thread that the interpreter
+gives them. At most 256 such waits get one at a time, 4 on a 32-bit platform
+and fewer where the process may use little address space. At a wait beyond
+these, where the system gives no further thread, and at a wait
+in a callback ([Deviation 178](r:native.threads.attach.deviation.178)), the
+activities suspended beneath the wait go on only once it has ended. A wait for
 something, such as a lock, a result, the change of a variable, a line of a
-queue or the end of a package's prologue, that only an activity suspended
-beneath it can provide is refused, exit code 120. ooRexx runs each activity on
-its own thread and completes. The refusal comes once nothing else can run, and
-only where the wait provably never ends: while no native code from outside the
+queue or the end of a package's prologue, that only such an activity can
+provide is then refused, exit code 120. ooRexx runs each activity on its own
+thread and completes. The refusal comes once nothing else can run, and only
+where the wait provably never ends: while no native code from outside the
 interpreter can run, as [the rule of Deviation
 20](r:conc.activities.deviation.20) defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. A
@@ -149,10 +155,20 @@ so, and the program otherwise runs as it would without the line. A HALT the
 host asks for ends such a wait where it ends the same wait elsewhere. Under a
 `SIGNAL ON HALT` trap that HALT runs the trap's handler, while in ooRexx a wait
 for a result ends first in the error the activity beneath ends in, and the
-program ends with exit code 252. A trace line's delivery that holds a guard and
-spins inside a nested construct until another activity acts ([the locks page's
-rule](r:conc.locks.trace.deviation.14)) follows the same switch: it is refused
-only while no such code is present.
+program ends with exit code 252. A HALT sent to an activity that is suspended
+so is taken only once the wait above it has ended, where ooRexx takes it at the
+activity's next clause, and two activities that then busy-wait on each other
+never end. A trace line's delivery that holds a guard and spins inside a nested
+construct until another activity acts ([the locks page's
+rule](r:conc.locks.trace.deviation.14)) keeps the others from running whether
+or not a thread is left, and follows the same switch: it is refused only while
+no such code is present.
+
+On a 32-bit platform the stack of each thread that such a wait gets takes the
+address space of about 255 activities. There about 3,770 activities can be
+alive at once while no wait has a thread, about 3,000 beside three that do and
+about 2,740 beside four, and a program that starts more ends with a memory
+allocation failure. Ruled by the owner on 2026-12-23 (#2062).
 
 ## 15. Withdrawn
 
@@ -165,16 +181,17 @@ WITH redirection, condition handling, package loading or a library routine
 call is blocked, every other activity waits. In ooRexx the others run
 ([rule](r:conc.activities.deviation.16)).
 
-## 17. HALT of an activity with a nested region
+## 17. Withdrawn
 
-A HALT sent to an activity that has a nested region running beneath it is
-taken only when that region ends. ooRexx takes it at the activity's next
-clause.
+A HALT sent to an activity while others run during its nested wait is taken at
+the activity's next clause, as in ooRexx, except as
+[Deviation 14](r:conc.locks.deviation.14) says. Withdrawn on 2026-12-23.
 
-## 18. Nested busy-waiters
+## 18. Withdrawn
 
-Two activities that busy-wait on each other inside nested constructs never
-end. ooRexx preempts both and they complete.
+Two activities that busy-wait on each other inside nested constructs complete,
+as in ooRexx, except as [Deviation 14](r:conc.locks.deviation.14) says.
+Withdrawn on 2026-12-23.
 
 ## 19. Callback from a foreign thread
 
@@ -2213,20 +2230,23 @@ A `UDPSocket`'s `peek` leaves an error the system reported for the next
 `receive` on correxxt and on ooRexx r14230. See the [rule for
 UDPSocket](r:oosockets.udpsocket.peek.error). Withdrawn on 2026-12-21.
 
-## 235. A blocked native call returns after a nested construct it let run
+## 235. A blocked native call runs the others after a slice, and a callback's may return late
 
 While a call into a native library that is not built in, or a wait for an
-answer of the API service, has kept an activity off the interpreter for longer
-than a scheduling slice, the other activities run on another thread
-([rule](r:native.threads.blocking.deviation.235)). One that enters a nested
-construct there, such as INTERPRET, a method that `run` runs or an `UNINIT`
-method that a collection runs, holds the blocked activity back once its call
-has returned, until the construct ends; a construct that waits for the blocked
-activity to act waits until its wait ends some other way, or for ever. ooRexx
-runs each activity on its own thread, so the call's activity goes on as soon as
-the call returns. A call that returns within the slice runs no other activity
-and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
-redesigns the hand-back.
+answer of the API service, keeps an activity off the interpreter, the other
+activities run on another thread only once it has done so for longer than a
+scheduling slice ([rule](r:native.threads.blocking.deviation.235)); a call
+that returns within the slice runs no other activity. ooRexx runs each
+activity on its own thread, so the others run throughout the call. Once the
+call has returned, its activity goes on as a ready activity does, also where
+the thread running the others is inside a nested construct, such as INTERPRET,
+a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
+lets it go on at once. A call made by a callback, where the thread that lent the
+baton for the callback runs the others, goes on only once that thread has left
+each nested construct it entered meanwhile (#1701); one there that waits for
+that activity waits until its wait ends some other way, or for ever. Ruled by
+the owner on 2026-12-16 (#1701). It held every call's activity back until such a
+construct ended, until the redesign that ruling called for narrowed it.
 
 ## 236. A macro package that two activities load at once is installed once
 

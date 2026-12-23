@@ -542,6 +542,34 @@ e: say arg(1) '=>' condition('o')~code
 
 ## Order of creation
 
+r[dir.class.package]
+The [`package`](r:class.class.package) of a class that ::CLASS creates is the
+package that the directive stands in, from the creation of the class on, so
+also while the class runs INIT. An INIT that a class inherits can so look up
+the classes and routines of the inheriting class's package. The class itself
+is not among them before INIT has returned, as [the installation
+rule](r:dir.index.install) says.
+
+```rexx
+say 'later' (.sub~package == .context~package)
+::class base
+::method init class
+  forward class (super) continue
+  say self~id (self~package == .context~package) self~package~findRoutine('r')~call
+  say self~id (self~package~findClass(self~id) == self)
+::class sub subclass base
+::routine r
+  return 'found'
+```
+
+```output
+BASE 1 found
+BASE 0
+SUB 1 found
+SUB 0
+later 1
+```
+
 r[dir.class.forward]
 A class may name a class that the package declares further on, in SUBCLASS,
 MIXINCLASS, METACLASS or INHERIT. The classes are created in text order,

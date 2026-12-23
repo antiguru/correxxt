@@ -583,6 +583,7 @@ fn a_signature_refusal_is_numbered_for_a_method_or_a_routine() {
             result: None,
             rc: None,
             entries: None,
+            object: None,
         },
         true,
         None,

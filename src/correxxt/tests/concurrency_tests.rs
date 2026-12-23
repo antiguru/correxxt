@@ -1341,14 +1341,13 @@ mod measured {
         );
     }
 
-    // spec: conc.activities.deviation.18
+    // spec: conc.activities.waiting
     /// Two pinned busy-waiters that need each other: `a` spins until `b`
-    /// sets `x`, then sets `y`; `b`, run inside `a`'s pinned yields, sets `x`
-    /// and spins until `y`. `b`'s yields can never run `a`, buried below, so
-    /// each round of them is an inverted yield, where the oracle completes.
-    /// Bounded by a deadline, so the count is asserted, not the end.
+    /// sets `x`, then sets `y`; `b` sets `x` and spins until `y`. Each yields
+    /// to the other from its own strand, so no yield is inverted and both
+    /// end, as on the oracle.
     #[test]
-    fn pinned_busy_waiters_that_need_each_other_count_inverted_yields() {
+    fn pinned_busy_waiters_that_need_each_other_end() {
         let source = "g = .gate~new\na = .t~new~start('a', g)\nb = .t~new~start('b', g)\n\
                       say a~result\nsay b~result\n::class gate\n::attribute x unguarded\n\
                       ::attribute y unguarded\n::method init\n  expose x y\n  x = 0\n  y = 0\n\
@@ -1361,18 +1360,15 @@ mod measured {
             source.as_bytes().to_vec(),
             Invocation::none()
                 .with_switch_mode(SwitchMode::EveryOpportunity)
-                .with_deadline(std::time::Duration::from_secs(2)),
+                .with_deadline(std::time::Duration::from_secs(60)),
         );
-        assert_eq!(outcome.exit_code, correxxt::DEADLINE_EXIT);
-        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "");
+        assert_eq!(outcome.exit_code, 0);
+        assert_eq!(
+            String::from_utf8_lossy(&outcome.stdout),
+            "A ended\nB ended\n"
+        );
         let inverted = &outcome.pinning.inverted_yields;
-        assert!(inverted.values().sum::<u64>() > 0, "{inverted:?}");
-        assert!(
-            inverted
-                .keys()
-                .all(|frames| frames.contains(&PinKind::Interpret)),
-            "{inverted:?}"
-        );
+        assert!(inverted.is_empty(), "{inverted:?}");
     }
 
     #[test]
@@ -1506,23 +1502,39 @@ mod measured {
         );
     }
 
+    /// `source` once 300 activities, more than get a thread (Deviation 14),
+    /// wait pinned, so that later pinned waits nest on one stack. They end
+    /// once the main program has.
+    fn with_no_thread_left(source: &str) -> String {
+        let (main, directives) = source.split_once("::class").expect("a class");
+        format!(
+            ".environment~waiting = 0\n.environment~gate = .message~new('gate', 'length')\n\
+             do 300; .holder~new~start('go'); end\n\
+             do until .waiting = 300; call SysSleep 0.01; end\n\
+             {main}.gate~send\n::class{directives}\
+             ::class holder\n::method go\n  .environment~waiting = .waiting + 1\n\
+             \x20 interpret 'length = .gate~result'\n"
+        )
+    }
+
     /// A pinned sleeper due while a later sleeper's loop runs above its own
-    /// is set aside until that loop returns, and counted as a late wake.
+    /// is set aside until that loop returns, and counted as a late wake. While
+    /// a thread is left for the later one, it goes on at once.
     #[test]
     fn a_buried_sleeper_due_first_is_a_late_wake() {
-        let report = report_of(
-            "b = .t~new~start('srt', 1.0, 0.05)\na = .t~new~start('srt', 0.2, 0)\n\
+        let source = "b = .t~new~start('srt', 1.0, 0.05)\na = .t~new~start('srt', 0.2, 0)\n\
              a~wait\nb~wait\n::class t\n::method srt\n  use arg secs, pre\n  \
              call SysSleep pre\n  x = .array~of(2, 1)\n  x~sortWith(.c~new(secs))\n\
              ::class c\n::method init\n  expose s\n  use arg s\n\
-             ::method compare\n  expose s\n  use arg l, r\n  call SysSleep s\n  return l - r\n",
-        );
-        let late = &report.late_wakes;
+             ::method compare\n  expose s\n  use arg l, r\n  call SysSleep s\n  return l - r\n";
+        let report = report_of(source);
+        assert!(report.late_wakes.is_empty(), "{report:?}");
+        let report = report_of(&with_no_thread_left(source));
+        // The 300 wake late too, as the message is sent.
         assert!(
-            !late.is_empty()
-                && late.keys().all(|(kind, frames)| {
-                    *kind == ParkKind::SysSleep && frames.contains(&PinKind::SortComparator)
-                }),
+            report.late_wakes.keys().any(|(kind, frames)| {
+                *kind == ParkKind::SysSleep && frames.contains(&PinKind::SortComparator)
+            }),
             "{report:?}"
         );
         let report = report_of(
@@ -1848,14 +1860,18 @@ mod measured {
 
     /// An inverted pinned wait is counted under its own park kind and the
     /// frames that pinned it, whichever loop set the ready activity aside; a
-    /// pinned wait with nothing ready anywhere is not counted.
+    /// pinned wait with nothing ready anywhere is not counted, nor one while a
+    /// thread is left for the activities beneath it.
     #[test]
     fn an_inverted_wait_is_counted_with_its_kind_and_frames() {
         for (wait, kind) in [
             ("say m2~result", ParkKind::MessageResult),
             ("m2~wait", ParkKind::MessageWait),
         ] {
-            let report = report_of(&HIDDEN_INVERSION.replace("$WAIT", wait));
+            let source = HIDDEN_INVERSION.replace("$WAIT", wait);
+            let report = report_of(&source);
+            assert!(report.inverted.is_empty(), "{wait}: {report:?}");
+            let report = report_of(&with_no_thread_left(&source));
             let inverted: Vec<_> = report.inverted.iter().collect();
             assert!(
                 inverted.len() == 1
@@ -1865,14 +1881,14 @@ mod measured {
                 "{wait}: {report:?}"
             );
         }
-        let report = report_of(
+        let report = report_of(&with_no_thread_left(
             "c = .w~new\nm1 = .message~new(c, 'val', 'I', 1)\nm2 = .message~new(c, 'val', 'I', 2)\n\
              c~start('s1', m1, m2)\ninterpret 'say m1~result'\n\
              ::class w\n::method val unguarded; use arg x; return x*10\n\
              ::method s1 unguarded\n  use arg m1, m2\n  .w~new~start('s2', m1)\n\
              \x20 interpret 'say m2~result'\n\
              ::method s2 unguarded\n  use arg m1\n  m1~send\n",
-        );
+        ));
         assert_eq!(
             report.inverted.get(&(
                 ParkKind::MessageResult,

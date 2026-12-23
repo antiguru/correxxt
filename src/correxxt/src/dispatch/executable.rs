@@ -134,7 +134,9 @@ fn flag(interp: &mut Interp, receiver: ObjRef, which: Flag) -> Result<bool, Fail
 
 /// One flag as the declaring directive set it.
 fn declared_flag(interp: &Interp, source: ExecutableSource, which: Flag) -> bool {
-    let ExecutableSource::Directive { program, directive } = source else {
+    let (ExecutableSource::Directive { program, directive }
+    | ExecutableSource::External { program, directive }) = source
+    else {
         // A primitive carries the flag word `new MethodClass` left it: every
         // bit clear, which `isGuarded` reads as guarded. For example,
         // `.Object~method('objectName')` answers `0 0 0 1 0 0 0` for the seven

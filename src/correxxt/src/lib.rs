@@ -1536,6 +1536,10 @@ struct DelayedTrap {
 /// The interpreter. Owns the heap, the root set, the activity, the
 /// plan cache and the two sinks, and **does not own the AST**.
 struct Interp {
+    /// Makes a `&mut Interp` claim no exclusive access: the threads that
+    /// take turns with the baton each keep one on their stack
+    /// ([`island`]).
+    _taken_in_turns: std::marker::PhantomPinned,
     heap: Heap,
     roots: RootSet,
     /// The one activity: the state of the execution now running.
@@ -1827,11 +1831,6 @@ struct Interp {
     /// For a stem some other stem's `EXPOSE` made tails of, a weak reference
     /// to each such stem. The stems are not roots through this.
     stem_exposers: FxHashMap<ObjRef, Vec<ObjRef>>,
-    /// The trace lines being delivered, innermost last. Kept here and not on
-    /// the activity, which every switch moves: a delivery is pinned, so
-    /// another activity's runs only inside this one's pinned yield, and the
-    /// innermost is the running activity's whenever it is routing.
-    deliveries: Vec<crate::activity::Delivery>,
     /// A refusal a trace line's delivery met where no clause end of its
     /// activity is left to raise it: that activity, ending next, ends with it.
     trace_refusal: Option<Failure>,
@@ -2015,10 +2014,10 @@ struct Interp {
     /// "LIBRARY <name>"` bound to, keyed by the identity
     /// [`Interp::install_one_method`] minted for its dictionary key.
     library_externals: FxHashMap<MethodId, LibraryBinding>,
-    /// Which package declared each `EXTERNAL` binding, keyed the same way.
-    /// A raise the native boundary makes for itself is reported against this
-    /// package rather than against the running program.
-    external_packages: FxHashMap<MethodId, ProgramId>,
+    /// Which directive of which package declared each `EXTERNAL` binding,
+    /// keyed the same way. A raise the native boundary makes for itself is
+    /// reported against this package rather than against the running program.
+    external_packages: FxHashMap<MethodId, InstalledMethodBody>,
     /// The package of each library procedure's shared code object, `None`
     /// until a directive binds it, indexed by [`ExecutableSource::Loaded`].
     ///
@@ -2233,16 +2232,6 @@ struct Interp {
     /// waiting to be defined together once the last is, while
     /// [`Interp::install_class_members`] installs that side; `None` otherwise.
     instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
-    /// While [`Interp::run_loaded`] installs a program's directives, the
-    /// settings `::OPTIONS NUMERIC INHERIT` inherits from there: the outer
-    /// `Some` says an install is running, the inner value is its caller's.
-    /// The install runs in the activation that then runs the main body, so
-    /// a `::CONSTANT` expression and a `::REQUIRES` prologue start from it.
-    install_caller: Option<Option<Settings>>,
-    /// While a package's directives install, how the activation that installs
-    /// them was entered, which a `::CONSTANT` expression's level lists below
-    /// it.
-    install_call: Option<CallType>,
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
@@ -2356,7 +2345,7 @@ impl ExecutableRecord {
             ExecutableSource::Directive { program, .. }
             | ExecutableSource::ConstantExpression { program, .. }
             | ExecutableSource::Main { program }
-            | ExecutableSource::External { program } => Some(program),
+            | ExecutableSource::External { program, .. } => Some(program),
             ExecutableSource::Native | ExecutableSource::Loaded { .. } => None,
         };
         source.is_some_and(&dead) || self.routine.is_some_and(|(program, _)| dead(&program))
@@ -2387,8 +2376,12 @@ pub(crate) enum ExecutableSource {
     /// answered for the source and `0` for a security manager set.
     Native,
     /// An `EXTERNAL` binding a directive of `program` installed, which reads
-    /// as [`ExecutableSource::Native`] except that its package is `program`.
-    External { program: ProgramId },
+    /// as [`ExecutableSource::Native`] except that its package is `program`
+    /// and its flags are those the directive declares.
+    External {
+        program: ProgramId,
+        directive: usize,
+    },
     /// A `loadExternalMethod` or `loadExternalRoutine` answer over a library
     /// procedure, which reads as [`ExecutableSource::Native`] except that its
     /// package is whatever [`Interp::library_codes`] row `code` holds when
@@ -2871,6 +2864,7 @@ impl Interp {
             stack_base: 0,
             stack_room: usize::MAX,
             timer,
+            _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
             baton,
             switch: None,
@@ -2915,7 +2909,6 @@ impl Interp {
             executable_objects: method_rows::MethodRows::new(),
             executable_sources: FxHashMap::default(),
             stem_exposers: FxHashMap::default(),
-            deliveries: Vec::new(),
             trace_refusal: None,
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
@@ -3037,8 +3030,6 @@ impl Interp {
             untranslated: rustc_hash::FxHashSet::default(),
             translate_only: false,
             instance_installs: None,
-            install_caller: None,
-            install_call: None,
             pool: new_pool(),
         }
     }
@@ -3372,8 +3363,11 @@ impl Interp {
         if outermost {
             self.activity.outer_streams = None;
         }
-        let outer = self.install_caller.replace(caller_settings.clone());
-        let outer_call = self.install_call.replace(call_type);
+        let outer = self
+            .activity
+            .install_caller
+            .replace(caller_settings.clone());
+        let outer_call = self.activity.install_call.replace(call_type);
         // The activation this installs ahead of keeps the manager its package
         // had before the install.
         self.installing_managers.push((program_id, None));
@@ -3386,8 +3380,8 @@ impl Interp {
         if let Some(Some(manager)) = kept {
             self.roots.activity_mut().push_temp(manager);
         }
-        self.install_caller = outer;
-        self.install_call = outer_call;
+        self.activity.install_caller = outer;
+        self.activity.install_call = outer_call;
         if let Err(failure) = installed {
             // A table the install's prologues left goes with the run that
             // failed.
@@ -4023,6 +4017,7 @@ impl Interp {
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.
+            _taken_in_turns: _,
             _closing: _,
             pool: _,
             switch: _,
@@ -4112,7 +4107,6 @@ impl Interp {
             executable_sources: _,
             stem_exposers,
             // Plain counts, and a failure no other root set holds either.
-            deliveries: _,
             trace_refusal: _,
             traced_variable,
             method_flag_writes: _,
@@ -4246,8 +4240,6 @@ impl Interp {
             translate_only: _,
             // Names and method identities.
             instance_installs: _,
-            install_caller: _,
-            install_call: _,
             // Bytes and paths, no `ObjRef` in any of them: the interpreter's
             // own environment, current directory and `SETLOCAL` snapshots are
             // not the collector's.
@@ -4581,8 +4573,8 @@ impl Interp {
             }
             keep
         });
-        self.external_packages.retain(|method, program| {
-            let keep = !dead(program);
+        self.external_packages.retain(|method, declared| {
+            let keep = !dead(&declared.program);
             if !keep {
                 methods.insert(*method);
             }
@@ -4950,6 +4942,27 @@ pub(crate) fn run_program_on_stack(
     let path = path.as_bytes().to_vec();
     on_thread_of(stack, move || {
         execute_kept(&path, text, Entry::Run, invocation, Some(stack))
+    })
+}
+
+/// A run of `source` on a thread with `stack` bytes of stack, where the system
+/// gives the interpreter no other thread.
+#[cfg(test)]
+pub(crate) fn run_program_without_threads(
+    source: &str,
+    invocation: Invocation,
+    stack: usize,
+) -> Outcome {
+    let text = source.as_bytes().to_vec();
+    on_thread_of(stack, move || {
+        set_pool_bound(0);
+        execute_kept(
+            b"/tmp/scheduler.rex",
+            text,
+            Entry::Run,
+            invocation,
+            Some(stack),
+        )
     })
 }
 

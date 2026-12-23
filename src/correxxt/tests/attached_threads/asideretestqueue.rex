@@ -4,7 +4,17 @@
    empty and waits again; a second thread attaches GIVE milliseconds in and queues a line, which
    ends the wait. STEAL and GIVE are environment variables. The two messages are unguarded, as in
    retestqueue.rex.
+   Before that 300 activities wait in an INTERPRET for a message sent at the end, more than get a
+   thread, so that the comparator's wait keeps the main program from running.
    spec: conc.locks.deviation.14 */
+.environment~waiting = 0
+.environment~gate = .message~new('gate', 'length')
+do 300
+  .holder~new~start('go')
+end
+do until .waiting = 300
+  call SysSleep 0.05
+end
 .environment~thief = .taker~new
 m1 = .message~new('abc', 'length')
 t = .s~new~start('RUN', m1, value('STEAL', , 'ENVIRONMENT'), value('GIVE', , 'ENVIRONMENT'))
@@ -15,7 +25,12 @@ say t~result
 do while AtDone() < 2
   call SysSleep 0.05
 end
+.gate~send
 ::requires 'attach' LIBRARY
+::class holder
+::method go
+  .environment~waiting = .waiting + 1
+  interpret 'length = .gate~result'
 ::class s
 ::method run
   use arg m1, steal, give
