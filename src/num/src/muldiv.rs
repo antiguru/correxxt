@@ -287,8 +287,8 @@ pub(crate) struct Quotient {
     digits: Digits,
     /// The place of the last of `digits`.
     exponent: i64,
-    /// How many zeros the rounded quotient has after `digits`: the range is
-    /// checked where they end (num.limits.underflow).
+    /// How many zeros a quotient that had to be rounded has after `digits`: the
+    /// range is checked where they end (num.limits.underflow).
     zeros: usize,
 }
 
@@ -311,24 +311,14 @@ impl Quotient {
     /// `exact` says that nothing follows them.
     fn new(mut digits: Digits, exponent: i64, exact: bool, precision: usize) -> Self {
         if exact {
-            // The digits end where the division came out even, or at the operands'
-            // own place where that is lower.
-            let first = exponent + signed_len(digits.len());
+            // Nothing is written after the last digit that is not zero, so the range
+            // is checked there.
             let last = exponent + signed_len(digits.strip_zeros());
-            let end = last.min(0);
-            if first - end <= signed_len(precision) {
-                return Quotient {
-                    digits,
-                    exponent: last,
-                    zeros: usize::try_from(last - end).expect("not above the last digit"),
-                };
-            }
             if digits.len() <= precision {
-                // Only zeros go.
                 return Quotient {
-                    zeros: precision - digits.len(),
                     digits,
                     exponent: last,
+                    zeros: 0,
                 };
             }
             return Quotient::new(digits, last, false, precision);

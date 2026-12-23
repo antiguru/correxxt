@@ -102,7 +102,7 @@ pub(crate) fn abs_of(interp: &mut Interp, value: &Number) -> Result<ObjRef, Fail
     Ok(interp.number(rounded, saturate(digits), form))
 }
 
-/// The target rounded to DIGITS, or the 42.901 that arithmetic raises when
+/// The value rounded to DIGITS, or the 42.901 that arithmetic raises when
 /// the rounding carries its exponent past the limit.
 fn rounded_target(value: Number, digits: u64) -> Result<Number, Failure> {
     value
@@ -361,7 +361,8 @@ fn max_min(
 }
 
 /// `MAX`'s and `MIN`'s answer, shared with `String~max` and `String~min`.
-/// Every number is rounded to DIGITS and the comparisons honour FUZZ. The
+/// Every number is rounded to DIGITS, 42.901 where that takes it past the range,
+/// and the comparisons honour FUZZ. The
 /// target never raises LOSTDIGITS; an argument wider than DIGITS does, and
 /// so does each comparison under FUZZ, unless every value is written as a
 /// whole number and the target fits DIGITS (Deviation 44). An omitted
@@ -421,7 +422,7 @@ pub(crate) fn max_min_over(
                 number.render_unrounded(digits, form).into_bytes()
             })?;
         }
-        let number = number.into_round(digits);
+        let number = rounded_target(number, digits)?;
         if !quiet {
             interp.lostdigits_check_fuzz(
                 &number,

@@ -31,3 +31,15 @@ power, was matched to recorded results of the earlier program, not to a method.
 The branch still held the fields and comments that kept the elapsed clock's state
 in an activation, and the author's first `elapsed_reading` used them.
 `ClauseClock` replaces them all and was designed from the rules named above.
+
+The specification pages were wrong or silent at a few edges, which running programs
+on ooRexx showed. The author was given a list of rules of behaviour with tables of
+programs and their outputs (`edge-rules.md`, made in December 2026 and kept outside
+this repository), which says nothing about how ooRexx works inside. From that list
+come:
+
+* the time of day that `read_date` keeps for F and T;
+* `check_top`, the overflow of a comparison at the upper end of the range, worked
+  out with the functions for rounding and `-`;
+* the range check of every number given to MAX and MIN (`max_min_over`);
+* the check of an even quotient at its last digit that is not zero (`Quotient::new`).

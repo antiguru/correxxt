@@ -346,3 +346,45 @@ fn a_comparison_answers_the_sign_of_the_difference() {
         }
     }
 }
+
+/// At the upper end of the range the larger number, rounded to DIGITS, or the
+/// difference at DIGITS minus FUZZ can overflow, whichever side it stands on.
+#[test]
+fn a_comparison_overflows_only_at_the_upper_end_of_the_range() {
+    use CompareOp::*;
+    let overflows = |a: &str, b: &str, digits, fuzz| {
+        let result = [Equal, Less, GreaterEqual].map(|op| compare(a, b, digits, fuzz, op));
+        for one in &result {
+            assert_eq!(one.is_err(), result[0].is_err(), "{a} and {b}");
+        }
+        match &result[0] {
+            Ok(_) => false,
+            Err(ArithError::Overflow { .. }) => true,
+            Err(error) => panic!("{a} and {b}: {error:?}"),
+        }
+    };
+    for (a, b, digits, fuzz, expected) in [
+        ("9.9E999999999", "1", 1, 0, true),
+        ("9.4E999999999", "1", 1, 0, false),
+        ("9.9E999999999", "9.4E999999999", 1, 0, false),
+        ("9.9E999999999", "9.9E999999999", 1, 0, false),
+        ("9.99E999999999", "1", 2, 0, true),
+        // Out of the difference's reach, FUZZ plays no part in the rounding.
+        ("9.99E999999999", "1", 3, 1, false),
+        ("9.999E999999999", "1", 3, 1, true),
+        ("9.9E999999999", "1E999999998", 2, 1, true),
+        ("9.9E999999999", "9E999999998", 2, 1, false),
+        ("9.9E999999999", "1E999999997", 2, 1, false),
+        // The other end of the range raises nothing.
+        ("1E-999999999", "2E-999999999", 9, 0, false),
+        ("1.5E-999999998", "1.4E-999999998", 9, 8, false),
+    ] {
+        let (minus_a, minus_b) = (format!("-{a}"), format!("-{b}"));
+        assert_eq!(overflows(a, b, digits, fuzz), expected, "{a} and {b}");
+        assert_eq!(overflows(b, a, digits, fuzz), expected, "{b} and {a}");
+        assert_eq!(overflows(&minus_b, &minus_a, digits, fuzz), expected);
+        assert!(!overflows(a, &minus_b, digits, fuzz));
+        assert!(!overflows(a, "0", digits, fuzz));
+        assert_eq!(compare(a, b, digits, fuzz, StrictEqual), Ok(a == b));
+    }
+}

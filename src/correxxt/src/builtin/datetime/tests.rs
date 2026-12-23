@@ -190,6 +190,30 @@ fn date_every_output_letter_from_a_fixed_standard_input() {
     }
 }
 
+/// F and T keep the time of day of a string read with either; T is rounded down,
+/// before 1970 as well.
+#[test]
+fn date_keeps_the_time_of_day_between_its_counts() {
+    for (probe, expected) in [
+        (&b"date('F','86400000001','F')"[..], "86400000001"),
+        (b"date('T','86399999999','F')", "-62135510401"),
+        (b"date('T','62135596799999999','F')", "-1"),
+        (b"date('F','-1','T')", "62135596799000000"),
+        (b"date('T','1','T')", "1"),
+        (b"date('B','-1','T')", "719161"),
+        (b"date('S','86400000001','F')", "00010102"),
+        (b"date('F','2 Jan 0001','N')", "86400000000"),
+        (b"date('T','19691231','S')", "-86400"),
+    ] {
+        assert_eq!(
+            output(&[b"say ".as_slice(), probe, b"\n".as_slice()].concat()).trim(),
+            expected,
+            "{}",
+            String::from_utf8_lossy(probe)
+        );
+    }
+}
+
 #[test]
 fn date_every_input_letter_round_trips_to_standard() {
     for (probe, expected) in [

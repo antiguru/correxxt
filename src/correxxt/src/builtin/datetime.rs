@@ -448,7 +448,8 @@ fn unix_seconds(base: i64) -> i64 {
     (base - UNIX_BASE_TIME).div_euclid(MICROSECONDS)
 }
 
-/// The date that `text` holds in the format `letter`, as days from 0001-01-01.
+/// The moment that `text` holds in the format `letter`, in microseconds from
+/// 0001-01-01: the start of a day, but F and T keep their time of day.
 fn read_date(
     interp: &mut Interp,
     letter: u8,
@@ -456,18 +457,23 @@ fn read_date(
     given_separator: Option<Option<u8>>,
 ) -> Option<i64> {
     if let Some((parts, usual)) = text_format(Some(letter)) {
-        return read_text_date(interp, text, parts, given_separator.unwrap_or(usual));
+        return read_text_date(interp, text, parts, given_separator.unwrap_or(usual))
+            .map(|days| days * MICROSECONDS_IN_DAY);
     }
-    match letter {
-        b'B' => count_within(text, 0, MAX_BASE_DATE),
+    let days = match letter {
+        b'B' => count_within(text, 0, MAX_BASE_DATE)?,
         b'D' => {
             let day = count_within(text, 1, 366)?;
             let year = current_year(interp);
             let start = base_date(year, 1, 1);
-            (day <= 337 + days_in_month(year, 2)).then(|| start + day - 1)
+            if day > 337 + days_in_month(year, 2) {
+                return None;
+            }
+            start + day - 1
         }
-        _ => read_stamp(letter, text).map(|base| base / MICROSECONDS_IN_DAY),
-    }
+        _ => return read_stamp(letter, text),
+    };
+    Some(days * MICROSECONDS_IN_DAY)
 }
 
 /// The instant `base` as `DATE` writes it in the format `letter`, or `None` for a
@@ -568,7 +574,7 @@ pub(crate) fn date(
                 )
                 .into());
             }
-            let Some(days) = read_date(interp, letter, &string, input_separator) else {
+            let Some(moment) = read_date(interp, letter, &string, input_separator) else {
                 return Err(if input_separator.is_some() {
                     Raised::format_incompatible_separator(name, STRING, &string, INPUT_SEPARATOR)
                 } else {
@@ -576,7 +582,7 @@ pub(crate) fn date(
                 }
                 .into());
             };
-            days * MICROSECONDS_IN_DAY
+            moment
         }
     };
     match write_date(option, base, output_separator) {

@@ -164,3 +164,20 @@ fn a_long_division_that_comes_out_even() {
     let rounded = n("1").div(&power, 400, DivOp::Divide).unwrap();
     assert_eq!(rounded, *half.round_to(400));
 }
+
+/// A quotient that comes out even is in the range where its last digit that is not
+/// zero is, however many zeros end an operand.
+#[test]
+fn an_even_quotient_is_checked_at_its_last_digit_that_is_not_zero() {
+    let quotient = |a, b, digits| div(a, b, digits, DivOp::Divide);
+    assert_eq!(
+        quotient("1000E-999999999", "1E3", 9),
+        Ok("1E-999999999".into())
+    );
+    assert_eq!(
+        quotient("300.00E-864391816", "-1E135608184", 3),
+        Ok("-3E-999999998".into())
+    );
+    assert_eq!(quotient("20E-999999999", "40", 9), Err(42));
+    assert_eq!(quotient("1E-999999991", "3", 9), Err(42));
+}

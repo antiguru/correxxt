@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use crate::{ArithError, Number, signed_len};
+use crate::{ArithError, MAX_EXPONENT, Number, signed_len};
 
 /// The twelve Rexx comparison operators. `\=`, `<>` and `><` all mean
 /// `NotEqual`.
@@ -155,8 +155,9 @@ fn parse_bytes(bytes: &[u8]) -> Option<Number> {
 /// The order of two numbers at `digits` and `fuzz`: num.comparison.numeric,
 /// num.comparison.fuzz.
 ///
-/// Never an error: the difference is judged without being built, so nothing of it
-/// can leave the range.
+/// The difference is judged without being built. Only a number with the highest
+/// exponent there is can take it out of the range, so [`check_top`] is asked for
+/// those alone.
 fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Ordering, ArithError> {
     let sign = a.signum();
     if sign != b.signum() {
@@ -165,8 +166,16 @@ fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Order
     if sign == 0 {
         return Ok(Ordering::Equal);
     }
+    // The place above each first digit.
+    let above = |n: &Number| i64::from(n.exponent) + signed_len(n.digits.len());
+    let (a_above, b_above) = (above(a), above(b));
+    if a_above.max(b_above) > i64::from(MAX_EXPONENT) {
+        check_top(a, b, digits, digits.saturating_sub(fuzz))?;
+    }
+    let gap = a_above - b_above;
     let magnitude = match digits.checked_sub(fuzz) {
-        Some(precision) => magnitude_order(a, b, precision),
+        Some(precision) if gap < 0 => magnitude_order(b, a, -gap, precision).reverse(),
+        Some(precision) => magnitude_order(a, b, gap, precision),
         None => Ordering::Greater,
     };
     Ok(if sign < 0 {
@@ -176,8 +185,31 @@ fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Order
     })
 }
 
+/// The overflow that a comparison of two nonzero numbers of one sign raises at the
+/// upper end of the range, `precision` being DIGITS minus FUZZ.
+///
+/// Where the smaller number is out of the difference's reach, the larger one
+/// stands for it, rounded to DIGITS. Otherwise it is what `-` answers at
+/// `precision`. The lower end of the range raises nothing.
+#[cold]
+#[inline(never)]
+fn check_top(a: &Number, b: &Number, digits: u64, precision: u64) -> Result<(), ArithError> {
+    let (a_first, b_first) = (a.adjusted_exponent(), b.adjusted_exponent());
+    let larger = if a_first < b_first { b } else { a };
+    let result = if u64::from(a_first.abs_diff(b_first)) > precision {
+        larger.clone().into_round_checked(digits)
+    } else {
+        a.sub(b, precision)
+    };
+    match result {
+        Err(error @ ArithError::Overflow { .. }) => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// The order of the magnitudes of two nonzero numbers by the sign of their
-/// difference at `precision` digits.
+/// difference at `precision` digits, the first digit of `a` standing `gap` places
+/// above that of `b`.
 ///
 /// Counting places down from the higher first digit, the operands are cut after
 /// place `precision` (the first is place 0) and the difference is rounded at the
@@ -185,12 +217,7 @@ fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Order
 /// the last place looked at. The scan keeps the difference of the digits seen so
 /// far: once that is two or more, the digits that follow, which can take back at
 /// most a unit of it, no longer change the answer.
-fn magnitude_order(a: &Number, b: &Number, precision: u64) -> Ordering {
-    let first = |n: &Number| i64::from(n.exponent) + signed_len(n.digits.len());
-    let gap = first(a) - first(b);
-    if gap < 0 {
-        return magnitude_order(b, a, precision).reverse();
-    }
+fn magnitude_order(a: &Number, b: &Number, gap: i64, precision: u64) -> Ordering {
     let (higher, lower) = (&a.digits[..], &b.digits[..]);
     if gap > 1 || (gap == 1 && precision == 0) {
         // Ten times the lower one at least, or a lower one with no digit in reach.
