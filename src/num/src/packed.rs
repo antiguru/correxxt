@@ -172,6 +172,24 @@ pub(crate) fn write_word(mut value: u64, out: &mut [u8]) {
     }
 }
 
+/// The number that nine digits spell.
+#[inline(always)]
+pub(crate) fn nine(digits: [u8; 9]) -> u32 {
+    let [first, rest @ ..] = digits;
+    let low = u32::cast_truncate(lane_value(u64::from_be_bytes(rest)));
+    u32::from(first) * 100_000_000 + low
+}
+
+/// The nine digits of `value`, zeros in front.
+#[inline(always)]
+pub(crate) fn nine_digits(value: u32) -> [u8; 9] {
+    let mut digits = [0; 9];
+    let value = u64::from(value);
+    digits[0] = u8::cast_truncate(value / LANE_RANGE);
+    digits[1..].copy_from_slice(&lane_digits(value % LANE_RANGE).to_be_bytes());
+    digits
+}
+
 /// The eight digits of `chunk`, packed.
 #[inline(always)]
 fn load(chunk: &[u8]) -> u64 {

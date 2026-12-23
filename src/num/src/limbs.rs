@@ -8,13 +8,13 @@
 
 use correxxt_cast::{CastFrom, CastTruncate};
 
-use crate::{Digits, packed, round_digits};
+use crate::{Digits, columns, packed, round_digits};
 
 /// Nine decimal digits per limb: the product of two limbs plus two more
 /// limbs stays inside a `u64`.
 const BASE: u64 = correxxt_cast::u64_from_u32(LIMB_BASE);
 /// [`BASE`] at a limb's own width.
-const LIMB_BASE: u32 = 1_000_000_000;
+pub(crate) const LIMB_BASE: u32 = 1_000_000_000;
 const LIMB_DIGITS: usize = 9;
 
 /// `value`, which is below [`BASE`], as a limb.
@@ -29,6 +29,10 @@ const KARATSUBA_LIMBS: usize = 48;
 /// Up to this many limbs an operation works on the stack: two operands and a
 /// result of some hundred digits each.
 const STACK_LIMBS: usize = 64;
+
+/// From this many limbs of the numerator on, a division in [`columns`] is worth its
+/// start and its end.
+const COLUMNS: usize = 12;
 
 /// Runs `work` on `length` zero limbs, on the stack where they are few.
 #[inline(always)]
@@ -45,7 +49,7 @@ fn limbs_for(digits: usize) -> usize {
     digits.div_ceil(LIMB_DIGITS)
 }
 
-/// The nine digits of `chunk` as a limb.
+/// The digits of `chunk`, at most nine, as a limb.
 #[inline(always)]
 fn limb_of(chunk: &[u8]) -> u32 {
     CastTruncate::cast_truncate(packed::word(chunk))
@@ -66,8 +70,12 @@ fn fill(out: &mut [u32], digits: &[u8], zeros: usize) {
         out[0] = limb_of(tail) * scale;
         (head, &mut out[1..])
     };
-    for (slot, chunk) in out.iter_mut().zip(digits.rchunks(LIMB_DIGITS)) {
-        *slot = limb_of(chunk);
+    let (head, chunks) = digits.as_rchunks::<LIMB_DIGITS>();
+    for (slot, chunk) in out.iter_mut().zip(chunks.iter().rev()) {
+        *slot = packed::nine(*chunk);
+    }
+    if !head.is_empty() {
+        out[chunks.len()] = limb_of(head);
     }
 }
 
@@ -84,8 +92,9 @@ fn from_digits(digits: &[u8], zeros: usize) -> Vec<u32> {
 /// Writes every digit of `limbs`, nine to a limb, most significant first, into
 /// `out`, which is that long.
 fn spell(limbs: &[u32], out: &mut [u8]) {
-    for (chunk, limb) in out.rchunks_exact_mut(LIMB_DIGITS).zip(limbs) {
-        packed::write_word(u64::from(*limb), chunk);
+    let (_, chunks) = out.as_rchunks_mut::<LIMB_DIGITS>();
+    for (chunk, limb) in chunks.iter_mut().rev().zip(limbs) {
+        *chunk = packed::nine_digits(*limb);
     }
 }
 
@@ -388,11 +397,9 @@ fn scale(limbs: &mut [u32], factor: u64) -> u64 {
     carry
 }
 
-/// Long division (Knuth, *The Art of Computer Programming*, volume 2, 4.3.1,
-/// algorithm D) of `n` by the normalised `d`:
-/// `quotient`, which has as many limbs as `n` has more than `d`, takes `n / d`,
-/// and `n` keeps the remainder. The first `d.len()` limbs of `n` spell less than
-/// `d`.
+/// Long division of `n` by the normalised `d`: `quotient`, which has as many limbs as
+/// `n` has more than `d`, takes `n / d`, and `n` keeps the remainder. The first
+/// `d.len()` limbs of `n` spell less than `d`.
 fn divide_in_place(quotient: &mut [u32], n: &mut [u32], d: &[u32]) {
     let k = d.len();
     let top = u64::from(d[k - 1]);
@@ -407,6 +414,11 @@ fn divide_in_place(quotient: &mut [u32], n: &mut [u32], d: &[u32]) {
         n[0] = to_limb(rest);
         return;
     }
+    if n.len() >= COLUMNS {
+        columns::divide(quotient, n, d);
+        return;
+    }
+    // Knuth, volume 2, algorithm D.
     let next = u64::from(d[k - 2]);
     for (at, slot) in quotient.iter_mut().enumerate().rev() {
         let window = &mut n[at..=at + k];

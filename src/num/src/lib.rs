@@ -9,6 +9,7 @@ use std::borrow::Cow;
 use correxxt_cast::CastFrom;
 
 mod addsub;
+mod columns;
 mod compare;
 mod digits;
 mod limbs;
