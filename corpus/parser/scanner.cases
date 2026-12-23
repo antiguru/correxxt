@@ -1,0 +1,1524 @@
+%%% case line-ends-mixed
+%%% about lex.characters.line-end: LF, CR and CRLF each end a line once; LF CR ends two
+%%% program raw
+say 'a'%0Dsay 'b'%0D%0Asay 'c'%0Asay 'd'%0A%0Dsay 'e'%0D%0Dsay sourceline() .line
+%%% runs 0
+a
+b
+c
+d
+e
+8 8
+%%% trace
+     1 *-* say 'a'
+       >L>   "a"
+       >>>   "a"
+     2 *-* say 'b'
+       >L>   "b"
+       >>>   "b"
+     3 *-* say 'c'
+       >L>   "c"
+       >>>   "c"
+     4 *-* say 'd'
+       >L>   "d"
+       >>>   "d"
+     6 *-* say 'e'
+       >L>   "e"
+       >>>   "e"
+     8 *-* say sourceline() .line
+       >F>   SOURCELINE => "9"
+       >E>   .LINE => "8"
+       >O>   " " => "9 8"
+       >>>   "9 8"
+%%% case last-line-without-end
+%%% about lex.characters.line-end
+%%% program noeol
+say 1
+say sourceline()
+%%% runs 0
+1
+2
+%%% trace
+     1 *-* say 1
+       >L>   "1"
+       >>>   "1"
+     2 *-* say sourceline()
+       >F>   SOURCELINE => "3"
+       >>>   "3"
+%%% case crlf-in-a-continued-clause
+%%% about lex.clauses.continuation, instr.trace.text
+%%% program raw
+x = (1,,%0D%0A  2,-%0D%0A  3)%0D%0Asay x[1] x[2] x[3] %0D%0A
+%%% runs 0
+1 2 3
+%%% trace
+     1 *-* x = (1,,  2,-  3)
+       >L>   "1"
+       >A>   "1"
+       >L>   "2"
+       >A>   "2"
+       >L>   "3"
+       >A>   "3"
+       >>>   "an Array"
+       >>>   "an Array"
+       >=>   X <= "an Array"
+     4 *-* say x[1] x[2] x[3] 
+       >V>   X => "an Array"
+       >L>   "1"
+       >A>   "1"
+       >M>   "[]" => "1"
+       >V>   X => "an Array"
+       >L>   "2"
+       >A>   "2"
+       >M>   "[]" => "2"
+       >O>   " " => "1 2"
+       >V>   X => "an Array"
+       >L>   "3"
+       >A>   "3"
+       >M>   "[]" => "3"
+       >O>   " " => "1 2 3"
+       >>>   "1 2 3"
+%%% case error-line-after-cr
+%%% about lex.characters.line-end
+%%% program raw
+nop%0Dnop%0D%0Asay )%0Anop
+%%% rejected 37.2 line 3
+%%% shows say )
+%%% case string-over-cr
+%%% about lex.characters.line-end, lex.literals.unmatched
+%%% program raw
+say 'a%0Db'
+%%% rejected 6.2 line 1
+%%% shows say 'a
+%%% case eof-byte-ends-program
+%%% about lex.characters.eof
+%%% program raw
+say 1%0Asay 2%1Asay 3 ' ( /*%0Asay 4
+%%% runs 0
+1
+2
+%%% case eof-byte-in-string
+%%% about lex.characters.eof
+%%% program raw
+nop%0Asay "ab%1Ac"%0A
+%%% rejected 6.3 line 2
+%%% shows say "ab
+%%% case eof-byte-in-comment
+%%% about lex.characters.eof
+%%% program raw
+nop%0Asay 1 /* a %0A%1A*/%0A
+%%% rejected 6.1 line 2
+%%% shows say 1 /* a 
+%%% case eof-byte-first
+%%% about lex.characters.eof: a program with no clause ends at once
+%%% program raw
+%1Asay 1
+%%% runs 0
+%%% case eof-byte-after-continuation
+%%% about lex.characters.eof, lex.clauses.continuation
+%%% program raw
+say 1,%1A 2
+%%% runs 0
+1
+%%% case eof-byte-ends-sourceline
+%%% about lex.characters.eof: SOURCELINE counts only what is read
+%%% program raw
+say sourceline()%0Asay '['sourceline(3)']'%0Anop %1A nop%0Anop
+%%% runs 0
+3
+[nop ]
+%%% case empty-program
+%%% about lex.clauses.null
+%%% program raw
+%%% runs 0
+%%% trace
+
+%%% case only-blanks-and-comments
+%%% about lex.clauses.null
+%%% program
+
+   /* a
+  /* b */ */
+  -- c
+ ;;;
+%%% runs 0
+%%% trace
+
+%%% case tab-as-blank
+%%% about lex.characters.blank
+%%% program raw
+say%09'a'%09%09'b'%09||%09'c'%0Asay%091%09+%092%09;%09say%09'x%09y'
+%%% runs 0
+a bc
+3
+x%09y
+%%% trace
+     1 *-* say%09'a'%09%09'b'%09||%09'c'
+       >L>   "a"
+       >L>   "b"
+       >O>   " " => "a b"
+       >L>   "c"
+       >O>   "||" => "a bc"
+       >>>   "a bc"
+     2 *-* say%091%09+%092%09;
+       >L>   "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >>>   "3"
+     2 *-* say%09'x%09y'
+       >L>   "x%09y"
+       >>>   "x%09y"
+%%% case form-feed
+%%% about lex.characters.blank
+%%% program raw
+nop%0Asay 1%0C
+%%% rejected 13.1 line 2
+%%% shows say 1?
+%%% case nul-outside-string
+%%% about lex.characters.set
+%%% program raw
+say 1 %00 2
+%%% rejected 13.1 line 1
+%%% shows say 1 ?
+%%% case nul-in-string-and-comment
+%%% about lex.characters.bytes
+%%% program raw
+/* %00 */ say c2x('a%00b') -- %00
+%%% runs 0
+610062
+%%% trace
+     1 *-* say c2x('a?b') -- ?
+       >L>   "a?b"
+       >A>   "a?b"
+       >F>   C2X => "610062"
+       >>>   "610062"
+%%% case high-bytes-in-string
+%%% about lex.characters.bytes
+%%% program raw
+say c2x('%80%AA%AC%FF%C3%A9')
+%%% runs 0
+80AAACFFC3A9
+%%% trace
+     1 *-* say c2x('%80%AA%AC%FF%C3%A9')
+       >L>   "%80%AA%AC%FF%C3%A9"
+       >A>   "%80%AA%AC%FF%C3%A9"
+       >F>   C2X => "80AAACFFC3A9"
+       >>>   "80AAACFFC3A9"
+%%% case not-sign-bytes
+%%% about lex.characters.not
+%%% program raw
+say (%AA1) (%AC0) (1 %AA= 2) (1 %AC== 1) (2 %AA< 1) (2 %AC>> 1) (%AA%AC1)%0A
+%%% runs 0
+0 1 1 0 1 0 1
+%%% trace
+     1 *-* say (%AA1) (%AC0) (1 %AA= 2) (1 %AC== 1) (2 %AA< 1) (2 %AC>> 1) (%AA%AC1)
+       >L>   "1"
+       >P>   "\" => "0"
+       >L>   "0"
+       >P>   "\" => "1"
+       >O>   " " => "0 1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\=" => "1"
+       >O>   " " => "0 1 1"
+       >L>   "1"
+       >L>   "1"
+       >O>   "\==" => "0"
+       >O>   " " => "0 1 1 0"
+       >L>   "2"
+       >L>   "1"
+       >O>   "\<" => "1"
+       >O>   " " => "0 1 1 0 1"
+       >L>   "2"
+       >L>   "1"
+       >O>   "\>>" => "0"
+       >O>   " " => "0 1 1 0 1 0"
+       >L>   "1"
+       >P>   "\" => "0"
+       >P>   "\" => "1"
+       >O>   " " => "0 1 1 0 1 0 1"
+       >>>   "0 1 1 0 1 0 1"
+%%% case utf8-not-sign
+%%% about lex.characters.not
+%%% program raw
+say 1 %C2%AC= 2
+%%% rejected 13.1 line 1
+%%% shows say 1 %C2%AC
+%%% case utf8-letter-in-symbol
+%%% about lex.characters.set
+%%% program raw
+nop%0Ab%C3%A4c = 2
+%%% rejected 13.1 line 2
+%%% shows b%C3%A4
+%%% case foreign-character-in-later-clause
+%%% about lex.index.read-first: found although the clauses before it could run
+%%% program
+say 1
+exit
+x = 1; y = #2; z = 3
+%%% rejected 13.1 line 3
+%%% shows y = #
+%%% case foreign-character-shows-start-of-clause
+%%% about the report shows the clause up to the character
+%%% program
+say 1;
+  y = 1 + 2 ; z = 'a' || $b + 1; say 4
+%%% rejected 13.1 line 2
+%%% shows z = 'a' || $
+%%% case shebang
+%%% about lex.comments.shebang
+%%% program
+#!/usr/bin/rexx "unbalanced /* 
+say 'line' .line sourceline(1)
+%%% runs 0
+line 2 #!/usr/bin/rexx "unbalanced /* 
+%%% trace
+     2 *-* say 'line' .line sourceline(1)
+       >L>   "line"
+       >E>   .LINE => "2"
+       >O>   " " => "line 2"
+       >L>   "1"
+       >A>   "1"
+       >F>   SOURCELINE => "#!/usr/bin/rexx "unbalanced /* "
+       >O>   " " => "line 2 #!/usr/bin/rexx "unbalanced /* "
+       >>>   "line 2 #!/usr/bin/rexx "unbalanced /* "
+%%% case shebang-only
+%%% about lex.comments.shebang
+%%% program noeol
+#!
+%%% runs 0
+%%% trace
+
+%%% case shebang-continuation
+%%% about lex.comments.shebang: a comma at the end of the first line continues nothing
+%%% program
+#! a,
+say 1
+%%% runs 0
+1
+%%% trace
+     2 *-* say 1
+       >L>   "1"
+       >>>   "1"
+%%% case shebang-after-blank
+%%% about lex.comments.shebang
+%%% program
+ #!/usr/bin/rexx
+say 1
+%%% rejected 13.1 line 1
+%%% shows  #
+%%% case shebang-on-line-2
+%%% about lex.comments.shebang
+%%% program
+nop
+#!/usr/bin/rexx
+%%% rejected 13.1 line 2
+%%% shows #
+%%% case shebang-in-interpret
+%%% about lex.comments.shebang
+%%% program
+signal on syntax
+interpret '#! say 1'
+exit
+syntax: say condition('o')~code
+%%% runs 0
+13.1
+%%% trace
+     1 *-* signal on syntax
+     2 *-* interpret '#! say 1'
+       >L>   "#! say 1"
+       >>>   "#! say 1"
+     4 *-* syntax:
+     4 *-* say condition('o')~code
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "13.1"
+       >>>   "13.1"
+%%% case comment-nesting-and-openers
+%%% about lex.comments.nest: "/*/" opens, "*/*" closes and does not open
+%%% program
+say 1 /*/*/ 5 */ 6 */ + 1
+say 2 /*****/ + 1
+say 3 /* a **/ + 1
+say 4 /* / * */ + 1
+say 5 /*/ */ + 1
+%%% runs 0
+2
+3
+4
+5
+6
+%%% trace
+     1 *-* say 1 /*/*/ 5 */ 6 */ + 1
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >>>   "2"
+     2 *-* say 2 /*****/ + 1
+       >L>   "2"
+       >L>   "1"
+       >O>   "+" => "3"
+       >>>   "3"
+     3 *-* say 3 /* a **/ + 1
+       >L>   "3"
+       >L>   "1"
+       >O>   "+" => "4"
+       >>>   "4"
+     4 *-* say 4 /* / * */ + 1
+       >L>   "4"
+       >L>   "1"
+       >O>   "+" => "5"
+       >>>   "5"
+     5 *-* say 5 /*/ */ + 1
+       >L>   "5"
+       >L>   "1"
+       >O>   "+" => "6"
+       >>>   "6"
+%%% case comment-close-alone
+%%% about lex.operators.longest
+%%% program
+say 1 */ 2
+%%% rejected 35.1 line 1
+%%% shows say 1 */ 2
+%%% case comment-close-after-nested
+%%% about lex.comments.nest
+%%% program
+nop
+say 1 /*/* */
+%%% rejected 6.1 line 2
+%%% shows say 1 /*/* */
+%%% case comment-open-at-end-of-line
+%%% about lex.comments.span
+%%% program
+say 1 /*
+*/ + /* x
+y */ 2
+say .line
+%%% runs 0
+3
+4
+%%% trace
+     1 *-* say 1 /**/ + /* xy */ 2
+       >L>   "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >>>   "3"
+     4 *-* say .line
+       >E>   .LINE => "4"
+       >>>   "4"
+%%% case comment-star-at-line-end
+%%% about lex.comments.span: the two characters of a mark stand on one line
+%%% program
+say 1 /* a *
+/ + 1
+%%% rejected 6.1 line 1
+%%% shows say 1 /* a */ + 1
+%%% case comment-unmatched-reports-clause
+%%% about the line is the one on which the clause starts
+%%% program
+nop
+x = 1,
+ + 2 /* open
+nop
+nop
+%%% rejected 6.1 line 2
+%%% shows x = 1, + 2 /* opennopnop
+%%% case comment-unmatched-alone
+%%% about the line is the one on which the comment starts when no clause is open
+%%% program
+nop
+
+/* open
+nop
+%%% rejected 6.1 line 3
+%%% shows /* opennop
+%%% case comment-unmatched-after-comment
+%%% about the clause shown starts with the closed comment on the same line
+%%% program
+nop
+/* a */
+/* b */ /* open
+nop
+%%% rejected 6.1 line 3
+%%% shows /* b */ /* opennop
+%%% case line-comment-in-block-comment
+%%% about lex.comments.line
+%%% program
+say 1 /* -- */ + 1 -- /* */ 'unbalanced
+say 2
+%%% runs 0
+2
+2
+%%% trace
+     1 *-* say 1 /* -- */ + 1 -- /* */ 'unbalanced
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >>>   "2"
+     2 *-* say 2
+       >L>   "2"
+       >>>   "2"
+%%% case line-comment-glued
+%%% about lex.comments.line
+%%% program
+say 1--2
+say 1 - -2
+say 'a'--'b'
+x = 5--
+say x
+%%% runs 0
+1
+3
+a
+5
+%%% trace
+     1 *-* say 1--2
+       >L>   "1"
+       >>>   "1"
+     2 *-* say 1 - -2
+       >L>   "1"
+       >L>   "2"
+       >P>   "-" => "-2"
+       >O>   "-" => "3"
+       >>>   "3"
+     3 *-* say 'a'--'b'
+       >L>   "a"
+       >>>   "a"
+     4 *-* x = 5--
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     5 *-* say x
+       >V>   X => "5"
+       >>>   "5"
+%%% case line-comment-after-minus
+%%% about lex.comments.line: "---" is a comment from its first two characters
+%%% program
+say 7 --- 2
+say 7 - -- 2
+ 2
+%%% runs 0
+7
+7 2
+%%% trace
+     1 *-* say 7 --- 2
+       >L>   "7"
+       >>>   "7"
+     2 *-* say 7 - -- 2 2
+       >L>   "7"
+       >L>   "2"
+       >O>   " " => "7 2"
+       >>>   "7 2"
+%%% case string-doubling
+%%% about lex.literals.string
+%%% program
+say '''' """" '''a''' """a""" '"' "'" 'a''''b'
+say 'a' 'b''c'"d"
+say '' || "" || '''''' || """"""
+%%% runs 0
+' " 'a' "a" " ' a''b
+a b'cd
+''""
+%%% trace
+     1 *-* say '''' """" '''a''' """a""" '"' "'" 'a''''b'
+       >L>   "'"
+       >L>   """
+       >O>   " " => "' ""
+       >L>   "'a'"
+       >O>   " " => "' " 'a'"
+       >L>   ""a""
+       >O>   " " => "' " 'a' "a""
+       >L>   """
+       >O>   " " => "' " 'a' "a" ""
+       >L>   "'"
+       >O>   " " => "' " 'a' "a" " '"
+       >L>   "a''b"
+       >O>   " " => "' " 'a' "a" " ' a''b"
+       >>>   "' " 'a' "a" " ' a''b"
+     2 *-* say 'a' 'b''c'"d"
+       >L>   "a"
+       >L>   "b'c"
+       >O>   " " => "a b'c"
+       >L>   "d"
+       >O>   "" => "a b'cd"
+       >>>   "a b'cd"
+     3 *-* say '' || "" || '''''' || """"""
+       >L>   ""
+       >L>   ""
+       >O>   "||" => ""
+       >L>   "''"
+       >O>   "||" => "''"
+       >L>   """"
+       >O>   "||" => "''"""
+       >>>   "''"""
+%%% case string-odd-quotes
+%%% about lex.literals.unmatched
+%%% program
+say 'it''s''
+%%% rejected 6.2 line 1
+%%% shows say 'it''s''
+%%% case string-other-quote-unmatched
+%%% about lex.literals.unmatched
+%%% program
+say 'a"'
+say "a' /* "" */
+%%% rejected 6.3 line 2
+%%% shows say "a' /* "" */
+%%% case string-unmatched-shows-line
+%%% about the report shows the clause to the end of the line
+%%% program
+nop
+  if 1 then say 'open; nop
+%%% rejected 6.2 line 2
+%%% shows if 1 then say 'open; nop
+%%% case string-with-comment-marks
+%%% about lex.comments.string
+%%% program
+say '/*' "*/" '--' 1
+%%% runs 0
+/* */ -- 1
+%%% trace
+     1 *-* say '/*' "*/" '--' 1
+       >L>   "/*"
+       >L>   "*/"
+       >O>   " " => "/* */"
+       >L>   "--"
+       >O>   " " => "/* */ --"
+       >L>   "1"
+       >O>   " " => "/* */ -- 1"
+       >>>   "/* */ -- 1"
+%%% case string-long
+%%% about a string has no limit on its length
+%%% program
+x = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+say length(x)
+%%% runs 0
+269
+%%% case hex-values
+%%% about lex.literals.hex
+%%% program
+say c2x('0'x) c2x('000'x) c2x('0 00'x) c2x('aBcDeF'X) c2x("de ad"x) c2x('1 23 4567'x)
+%%% runs 0
+00 0000 0000 ABCDEF DEAD 01234567
+%%% trace
+     1 *-* say c2x('0'x) c2x('000'x) c2x('0 00'x) c2x('aBcDeF'X) c2x("de ad"x) c2x('1 23 4567'x)
+       >L>   "?"
+       >A>   "?"
+       >F>   C2X => "00"
+       >L>   "??"
+       >A>   "??"
+       >F>   C2X => "0000"
+       >O>   " " => "00 0000"
+       >L>   "??"
+       >A>   "??"
+       >F>   C2X => "0000"
+       >O>   " " => "00 0000 0000"
+       >L>   "%AB%CD%EF"
+       >A>   "%AB%CD%EF"
+       >F>   C2X => "ABCDEF"
+       >O>   " " => "00 0000 0000 ABCDEF"
+       >L>   "%DE%AD"
+       >A>   "%DE%AD"
+       >F>   C2X => "DEAD"
+       >O>   " " => "00 0000 0000 ABCDEF DEAD"
+       >L>   "?#Eg"
+       >A>   "?#Eg"
+       >F>   C2X => "01234567"
+       >O>   " " => "00 0000 0000 ABCDEF DEAD 01234567"
+       >>>   "00 0000 0000 ABCDEF DEAD 01234567"
+%%% case bin-values
+%%% about lex.literals.bin
+%%% program
+say c2x('0'b) c2x('1'b) c2x('1111'b) c2x('11111'b) c2x('1 0000 0001'b) c2x('101 0101 01010101'B)
+%%% runs 0
+00 01 0F 1F 0101 5555
+%%% trace
+     1 *-* say c2x('0'b) c2x('1'b) c2x('1111'b) c2x('11111'b) c2x('1 0000 0001'b) c2x('101 0101 01010101'B)
+       >L>   "?"
+       >A>   "?"
+       >F>   C2X => "00"
+       >L>   "?"
+       >A>   "?"
+       >F>   C2X => "01"
+       >O>   " " => "00 01"
+       >L>   "?"
+       >A>   "?"
+       >F>   C2X => "0F"
+       >O>   " " => "00 01 0F"
+       >L>   "?"
+       >A>   "?"
+       >F>   C2X => "1F"
+       >O>   " " => "00 01 0F 1F"
+       >L>   "??"
+       >A>   "??"
+       >F>   C2X => "0101"
+       >O>   " " => "00 01 0F 1F 0101"
+       >L>   "UU"
+       >A>   "UU"
+       >F>   C2X => "5555"
+       >O>   " " => "00 01 0F 1F 0101 5555"
+       >>>   "00 01 0F 1F 0101 5555"
+%%% case hex-doubled-quote
+%%% about the two characters of a doubled quote mark are not digits
+%%% program
+x = '41''42'x
+%%% rejected 15.3 line 1
+%%% shows x = '41''42'x
+%%% case hex-in-later-clause
+%%% about the line is that of the clause
+%%% program
+nop
+nop
+x = 1,
+ '4 1'x
+%%% rejected 15.5 line 3
+%%% shows x = 1, '4 1'x
+%%% case hex-suffix-touching
+%%% about lex.literals.suffix, lex.literals.adjacent
+%%% program
+x = 'v'; b = 'w'
+say '41'xa '41'x.1 '41'x_ '41'x! '41'x? '41'x1 '1'b1 '1'bx '41'b.1
+say "41"X"42"x '41'x'z' '41'x||'42'x
+%%% runs 0
+41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1BX 41B.1
+AB Az AB
+%%% trace
+     1 *-* x = 'v';
+       >L>   "v"
+       >>>   "v"
+       >=>   X <= "v"
+     1 *-* b = 'w'
+       >L>   "w"
+       >>>   "w"
+       >=>   B <= "w"
+     2 *-* say '41'xa '41'x.1 '41'x_ '41'x! '41'x? '41'x1 '1'b1 '1'bx '41'b.1
+       >L>   "41"
+       >V>   XA => "XA"
+       >O>   "" => "41XA"
+       >L>   "41"
+       >O>   " " => "41XA 41"
+       >C>   X.1 => "X.1"
+       >V>   X.1 => "X.1"
+       >O>   "" => "41XA 41X.1"
+       >L>   "41"
+       >O>   " " => "41XA 41X.1 41"
+       >V>   X_ => "X_"
+       >O>   "" => "41XA 41X.1 41X_"
+       >L>   "41"
+       >O>   " " => "41XA 41X.1 41X_ 41"
+       >V>   X! => "X!"
+       >O>   "" => "41XA 41X.1 41X_ 41X!"
+       >L>   "41"
+       >O>   " " => "41XA 41X.1 41X_ 41X! 41"
+       >V>   X? => "X?"
+       >O>   "" => "41XA 41X.1 41X_ 41X! 41X?"
+       >L>   "41"
+       >O>   " " => "41XA 41X.1 41X_ 41X! 41X? 41"
+       >V>   X1 => "X1"
+       >O>   "" => "41XA 41X.1 41X_ 41X! 41X? 41X1"
+       >L>   "1"
+       >O>   " " => "41XA 41X.1 41X_ 41X! 41X? 41X1 1"
+       >V>   B1 => "B1"
+       >O>   "" => "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1"
+       >L>   "1"
+       >O>   " " => "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1"
+       >V>   BX => "BX"
+       >O>   "" => "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1BX"
+       >L>   "41"
+       >O>   " " => "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1BX 41"
+       >C>   B.1 => "B.1"
+       >V>   B.1 => "B.1"
+       >O>   "" => "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1BX 41B.1"
+       >>>   "41XA 41X.1 41X_ 41X! 41X? 41X1 1B1 1BX 41B.1"
+     3 *-* say "41"X"42"x '41'x'z' '41'x||'42'x
+       >L>   "A"
+       >L>   "B"
+       >O>   "" => "AB"
+       >L>   "A"
+       >O>   " " => "AB A"
+       >L>   "z"
+       >O>   "" => "AB Az"
+       >L>   "A"
+       >O>   " " => "AB Az A"
+       >L>   "B"
+       >O>   "||" => "AB Az AB"
+       >>>   "AB Az AB"
+%%% case hex-string-as-function-name
+%%% about lex.literals.function
+%%% program
+say '414253'x(-5)
+%%% runs 0
+5
+%%% trace
+     1 *-* say '414253'x(-5)
+       >L>   "5"
+       >P>   "-" => "-5"
+       >A>   "-5"
+       >F>   ABS => "5"
+       >>>   "5"
+%%% case hex-string-as-label
+%%% about lex.clauses.label
+%%% program
+signal '4c'x
+say 'not run'
+'4c'x: say 'at' .line
+%%% runs 0
+at 3
+%%% trace
+     1 *-* signal '4c'x
+     3 *-* '4c'x:
+     3 *-* say 'at' .line
+       >L>   "at"
+       >E>   .LINE => "3"
+       >O>   " " => "at 3"
+       >>>   "at 3"
+%%% case hex-string-as-command-word
+%%% about lex.literals.suffix: "x" after a string is a suffix also in front of an operator
+%%% program
+signal on syntax
+say '31'x+1
+say 'a'x+1
+syntax: say condition('o')~code sigl
+%%% runs 0
+2
+41.1 3
+%%% trace
+     1 *-* signal on syntax
+     2 *-* say '31'x+1
+       >L>   "1"
+       >L>   "1"
+       >O>   "+" => "2"
+       >>>   "2"
+     3 *-* say 'a'x+1
+       >L>   "
+"
+       >L>   "1"
+     4 *-* syntax:
+     4 *-* say condition('o')~code sigl
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "41.1"
+       >V>   SIGL => "3"
+       >O>   " " => "41.1 3"
+       >>>   "41.1 3"
+%%% case symbol-characters
+%%% about lex.symbols.chars
+%%% program
+!a = 1; ?b = 2; _c = 3; a.b!c?_ = 4; ! = 5; ? = 6; _ = 7
+say !a ?b _c a.b!c?_ ! ? _
+%%% runs 0
+1 2 3 4 5 6 7
+%%% trace
+     1 *-* !a = 1;
+       >L>   "1"
+       >>>   "1"
+       >=>   !A <= "1"
+     1 *-* ?b = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   ?B <= "2"
+     1 *-* _c = 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   _C <= "3"
+     1 *-* a.b!c?_ = 4;
+       >L>   "4"
+       >>>   "4"
+       >C>   A.B!C?_ => "A.B!C?_"
+       >=>   A.B!C?_ <= "4"
+     1 *-* ! = 5;
+       >L>   "5"
+       >>>   "5"
+       >=>   ! <= "5"
+     1 *-* ? = 6;
+       >L>   "6"
+       >>>   "6"
+       >=>   ? <= "6"
+     1 *-* _ = 7
+       >L>   "7"
+       >>>   "7"
+       >=>   _ <= "7"
+     2 *-* say !a ?b _c a.b!c?_ ! ? _
+       >V>   !A => "1"
+       >V>   ?B => "2"
+       >O>   " " => "1 2"
+       >V>   _C => "3"
+       >O>   " " => "1 2 3"
+       >C>   A.B!C?_ => "A.B!C?_"
+       >V>   A.B!C?_ => "4"
+       >O>   " " => "1 2 3 4"
+       >V>   ! => "5"
+       >O>   " " => "1 2 3 4 5"
+       >V>   ? => "6"
+       >O>   " " => "1 2 3 4 5 6"
+       >V>   _ => "7"
+       >O>   " " => "1 2 3 4 5 6 7"
+       >>>   "1 2 3 4 5 6 7"
+%%% case symbol-number-forms
+%%% about lex.symbols.number
+%%% program
+say 1e5 1E+5 1e-5 .5e+1 5.e+1 1.5e+10 0e0 00.00
+say 1e+5+1 1e5+1 1e+5-1
+%%% runs 0
+1E5 1E+5 1E-5 .5E+1 5.E+1 1.5E+10 0E0 00.00
+100001 100001 99999
+%%% trace
+     1 *-* say 1e5 1E+5 1e-5 .5e+1 5.e+1 1.5e+10 0e0 00.00
+       >L>   "1E5"
+       >L>   "1E+5"
+       >O>   " " => "1E5 1E+5"
+       >L>   "1E-5"
+       >O>   " " => "1E5 1E+5 1E-5"
+       >L>   ".5E+1"
+       >O>   " " => "1E5 1E+5 1E-5 .5E+1"
+       >L>   "5.E+1"
+       >O>   " " => "1E5 1E+5 1E-5 .5E+1 5.E+1"
+       >L>   "1.5E+10"
+       >O>   " " => "1E5 1E+5 1E-5 .5E+1 5.E+1 1.5E+10"
+       >L>   "0E0"
+       >O>   " " => "1E5 1E+5 1E-5 .5E+1 5.E+1 1.5E+10 0E0"
+       >L>   "00.00"
+       >O>   " " => "1E5 1E+5 1E-5 .5E+1 5.E+1 1.5E+10 0E0 00.00"
+       >>>   "1E5 1E+5 1E-5 .5E+1 5.E+1 1.5E+10 0E0 00.00"
+     2 *-* say 1e+5+1 1e5+1 1e+5-1
+       >L>   "1E+5"
+       >L>   "1"
+       >O>   "+" => "100001"
+       >L>   "1E5"
+       >L>   "1"
+       >O>   "+" => "100001"
+       >O>   " " => "100001 100001"
+       >L>   "1E+5"
+       >L>   "1"
+       >O>   "-" => "99999"
+       >O>   " " => "100001 100001 99999"
+       >>>   "100001 100001 99999"
+%%% case symbol-number-forms-ended
+%%% about lex.symbols.number: a sign belongs to the symbol only after digits and E, and with digits after it
+%%% program
+signal on syntax
+e = 2; a1e = 3; x1e.1e = 4
+say a1e+5 a1e-1
+say x1e.1e+5
+say 1.2.3e+4
+exit
+syntax: say condition('o')~code
+%%% runs 0
+8 2
+9
+41.1
+%%% trace
+     1 *-* signal on syntax
+     2 *-* e = 2;
+       >L>   "2"
+       >>>   "2"
+       >=>   E <= "2"
+     2 *-* a1e = 3;
+       >L>   "3"
+       >>>   "3"
+       >=>   A1E <= "3"
+     2 *-* x1e.1e = 4
+       >L>   "4"
+       >>>   "4"
+       >C>   X1E.1E => "X1E.1E"
+       >=>   X1E.1E <= "4"
+     3 *-* say a1e+5 a1e-1
+       >V>   A1E => "3"
+       >L>   "5"
+       >O>   "+" => "8"
+       >V>   A1E => "3"
+       >L>   "1"
+       >O>   "-" => "2"
+       >O>   " " => "8 2"
+       >>>   "8 2"
+     4 *-* say x1e.1e+5
+       >C>   X1E.1E => "X1E.1E"
+       >V>   X1E.1E => "4"
+       >L>   "5"
+       >O>   "+" => "9"
+       >>>   "9"
+     5 *-* say 1.2.3e+4
+       >L>   "1.2.3E"
+       >L>   "4"
+     7 *-* syntax:
+     7 *-* say condition('o')~code
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "41.1"
+       >>>   "41.1"
+%%% case symbol-exponent-minus-at-line-end
+%%% about lex.symbols.number, lex.clauses.continuation: the minus continues the line
+%%% program
+say 1e-
+3
+%%% runs 0
+1E 3
+%%% trace
+     1 *-* say 1e-3
+       >L>   "1E"
+       >L>   "3"
+       >O>   " " => "1E 3"
+       >>>   "1E 3"
+%%% case symbol-exponent-comment
+%%% about lex.symbols.number, lex.comments.line
+%%% program
+say 1e--5
+%%% runs 0
+1E
+%%% trace
+     1 *-* say 1e--5
+       >L>   "1E"
+       >>>   "1E"
+%%% case symbol-exponent-then-letters
+%%% about lex.symbols.number: with a letter after the digits the sign is an operator
+%%% program
+signal on syntax
+say 1e5c
+say 1e+5c
+syntax: say condition('o')~code sigl
+%%% runs 0
+1E5C
+41.1 3
+%%% trace
+     1 *-* signal on syntax
+     2 *-* say 1e5c
+       >L>   "1E5C"
+       >>>   "1E5C"
+     3 *-* say 1e+5c
+       >L>   "1E"
+       >L>   "5C"
+     4 *-* syntax:
+     4 *-* say condition('o')~code sigl
+       >L>   "o"
+       >A>   "o"
+       >F>   CONDITION => "a Directory"
+       >M>   "CODE" => "41.1"
+       >V>   SIGL => "3"
+       >O>   " " => "41.1 3"
+       >>>   "41.1 3"
+%%% case symbol-250
+%%% about lex.symbols.length
+%%% program
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = 5
+say aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+%%% runs 0
+5
+%%% trace
+     1 *-* aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = 5
+       >L>   "5"
+       >>>   "5"
+       >=>   AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA <= "5"
+     2 *-* say aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+       >V>   AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA => "5"
+       >>>   "5"
+%%% case symbol-251
+%%% about lex.symbols.length
+%%% program
+nop
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: nop
+%%% rejected 30.1 line 2
+%%% shows aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+%%% case symbol-251-number
+%%% about lex.symbols.length: a number is a symbol, its exponent and sign included
+%%% program
+x = 11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111e+5
+%%% rejected 30.1 line 1
+%%% shows x = 11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111e+5
+%%% case symbol-250-number
+%%% about lex.symbols.length
+%%% program
+x = 1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111e+5
+say length(x)
+%%% runs 0
+250
+%%% case continuation-joins
+%%% about lex.clauses.continuation: the character acts as a blank
+%%% program
+a = 'x'
+say a,
+'y'
+say a||,
+'y'
+say a||-
+'y'
+say (a,
+)'y'
+say a~,
+length
+say 1 +,
+2
+say a -- c,
+say 'end'
+%%% runs 0
+x y
+xy
+xy
+xy
+1
+3
+x
+end
+%%% trace
+     1 *-* a = 'x'
+       >L>   "x"
+       >>>   "x"
+       >=>   A <= "x"
+     2 *-* say a,'y'
+       >V>   A => "x"
+       >L>   "y"
+       >O>   " " => "x y"
+       >>>   "x y"
+     4 *-* say a||,'y'
+       >V>   A => "x"
+       >L>   "y"
+       >O>   "||" => "xy"
+       >>>   "xy"
+     6 *-* say a||-'y'
+       >V>   A => "x"
+       >L>   "y"
+       >O>   "||" => "xy"
+       >>>   "xy"
+     8 *-* say (a,)'y'
+       >V>   A => "x"
+       >L>   "y"
+       >O>   "" => "xy"
+       >>>   "xy"
+    10 *-* say a~,length
+       >V>   A => "x"
+       >M>   "LENGTH" => "1"
+       >>>   "1"
+    12 *-* say 1 +,2
+       >L>   "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >>>   "3"
+    14 *-* say a -- c,
+       >V>   A => "x"
+       >>>   "x"
+    15 *-* say 'end'
+       >L>   "end"
+       >>>   "end"
+%%% case continuation-over-comments
+%%% about lex.clauses.continuation
+%%% program
+say 1, /* a */ /* b
+ c */ -- d
+ + 2
+say 3 - -- e
+ + 2
+say .line
+%%% runs 0
+3
+5
+6
+%%% trace
+     1 *-* say 1, /* a */ /* b c */ -- d + 2
+       >L>   "1"
+       >L>   "2"
+       >O>   "+" => "3"
+       >>>   "3"
+     4 *-* say 3 - -- e + 2
+       >L>   "3"
+       >L>   "2"
+       >O>   "+" => "5"
+       >>>   "5"
+     6 *-* say .line
+       >E>   .LINE => "6"
+       >>>   "6"
+%%% case continuation-empty-next-line
+%%% about lex.clauses.continuation: the clause ends at the end of the joined line
+%%% program
+say 1,
+
+say 2 -
+/* c */
+say 3
+%%% runs 0
+1
+2
+3
+%%% trace
+     1 *-* say 1,
+       >L>   "1"
+       >>>   "1"
+     3 *-* say 2 -/* c */
+       >L>   "2"
+       >>>   "2"
+     5 *-* say 3
+       >L>   "3"
+       >>>   "3"
+%%% case continuation-chain
+%%% about lex.clauses.continuation
+%%% program
+say 1,
+,
+,
+2
+%%% runs 0
+1 2
+%%% trace
+     1 *-* say 1,,,2
+       >L>   "1"
+       >L>   "2"
+       >O>   " " => "1 2"
+       >>>   "1 2"
+%%% case continuation-comma-alone
+%%% about lex.clauses.continuation.comma
+%%% program
+,
+,
+say 1
+%%% runs 0
+1
+%%% trace
+     3 *-* say 1
+       >L>   "1"
+       >>>   "1"
+%%% case continuation-minus-alone
+%%% about lex.clauses.continuation
+%%% program
+-
+say 1
+ -
+ -
+say 2
+%%% runs 0
+1
+2
+%%% trace
+     2 *-* say 1
+       >L>   "1"
+       >>>   "1"
+     5 *-* say 2
+       >L>   "2"
+       >>>   "2"
+%%% case continuation-before-directive
+%%% about lex.clauses.continuation: the next line is part of the clause
+%%% program
+say 1,
+::routine r
+%%% rejected 35.1 line 1
+%%% shows say 1,::routine r
+%%% case continuation-keyword-split
+%%% about lex.clauses.continuation
+%%% program
+if 1,
+then,
+say,
+'a'
+else,
+say 'b'
+do i = 1,
+to 2; say i,
+; end,
+i
+%%% runs 0
+a
+1
+2
+%%% trace
+     1 *-* if 1,
+       >L>   "1"
+       >>>   "1"
+     2 *-*   then
+     3 *-*     say,'a'
+       >L>       "a"
+       >>>       "a"
+     7 *-* do i = 1,to 2;
+       >L>   "1"
+       >L>   "2"
+       >K>   "TO" => "2"
+       >=>   I <= "1"
+     8 *-*   say i,;
+       >V>     I => "1"
+       >>>     "1"
+     9 *-* end,i
+     7 *-* do i = 1,to 2;
+       >V>     I => "1"
+       >>>     "1"
+       >>>     "2"
+       >=>     I <= "2"
+     8 *-*   say i,;
+       >V>     I => "2"
+       >>>     "2"
+     9 *-* end,i
+     7 *-* do i = 1,to 2;
+       >V>     I => "2"
+       >>>     "2"
+       >>>     "3"
+       >=>     I <= "3"
+%%% case continuation-label
+%%% about lex.clauses.continuation, lex.clauses.label
+%%% program
+signal a
+nop
+a,
+: say 'at' .line sigl
+%%% runs 0
+at 4 1
+%%% trace
+     1 *-* signal a
+     3 *-* a,:
+     4 *-* say 'at' .line sigl
+       >L>   "at"
+       >E>   .LINE => "4"
+       >O>   " " => "at 4"
+       >V>   SIGL => "1"
+       >O>   " " => "at 4 1"
+       >>>   "at 4 1"
+%%% case continuation-in-string
+%%% about lex.literals.unmatched
+%%% program
+say 'a,
+b'
+%%% rejected 6.2 line 1
+%%% shows say 'a,
+%%% case continuation-in-arguments
+%%% about lex.clauses.continuation.comma
+%%% program
+say max(1,,
+ 5,,
+ 3)
+%%% runs 0
+5
+%%% trace
+     1 *-* say max(1,, 5,, 3)
+       >L>   "1"
+       >A>   "1"
+       >L>   "5"
+       >A>   "5"
+       >L>   "3"
+       >A>   "3"
+       >F>   MAX => "5"
+       >>>   "5"
+%%% case continuation-at-end-of-program
+%%% about lex.clauses.continuation: the clause ends, here with a missing operand
+%%% program noeol
+say 1 +,
+%%% rejected 35.1 line 1
+%%% shows say 1 +,
+%%% case continuation-at-end-ok
+%%% about lex.clauses.continuation
+%%% program noeol
+say 1 ,
+%%% runs 0
+1
+%%% trace
+     1 *-* say 1 ,::options trace i
+Error 35 running p.rex line 1:
+Error 35.1:
+%%% case operators-joined-across-lines
+%%% about lex.operators.gap, lex.clauses.continuation
+%%% program
+say 1 |,
+| 2 (3 *-
+* 2) (1 \,
+=,
+= 1)
+x = 5
+x +,
+= 2
+say x
+%%% runs 0
+12 9 0
+7
+%%% trace
+     1 *-* say 1 |,| 2 (3 *-* 2) (1 \,=,= 1)
+       >L>   "1"
+       >L>   "2"
+       >O>   "||" => "12"
+       >L>   "3"
+       >L>   "2"
+       >O>   "**" => "9"
+       >O>   " " => "12 9"
+       >L>   "1"
+       >L>   "1"
+       >O>   "\==" => "0"
+       >O>   " " => "12 9 0"
+       >>>   "12 9 0"
+     6 *-* x = 5
+       >L>   "5"
+       >>>   "5"
+       >=>   X <= "5"
+     7 *-* x +,= 2
+       >V>   X => "5"
+       >L>   "2"
+       >O>   "+" => "7"
+       >>>   "7"
+       >=>   X <= "7"
+     9 *-* say x
+       >V>   X => "7"
+       >>>   "7"
+%%% case special-characters-joined
+%%% about lex.operators.special
+%%% program
+say 'abc'~ ~length 'abc'~/* */~left(1) 'abc'~,
+~length
+%%% runs 0
+abc abc abc
+%%% trace
+     1 *-* say 'abc'~ ~length 'abc'~/* */~left(1) 'abc'~,~length
+       >L>   "abc"
+       >M>   "LENGTH" => "abc"
+       >L>   "abc"
+       >L>   "1"
+       >A>   "1"
+       >M>   "LEFT" => "abc"
+       >O>   " " => "abc abc"
+       >L>   "abc"
+       >M>   "LENGTH" => "abc"
+       >O>   " " => "abc abc abc"
+       >>>   "abc abc abc"
+%%% case colons-joined
+%%% about dir.index.directive
+%%% program
+say r()
+: /* c */ : routine r
+return 'ok'
+%%% runs 0
+ok
+%%% trace
+     1 *-* say r()
+       >I>
+     3 *-* return 'ok'
+       >L>   "ok"
+       >>>   "ok"
+       <I<
+       >F>   R => "ok"
+       >>>   "ok"
+%%% case colons-joined-over-lines
+%%% about dir.index.directive
+%%% program
+say r()
+:,
+:routine r
+return 'ok'
+%%% runs 0
+ok
+%%% trace
+     1 *-* say r()
+       >I>
+     4 *-* return 'ok'
+       >L>   "ok"
+       >>>   "ok"
+       <I<
+       >F>   R => "ok"
+       >>>   "ok"
+%%% case not-operators
+%%% about lex.operators.longest
+%%% program
+say (1 \> 2) (1 \< 2) (1 \>> 2) (1 \<< 2) (1 \= 2) (1 \== 2) (1 >\ 0) (1 <\1)
+%%% runs 0
+1 0 1 0 1 1 0 0
+%%% trace
+     1 *-* say (1 \> 2) (1 \< 2) (1 \>> 2) (1 \<< 2) (1 \= 2) (1 \== 2) (1 >\ 0) (1 <\1)
+       >L>   "1"
+       >L>   "2"
+       >O>   "\>" => "1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\<" => "0"
+       >O>   " " => "1 0"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\>>" => "1"
+       >O>   " " => "1 0 1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\<<" => "0"
+       >O>   " " => "1 0 1 0"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\=" => "1"
+       >O>   " " => "1 0 1 0 1"
+       >L>   "1"
+       >L>   "2"
+       >O>   "\==" => "1"
+       >O>   " " => "1 0 1 0 1 1"
+       >L>   "1"
+       >L>   "0"
+       >P>   "\" => "1"
+       >O>   ">" => "0"
+       >O>   " " => "1 0 1 0 1 1 0"
+       >L>   "1"
+       >L>   "1"
+       >P>   "\" => "0"
+       >O>   "<" => "0"
+       >O>   " " => "1 0 1 0 1 1 0 0"
+       >>>   "1 0 1 0 1 1 0 0"
+%%% case line-numbers-after-everything
+%%% about the number of a line counts every line end, whatever holds it
+%%% program
+/* 1
+2
+3 */ a = 'x' -- 3
+  /* 4
+5 */
+say .line; say .line
+::resource r
+x
+::END
+::routine q
+  return .line
+%%% runs 0
+6
+6
+%%% trace
+     3 *-* a = 'x' -- 3
+       >L>   "x"
+       >>>   "x"
+       >=>   A <= "x"
+     6 *-* say .line;
+       >E>   .LINE => "6"
+       >>>   "6"
+     6 *-* say .line
+       >E>   .LINE => "6"
+       >>>   "6"
+%%% case line-of-an-error-in-a-long-clause
+%%% about the first line of the clause
+%%% program
+nop
+
+say 1 +,
+  2 +,
+  * 3
+nop
+%%% rejected 35.1 line 3
+%%% shows say 1 +,  2 +,  * 3
+%%% case shows-continued-clause
+%%% about the clause is shown on one line, the continuation characters kept
+%%% program
+nop
+say 1 +, -- comment
+  2 /* x
+y */ -
+  )
+nop
+%%% rejected 37.2 line 2
+%%% shows say 1 +, -- comment  2 /* xy */ -  )
+%%% case shows-one-clause-of-a-line
+%%% about the clause with its semicolon
+%%% program
+nop; say 1 + ; nop
+%%% rejected 35.1 line 1
+%%% shows say 1 + ;
+%%% case shows-labels-with-the-clause
+%%% about the labels before it on the line are not shown
+%%% program
+a: b: say 1 +; nop
+%%% rejected 35.1 line 1
+%%% shows say 1 +;
+%%% case sourceline-of-lines
+%%% about SOURCELINE answers the lines as written, with no line ends
+%%% program raw
+do i = 1 to sourceline(); say i'['sourceline(i)']'; end%0D%0A  x = 1 ;  %0D/* a%0A b */%0A%0A'x'~length
+%%% runs 0
+1[do i = 1 to sourceline(); say i'['sourceline(i)']'; end]
+2[  x = 1 ;  ]
+3[/* a]
+4[ b */]
+5[]
+6['x'~length]

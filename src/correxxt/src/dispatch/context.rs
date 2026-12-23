@@ -1363,7 +1363,7 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> (V
             .unwrap_or_default()
     };
     let mut out = Vec::new();
-    crate::trace::push_clause(
+    crate::trace::push_clause_bytes(
         &mut out,
         snapshot.clause.line,
         snapshot.clause.indent,

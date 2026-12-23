@@ -358,8 +358,8 @@ held at its bound, as follows:
   lifetimes.
 * A `REXX_HEAP_LIMIT` past `usize::MAX` is refused as a value the host cannot address
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
-* The interpreter thread's stack is 256 MiB, half the 64-bit one, so that more than a few
-  interpreter and pool threads fit in the address space.
+* The interpreter thread's stack is 192 MiB, as on a 64-bit target, so only a few interpreter and
+  pool threads fit in the address space.
 * A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
@@ -375,7 +375,7 @@ only, with the reason beside its `cfg`.
 | D1 | arena of slots with tagged, generation-checked handles; one traced `Body` enum | memory safety without hand-written mark methods; full-GC pause measured within 1.5x of ooRexx |
 | D2 | no saved image; bootstrap from the embedded library program at start | an image is an optimisation and startup is fast enough without one |
 | D3 | isolated interpreters, a per-interpreter baton, no process-wide lock; cross-activity requests by flag or channel only | no invariant may rest on one activity running at a time |
-| D4 | the decimal arithmetic is a port of ooRexx's, not a decimal crate | ANSI rounding and rendering differ from IEEE decimal in tested details |
+| D4 | the decimal arithmetic is correxxt's own, not a decimal crate | ANSI rounding and rendering differ from IEEE decimal in tested details |
 | D5 | the C API is source-compatible with ooRexx's frozen headers; `RexxObjectPtr` is a handle: an object's reference, keyed by its interpreter, held in the activation's reference table while the call runs | extensions recompile unchanged; a kept handle names its object while it lives, as an ooRexx pointer does, and a handle to a collected object or another interpreter's misses instead of aliasing |
 | D6 | platform calls through `std`, then `rustix`, then raw `libc` only with a reason | safety by construction |
 | D7 | a Rust API daemon with its own protocol; no wire compatibility with ooRexx's `rxapi` | no C++ at run time, and no shared daemon with ooRexx |

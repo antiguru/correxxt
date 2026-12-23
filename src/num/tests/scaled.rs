@@ -1,12 +1,10 @@
-//! `Scaled`, the loop's machine-integer spelling of a short number, against
-//! the `Number` operations it stands for.
+//! `Scaled`, against the `Number` operations it stands for. The expected values are
+//! what a Rexx program shows for the same operation.
 
 use std::cmp::Ordering;
 
 use correxxt_num::{CompareOp, Number, compare_numbers};
 
-/// Spellings chosen for shape: zeros, trailing zeros, both signs, values
-/// close together and far apart, and widths either side of small DIGITS.
 const VALUES: &[&str] = &[
     "0",
     "1",

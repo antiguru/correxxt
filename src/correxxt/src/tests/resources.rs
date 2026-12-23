@@ -127,6 +127,52 @@ fn an_interpret_that_interprets_itself_runs_out_of_stack() {
     assert_eq!(outcome.exit_code, 0);
 }
 
+/// An `INTERPRET` within an `INTERPRET` keeps little on the stack while the
+/// inner one runs: not what parsing and compiling a fragment needs, nor what
+/// other instructions than `INTERPRET` do. 11,000 levels fit in the 32 MiB that
+/// a 64 MiB stack leaves above the reserve, so at most 3,050 bytes a level.
+#[test]
+fn a_nested_interpret_keeps_little_on_the_stack() {
+    // ThreadSanitizer's frames are larger, and its shadow stack has no end check.
+    if crate::test_process::thread_sanitizer() {
+        return;
+    }
+    let outcome = crate::run_program_on_stack(
+        "/w/r.rex",
+        b"n = 0\nz = 'n = n + 1; if n < 11000 then interpret z'\ninterpret z\nsay n\n".to_vec(),
+        crate::Invocation::none(),
+        64 * 1024 * 1024,
+    );
+    assert_eq!(
+        outcome.stdout,
+        b"11000\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+/// On a stack of the shipped size, `INTERPRET` within `INTERPRET` goes half as
+/// deep again as the 32,480 levels that ooRexx reaches on its usual 8 MiB main
+/// stack. That takes both the stack's size and the frames' as they are.
+#[test]
+fn an_interpret_nests_deeper_than_on_oorexx() {
+    // ThreadSanitizer's frames are larger, and its shadow stack has no end check.
+    if crate::test_process::thread_sanitizer() {
+        return;
+    }
+    let outcome = run_program(
+        "/w/r.rex",
+        b"n = 0\nz = 'n = n + 1; if n < 50000 then interpret z'\ninterpret z\nsay n\n".to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        outcome.stdout,
+        b"50000\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
 /// Under `TRACE R` the deepest `INTERPRET` still traces its `>>>` value line
 /// before 11.1 is raised, as on the oracle: the stack check comes after the
 /// value is traced and before the fragment's level is entered.
