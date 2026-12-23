@@ -6,8 +6,9 @@ involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
 `streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and
 compiled into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only
 after every search route has missed, so a file of that name on the search path is loaded in its
-place. `logicalwrapper.cls` is written for correxxt in the same way and belongs to no
-library. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
+place. `logicalwrapper.cls` and `json.cls` are written for correxxt in the same way and belong
+to no library. The Rust routines such a package calls are in one internal library,
+`correxxt_packages`, whose name no library of a program has. `oosockets` and `oosockets.cls` are nightly-only: the stable build has neither, though
 their code is compiled into it (`experimental.md`, Nightly-only packages). `hostemu` and
 `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
 `scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the
@@ -224,8 +225,15 @@ see; `Network`'s are class methods and unguarded.
   `READY:`).
 * **`logicalwrapper.cls`**: `LogicalWrapper`, whose instances hold the string `1` or `0` and
   forward every message without a method of their own to it. `activate` makes the two instances
-  of each class, so a subclass has its own. JSON's and YAML's logical values are to be
-  subclasses of it.
+  of each class, so a subclass has its own. `json.cls` has its logical values as a subclass
+  of it, and YAML's are to be one too.
+* **`json.cls`**: `JSON` over the `json-event-parser` crate, which was chosen because it keeps a
+  number as the text writes it (`serde_json` turns `1E5` into `1e+5`), has no dependencies and no
+  recursion. The native `JsonEvents` (`src/correxxt/src/builtin/json.rs`) answers the parts of a
+  text as an Array of strings and `json.cls` builds the objects from it, so the classes of the
+  objects stay in Rexx. The crate reads UTF-8 while a Rexx string is bytes, so each byte goes in
+  as the character of its number, and an escape sequence of no single byte is kept from the crate
+  by a second backslash. Writing and the XML form are Rexx.
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
 * **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the local host's name as

@@ -183,13 +183,16 @@ counts as a major one, as Cargo reads it.
   [Windows checks](../.github/workflows/windows-check.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds
-  one of them only when a copy is on the search path: `json.cls`, `yaml.cls`,
-  `checksum.cls`, `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`
+  one of them only when a copy is on the search path: `yaml.cls`, `checksum.cls`,
+  `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`
   and `ncurses.cls`. Neither are the `hostemu` library, the commands
   `rexxtry.rex`, `rexxcheck.rex`, `highlight.rex` and `fencedcode.rex`, and, on
   Windows, `winsystm.cls`, the `OLEObject` class and ooDialog. The `rxsock`
   function library and the `socket.cls`, `streamsocket.cls`, `mime.cls`,
-  `smtp.cls`, `rxregexp.cls` and `logicalwrapper.cls` packages are included.
+  `smtp.cls`, `rxregexp.cls`, `logicalwrapper.cls` and `json.cls` packages are
+  included. The files `json.dtd`, `json.xsd` and `xmlToJson.xsl`, for the XML
+  form that `json.cls` writes, are in `share/correxxt/` of an installation, not
+  in its `bin`.
 - The ooSockets extension (`oosockets.cls`: sockets as objects) is included only
   in a nightly build (`--features correxxt/nightly`). Releases do not include
   it, as ooRexx's 5.3.0 release will not, so there `::requires` finds it only

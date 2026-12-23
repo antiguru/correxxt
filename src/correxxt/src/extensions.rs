@@ -1,6 +1,7 @@
 //! The extension libraries this crate runs in Rust: `rxmath`, `rxregexp`,
-//! `rxsock`, `rxunixsys`, and `oosockets`, the natives of the shipped
-//! `oosockets.cls` (`docs/design/extensions.md`).
+//! `rxsock`, `rxunixsys`, `correxxt_packages`, the natives of the shipped
+//! `json.cls`, and `oosockets`, those of the shipped `oosockets.cls`
+//! (`docs/design/extensions.md`).
 //!
 //! A program sees each as a shared library: [`Interp::resolve_library`] answers a
 //! library whose tables name the routines and methods with no address
@@ -132,6 +133,15 @@ static LIBRARIES: &[RustLibrary] = &[
             ("SockVersion", crate::builtin::rxsock::version),
             ("SockLoadFuncs", crate::builtin::rxsock::load_funcs),
         ],
+        methods: &[],
+    },
+    // The natives of shipped packages that ooRexx writes in Rexx, under a name
+    // no library of a program has.
+    RustLibrary {
+        name: "correxxt_packages",
+        opened: || {},
+        nightly_only: false,
+        routines: &[("JsonEvents", crate::builtin::json::events)],
         methods: &[],
     },
     // The natives of the shipped `oosockets.cls` (`crate::builtin::oosockets`).
@@ -901,7 +911,7 @@ mod tests {
     /// on both channels.
     #[test]
     fn the_other_libraries_are_there_on_both_channels() {
-        let mut names = vec!["rxmath", "rxregexp"];
+        let mut names = vec!["rxmath", "rxregexp", "correxxt_packages"];
         if cfg!(any(unix, windows)) {
             names.push("rxsock");
         }

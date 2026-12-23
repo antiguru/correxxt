@@ -189,6 +189,8 @@ jobs:
           $tree = Join-Path $env:RUNNER_TEMP $name
           New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib" | Out-Null
           Copy-Item -Recurse include "$tree/include"
+          New-Item -ItemType Directory -Path "$tree/share" | Out-Null
+          Copy-Item -Recurse src/correxxt/share "$tree/share/correxxt"
           Copy-Item target/release/rexx.exe, target/release/rxapi.exe, target/release/rxqueue.exe, target/release/rxsubcom.exe "$tree/bin"
           foreach ($library in 'rexx', 'rexxapi') {
             Copy-Item "target/release/$library.dll" "$tree/bin"
@@ -236,6 +238,7 @@ jobs:
           deb=$(ls target/debian/correxxt_*.deb)
           dpkg-deb --contents "$deb"
           dpkg-deb --contents "$deb" | grep -q ' \./usr/bin/rexx$'
+          dpkg-deb --contents "$deb" | grep -q ' \./usr/share/correxxt/json\.xsd$'
           dpkg-deb --contents "$deb" | grep -q ' \./usr/lib/librexx\.so\.4 -> librexx\.so$'
           mkdir -p dist
           cp target/debian/correxxt_*.deb target/debian/correxxt-dbgsym_*.ddeb dist/
