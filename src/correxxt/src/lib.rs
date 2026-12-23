@@ -1678,6 +1678,9 @@ struct Interp {
     /// not known.
     stack_base: usize,
     stack_room: usize,
+    /// The [`Interp::stack_base`] of the stack that
+    /// [`Interp::within_stack_margin`] has widened the room of, if any.
+    widened_stack: Option<usize>,
     /// This interpreter's entry in the live-interpreter registry, with the
     /// inbox and the request word the timer sets.
     timer: crate::timer::Registration,
@@ -2866,6 +2869,7 @@ impl Interp {
             failure_level_roots: 0,
             stack_base: 0,
             stack_room: usize::MAX,
+            widened_stack: None,
             timer,
             _taken_in_turns: std::marker::PhantomPinned,
             _closing: crate::island::Closing(crate::sync::Arc::clone(&baton)),
@@ -4018,6 +4022,7 @@ impl Interp {
                 failure_level_roots: _,
             stack_base: _,
             stack_room: _,
+            widened_stack: _,
             timer: _,
             baton: _,
             // The baton again, which it closes when dropped.

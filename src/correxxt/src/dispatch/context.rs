@@ -1,7 +1,7 @@
 //! `RexxContext`'s and `StackFrame`'s readers.
 
 use super::{Arity, Cleared, Failure, Interp, Loud, NativeMethod, ObjRef, Raised, hash};
-use crate::activation::{Activation, Entry};
+use crate::activation::{Activation, ActivationId, Entry};
 use crate::plan::ProgramId;
 use correxxt_cast::CastFrom;
 use correxxt_core::{BehaviourId, Body};
@@ -639,6 +639,41 @@ pub(crate) fn owner_live_frames(interp: &mut Interp) -> Result<Vec<ObjRef>, Fail
     Ok(frames)
 }
 
+/// One of the activity's tables of levels, read innermost first beside the
+/// activations its rows belong to. Rows are pushed and popped with the levels,
+/// so those of an inner activation follow those of an outer one, and one walk
+/// down the table serves the walk down the stack.
+struct Rows<'a, T, F> {
+    /// The rows not yet passed.
+    rest: &'a [T],
+    /// The activation a row belongs to, or `None` for a row of none.
+    owner: F,
+}
+
+impl<'a, T, F: Fn(&T) -> Option<ActivationId>> Rows<'a, T, F> {
+    fn new(rows: &'a [T], owner: F) -> Rows<'a, T, F> {
+        Rows { rest: rows, owner }
+    }
+
+    /// The rows of the activation `id`, innermost first, asked of each
+    /// activation of the stack from the innermost out.
+    fn of(&mut self, id: ActivationId) -> impl Iterator<Item = usize> {
+        std::iter::from_fn(move || {
+            while let Some((last, rest)) = self.rest.split_last() {
+                let owner = (self.owner)(last);
+                if owner.is_some_and(|owner| owner < id) {
+                    return None;
+                }
+                self.rest = rest;
+                if owner == Some(id) {
+                    return Some(rest.len());
+                }
+            }
+            None
+        })
+    }
+}
+
 /// Every level of the running stack, innermost first: before each
 /// activation, the native calls it made and then the fragments running in
 /// it, each innermost first, and after it the sent primitive methods that
@@ -646,31 +681,25 @@ pub(crate) fn owner_live_frames(interp: &mut Interp) -> Result<Vec<ObjRef>, Fail
 /// ([`Interp::running_primitive`]).
 pub(crate) fn live_levels(interp: &mut Interp) -> Vec<LiveLevel> {
     let mut levels = Vec::new();
+    let activity = &interp.activity;
+    let mut internal = Rows::new(
+        &activity.internal_levels[..activity.internal_depth],
+        |level| level.caller,
+    );
+    let mut native = Rows::new(&activity.native_handles, |frame| frame.caller);
+    let mut methods = Rows::new(&activity.method_levels, |level| level.caller);
+    let mut fragments = Rows::new(&activity.fragments, |level| Some(level.owner));
+    let mut entering = Rows::new(&activity.native_tails, |tail| {
+        tail.entered.filter(|_| tail.blame.is_some())
+    });
     for (depth, activation) in interp.frames().enumerate() {
         let id = activation.id;
-        let running = &interp.activity.internal_levels[..interp.activity.internal_depth];
-        for (row, level) in running.iter().enumerate().rev() {
-            if level.caller == Some(id) {
-                levels.push(LiveLevel::Internal(row));
-            }
-        }
-        for (row, native) in interp.activity.native_handles.iter().enumerate().rev() {
-            if native.caller == Some(id) {
-                levels.push(LiveLevel::Native(row));
-            }
-        }
-        for (row, level) in interp.activity.method_levels.iter().enumerate().rev() {
-            if level.caller == Some(id) {
-                levels.push(LiveLevel::Method(row));
-            }
-        }
-        for (row, level) in interp.activity.fragments.iter().enumerate().rev() {
-            if level.owner == id {
-                levels.push(LiveLevel::Fragment(row));
-            }
-        }
+        levels.extend(internal.of(id).map(LiveLevel::Internal));
+        levels.extend(native.of(id).map(LiveLevel::Native));
+        levels.extend(methods.of(id).map(LiveLevel::Method));
+        levels.extend(fragments.of(id).map(LiveLevel::Fragment));
         levels.push(LiveLevel::Activation(depth));
-        levels.extend(interp.entering_tails(id).map(LiveLevel::Entering));
+        levels.extend(entering.of(id).map(LiveLevel::Entering));
     }
     if !interp.activity.method_levels.is_empty() {
         retain_found_primitives(interp, &mut levels);
@@ -754,8 +783,8 @@ fn build_fragment_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, Failu
                 interp.activity.clause_state.current_value_indent
             }
             _ => interp
-                .frames()
-                .find(|activation| activation.id == owner)
+                .depth_of(owner)
+                .and_then(|depth| interp.frame_at(depth))
                 .map_or(0, |activation| activation.clause.indent),
         },
     };
@@ -775,9 +804,7 @@ fn build_fragment_frame(interp: &mut Interp, row: usize) -> Result<ObjRef, Failu
     while trace_text.last() == Some(&b'\n') {
         trace_text.pop();
     }
-    let depth = interp
-        .frames()
-        .position(|activation| activation.id == owner);
+    let depth = interp.depth_of(owner);
     let executable = depth.and_then(|depth| executable_at(interp, depth).ok());
     let invocation = fragment_invocation(interp, row);
     build_ended_frame(
