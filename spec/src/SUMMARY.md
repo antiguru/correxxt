@@ -292,6 +292,7 @@
 - [Packages](packages/index.md)
   - [Checksum](packages/checksum.md)
   - [csvStream](packages/csvstream.md)
+  - [DateParser](packages/dateparser.md)
   - [JSON](packages/json.md)
   - [LogicalWrapper](packages/logicalwrapper.md)
   - [YAML](packages/yaml.md)
