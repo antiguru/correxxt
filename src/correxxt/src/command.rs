@@ -173,18 +173,6 @@ impl CommandOutcome {
             raised_before_return: true,
         }
     }
-
-    /// An environment no handler answers: `RXSUBCOM_NOTREG` as a `FAILURE`.
-    fn of_failure(rc: i32) -> CommandOutcome {
-        CommandOutcome {
-            shown: None,
-            rc,
-            status: ReturnStatus::Failure,
-            supplied: None,
-            condition: None,
-            raised_before_return: false,
-        }
-    }
 }
 
 /// What an environment name resolves to.
@@ -1006,6 +994,22 @@ fn pipe_failed(error: &std::io::Error) -> Failure {
 }
 
 impl Interp {
+    /// An environment no handler answers: `RXSUBCOM_NOTREG` as a `FAILURE`,
+    /// whose condition object has it as `RC` and has no `RESULT`.
+    fn not_registered(&mut self) -> CommandOutcome {
+        let text = NOT_REGISTERED.to_string().into_bytes();
+        let object = self.text(&text);
+        self.roots.activity_mut().push_temp(object);
+        CommandOutcome {
+            shown: None,
+            rc: NOT_REGISTERED,
+            status: ReturnStatus::Failure,
+            supplied: Some(Supplied { object, text }),
+            condition: None,
+            raised_before_return: false,
+        }
+    }
+
     /// Runs one already-evaluated command string against the `ADDRESS`
     /// environment in force, answering its return code and status.
     ///
@@ -1014,8 +1018,9 @@ impl Interp {
     /// answers [`NOT_REGISTERED`] with a `FAILURE` -- measured, the command
     /// is evaluated and never executed.
     ///
-    /// `io`'s targets are begun before the handler runs, so a target that
-    /// cannot be begun stops the command before it starts.
+    /// `io`'s input is read and its targets are begun before a handler that
+    /// takes them runs, so one that cannot be stops the command before it
+    /// starts.
     ///
     /// A child's wait leaves the baton, answering `Left`, outside a park's
     /// continuation (the kernel lock is released around a command handler),
@@ -1030,9 +1035,6 @@ impl Interp {
         shared: Option<&Rc<IoContext>>,
     ) -> Result<Commanded, Failure> {
         let io = shared.map(|io| &**io);
-        if let Some(io) = io {
-            io.gather_input(self)?;
-        }
         // The command exit has the first pass.
         if self.exits.is_some()
             && let Some(outcome) = self.command_exit(environment, command)?
@@ -1063,7 +1065,7 @@ impl Interp {
             environments::Resolved::Native(NativeKind::System(handler)) => handler,
             environments::Resolved::Native(NativeKind::Closed)
             | environments::Resolved::Unknown => {
-                return Ok(Commanded::Done(CommandOutcome::of_failure(NOT_REGISTERED)));
+                return Ok(Commanded::Done(self.not_registered()));
             }
         };
         // `cd`, `export`, `set` and `unset` are done by the interpreter under
