@@ -2361,21 +2361,13 @@ impl Interp {
         position: (bool, crate::ir::ClausePosition),
         counted: crate::clause::DeadlineCounted,
     ) -> SteppedClause {
-        // `DATE`/`TIME`'s per-clause clock cache (`activation.rs`'s own doc on
-        // `Activation::clock_stale`) is invalidated **unconditionally, once per
-        // call, on whichever activation is executing right now**, so the
-        // timestamp is invalidated right after each instruction executes. This
-        // is that same one place every flat instruction position -- including
-        // one nested inside `IF`/ `SELECT`/`DO`/`INTERPRET`, per this
-        // function's own doc, and including a callee's own body reached through
-        // `resolve_and_run_ call` -- passes through, so a clause's first clock
-        // read gets a fresh one, any further read of the same clause sees the
-        // value that read cached, and a callee's own instructions invalidate
-        // only the callee's own cache rather than reaching back into the
-        // caller's. The last reading itself stays in
-        // `Activation::cached_clock`.
+        // Every clause has one moment for `DATE` and `TIME`
+        // (`r[bif.index.dt.stamp]`), and a clause begins here, one nested in
+        // an `IF`, `SELECT` or `DO` and one of an `INTERPRET` included. A routine
+        // that a clause calls begins its own clauses on its own activation. A loop's
+        // later tests begin theirs in `run/loops.rs`.
         let activation = self.activation_mut();
-        activation.clock_stale = true;
+        activation.clock.begin_clause();
         // `>I>`'s own "am I still on the first instruction" decay
         // (`TraceEntry`, `activation.rs`), spent **here** and not in
         // `run_activation`'s loop. The flag is cleared at the bottom of the

@@ -101,7 +101,7 @@ impl Digits {
         }
     }
 
-    /// The first `keep` digits as a [packed](crate::packed) word: `keep` is 1 to
+    /// The first `keep` digits as a [`packed`] word: `keep` is 1 to
     /// [`PACKED_DIGITS`] and at most the length.
     #[inline(always)]
     pub(crate) fn packed_head(&self, keep: usize) -> u128 {

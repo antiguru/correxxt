@@ -7,7 +7,6 @@ use correxxt_num::Number;
 use super::civil::{civil_from_days, days_from_civil};
 use super::{Args, arg, optional_string};
 use crate::Interp;
-use crate::activation::NO_CLOCK;
 use crate::error::{Failure, Raised};
 
 const SECONDS_IN_DAY: i64 = 86_400;
@@ -109,28 +108,17 @@ fn real_clock_base_time(interp: &Interp) -> i64 {
     UNIX_BASE_TIME.saturating_add(i64::try_from(since_epoch.as_micros()).unwrap_or(i64::MAX))
 }
 
-/// The clock reading of the clause that runs, in microseconds since
-/// 0001-01-01T00:00:00 UTC: read once per clause (bif.index.dt.stamp) and
-/// kept in the running activation, whose `clock_stale` says that the clause
-/// has not read it yet. `interp.clock_zone` holds the last reading made and
-/// the seconds that the program's zone is ahead of UTC at it.
-///
-/// A `TIME('R')` of an earlier clause takes effect here: the reading it was made
-/// at is the one that is about to be replaced (bif.time.elapsed.clause).
+/// The moment of the clause that runs, in microseconds since
+/// 0001-01-01T00:00:00 UTC: the system's clock is read at the first call in the
+/// clause (bif.index.dt.stamp). `interp.clock_zone` holds the last reading made
+/// and the seconds that the program's zone is ahead of UTC at it.
 fn now_base_time(interp: &mut Interp) -> i64 {
-    let activation = interp.activation_mut();
-    if !activation.clock_stale {
-        return activation.cached_clock;
+    if let Some(moment) = interp.activation().clock.moment() {
+        return moment;
     }
     let micros = real_clock_base_time(interp);
     interp.clock_zone = (micros, program_zone_offset(interp, micros));
-    let activation = interp.activation_mut();
-    if activation.flags.elapsed_reset() {
-        activation.elapsed_anchor = activation.cached_clock;
-        activation.flags.set_elapsed_reset(false);
-    }
-    activation.cached_clock = micros;
-    activation.clock_stale = false;
+    interp.activation_mut().clock.set_moment(micros);
     micros
 }
 
@@ -242,23 +230,13 @@ fn local_base_time(interp: &mut Interp) -> i64 {
 /// The answer of `TIME('E')`, or of `TIME('R')` where `reset` is set:
 /// bif.time.elapsed.start, .value, .reset, .clause and .scope.
 fn elapsed_reading(interp: &mut Interp, reset: bool) -> Vec<u8> {
-    let now = now_base_time(interp);
-    let activation = interp.activation_mut();
-    let anchor = activation.elapsed_anchor;
-    if anchor == NO_CLOCK || now < anchor {
-        // The clock starts, or starts anew because the system's was set back. The
-        // reset that waits makes a later clause count from here as well, and tells
-        // the calls after this one in the clause that they belong to the start.
-        activation.elapsed_anchor = now;
-        activation.flags.set_elapsed_reset(true);
+    now_base_time(interp);
+    let clock = &mut interp.activation_mut().clock;
+    let Some(elapsed) = clock.elapsed() else {
         return b"0".to_vec();
-    }
-    let elapsed = now - anchor;
-    if elapsed == 0 && activation.flags.elapsed_reset() {
-        return b"0".to_vec();
-    }
+    };
     if reset {
-        activation.flags.set_elapsed_reset(true);
+        clock.reset();
     }
     let mut line = Line::new();
     line.push_number(elapsed / MICROSECONDS, 1);

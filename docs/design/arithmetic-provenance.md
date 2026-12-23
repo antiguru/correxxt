@@ -26,3 +26,8 @@ power, was matched to recorded results of the earlier program, not to a method.
 | `Scaled::add_rounded` | `num.arithmetic.addsub`, as `add_signed`, on machine integers |
 | `date`, `time` and what they call | The pages on DATE and TIME and `bif.index.dt.*`. Days and dates are converted by Howard Hinnant's published `days_from_civil` and `civil_from_days`, which `civil.rs` already held |
 | `elapsed_reading` | `bif.time.elapsed.*` |
+| `ClauseClock` (`src/correxxt/src/clause_clock.rs`) | `bif.time.elapsed.*` and `bif.index.dt.stamp`, with `.scope`: the two things the rules tell apart, what one clause goes by and what the clauses after it count from. The packing in two words is our own |
+
+The branch still held the fields and comments that kept the elapsed clock's state
+in an activation, and the author's first `elapsed_reading` used them.
+`ClauseClock` replaces them all and was designed from the rules named above.

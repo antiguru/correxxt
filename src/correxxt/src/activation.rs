@@ -1,6 +1,7 @@
 //! One activation: everything about the frame currently executing.
 
 use crate::Interp;
+use crate::clause_clock::ClauseClock;
 use crate::options::ConditionSyntax;
 use crate::plan::{BodyKey, Plan, ProgramId};
 use crate::trace::TraceMode;
@@ -377,16 +378,8 @@ pub(crate) struct Activation {
     /// The conditions, `RANDOM` seed and `SETLOCAL` list, allocated on the
     /// first write or inherited from the caller ([`ActivationCold::inherited`]).
     pub(crate) cold: Option<Box<ActivationCold>>,
-    /// The last clock reading that `DATE` or `TIME` made in this activation, in
-    /// microseconds since 0001-01-01, or [`NO_CLOCK`] before the first one.
-    pub(crate) cached_clock: i64,
-    /// The reading that elapsed time is measured from, in the unit of
-    /// [`cached_clock`](Self::cached_clock), or [`NO_CLOCK`] before the first `TIME('E')` or
-    /// `TIME('R')`.
-    pub(crate) elapsed_anchor: i64,
-    /// Whether the clause that runs has yet to read the clock, set `true` once
-    /// per instruction on the activation that executes it.
-    pub(crate) clock_stale: bool,
+    /// What `DATE` and `TIME` know of the clause that runs and of the elapsed time.
+    pub(crate) clock: ClauseClock,
     /// The `RexxContext` this activation's `.CONTEXT` answers, built on the
     /// first ask and kept for the rest of the activation.
     pub(crate) context_object: Option<ObjRef>,
@@ -512,8 +505,7 @@ pub(crate) struct MethodIdentity {
 }
 
 /// An activation's flags in one byte: forwarded, `ActivationSettings::
-/// isGuarded`, `objectScope == SCOPE_RESERVED`, the elapsed clock's pending
-/// reset, and `debugPause`.
+/// isGuarded`, `objectScope == SCOPE_RESERVED`, and `debugPause`.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ActivationFlags(u8);
 
@@ -526,7 +518,6 @@ impl ActivationFlags {
     const FORWARDED: u8 = 1;
     const GUARDED: u8 = 2;
     const RESERVED: u8 = 4;
-    const ELAPSED_RESET: u8 = 8;
     const DEBUG_PAUSE: u8 = 16;
     const UNTRACED: u8 = 32;
     const EMBEDDING_START: u8 = 64;
@@ -570,15 +561,6 @@ impl ActivationFlags {
 
     pub(crate) fn set_reserved(&mut self, reserved: bool) {
         self.set(Self::RESERVED, reserved);
-    }
-
-    /// Whether a reset of the elapsed-time clock waits for the next clause.
-    pub(crate) fn elapsed_reset(self) -> bool {
-        self.0 & Self::ELAPSED_RESET != 0
-    }
-
-    pub(crate) fn set_elapsed_reset(&mut self, reset: bool) {
-        self.set(Self::ELAPSED_RESET, reset);
     }
 
     /// Whether this activation is running a line typed at a debug pause, which
@@ -648,10 +630,6 @@ impl ExtraNames {
         self.0.iter().flat_map(|names| names.iter())
     }
 }
-
-/// [`Activation::cached_clock`] and [`Activation::elapsed_anchor`] before their
-/// first reading: the elapsed time being 0.
-pub(crate) const NO_CLOCK: i64 = 0;
 
 /// The part of an activation most never use, boxed off the call path.
 #[derive(Default)]
@@ -880,9 +858,7 @@ impl Activation {
             io_configs: None,
             traps: TrapMap::default(),
             cold: None,
-            cached_clock: NO_CLOCK,
-            elapsed_anchor: NO_CLOCK,
-            clock_stale: true,
+            clock: ClauseClock::default(),
             context_object: None,
             notify_message: None,
             clause: ClauseSnapshot::default(),
@@ -936,11 +912,7 @@ impl Activation {
             reply: ReplyState::None,
             replied_a_value: false,
             replied: None,
-            flags: {
-                let mut flags = ActivationFlags::default();
-                flags.set_elapsed_reset(inherited.elapsed_reset);
-                flags
-            },
+            flags: ActivationFlags::default(),
             first_instruction_pending: true,
             trace_entry: TraceEntry::Pending,
             pc,
@@ -952,12 +924,7 @@ impl Activation {
             io_configs: inherited.io_configs,
             traps: inherited.traps,
             cold: inherited.cold,
-            // The caller's stamp, invalid: an internal call copies the
-            // settings and invalidates the time stamp, so a reset the caller
-            // left pending anchors to the caller's last reading.
-            cached_clock: inherited.cached_clock,
-            elapsed_anchor: inherited.elapsed_anchor,
-            clock_stale: true,
+            clock: inherited.clock,
             context_object: None,
             notify_message: None,
             clause: ClauseSnapshot::default(),
@@ -1012,9 +979,7 @@ impl Activation {
             io_configs: None,
             traps: TrapMap::default(),
             cold: None,
-            cached_clock: NO_CLOCK,
-            elapsed_anchor: NO_CLOCK,
-            clock_stale: true,
+            clock: ClauseClock::default(),
             context_object: None,
             notify_message: None,
             clause: ClauseSnapshot::default(),
@@ -1067,9 +1032,7 @@ impl Activation {
             io_configs: None,
             traps: TrapMap::default(),
             cold: None,
-            cached_clock: NO_CLOCK,
-            elapsed_anchor: NO_CLOCK,
-            clock_stale: true,
+            clock: ClauseClock::default(),
             context_object: None,
             notify_message: None,
             clause: ClauseSnapshot::default(),
@@ -1130,9 +1093,7 @@ impl Activation {
             io_configs,
             traps,
             cold,
-            cached_clock,
-            elapsed_anchor,
-            clock_stale,
+            clock,
             context_object,
             notify_message,
             clause,
@@ -1169,9 +1130,7 @@ impl Activation {
         *io_configs = None;
         *traps = TrapMap::default();
         *cold = None;
-        *cached_clock = NO_CLOCK;
-        *elapsed_anchor = NO_CLOCK;
-        *clock_stale = true;
+        *clock = ClauseClock::default();
         *context_object = None;
         *notify_message = None;
         *clause = ClauseSnapshot::default();
@@ -1287,9 +1246,7 @@ impl Activation {
             debug: _,
             traps: _,
             cold,
-            cached_clock: _,
-            elapsed_anchor: _,
-            clock_stale: _,
+            clock: _,
             context_object,
             notify_message,
             clause: _,
@@ -1404,9 +1361,8 @@ pub(crate) struct Inherited {
     /// The caller's `CONDITION()` and `RAISE PROPAGATE` conditions
     /// ([`ActivationCold::inherited`]).
     pub(crate) cold: Option<Box<ActivationCold>>,
-    pub(crate) cached_clock: i64,
-    pub(crate) elapsed_anchor: i64,
-    pub(crate) elapsed_reset: bool,
+    /// The caller's clock as a label begins with it ([`ClauseClock::for_label`]).
+    pub(crate) clock: ClauseClock,
     /// `putSettings` copies the debug flags and the skip count with the rest.
     pub(crate) debug: DebugState,
 }
@@ -2261,9 +2217,8 @@ mod method_tests {
         activation.io_configs = Some(Rc::new(IoConfigs::default()));
         activation.traps.builtin = Some(Rc::default());
         activation.cold_mut();
-        activation.cached_clock = 1;
-        activation.elapsed_anchor = 1;
-        activation.clock_stale = false;
+        activation.clock.set_moment(1);
+        activation.clock.reset();
         activation.context_object = Some(ObjRef::NIL);
         activation.notify_message = Some(ObjRef::NIL);
         activation.clause.line = 9;
@@ -2309,9 +2264,7 @@ mod method_tests {
             io_configs,
             traps,
             cold,
-            cached_clock,
-            elapsed_anchor,
-            clock_stale,
+            clock,
             context_object,
             notify_message,
             clause,
@@ -2366,9 +2319,7 @@ mod method_tests {
             "traps"
         );
         assert!(cold.is_none() && b.cold.is_none(), "cold");
-        assert!(*cached_clock == b.cached_clock, "cached_clock");
-        assert!(*elapsed_anchor == b.elapsed_anchor, "elapsed_anchor");
-        assert!(*clock_stale == b.clock_stale, "clock_stale");
+        assert!(*clock == b.clock, "clock");
         assert!(*context_object == b.context_object, "context_object");
         assert!(*notify_message == b.notify_message, "notify_message");
         assert!(

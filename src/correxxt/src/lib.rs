@@ -200,6 +200,8 @@ mod activation;
 use activation::{Activation, ActivationId, CallType, InstanceVar};
 mod activity;
 use activity::Activity;
+// The moment of a clause and the elapsed time, for DATE and TIME.
+mod clause_clock;
 
 // `Raised` (the payload of a real Rexx condition) and `Failure` (either a
 // `Loud` not-implemented marker or a `Raised` condition, the one type
