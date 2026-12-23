@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  yaml.xsd: the XML form of YAML that yaml.cls writes with the schema "xsd".
+  Written for correxxt from the documented vocabulary.
+
+  A <scalar> holds the characters of the scalar. Its type says how a reader
+  takes them, and a scalar without a type is a string.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:yaml:xml:1.0"
+           targetNamespace="urn:yaml:xml:1.0"
+           elementFormDefault="qualified">
+
+  <xs:element name="yaml">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="document" type="document"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="document">
+    <xs:sequence>
+      <xs:element name="tag-directive" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="handle" type="xs:string" use="required"/>
+          <xs:attribute name="prefix" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:group ref="node"/>
+    </xs:sequence>
+    <xs:attribute name="yaml-version" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:group name="node">
+    <xs:choice>
+      <xs:element name="mapping" type="mapping"/>
+      <xs:element name="sequence" type="sequence"/>
+      <xs:element name="scalar" type="scalar"/>
+      <xs:element name="alias" type="reference"/>
+    </xs:choice>
+  </xs:group>
+
+  <!-- An element that holds one node: an item, or an entry's key or value. -->
+  <xs:complexType name="holder">
+    <xs:group ref="node"/>
+  </xs:complexType>
+
+  <xs:attributeGroup name="properties">
+    <xs:attribute name="anchor" type="xs:string"/>
+    <xs:attribute name="tag" type="xs:string"/>
+  </xs:attributeGroup>
+
+  <xs:complexType name="mapping">
+    <xs:sequence>
+      <!-- The mapping with this anchor is merged into the one that holds it. -->
+      <xs:element name="merge" type="reference" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="entry" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="key" type="holder"/>
+            <xs:element name="value" type="holder"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attributeGroup ref="properties"/>
+  </xs:complexType>
+
+  <xs:complexType name="sequence">
+    <xs:sequence>
+      <xs:element name="item" type="holder" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attributeGroup ref="properties"/>
+  </xs:complexType>
+
+  <xs:complexType name="scalar">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="type" type="type" default="str"/>
+        <xs:attributeGroup ref="properties"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:simpleType name="type">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="str"/>
+      <xs:enumeration value="int"/>
+      <xs:enumeration value="float"/>
+      <xs:enumeration value="bool"/>
+      <xs:enumeration value="null"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- An element that names the node with an anchor. -->
+  <xs:complexType name="reference">
+    <xs:attribute name="anchor" type="xs:string" use="required"/>
+  </xs:complexType>
+
+</xs:schema>

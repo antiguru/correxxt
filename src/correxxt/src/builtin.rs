@@ -68,6 +68,8 @@ pub(crate) mod state;
 pub(crate) mod stream;
 pub(crate) mod string;
 pub(crate) mod word;
+/// The native of the shipped `yaml.cls`, run in Rust.
+pub(crate) mod yaml;
 
 /// What a builtin's code looks like: the interpreter, the row's own name and
 /// the already-evaluated arguments.

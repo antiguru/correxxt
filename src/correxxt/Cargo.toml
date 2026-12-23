@@ -117,6 +117,9 @@ crc32fast = "1"
 # The reading of a JSON text for the shipped `json.cls` (`src/builtin/json.rs`):
 # it keeps a number as it is written, and has no dependencies.
 json-event-parser = "0.3.0"
+# The reading of a YAML text for the shipped `yaml.cls` (`src/builtin/yaml.rs`).
+# It reads every case of the YAML test suite as the suite says.
+yaml-rust2 = { version = "0.13.2", default-features = false }
 # The `oosockets` package's TLS: `rustls` with the `aws-lc-rs` provider, which
 # the DTLS library shares (`src/builtin/oosockets/tls/`). `logging` is left out.
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }

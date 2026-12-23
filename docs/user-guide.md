@@ -183,15 +183,16 @@ counts as a major one, as Cargo reads it.
   [Windows checks](../.github/workflows/windows-check.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds one
-  of them only when a copy is on the search path: `yaml.cls`, `rxftp.cls`,
-  `csvStream.cls`, `dateparser.cls`, `parser.cls` and `ncurses.cls`. Neither are
+  of them only when a copy is on the search path: `rxftp.cls`, `csvStream.cls`,
+  `dateparser.cls`, `parser.cls` and `ncurses.cls`. Neither are
   the `hostemu` library, the commands `rexxtry.rex`, `rexxcheck.rex`,
   `highlight.rex` and `fencedcode.rex`, and, on Windows, `winsystm.cls`, the
   `OLEObject` class and ooDialog. The `rxsock` function library and the
   `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls`, `rxregexp.cls`,
-  `logicalwrapper.cls`, `json.cls` and `checksum.cls` packages are included. The
-  files `json.dtd`, `json.xsd` and `xmlToJson.xsl`, for the XML form that
-  `json.cls` writes, are in `share/correxxt/` of an installation, not in its
+  `logicalwrapper.cls`, `json.cls`, `yaml.cls` and `checksum.cls` packages are
+  included. The files for the XML forms that `json.cls` and `yaml.cls` write
+  (`json.dtd`, `json.xsd`, `xmlToJson.xsl`, `yaml.dtd`, `yaml.xsd` and
+  `xmlToYaml.xsl`) are in `share/correxxt/` of an installation, not in its
   `bin`.
 - The ooSockets extension (`oosockets.cls`: sockets as objects) is included only
   in a nightly build (`--features correxxt/nightly`). Releases do not include

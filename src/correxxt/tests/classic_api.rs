@@ -2573,9 +2573,8 @@ fn path_with(packages: &[&str]) -> PathBuf {
 
 /// The groups of the two C++ extensions `scripts/build-extensions.sh` compiles from their own
 /// sources against this workspace's libraries, and of this crate's own `logicalwrapper.cls`: the
-/// oracle's counts, recorded from the full checkout. The packages they require that this crate
-/// does not ship (`ncurses.cls`, `yaml.cls`) are read from their source directories, the files the
-/// oracle installs.
+/// oracle's counts, recorded from the full checkout. The package `ncurses.cls`, which this crate
+/// does not ship, is read from its source directory, the file the oracle installs.
 /// `hostemu`'s `TEST_HI` halts the program from the `HostEmu` handler through `RexxSetHalt` on
 /// its own thread.
 #[test]
@@ -2597,7 +2596,7 @@ fn the_built_extension_groups_match_the_oracles_counts() {
         (
             "extensions/logicalwrapper",
             "LogicalWrapper",
-            &["yaml"][..],
+            &[][..],
             16,
             50,
         ),

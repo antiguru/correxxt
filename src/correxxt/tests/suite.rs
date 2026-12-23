@@ -392,6 +392,7 @@ pub const WITHHELD_CLASS_FILES: &[&str] = &[
     "logicalwrapper.cls",
     "json.cls",
     "checksum.cls",
+    "yaml.cls",
 ];
 
 /// Copies the oracle `bin`'s Rexx class files (`*.cls`) but

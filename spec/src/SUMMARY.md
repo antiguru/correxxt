@@ -293,6 +293,7 @@
   - [Checksum](packages/checksum.md)
   - [JSON](packages/json.md)
   - [LogicalWrapper](packages/logicalwrapper.md)
+  - [YAML](packages/yaml.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)
