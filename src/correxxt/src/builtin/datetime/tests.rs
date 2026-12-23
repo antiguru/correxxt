@@ -460,9 +460,9 @@ date_fault:
     when informat == \"''\" then return '40.904 3'
     when osep \\== '', wordpos(option, \"'X' 'W'\") > 0 then return '40.44 1 4'
     when wordpos(osep, \"'a' 'ab'\") > 0 then return '40.43 4'
+    when isep \\== '', wordpos(informat, \"'W' 'D'\") > 0 then return '40.44 3 5'
     when wordpos(isep, \"'a' 'ab'\") > 0 then return '40.43 5'
     when wordpos(informat, \"'Q' 'H'\") > 0 then return '40.904 3'
-    when isep \\== '', wordpos(informat, \"'W' 'D'\") > 0 then return '40.44 3 5'
     when informat == \"'W'\" then return '40.904 3'
     when string == '' then nop
     when informat == \"'D'\" then if string \\== \"'5'\" then return '40.19'
@@ -508,6 +508,30 @@ compare:
     assert_eq!(answers, format!("{}\n", 6 * 8 * 7 * (1 + 5 * 5)));
 }
 
+/// What an input separator meets for each letter an informat can start with: a format
+/// that takes none, a format that takes one, or no format.
+#[test]
+fn an_input_separator_is_checked_against_every_informat_letter() {
+    for letter in b'A'..=b'Z' {
+        let letter = char::from(letter);
+        for separator in ["ab", "a", "-", ""] {
+            let fault = match (letter, separator) {
+                ('B' | 'D' | 'F' | 'L' | 'M' | 'T' | 'W', _) => format!("40.44¦DATE¦3¦{letter}¦5"),
+                (_, "ab" | "a") => format!("40.43¦DATE¦5¦{separator}"),
+                ('E' | 'I' | 'N' | 'O' | 'S' | 'U', _) => "40.44¦DATE¦2¦junk¦5".to_owned(),
+                _ => format!("40.904¦DATE¦3¦BDEFINOSTU¦{letter}"),
+            };
+            let call = format!("say date('S','junk','{letter}',,'{separator}')\n");
+            let (code, stderr) = failure(call.as_bytes());
+            assert_eq!(code, 216, "{call}: {stderr}");
+            assert!(
+                stderr.contains(&expand(&format!("⟨{fault}⟩"))),
+                "{call}: {stderr}"
+            );
+        }
+    }
+}
+
 #[test]
 fn faults_of_one_call_are_reported_in_their_order() {
     for (call, fault) in [
@@ -546,6 +570,8 @@ fn faults_of_one_call_are_reported_in_their_order() {
         ("date('X','junk','Q',,'ab')", "40.43¦DATE¦5¦ab"),
         ("date('S','junk','N',,'a')", "40.43¦DATE¦5¦a"),
         ("date('S','junk','Q',,'-')", "40.904¦DATE¦3¦BDEFINOSTU¦Q"),
+        ("date('S','junk','W',,'ab')", "40.44¦DATE¦3¦W¦5"),
+        ("date('S','junk','D',,'a')", "40.44¦DATE¦3¦D¦5"),
         ("date('S','junk','W',,'-')", "40.44¦DATE¦3¦W¦5"),
         ("date('S','junk','D','','-')", "40.44¦DATE¦3¦D¦5"),
         ("date('S',,,,'ab')", "40.5¦DATE¦2"),

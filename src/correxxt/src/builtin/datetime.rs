@@ -567,17 +567,12 @@ pub(crate) fn date(
             local_base_time(interp)
         }
         Some(string) => {
-            let input_separator = separator_at(interp, name, args, INPUT_SEPARATOR)?;
-            if !DATE_OPTIONS1.as_bytes().contains(&informat) {
-                return Err(Raised::argument_not_in_list(
-                    name,
-                    INFORMAT,
-                    DATE_OPTIONS2,
-                    &[informat],
-                )
-                .into());
+            // An option that is no informat, like W, counts as a format that takes no
+            // separator, but a letter that names nothing does not.
+            if DATE_OPTIONS1.as_bytes().contains(&informat) {
+                check_separated(name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
             }
-            check_separated(name, args, INPUT_SEPARATOR, (INFORMAT, informat))?;
+            let input_separator = separator_at(interp, name, args, INPUT_SEPARATOR)?;
             if !DATE_OPTIONS2.as_bytes().contains(&informat) {
                 return Err(Raised::argument_not_in_list(
                     name,
