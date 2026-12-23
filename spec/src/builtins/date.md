@@ -635,9 +635,11 @@ checks that it fails: the [argument count](r:bif.index.call.count); an `option`
 that is the null string (`40.904`); a missing `string` that an `informat` or
 `isep` needs ([40.5](r:bif.index.dt.convert)); an `informat` that is the null
 string (`40.904`); an `osep` with an `option` that [does not apply
-it](r:bif.date.sep.in.informat), then the form of `osep`; the same two for
-`isep` and `informat`; the letter of `informat`; the string itself (`40.19`, or
-`40.44` with an `isep`); and the letter of `option`.
+it](r:bif.date.sep.in.informat), a letter of no format among them (`40.44`); the
+form of `osep` ([40.43](r:bif.date.sep.char)); an `isep` with an `informat` that
+is B, D, F, L, M, T or W (`40.44`); the form of `isep` (`40.43`); the letter of
+`informat` (`40.904`); the string itself (`40.19`, or `40.44` with an `isep`);
+and the letter of `option` (`40.904`).
 
 ```rexx
 signal on syntax name a
@@ -664,6 +666,8 @@ call try "date('S', 'junk', '', 'ab')"
 call try "date('B', 'junk', 'Q', 'ab')"
 call try "date('S', 'junk', 'Q', 'ab')"
 call try "date('S', 'junk', 'B', , 'ab')"
+call try "date('S', 'junk', 'Q', , 'ab')"
+call try "date('S', 'junk', 'Q', , '-')"
 call try "date('X', 'junk', 'N')"
 call try "date('X', '1 Jan 2000', 'N')"
 exit
@@ -682,6 +686,8 @@ e: say condition('o')~code '<=' arg(1)
 40.44 <= date('B', 'junk', 'Q', 'ab')
 40.43 <= date('S', 'junk', 'Q', 'ab')
 40.44 <= date('S', 'junk', 'B', , 'ab')
+40.43 <= date('S', 'junk', 'Q', , 'ab')
+40.904 <= date('S', 'junk', 'Q', , '-')
 40.19 <= date('X', 'junk', 'N')
 40.904 <= date('X', '1 Jan 2000', 'N')
 ```
