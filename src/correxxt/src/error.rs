@@ -2560,7 +2560,10 @@ impl FailureSite {
             | FailureSite::Named {
                 line, text, indent, ..
             } => {
-                crate::trace::push_clause(out, *line, *indent, text);
+                // The clause's own bytes: a frame's `TRACELINE` and a
+                // `TRACEBACK` entry keep them, and a report shows them as
+                // `?` when it writes them (`r[class.stackframe.traceline.bytes]`).
+                crate::trace::push_clause_bytes(out, *line, *indent, text);
                 out.pop();
             }
             FailureSite::Rendered { text } | FailureSite::Packaged { text, .. } => {

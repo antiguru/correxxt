@@ -1115,6 +1115,36 @@ call sysfiledelete use
 
 ## Indentation
 
+r[instr.trace.compound.raised]
+A reference to a compound variable that raises `NOVALUE`, or `SYNTAX 98.986`
+under `::OPTIONS NOVALUE SYNTAX`, writes no `>C>` line: the line is written
+only once the reference has a value, from the variable or from `.local`'s
+`NOVALUE` handler.
+
+```rexx
+.traceoutput~destination(.output)
+trace i
+signal on novalue
+k = 1
+x = s.k
+exit
+novalue:
+trace n
+say condition('d')
+```
+
+```output
+     3 *-* signal on novalue
+     4 *-* k = 1
+       >L>   "1"
+       >>>   "1"
+       >=>   K <= "1"
+     5 *-* x = s.k
+     7 *-* novalue:
+     8 *-* trace n
+S.1
+```
+
 r[instr.trace.indent]
 The text of a clause is indented by two blanks for each level of nesting. A
 level is added inside a DO group or loop, after THEN or ELSE, after WHEN or
