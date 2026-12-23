@@ -57,7 +57,7 @@ pub(super) fn native_has_method(
     };
     let classes = &interp.object_model().classes;
     let answers = match behaviour {
-        Behaviour::Instance { methods, .. } => classes.has_method_at(methods, &name),
+        Behaviour::Instance { methods, .. } => classes.find(methods, &name).is_some(),
         Behaviour::ClassSide(class) => classes.class_has_method(class, &name),
     };
     Ok(Some(crate::eval::logical(answers)))

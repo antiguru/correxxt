@@ -541,7 +541,7 @@ fn a_value_the_operator_gap_names_parses_as_no_number() {
         .classes()
         .lookup("Object")
         .expect("the Object class is registered");
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     let named = interp.alloc_with(
         correxxt_core::BehaviourId::OBJECT,
         correxxt_core::Body::Instance {

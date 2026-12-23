@@ -9,7 +9,7 @@ pub(in crate::dispatch) fn native_define_methods(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    rexx_defined_lock(interp, class)?;
+    refuse_library_class(interp, class)?;
     let Some(Some(table)) = args.first().copied() else {
         return Err(Raised::missing_named_argument("methods").into());
     };

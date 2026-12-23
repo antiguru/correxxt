@@ -1352,7 +1352,7 @@ impl Interp {
         // what `.K~class` answers. This object is storage and never a value a
         // program holds.
         let holds = self.classes().class_of(receiver);
-        let behaviour = self.classes().instance_behaviour_handle(holds);
+        let behaviour = self.classes().instance_view(holds);
         let owner = self.alloc_with(
             BehaviourId::OBJECT,
             Body::Instance {

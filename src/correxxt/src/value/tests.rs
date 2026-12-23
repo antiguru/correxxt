@@ -302,7 +302,7 @@ fn text_len_agrees_with_to_text() {
         .classes()
         .lookup("Object")
         .expect("the Object class is registered");
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     for name in [None, Some(b"123".to_vec().into_boxed_slice())] {
         for native in [
             None,
@@ -826,7 +826,7 @@ fn try_text_answers_only_where_the_bytes_already_exist() {
         .classes()
         .lookup("Object")
         .expect("the Object class is registered");
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     for name in [None, Some(b"named".to_vec().into_boxed_slice())] {
         let buffer = interp.alloc_with(
             BehaviourId::OBJECT,

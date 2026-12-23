@@ -1014,16 +1014,6 @@ impl Loud {
         }
     }
 
-    /// One of the two methods put on `.Class` for the image build and later
-    /// deleted, given something it cannot use. No program reaches it:
-    /// `b_define_class_method_setup` and `b_inherit_instance_methods` are 97.1
-    /// on both engines.
-    fn setup_method(what: &str) -> Loud {
-        Loud {
-            message: owned_message(what),
-        }
-    }
-
     /// `EXPOSE`, or a generated accessor, in a method whose receiver is
     /// neither an instance nor a class object, the two kinds that hold
     /// variable pools here. No program reaches it, by the routes
@@ -3096,20 +3086,20 @@ impl Interp {
             "the library bootstrap must build the object model, so nothing may have forced \
              the shipped one before it runs"
         );
-        let model = dispatch::ObjectModel::bootstrap_for_library(&mut || self.heap.mint_class());
+        let model = dispatch::ObjectModel::bootstrap(&mut || self.heap.mint_class());
         self.install_object_model(model);
         self.library_bootstrap = true;
         #[cfg(test)]
         ir::drive::suspend_counters();
         let outcome = self.enter_library_program(&correxxt_lib::LIBRARY);
         if outcome.is_ok() {
+            self.share_library_methods();
             self.reclaim_string_constants();
         }
         self.library_bootstrap = false;
         self.special_methods.seal();
         self.executable_objects.seal();
         self.classes().forget_dropped_methods();
-        correxxt_classes::remove_setup_methods(self.classes());
         if outcome.is_ok() {
             self.mint_local_directory();
         }
@@ -4637,7 +4627,7 @@ impl Interp {
     /// resurrects it rather than freeing it, exactly as it does for an
     /// instance.
     pub(crate) fn flag_class_uninit(&mut self, class: ObjRef) {
-        if self.classes().has_pending_class_uninit(class) {
+        if self.classes().owes_uninit(class) {
             self.heap.set_uninit(class);
         }
     }

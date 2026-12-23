@@ -1506,7 +1506,7 @@ impl Interp {
         // every class in the image is interpreter-defined, so `.Alarm~inherit(.Comparable)`
         // is refused with 98.985, the same refusal `.Array~inherit()` gets.
         if self.library_bootstrap {
-            self.classes().set_rexx_defined(id);
+            self.classes().mark_library(id);
         }
         Ok(id)
     }
@@ -1587,12 +1587,7 @@ impl Interp {
         // them into the class method dictionary before it builds either
         // behaviour and therefore before it sends `INIT`
         self.install_class_members(program_id, program, id, attached, true);
-        // `subclass` ends with these, in this order: the uninit check, the `INIT`
-        // send, then the parent's `UNINIT` propagation. Reading a finished parent
-        // is what `order` buys: a class is constructed after every class it names.
-        self.classes().check_uninit(id);
         self.send_directive_message(program_id, program, id, dispatch::INIT, directive)?;
-        self.classes().refresh_parent_has_uninit(id);
         // The package's own installed-class table, which is what `.NAME`
         // resolution reads first -- see `environment/identities.rs`'s
         // `record_package_class` for why the registry's flat table is not that.
@@ -1628,7 +1623,7 @@ impl Interp {
                 self.blame_directive(program_id, program, directive);
                 return Err(Raised::abstract_metaclass(&class_id).into());
             }
-            self.classes().make_abstract(id);
+            self.classes().mark_abstract(id);
         }
         Ok(id)
     }
@@ -1667,9 +1662,14 @@ impl Interp {
             }
         }
         if !class_side {
-            let installs = self.instance_installs.take().unwrap_or_default();
-            self.classes()
-                .define_instance_methods_in_turn(class, &installs);
+            let installs: Vec<_> = self
+                .instance_installs
+                .take()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(name, method)| (name, correxxt_classes::OwnEntry::Method(method)))
+                .collect();
+            self.classes().define(class, &installs);
         }
     }
 
@@ -1747,7 +1747,7 @@ impl Interp {
         class: ObjRef,
         mixin: ObjRef,
     ) -> Result<(), Failure> {
-        let Err(refusal) = self.classes().inherit(class, mixin) else {
+        let Err(refusal) = self.classes().inherit(class, mixin, None) else {
             return Ok(());
         };
         // `Interp::class_default_name` borrows out of the registry, so the

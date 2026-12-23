@@ -403,7 +403,7 @@ fn tables() -> (String, String, String) {
             let names = if side {
                 probe.interp.classes().own_class_method_names(*class)
             } else {
-                probe.interp.classes().own_instance_method_names(*class)
+                probe.interp.classes().own_method_names(*class)
             };
             for method_name in names {
                 let found = if side {
@@ -413,14 +413,8 @@ fn tables() -> (String, String, String) {
                         .lookup_class_method(*class, &method_name)
                         .filter(|(scope, _)| scope == class)
                 } else {
-                    match probe
-                        .interp
-                        .classes()
-                        .own_instance_slot(*class, &method_name)
-                    {
-                        Some(correxxt_classes::MethodSlot::Defined { scope, method }) => {
-                            Some((scope, method))
-                        }
+                    match probe.interp.classes().own_entry(*class, &method_name) {
+                        Some(correxxt_classes::OwnEntry::Method(method)) => Some((*class, method)),
                         _ => None,
                     }
                 };

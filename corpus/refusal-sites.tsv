@@ -325,7 +325,6 @@ Raised	scope_override_not_a_class	body+ir	src/correxxt/src/error.rs	off-send-sur
 Raised	scope_override_not_a_scope	send	src/correxxt/src/error.rs	agrees	yes	93.957	o~m:.Array
 Loud	select_op_off_its_node	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	separator_not_a_char	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Loud	setup_method	send	src/correxxt/src/lib.rs	agrees	no	no route: the oracle removes both before an image ships	.Class~defineClassMethod('Z', .nil)
 Loud	signal_op_off_its_node	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	sim_blocked_command	body	src/correxxt/src/sim.rs	off-send-surface	-	-	-
 Loud	sim_blocked_native	body	src/correxxt/src/sim.rs	off-send-surface	-	-	-

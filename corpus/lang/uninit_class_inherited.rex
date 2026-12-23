@@ -1,5 +1,5 @@
 /* A subclass declaring no UNINIT of its own inherits the class-side one and
-   fires it, before the class that declares it. */
+   fires it, as does the class that declares it. */
 say 'main'
 
 ::class p

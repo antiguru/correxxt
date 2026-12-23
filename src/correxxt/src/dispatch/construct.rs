@@ -188,7 +188,7 @@ pub(super) fn native_as_instance(
         let id = interp.classes().id_string(class).to_vec();
         return Err(Raised::abstract_class(&id).into());
     }
-    let behaviour = interp.classes().instance_behaviour_handle(class);
+    let behaviour = interp.classes().instance_view(class);
     let Some(held) = interp.heap.get_mut(object) else {
         return Err(Loud::unknown_receiver("a value whose object is no longer live").into());
     };
@@ -226,7 +226,7 @@ pub(super) fn native_as_instance(
     // See `Interp::reqstr_armed`, which `new_instance` arms for the same
     // reason.
     interp.reqstr_armed = true;
-    if interp.classes().has_uninit(class) {
+    if interp.classes().answers_uninit(class) {
         interp.heap.set_uninit(object);
     }
     Ok(())

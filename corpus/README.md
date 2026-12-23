@@ -66,18 +66,10 @@ answer rather than an order, such as which of several entries at one index `at`
 answers, the program keeps that line out of the differential, and a test of
 correxxt alone asserts it.
 
-A class object is an exception, because its hash value is
-the hash of the class's id string, so a
-class object's bucket does not move with ASLR. The `.nil` object's hash is a
-stored constant, so `.nil` is reproducible too. The collection this reaches is
-the collector's own uninit table, whose iteration order is the order class
-`UNINIT`s run at termination. `lang/uninit_class_sweep_order.rex` prints that
-order and is allowed to; the sequences it and the oracle produce are asserted in
-`src/classes/tests/uninit_sweep_order.rs`. An instance in the same table
-is not reproducible (its hash is the inherited `identityHash`): a program whose
-termination sweep mixes an instance `UNINIT` with a class `UNINIT` is the shape
-the rule forbids -- measured, twenty runs of one class at bucket 16 beside one
-live instance gave the instance first nineteen times and the class first once.
+The order in which class objects are sent `UNINIT` when a program ends is not
+specified (`r[env.invocation.uninit]`). The `lang/uninit_class_*.rex` programs
+that have several of them are on that list for this reason. A program whose end
+sends `UNINIT` to more than one object needs the same.
 
 When the self-test (`--cpp X --rs X`, the same binary twice) reports a
 divergence, the corpus is at fault, not the differ. Fix the program; never loosen
