@@ -37,7 +37,8 @@ const CASES: &str = "tests/numeric_cases";
 ///   written, and the oracle lets some whole numbers wider than DIGITS pass;
 /// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3;
 /// * `negative-exponent`: a negative fraction that rounds to -1 is the exponent -1;
-/// * `power-in-range`: a power whose result is in range answers it.
+/// * `power-in-range`: a power whose result is in range answers it;
+/// * `power-error`: which error a power that is too small raises.
 const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
     (
         "max-wide-argument",
@@ -67,6 +68,12 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         "pow-long-base-in-range",
         267,
         "power-in-range",
+        "S 42.902 | S 42.902",
+    ),
+    (
+        "pow-too-small-by-reciprocal",
+        267,
+        "power-error",
         "S 42.902 | S 42.902",
     ),
     ("do-count-wide", 47, "do-count", "V[ran] | V[ran]"),
@@ -212,7 +219,7 @@ fn deviation_of(rule: &str) -> u32 {
         "wide-integer" | "written-value" => 44,
         "do-count" => 47,
         "negative-exponent" => 266,
-        "power-in-range" => 267,
+        "power-in-range" | "power-error" => 267,
         other => panic!("unknown rule {other}"),
     }
 }

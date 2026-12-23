@@ -100,6 +100,11 @@ infix ** | '5000E-333333334' | 3
 ----
 answer: V[1.25E-999999991] | V[1.25E-999999991]
 
+case name=pow-too-small-by-reciprocal digits=12
+infix ** | '4E9900990' | '-101'
+----
+answer: S 42.901 | S 42.901
+
 case name=prefix-minus-wide
 prefix - | 1111111111
 ----
