@@ -690,8 +690,10 @@ raises `NOTREADY` and returns the description of the failure. Closing a closed
 socket returns `READY:` and does nothing. On a closed socket a read returns
 what an ended stream would: what had come before the close and had not been
 read, which `chars` and `available` count, and then the null string with
-`NOTREADY` (`NOTREADY:closed`). A write fails with `NOTREADY`
-(`NOTREADY:closed`).
+`NOTREADY` (`NOTREADY:closed`). Of what the system still holds at the close,
+on a socket without TLS, the closed socket keeps at most 1 MiB beyond what
+had already been taken in, so `available` before the close can count more
+than is kept. A write fails with `NOTREADY` (`NOTREADY:closed`).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
