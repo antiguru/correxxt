@@ -440,7 +440,7 @@
 <a href=#440 id=440 data-nosnippet>440</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(identity) = <span class="kw-2">&amp;</span><span class="self">self</span>.activation().method_identity {
 <a href=#441 id=441 data-nosnippet>441</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(Announced::Method {
 <a href=#442 id=442 data-nosnippet>442</a>                name: identity.name.to_vec(),
-<a href=#443 id=443 data-nosnippet>443</a>                scope: <span class="self">self</span>.class_id_text(identity.scope).as_bytes().to_vec(),
+<a href=#443 id=443 data-nosnippet>443</a>                scope: <span class="self">self</span>.class_id_text(identity.scope).to_vec(),
 <a href=#444 id=444 data-nosnippet>444</a>            });
 <a href=#445 id=445 data-nosnippet>445</a>        }
 <a href=#446 id=446 data-nosnippet>446</a>        <span class="comment">// A program an embedding or the `rexx` command started announces

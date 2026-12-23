@@ -185,7 +185,7 @@
 <a href=#185 id=185 data-nosnippet>185</a>    base: ObjRef,
 <a href=#186 id=186 data-nosnippet>186</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
 <a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">if </span>interp.classes().is_abstract(class) {
-<a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>id = interp.classes().id_string(class).as_bytes().to_vec();
+<a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>id = interp.classes().id_string(class).to_vec();
 <a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::abstract_class(<span class="kw-2">&amp;</span>id).into());
 <a href=#190 id=190 data-nosnippet>190</a>    }
 <a href=#191 id=191 data-nosnippet>191</a>    <span class="kw">let </span>behaviour = interp.classes().instance_behaviour_handle(class);
@@ -498,7 +498,7 @@
 <a href=#498 id=498 data-nosnippet>498</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#499 id=499 data-nosnippet>499</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">let </span>class = class_receiver(interp, receiver)<span class="question-mark">?</span>;
-<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">let </span>id = interp.class_id_text(class).as_bytes().to_vec();
+<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">let </span>id = interp.class_id_text(class).to_vec();
 <a href=#502 id=502 data-nosnippet>502</a>    <span class="prelude-val">Err</span>(Raised::unsupported_new_method(<span class="kw-2">&amp;</span>id).into())
 <a href=#503 id=503 data-nosnippet>503</a>}
 <a href=#504 id=504 data-nosnippet>504</a>
