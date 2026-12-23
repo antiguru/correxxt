@@ -33,6 +33,7 @@ pub fn prefix_for(relative: &Path) -> Option<String> {
         "rxsock" => "rxsock",
         "oosockets" => "oosockets",
         "rxunixsys" => "rxunixsys",
+        "packages" => "pkg",
         "environment" => "env",
         "concurrency" => "conc",
         "native" => "native",

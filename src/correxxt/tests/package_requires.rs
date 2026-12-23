@@ -235,6 +235,54 @@ fn the_earliest_route_wins_when_every_one_of_them_holds_a_copy() {
     );
 }
 
+/// A shipped package that requires another one finds the shipped one before a
+/// file of that name on any route, as in an installation where the two stand
+/// side by side. The program's own `::REQUIRES` finds the file, and what was
+/// loaded under the name before is answered to either. The example of
+/// `r[pkg.index.available]` runs the first case on the oracle.
+#[test]
+fn a_shipped_package_finds_another_before_a_file_on_a_route() {
+    let root = fresh_root("shipped");
+    for route in ["prog", "cwd", "rexxpath", "syspath"] {
+        let file = root.join(route).join("mime.cls");
+        fs::write(&file, "say 'the file'\n::class stray public\n")
+            .unwrap_or_else(|e| panic!("cannot write {}: {e}", file.display()));
+    }
+    let rexx_path = root.join("rexxpath").display().to_string();
+    let path = format!("{}:{SHELL_PATH}", root.join("syspath").display());
+    let environment = [("REXX_PATH", &*rexx_path), ("PATH", &*path)];
+    let program = root.join("prog/main.rex");
+    for (name, body, answer) in [
+        ("requires", "::requires 'smtp.cls'\n", ""),
+        (
+            "loadPackage",
+            ".smtp~package~loadPackage('mime')\n::requires 'smtp.cls'\n",
+            "",
+        ),
+        ("the program's own", "::requires 'mime.cls'\n", "the file\n"),
+        (
+            "the file first",
+            "::requires 'mime.cls'\n::requires 'smtp.cls'\n",
+            "the file\n",
+        ),
+        (
+            "the shipped package first",
+            "::requires 'smtp.cls'\n::requires 'mime.cls'\n",
+            "",
+        ),
+    ] {
+        fs::write(&program, body)
+            .unwrap_or_else(|e| panic!("cannot write {}: {e}", program.display()));
+        let (stdout, stderr, exit_code) = run_rust_in(&program, &root.join("cwd"), &environment);
+        assert_eq!(
+            (&*String::from_utf8_lossy(&stdout), exit_code),
+            (answer, 0),
+            "{name}: {}",
+            String::from_utf8_lossy(&stderr)
+        );
+    }
+}
+
 /// A `::REQUIRES` chain that returns to a package whose own directives are
 /// still installing is the oracle's 98.952, with one clause echo per level.
 #[test]

@@ -1,6 +1,8 @@
 //! The Rexx packages shipped inside this crate, which a `::REQUIRES` finds
-//! after every search route has missed: the rewritten packages of the
-//! extension libraries this crate runs in Rust.
+//! after every search route has missed, or before them all where one of these
+//! packages requires another: the packages of the extension libraries
+//! this crate runs in Rust, and the class packages of the specification's
+//! Packages chapter.
 
 /// One shipped package.
 pub(crate) struct Shipped {
@@ -55,6 +57,11 @@ static SHIPPED: &[Shipped] = &[
         nightly_only: false,
     },
     Shipped {
+        name: "logicalwrapper.cls",
+        source: include_bytes!("../packages/logicalwrapper.cls"),
+        nightly_only: false,
+    },
+    Shipped {
         name: "oosockets.cls",
         source: include_bytes!("../packages/oosockets.cls"),
         nightly_only: true,
@@ -100,8 +107,7 @@ mod tests {
         }
     }
 
-    /// The classic socket packages and `rxregexp.cls` are shipped on both
-    /// channels.
+    /// Every package but `oosockets.cls` is shipped on both channels.
     #[test]
     fn the_other_packages_are_shipped_on_both_channels() {
         for name in [
@@ -110,6 +116,7 @@ mod tests {
             "streamsocket.cls",
             "mime.cls",
             "smtp.cls",
+            "logicalwrapper.cls",
         ] {
             for nightly in [false, true] {
                 let found = lookup_on(name.as_bytes(), nightly).map(|package| package.name);
