@@ -95,6 +95,11 @@ infix ** | 2 | '-0.99'
 ----
 answer: V[0.5] | V[0.5]
 
+case name=pow-long-base-in-range
+infix ** | '5000E-333333334' | 3
+----
+answer: V[1.25E-999999991] | V[1.25E-999999991]
+
 case name=prefix-minus-wide
 prefix - | 1111111111
 ----

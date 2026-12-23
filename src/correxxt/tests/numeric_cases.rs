@@ -36,7 +36,8 @@ const CASES: &str = "tests/numeric_cases";
 /// * `written-value`: MAX and MIN decide LOSTDIGITS by how the values are
 ///   written, not by whether the oracle holds them as integers;
 /// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3;
-/// * `negative-exponent`: a negative fraction that rounds to -1 is the exponent -1.
+/// * `negative-exponent`: a negative fraction that rounds to -1 is the exponent -1;
+/// * `power-in-range`: a power whose result is in range answers it.
 const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
     (
         "max-wide-argument",
@@ -61,6 +62,12 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         265,
         "negative-exponent",
         "V[2] | V[2]",
+    ),
+    (
+        "pow-long-base-in-range",
+        266,
+        "power-in-range",
+        "S 42.902 | S 42.902",
     ),
     ("do-count-wide", 47, "do-count", "V[ran] | V[ran]"),
     ("do-for-wide", 47, "do-count", "V[ran] | V[ran]"),
@@ -205,6 +212,7 @@ fn deviation_of(rule: &str) -> u32 {
         "wide-integer" | "written-value" => 44,
         "do-count" => 47,
         "negative-exponent" => 265,
+        "power-in-range" => 266,
         other => panic!("unknown rule {other}"),
     }
 }
@@ -411,7 +419,7 @@ fn the_oracle_departs_only_where_the_numeric_deviations_say() {
                     let kinds: &[&str] = match deviation {
                         47 => &["do"],
                         44 => &["bif", "msg"],
-                        265 => &["infix"],
+                        265 | 266 => &["infix"],
                         _ => &["infix", "prefix", "bif", "msg", "do"],
                     };
                     assert!(
@@ -437,7 +445,7 @@ fn the_oracle_departs_only_where_the_numeric_deviations_say() {
         "the oracle's departures are not the listed set"
     );
     let deviations: BTreeSet<u32> = ORACLE_DEPARTURES.iter().map(|(_, d, ..)| *d).collect();
-    assert_eq!(deviations, BTreeSet::from([44, 47, 53, 265]));
+    assert_eq!(deviations, BTreeSet::from([44, 47, 53, 265, 266]));
 }
 
 /// Every Deviation that licenses a departure here is active and lists this

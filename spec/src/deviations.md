@@ -2614,5 +2614,14 @@ chapter 2, "EXECIO".
 `**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
 rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
 0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
-exponent as 1 and answers 2. An exponent from -1 down keeps its sign on both.
-Ruled by the owner on 2026-12-23 (#2103).
+exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
+its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+
+## 266. A power within the exponent range is answered however its base is written
+
+A power whose result fits the exponent range answers that result. ooRexx
+refuses some of these with 42.902: near the lower end of the range it counts
+the zeros that end its working value, so that the same number answers in one
+spelling and not in another. `'5E-333333331' ** 3` is 1.25E-999999991 on both,
+and `'5000E-333333334' ** 3`, the same power, is 1.25E-999999991 here and
+raises 42.902 on ooRexx. Ruled by the owner on 2026-12-23 (#2103).
