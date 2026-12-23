@@ -6347,7 +6347,7 @@ say o.0 o.1 o.2 o.3 o.4
 <div class="rule" id="r-instr.address.with.same"><a href="instructions/address.html#r-instr.address.with.same">[instr.address.with.same]</a></div>
 <p>An output or error target that is also the command's input, the same stem,
 the same stream object, or a file of the same name whether <code>STREAM</code> or a File
-object of <code>USING</code> names it, is neither emptied nor written until the command
+object of <code>USING</code> names it on either side, is neither emptied nor written until the command
 has ended, so the command reads what the file or stem held before. A file
 that cannot be opened for writing still keeps the command from running. When
 the output and the error are both that target, everything the command wrote
@@ -6361,6 +6361,9 @@ address system 'grep -v "^$"' with input stream (f) output stream ('./'f)
 say show()
 call fill
 address system 'grep -v "^$"' with input stream (f) output using (.File~new(f))
+say show()
+call fill
+address system 'grep -v "^$" 'f with input using (.File~new(f)) output stream (f)
 say show()
 call fill
 address system 'grep -v "^$" &gt;&amp;2' with input stream (f) error stream (f)
@@ -6395,9 +6398,85 @@ show:
 2 l1|l3
 2 l1|l3
 2 l1|l3
+2 l1|l3
 5 l1||l3|l1|l3
 8 l1||l3|e|l1||l3|e
 6 x y e x y e
+</code></pre>
+<div class="rule" id="r-instr.address.with.untaken"><a href="instructions/address.html#r-instr.address.with.untaken">[instr.address.with.untaken]</a></div>
+<p>What a redirection names is used only by an environment that takes the
+redirection. For a command to an environment that does not exist, or to one
+that takes no redirection and raises <code>SYNTAX 98.921</code>, and for a command that
+the security manager takes, the input is not read, so that a <code>0</code> tail that was
+not assigned or a file that is not there is no error, and no output or error
+file is made, opened or emptied. The expressions of the redirections are
+evaluated for these commands too, and an object that <code>USING</code> does not take
+raises its error: <code>SYNTAX 98.924</code> for an input, for which an object that has a
+<code>MAKEARRAY</code> method is sent that message, and <code>SYNTAX 98.996</code> for an output or
+error. An environment that takes the redirections reads the input first and
+then makes the output and the error ready in that order, so of several that
+cannot be used the first raises its error, and what comes after it is left as
+it was.</p>
+<pre><code class="language-rexx">f = 'spec-address-untaken.tmp'
+call fill
+call try 'stem', "address nosuchenv 'x' with input stem j."
+call try 'count', "j.0 = 'abc'; address nosuchenv 'x' with input stem j."
+call try 'file', "address nosuchenv 'x' with input stream ('nosuch.tmp')"
+call try 'File', "address nosuchenv 'x' with input using (.File~new('nosuch.tmp'))"
+call try 'output', "address nosuchenv 'x' with output replace stream (f)"
+call try 'error', "address nosuchenv 'x' with error using (.File~new(f))"
+call try 'nil', "address nosuchenv 'x' with input using (.nil)"
+call try 'array', "address nosuchenv 'x' with input using (.source~new)"
+call try 'number', "address nosuchenv 'x' with output stream (f) error using (5)"
+call try 'none', "address hostemu 'x' with input stem j. output replace stream (f)"
+call try 'first', "address system 'x' with input stem j. output replace stream (f)"
+call try 'second', "o. = 'old'; address system 'x' with output stem o." ,
+  "error stream ('nosuch/x')", "say o.1 o.0"
+call sysfiledelete f
+call try 'new', "address nosuchenv 'x' with output stream (f)"
+exit
+fill:
+  call lineout f, 'kept'
+  call lineout f
+  return
+try:
+  signal on syntax name e
+  drop j.
+  interpret arg(2)
+  say arg(1) rc size()
+  return
+e:
+  say arg(1) condition('o')~code size()
+  if arg() &gt; 2 then interpret arg(3)
+  return
+size:
+  if stream(f, 'c', 'query exists') = '' then return 'no file'
+  return stream(f, 'c', 'query size')
+::class source
+::method makearray
+  say 'asked'
+  return .array~of(.item~new)
+::class item
+::method makestring
+  say 'not asked'
+  return 'item'
+::requires 'hostemu' library
+</code></pre>
+<pre><code class="language-output">stem 30 5
+count 30 5
+file 30 5
+File 30 5
+output 30 5
+error 30 5
+nil 98.924 5
+asked
+array 30 5
+number 98.996 5
+none 98.921 5
+first 98.998 5
+second 98.920 5
+old 0
+new 30 no file
 </code></pre>
 <div class="rule" id="r-instr.address.with.once"><a href="instructions/address.html#r-instr.address.with.once">[instr.address.with.once]</a></div>
 <p>A redirection written on a clause with a command applies to that command and
@@ -31290,8 +31369,11 @@ number, <code>ERRORTEXT</code>, the text of the error that the <code>ERRORTEXT</
 answers for <code>RC</code>, and <code>MESSAGE</code>, the text with the details of this occurrence.
 <a href="conditions/../native/calls.html#r-native.calls.condition-object.code-spelling"><code>RaiseConditionObject</code></a> keeps the spelling
 of the supplied <code>CODE</code>.
-ERROR and FAILURE have <code>RC</code>, the return code of the command. The texts of the
-messages are not specified, and the entry <code>RESULT</code> is not specified here.</p>
+ERROR and FAILURE have <code>RC</code>, the return code of the command. Those of a command
+that a shell or <code>PATH</code> ran have <code>RESULT</code> too, with the same value, and those of a
+command to an environment that does not exist have no <code>RESULT</code> (the last
+example). The texts of the messages are not specified, and the entry <code>RESULT</code> of
+other conditions is not specified here.</p>
 <pre><code class="language-rexx">address system
 call on error name h
 call on failure name h
@@ -31394,6 +31476,39 @@ h: say arg(1)~hasindex('ADDITIONAL')
 </code></pre>
 <pre><code class="language-output">1 0
 0
+</code></pre>
+<pre><code class="language-rexx">do command over .array~of("system 'exit 3'", "system 'exit 127'",,
+    "path 'a4zq_none_cmd'", "nosuchenv 'x'")
+  do name over .array~of('error', 'failure')
+    call show command, name
+  end
+end
+call on failure name h
+address nosuchenv 'x'
+exit
+h: say 'CALL' condition('o')~hasIndex('RESULT')
+  return
+show: procedure
+  if arg(2) = 'error' then signal on error name e
+  else signal on failure name e
+  interpret 'address' arg(1)
+  say arg(1) arg(2)': none'
+  return
+e: o = condition('o')
+  if o~hasIndex('RESULT') then result = 'RESULT' o~result
+  else result = 'no RESULT'
+  say arg(1) o~condition 'RC' o~rc result
+  return
+</code></pre>
+<pre><code class="language-output">system 'exit 3' ERROR RC 3 RESULT 3
+system 'exit 3' failure: none
+system 'exit 127' ERROR RC 127 RESULT 127
+system 'exit 127' FAILURE RC 127 RESULT 127
+path 'a4zq_none_cmd' ERROR RC 127 RESULT 127
+path 'a4zq_none_cmd' FAILURE RC 127 RESULT 127
+nosuchenv 'x' ERROR RC 30 no RESULT
+nosuchenv 'x' FAILURE RC 30 no RESULT
+CALL 0
 </code></pre>
 <div class="rule" id="r-cond.information.object.unpositioned"><a href="conditions/information.html#r-cond.information.object.unpositioned">[cond.information.object.unpositioned]</a></div>
 <p>A condition that no level of Rexx code positions has no <code>POSITION</code> or
@@ -91408,7 +91523,7 @@ bad: say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
-<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-206">D206</a>, <a href="classes/../deviations.html#deviation-237">D237</a></p>
+<p class="deviations">Deviations: <a href="classes/../deviations.html#deviation-206">D206</a></p>
 <p>Some command environments are not written in Rexx: the environment <code>SYSTEM</code>,
 which runs commands in the host's shell, the environments that name a shell,
 and those that an application that hosts the interpreter adds. A
@@ -91719,25 +91834,23 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 </code></pre>
-<div class="rule" id="r-class.nativecommandhandler.deviation.237"><a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">[class.nativecommandhandler.deviation.237]</a> <a class="deviation-link" href="classes/../deviations.html#deviation-237">Deviation 237</a></div>
-<p><code>command</code> is a method written in Rexx, and a HALT reaches it as it reaches any
-other (<a href="classes/../deviations.html#deviation-237">Deviation 237</a>).
-A HALT that a signal asks for while it waits for the command it forwards ends
-the wait as it ends the wait for a command issued directly (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.10">the
-rule</a>), and is taken in <code>command</code>. The method does
-not trap it, so it becomes <code>SYNTAX 4.1</code> in the code that called <code>command</code>, the
-handler written in Rexx, which can trap it there. The return code of the
-command, <code>-4</code>, is RC of the command that <code>caller</code> stands for, with the ERROR
-that a return code other than zero raises, whatever the handler answers (<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command">the
-rule</a>). The code that issued the command
-takes no HALT for that signal. A signal that comes while the clause that issues
-the command is evaluated asks for a HALT of the code running it (<a href="classes/../concurrency/halt.html#r-conc.halt.signal">the
-rule</a>): it ends no wait inside the handler or inside
-<code>command</code>, so the command runs to its end, and that code takes the HALT when the
-handler has returned. ooRexx's <code>command</code> is native: a signal while it waits ends
-the wait, RC is <code>0</code>, the handler sees no condition, and the code that issued
-the command takes the HALT as it does for a command issued directly, so that in
-the example ooRexx prints <code>rc 0</code> and then <code>halted at 4</code>.</p>
+<div class="rule" id="r-class.nativecommandhandler.command.halt"><a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">[class.nativecommandhandler.command.halt]</a></div>
+<p>A HALT that a signal asks for while <code>command</code> waits for the command it forwards
+ends the wait as it ends the wait for a command issued directly (<a href="classes/../concurrency/halt.html#r-conc.halt.deviation.10">the
+rule</a>), and it is a HALT of the code that issued the
+command that <code>caller</code> stands for, which takes it at the end of the clause that
+issued the command, as one asked for while that clause runs (<a href="classes/../concurrency/halt.html#r-conc.halt.sent">the
+rule</a>): a <code>SIGNAL ON HALT</code> trap there takes it at that
+clause, a <code>CALL ON HALT</code> trap calls its handler as for any HALT asked for while
+a clause runs, and with no trap it is <code>SYNTAX 4.1</code> of that clause. The handler
+sees no condition: <code>command</code> answers the return code, and the handler runs to
+its end before that code takes the HALT. A HALT asked for while the interpreter
+makes the <code>CommandContext</code> for a command that it sends to a handler written in
+Rexx is that code's too. A signal while the handler itself waits, as in
+<code>SysSleep</code>, asks for a HALT of the handler, as for any code that waits (<a href="classes/../concurrency/halt.html#r-conc.halt.signal">the
+signal rule</a>). In the example the handler traps HALT and
+SYNTAX and takes neither, and the program's <code>CALL ON HALT</code> trap is called after
+the clause that follows the command.</p>
 <pre><code class="language-rexx">f = SysTempFileName('nch-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -91752,7 +91865,7 @@ call SysFileDelete f
 call on halt name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 address system 'kill -INT $PPID; sleep 1'
-say 'rc' rc
+say 'the program goes on'
 exit
 h: say 'halted at' sigl
 return
@@ -91763,15 +91876,19 @@ return
 ::method command
   expose below
   use arg command, caller
+  signal on halt name stopped
   signal on syntax name stopped
-  return below~command(command, caller)
+  r = below~command(command, caller)
+  say 'the handler goes on'
+  return r
 stopped:
-  say 'the handler took' condition('o')~code
+  say 'the handler took' condition('c')
   return 'stopped'
 ::END
 </code></pre>
-<pre><code class="language-output">the handler took 4.1
-rc -4
+<pre><code class="language-output">the handler goes on
+the program goes on
+halted at 4
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> As in the examples of <a href="classes/../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a
@@ -104281,7 +104398,9 @@ ends with the string. Every other character belongs to a word as it is, a
 single quote, a backslash, a dollar sign, a tilde, a star, <code>;</code>, <code>|</code>, <code>&gt;</code> and
 a line feed among them, so that nothing is expanded and no redirection or
 pipe exists. A double quote inside a word that does not begin with one is an
-ordinary character.</p>
+ordinary character.
+A string with more than 400 words runs nothing, and the command raises FAILURE
+with the return code <code>127</code>.</p>
 <pre><code class="language-rexx">address path
 q = "'"
 'printf [%s] "a  b" c\ d' q'e f'q 'x;y $HOME * ~ &gt;z'
@@ -104292,6 +104411,11 @@ say
 say
 'printf [%s]' || '09'x || 'a' || '09'x || '09'x || 'b'
 say
+'printf %.0s' copies('w ', 397) 'last'
+say rc
+signal on failure name f
+'printf %.0s' copies('w ', 398) 'last'
+f: say condition('c') rc
 </code></pre>
 <pre><code class="language-output">[a  b][c\][d]['e][f'][x;y][$HOME][*][~][&gt;z]
 [a"b][c"d][][x"y "p q"r][s"][t]
@@ -104299,6 +104423,8 @@ say
 v][w
 x]
 [a][b]
+0
+FAILURE 127
 </code></pre>
 <h2 id="the-return-code-1"><a class="header" href="#the-return-code-1">The return code</a></h2>
 <div class="rule" id="r-env.commands.rc"><a href="environment/commands.html#r-env.commands.rc">[env.commands.rc]</a></div>
@@ -104449,25 +104575,26 @@ say rc
 would end with that process, is run by the interpreter in the program instead,
 so that its effect is the program's. These are the commands <code>cd</code>, <code>export</code>,
 <code>set</code> and <code>unset</code>, in lower case, when all of the following hold. The string,
-after any blanks and tabs at its start, begins with the word, directly
-followed by a blank and an argument, or, for <code>cd</code>, by nothing or by blanks
-only. It has none of the characters <code>;</code>, <code>&amp;</code>,
-<code>|</code>, <code>&lt;</code> and <code>&gt;</code>. It is sent as a command clause or by an ADDRESS instruction
-with a command to a native environment, any of those that <a href="environment/commands.html#r-env.commands.names">the first
-rule</a> names, <code>PATH</code> included. Which shell that
-environment runs, and whether the host has that shell, plays no part. The
-environment may also be reached under another name it was registered with, or
-by a handler that forwards the command with
-<a href="environment/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command"><code>command</code></a>. No <code>WITH</code> applies to it:
-its clause has none, and no earlier ADDRESS instruction with <code>WITH</code> and no
-command has given the environment one, even one that names only <code>NORMAL</code>. Any
-other string is run as the environment runs every command, by a shell or, for
-<code>PATH</code>, as a program that is searched for, in a process whose effect on the
-program ends with it, so that a tab in place of the blank after the word, a
-capital letter, or a <code>;</code> sends the string that way. A command that the interpreter
-does itself writes nothing, and its return code is set as the rules of the
-four commands say. An ERROR or FAILURE condition it raises names it, in
-<code>CONDITION('D')</code>, without the blanks and tabs before its word, where a
+after any blanks and tabs at its start, begins with the word, directly followed
+by a blank and an argument, or, for <code>cd</code>, by nothing or by blanks only. It has
+none of the characters <code>;</code>, <code>&amp;</code>, <code>|</code>, <code>&lt;</code> and <code>&gt;</code> outside double quotes. Here a
+double quote opens or closes a quoted part, and a backslash, inside one or not,
+takes the meaning of the character after it, so that <code>cd "a;b"</code> and <code>cd a\;b</code>
+hold none. It is sent as a command clause or by an ADDRESS instruction with a
+command to a native environment, any of those that <a href="environment/commands.html#r-env.commands.names">the first
+rule</a> names, <code>PATH</code> included. Which shell that environment
+runs, and whether the host has that shell, plays no part. The environment may
+also be reached under another name it was registered with, or by a handler that
+forwards the command with <a href="environment/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command"><code>command</code></a>. No
+<code>WITH</code> applies to it: its clause has none, and no earlier ADDRESS instruction
+with <code>WITH</code> and no command has given the environment one, even one that names
+only <code>NORMAL</code>. Any other string is run as the environment runs every command, by
+a shell or, for <code>PATH</code>, as a program that is searched for, in a process whose
+effect on the program ends with it, so that a tab in place of the blank after
+the word, a capital letter, or a <code>;</code> sends the string that way. A command that
+the interpreter does itself writes nothing, and its return code is set as the
+rules of the four commands say. An ERROR or FAILURE condition it raises names
+it, in <code>CONDITION('D')</code>, without the blanks and tabs before its word, where a
 command that a shell runs keeps them.</p>
 <pre><code class="language-rexx">call directory '/'
 address system
@@ -104506,6 +104633,15 @@ address a4zq_alias 'cd /usr'
 say directory()
 x = .commandhandler~deregister('a4zq_alias')
 call directory '/'
+x = .commandhandler~register('a4zq_to_path', .to_path~new)
+address a4zq_to_path 'cd /usr'
+say rc directory()
+x = .commandhandler~deregister('a4zq_to_path')
+call directory '/'
+::class to_path inherit CommandHandler
+::method command
+  use arg command, caller
+  return .commandhandler~handler('path')~command(command, caller)
 </code></pre>
 <pre><code class="language-output">/usr
 /
@@ -104519,6 +104655,7 @@ call directory '/'
 /usr
 /usr
 /usr
+0 /usr
 </code></pre>
 <pre><code class="language-rexx">e = 'ENVIRONMENT'
 call directory '/'
@@ -104551,8 +104688,9 @@ program, as <a href="environment/../builtins/directory.html#r-bif.directory.effe
 argument is the rest of the string after the blanks that follow <code>cd</code>; with no
 argument the directory is the value of the environment variable <code>HOME</code>, read
 as any other argument is: unlike <a href="environment/../builtins/directory.html#r-bif.directory.home">DIRECTORY with <code>~</code></a>, a
-value that does not start with a slash is taken from the current directory.
-When the argument as written begins with <code>~</code>, the tilde is read before
+value that does not start with a slash is taken from the current directory. A
+<code>~</code> at the start of that value is an ordinary character, so that <code>HOME</code> set to
+<code>~root</code> names a directory <code>~root</code>. When the argument as written begins with <code>~</code>, the tilde is read before
 anything else. A <code>~</code> alone, or followed by a slash or a blank, stands for the
 value of <code>HOME</code>, which is then read as the rest of the argument is, its double
 quotes and backslashes dropped, but not read again for a <code>~</code>. After a slash
@@ -104599,6 +104737,9 @@ call value 'HOME', '', e
 'cd ~'
 say rc directory()
 call directory '/'
+call value 'HOME', '~root', e
+'cd'
+say rc directory()
 call value 'HOME', old, e
 </code></pre>
 <pre><code class="language-output">[cd] 0 0 /usr
@@ -104627,6 +104768,7 @@ call value 'HOME', old, e
 /
 1 1
 0 /
+2 /
 </code></pre>
 <div class="rule" id="r-env.commands.export"><a href="environment/commands.html#r-env.commands.export">[env.commands.export]</a></div>
 <p><code>export</code> and <code>set</code>, given an argument, set an environment variable of the
@@ -104647,9 +104789,11 @@ at the first other character, which is read as usual. A <code>$</code> that no s
 follows, one before a name longer than that, and one whose <code>{</code> no <code>}</code> closes
 straight after the name, is an ordinary character. A quote that nothing
 closes runs to the end of the string. Blanks are kept wherever they are, and a
-<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing, and neither
-does one whose name is empty, <code>export =3</code> for one, which answers 0 (<a href="environment/commands.html#r-env.commands.deviation.149">the
-deviation rule</a>). <code>export</code> and <code>set</code> with no
+<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing,
+and neither does one whose name is empty, <code>export =3</code> for one, which answers 0
+(<a href="environment/commands.html#r-env.commands.deviation.149">the deviation rule</a>). A string without <code>=</code> that
+holds a <code>|</code> or a <code>&gt;</code> within double quotes or after a backslash is not done by
+the interpreter, but run as any other string is. <code>export</code> and <code>set</code> with no
 argument are run by the shell.</p>
 <pre><code class="language-rexx">e = 'ENVIRONMENT'
 address system
@@ -104673,6 +104817,7 @@ call t 'export A4ZQ_X17=\$A4ZQ_H \"\\a\', 'A4ZQ_X17'
 call t 'export A4ZQ_X18=a$ $- ${A4ZQ_H ${-}', 'A4ZQ_X18'
 call t 'export A4ZQ_X19="it''s', 'A4ZQ_X19'
 call t ' export A4ZQ_X20=1', 'A4ZQ_X20'
+call t 'export A4ZQ_X21="a;b"\|c', 'A4ZQ_X21'
 'test "${A4ZQ_X14+set}" = set'
 say 'set but null' rc
 exit
@@ -104706,13 +104851,18 @@ t: procedure expose e
 [export A4ZQ_X18=a$ $- ${A4ZQ_H ${-}] 0  [a$ $- ${A4ZQ_H ${-}]
 [export A4ZQ_X19="it's] 0  [it's]
 [ export A4ZQ_X20=1] 0  [1]
+[export A4ZQ_X21="a;b"\|c] 0  [a;b|c]
 set but null 0
 </code></pre>
 <div class="rule" id="r-env.commands.unset"><a href="environment/commands.html#r-env.commands.unset">[env.commands.unset]</a></div>
 <p><code>unset</code>, given an argument, removes the environment variable that the rest of
 the string after the blanks names, and answers 0. The whole rest is the name,
 so a blank in it or at its end is part of it, and a name that no variable has
-removes nothing. <code>unset</code> with no argument is run by the shell.</p>
+removes nothing. <code>unset</code> followed only by blanks answers 0 and removes nothing.
+<code>unset</code> alone, one with another character than a blank right after it, and one
+with a <code>=</code> in its argument are run as any other string is. A value that VALUE
+sets, before or afterwards, is the value of the variable and is what a command
+sees, whatever <code>export</code> and <code>unset</code> the interpreter has done.</p>
 <pre><code class="language-rexx">e = 'ENVIRONMENT'
 address system
 do n over .array~of('A4ZQ_U1', 'A4ZQ_U2', 'A4ZQ_U3', 'A4ZQ_U4', 'A4ZQ_W4',,
@@ -104744,18 +104894,12 @@ t: procedure expose e
 [unset A4ZQ_U1] 0  []
 [unset  A4ZQ_U2] 0  []
 </code></pre>
-<div class="rule" id="r-env.commands.deviation.149"><a href="environment/commands.html#r-env.commands.deviation.149">[env.commands.deviation.149]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-149">Deviation 149</a></div>
-<p>Every value that VALUE sets in the <code>ENVIRONMENT</code> is the value of the variable
-afterwards and is what a command sees, whatever <code>export</code> and <code>unset</code> the
-interpreter did before, the one that gives a variable the null string and
-the repeated <code>unset</code> of a name included. An <code>export</code> with an empty name
-changes nothing and answers 0. This is <a href="environment/../deviations.html#deviation-149">Deviation
-149</a>:
-ooRexx loses some of these sets, which ones depending on the in-process
-<code>export</code> and <code>unset</code> commands that the program ran before for any variable, so
-that the second line of the example is empty there. And <code>export =3</code> stores an
-entry whose name is empty.</p>
 <pre><code class="language-rexx">e = 'ENVIRONMENT'
+address path
+do c over .array~of('unset ', 'unset  ', 'unset', 'unset' || '09'x)
+  c
+  say rc
+end
 address system
 call value 'A4ZQ_U', 'u', e
 'export A4ZQ_U='
@@ -104767,15 +104911,30 @@ call value 'A4ZQ_Z', 'w', e
 'unset A4ZQ_Z'
 call value 'A4ZQ_Z', 'w2', e
 say '['value('A4ZQ_Z', , e)']'
+</code></pre>
+<pre><code class="language-output">0
+0
+127
+127
+[u5]
+[w2]
+</code></pre>
+<div class="rule" id="r-env.commands.deviation.149"><a href="environment/commands.html#r-env.commands.deviation.149">[env.commands.deviation.149]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-149">Deviation 149</a></div>
+<p>An <code>export</code> or a <code>set</code> with an empty name changes nothing and answers 0. This is
+<a href="environment/../deviations.html#deviation-149">Deviation 149</a>: ooRexx has the environment run the string, so that a shell
+answers what it says of such a command, 2 for the first one of the example where
+the shell is dash, and <code>PATH</code> 127.</p>
+<pre><code class="language-rexx">address system
 'export =3'
 say rc
-'export A4ZQ_R=a$'
-say '['value('A4ZQ_R', , e)']'
+'set =3'
+say rc
+address path 'export =3'
+say rc
 </code></pre>
-<pre><code class="language-output">[u5]
-[w2]
+<pre><code class="language-output">0
 0
-[a$]
+0
 </code></pre>
 <h2 id="redirection-2"><a class="header" href="#redirection-2">Redirection</a></h2>
 <div class="rule" id="r-env.commands.redirect"><a href="environment/commands.html#r-env.commands.redirect">[env.commands.redirect]</a></div>
@@ -104787,7 +104946,8 @@ and streams that it wrote: the output and error of a shell that answered 127,
 of a program that exited with a nonzero status and of one that a signal ended
 are all there, and so are the empty ones, as stems with the count 0. A
 command that is sent to an environment that does not exist is not run, and
-its redirections are left as they were.</p>
+its redirections are left as they were, as <a href="environment/../instructions/address.html#r-instr.address.with.untaken">the rule of <code>ADDRESS</code></a>
+says.</p>
 <pre><code class="language-rexx">address system
 do c over .array~of('echo out; echo err &gt;&amp;2; exit 3', 'exit 127', ,
     'echo o; kill -s KILL $$')
@@ -105562,8 +105722,9 @@ clause wrote it: in capitals for a symbol, as it is written for a string.
 blank string is sent like any other. The directory holds just those two
 entries, also for a command with a <a href="environment/../instructions/address.html#r-instr.address.with.syntax">redirection</a>.
 A manager that answers <code>1</code> takes the redirection over with the command:
-nothing is read from an <code>INPUT</code> source or written to an <code>OUTPUT</code> or <code>ERROR</code>
-target (the third example). A clause that only names an environment sends
+nothing is read from an <code>INPUT</code> source, and an <code>OUTPUT</code> or <code>ERROR</code> target is
+not opened, emptied or written (the third example, and
+<a href="environment/../instructions/address.html#r-instr.address.with.untaken">the rule of <code>ADDRESS</code></a>). A clause that only names an environment sends
 nothing. A command that names no environment is sent with the name of the
 current one, which a program starts with as <a href="environment/commands.html#r-env.commands.initial">the initial environment
 rule</a> says. What the manager sets counts only when it
@@ -105655,16 +105816,20 @@ FAILURE false        failure 9
 answer 0 RC          error 4
 answer 0 COMMAND     error 4
 </code></pre>
-<pre><code class="language-rexx">src = 'i.0 = "bad"; address system "cat" with input stem i.; say "not read"'
+<pre><code class="language-rexx">f = 'spec-security-command.tmp'
+src = 'i.0 = "bad"; address system "cat" with input stem i.'
+src = src 'output replace stream ("'f'"); say "not read"'
 r = .routine~new('agent', src)
 r~setSecurityManager(.mgr~new)
 r~call
+say stream(f, 'c', 'query exists') = ''
 exit
 ::class mgr
 ::method command
   return 1
 </code></pre>
 <pre><code class="language-output">not read
+1
 </code></pre>
 <div class="rule" id="r-env.security.names"><a href="environment/security.html#r-env.security.names">[env.security.names]</a></div>
 <p>The checkpoints <code>LOCAL</code> and <code>ENVIRONMENT</code> are sent as <a href="environment/../classes/routine.html#r-class.routine.setsecuritymanager.local">the class
@@ -112369,7 +112534,7 @@ rarely or not at all.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-10">D10</a>, <a href="concurrency/../deviations.html#deviation-12">D12</a>, <a href="concurrency/../deviations.html#deviation-21">D21</a>, <a href="concurrency/../deviations.html#deviation-162">D162</a>, <a href="concurrency/../deviations.html#deviation-245">D245</a>, <a href="concurrency/../deviations.html#deviation-246">D246</a></p>
+<p class="deviations">Deviations: <a href="concurrency/../deviations.html#deviation-10">D10</a>, <a href="concurrency/../deviations.html#deviation-12">D12</a>, <a href="concurrency/../deviations.html#deviation-21">D21</a>, <a href="concurrency/../deviations.html#deviation-162">D162</a>, <a href="concurrency/../deviations.html#deviation-237">D237</a>, <a href="concurrency/../deviations.html#deviation-245">D245</a>, <a href="concurrency/../deviations.html#deviation-246">D246</a></p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -113438,9 +113603,10 @@ rule</a>). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then <code>-4</code>; for a command that a
-handler written in Rexx forwards, that wait is in the method <code>command</code> of
-<code>NativeCommandHandler</code>, which is written in Rexx and takes the HALT itself
-(<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">Deviation 237</a>). SIGINT and
+handler written in Rexx forwards, <code>-4</code> is also what the method <code>command</code> of
+<code>NativeCommandHandler</code> answers the handler, and the code that issued the
+command takes the HALT (<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the rule</a>).
+ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
 <code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
@@ -113582,6 +113748,21 @@ its flag: the wait for its result is not one that the signal ended. In
 ooRexx that program writes its first line and then waits for ever for the
 result of the first message.</p>
 </blockquote>
+<div class="rule" id="r-conc.halt.deviation.237"><a href="concurrency/halt.html#r-conc.halt.deviation.237">[conc.halt.deviation.237]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-237">Deviation 237</a></div>
+<p>Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as <code>lineOut</code> of the stream that a <a href="concurrency/../classes/commandcontext.html#r-class.commandcontext.output"><code>CommandContext</code></a>
+gives a handler for a command's output, and <code>register</code> of <code>CommandHandler</code>.
+A HALT that a signal asks for while one of them runs is taken at one of its
+clause boundaries, as in any method written in Rexx, and since the method does
+not trap it, it becomes <code>SYNTAX 4.1</code> in the code that sent the message
+(<a href="concurrency/../deviations.html#deviation-237">Deviation 237</a>). With Ctrl-C while a handler writes its command's output a line
+at a time, ooRexx's handler takes the HALT in its own code in some runs and as
+<code>SYNTAX 4.1</code> in others; correxxt's takes <code>SYNTAX 4.1</code> in nearly every run,
+since nearly all of the time is spent inside <code>lineOut</code>. A HALT during the wait
+of a forwarded command, or while the interpreter makes the <code>CommandContext</code> of
+a command, is the HALT of the code that issued the command in both (<a href="concurrency/../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the
+rule</a>). No example tests this rule,
+since where the signal comes depends on timing.</p>
 <div class="rule" id="r-conc.halt.deviation.12"><a href="concurrency/halt.html#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a> <a class="deviation-link" href="concurrency/../deviations.html#deviation-12">Deviation 12</a></div>
 <p>A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any
@@ -159438,14 +159619,10 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.148"><code>env.commands.deviation.148</code></a>.</p>
-<h2 id="deviation-149"><a class="header" href="#deviation-149">149. Environment variables set after <code>export</code> and <code>unset</code></a></h2>
-<p>Every set that VALUE makes in the <code>ENVIRONMENT</code> is kept, whatever <code>export</code> and
-<code>unset</code> the interpreter did before, and <code>export</code> with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process <code>export</code> and
-<code>unset</code> commands, which ones depending on what the program ran before for
-any variable (the second <code>unset</code> of a name among them), so that the variable
-has no value afterwards. For <code>export</code> with an empty name it stores an entry
-with no name.</p>
+<h2 id="deviation-149"><a class="header" href="#deviation-149">149. An <code>export</code> or <code>set</code> with an empty name</a></h2>
+<p><code>export =3</code> and <code>set =3</code> change nothing and answer 0. ooRexx has the environment
+run the string, so that <code>sh</code> answers 2 for the first and <code>PATH</code> 127 for both
+(<a href="environment/commands.html#r-env.commands.deviation.149">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.149"><code>env.commands.deviation.149</code></a>.</p>
 <h2 id="deviation-150"><a class="header" href="#deviation-150">150. An INTERPRET in a line read at an interactive trace stop</a></h2>
 <p>The clauses of a string that an INTERPRET in such a line runs are not traced,
@@ -160284,29 +160461,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).</p>
 <p class="deviation-uses">Stated in <a href="environment/search.html#r-env.search.required.deviation.236"><code>env.search.required.deviation.236</code></a>.</p>
-<h2 id="deviation-237"><a class="header" href="#deviation-237">237. A HALT during a forwarded command is taken in the method that forwards it</a></h2>
-<p>The classes of the interpreter that correxxt writes in Rexx behave as methods
-written in Rexx do in all that a program can see apart from their speed: the
-conditions they raise or leave untrapped, the HALT they take at their own
-clause boundaries, and the lines they add to a traceback. A HALT that a signal
-asks for while one of their methods runs is taken in that method and, where the
-method does not trap it, becomes <code>SYNTAX 4.1</code> in the code that sent the
-message. The method <code>command</code> of <code>NativeCommandHandler</code> is one of them
-(<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">rule</a>): a HALT that a signal asks
-for while it waits for the command it forwards ends that wait, and RC is <code>-4</code>,
-as for a command issued directly, but the HALT is taken in <code>command</code> and becomes
-<code>SYNTAX 4.1</code> in the handler that called it. The code that issued the command
-takes no HALT. So is the method <code>init</code> of the <code>CommandContext</code> that the
-interpreter makes for a command before it sends it to a handler written in
-Rexx: a HALT asked for while it runs becomes <code>SYNTAX 4.1</code> of the clause that
-issued the command. ooRexx's methods are native: the wait ends, RC is <code>0</code>, the
-handler sees nothing, and the code that issued the command takes the HALT, as
-it does for a command issued directly. A signal that comes while the clause that
-issues the command is evaluated, before any of these methods has been entered,
-asks for a HALT of the code that issued it in both: the forwarded command runs
-to its end, and that code takes the HALT afterwards. Ruled by the owner on
-2026-12-17 (#1799).</p>
-<p class="deviation-uses">Stated in <a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237"><code>class.nativecommandhandler.deviation.237</code></a>. Cited in <a href="concurrency/halt.html">Halt and program end</a>.</p>
+<h2 id="deviation-237"><a class="header" href="#deviation-237">237. A HALT inside a method correxxt writes in Rexx</a></h2>
+<p>Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as <code>lineOut</code> of a command's output stream and <code>register</code> of
+<code>CommandHandler</code>. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes <code>SYNTAX 4.1</code> in the code
+that sent the message (<a href="concurrency/halt.html#r-conc.halt.deviation.237">rule</a>). ooRexx takes such a
+HALT in the calling code in some runs and as <code>SYNTAX 4.1</code> in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and <code>SYNTAX 4.1</code> in the other 3, and
+correxxt's took <code>SYNTAX 4.1</code> in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's <code>CommandContext</code>, is the
+HALT of the code that issued the command in both
+(<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">rule</a>); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.237"><code>conc.halt.deviation.237</code></a>.</p>
 <h2 id="deviation-238"><a class="header" href="#deviation-238">238. A package native code loads is answered before another activity's prologue ends</a></h2>
 <p>A load of a package by native code through the interface's <code>LoadPackage</code> or
 <code>LoadPackageFromData</code>, while another activity runs that package's prologue,

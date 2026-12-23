@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-206">D206</a>, <a href="../deviations.html#deviation-237">D237</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-206">D206</a></p>
 <p>Some command environments are not written in Rexx: the environment <code>SYSTEM</code>,
 which runs commands in the host's shell, the environments that name a shell,
 and those that an application that hosts the interpreter adds. A
@@ -486,25 +486,23 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output">SYNTAX 98.907
 SYNTAX 98.907
 </code></pre>
-<div class="rule" id="r-class.nativecommandhandler.deviation.237"><a href="#r-class.nativecommandhandler.deviation.237">[class.nativecommandhandler.deviation.237]</a> <a class="deviation-link" href="../deviations.html#deviation-237">Deviation 237</a></div>
-<p><code>command</code> is a method written in Rexx, and a HALT reaches it as it reaches any
-other (<a href="../deviations.html#deviation-237">Deviation 237</a>).
-A HALT that a signal asks for while it waits for the command it forwards ends
-the wait as it ends the wait for a command issued directly (<a href="../concurrency/halt.html#r-conc.halt.deviation.10">the
-rule</a>), and is taken in <code>command</code>. The method does
-not trap it, so it becomes <code>SYNTAX 4.1</code> in the code that called <code>command</code>, the
-handler written in Rexx, which can trap it there. The return code of the
-command, <code>-4</code>, is RC of the command that <code>caller</code> stands for, with the ERROR
-that a return code other than zero raises, whatever the handler answers (<a href="#r-class.nativecommandhandler.command">the
-rule</a>). The code that issued the command
-takes no HALT for that signal. A signal that comes while the clause that issues
-the command is evaluated asks for a HALT of the code running it (<a href="../concurrency/halt.html#r-conc.halt.signal">the
-rule</a>): it ends no wait inside the handler or inside
-<code>command</code>, so the command runs to its end, and that code takes the HALT when the
-handler has returned. ooRexx's <code>command</code> is native: a signal while it waits ends
-the wait, RC is <code>0</code>, the handler sees no condition, and the code that issued
-the command takes the HALT as it does for a command issued directly, so that in
-the example ooRexx prints <code>rc 0</code> and then <code>halted at 4</code>.</p>
+<div class="rule" id="r-class.nativecommandhandler.command.halt"><a href="#r-class.nativecommandhandler.command.halt">[class.nativecommandhandler.command.halt]</a></div>
+<p>A HALT that a signal asks for while <code>command</code> waits for the command it forwards
+ends the wait as it ends the wait for a command issued directly (<a href="../concurrency/halt.html#r-conc.halt.deviation.10">the
+rule</a>), and it is a HALT of the code that issued the
+command that <code>caller</code> stands for, which takes it at the end of the clause that
+issued the command, as one asked for while that clause runs (<a href="../concurrency/halt.html#r-conc.halt.sent">the
+rule</a>): a <code>SIGNAL ON HALT</code> trap there takes it at that
+clause, a <code>CALL ON HALT</code> trap calls its handler as for any HALT asked for while
+a clause runs, and with no trap it is <code>SYNTAX 4.1</code> of that clause. The handler
+sees no condition: <code>command</code> answers the return code, and the handler runs to
+its end before that code takes the HALT. A HALT asked for while the interpreter
+makes the <code>CommandContext</code> for a command that it sends to a handler written in
+Rexx is that code's too. A signal while the handler itself waits, as in
+<code>SysSleep</code>, asks for a HALT of the handler, as for any code that waits (<a href="../concurrency/halt.html#r-conc.halt.signal">the
+signal rule</a>). In the example the handler traps HALT and
+SYNTAX and takes neither, and the program's <code>CALL ON HALT</code> trap is called after
+the clause that follows the command.</p>
 <pre><code class="language-rexx">f = SysTempFileName('nch-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -519,7 +517,7 @@ call SysFileDelete f
 call on halt name h
 x = .commandhandler~register('system', .fwd~new(.commandhandler~handler('system')))
 address system 'kill -INT $PPID; sleep 1'
-say 'rc' rc
+say 'the program goes on'
 exit
 h: say 'halted at' sigl
 return
@@ -530,15 +528,19 @@ return
 ::method command
   expose below
   use arg command, caller
+  signal on halt name stopped
   signal on syntax name stopped
-  return below~command(command, caller)
+  r = below~command(command, caller)
+  say 'the handler goes on'
+  return r
 stopped:
-  say 'the handler took' condition('o')~code
+  say 'the handler took' condition('c')
   return 'stopped'
 ::END
 </code></pre>
-<pre><code class="language-output">the handler took 4.1
-rc -4
+<pre><code class="language-output">the handler goes on
+the program goes on
+halted at 4
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> As in the examples of <a href="../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>, a

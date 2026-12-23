@@ -301,8 +301,11 @@ number, <code>ERRORTEXT</code>, the text of the error that the <code>ERRORTEXT</
 answers for <code>RC</code>, and <code>MESSAGE</code>, the text with the details of this occurrence.
 <a href="../native/calls.html#r-native.calls.condition-object.code-spelling"><code>RaiseConditionObject</code></a> keeps the spelling
 of the supplied <code>CODE</code>.
-ERROR and FAILURE have <code>RC</code>, the return code of the command. The texts of the
-messages are not specified, and the entry <code>RESULT</code> is not specified here.</p>
+ERROR and FAILURE have <code>RC</code>, the return code of the command. Those of a command
+that a shell or <code>PATH</code> ran have <code>RESULT</code> too, with the same value, and those of a
+command to an environment that does not exist have no <code>RESULT</code> (the last
+example). The texts of the messages are not specified, and the entry <code>RESULT</code> of
+other conditions is not specified here.</p>
 <pre><code class="language-rexx">address system
 call on error name h
 call on failure name h
@@ -405,6 +408,39 @@ h: say arg(1)~hasindex('ADDITIONAL')
 </code></pre>
 <pre><code class="language-output">1 0
 0
+</code></pre>
+<pre><code class="language-rexx">do command over .array~of("system 'exit 3'", "system 'exit 127'",,
+    "path 'a4zq_none_cmd'", "nosuchenv 'x'")
+  do name over .array~of('error', 'failure')
+    call show command, name
+  end
+end
+call on failure name h
+address nosuchenv 'x'
+exit
+h: say 'CALL' condition('o')~hasIndex('RESULT')
+  return
+show: procedure
+  if arg(2) = 'error' then signal on error name e
+  else signal on failure name e
+  interpret 'address' arg(1)
+  say arg(1) arg(2)': none'
+  return
+e: o = condition('o')
+  if o~hasIndex('RESULT') then result = 'RESULT' o~result
+  else result = 'no RESULT'
+  say arg(1) o~condition 'RC' o~rc result
+  return
+</code></pre>
+<pre><code class="language-output">system 'exit 3' ERROR RC 3 RESULT 3
+system 'exit 3' failure: none
+system 'exit 127' ERROR RC 127 RESULT 127
+system 'exit 127' FAILURE RC 127 RESULT 127
+path 'a4zq_none_cmd' ERROR RC 127 RESULT 127
+path 'a4zq_none_cmd' FAILURE RC 127 RESULT 127
+nosuchenv 'x' ERROR RC 30 no RESULT
+nosuchenv 'x' FAILURE RC 30 no RESULT
+CALL 0
 </code></pre>
 <div class="rule" id="r-cond.information.object.unpositioned"><a href="#r-cond.information.object.unpositioned">[cond.information.object.unpositioned]</a></div>
 <p>A condition that no level of Rexx code positions has no <code>POSITION</code> or

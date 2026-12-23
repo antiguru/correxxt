@@ -1272,14 +1272,10 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.148"><code>env.commands.deviation.148</code></a>.</p>
-<h2 id="deviation-149"><a class="header" href="#deviation-149">149. Environment variables set after <code>export</code> and <code>unset</code></a></h2>
-<p>Every set that VALUE makes in the <code>ENVIRONMENT</code> is kept, whatever <code>export</code> and
-<code>unset</code> the interpreter did before, and <code>export</code> with an empty name changes
-nothing. ooRexx loses some sets of VALUE that follow in-process <code>export</code> and
-<code>unset</code> commands, which ones depending on what the program ran before for
-any variable (the second <code>unset</code> of a name among them), so that the variable
-has no value afterwards. For <code>export</code> with an empty name it stores an entry
-with no name.</p>
+<h2 id="deviation-149"><a class="header" href="#deviation-149">149. An <code>export</code> or <code>set</code> with an empty name</a></h2>
+<p><code>export =3</code> and <code>set =3</code> change nothing and answer 0. ooRexx has the environment
+run the string, so that <code>sh</code> answers 2 for the first and <code>PATH</code> 127 for both
+(<a href="environment/commands.html#r-env.commands.deviation.149">rule</a>).</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.149"><code>env.commands.deviation.149</code></a>.</p>
 <h2 id="deviation-150"><a class="header" href="#deviation-150">150. An INTERPRET in a line read at an interactive trace stop</a></h2>
 <p>The clauses of a string that an INTERPRET in such a line runs are not traced,
@@ -2118,29 +2114,22 @@ different packages, and runs the prologue of one of them or of both. Loads of
 the name that do not overlap answer one package on both. Ruled by the
 owner on 2026-12-17 (#1757).</p>
 <p class="deviation-uses">Stated in <a href="environment/search.html#r-env.search.required.deviation.236"><code>env.search.required.deviation.236</code></a>.</p>
-<h2 id="deviation-237"><a class="header" href="#deviation-237">237. A HALT during a forwarded command is taken in the method that forwards it</a></h2>
-<p>The classes of the interpreter that correxxt writes in Rexx behave as methods
-written in Rexx do in all that a program can see apart from their speed: the
-conditions they raise or leave untrapped, the HALT they take at their own
-clause boundaries, and the lines they add to a traceback. A HALT that a signal
-asks for while one of their methods runs is taken in that method and, where the
-method does not trap it, becomes <code>SYNTAX 4.1</code> in the code that sent the
-message. The method <code>command</code> of <code>NativeCommandHandler</code> is one of them
-(<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">rule</a>): a HALT that a signal asks
-for while it waits for the command it forwards ends that wait, and RC is <code>-4</code>,
-as for a command issued directly, but the HALT is taken in <code>command</code> and becomes
-<code>SYNTAX 4.1</code> in the handler that called it. The code that issued the command
-takes no HALT. So is the method <code>init</code> of the <code>CommandContext</code> that the
-interpreter makes for a command before it sends it to a handler written in
-Rexx: a HALT asked for while it runs becomes <code>SYNTAX 4.1</code> of the clause that
-issued the command. ooRexx's methods are native: the wait ends, RC is <code>0</code>, the
-handler sees nothing, and the code that issued the command takes the HALT, as
-it does for a command issued directly. A signal that comes while the clause that
-issues the command is evaluated, before any of these methods has been entered,
-asks for a HALT of the code that issued it in both: the forwarded command runs
-to its end, and that code takes the HALT afterwards. Ruled by the owner on
-2026-12-17 (#1799).</p>
-<p class="deviation-uses">Stated in <a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237"><code>class.nativecommandhandler.deviation.237</code></a>. Cited in <a href="concurrency/halt.html">Halt and program end</a>.</p>
+<h2 id="deviation-237"><a class="header" href="#deviation-237">237. A HALT inside a method correxxt writes in Rexx</a></h2>
+<p>Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as <code>lineOut</code> of a command's output stream and <code>register</code> of
+<code>CommandHandler</code>. A HALT that a signal asks for while one of them runs is taken
+in it, as in any method written in Rexx, and becomes <code>SYNTAX 4.1</code> in the code
+that sent the message (<a href="concurrency/halt.html#r-conc.halt.deviation.237">rule</a>). ooRexx takes such a
+HALT in the calling code in some runs and as <code>SYNTAX 4.1</code> in others: with
+Ctrl-C after one second while a handler writes lines in a loop, ooRexx r14230's
+handler took the HALT in 3 runs of 6 and <code>SYNTAX 4.1</code> in the other 3, and
+correxxt's took <code>SYNTAX 4.1</code> in all 6. A HALT during the wait of a forwarded
+command, or while the interpreter makes a command's <code>CommandContext</code>, is the
+HALT of the code that issued the command in both
+(<a href="classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">rule</a>); this Deviation covered
+those too until #2106. Ruled by the owner on 2026-12-17 (#1799), and narrowed
+on 2026-12-23 (#2106).</p>
+<p class="deviation-uses">Stated in <a href="concurrency/halt.html#r-conc.halt.deviation.237"><code>conc.halt.deviation.237</code></a>.</p>
 <h2 id="deviation-238"><a class="header" href="#deviation-238">238. A package native code loads is answered before another activity's prologue ends</a></h2>
 <p>A load of a package by native code through the interface's <code>LoadPackage</code> or
 <code>LoadPackageFromData</code>, while another activity runs that package's prologue,

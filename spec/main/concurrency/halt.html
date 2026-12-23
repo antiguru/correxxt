@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-12">D12</a>, <a href="../deviations.html#deviation-21">D21</a>, <a href="../deviations.html#deviation-162">D162</a>, <a href="../deviations.html#deviation-245">D245</a>, <a href="../deviations.html#deviation-246">D246</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-10">D10</a>, <a href="../deviations.html#deviation-12">D12</a>, <a href="../deviations.html#deviation-21">D21</a>, <a href="../deviations.html#deviation-162">D162</a>, <a href="../deviations.html#deviation-237">D237</a>, <a href="../deviations.html#deviation-245">D245</a>, <a href="../deviations.html#deviation-246">D246</a></p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -1244,9 +1244,10 @@ rule</a>). The first such
 wait that the activity begins after the HALT was asked for and before it takes
 it, in the call it was running then, ends at once in the same way. The HALT
 ends the wait for a command too, and RC is then <code>-4</code>; for a command that a
-handler written in Rexx forwards, that wait is in the method <code>command</code> of
-<code>NativeCommandHandler</code>, which is written in Rexx and takes the HALT itself
-(<a href="../classes/nativecommandhandler.html#r-class.nativecommandhandler.deviation.237">Deviation 237</a>). SIGINT and
+handler written in Rexx forwards, <code>-4</code> is also what the method <code>command</code> of
+<code>NativeCommandHandler</code> answers the handler, and the code that issued the
+command takes the HALT (<a href="../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the rule</a>).
+ooRexx's RC for a forwarded command changes from run to run. SIGINT and
 SIGTERM halt the program with <code>4.1</code> even when SIGHUP is ignored, as under
 <code>nohup</code>; ooRexx installs no handler then and the signal ends it, and no
 example tests that. A wait for the result or the end of a message, or for the lock of an object, is
@@ -1388,6 +1389,21 @@ its flag: the wait for its result is not one that the signal ended. In
 ooRexx that program writes its first line and then waits for ever for the
 result of the first message.</p>
 </blockquote>
+<div class="rule" id="r-conc.halt.deviation.237"><a href="#r-conc.halt.deviation.237">[conc.halt.deviation.237]</a> <a class="deviation-link" href="../deviations.html#deviation-237">Deviation 237</a></div>
+<p>Some methods of the interpreter's own classes are written in Rexx in correxxt,
+such as <code>lineOut</code> of the stream that a <a href="../classes/commandcontext.html#r-class.commandcontext.output"><code>CommandContext</code></a>
+gives a handler for a command's output, and <code>register</code> of <code>CommandHandler</code>.
+A HALT that a signal asks for while one of them runs is taken at one of its
+clause boundaries, as in any method written in Rexx, and since the method does
+not trap it, it becomes <code>SYNTAX 4.1</code> in the code that sent the message
+(<a href="../deviations.html#deviation-237">Deviation 237</a>). With Ctrl-C while a handler writes its command's output a line
+at a time, ooRexx's handler takes the HALT in its own code in some runs and as
+<code>SYNTAX 4.1</code> in others; correxxt's takes <code>SYNTAX 4.1</code> in nearly every run,
+since nearly all of the time is spent inside <code>lineOut</code>. A HALT during the wait
+of a forwarded command, or while the interpreter makes the <code>CommandContext</code> of
+a command, is the HALT of the code that issued the command in both (<a href="../classes/nativecommandhandler.html#r-class.nativecommandhandler.command.halt">the
+rule</a>). No example tests this rule,
+since where the signal comes depends on timing.</p>
 <div class="rule" id="r-conc.halt.deviation.12"><a href="#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a> <a class="deviation-link" href="../deviations.html#deviation-12">Deviation 12</a></div>
 <p>A HALT that a signal asks for while the program waits for a command whose
 output or error is redirected ends that wait as it ends the wait for any
