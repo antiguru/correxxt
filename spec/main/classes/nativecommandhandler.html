@@ -340,6 +340,38 @@ trapped ERROR 3 exit 3 0
 LOGGER 0
 93.901
 </code></pre>
+<div class="rule" id="r-class.nativecommandhandler.command.wait"><a href="#r-class.nativecommandhandler.command.wait">[class.nativecommandhandler.command.wait]</a></div>
+<p>While the forwarded command runs, the other activities of the program go on, as
+they do while a command that is issued directly runs, and they may use the
+<code>CommandContext</code> of the command as far as <a href="commandcontext.html#r-class.commandcontext.valid">its own
+rules</a> let them. In the example another activity
+wakes and asks the context for its environment, and writes both before the
+command ends.</p>
+<pre><code class="language-rexx">h = .passon~new
+x = .commandhandler~register('spec_nch_wait', h)
+m = .other~new~start('look', h)
+address spec_nch_wait 'sleep 2; echo the command ends'
+say 'rc' rc
+x = m~result
+::class passon inherit CommandHandler
+::attribute context unguarded
+::method command unguarded
+  expose context
+  use arg command, context
+  return .commandhandler~handler('system')~command(command, context)
+::class other
+::method look
+  use arg h
+  call SysSleep 0.5
+  say 'another activity sees' h~context~environment
+</code></pre>
+<pre><code class="language-output">another activity sees SPEC_NCH_WAIT
+the command ends
+rc 0
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> The example uses the command <code>sleep</code>, which a Unix shell has.</p>
+</blockquote>
 <h2 id="covering-and-removing"><a class="header" href="#covering-and-removing">Covering and removing</a></h2>
 <div class="rule" id="r-class.nativecommandhandler.environment"><a href="#r-class.nativecommandhandler.environment">[class.nativecommandhandler.environment]</a></div>
 <p>A native environment is an environment like any other for the class methods of
