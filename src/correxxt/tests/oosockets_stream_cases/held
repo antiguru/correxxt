@@ -207,6 +207,33 @@ out> 10 one
 out> 5 5 [two] READY:
 out> [] NOTREADY:closed
 
+# the same with linger set: the lingering close keeps what had come too
+program
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+s~linger = 1
+c~lineOut("one")
+loop 100 while s~available < 5; call SysSleep 0.05; end
+c~lineOut("two")
+loop 100 while s~available < 10; call SysSleep 0.05; end
+say s~available s~lineIn
+c~close
+say s~close
+call on notready name caught
+say s~chars s~available "["s~lineIn"]" s~description
+say "["s~lineIn"]" s~description
+srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+----
+rc> 0
+out> 10 one
+out> READY:
+out> 5 5 [two] READY:
+out> [] NOTREADY:closed
+
 # failure: a reset's own name and kind, the socket's host and port in the
 # first item, a new Array each time, and a write's failure too
 program

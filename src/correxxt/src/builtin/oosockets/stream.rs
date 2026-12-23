@@ -514,11 +514,12 @@ impl Connection {
     /// Takes in what has come and the system still holds, without waiting
     /// and up to [`DISCARD_AT_MOST`] bytes, so that the closed socket reads
     /// it as `available` counted it (`r[oosockets.tcpsocket.close]`). The
-    /// transport drops what has come past that when it closes. Only a socket
-    /// without TLS takes in: `available` counts no bytes that TLS holds
-    /// undecrypted, and taking them in could go on with a handshake.
+    /// transport drops what has come past that when it closes. A shut input
+    /// takes nothing in, as it keeps nothing. Neither does a socket with TLS:
+    /// `available` counts no bytes that TLS holds undecrypted, and taking
+    /// them in could go on with a handshake.
     fn take_in_before_close(&mut self) {
-        if self.transport.as_ref().is_some_and(Transport::is_tls) {
+        if self.input_shut || self.transport.as_ref().is_some_and(Transport::is_tls) {
             return;
         }
         let most = self.unread().len().saturating_add(DISCARD_AT_MOST);
