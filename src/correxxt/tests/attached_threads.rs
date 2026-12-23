@@ -923,6 +923,39 @@ fn a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop() 
     );
 }
 
+/// An attached thread's guarded `POKE` is served while the main program's guarded method waits in a
+/// call into the extension, so no activity runs as the thread becomes the second one, and the lock
+/// the method took before counts all the same: `POKE` waits for the method's end.
+// spec: native.threads.attach.deviation.178
+#[test]
+fn a_callback_served_during_a_call_waits_for_a_guard_the_caller_holds() {
+    assert_eq!(
+        run("attach-callguard", "callguard.rex"),
+        (
+            "hold ends\npoke, held is 0\ndone\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An attached thread's message arrives during the main program's call into the extension and makes
+/// a longer one, which other activities run during. The main program, whose call returns first, is
+/// not one of them until the message has ended. The oracle lets it go on at once, so it is not
+/// asked.
+// spec: native.threads.attach.deviation.178
+#[test]
+fn a_callbacks_own_call_keeps_the_activity_it_stopped_waiting() {
+    assert_eq!(
+        run_ours("attach-callcalls", "callcalls.rex"),
+        (
+            "message begins\nguarded\nmessage ends\nmain goes on\nhold ends\ndone\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
 /// [`a_callback_sent_again_for_a_guard_others_keep_taking_runs_before_they_stop`] while a third
 /// activity's calls, which outlast a slice, have another thread run the two that take turns: the
 /// guard is released there to the activity that `POKE` stopped. The oracle agrees under the gate.

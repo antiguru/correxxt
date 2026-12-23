@@ -1334,6 +1334,35 @@ fn a_halt_or_trace_request_to_a_closed_inbox_posts_nothing() {
     );
 }
 
+/// A callback that runs in a call's vacancy files the call's return, and the vacancy is then handed
+/// to a thread that serves it: the caller is ready as that thread begins, and nothing counts as in
+/// flight, so the thread hands the baton on rather than idling for a return that has come.
+// spec: native.threads.blocking
+#[test]
+fn a_return_filed_before_its_vacancy_is_served_readies_the_caller() {
+    use super::MAIN;
+
+    for returns_first in [true, false] {
+        let mut interp = Interp::new();
+        interp.push_vacancy(1);
+        if returns_first {
+            interp.vacancy_returned(MAIN, 1);
+        }
+        assert!(interp.activities.ready.is_empty());
+        interp.begin_strand_above(MAIN, 1, std::thread::current().id());
+        assert_eq!(
+            interp.activities.in_flight,
+            usize::from(!returns_first),
+            "returns first: {returns_first}"
+        );
+        if !returns_first {
+            interp.vacancy_returned(MAIN, 1);
+        }
+        assert_eq!(interp.activities.in_flight, 0);
+        assert_eq!(interp.activities.ready, [MAIN]);
+    }
+}
+
 /// Halt reaches the main and running attached activations. The second attached callback
 /// is already held at that point, but it has no running activation to halt yet.
 // spec: native.threads.halt, native.threads.attach.deviation.178
