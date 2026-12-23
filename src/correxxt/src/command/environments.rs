@@ -770,20 +770,24 @@ impl Interp {
         // (`r[class.nativecommandhandler.command.halt]`). Nothing takes it
         // before the forward returns: the method written in Rexx reaches no
         // clause boundary meanwhile.
+        // The issuer is read before the forward, while `at` still names this
+        // command's state: another activity's command can end meanwhile and
+        // take its state out of the table.
         let forwarding = self.activation().id;
         let depth = self.activity.fragment_depth;
-        let outcome = self.forwarded_outcome(at, kind, name, command);
         let state = &self.environments.states[at];
-        if state.activity == self.running_activity() {
-            let issuer = (state.activation, state.fragment_depth);
-            if let Some(pending) = self.activity.pending_traps.iter_mut().find(|pending| {
+        let issuer = (state.activity == self.running_activity())
+            .then_some((state.activation, state.fragment_depth));
+        let outcome = self.forwarded_outcome(at, kind, name, command);
+        if let Some(issuer) = issuer
+            && let Some(pending) = self.activity.pending_traps.iter_mut().find(|pending| {
                 pending.request
                     && pending.activation == forwarding
                     && pending.fragment_depth == depth
-            }) {
-                pending.activation = issuer.0;
-                pending.fragment_depth = issuer.1;
-            }
+            })
+        {
+            pending.activation = issuer.0;
+            pending.fragment_depth = issuer.1;
         }
         let outcome = outcome?;
         let result = match &outcome.supplied {
