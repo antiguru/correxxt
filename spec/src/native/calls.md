@@ -550,7 +550,8 @@ SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 `GetConditionInfo` gives, also to a routine whose message raised a `SYNTAX`
 condition. A routine that clears such a condition leaves none of its entries
-to a later condition. The condition object is a copy, not the Directory itself.
+to a later condition. The condition object is a copy, not the Directory that
+the condition was raised from.
 
 ```rexx
 d = .directory~new
@@ -638,6 +639,65 @@ h: say 'handler'; return
 
 ```output
 x Array
+```
+
+r[native.calls.condition-object.shared]
+The object that `GetConditionInfo` gives a routine is the condition object
+itself. What the routine puts into it, replaces or removes stays so when a
+CALL ON or SIGNAL ON trap or a CATCH clause takes the condition, and
+CONDITION('D'), the RC variable that the taking sets and, for a condition other
+than `SYNTAX`, the result of the call are those of the object as the routine
+left it. The taking sets the entry `INSTRUCTION`. A `SYNTAX` condition also
+sets `RC`, `ERRORTEXT`, `MESSAGE`, `POSITION`, `PROGRAM`, `PACKAGE` and
+`PROPAGATED` again, and has an empty Array for `ADDITIONAL` where the routine
+removed it. What a condition does whose `CONDITION` entry, or for a `SYNTAX`
+condition whose `CODE` entry, the routine replaced or removed is not specified.
+
+```rexx
+call on error name h
+r = fxconditionput('ERROR', 'RC', .array~of(1, 2))
+say 'after' rc~class~id r
+say 'result' fxconditionput('ERROR', 'RESULT', 'other')
+call fxconditionput 'ERROR', 'DESCRIPTION', 'changed'
+call fxconditionput 'ERROR', 'EXTRA', 'x'
+call fxconditionput 'ERROR', 'POSITION'
+do
+  call fxconditionput 'USER U', 'EXTRA', 'y'
+catch c = user u
+  say c~extra c~instruction c~propagated condition('d')
+end
+signal on error name s
+call fxconditionput 'ERROR', 'RC', 7
+exit
+h: o = condition('o')
+  say 'handler' condition('d') o~instruction o~extra o~hasIndex('POSITION') o~propagated
+  return
+s: say 'signal' rc condition('o')~rc condition('o')~instruction
+signal on syntax name e
+call fxconditionput 'SYNTAX', 'EXTRA', 'z'
+e: o = condition('o'); say o~code o~extra o~rc
+signal on syntax name f
+call fxconditionput 'SYNTAX', 'RC', 5
+f: o = condition('o'); say o~code o~rc rc
+signal on syntax name g
+call fxconditionput 'SYNTAX', 'ADDITIONAL'
+g: say condition('o')~additional~items
+::requires 'specfixture' LIBRARY
+```
+
+```output
+handler described CALL The NIL object 1 0
+after Array res
+result other
+handler described CALL The NIL object 1 0
+handler changed CALL The NIL object 1 0
+handler described CALL x 1 0
+handler described CALL The NIL object 0 0
+y CATCH 0 described
+signal 7 7 SIGNAL
+40.1 z 40
+40.1 40 40
+0
 ```
 
 r[native.calls.condition-object.frames]
@@ -1425,6 +1485,75 @@ say fxnumeric()
 ```output
 9 0 SCIENTIFIC
 20 2 ENGINEERING
+```
+
+r[native.calls.no-caller]
+A routine that native code calls through `CallRoutine` has no caller. The
+settings it reads are the defaults, so its NUMERIC DIGITS is 9 whatever the
+clause that the native code runs from has set, and it reaches no variables: a
+stem that it is given by name is not found, and SYSDUMPVARIABLES lists nothing.
+This holds for the routines of the libraries that come with the interpreter as
+for any other, and also where no program runs yet, as in a package loader. A
+stem object that it is given is that stem.
+
+```rexx
+numeric digits 5
+x.0 = 2; x.1 = 'b'; x.2 = 'a'
+say rxcalcsqrt(2) fxcallroutine(.routines~sqrt, .array~of(2))
+say fxcallroutine(.routines~sort, .array~of('x.')) x.1 x.2
+say fxcallroutine(.routines~sort, .array~of(x.)) x.1 x.2
+say .local~speccalling.sqrt .local~speccalling.stem
+::routine sqrt external 'LIBRARY rxmath RxCalcSqrt'
+::routine sort external 'LIBRARY rexxutil SysStemSort'
+::requires 'rxmath' LIBRARY
+::requires 'specfixture' LIBRARY
+::requires 'speccalling' LIBRARY
+```
+
+```output
+1.4142 1.41421356
+condition 40.919 b a
+0 a b
+1.41421356 40919
+```
+
+## Objects
+
+r[native.calls.new-array]
+The Array that `NewArray` makes for the size 0 has no dimension yet, as the one
+that [`new`](r:class.array.new) makes without a size. For any other size it has
+one dimension of that size.
+
+```rexx
+say fxnewarray(0)~dimension fxnewarray(0)~items .array~new~dimension .array~new(0)~dimension
+say fxnewarray(3)~dimension fxnewarray(3)~dimension(1) fxnewarray(3)~items
+a = fxnewarray(0); a[2, 2] = 'x'; say a~dimension
+::requires 'specfixture' LIBRARY
+```
+
+```output
+0 0 0 1
+1 3 0
+2
+```
+
+r[native.calls.released]
+An object that a message sent by a native routine answers is held until the
+routine returns or releases its reference to the object. An object that it has
+released, and that nothing else holds, can be collected while the routine
+runs.
+
+```rexx
+say fxstilllives(.t, .g, .false) fxstilllives(.t, .g, .true)
+::requires 'specfixture' LIBRARY
+::class t
+::class g
+::method run class
+  return gc('FORCE')
+```
+
+```output
+1 0
 ```
 
 ## Methods

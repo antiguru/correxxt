@@ -1598,6 +1598,16 @@ impl Interp {
             .is_some_and(|base| base.below == Some(id))
     }
 
+    /// Whether a library routine that runs in Rust, with no activation of its
+    /// own, has a calling activation: one is running, and it is not the one a
+    /// `CallRoutine` or `CallProgram` call in progress was made from. A
+    /// routine that has none reaches no caller's variables and runs with the
+    /// default settings (`r[native.calls.no-caller]`).
+    pub(crate) fn routine_has_caller(&self) -> bool {
+        self.running_activation()
+            .is_some_and(|caller| !self.below_api_base(caller.id))
+    }
+
     /// The depth of the innermost activation that is not an internal call.
     pub(crate) fn first_non_internal_depth(&self) -> usize {
         self.frames()

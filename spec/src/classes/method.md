@@ -1066,6 +1066,38 @@ bad: say arg(1) '=>' condition('o')~code
 .k~method("plain")~isPackage(1) => 93.902
 ```
 
+r[class.method.external-flags]
+A method that a directive binds to a library with `EXTERNAL` answers
+`isGuarded`, `isPackage`, `isPrivate`, `isProtected` and `isAttribute` by the
+options of that directive, as a method written in Rexx does.
+
+```rexx
+do name over .array~of('U', 'G', 'K', 'P', 'R', 'A', 'A=', 'C')
+  m = .k~method(name)
+  say name m~isGuarded m~isPackage m~isPrivate m~isProtected m~isAttribute
+end
+::class k
+::method u unguarded external 'LIBRARY specfixture FxSelf'
+::method g external 'LIBRARY specfixture FxSelf'
+::method k package external 'LIBRARY specfixture FxSelf'
+::method p private external 'LIBRARY specfixture FxSelf'
+::method r protected external 'LIBRARY specfixture FxSelf'
+::attribute a get unguarded external 'LIBRARY specfixture GetFxPartial'
+::attribute a set package external 'LIBRARY specfixture FxObjSet'
+::method c external 'LIBRARY specfixture FxSelf'
+```
+
+```output
+U 0 0 0 0 0
+G 1 0 0 0 0
+K 1 1 0 0 0
+P 1 0 1 0 0
+R 1 0 0 1 0
+A 0 0 0 0 1
+A= 1 1 0 0 1
+C 1 0 0 0 0
+```
+
 r[class.method.isprivate]
 `isPrivate` answers `1` for a private method and `0` for every other. A method
 is private when `PRIVATE` was declared or

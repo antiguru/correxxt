@@ -118,8 +118,9 @@ fn strtod(text: &[u8]) -> f64 {
 }
 
 /// The precision at `position`: a positive whole number, at most
-/// [`MAX_PRECISION`], or where omitted the caller's `NUMERIC DIGITS` capped
-/// the same way. 88.905 for anything that is not a positive whole number.
+/// [`MAX_PRECISION`], or where omitted the caller's `NUMERIC DIGITS`, or the
+/// default for a call that has no caller, capped the same way. 88.905 for
+/// anything that is not a positive whole number.
 fn precision(
     interp: &mut Interp,
     args: &[Option<ObjRef>],
@@ -133,7 +134,8 @@ fn precision(
                 return Err(Raised::native_argument_not_positive(position, &found).into());
             }
         },
-        None => interp.activation().settings.digits(),
+        None if interp.routine_has_caller() => interp.activation().settings.digits(),
+        None => correxxt_num::DEFAULT_DIGITS,
     };
     Ok(digits.min(MAX_PRECISION))
 }

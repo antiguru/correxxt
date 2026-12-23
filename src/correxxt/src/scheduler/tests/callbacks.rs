@@ -244,9 +244,9 @@ fn a_foreign_callbacks_98_983_survives_a_later_clear_or_raise() {
     }
 }
 
-/// A callback whose call's activity a pinned waiter waits for is answered by
-/// the waiter's nested loop: the waiter's thread lends the baton to the
-/// call's thread, which runs the callback.
+/// A callback whose call's activity a pinned waiter waits for is answered
+/// while the waiter waits: the thread that runs the others lends the baton to
+/// the call's thread, which runs the callback.
 #[test]
 fn a_callback_while_the_holder_is_pinned_is_answered() {
     let ran = run(
@@ -260,7 +260,6 @@ fn a_callback_while_the_holder_is_pinned_is_answered() {
     );
     assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
     assert_eq!(ran.stdout(), "b\nsorted 1,2\n");
-    assert_eq!(ran.exits, 1);
     let threads = threads_of(2);
     assert_eq!(threads.len(), 1);
     assert_ne!(

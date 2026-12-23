@@ -50,6 +50,9 @@ pub(crate) struct FakeHost {
     /// Whether the running activity has abandoned every native frame, which
     /// [`Host::runs_frame`] then answers it no longer has.
     pub(crate) abandons: bool,
+    /// How many temporary roots the host holds: a conversion takes one, as
+    /// the interpreter's do.
+    pub(crate) temporaries: usize,
 }
 
 /// A condition a [`FakeHost`] holds.
@@ -84,6 +87,7 @@ impl FakeHost {
             cself: None,
             handlers: Vec::new(),
             abandons: false,
+            temporaries: 0,
         }
     }
 
@@ -197,16 +201,19 @@ impl Host for FakeHost {
         min: i64,
         max: i64,
     ) -> Result<Option<i64>, Raised> {
+        self.temporaries += 1;
         Ok(self
             .number(object)
             .filter(|number| (min..=max).contains(number)))
     }
 
     fn unsigned_integer(&mut self, object: ObjRef, max: u64) -> Result<Option<u64>, Raised> {
+        self.temporaries += 1;
         Ok(self.number(object).filter(|number| *number <= max))
     }
 
     fn logical(&mut self, object: ObjRef) -> Result<Result<bool, ObjRef>, Raised> {
+        self.temporaries += 1;
         let constants = self.constants();
         Ok(if object == constants.true_object {
             Ok(true)
@@ -269,6 +276,7 @@ impl Host for FakeHost {
     }
 
     fn new_string(&mut self, bytes: &[u8]) -> ObjRef {
+        self.temporaries += 1;
         self.text(bytes)
     }
 
@@ -278,6 +286,14 @@ impl Host for FakeHost {
 
     fn locals(&mut self) -> &mut Table {
         &mut self.locals
+    }
+
+    fn mark_temporaries(&mut self) -> usize {
+        self.temporaries
+    }
+
+    fn release_temporaries(&mut self, mark: usize) {
+        self.temporaries = mark;
     }
 
     fn surface(&mut self) -> Option<&mut dyn Surface> {
