@@ -368,14 +368,10 @@ pub(crate) const DEFAULT_DIGITS: usize = 9;
 const _: () =
     assert!(correxxt_cast::u64_from_usize(DEFAULT_DIGITS) == correxxt_num::DEFAULT_DIGITS);
 
-/// The interpreter thread's stack, in bytes.
-#[cfg(target_pointer_width = "64")]
-pub const INTERPRETER_STACK_BYTES: usize = 512 * 1024 * 1024;
-
-/// The interpreter thread's stack on a 32-bit target, in bytes: half the
-/// 64-bit stack, whose frames hold pointers half as wide, so that more than a
-/// handful of interpreter and pool threads fit in the address space.
-#[cfg(not(target_pointer_width = "64"))]
+/// The interpreter thread's stack, in bytes: enough for recursion to go deeper
+/// than on ooRexx with the usual 8 MiB main stack, `INTERPRET` within
+/// `INTERPRET` coming closest, and small enough that more than a handful of
+/// interpreter and pool threads fit in a 32-bit address space.
 pub const INTERPRETER_STACK_BYTES: usize = 256 * 1024 * 1024;
 
 /// A new interpreter's pool.

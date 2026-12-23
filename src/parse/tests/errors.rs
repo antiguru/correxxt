@@ -135,12 +135,12 @@ fn cases() -> Vec<Case> {
     cases
 }
 
-/// Parses on a 512 MiB thread, as `tests/deep.rs` does, so that the nesting
-/// row reaches `MAX_EXPR_DEPTH` before the native stack ends.
+/// Parses on a thread of `PARSER_STACK_BYTES`, as `tests/deep.rs` does, so
+/// that the nesting row reaches `MAX_EXPR_DEPTH` before the native stack ends.
 fn parse(program: &[u8]) -> Result<(), ParseError> {
     let program = program.to_vec();
     std::thread::Builder::new()
-        .stack_size(512 * 1024 * 1024)
+        .stack_size(correxxt_parse::PARSER_STACK_BYTES)
         .spawn(move || parse_program(program).map(|_| ()))
         .expect("spawns")
         .join()

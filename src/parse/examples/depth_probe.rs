@@ -34,7 +34,7 @@ fn main() {
         // `say (((...('a')...)))` with `n` levels of nesting, to measure the
         // parenthesis-descent recursion in `subterm`/`full_subexpression`
         // rather than the flat chain above. `paren_sized` uses
-        // the 512 MiB stack `correxxt`'s public entry point runs on;
+        // `PARSER_STACK_BYTES`, the stack `correxxt` runs on;
         // `paren_default` uses no explicit `stack_size`, i.e. what a
         // `cargo test` thread gets, which is the number that decides
         // whether any of this crate's own tests are near the cliff.
@@ -47,7 +47,7 @@ fn main() {
             let bytes = src.into_bytes();
             let mut builder = std::thread::Builder::new();
             if mode == "paren_sized" {
-                builder = builder.stack_size(512 * 1024 * 1024);
+                builder = builder.stack_size(correxxt_parse::PARSER_STACK_BYTES);
             }
             let handle = builder
                 .spawn(move || match parse_program(bytes) {
@@ -79,10 +79,9 @@ fn main() {
             handle.join().unwrap();
         }
         // `nested_calls_sized`: measuring nested calls only on a default
-        // thread makes the gap look like a small-stack embedder's problem; on
-        // the 512 MiB thread `correxxt`'s public entry point gives, the same construct
-        // aborted above roughly 92,000, which is the sized path the executor
-        // actually runs on.
+        // thread makes the gap look like a small-stack embedder's problem; the
+        // executor runs on a thread of `PARSER_STACK_BYTES`, which this
+        // measures.
         "nested_calls" | "nested_calls_sized" => {
             let mut src = String::from("say ");
             src.push_str(&"f(".repeat(n));
@@ -92,7 +91,7 @@ fn main() {
             let bytes = src.into_bytes();
             let mut builder = std::thread::Builder::new();
             if mode == "nested_calls_sized" {
-                builder = builder.stack_size(512 * 1024 * 1024);
+                builder = builder.stack_size(correxxt_parse::PARSER_STACK_BYTES);
             }
             let handle = builder
                 .spawn(move || match parse_program(bytes) {

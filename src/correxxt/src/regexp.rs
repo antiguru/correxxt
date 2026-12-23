@@ -80,8 +80,9 @@ const STATE_BUDGET: u64 = 2_000_000;
 /// each. Past it, compiling raises `SYNTAX 5` (Deviation 88): the depth is a
 /// limit of the implementation's stack, not of the pattern language, and
 /// ooRexx's own parser runs out of stack between 20000 and 50000 groups. The
-/// interpreter's stack holds about 600000 groups in a release build; the
-/// bound leaves room for a debug build's larger frames.
+/// interpreter's stack holds about 450000 groups in a release build; the
+/// bound leaves room for the larger frames of a build with debug assertions.
+/// A build without optimisation holds fewer groups than the bound.
 const MAX_NESTING: usize = 100_000;
 
 /// A compile error: its code (1 to 6) and the position `!POS` reports, or
