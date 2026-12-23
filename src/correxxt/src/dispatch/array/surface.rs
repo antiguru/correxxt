@@ -60,7 +60,10 @@ fn native_array_is_empty(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let empty = super::array_item_count(interp, receiver)? == 0;
+    // The store as `Queue~items` finds it: made where a subclass's `init`
+    // did not make it.
+    let store = store_of(interp, receiver)?;
+    let empty = super::array_item_count(interp, store)? == 0;
     Ok(Some(crate::eval::logical(empty)))
 }
 

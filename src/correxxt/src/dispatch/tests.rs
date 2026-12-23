@@ -530,6 +530,26 @@ circular resize 1 0\n\
     assert_eq!(run_source(source), (0, out.to_string(), String::new()));
 }
 
+/// A queue whose subclass's `init` does not reach the superclass's has no
+/// store until a method makes one: `isEmpty` makes it as `items` does, and
+/// answers that the queue is empty.
+#[test]
+fn is_empty_on_a_queue_whose_init_made_no_store() {
+    let source = "\
+say .myq~new~isEmpty .myq~new~items .mycq~new~isEmpty .mycq~new~items
+::class myq subclass queue
+::method init
+  nop
+::class mycq subclass circularqueue
+::method init
+  nop
+";
+    assert_eq!(
+        run_source(source),
+        (0, "1 0 1 0\n".to_string(), String::new())
+    );
+}
+
 /// `Array~items`, `Array~isEmpty` and `Queue~items` take the same time on
 /// 100,000 items as on 100, where counting the slots on each call takes about
 /// a thousand times as long (#2072). A debug build checks the kept count only
