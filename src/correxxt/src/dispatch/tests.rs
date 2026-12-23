@@ -2951,7 +2951,7 @@ fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
         .map(|(_, class)| class)
         .collect();
     for class in registered {
-        let id = interp.classes().id_string(class).to_string();
+        let id = String::from_utf8_lossy(interp.classes().id_string(class)).into_owned();
         let held = interp.object_model().held_class(&id);
         assert!(held.is_none_or(|held| held == class), "{id}");
     }

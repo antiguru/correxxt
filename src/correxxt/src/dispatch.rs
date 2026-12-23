@@ -2228,7 +2228,6 @@ impl Interp {
             .expect("a class handle can only have come from the object model")
             .classes
             .object_name(class)
-            .as_bytes()
     }
 
     /// `~defaultName` for a class object -- `The <id> class` -- borrowed out
@@ -2239,7 +2238,6 @@ impl Interp {
             .expect("a class handle can only have come from the object model")
             .classes
             .default_name(class)
-            .as_bytes()
     }
 
     /// Whether every one of [`BASE_CLASS_MESSAGES`] sent to `value` runs a
@@ -2276,7 +2274,7 @@ impl Interp {
 
     /// The id, for any receiver, of the
     /// class whose behaviour answers this object's messages.
-    pub(crate) fn receiver_class_id(&mut self, receiver: ObjRef) -> Option<String> {
+    pub(crate) fn receiver_class_id(&mut self, receiver: ObjRef) -> Option<Vec<u8>> {
         let owner = match self.receiver_behaviour(receiver).ok()? {
             Behaviour::Instance { owner, .. } => owner,
             // A class object's messages resolve against its class behaviour,
@@ -2285,16 +2283,16 @@ impl Interp {
             // `.Array~request("CLASS")` the receiver itself.
             Behaviour::ClassSide(class) => self.classes().class_of(class),
         };
-        Some(self.classes().id_string(owner).to_string())
+        Some(self.classes().id_string(owner).to_vec())
     }
 
     /// `~id` for a class object -- the name it was declared with, case
     /// unmodified -- and `.NIL` for the `.nil` scope a method `setMethod` or
     /// `run` installed carries, which is how the `>I>` line and traceback name
     /// it: `.NIL` is the scope insert of 101.19 for such a method `HM`.
-    pub(crate) fn class_id_text(&self, class: ObjRef) -> &str {
+    pub(crate) fn class_id_text(&self, class: ObjRef) -> &[u8] {
         if class == ObjRef::NIL {
-            return ".NIL";
+            return b".NIL";
         }
         self.object_model
             .as_ref()
@@ -2727,15 +2725,6 @@ impl Interp {
         name: &[u8],
         start_scope: Option<ObjRef>,
     ) -> Option<Resolution> {
-        // Borrowed rather than owned wherever the name is UTF-8, which every
-        // name a program can write is: `from_utf8_lossy` allocates only for
-        // the bytes it has to replace.
-        // `from_utf8` rather than `from_utf8_lossy`: both scan, but this one
-        // has the word-at-a-time ASCII fast path and returns a borrow with no
-        // `Cow`. A name that is not UTF-8 answers `None` here, which is the
-        // same miss the lossy form reached by building a name with
-        // replacement characters that no dictionary holds.
-        let name = std::str::from_utf8(name).ok()?;
         let (scope, method) = match (behaviour, start_scope) {
             (Behaviour::Instance { methods, .. }, None) => {
                 self.classes().lookup_at(methods, name)?
@@ -3128,9 +3117,9 @@ impl Interp {
     /// A method scope's `~id`, [`Interp::class_id_text`]'s rendering: a
     /// primitive `setMethod` or `run` installed under the `.nil` scope is
     /// a built-in method line for HM with scope `.NIL`.
-    pub(crate) fn scope_id(&mut self, scope: ObjRef) -> String {
+    pub(crate) fn scope_id(&mut self, scope: ObjRef) -> Vec<u8> {
         self.object_model();
-        self.class_id_text(scope).to_string()
+        self.class_id_text(scope).to_vec()
     }
 
     /// The class [`Raised::receiver_kind`] names when a primitive method is
@@ -3140,7 +3129,7 @@ impl Interp {
     /// run on a `Stem`, which is a `MapCollection` too, names `Table`.
     /// `fallback` where no borrowed primitive is running: the class the
     /// refusing code serves.
-    pub(crate) fn receiver_kind_name(&mut self, fallback: &str) -> String {
+    pub(crate) fn receiver_kind_name(&mut self, fallback: &str) -> Vec<u8> {
         let home = self
             .activity
             .native_method
@@ -3149,7 +3138,7 @@ impl Interp {
             .filter(|home| *home != ObjRef::NIL);
         match home {
             Some(class) => self.scope_id(class),
-            None => fallback.to_owned(),
+            None => fallback.as_bytes().to_vec(),
         }
     }
 
@@ -5089,7 +5078,7 @@ impl Interp {
     pub(crate) fn blame_native_method(
         &mut self,
         name: &[u8],
-        scope: &str,
+        scope: impl AsRef<[u8]>,
         target: ObjRef,
         arguments: &[Option<ObjRef>],
     ) {
@@ -5101,7 +5090,7 @@ impl Interp {
             executable: None,
             activation: None,
         };
-        self.blame_native_level(Raised::compiled_method_line(name, scope), level);
+        self.blame_native_level(Raised::compiled_method_line(name, scope.as_ref()), level);
     }
 
     /// [`Interp::blame_native_method`] for a method an `EXTERNAL` directive
@@ -5112,7 +5101,7 @@ impl Interp {
     pub(crate) fn blame_external_method(
         &mut self,
         name: &[u8],
-        scope: &str,
+        scope: &[u8],
         method: MethodId,
         target: ObjRef,
         arguments: &[Option<ObjRef>],

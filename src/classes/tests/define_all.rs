@@ -52,10 +52,11 @@ fn answers(g: &ClassGraph, class: u32) -> Vec<String> {
         entries.sort_by_key(|(name, scope, method)| (name.clone(), scope.bits(), method.0));
         seen.push(format!("{entries:?}"));
         for (name, ..) in &entries {
-            seen.push(format!("{name} {:?}", g.lookup_at(handle, name)));
+            let shown = name.escape_ascii();
+            seen.push(format!("{shown} {:?}", g.lookup_at(handle, name)));
             for scope in [OBJECT, MIXIN, BASE, SUB, SUBSUB] {
                 seen.push(format!(
-                    "{name} from {scope} {:?} {:?}",
+                    "{shown} from {scope} {:?} {:?}",
                     g.lookup_from_scope_at(handle, name, id(scope)),
                     g.resolve_super_scope_at(handle, id(scope)),
                 ));

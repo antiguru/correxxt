@@ -14,12 +14,12 @@ pub struct ClassRegistry {
     graph: ClassGraph,
     next_method: u32,
     /// Id string as declared (`~id`), keyed by identity.
-    names: NameMap<ObjRef, String>,
+    names: NameMap<ObjRef, Vec<u8>>,
     /// `~defaultName`, keyed by identity -- see [`ClassRegistry::default_name`].
-    default_names: NameMap<ObjRef, String>,
+    default_names: NameMap<ObjRef, Vec<u8>>,
     /// `~objectName=`'s store for a class object, keyed by identity, holding
     /// only the classes something has renamed.
-    object_names: NameMap<ObjRef, String>,
+    object_names: NameMap<ObjRef, Vec<u8>>,
     /// Uppercased name -> identity, the registry's own lookup direction -- each
     /// class is put into `.environment` under its uppercased name.
     by_name: NameMap<String, ObjRef>,
@@ -61,6 +61,13 @@ impl ClassRegistry {
         id
     }
 
+    /// Gives the class `id` the id string `name` and the default name made of it.
+    fn name_class(&mut self, id: ObjRef, name: &[u8]) {
+        self.names.insert(id, name.to_vec());
+        self.default_names
+            .insert(id, [b"The ".as_slice(), name, b" class"].concat());
+    }
+
     /// Register `id` (already allocated by the caller) as a class
     /// named `name`, and build its graph entry -- `~subclass`/bootstrap
     /// construction plus the environment registration, fused into one call
@@ -74,8 +81,7 @@ impl ClassRegistry {
         metaclass: ObjRef,
     ) {
         self.graph.define_class(id, superclass, kind, metaclass);
-        self.names.insert(id, name.to_string());
-        self.default_names.insert(id, format!("The {name} class"));
+        self.name_class(id, name.as_bytes());
         self.by_name.insert(name.to_ascii_uppercase(), id);
     }
 
@@ -99,14 +105,14 @@ impl ClassRegistry {
     pub fn define_unregistered_class(
         &mut self,
         id: ObjRef,
-        name: &str,
+        name: impl AsRef<[u8]>,
         superclass: Option<ObjRef>,
         kind: ClassKind,
         metaclass: ObjRef,
     ) -> ObjRef {
+        let name = name.as_ref();
         self.graph.define_class(id, superclass, kind, metaclass);
-        self.names.insert(id, name.to_string());
-        self.default_names.insert(id, format!("The {name} class"));
+        self.name_class(id, name);
         id
     }
 
@@ -114,15 +120,15 @@ impl ClassRegistry {
     pub fn define_cloned_class(
         &mut self,
         id: ObjRef,
-        name: &str,
+        name: impl AsRef<[u8]>,
         receiver: ObjRef,
         root: ObjRef,
         metaclass: ObjRef,
     ) -> ObjRef {
+        let name = name.as_ref();
         self.graph
             .define_cloned_class(id, receiver, root, metaclass);
-        self.names.insert(id, name.to_string());
-        self.default_names.insert(id, format!("The {name} class"));
+        self.name_class(id, name);
         id
     }
 
@@ -162,11 +168,11 @@ impl ClassRegistry {
     }
 
     /// See [`ClassGraph::enhance_instance_methods`].
-    pub fn enhance_instance_methods(
+    pub fn enhance_instance_methods<N: AsRef<[u8]>>(
         &mut self,
         class: ObjRef,
         scope: ObjRef,
-        methods: &[(String, Option<MethodId>)],
+        methods: &[(N, Option<MethodId>)],
     ) {
         self.graph.enhance_instance_methods(class, scope, methods);
     }
@@ -188,8 +194,7 @@ impl ClassRegistry {
         metaclass: ObjRef,
     ) -> ObjRef {
         self.graph.define_class(id, superclass, kind, metaclass);
-        self.names.insert(id, name.to_string());
-        self.default_names.insert(id, format!("The {name} class"));
+        self.name_class(id, name.as_bytes());
         self.by_system_name.insert(name.to_ascii_uppercase(), id);
         id
     }
@@ -215,20 +220,20 @@ impl ClassRegistry {
     }
 
     /// `~id` -- the string a class was declared with, unmodified case.
-    pub fn id_string(&self, class: ObjRef) -> &str {
+    pub fn id_string(&self, class: ObjRef) -> &[u8] {
         &self.names[&class]
     }
 
     /// `~defaultName`,
     /// which is the id with `The ` in front and ` class` behind it, and is
     /// what `SAY` prints for a class object.
-    pub fn default_name(&self, class: ObjRef) -> &str {
+    pub fn default_name(&self, class: ObjRef) -> &[u8] {
         &self.default_names[&class]
     }
 
     /// `~objectName` for a class object: what `~objectName=` last stored, or
     /// [`Self::default_name`] for a class nothing has renamed.
-    pub fn object_name(&self, class: ObjRef) -> &str {
+    pub fn object_name(&self, class: ObjRef) -> &[u8] {
         match self.object_names.get(&class) {
             Some(name) => name,
             None => self.default_name(class),
@@ -236,13 +241,14 @@ impl ClassRegistry {
     }
 
     /// The name `~objectName=` last stored for a class object, if any.
-    pub fn set_name(&self, class: ObjRef) -> Option<&str> {
-        self.object_names.get(&class).map(String::as_str)
+    pub fn set_name(&self, class: ObjRef) -> Option<&[u8]> {
+        self.object_names.get(&class).map(Vec::as_slice)
     }
 
     /// `~objectName=` for a class object.
-    pub fn set_object_name(&mut self, class: ObjRef, name: &str) {
-        self.object_names.insert(class, name.to_string());
+    pub fn set_object_name(&mut self, class: ObjRef, name: impl AsRef<[u8]>) {
+        let name = name.as_ref();
+        self.object_names.insert(class, name.to_vec());
     }
 
     /// Every class this registry answers [`Self::lookup`] for, as
@@ -364,7 +370,7 @@ impl ClassRegistry {
     /// termination sweep runs them, **taken out of the registry**.
     pub fn take_uninit_classes_in_sweep_order(&mut self) -> Vec<ObjRef> {
         let mut sweep = self.graph.take_uninit_classes();
-        sweep.sort_by_key(|&class| uninit_bucket(self.id_string(class).as_bytes()));
+        sweep.sort_by_key(|&class| uninit_bucket(self.id_string(class)));
         sweep
     }
 
@@ -446,7 +452,7 @@ impl ClassRegistry {
     /// instance-method dictionary, which retrieves from that dictionary
     /// directly and so answers nothing for an inherited, donated or class-side
     /// name. See [`ClassGraph::has_own_instance_method`].
-    pub fn has_own_instance_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn has_own_instance_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
         self.graph.has_own_instance_method(class, name)
     }
 
@@ -454,7 +460,7 @@ impl ClassRegistry {
     pub fn repoint_instance_method(
         &mut self,
         class: ObjRef,
-        name: &str,
+        name: impl AsRef<[u8]>,
         old: MethodId,
         new: MethodId,
     ) {
@@ -467,7 +473,7 @@ impl ClassRegistry {
     }
 
     /// What `~method` actually reads -- see [`ClassGraph::own_instance_slot`].
-    pub fn own_instance_slot(&self, class: ObjRef, name: &str) -> Option<MethodSlot> {
+    pub fn own_instance_slot(&self, class: ObjRef, name: impl AsRef<[u8]>) -> Option<MethodSlot> {
         self.graph.own_instance_slot(class, name)
     }
 
@@ -497,7 +503,11 @@ impl ClassRegistry {
     /// An ordinary (unscoped) message resolution against `class`'s current
     /// instance behaviour: the scope the winning entry came from, and the
     /// method it names, which every message send calls.
-    pub fn lookup_instance_method(&self, class: ObjRef, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup_instance_method(
+        &self,
+        class: ObjRef,
+        name: impl AsRef<[u8]>,
+    ) -> Option<(ObjRef, MethodId)> {
         self.graph
             .lookup_at(self.graph.instance_behaviour_handle(class), name)
     }
@@ -511,7 +521,11 @@ impl ClassRegistry {
 
     /// An ordinary (unscoped) resolution against a behaviour a receiver holds,
     /// which every message send calls on `behaviour` and not on the class.
-    pub fn lookup_at(&self, handle: BehaviourHandle, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup_at(
+        &self,
+        handle: BehaviourHandle,
+        name: impl AsRef<[u8]>,
+    ) -> Option<(ObjRef, MethodId)> {
         self.graph.lookup_at(handle, name)
     }
 
@@ -522,14 +536,14 @@ impl ClassRegistry {
     pub fn lookup_from_scope_at(
         &self,
         handle: BehaviourHandle,
-        name: &str,
+        name: impl AsRef<[u8]>,
         start_scope: ObjRef,
     ) -> Option<(ObjRef, MethodId)> {
         self.graph.lookup_from_scope_at(handle, name, start_scope)
     }
 
     /// `~hasMethod` against a behaviour a receiver holds.
-    pub fn has_method_at(&self, handle: BehaviourHandle, name: &str) -> bool {
+    pub fn has_method_at(&self, handle: BehaviourHandle, name: impl AsRef<[u8]>) -> bool {
         self.graph.has_method_at(handle, name)
     }
 
@@ -542,12 +556,12 @@ impl ClassRegistry {
     }
 
     /// See [`ClassGraph::defined_entries_at`].
-    pub fn defined_entries_at(&self, handle: BehaviourHandle) -> Vec<(String, ObjRef, MethodId)> {
+    pub fn defined_entries_at(&self, handle: BehaviourHandle) -> Vec<(Vec<u8>, ObjRef, MethodId)> {
         self.graph.defined_entries_at(handle)
     }
 
     /// [`Self::defined_entries_at`] for `class`'s class-side behaviour.
-    pub fn class_defined_entries(&self, class: ObjRef) -> Vec<(String, ObjRef, MethodId)> {
+    pub fn class_defined_entries(&self, class: ObjRef) -> Vec<(Vec<u8>, ObjRef, MethodId)> {
         self.graph
             .defined_entries_at(self.graph.class_behaviour_handle(class))
     }
@@ -585,7 +599,11 @@ impl ClassRegistry {
     /// An ordinary message resolution against the class object itself --
     /// `class`'s current class behaviour, which is what a send to the class
     /// rather than to one of its instances answers from.
-    pub fn lookup_class_method(&self, class: ObjRef, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup_class_method(
+        &self,
+        class: ObjRef,
+        name: impl AsRef<[u8]>,
+    ) -> Option<(ObjRef, MethodId)> {
         self.graph
             .lookup_at(self.graph.class_behaviour_handle(class), name)
     }
@@ -595,7 +613,7 @@ impl ClassRegistry {
     pub fn lookup_class_method_from_scope(
         &self,
         class: ObjRef,
-        name: &str,
+        name: impl AsRef<[u8]>,
         start_scope: ObjRef,
     ) -> Option<(ObjRef, MethodId)> {
         self.graph
@@ -610,19 +628,19 @@ impl ClassRegistry {
     }
 
     /// `~hasMethod` against the class's current instance behaviour.
-    pub fn has_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn has_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
         self.graph.has_method(class, name)
     }
 
     /// `~hasMethod` sent to the class object itself.
-    pub fn class_has_method(&self, class: ObjRef, name: &str) -> bool {
+    pub fn class_has_method(&self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
         self.graph.class_has_method(class, name)
     }
 
     /// [`ClassGraph::define`] of an instance method with a freshly minted [`MethodId`]. A
     /// caller installing several at once mints them with [`Self::mint_method_id`] and
     /// defines them with [`Self::define_instance_methods_in_turn`].
-    pub fn add_instance_method(&mut self, class: ObjRef, name: &str) -> MethodId {
+    pub fn add_instance_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>) -> MethodId {
         let method = self.next_method_id();
         self.graph.define(class, name, method);
         method
@@ -651,7 +669,7 @@ impl ClassRegistry {
     /// Install a directly-added class (static) method, matching
     /// [`ClassGraph::class_define`]'s own bootstrap-only semantics (no cascade,
     /// no handle reallocation).
-    pub fn add_class_method(&mut self, class: ObjRef, name: &str) -> MethodId {
+    pub fn add_class_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>) -> MethodId {
         let method = self.next_method_id();
         self.graph.class_define(class, name, method);
         method
@@ -660,7 +678,7 @@ impl ClassRegistry {
     /// The dictionary half of `~defineClassMethod`: a class-side entry under
     /// `name` naming a [`MethodId`] the caller already holds. Both the class
     /// behaviour and the class-method dictionary are written.
-    pub fn define_class_method(&mut self, class: ObjRef, name: &str, method: MethodId) {
+    pub fn define_class_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>, method: MethodId) {
         self.graph.class_define(class, name, method);
     }
 
@@ -691,42 +709,47 @@ impl ClassRegistry {
     /// [`MethodId`] is the caller's, not minted here: `~define` is handed a
     /// `Method` object whose identity the caller already has to keep, unlike
     /// [`Self::add_instance_method`]'s bootstrap population.
-    pub fn define_instance_method(&mut self, class: ObjRef, name: &str, method: MethodId) {
+    pub fn define_instance_method(
+        &mut self,
+        class: ObjRef,
+        name: impl AsRef<[u8]>,
+        method: MethodId,
+    ) {
         self.graph.define(class, name, method);
     }
 
     /// [`Self::define_instance_method`] of each of `methods` in turn -- see
     /// [`ClassGraph::define_all`].
-    pub fn define_instance_methods_in_turn(
+    pub fn define_instance_methods_in_turn<N: AsRef<[u8]>>(
         &mut self,
         class: ObjRef,
-        methods: &[(String, MethodId)],
+        methods: &[(N, MethodId)],
     ) {
         self.graph.define_all(class, methods);
     }
 
     /// `~define` with the method omitted, and the bootstrap's method hiding -- see
     /// [`ClassGraph::hide`].
-    pub fn hide_instance_method(&mut self, class: ObjRef, name: &str) {
+    pub fn hide_instance_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>) {
         self.graph.hide(class, name);
     }
 
     /// `~define` with `.nil` as the method -- see [`ClassGraph::withdraw`].
-    pub fn withdraw_instance_method(&mut self, class: ObjRef, name: &str) {
+    pub fn withdraw_instance_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>) {
         self.graph.withdraw(class, name);
     }
 
     /// `~delete`, and the bootstrap's method removal -- see
     /// [`ClassGraph::delete`].
-    pub fn delete_instance_method(&mut self, class: ObjRef, name: &str) -> bool {
+    pub fn delete_instance_method(&mut self, class: ObjRef, name: impl AsRef<[u8]>) -> bool {
         self.graph.delete(class, name)
     }
 
     /// `~defineMethods` -- see [`ClassGraph::define_methods`].
-    pub fn define_instance_methods(
+    pub fn define_instance_methods<N: AsRef<[u8]>>(
         &mut self,
         class: ObjRef,
-        methods: &[(String, Option<MethodId>)],
+        methods: &[(N, Option<MethodId>)],
     ) {
         self.graph.define_methods(class, methods);
     }

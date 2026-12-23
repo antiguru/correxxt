@@ -705,7 +705,7 @@ impl Interp {
             return;
         }
         let scope = self.string_class();
-        let scope_id = self.classes().id_string(scope).to_string();
+        let scope_id = self.classes().id_string(scope).to_vec();
         self.blame_native_method(op, &scope_id, value, &[]);
     }
 

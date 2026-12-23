@@ -28,9 +28,9 @@ fn a_repeated_package_local_miss_is_invalidated_by_a_write() {
 /// StringTable`.
 #[test]
 fn the_default_object_name_picks_its_article_by_the_ids_first_letter() {
-    assert_eq!(default_object_name("StringTable"), "a StringTable");
-    assert_eq!(default_object_name("Array"), "an Array");
-    assert_eq!(default_object_name("RexxContext"), "a RexxContext");
+    assert_eq!(default_object_name("StringTable"), b"a StringTable");
+    assert_eq!(default_object_name("Array"), b"an Array");
+    assert_eq!(default_object_name("RexxContext"), b"a RexxContext");
 }
 
 /// Every name the oracle's `.environment` and `.local` hold either
