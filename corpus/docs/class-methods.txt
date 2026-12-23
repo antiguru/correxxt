@@ -83,7 +83,7 @@
 #     CommandOutput  --  clsCommandOutput names no methods, utilityclasses.xml:1227
 #     ArgUtil  --  the books document it nowhere; its only citation is provide.xml:838
 #
-# derived-at: oodocs/rexxref/en-US r14232
+# derived-at: oodocs/rexxref/en-US r14315
 
 Class	=	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 Class	==	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
@@ -1452,8 +1452,8 @@ Stream	position	instance	covered	mthStreamPosition	streamclasses.xml:1333	a comm
 Stream	qualify	instance	covered	mthStreamQualify	streamclasses.xml:1351	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 Stream	query	instance	covered	mthStreamQuery	streamclasses.xml:1368	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 Stream	say	instance	covered	mthStreamSay	streamclasses.xml:1509	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Stream	seek	instance	covered	mthStreamSeek	streamclasses.xml:1528	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Stream	state	instance	covered	mthStreamState	streamclasses.xml:1620	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Stream	string	instance	covered	mthStreamString	streamclasses.xml:1667	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Stream	supplier	instance	covered	mthStreamSupplier	streamclasses.xml:1685	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Stream	uninit	instance	covered	mthStreamUninit	streamclasses.xml:1726	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Stream	seek	instance	covered	mthStreamSeek	streamclasses.xml:1529	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Stream	state	instance	covered	mthStreamState	streamclasses.xml:1621	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Stream	string	instance	covered	mthStreamString	streamclasses.xml:1668	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Stream	supplier	instance	covered	mthStreamSupplier	streamclasses.xml:1686	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Stream	uninit	instance	covered	mthStreamUninit	streamclasses.xml:1727	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
