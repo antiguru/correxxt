@@ -86,11 +86,16 @@ return
 ```
 
 r[instr.call.args.deviation.271]
-A call with more than 65,535 arguments raises `SYNTAX 5` when its clause runs,
-and so does a function call or a message with that many, a parenthesized list
-or the `ARRAY` of a `RAISE` with that many items, and a `USE ARG` with that many
-targets that have a default (Deviation 271). A
-`SYNTAX` trap of the code that runs the clause takes it. ooRexx runs such a
+A clause that holds more than 65,535 values at once while it runs raises
+`SYNTAX 5` when it runs (Deviation 271). So does a call or a function call with
+more than 65,535 arguments, and a parenthesized list with more than 65,535
+items. A message reaches the limit with more than 65,534 arguments, as its
+receiver is one of the values, and so does a built-in method such as
+`.array~of`. The `ARRAY` of a `RAISE` reaches it with more than 65,532 items,
+and a `USE ARG` with more than 65,535 targets that have a default. Other values
+that the clause holds at the same time, such as the left operand of an
+expression that the call is part of, lower each limit by one apiece. A `SYNTAX`
+trap of the code that runs the clause takes the condition. ooRexx runs such a
 call.
 
 ```rexx

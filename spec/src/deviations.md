@@ -2657,10 +2657,12 @@ owner on 2026-12-23 (#2096).
 
 ## 271. More than 65,535 arguments in one call
 
-A call, a function call or a message with more than 65,535 arguments, a
-parenthesized list or the `ARRAY` of a `RAISE` with more than 65,535 items, and
-a `USE ARG` with more than 65,535 targets that have a default raise `SYNTAX 5`,
-system resources exhausted, when the clause runs
+A clause that holds more than 65,535 values at once while it runs raises
+`SYNTAX 5`, system resources exhausted, when it runs: a call, a function call
+or a parenthesized list with more than 65,535 arguments or items, a message
+with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,532
+items, and a `USE ARG` with more than 65,535 targets that have a default, and
+fewer where the clause holds other values beside them
 ([rule](r:instr.call.args.deviation.271)). ooRexx runs them: it takes a million
 arguments in one call. correxxt compiles a clause to operations whose register
 numbers and argument counts are 16 bits wide, and a width of the compiled form
