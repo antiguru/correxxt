@@ -312,7 +312,7 @@ impl Quotient {
     fn new(mut digits: Digits, exponent: i64, exact: bool, precision: usize) -> Self {
         if exact {
             // Nothing is written after the last digit that is not zero, so the range
-            // is checked there.
+            // is checked there: num.limits.underflow.
             let last = exponent + signed_len(digits.strip_zeros());
             if digits.len() <= precision {
                 return Quotient {

@@ -11,7 +11,8 @@
 //! into the next byte by itself, and leaves its digit; one that does not
 //! carry is left at 246 or above and has the 246 taken back. Subtraction
 //! borrows the same way without the preparation, and a byte that borrowed
-//! stands 246 too high.
+//! stands 246 too high. This is how decimals packed two to a byte are added with
+//! a bias of 6 for each half byte, carried over to whole bytes.
 
 use correxxt_cast::{CastFrom, CastTruncate};
 

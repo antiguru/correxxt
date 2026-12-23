@@ -746,7 +746,7 @@ impl Number {
     }
 
     /// This value rounded half up to `digits` significant digits, or `None` where
-    /// that is `self` unchanged. A `digits` of 0 rounds nothing.
+    /// that is `self` unchanged: bif.index.num.round. A `digits` of 0 rounds nothing.
     fn round_change(&self, digits: u64) -> Option<Self> {
         let length = self.digits.len();
         let keep = usize::try_from(digits)

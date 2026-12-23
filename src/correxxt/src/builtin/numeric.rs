@@ -362,12 +362,11 @@ fn max_min(
 
 /// `MAX`'s and `MIN`'s answer, shared with `String~max` and `String~min`.
 /// Every number is rounded to DIGITS, 42.901 where that takes it past the range,
-/// and the comparisons honour FUZZ. The
-/// target never raises LOSTDIGITS; an argument wider than DIGITS does, and
-/// so does each comparison under FUZZ, unless every value is written as a
-/// whole number and the target fits DIGITS (Deviation 44). An omitted
-/// argument is 40.5 for the function and 93.903 for the message, numbered by
-/// its position in the call.
+/// and the comparisons honour FUZZ (bif.index.num.pick). The target never raises
+/// LOSTDIGITS; an argument wider than DIGITS does, and so does each comparison
+/// under FUZZ, unless every value is written as a whole number and the target
+/// fits DIGITS (Deviation 44). An omitted argument is 40.5 for the function and
+/// 93.903 for the message, numbered by its position in the call.
 #[allow(
     clippy::too_many_arguments,
     reason = "the two callers differ in each of them"

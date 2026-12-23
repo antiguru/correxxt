@@ -359,7 +359,8 @@ pub(crate) fn rounded_rest(n: (&[u8], usize), d: (&[u8], usize), keep: usize) ->
 }
 
 /// Scales `divisor` so that its first limb is at least half the base, which keeps
-/// the estimates of [`divide_in_place`] near the truth, and answers the factor.
+/// the estimates of [`divide_in_place`] near the truth, and answers the factor:
+/// step D1 of Knuth's algorithm D.
 fn normalize(divisor: &mut [u32]) -> u64 {
     let top = *divisor.last().expect("a divisor");
     debug_assert_ne!(top, 0, "a trimmed divisor");
@@ -384,7 +385,8 @@ fn scale(limbs: &mut [u32], factor: u64) -> u64 {
     carry
 }
 
-/// Long division (Knuth, volume 2, algorithm D) of `n` by the normalised `d`:
+/// Long division (Knuth, *The Art of Computer Programming*, volume 2, 4.3.1,
+/// algorithm D) of `n` by the normalised `d`:
 /// `quotient`, which has as many limbs as `n` has more than `d`, takes `n / d`,
 /// and `n` keeps the remainder. The first `d.len()` limbs of `n` spell less than
 /// `d`.

@@ -449,7 +449,8 @@ fn unix_seconds(base: i64) -> i64 {
 }
 
 /// The moment that `text` holds in the format `letter`, in microseconds from
-/// 0001-01-01: the start of a day, but F and T keep their time of day.
+/// 0001-01-01: the start of a day, but F and T keep their time of day
+/// (bif.date.in.number).
 fn read_date(
     interp: &mut Interp,
     letter: u8,

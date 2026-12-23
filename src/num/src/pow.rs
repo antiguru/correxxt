@@ -65,7 +65,8 @@ impl Number {
         let place = i64::from(self.exponent) + signed_len(length - keep + base.strip_zeros());
         let negative = self.negative && times % 2 == 1;
 
-        // The products are rounded to DIGITS, the digits of the exponent and one.
+        // The products are rounded to DIGITS, the digits of the exponent and one, as
+        // M. F. Cowlishaw's *The Rexx Language* describes for `**`.
         let working = precision
             .saturating_add(usize::cast_from(times.ilog10()))
             .saturating_add(2);
@@ -107,7 +108,8 @@ impl Number {
 /// A positive magnitude and the place of its last digit.
 type Placed<T> = (T, i64);
 
-/// `base` to the power `times`, at least 1, by the left-to-right binary method:
+/// `base` to the power `times`, at least 1, by the left-to-right binary method that
+/// Cowlishaw's *The Rexx Language* describes:
 /// for every bit of `times` after its first, the product so far is squared, and is
 /// multiplied by the base where the bit is set. `multiply` answers a rounded
 /// product, how many digits it has and how many places it dropped. Only a product

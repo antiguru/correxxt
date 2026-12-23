@@ -113,7 +113,7 @@ impl Number {
         Some(length)
     }
 
-    /// `FORMAT(number, before, after, expp, expt)`: the chapter on the builtin.
+    /// `FORMAT(number, before, after, expp, expt)`: bif.format.
     pub fn format_with(
         &self,
         digits: u64,

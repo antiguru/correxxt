@@ -186,7 +186,8 @@ fn numeric_order(a: &Number, b: &Number, digits: u64, fuzz: u64) -> Result<Order
 }
 
 /// The overflow that a comparison of two nonzero numbers of one sign raises at the
-/// upper end of the range, `precision` being DIGITS minus FUZZ.
+/// upper end of the range, `precision` being DIGITS minus FUZZ:
+/// num.comparison.range.
 ///
 /// Where the smaller number is out of the difference's reach, the larger one
 /// stands for it, rounded to DIGITS. Otherwise it is what `-` answers at
@@ -264,7 +265,7 @@ fn is_blank(byte: u8) -> bool {
 }
 
 /// The order of two byte strings by the text rule of the non-strict operators:
-/// the chapter on comparison expressions.
+/// expr.comparison.blanks.
 ///
 /// Blanks in front of either do not count. Where one string ends first and the
 /// other agrees so far, the blanks that follow in the longer one are passed over,
