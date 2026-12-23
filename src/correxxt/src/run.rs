@@ -67,7 +67,7 @@ mod settings;
 
 // Condition traps and their delivery, `RAISE`, and `SIGNAL`.
 mod condition;
-pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart};
+pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart, TrapInForce, trap_in_force};
 
 // `CALL` and function calls: resolving the name, running the arguments, entering the callee.
 mod call;

@@ -30,9 +30,10 @@ impl Private {
     /// For a text without a byte that needs one: no character stands for a byte.
     const NONE: Self = Private(0x11_0000);
 
-    /// A block that `text` has no character of, neither written nor as an escape
-    /// sequence. There is none where a text has one of each block.
-    fn unused_in(text: &str) -> Option<Self> {
+    /// A block that `text` has no character of, neither written nor, where they are
+    /// decoded, as an escape sequence. There is none where a text has one of each
+    /// block.
+    fn unused_in(text: &str, unescape: bool) -> Option<Self> {
         // The planes that Unicode leaves to private use, but for the last block,
         // whose last two characters are none.
         const PLANES: std::ops::Range<u32> = 0xF00..0x10FF;
@@ -45,9 +46,19 @@ impl Private {
         };
         text.chars()
             .for_each(|character| mark(u32::from(character)));
-        for (at, _) in text.match_indices("\\U") {
-            let digits = text.get(at + 2..at + 10).unwrap_or_default();
-            mark(u32::from_str_radix(digits, 16).unwrap_or_default());
+        // An escape sequence is one only in double quotes. Behind a fault of the
+        // scanner nothing is read, so what is there doesn't count.
+        if unescape && text.contains("\\U") {
+            let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+            let input: Vec<char> = text.chars().collect();
+            let lines = Lines::new(&input);
+            for Token(_, token) in Scanner::new(blanks_for_tabs(input, &lines).into_iter()) {
+                if let TokenType::Scalar(TScalarStyle::DoubleQuoted, decoded) = token {
+                    decoded
+                        .chars()
+                        .for_each(|character| mark(u32::from(character)));
+                }
+            }
         }
         let block = PLANES.rev().find(|block| !used.contains(block));
         block.map(|block| Private(block << 8))
@@ -430,7 +441,7 @@ fn blanks_for_tabs(mut input: Vec<char>, lines: &Lines) -> Vec<char> {
 fn read(text: &[u8], all: bool, unescape: bool) -> Result<Vec<Vec<u8>>, Fault> {
     let private = match std::str::from_utf8(text) {
         Ok(text) if unescape || !text.contains('\\') => Private::NONE,
-        _ => Private::unused_in(&String::from_utf8_lossy(text)).ok_or_else(|| Fault {
+        _ => Private::unused_in(&String::from_utf8_lossy(text), unescape).ok_or_else(|| Fault {
             line: 1,
             what: "the text has a character of every private block".to_owned(),
         })?,
@@ -600,6 +611,32 @@ mod tests {
         bytes.extend(b" # \xFF");
         let fault = read(&bytes, true, true).expect_err("no block is left");
         assert_eq!(fault.line, 1);
+    }
+
+    /// An escape sequence that is not decoded is no character.
+    #[test]
+    fn an_escape_sequence_uses_a_private_block_only_in_double_quotes() {
+        let escapes = (0xF00..0x1100)
+            .filter(|block| ![0xFFF, 0x10FF].contains(block))
+            .map(|block| format!("\\U{:08X}", block << 8))
+            .collect::<String>();
+        for (text, scalar) in [
+            (format!("1 #{escapes} "), "1".to_owned()),
+            (format!("'{escapes}' #"), escapes.clone()),
+            (format!("{escapes} #"), escapes.clone()),
+        ] {
+            let mut text = text.into_bytes();
+            text.push(0xFF);
+            let events = read(&text, true, true).expect("a YAML text");
+            assert_eq!(events[0][1..], *scalar.as_bytes());
+        }
+        let text = format!("\"{escapes}\"");
+        for end in [b"".as_slice(), b" #\xFF"] {
+            let events = read(&[text.as_bytes(), end].concat(), true, false);
+            assert_eq!(events.expect("a YAML text")[0][1..], *escapes.as_bytes());
+        }
+        let fault = read(&[text.as_bytes(), b" #\xFF"].concat(), true, true);
+        assert_eq!(fault.expect_err("no block is left").line, 1);
     }
 
     #[test]
