@@ -37,11 +37,11 @@ pub(super) fn native_has_method(
         return Err(Raised::missing_method_argument(1).into());
     };
     let argument = required_string_argument(interp, argument, 1)?;
-    let name = String::from_utf8_lossy(&interp.to_text(argument).to_ascii_uppercase()).into_owned();
+    let name = interp.to_text(argument).to_ascii_uppercase();
     // **The object's own dictionary answers first**, so a `setMethod` name
     // reports `.true` and a hidden one reports `.false` even where the class
     // defines it -- the first answers `.true` and a send after the second raises.
-    if let Some(entry) = interp.own_method_entry(receiver, name.as_bytes()) {
+    if let Some(entry) = interp.own_method_entry(receiver, &name) {
         return Ok(Some(crate::eval::logical(entry.is_some())));
     }
     // **A receiver with no class here is loud, not `.false`.** `send_message`
@@ -84,7 +84,7 @@ pub(super) fn native_default_name(
     } else {
         crate::environment::default_object_name(id)
     };
-    Ok(Some(interp.text_built(name.into_bytes())))
+    Ok(Some(interp.text_built(name)))
 }
 
 /// `Object~class`: the class whose behaviour answers this receiver's messages
@@ -197,7 +197,7 @@ pub(super) fn hash_value(interp: &mut Interp, receiver: ObjRef) -> u64 {
         Ok(Primitive::String | Primitive::SmallInt) => {
             string_hash(interp.hash_seed, &interp.to_text(receiver))
         }
-        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class).as_bytes()),
+        Ok(Primitive::Class(class)) => class_hash(interp.classes().id_string(class)),
         // A string's hash value is the bytes' hash for a subclass instance as
         // well, and a copy of `.nil` keeps `.nil`'s member.
         Ok(Primitive::Instance { behaviour, .. }) => {
@@ -354,8 +354,10 @@ pub(super) fn native_string(
 /// sends one, as `objectName` does for a class whose behaviour is not
 /// primitive.
 fn declared_class(interp: &mut Interp, class: ObjRef) -> bool {
-    let id = interp.classes().id_string(class).to_string();
-    interp.classes().system_lookup(&id) != Some(class)
+    let classes = interp.classes();
+    let native = std::str::from_utf8(classes.id_string(class))
+        .is_ok_and(|id| classes.system_lookup(id) == Some(class));
+    !native
 }
 
 /// `DEFAULTNAME` sent to `receiver` by the primitive `OBJECTNAME`, under its
@@ -407,7 +409,7 @@ pub(super) fn native_object_name(
         // o~objectName` is `a VariableReference` where `say o~string` is `5`.
         Primitive::VariableReference => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("VariableReference").into_bytes(),
+            None => crate::environment::default_object_name("VariableReference"),
         },
         // The object's own `rendered` bytes rather than `string_value_text`,
         // which for this receiver answers the **traceback line**:
@@ -428,11 +430,11 @@ pub(super) fn native_object_name(
         // o = s.; say o~objectName` is `a Stem` where `say o~string` is `dflt`.
         Primitive::Stem => match interp.heap.object_name(receiver) {
             Some(name) => name.to_vec(),
-            None => crate::environment::default_object_name("Stem").into_bytes(),
+            None => crate::environment::default_object_name("Stem"),
         },
         Primitive::Class(class) if declared_class(interp, class) => {
             match interp.classes().set_name(class) {
-                Some(held) => held.as_bytes().to_vec(),
+                Some(held) => held.to_vec(),
                 None => match default_name_sent(interp, receiver)? {
                     Some(answered) => interp.default_string_value_text(answered),
                     None => interp.default_string_value_text(receiver),
@@ -470,7 +472,6 @@ pub(super) fn native_object_name_set(
         .map_err(|kind| Failure::from(Loud::unknown_receiver(kind)))?;
     match kind {
         Primitive::Class(class) => {
-            let name = String::from_utf8_lossy(&name).into_owned();
             interp.classes().set_object_name(class, &name);
         }
         Primitive::Instance { .. } => {
@@ -2158,7 +2159,7 @@ pub(super) fn native_request(
         return Ok(Some(sent.unwrap_or(ObjRef::NIL)));
     }
     Ok(Some(match interp.receiver_class_id(receiver) {
-        Some(id) if id.as_bytes().to_ascii_uppercase() == wanted => receiver,
+        Some(id) if id.to_ascii_uppercase() == wanted => receiver,
         Some(_) | None => ObjRef::NIL,
     }))
 }

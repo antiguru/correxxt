@@ -1,8 +1,9 @@
 //! `MethodDict`: a flat name-to-method map plus scope ordering.
 
-use correxxt_core::{MethodId, NameMap, ObjRef};
-use std::collections::BTreeSet;
+use correxxt_core::{MethodId, NameHasher, ObjRef};
 use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 use std::rc::Rc;
 
 /// One entry under one name. Several of these can share a name when more
@@ -67,15 +68,40 @@ impl Slots {
     }
 }
 
-/// A name as a dictionary keys it: upper case, and shared by every dictionary
-/// the name is merged into.
-type Name = Rc<str>;
+/// A name as a dictionary keys it: its bytes, which need not be UTF-8
+/// (`r[conv.string.chars]`), in upper case, and shared by every dictionary the
+/// name is merged into.
+type Name = Rc<[u8]>;
+
+/// The hasher of a dictionary's names. The order a dictionary lists its names
+/// in is what `Class~methods` answers in, and it follows from the hashes, so a
+/// name hashes here as the text it is: its bytes and then the byte that ends a
+/// `str`, without the length that a slice of bytes puts first.
+#[derive(Clone, Default)]
+struct NameTextHasher(<NameHasher as BuildHasher>::Hasher);
+
+impl Hasher for NameTextHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        self.0.write(bytes);
+        self.0.write_u8(0xff);
+    }
+
+    /// The length of the name, which [`Hasher::write`] is given whole.
+    #[inline]
+    fn write_usize(&mut self, _length: usize) {}
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0.finish()
+    }
+}
 
 /// A flat name-to-method(s) map, plus the scope ordering a scope-override
 /// send needs to resolve correctly.
 #[derive(Clone, Default)]
 pub struct MethodDict {
-    entries: NameMap<Name, Slots>,
+    entries: HashMap<Name, Slots, BuildHasherDefault<NameTextHasher>>,
     /// Every scope folded in, in the order it was. What a scope sees past
     /// itself is the scopes folded in before it, the part of this list ahead
     /// of it, so its position is all a scope-override send needs.
@@ -170,21 +196,21 @@ impl MethodDict {
     }
 
     /// `name` in upper case, as a key.
-    fn key(name: &str) -> Name {
+    fn key(name: &[u8]) -> Name {
         Rc::from(name.to_ascii_uppercase())
     }
 
     /// Add one method under `name`. A pre-existing entry from the same `scope`
     /// is replaced in place; otherwise the new entry becomes the
     /// highest-priority entry for `name`.
-    pub fn add_method(&mut self, name: &str, scope: ObjRef, method: MethodId) {
+    pub fn add_method(&mut self, name: &[u8], scope: ObjRef, method: MethodId) {
         self.add_method_key(&Self::key(name), scope, method);
     }
 
     /// Replace everything under `name` with one entry, which is a bare `put`:
     /// the replaced name may have been inherited from another class, so any
     /// existing method by that name is completely removed.
-    pub fn replace_method(&mut self, name: &str, scope: ObjRef, method: MethodId) {
+    pub fn replace_method(&mut self, name: &[u8], scope: ObjRef, method: MethodId) {
         self.note_method(method);
         self.entries.insert(
             Self::key(name),
@@ -194,8 +220,8 @@ impl MethodDict {
 
     /// Repoint the entry under `name` that `scope` defines as `old` to
     /// `new`, leaving its place in the list, and answer whether there was one.
-    pub fn repoint(&mut self, name: &str, scope: ObjRef, old: MethodId, new: MethodId) -> bool {
-        let Some(list) = self.entries.get_mut(name.to_ascii_uppercase().as_str()) else {
+    pub fn repoint(&mut self, name: &[u8], scope: ObjRef, old: MethodId, new: MethodId) -> bool {
+        let Some(list) = self.entries.get_mut(name.to_ascii_uppercase().as_slice()) else {
             return false;
         };
         let mut found = false;
@@ -227,30 +253,30 @@ impl MethodDict {
     /// Add a tombstone under `name` as its highest-priority entry, leaving
     /// whatever was already there behind it -- the no-method branch of adding a
     /// method, which is an unconditional push of `.nil`.
-    pub fn add_hidden(&mut self, name: &str) {
+    pub fn add_hidden(&mut self, name: &[u8]) {
         self.add_hidden_key(&Self::key(name));
     }
 
     /// Replace everything under `name` with a tombstone, and the
     /// omitted-second-argument arm of `~define`, which reaches the same
     /// replacing `put` with the same `.nil`.
-    pub fn hide_method(&mut self, name: &str) {
+    pub fn hide_method(&mut self, name: &[u8]) {
         self.entries
             .insert(Self::key(name), Slots::One(MethodSlot::Hidden));
     }
 
     /// Replace everything under `name` with a [`MethodSlot::Withdrawn`]
     /// mark.
-    pub fn withdraw_method(&mut self, name: &str) {
+    pub fn withdraw_method(&mut self, name: &[u8]) {
         self.entries
             .insert(Self::key(name), Slots::One(MethodSlot::Withdrawn));
     }
 
     /// Take out the entries under `name` that `scope` defined, leaving the
     /// others in their order, and the name itself when that leaves none.
-    pub fn remove_scoped(&mut self, name: &str, scope: ObjRef) {
+    pub fn remove_scoped(&mut self, name: &[u8], scope: ObjRef) {
         let key = name.to_ascii_uppercase();
-        let Some(list) = self.entries.get_mut(key.as_str()) else {
+        let Some(list) = self.entries.get_mut(key.as_slice()) else {
             return;
         };
         let kept: Vec<MethodSlot> = list
@@ -261,7 +287,7 @@ impl MethodDict {
             .collect();
         match kept.as_slice() {
             [] => {
-                self.entries.remove(key.as_str());
+                self.entries.remove(key.as_slice());
             }
             [only] => *list = Slots::One(*only),
             _ => *list = Slots::Many(kept),
@@ -285,21 +311,21 @@ impl MethodDict {
     /// Take `name` out of the dictionary entirely, whose `bool` says whether
     /// there was anything to remove. `~delete` reads that answer: it propagates
     /// to the subclasses only when the dictionary actually changed.
-    pub fn remove_method(&mut self, name: &str) -> bool {
+    pub fn remove_method(&mut self, name: &[u8]) -> bool {
         self.entries
-            .remove(name.to_ascii_uppercase().as_str())
+            .remove(name.to_ascii_uppercase().as_slice())
             .is_some()
     }
 
     /// The highest-priority entry under `name`, tombstone included, which
     /// `~method` reads and method lookup filters.
-    pub fn slot(&self, name: &str) -> Option<MethodSlot> {
+    pub fn slot(&self, name: &[u8]) -> Option<MethodSlot> {
         // Every send arrives here, and the uppercase copy was an allocation
         // per send. `to_ascii_uppercase` changes a name exactly when it
         // holds an ASCII lower-case byte, so the two arms answer alike and
         // the common one -- a name the scanner already upcased -- borrows.
-        let list = if name.bytes().any(|b| b.is_ascii_lowercase()) {
-            self.entries.get(name.to_ascii_uppercase().as_str())
+        let list = if name.iter().any(u8::is_ascii_lowercase) {
+            self.entries.get(name.to_ascii_uppercase().as_slice())
         } else {
             self.entries.get(name)
         };
@@ -327,9 +353,9 @@ impl MethodDict {
     /// [`Self::merge_methods`] for the names in `keys` alone, each already
     /// upper case: what the merge makes of every other name is left as it
     /// stands, which is what a cascade that knows only `keys` changed needs.
-    pub fn merge_methods_named(&mut self, source: &MethodDict, keys: &[String]) {
+    pub fn merge_methods_named(&mut self, source: &MethodDict, keys: &[Vec<u8>]) {
         for key in keys {
-            let Some((name, list)) = source.entries.get_key_value(key.as_str()) else {
+            let Some((name, list)) = source.entries.get_key_value(key.as_slice()) else {
                 continue;
             };
             for entry in list.as_slice().iter().rev() {
@@ -345,7 +371,7 @@ impl MethodDict {
 
     /// What `from` holds under `key` (upper case), moved here in place of
     /// what was there, or no entry under it where `from` holds none.
-    pub fn adopt_entry(&mut self, from: &mut MethodDict, key: &str) {
+    pub fn adopt_entry(&mut self, from: &mut MethodDict, key: &[u8]) {
         let Some((name, list)) = from.entries.remove_entry(key) else {
             self.entries.remove(key);
             return;
@@ -364,7 +390,7 @@ impl MethodDict {
     }
 
     /// Whether `key` (upper case) holds an entry, tombstone included.
-    pub fn has_entry(&self, key: &str) -> bool {
+    pub fn has_entry(&self, key: &[u8]) -> bool {
         self.entries.contains_key(key)
     }
 
@@ -435,13 +461,13 @@ impl MethodDict {
     }
 
     /// Whether `name`, already upper case, holds an entry, tombstones included.
-    pub fn contains(&self, name: &str) -> bool {
+    pub fn contains(&self, name: &[u8]) -> bool {
         self.entries.contains_key(name)
     }
 
     /// How many entries `name`, already upper case, holds, every scope's and
     /// tombstones included.
-    pub fn entry_count(&self, name: &str) -> usize {
+    pub fn entry_count(&self, name: &[u8]) -> usize {
         self.entries
             .get(name)
             .map_or(0, |list| list.as_slice().len())
@@ -470,7 +496,7 @@ impl MethodDict {
 
     /// True if `name` resolves, which answers false for a name whose
     /// highest-priority entry is a tombstone.
-    pub fn has_method(&self, name: &str) -> bool {
+    pub fn has_method(&self, name: &[u8]) -> bool {
         matches!(self.slot(name), Some(MethodSlot::Defined { .. }))
     }
 
@@ -478,18 +504,19 @@ impl MethodDict {
     /// supplies it. A name whose highest-priority entry is a tombstone is
     /// not one of them, matching [`Self::has_method`]. This is what a **method-set** assertion reads --
     /// `superClasses`/`ancestors` cannot see a donation that added no
-    /// scope, but this can.
+    /// scope, but this can. The names are text for a report or a test, where a
+    /// byte that is not UTF-8 is shown as the replacement character.
     pub fn method_names(&self) -> BTreeSet<String> {
         self.entries
             .iter()
             .filter(|(_, l)| matches!(l.as_slice().first(), Some(MethodSlot::Defined { .. })))
-            .map(|(name, _)| name.to_string())
+            .map(|(name, _)| String::from_utf8_lossy(name).into_owned())
             .collect()
     }
 
     /// Every defined entry under every name, shadowed ones and ones behind a
     /// tombstone included -- what a whole-dictionary method walk visits.
-    pub fn defined_entries(&self) -> impl Iterator<Item = (&str, ObjRef, MethodId)> + '_ {
+    pub fn defined_entries(&self) -> impl Iterator<Item = (&[u8], ObjRef, MethodId)> + '_ {
         self.entries.iter().flat_map(|(name, list)| {
             list.as_slice().iter().filter_map(move |slot| match *slot {
                 MethodSlot::Defined { scope, method } => Some((&**name, scope, method)),
@@ -500,7 +527,7 @@ impl MethodDict {
 
     /// The highest-priority method for an ordinary (unscoped) send --
     /// index 0 of `name`'s entry list.
-    pub fn lookup(&self, name: &str) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup(&self, name: &[u8]) -> Option<(ObjRef, MethodId)> {
         match self.slot(name) {
             Some(MethodSlot::Defined { scope, method }) => Some((scope, method)),
             Some(MethodSlot::Hidden | MethodSlot::Withdrawn) | None => None,
@@ -512,9 +539,13 @@ impl MethodDict {
     /// is `start_scope` itself, or one folded in before it.
     /// Returns `None` if `start_scope` was never folded into this dictionary,
     /// as a scope-table miss does.
-    pub fn lookup_from_scope(&self, name: &str, start_scope: ObjRef) -> Option<(ObjRef, MethodId)> {
+    pub fn lookup_from_scope(
+        &self,
+        name: &[u8],
+        start_scope: ObjRef,
+    ) -> Option<(ObjRef, MethodId)> {
         let visible = self.scopes_before(start_scope)?;
-        let list = self.entries.get(name.to_ascii_uppercase().as_str())?;
+        let list = self.entries.get(name.to_ascii_uppercase().as_slice())?;
         list.as_slice()
             .iter()
             .filter_map(|e| match *e {
@@ -528,5 +559,46 @@ impl MethodDict {
     /// it, or `None` for the topmost scope .
     pub fn resolve_super_scope(&self, scope: ObjRef) -> Option<ObjRef> {
         self.scopes_before(scope)?.last().copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A dictionary lists its names as a map keyed by text would: the names
+    /// hash alike.
+    #[test]
+    fn a_name_hashes_as_the_text_it_is() {
+        let names = BuildHasherDefault::<NameTextHasher>::default();
+        let text = NameHasher::default();
+        for name in [
+            "",
+            "X",
+            "INIT",
+            "MAKESTRING",
+            "INHERITINSTANCEMETHODS",
+            "\u{fc}",
+        ] {
+            assert_eq!(
+                names.hash_one(name.as_bytes()),
+                text.hash_one(name),
+                "{name}"
+            );
+        }
+    }
+
+    /// Names that are not UTF-8 are told apart byte by byte.
+    #[test]
+    fn names_that_are_not_utf_8_stay_apart() {
+        let scope = ObjRef::heap(1, 0);
+        let mut dict = MethodDict::new();
+        dict.add_method(b"f\xfc", scope, MethodId(1));
+        dict.add_method(b"f\xe4", scope, MethodId(2));
+        assert_eq!(dict.lookup(b"F\xfc"), Some((scope, MethodId(1))));
+        assert_eq!(dict.lookup(b"f\xe4"), Some((scope, MethodId(2))));
+        assert_eq!(dict.lookup("F\u{fffd}".as_bytes()), None);
+        assert!(dict.remove_method(b"f\xfc"));
+        assert_eq!(dict.len(), 1);
     }
 }

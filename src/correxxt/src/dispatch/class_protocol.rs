@@ -54,7 +54,7 @@ pub(super) fn native_id(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let id = interp.class_id_text(class).as_bytes().to_vec();
+    let id = interp.class_id_text(class).to_vec();
     Ok(Some(interp.text_built(id)))
 }
 
@@ -66,7 +66,7 @@ pub(super) fn native_class_default_name(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let class = class_receiver(interp, receiver)?;
-    let name = interp.classes().default_name(class).as_bytes().to_vec();
+    let name = interp.classes().default_name(class).to_vec();
     Ok(Some(interp.text_built(name)))
 }
 
@@ -177,10 +177,7 @@ pub(super) fn native_method(
     let argument = required_string_named_argument(interp, argument, "method name")?;
     let name = interp.to_text(argument).to_ascii_uppercase();
     let class = class_receiver(interp, receiver)?;
-    match interp
-        .classes()
-        .own_instance_slot(class, &String::from_utf8_lossy(&name))
-    {
+    match interp.classes().own_instance_slot(class, &name) {
         None | Some(MethodSlot::Withdrawn) => {
             let target = interp.class_default_name(class).to_vec();
             Err(Raised::no_method(&target, &name).into())
@@ -580,15 +577,11 @@ pub(super) fn native_define(
     let (written, name) = method_name_pair(interp, args)?;
     match args.get(1).copied().flatten() {
         None => {
-            interp
-                .classes()
-                .hide_instance_method(class, &String::from_utf8_lossy(&name));
+            interp.classes().hide_instance_method(class, &name);
             interp.drop_method_object(class, &name);
         }
         Some(ObjRef::NIL) => {
-            interp
-                .classes()
-                .withdraw_instance_method(class, &String::from_utf8_lossy(&name));
+            interp.classes().withdraw_instance_method(class, &name);
             interp.drop_method_object(class, &name);
         }
         Some(source) => {
@@ -652,13 +645,9 @@ pub(super) fn native_new_class(
     let metaclass = class;
     let root = interp.object_model().held.object;
     let id = interp.mint_class();
-    interp.classes().define_cloned_class(
-        id,
-        &String::from_utf8_lossy(&name),
-        class,
-        root,
-        metaclass,
-    );
+    interp
+        .classes()
+        .define_cloned_class(id, &name, class, root, metaclass);
     charge_class(interp, id);
     interp.copy_class_package(class, id);
     interp.classes().check_uninit(id);
@@ -696,7 +685,7 @@ pub(super) fn begin_init(
 /// order.
 pub(super) fn new_instance(interp: &mut Interp, class: ObjRef) -> Result<ObjRef, Failure> {
     if interp.classes().is_abstract(class) {
-        let id = interp.classes().id_string(class).as_bytes().to_vec();
+        let id = interp.classes().id_string(class).to_vec();
         return Err(Raised::abstract_class(&id).into());
     }
     // The object's behaviour is set from the class here, once. What the class
@@ -777,13 +766,9 @@ pub(crate) fn new_subclass(
 ) -> Result<ObjRef, Failure> {
     let id = if builds_in_place(interp, metaclass) {
         let id = interp.mint_class();
-        interp.classes().define_unregistered_class(
-            id,
-            &String::from_utf8_lossy(name),
-            Some(class),
-            kind,
-            metaclass,
-        );
+        interp
+            .classes()
+            .define_unregistered_class(id, name, Some(class), kind, metaclass);
         id
     } else {
         let argument = interp.text(name);
@@ -944,9 +929,7 @@ pub(super) fn native_delete(
     let class = class_receiver(interp, receiver)?;
     rexx_defined_lock(interp, class)?;
     let name = method_name_argument(interp, args)?;
-    interp
-        .classes()
-        .delete_instance_method(class, &String::from_utf8_lossy(&name));
+    interp.classes().delete_instance_method(class, &name);
     interp.drop_method_object(class, &name);
     Ok(None)
 }
@@ -1269,10 +1252,10 @@ fn install_enhancing_methods(
     let mut objects = Vec::with_capacity(pairs.len());
     for (name, value) in pairs {
         let value = *value;
-        let name_text = String::from_utf8_lossy(name).to_ascii_uppercase();
+        let key = name.to_ascii_uppercase();
         // A `.nil` item hides the name.
         if value == ObjRef::NIL {
-            methods.push((name_text, None));
+            methods.push((key, None));
             continue;
         }
         let source = if interp.receiver_kind(value) == Ok(Primitive::Method) {
@@ -1284,8 +1267,8 @@ fn install_enhancing_methods(
         // a method object some class already holds.
         let (executable, method) = scoped_method(interp, source, ObjRef::NIL)?;
         interp.roots.activity_mut().push_temp(executable);
-        methods.push((name_text, Some(method)));
-        objects.push((name.to_ascii_uppercase(), executable));
+        methods.push((key.clone(), Some(method)));
+        objects.push((key, executable));
     }
     interp
         .classes()
