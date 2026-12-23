@@ -1,0 +1,19 @@
+<!--
+  json.dtd: the XML form of JSON that json.cls writes with the schema "dtd".
+  Written for correxxt from the documented vocabulary.
+
+  A <string> or <n> holds the characters of the JSON string. A backslash there
+  starts an escape sequence as JSON has it: "\\" is one backslash, and \b, \f,
+  \r and \u00XX stand for control characters.
+-->
+<!ELEMENT json    (object | array | string | number | boolean | null)>
+<!ELEMENT object  (entry*)>
+<!ELEMENT entry   (n, value)>
+<!ELEMENT n       (#PCDATA)>
+<!ELEMENT value   (object | array | string | number | boolean | null)>
+<!ELEMENT array   (item*)>
+<!ELEMENT item    (object | array | string | number | boolean | null)>
+<!ELEMENT string  (#PCDATA)>
+<!ELEMENT number  (#PCDATA)>
+<!ELEMENT boolean (#PCDATA)>
+<!ELEMENT null    EMPTY>

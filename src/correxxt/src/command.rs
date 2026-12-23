@@ -1035,6 +1035,11 @@ impl Interp {
                     .run_classic_command(entry, environment, command, io.is_some())
                     .map(Commanded::Done);
             }
+            environments::Resolved::Native(NativeKind::Library(body)) => {
+                return self
+                    .run_library_command(body, environment, command, io.is_some())
+                    .map(Commanded::Done);
+            }
             environments::Resolved::Native(NativeKind::System(handler)) => handler,
             environments::Resolved::Native(NativeKind::Closed)
             | environments::Resolved::Unknown => {

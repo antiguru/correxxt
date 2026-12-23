@@ -29,6 +29,11 @@ pub(crate) mod numeric;
 pub(crate) mod queues;
 pub(crate) mod registrations;
 
+/// The native of the shipped `checksum.cls`, run in Rust.
+pub(crate) mod checksum;
+/// The native of the shipped `json.cls`, run in Rust.
+pub(crate) mod hostemu;
+pub(crate) mod json;
 #[cfg(any(unix, windows))]
 mod native_args;
 /// The `oosockets` library's natives, run in Rust.
@@ -64,6 +69,8 @@ pub(crate) mod state;
 pub(crate) mod stream;
 pub(crate) mod string;
 pub(crate) mod word;
+/// The native of the shipped `yaml.cls`, run in Rust.
+pub(crate) mod yaml;
 
 /// What a builtin's code looks like: the interpreter, the row's own name and
 /// the already-evaluated arguments.

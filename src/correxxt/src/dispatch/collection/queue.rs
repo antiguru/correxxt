@@ -4,7 +4,7 @@
 use super::{
     Arity, Body, Cleared, Failure, IndexUse, Interp, NativeMethod, ObjRef, Raised, append_slot,
     array_position, array_slots, array_splice, array_splice_slot, is_queue, item_argument,
-    native_array_delete, queue_bound, queue_index, read_slots, store_of,
+    native_array_delete, queue_bound, queue_index, store_of,
 };
 
 // ---- Queue ----
@@ -156,7 +156,8 @@ fn native_queue_items(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let items = read_slots(interp, receiver, |slots| slots.iter().flatten().count())?;
+    let store = store_of(interp, receiver)?;
+    let items = crate::dispatch::array::array_item_count(interp, store)?;
     Ok(Some(interp.counted(items)))
 }
 

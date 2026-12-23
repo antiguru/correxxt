@@ -269,6 +269,7 @@ fn prefixes_name_the_page() {
     assert_eq!(p("rxmath/x.md").as_deref(), Some("rxmath.x."));
     assert_eq!(p("rxsock/x.md").as_deref(), Some("rxsock.x."));
     assert_eq!(p("rxunixsys/x.md").as_deref(), Some("rxunixsys.x."));
+    assert_eq!(p("hostemu/index.md").as_deref(), Some("hostemu.index."));
     assert_eq!(p("environment/x.md").as_deref(), Some("env.x."));
     assert_eq!(p("conventions.md").as_deref(), Some("conv."));
     assert_eq!(p("intro.md"), None);

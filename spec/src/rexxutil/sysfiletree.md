@@ -223,14 +223,15 @@ ranges such as `a-o`, and `[! ]` or `[^ ]` one that is not. The entries `.`
 and `..` that every directory holds are never matches. In a class, a `]` that
 comes first and a `-` that comes first or last stand for themselves, a range
 whose ends are in the wrong order matches nothing, and a name such as
-`[:upper:]` or `[:digit:]` stands for the characters of that kind. A `[` with
-no `]` after it is an ordinary character, and so is `\`: nothing in a pattern
-is escaped. Only the last component is a pattern. In an earlier component `*`,
-`?` and `[` are ordinary characters of a directory's name, so `s*/x` looks in
-a directory whose name is `s*`. The match is case-sensitive, and the option
-letter `I` makes it ignore case for the last component only: the directory
-part of a path always has to be spelled as the directory is. A pattern with no
-wildcards matches the entry of that name.
+`[:upper:]` or `[:digit:]` stands for the characters of that kind. A `\` is an
+ordinary character: nothing in a pattern is escaped. So is a `[` with no `]`
+after it on Linux, where on macOS such a pattern matches nothing. Only the last
+component is a pattern. In an earlier component `*`, `?` and `[` are ordinary
+characters of a directory's name, so `s*/x` looks in a directory whose name is
+`s*`. The match is case-sensitive, and the option letter `I` makes it ignore
+case for the last component only: the directory part of a path always has to be
+spelled as the directory is. On macOS, with `I`, `[:upper:]` matches no letter.
+A pattern with no wildcards matches the entry of that name.
 
 ```rexx
 d = 'c2zqft05'
@@ -327,9 +328,6 @@ call t d'/[-a]*', 'F'
 call t d'/[b-a]*', 'F'
 call t d'/[[:upper:]]*', 'F'
 call t d'/[[:digit:]]*', 'F'
-call t d'/a[', 'F'
-call t d'/a[*', 'F'
-call t d'/[ab', 'F'
 call t d'/s*/in.txt', 'F'
 call t d'/s*/*', 'F'
 call t d'/s?/*', 'F'
@@ -361,9 +359,6 @@ return
 [b-a]*  F        
 [[:upper:]]*  F  Xb
 [[:digit:]]*  F  
-a[  F            a[
-a[*  F           a[
-[ab  F           
 s*/in.txt  F     s*/in.txt
 s*/*  F          s*/in.txt
 s?/*  F          

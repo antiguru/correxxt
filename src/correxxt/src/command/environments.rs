@@ -16,6 +16,7 @@ use super::{
 };
 use crate::activation::ActivationId;
 use crate::error::{Failure, Raised};
+use crate::extensions::EnvironmentBody;
 use crate::redirect::{IoContext, split_lines};
 use crate::scheduler::ActivityId;
 use crate::{Interp, Loud};
@@ -41,6 +42,8 @@ pub(crate) enum NativeKind {
     Registered(Rc<CommandHandler>),
     /// A classic subcommand handler (`REGISTERED_NAME`).
     Classic(ClassicEntry),
+    /// One of a library this crate runs in Rust, whose own is a classic one.
+    Library(EnvironmentBody),
     /// A [`NativeKind::Registered`] whose library has closed, which no
     /// command reaches any more.
     Closed,
@@ -52,7 +55,7 @@ impl NativeKind {
             NativeKind::System(_) => "REDIRECTING",
             NativeKind::Registered(handler) if handler.redirects() => "REDIRECTING",
             NativeKind::Registered(_) => "DIRECT",
-            NativeKind::Classic(_) => "SUBCOM",
+            NativeKind::Classic(_) | NativeKind::Library(_) => "SUBCOM",
             NativeKind::Closed => "UNRESOLVED",
         }
     }
@@ -131,6 +134,11 @@ pub(crate) struct Environments {
     /// only a classic subcommand handler answers again.
     stacks: FxHashMap<Box<[u8]>, Vec<Entry>>,
     natives: Vec<NativeEnvironment>,
+    /// The environments of the libraries this crate runs in Rust that are
+    /// loaded, by upper-cased name.
+    library: FxHashMap<&'static [u8], EnvironmentBody>,
+    /// The files of the `HostEmu` environment.
+    pub(crate) hostemu_files: crate::builtin::hostemu::OpenFiles,
     /// The commands handlers written in Rexx are running, innermost last.
     states: Vec<CommandState>,
 }
@@ -152,6 +160,11 @@ impl Environments {
                 io.context.object_roots(out);
             }
         }
+    }
+
+    /// Makes the environment of a library this crate runs in Rust known.
+    pub(crate) fn add_library(&mut self, upper: &'static [u8], body: EnvironmentBody) {
+        self.library.insert(upper, body);
     }
 
     /// Takes every handler an extension registered out of use, as the first
@@ -202,6 +215,9 @@ impl Interp {
         }
         if let Some(handler) = handler_for(&upper) {
             return Some(NativeKind::System(handler));
+        }
+        if let Some(body) = self.environments.library.get(upper.as_slice()) {
+            return Some(NativeKind::Library(*body));
         }
         self.classic_subcom(environment).map(NativeKind::Classic)
     }
@@ -329,6 +345,7 @@ impl Interp {
         let mut names: Vec<Vec<u8>> = SYSTEM_NAMES.iter().map(|name| name.to_vec()).collect();
         names.extend(self.command_handlers.keys().map(|name| name.to_vec()));
         names.extend(self.classic_subcoms.keys().cloned());
+        names.extend(self.environments.library.keys().map(|name| name.to_vec()));
         names.extend(self.environments.stacks.keys().map(|name| name.to_vec()));
         names.sort();
         names.dedup();
@@ -796,8 +813,26 @@ impl Interp {
             NativeKind::Classic(entry) => {
                 self.run_classic_command(entry, name, command, io.is_some())
             }
+            NativeKind::Library(body) => {
+                self.run_library_command(body, name, command, io.is_some())
+            }
             NativeKind::Closed => Ok(CommandOutcome::of_failure(NOT_REGISTERED)),
         }
+    }
+
+    /// A command of a library's environment that this crate runs in Rust. It
+    /// takes no redirection, as a classic handler takes none.
+    pub(super) fn run_library_command(
+        &mut self,
+        body: EnvironmentBody,
+        environment: &[u8],
+        command: &[u8],
+        redirected: bool,
+    ) -> Result<CommandOutcome, Failure> {
+        if redirected {
+            return Err(Raised::redirection_not_supported(environment).into());
+        }
+        body(self, command)
     }
 
     /// The built-in handler run for a forwarded command: a child waited for

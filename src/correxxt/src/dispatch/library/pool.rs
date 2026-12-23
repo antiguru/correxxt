@@ -326,6 +326,34 @@ impl Interp {
         }
     }
 
+    /// The string value of the variable `name`, named symbolically, as a
+    /// request of the variable pool finds it, or `None` where it has no value or the
+    /// name is no variable's.
+    pub(crate) fn symbolic_variable(&mut self, name: &[u8]) -> Option<Vec<u8>> {
+        let value = match self.pool_target(name, true)? {
+            Target::Constant => return None,
+            Target::Simple(name) => {
+                let slot = self.slot_of(&name);
+                let frame = self.activation().frame;
+                self.variable(frame, slot)?
+            }
+            Target::Stem(name) => self.stem_default(&name)?,
+            Target::Compound { stem, key } => self.compound_value(&stem, &key)?,
+        };
+        Some(self.unsent_string_value_text(value))
+    }
+
+    /// Sets the variable `name`, named symbolically, and answers whether the name
+    /// is a variable's.
+    pub(crate) fn set_symbolic_variable(&mut self, name: &[u8], value: &[u8]) -> bool {
+        let request = PoolRequest::Set {
+            name,
+            symbolic: true,
+            value,
+        };
+        self.pool_request(request) != PoolAnswer::BadName
+    }
+
     /// `RXSHV_PRIV`: `PARM`, `PARM.n`, `SOURCE`, `VERSION` and `QUENAME`,
     /// spelled in upper case.
     fn pool_private(&mut self, name: &[u8]) -> PoolAnswer {

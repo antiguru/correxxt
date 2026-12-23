@@ -266,6 +266,7 @@ fn a_freed_programs_id_never_resolves_again() {
             "{id}'s name"
         );
         assert!(!interp.required_paths.contains_key(id), "{id}'s path");
+        assert!(!interp.shipped_programs.contains(id), "{id} shipped");
         assert!(!interp.untranslated.contains(id), "{id} untranslated");
         assert!(
             !interp

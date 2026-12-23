@@ -38,6 +38,16 @@ fn stored_array_slots(interp: &Interp, receiver: ObjRef) -> Result<&[Option<ObjR
         .ok_or_else(|| crate::Raised::receiver_kind("Array").into())
 }
 
+/// How many of an array receiver's slots hold an object, kept beside the slots
+/// rather than counted, or the refusal for a receiver that is not one.
+pub(super) fn array_item_count(interp: &Interp, receiver: ObjRef) -> Result<usize, Failure> {
+    let store = collection_store(interp, receiver);
+    match interp.heap.get(store).map(|object| &object.body) {
+        Some(Body::Array { slots, .. }) => Ok(slots.item_count()),
+        _ => Err(crate::Raised::receiver_kind("Array").into()),
+    }
+}
+
 /// The array that actually holds `receiver`'s slots: the receiver itself when
 /// it carries a `Body::Array`, and otherwise the store its own pool holds.
 pub(super) fn collection_store(interp: &Interp, receiver: ObjRef) -> ObjRef {
@@ -799,7 +809,7 @@ pub(super) fn native_array_items(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let items = array_slots(interp, receiver)?.iter().flatten().count();
+    let items = array_item_count(interp, receiver)?;
     Ok(Some(interp.counted(items)))
 }
 
