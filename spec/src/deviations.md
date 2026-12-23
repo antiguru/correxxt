@@ -2636,6 +2636,14 @@ says of an error, and raise nothing. A refused account answers -1 and not 0. The
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
 
+## 264. The methods of CommandContext are guarded alike
+
+`isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
+correxxt, like the class's other documented methods
+([rule](r:class.commandcontext.deviation.264)). On ooRexx these three are
+unguarded, so `isGuarded` answers `0` for them; nothing they do needs that, and
+it is reported as ooRexx bug 2306. Ruled by the owner on 2026-12-23 (#2060).
+
 ## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
 
 `**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
@@ -2651,3 +2659,20 @@ lower end of the range, ooRexx refuses some of these with 42.902 when the base
 is written with zeros at its end. `'5E-333333331' ** 3` is 1.25E-999999991 on both,
 and `'5000E-333333334' ** 3`, the same power, is 1.25E-999999991 here and
 raises 42.902 on ooRexx. Ruled by the owner on 2026-12-23 (#2103).
+
+## 268. A traced IF or WHEN ends before THEN on the next line
+
+The clause of an IF or a WHEN that is continued over a line end shows the text
+before THEN, as [the text rule](r:instr.trace.text) says. Where THEN is the
+first character of the continuing line, ooRexx shows that whole line too, with
+THEN and the instruction after it, and then shows both again as clauses of their
+own. Ruled by the owner on 2026-12-23 (#2105).
+
+## 269. A SIGNAL inside INTERPRET sets the trace level to zero
+
+A SIGNAL to a label of the program sets the indentation of the trace to zero
+wherever it runs, as [the SIGNAL rule](r:instr.trace.indent.signal) says. For
+one that runs in the text of an INTERPRET, ooRexx keeps the level that the
+INTERPRET clause had, so the clauses from the label on stand as far to the
+right as the block that the INTERPRET stood in, although the block is no longer
+open. Ruled by the owner on 2026-12-23 (#2105).

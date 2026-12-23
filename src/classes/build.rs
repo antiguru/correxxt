@@ -30,6 +30,8 @@ fn generate(table: &Table) -> String {
          pub enum Op {\n\
          \x20   AddClassMethod(&'static str),\n\
          \x20   AddInstanceMethod(&'static str),\n\
+         \x20   /// `AddUnguardedMethod`, whose method takes no guard lock.\n\
+         \x20   AddUnguardedInstanceMethod(&'static str),\n\
          \x20   /// `AddPrivateMethod`, whose method the ordinary private\n\
          \x20   /// check refuses from a program context.\n\
          \x20   AddPrivateInstanceMethod(&'static str),\n\

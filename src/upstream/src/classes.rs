@@ -72,6 +72,8 @@ impl Arity {
 pub enum Kind {
     AddClassMethod,
     AddInstanceMethod,
+    /// An instance method that takes no guard lock, which `isGuarded` answers 0 for.
+    AddUnguardedInstanceMethod,
     /// An instance method the ordinary private check refuses from a program
     /// context.
     AddPrivateInstanceMethod,
@@ -87,6 +89,10 @@ pub enum Kind {
 const KINDS: &[(Kind, &str)] = &[
     (Kind::AddClassMethod, "AddClassMethod"),
     (Kind::AddInstanceMethod, "AddInstanceMethod"),
+    (
+        Kind::AddUnguardedInstanceMethod,
+        "AddUnguardedInstanceMethod",
+    ),
     (Kind::AddPrivateInstanceMethod, "AddPrivateInstanceMethod"),
     (
         Kind::AddProtectedInstanceMethod,
@@ -373,10 +379,10 @@ fn add_method(line: &str) -> Option<(Kind, (String, Arity))> {
     if let Some(operands) = method_operands(line, "AddProtectedMethod") {
         return Some((Kind::AddProtectedInstanceMethod, operands));
     }
-    ["AddUnguardedMethod", "AddMethod"]
-        .iter()
-        .find_map(|name| method_operands(line, name))
-        .map(|operands| (Kind::AddInstanceMethod, operands))
+    if let Some(operands) = method_operands(line, "AddUnguardedMethod") {
+        return Some((Kind::AddUnguardedInstanceMethod, operands));
+    }
+    method_operands(line, "AddMethod").map(|operands| (Kind::AddInstanceMethod, operands))
 }
 
 fn plain(kind: Kind, name: String) -> Op {
