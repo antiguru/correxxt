@@ -345,6 +345,12 @@ From the repository root, under the memory cap:
   gate this way in `.github/workflows/gate.yml`: nightly on main unless the last successful
   nightly tested the same commit, on a change to the pinned ooRexx or
   `scripts/setup-third-party.sh`, on a pull request labelled `gate`, and by hand.
+* CI builds, lints and tests on macOS in `.github/workflows/macos-nightly.yml`: nightly on main
+  unless the last successful nightly tested the same commit, and by hand. A pull request takes no
+  macOS runner unless it changes that workflow or what the release workflow builds from. Label it
+  `macos` to run the macOS build and clippy on it, as for a change to code under a macOS `cfg`; a
+  failure there shows on the pull request and does not block its merge. To run the tests on a
+  branch too, start the workflow on it from the Actions tab.
 * `--features nightly` on `cargo nextest run -p correxxt` (or `cargo test`) builds the nightly
   channel, which accepts `::OPTIONS EXPERIMENTAL` and so runs the experimental features and the
   examples of `spec/src/experimental/`. Without it the build is stable, which refuses the option
