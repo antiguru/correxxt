@@ -495,6 +495,8 @@ pub(crate) struct Activities {
     parked: Vec<ParkedStrand>,
     /// How many strands were set aside, which numbers each.
     set_apart: u64,
+    /// How many lends for callbacks were made, on any strand.
+    lends_made: u64,
     /// The record of [`NOBODY`], while an activity runs.
     nobody: Option<Box<Idle>>,
     /// Whether the strand last put in force goes on because its activity
@@ -583,6 +585,8 @@ struct Lend {
     lender: ActivityId,
     lendee: ActivityId,
     waiting: bool,
+    /// How many lends of any strand were made before it.
+    number: u64,
 }
 
 /// A callback's wait that only an activity a lend stopped may end, or a
@@ -706,6 +710,7 @@ impl Activities {
             strand: Strand::default(),
             parked: Vec::new(),
             set_apart: 0,
+            lends_made: 0,
             nobody: None,
             resumed_woken: false,
             strand_failure: None,
@@ -774,6 +779,18 @@ impl Activities {
         (0..)
             .zip(&self.idle)
             .filter_map(|(index, idle)| Some((ActivityId(index), &idle.as_ref()?.activity)))
+    }
+
+    /// Records on the strand in force a lend for a callback of `lendee`, which
+    /// runs and stops `lender`.
+    fn push_lend(&mut self, lender: ActivityId, lendee: ActivityId) {
+        self.strand.lends.push(Lend {
+            lender,
+            lendee,
+            waiting: false,
+            number: self.lends_made,
+        });
+        self.lends_made += 1;
     }
 
     /// The strand in force and those set aside.
@@ -3217,11 +3234,7 @@ impl Interp {
                 DrainAt::Stopped => Below::Buried,
             };
             self.activities.strand.owners.push((stopped, below));
-            self.activities.strand.lends.push(Lend {
-                lender: stopped,
-                lendee: activity,
-                waiting: false,
-            });
+            self.activities.push_lend(stopped, activity);
         }
         // An attached activity runs nothing between its callbacks, so what a
         // callback rooted as a temporary is dropped once it gives the baton
@@ -3384,11 +3397,7 @@ impl Interp {
     pub(crate) fn pretend_callback_runs(&mut self, running: bool) {
         if running {
             let activity = self.activities.running;
-            self.activities.strand.lends.push(Lend {
-                lender: activity,
-                lendee: activity,
-                waiting: false,
-            });
+            self.activities.push_lend(activity, activity);
         } else {
             self.activities.strand.lends.pop();
         }
@@ -3726,10 +3735,14 @@ impl Interp {
 
     /// Whether a lend for a callback stopped `activity`, on any strand: the
     /// callback's own native call may have another strand in force meanwhile.
+    /// Of the lends `activity` takes part in, the last decides: a callback of
+    /// its own that a later lend runs is not stopped by the earlier one.
     fn stopped_by_a_lend(&self, activity: ActivityId) -> bool {
         (self.activities.strands())
             .flat_map(|strand| &strand.lends)
-            .any(|lend| lend.lender == activity)
+            .filter(|lend| lend.lender == activity || lend.lendee == activity)
+            .max_by_key(|lend| lend.number)
+            .is_some_and(|lend| lend.lender == activity)
     }
 
     /// Where the strand set aside is that goes on once `activity` is picked:
