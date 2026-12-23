@@ -204,7 +204,7 @@ fn without_a_crypt_library_only_syscrypt_is_missing() {
             .expect("rexx runs");
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
-    assert_eq!(run(&dir), "1 0\n43.1\n43.1\n43.1\n43.1\n43.1\n");
+    assert_eq!(run(&dir), "1 1\n43.1\n43.1\n43.1\n43.1\n43.1\n");
     assert_eq!(
         run(std::path::Path::new("")),
         "1 0\nabFZSxKKdq5s6\n40.21\n88.901\n88.922\n88.909\n"

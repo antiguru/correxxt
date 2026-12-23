@@ -782,19 +782,25 @@ pub(crate) fn getservbyport(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
     service_answer(interp, found, &which)
 }
 
+/// Whether this system lacks what the routine `name` needs: `SysCrypt` its crypt
+/// library, which this loads (`r[rxunixsys.syscrypt.library]`).
+pub(crate) fn lacks(name: &str) -> bool {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if name == "SysCrypt" {
+        return correxxt_api::crypt::Crypt::of_system().is_none();
+    }
+    let _ = name;
+    false
+}
+
 /// `SysCrypt(text, setting)`: the system's own hash
 /// ([`correxxt_api::crypt`]). A setting can ask for a hash that takes long, so
-/// the other activities run meanwhile. Where the system has no crypt library,
-/// the call is one of a routine that does not exist
-/// (`r[rxunixsys.syscrypt.library]`).
+/// the other activities run meanwhile. Without a crypt library [`lacks`] leaves
+/// it out.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     use correxxt_api::crypt::{Crypt, Crypted};
 
-    // Before the arguments, since none are read for a routine that is missing.
-    let Some(crypt) = Crypt::of_system() else {
-        return Err(Raised::routine_not_found(b"SYSCRYPT").into());
-    };
     check_arity(args, 2)?;
     let text = c_string(interp, args, 1)?;
     let setting = c_string(interp, args, 2)?;
@@ -805,6 +811,7 @@ pub(crate) fn crypt(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjR
     }
     // What was written before a hash that takes long is seen meanwhile.
     interp.hand_over_output();
+    let crypt = Crypt::of_system().expect("a load without a crypt library has no SysCrypt");
     let hash = || crypt.hash(&text, &setting);
     let hashed = if interp.others_live() {
         interp.wait_vacated_holding(&[], hash)

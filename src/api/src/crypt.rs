@@ -4,8 +4,8 @@
 //! (`r[rxunixsys.syscrypt.answer]`). Which settings a hash can be made with is
 //! the system's choice.
 //!
-//! * Linux: `crypt_r` of the crypt library, which is loaded at the first hash
-//!   and stays loaded, so a program that hashes nothing runs on a system
+//! * Linux: `crypt_r` of the crypt library, which is loaded at the first
+//!   [`Crypt::of_system`] and stays loaded, so the interpreter runs on a system
 //!   without one.
 //! * macOS: `crypt` of the system library, which has no `crypt_r`. `crypt`
 //!   answers in storage that every call shares, so the calls made here take

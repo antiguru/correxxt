@@ -40,6 +40,9 @@ pub(crate) struct RustLibrary {
     /// What loading the library prepares in the process, before any of its
     /// rows runs.
     opened: fn(),
+    /// Whether this system lacks what the routine of this name needs, so that a
+    /// load leaves the routine out.
+    lacks: fn(&str) -> bool,
     /// Whether only a nightly build has it (`r[oosockets.index.nightly]`).
     nightly_only: bool,
 }
@@ -47,7 +50,12 @@ pub(crate) struct RustLibrary {
 impl RustLibrary {
     /// The library a load of this name answers.
     pub(crate) fn open(&self) -> correxxt_api::load::Library {
-        let routines: Vec<&str> = self.routines.iter().map(|(name, _)| *name).collect();
+        let routines: Vec<&str> = self
+            .routines
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| !(self.lacks)(name))
+            .collect();
         let methods: Vec<&str> = self.methods.iter().map(|(name, _)| *name).collect();
         (self.opened)();
         correxxt_api::load::names_only(self.name, &routines, &methods)
@@ -65,6 +73,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "rxmath",
         environment: None,
         opened: || {},
+        lacks: |_| false,
         nightly_only: false,
         routines: &[
             ("MathLoadFuncs", crate::builtin::rxmath::load_funcs),
@@ -92,6 +101,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "rxregexp",
         environment: None,
         opened: || {},
+        lacks: |_| false,
         nightly_only: false,
         routines: &[],
         methods: &[
@@ -110,6 +120,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "rxsock",
         environment: None,
         opened: crate::builtin::rxsock_wait::prepare,
+        lacks: |_| false,
         nightly_only: false,
         routines: &[
             ("SockDropFuncs", crate::builtin::rxsock::drop_funcs),
@@ -153,6 +164,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "hostemu",
         environment: Some((b"HOSTEMU", crate::builtin::hostemu::run)),
         opened: || {},
+        lacks: |_| false,
         nightly_only: false,
         routines: &[],
         methods: &[],
@@ -163,6 +175,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "correxxt_packages",
         environment: None,
         opened: || {},
+        lacks: |_| false,
         nightly_only: false,
         routines: &[
             ("ChecksumCrc32", crate::builtin::checksum::crc32),
@@ -177,6 +190,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "oosockets",
         environment: None,
         opened: crate::builtin::rxsock_wait::prepare,
+        lacks: |_| false,
         nightly_only: true,
         routines: &[(
             "oosockets_test_switches",
@@ -808,6 +822,7 @@ static LIBRARIES: &[RustLibrary] = &[
         name: "rxunixsys",
         environment: None,
         opened: || {},
+        lacks: crate::builtin::rxunixsys::lacks,
         nightly_only: false,
         // The table order.
         routines: &[

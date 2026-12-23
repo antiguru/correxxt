@@ -114,9 +114,9 @@ and `SysGeterrno`/`SysGeterrnomsg`.
 * `SysWordexp` reads quoted word lists and expands simple environment variables inside double
   quotes. Other expansions, including command substitution, raise 40.1 (Deviation 90).
 * `SysCrypt` calls the system's `crypt_r`, whose library (`libcrypt.so.2`, then `libcrypt.so.1`) is
-  loaded at the first call: a release binary does not need it to start. The other activities run
-  while it hashes. Without the library a call raises 43.1, as on an ooRexx built without one, whose
-  `rxunixsys` has no `SysCrypt`. macOS has no `crypt_r`, so the call there is `crypt`, one at a
+  loaded with `rxunixsys`: a release binary does not need it to start. The other activities run
+  while it hashes. Without the library `rxunixsys` loads without `SysCrypt`, as an ooRexx built
+  without one has it. macOS has no `crypt_r`, so the call there is `crypt`, one at a
   time; it makes the DES hashes alone, so formats such as SHA-512 do not work there. A comparison
   needs an ooRexx built with `crypt.h` and the crypt library there.
 

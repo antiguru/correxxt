@@ -60,11 +60,10 @@ the string that it gives instead, which starts with `*` and never equals
 [SysGeterrno](sysgeterrno.md) answers why: `22` for a setting that is none.
 
 r[rxunixsys.syscrypt.library]
-`crypt_r` is in the system's crypt library, which the first call of SysCrypt
-loads and no other function needs. On a system without the library every call
-raises `SYNTAX 43.1`, whatever its arguments, as it does on an ooRexx that was
-built without one. The name stays registered there, so `RxFuncQuery('SysCrypt')`
-answers 0. macOS has
-`crypt` in place of `crypt_r`, and SysCrypt calls that: it knows the traditional
-method, so a format such as SHA-512 (`$6$`) does not work there. Such a setting is
-no error: its first two characters are taken as the salt of a traditional hash.
+`crypt_r` is in the system's crypt library, which no other function needs. On a
+system without that library rxunixsys has all functions but SysCrypt, as on an
+ooRexx that was built without it: a call raises `SYNTAX 43.1`, whatever its
+arguments, and `RxFuncQuery('SysCrypt')` answers 1. macOS has `crypt` in place of
+`crypt_r`, and SysCrypt calls that: it knows the traditional method, so a format
+such as SHA-512 (`$6$`) does not work there. Such a setting is no error: its first
+two characters are taken as the salt of a traditional hash.
