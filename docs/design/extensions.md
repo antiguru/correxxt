@@ -7,8 +7,8 @@ is involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`
 into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every
 search route has missed, so a file of that name on the search path is loaded in its place, but where
 one of these packages requires another, it finds that one before any file. `logicalwrapper.cls`,
-`json.cls`, `yaml.cls`, `csvStream.cls`, `dateparser.cls` and `checksum.cls` are written for
-correxxt in the same way and belong to no library. The Rust routines such a package calls are in one
+`json.cls`, `yaml.cls`, `csvStream.cls`, `dateparser.cls`, `checksum.cls` and `rxftp.cls` are
+written for correxxt in the same way and belong to no library. The Rust routines such a package calls are in one
 internal library, `correxxt_packages`, whose name no library of a program has. `oosockets` and
 `oosockets.cls` are nightly-only: the stable build has neither, though their code is compiled into
 it (`experimental.md`, Nightly-only packages). `orxncurses` stays a C extension, built unmodified
@@ -259,6 +259,10 @@ see; `Network`'s are class methods and unguarded.
   (`src/correxxt/src/builtin/checksum.rs`). The native takes and answers a checksum as text, so an
   instance holds a string and `append` can compute the new value aside and keep the old one after
   an error. ooRexx needs a library `rxchecksum` for this, which correxxt does not have.
+* **`rxftp.cls`**: `rxftp` over the functions of `rxsock`, all in Rexx. Every method runs in the
+  activity of its caller, so a transfer ends before the reply to it is read. In active mode it waits
+  for the server to connect and for a line on the control connection at once, because a server that
+  can't connect says so there.
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
 * **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the local host's name as

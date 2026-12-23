@@ -183,13 +183,13 @@ counts as a major one, as Cargo reads it.
   [Windows checks](../.github/workflows/windows-check.yml),
   [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds one
-  of them only when a copy is on the search path: `rxftp.cls`, `parser.cls` and
+  of them only when a copy is on the search path: `parser.cls` and
   `ncurses.cls`. Neither are the commands `rexxtry.rex`, `rexxcheck.rex`,
   `highlight.rex` and `fencedcode.rex`, and, on Windows, `winsystm.cls`, the
   `OLEObject` class and ooDialog. The `rxsock` function library, the `hostemu`
   library and the `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls`,
   `rxregexp.cls`, `logicalwrapper.cls`, `json.cls`, `yaml.cls`, `csvStream.cls`,
-  `dateparser.cls` and `checksum.cls` packages are included. The files for the
+  `dateparser.cls`, `checksum.cls` and `rxftp.cls` packages are included. The files for the
   XML forms that `json.cls` and `yaml.cls` write (`json.dtd`, `json.xsd`,
   `xmlToJson.xsl`, `yaml.dtd`, `yaml.xsd` and `xmlToYaml.xsl`) are in
   `share/correxxt/` of an installation, not in its `bin`.
