@@ -35,7 +35,8 @@ const CASES: &str = "tests/numeric_cases";
 /// * `wide-integer`: MAX and MIN round a whole number wider than DIGITS;
 /// * `written-value`: MAX and MIN decide LOSTDIGITS by how the values are
 ///   written, not by whether the oracle holds them as integers;
-/// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3.
+/// * `do-count`: a DO count wider than DIGITS raises 26.2 or 26.3;
+/// * `negative-exponent`: a negative fraction that rounds to -1 is the exponent -1.
 const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
     (
         "max-wide-argument",
@@ -54,6 +55,12 @@ const ORACLE_DEPARTURES: &[(&str, u32, &str, &str)] = &[
         44,
         "wide-integer",
         "V[1000000000] | V[1000000000]",
+    ),
+    (
+        "pow-rounds-to-minus-one",
+        265,
+        "negative-exponent",
+        "V[2] | V[2]",
     ),
     ("do-count-wide", 47, "do-count", "V[ran] | V[ran]"),
     ("do-for-wide", 47, "do-count", "V[ran] | V[ran]"),
@@ -197,6 +204,7 @@ fn deviation_of(rule: &str) -> u32 {
         "R1" | "R2" | "R6" | "description" => 53,
         "wide-integer" | "written-value" => 44,
         "do-count" => 47,
+        "negative-exponent" => 265,
         other => panic!("unknown rule {other}"),
     }
 }
@@ -403,6 +411,7 @@ fn the_oracle_departs_only_where_the_numeric_deviations_say() {
                     let kinds: &[&str] = match deviation {
                         47 => &["do"],
                         44 => &["bif", "msg"],
+                        265 => &["infix"],
                         _ => &["infix", "prefix", "bif", "msg", "do"],
                     };
                     assert!(
@@ -428,7 +437,7 @@ fn the_oracle_departs_only_where_the_numeric_deviations_say() {
         "the oracle's departures are not the listed set"
     );
     let deviations: BTreeSet<u32> = ORACLE_DEPARTURES.iter().map(|(_, d, ..)| *d).collect();
-    assert_eq!(deviations, BTreeSet::from([44, 47, 53]));
+    assert_eq!(deviations, BTreeSet::from([44, 47, 53, 265]));
 }
 
 /// Every Deviation that licenses a departure here is active and lists this

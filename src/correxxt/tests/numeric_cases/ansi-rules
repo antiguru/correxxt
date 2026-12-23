@@ -90,6 +90,11 @@ infix ** | 2 | '-3'
 ----
 answer: V[0.125] | V[0.125]
 
+case name=pow-rounds-to-minus-one digits=1
+infix ** | 2 | '-0.99'
+----
+answer: V[0.5] | V[0.5]
+
 case name=prefix-minus-wide
 prefix - | 1111111111
 ----

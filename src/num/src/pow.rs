@@ -22,7 +22,8 @@ impl Number {
         let precision = usize::try_from(digits.max(1)).unwrap_or(usize::MAX);
         let power = exponent
             .whole_value(precision)
-            // A fraction that rounds to one has no sign there, and keeps it here.
+            // A fraction that rounds to one has no sign there, and keeps it here:
+            // num.arithmetic.deviation.265.
             .map(|value| {
                 if exponent.negative {
                     -value.abs()
