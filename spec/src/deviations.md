@@ -2515,6 +2515,9 @@ same, but after the `SEEK` it answers -1 for the position, and the next
 the file after an open or a read, and one character past the position that an
 earlier `SEEK` set. After either refusal it can also leave the state
 `NOTREADY:EOF` instead of `ERROR`, depending on what the stream did before.
+A `LINEOUT` and a `SEEK` by line are refused in the same way for a record that
+would start at such a position; there ooRexx's `SEEK` answers the line and
+leaves the state `READY`.
 Ruled by the owner on 2026-12-21 (#1955).
 
 ## 257. A queue time on Windows is a whole SYSTEMTIME

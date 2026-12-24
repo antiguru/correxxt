@@ -20,7 +20,7 @@ use correxxt_cast::CastFrom;
 use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
 use options::{Access, OpenOptions, Records, SeekOptions, Unit, names_nobuffer};
 use read::{read_at, read_line_from, transient_has_data};
-use seeking::{Seekable, seek_standard_output};
+use seeking::{Seekable, seek_standard_output, start_of_line};
 
 use correxxt_core::{
     Body, Decoded, LineOuts, NativeState, ObjRef, STREAM_BUFFER, StandardStream, StreamState,
@@ -32,7 +32,7 @@ use super::{Cleared, new_instance};
 use crate::error::Raised;
 use crate::lines::{
     CHUNK, as_position, line_of, lines_after, memory_count, offset_of, read_from,
-    seek_forward_lines, seek_line, size_of,
+    seek_forward_lines, size_of,
 };
 use crate::output_lines::TakenOutput;
 use crate::{Failure, Interp};
@@ -940,7 +940,7 @@ pub(super) fn charin(
         // (rexxref streamclasses.xml:1638-1652).
         return notready(interp, receiver, StreamStatus::NotReady, Vec::new());
     }
-    open.read_position = at + memory_count(read.len());
+    open.read_position = position_after(at, read.len());
     if read.len() < wanted {
         return notready(interp, receiver, StreamStatus::NotReady, read);
     }
@@ -997,8 +997,9 @@ pub(super) fn linein(
         }
         if let Some(line) = line
             && !write_only(interp, receiver)?
+            && let Err(status) = seek_to_line(interp, receiver, line)?
         {
-            seek_to_line(interp, receiver, line)?;
+            return notready(interp, receiver, status, Vec::new());
         }
     }
     if count == 0 {
@@ -1087,7 +1088,7 @@ fn read_record(
         Ok(bytes) => (bytes, 0),
         Err(error) => (Vec::new(), error.raw_os_error().unwrap_or(0)),
     };
-    open.read_position = from + memory_count(bytes.len());
+    open.read_position = position_after(from, bytes.len());
     Ok(RecordRead { from, bytes, errno })
 }
 
@@ -1194,8 +1195,13 @@ pub(super) fn arrayin(
     Ok(None)
 }
 
-/// Moves the read position to the start of `line`.
-fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), Failure> {
+/// Moves the read position to the start of `line`, or answers the state to
+/// leave where that is no place.
+fn seek_to_line(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    line: i64,
+) -> Result<Result<(), StreamStatus>, Failure> {
     let state = require_mut(interp, receiver)?;
     let record_length = if state.mode.record_based {
         state.mode.record_length
@@ -1203,7 +1209,7 @@ fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), 
         0
     };
     let Some(open) = state.open.as_mut() else {
-        return Ok(());
+        return Ok(Ok(()));
     };
     // The same rule `SEEK` follows, reached by naming a line instead:
     // `.Stream~new('/dev/null')~supplier` raises this, because
@@ -1213,9 +1219,8 @@ fn seek_to_line(interp: &mut Interp, receiver: ObjRef, line: i64) -> Result<(), 
         return Err(Raised::transient_positioning().into());
     }
     let target = as_position(positive(line)?);
-    let (_, at) = seek_line(open, target, record_length);
-    open.read_position = at;
-    Ok(())
+    let start = start_of_line(open, target, record_length);
+    Ok(start.map(|at| open.read_position = at))
 }
 
 /// `stream_charout`: writes `data` at `start` or the write position and
@@ -1271,7 +1276,7 @@ pub(super) fn charout(
     let at = landing(open, append, open.write_position);
     match write_open(open, at, &data) {
         Ok(()) => {
-            open.write_position = at + memory_count(data.len());
+            open.write_position = position_after(at, data.len());
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -1393,9 +1398,16 @@ pub(super) fn lineout(
             return Err(Raised::transient_positioning().into());
         }
         let line = as_position(positive(line)?);
-        let (_, at) = seek_line(open, line, record_length);
-        if within_append_extent(extent, at) {
-            return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec());
+        let at = match start_of_line(open, line, record_length) {
+            Ok(at) if !within_append_extent(extent, at) => at,
+            _ => return notready(interp, receiver, StreamStatus::NotReady, b"1".to_vec()),
+        };
+        // A line of text starts within the data. A record may start where the
+        // system refuses it, and is refused at once, as a start of CHAROUT is.
+        if record_length > 0
+            && let Some(errno) = refused_position(open, at)
+        {
+            return notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec());
         }
         open.write_position = at;
     }
@@ -1412,7 +1424,7 @@ pub(super) fn lineout(
     bytes.push(b'\n');
     match write_open(open, at, &bytes) {
         Ok(()) => {
-            open.write_position = at + memory_count(bytes.len());
+            open.write_position = position_after(at, bytes.len());
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -1617,7 +1629,7 @@ fn complete_record(interp: &mut Interp, receiver: ObjRef) -> Result<Option<i32>,
     }
     match write_open(open, at, &vec![b' '; room]) {
         Ok(()) => {
-            open.write_position = at + memory_count(room);
+            open.write_position = position_after(at, room);
             Ok(None)
         }
         Err(error) => Ok(Some(error.raw_os_error().unwrap_or(0))),
@@ -1663,7 +1675,7 @@ fn write_record(
     data.resize(room, b' ');
     match write_open(open, at, &data) {
         Ok(()) => {
-            open.write_position = at + memory_count(data.len());
+            open.write_position = position_after(at, data.len());
             Ok(Some(interp.text(b"0")))
         }
         Err(error) => {
@@ -1688,6 +1700,12 @@ fn landing(open: &correxxt_core::OpenFile, append: bool, position: i64) -> i64 {
     } else {
         position
     }
+}
+
+/// The position behind `len` characters read or written at `at`, or the last
+/// one that 63 bits hold.
+fn position_after(at: i64, len: usize) -> i64 {
+    at.saturating_add(memory_count(len))
 }
 
 /// Writes `bytes` at `at` (1-based) of an open stream, dropping the line

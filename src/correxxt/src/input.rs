@@ -258,7 +258,7 @@ impl FileConsole {
     /// LINEIN's line: moves the read position to the start of line `line`,
     /// or to the end of the file when it has fewer lines.
     fn seek_line(&mut self, line: u64) {
-        let (_, at) = crate::lines::seek_line(&mut self.open, as_position(line), 0);
+        let (_, at) = crate::lines::seek_line(&mut self.open, as_position(line));
         self.open.read_position = at;
         self.note_offset();
     }

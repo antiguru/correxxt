@@ -303,8 +303,7 @@ pub(in crate::dispatch) fn supplier_mid_line(
     if let Some(open) = open.filter(|open| !open.transient) {
         let position = open.read_position;
         if let Ok(line) = line_of(open, position, record_length) {
-            let (_, start) = seek_line(open, line, record_length);
-            inside = start != position;
+            inside = start_of_line(open, line, record_length) != Ok(position);
         }
     }
     Ok(Some(interp.text(if inside { b"1" } else { b"0" })))

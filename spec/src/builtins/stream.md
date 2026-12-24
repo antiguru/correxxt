@@ -1914,7 +1914,9 @@ the position, and the next `CHAROUT` lands where the stream's earlier
 operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 `SEEK` set. After either refusal it can also leave the state `NOTREADY:EOF`,
-depending on what the stream did before.
+depending on what the stream did before. A LINEOUT and a `SEEK` by line are
+refused in the same way for a record that would start at such a position; there
+ooRexx's `SEEK` answers the line and leaves the state `READY`.
 
 r[bif.stream.deviation.265]
 An instance may keep characters that a program writes to a stream and write
@@ -1976,8 +1978,10 @@ The first character of a record has a position that 63 bits hold. A LINEOUT or
 LINEIN of a line of records that would start beyond it, and a `SEEK` to such a
 line, read and write nothing, move nothing and raise
 [NOTREADY](r:bif.index.stream.notready). LINEOUT answers 1, LINEIN the null
-string and `SEEK` 0. ooRexx goes to another place in the file instead. There it
-can read or write another record, and it reports nothing.
+string and `SEEK` 0. A LINEOUT with no string [completes the
+record](r:bif.lineout.record) that the write position is inside of all the same.
+ooRexx goes to another place in the file instead. There it can read or write
+another record, and it reports nothing.
 
 ```rexx
 f = 'spec-stream-dev275.tmp'

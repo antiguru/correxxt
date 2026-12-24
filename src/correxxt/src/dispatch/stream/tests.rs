@@ -76,6 +76,135 @@ s~close
     );
 }
 
+/// A program that prints what `calls`, an array of LINEIN and LINEOUT with `line` in them, do for
+/// each of `lines` in records of three: the answer, the state, whether NOTREADY was raised, the
+/// four positions, and what the CLOSE and the file have to say afterwards.
+fn far_records(lines: &str, calls: &str) -> String {
+    format!(
+        "say charout(f, 'abcdefghijkl') stream(f, 'c', 'close')
+do line over {lines}
+  do call over {calls}
+    s = .stream~new(f)~~open('both binary reclength 3'); s~linein
+    x = stream(f, 'c', 'open both binary reclength 3'); x = linein(f)
+    interpret 'call one \"s~'call'\"'
+    interpret 'call one \"'call~changestr('(', '(f, ')'\"'
+    say s~state s~description '|' places(s) '|' stream(f, 's') places(f)
+    say s~close stream(f, 'c', 'close') charin(f, 1, 99) stream(f, 'c', 'close')
+  end
+end
+exit
+places: use arg of
+  if of~isA(.stream) then parse value of~query('position read') of~query('position write') -
+    of~query('position read line') of~query('position write line') with text
+  else parse value stream(of, 'c', 'query position read') -
+    stream(of, 'c', 'query position write') stream(of, 'c', 'query position read line') -
+    stream(of, 'c', 'query position write line') with text
+  return text
+one: call on notready
+  raised = 0
+  interpret 'answer =' arg(1)
+  say '<'answer'>' raised
+  return
+notready: raised = 1
+  return
+"
+    )
+}
+
+/// LINEIN and LINEOUT refuse a record that starts where 63 bits don't hold it, as SEEK does: they
+/// leave `NOTREADY:EOF`, the positions and the file as it was (`r[bif.stream.deviation.275]`).
+// spec: bif.stream.deviation.275
+#[test]
+fn a_record_past_63_bits_is_neither_read_nor_written() {
+    let lines = [
+        "3074457345618258604",
+        "6148914691236517206",
+        "6148914691236517207",
+        "9223372036854775807",
+    ];
+    let calls = [
+        ("lineout('xyz', line)", "1"),
+        ("lineout(, line)", "1"),
+        ("linein(line)", ""),
+        ("linein(line, 0)", ""),
+    ];
+    for (call, answer) in calls {
+        let out = printed(
+            "far-read-and-write",
+            &far_records(
+                &format!("({})", lines.join(", ")),
+                &format!("(\"{call}\", \"{call}\")"),
+            ),
+        );
+        let once = format!(
+            "<{answer}> 1\n<{answer}> 1\nNOTREADY NOTREADY:EOF | 4 13 2 5 | NOTREADY 4 13 2 5\n\
+             READY: READY: abcdefghijkl READY:\n"
+        );
+        assert_eq!(out, format!("0 READY:\n{}", once.repeat(8)), "{call}");
+    }
+}
+
+/// A record that starts where the file system has no place for it is an error at once, and a LINEOUT
+/// leaves nothing for the CLOSE to write. A LINEIN has moved the read position there, and one of no
+/// lines needs no more than that. A file system that takes the place has nothing to refuse.
+// spec: bif.stream.deviation.255
+#[test]
+fn a_record_past_the_largest_file_is_an_error() {
+    use std::io::{Seek, SeekFrom};
+    let line = 3_074_457_345_618_258_603_u64;
+    let start = (line - 1) * 3 + 1;
+    let path = own_path("largest");
+    let mut file = std::fs::File::create(&path).expect("the file opens");
+    let refused = file.seek(SeekFrom::Start(start - 1)).err();
+    let _ = std::fs::remove_file(&path);
+    let Some(number) = refused.and_then(|error| error.raw_os_error()) else {
+        return;
+    };
+    for (call, answer) in [
+        ("lineout('xyz', line)", "<1> 1"),
+        ("lineout(, line)", "<1> 1"),
+        ("linein(line)", "<> 1"),
+        ("linein(line, 0)", "<> 0"),
+    ] {
+        let out = printed(
+            "largest-file",
+            &far_records(
+                &format!("({line}, {line})"),
+                &format!("(\"{call}\", \"{call}\")"),
+            ),
+        );
+        let read = call.starts_with("linein");
+        let places = if read {
+            format!("{start} 13 {line} 5")
+        } else {
+            "4 13 2 5".to_owned()
+        };
+        let mut lines = out.lines();
+        assert_eq!(lines.next(), Some("0 READY:"));
+        for _ in 0..4 {
+            assert_eq!(lines.next(), Some(answer), "{call}");
+            assert_eq!(lines.next(), Some(answer), "{call}, the function");
+            let state = lines.next().expect("the states are printed");
+            let word = if call == "linein(line, 0)" {
+                assert!(state.starts_with("READY READY: |"), "{call}: {state}");
+                "READY"
+            } else {
+                let error = format!("ERROR ERROR:{number} ");
+                assert!(state.starts_with(&error), "{call}: {state}");
+                "ERROR"
+            };
+            let positions = format!("| {places} | {word} {places}");
+            assert!(state.ends_with(&positions), "{call}: {state}");
+            assert_eq!(
+                lines.next(),
+                Some("READY: READY: abcdefghijkl READY:"),
+                "{call}"
+            );
+        }
+        assert_eq!(lines.next(), None);
+    }
+}
+
 /// The condition holds the stream and its name as the program wrote it, and the method goes on
 /// with the answer (`r[class.stream.notready]`, `r[cond.notready.information]`).
 #[test]

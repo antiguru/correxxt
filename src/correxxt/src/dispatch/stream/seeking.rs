@@ -5,7 +5,9 @@ use correxxt_core::{OpenFile, OpenMode, StreamStatus};
 use super::opening::mode_for;
 use super::options::{Access, Origin, SeekOptions, Side, Unit};
 use super::{refused_position, within_append_extent};
-use crate::lines::{as_position, line_count, line_of, offset_of, read_from, seek_line};
+use crate::lines::{
+    as_position, line_count, line_of, offset_of, read_from, record_start, seek_line,
+};
 
 /// A stream as a SEEK finds it.
 pub(super) struct Seekable<'a> {
@@ -104,16 +106,12 @@ impl Seekable<'_> {
             Ok(Some(as_position(count)))
         })?;
         if record_length > 0 {
-            // A record starts where its number says, whether or not the data reaches it.
-            let start = (line - 1)
-                .checked_mul(as_position(record_length))
-                .and_then(|before| before.checked_add(1));
-            return Ok((line, start.ok_or(StreamStatus::NotReady)?));
+            return Ok((line, start_of_line(self.open, line, record_length)?));
         }
         // The walk takes a read that fails for the end of the data. So a file that can't be read at
         // all is found before it, and a read that failed on the way by a count of the lines.
         read_from(self.open.flushed(), 1, 1).map_err(unreadable)?;
-        let (reached, at) = seek_line(self.open, line, 0);
+        let (reached, at) = seek_line(self.open, line);
         let reached = as_position(reached);
         if reached < line {
             line_count(self.open, 0).map_err(unreadable)?;
@@ -152,6 +150,20 @@ pub(super) fn seek_standard_output(
         back.map_err(unreadable)?;
     }
     moved
+}
+
+/// The position where `line` starts: by its number in records of `record_length`, and in text, for
+/// 0, the end of the data where there is no such line. A record that starts where 63 bits don't
+/// hold it is no place (`bif.stream.deviation.275`).
+pub(super) fn start_of_line(
+    open: &mut OpenFile,
+    line: i64,
+    record_length: u64,
+) -> Result<i64, StreamStatus> {
+    if record_length == 0 {
+        return Ok(seek_line(open, line).1);
+    }
+    record_start(line, record_length).ok_or(StreamStatus::NotReady)
 }
 
 /// The place `offset` leads to: from the first, from `current`, or back from what `end` answers.
