@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265, 272]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265, 272, 275, 276]
 ---
 
 # STREAM
@@ -1371,7 +1371,8 @@ program, and their state is `READY`. Their names are those of
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a `SEEK` or `POSITION` of it raises `SYNTAX 93.958`.
 `OPEN` of a standard stream answers `READY:` whatever its options are, and the
-stream reads or writes the same input or output as before.
+stream reads or writes the same input or output as before ([Deviation
+276](r:bif.stream.deviation.276)).
 
 ```rexx
 say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
@@ -1965,4 +1966,54 @@ one 0
 two 1
 three 0
 four 0
+```
+
+r[bif.stream.deviation.275]
+The first character of a record has a position that 63 bits hold. A LINEOUT or
+LINEIN of a line of records that would start beyond it, and a `SEEK` to such a
+line, read and write nothing, move nothing and raise
+[NOTREADY](r:bif.index.stream.notready). LINEOUT answers 1, LINEIN the null
+string and `SEEK` 0. ooRexx goes to another place in the file instead. There it
+can read or write another record, and it reports nothing.
+
+```rexx
+f = 'spec-stream-dev275.tmp'
+call sysfiledelete f
+call charout f, 'abcdef'
+call stream f, 'c', 'close'
+s = .stream~new(f)
+x = s~open('both binary reclength 3')
+say s~lineout('XYZ', 6148914691236517206) s~state
+say '['s~linein(6148914691236517206)']' s~state s~query('position')
+say s~seek('6148914691236517206 line') s~state
+x = s~close
+say charin(f, 1, 9)
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+1 NOTREADY
+[] NOTREADY 1
+0 NOTREADY
+abcdef
+```
+
+r[bif.stream.deviation.276]
+What a program writes to its standard output or error stream after an `OPEN` of
+it stays, whatever the options are. ooRexx loses some of it when the program
+ends, unless `NOBUFFER` is among the options. It loses what no `FLUSH` or
+`CLOSE` of the stream came after, which is all of a short output and the end of
+a long one.
+
+```rexx
+say 'before'
+say stream('stdout', 'c', 'open write')
+say 'after'
+```
+
+```output
+before
+READY:
+after
 ```

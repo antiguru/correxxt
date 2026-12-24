@@ -150,6 +150,7 @@ address system 'rm' f
 
 /// A record that starts beyond 63 bits is neither written nor read, and nothing moves. The products
 /// of these lines and the length of a record come out as 3, 0 and -2 where only 64 bits are kept.
+// spec: bif.stream.deviation.275
 #[test]
 fn a_record_beyond_63_bits_is_refused() {
     let out = printed(

@@ -2707,3 +2707,19 @@ in some programs other output is lost than on correxxt. An example is a program
 that is run with its standard output redirected to a file, and writes there
 through `HANDLE:1` and a stream named `stdout`, and then at line 1 again. Ruled
 by the owner on 2026-12-24 (#2213).
+
+## 275. A record that starts beyond 63 bits
+
+A `LINEOUT`, `LINEIN` or `SEEK` of a line of records whose start 63 bits do not
+hold raises NOTREADY and leaves the data and the positions as they were
+([rule](r:bif.stream.deviation.275)). ooRexx goes to another place in the file,
+where it can read another record or write over the data, and it reports nothing.
+Ruled by the owner on 2026-12-24 (#2213).
+
+## 276. An OPEN of the standard output loses nothing
+
+After an `OPEN` of the standard output or error stream, all that the program
+writes there stays ([rule](r:bif.stream.deviation.276)). Without `NOBUFFER`,
+ooRexx loses what was written after the last `FLUSH` or `CLOSE` of the stream
+when the program ends: all of a short output, and the end of a long one. Ruled
+by the owner on 2026-12-24 (#2213).
