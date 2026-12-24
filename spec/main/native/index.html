@@ -257,9 +257,10 @@ to the next.</p>
 <tr><td><code>FxInstance</code></td><td>none</td><td>the interpreter instance the calling activity is given, written as an address</td></tr>
 <tr><td><code>FxHaltAll</code></td><td>none</td><td>asks the interpreter to halt every activity</td></tr>
 <tr><td><code>FxHaltThis</code></td><td>none</td><td>asks the interpreter to halt the calling activity</td></tr>
-<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
+<tr><td><code>FxInterrupt</code></td><td>a number of milliseconds</td><td>sends SIGINT to its own process and answers <code>0</code> that many milliseconds later</td></tr>
+<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>interrupt N</code> sends SIGINT to its own process and answers <code>0</code> after <code>N</code> milliseconds, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
 <tr><td><code>FxTwin</code>, <code>FXTWIN</code></td><td>none</td><td><code>first row</code> and <code>second row</code>: two rows whose names differ only in case</td></tr>
-<tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
+<tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code>, <code>FxClassicInterrupt</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
 </tbody></table>
 </div>
 <p>and these methods:</p>
@@ -272,6 +273,7 @@ to the next.</p>
 <tr><td><code>FxSteps</code></td><td>a string of steps, a variable name, an object and a message name</td><td>does what each character of the string says, <code>s</code> sends the message to the object, <code>v</code> gets the object variable of that name, <code>+</code> asks for <a href="calls.html">the lock</a> of the method's scope and <code>-</code> gives it up; answers <code>done</code></td></tr>
 <tr><td><code>FxMethodRaise</code></td><td>a message</td><td>raises <code>SYNTAX 93.900</code> with it, and answers <code>returned</code></td></tr>
 <tr><td><code>FxMethodThrow</code></td><td>a condition name</td><td>throws the condition; the call does not return</td></tr>
+<tr><td><code>FxMethodInterrupt</code></td><td>a number of milliseconds</td><td>as <code>FxInterrupt</code></td></tr>
 </tbody></table>
 </div>
 <p>A loader runs when the library is loaded, and adds 1 to the entry
@@ -280,8 +282,8 @@ to the next.</p>
 <code>FxClassicJoin</code> answers the name it was called by, a colon, the number of its
 arguments, a colon, and its arguments separated by commas, with an omitted
 argument written <code>()</code>; <code>FXCLASSICUPPER</code> is the same function under a name in
-capitals; <code>FxClassicFail</code> refuses every call; and <code>FxClassicNone</code> answers no
-result.</p>
+capitals; <code>FxClassicFail</code> refuses every call; <code>FxClassicNone</code> answers no
+result; and <code>FxClassicInterrupt</code> does as <code>FxInterrupt</code>.</p>
 <p><code>specnewer</code> has a package entry that asks for an interpreter newer than any
 there is, with the one routine <code>FxNewer</code>. Its loader would set
 <code>SPECNEWER.LOADED</code> in <code>.local</code>.</p>

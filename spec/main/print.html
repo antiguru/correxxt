@@ -32667,7 +32667,8 @@ the instructions chapter.</p>
 <div class="rule" id="r-cond.halt.raise"><a href="conditions/halt.html#r-cond.halt.raise">[cond.halt.raise]</a></div>
 <p>HALT is raised by a request that the host makes, and by a RAISE instruction
 that names it. Which host requests exist, and after which clause one is
-noticed, is not specified; where a noticed request is raised is specified
+noticed, is not specified, except for <a href="conditions/../concurrency/halt.html#r-conc.halt.signal.call">a request made during a
+call</a>; where a noticed request is raised is specified
 <a href="conditions/halt.html#r-cond.halt.raise.handlers">below</a>. On Linux, SIGINT and SIGTERM are such requests
 (<a href="conditions/../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>). The condition has no description
 unless the RAISE instruction gave one with DESCRIPTION, so <code>CONDITION('D')</code>
@@ -113850,6 +113851,148 @@ the main program then starts a message, which the request does not reach.
 The second sends it while the rest of a method that has replied loops: the
 continuation takes it, which a <code>halt</code> of the message does not do.</p>
 </blockquote>
+<div class="rule" id="r-conc.halt.signal.call"><a href="concurrency/halt.html#r-conc.halt.signal.call">[conc.halt.signal.call]</a></div>
+<p>A request that the host makes while native code runs, called as a function, a
+routine, a method or a command handler, is noticed by the end of the clause
+that called it, however long the call goes on. That holds for a built-in
+function, a function of the <a href="concurrency/../rexxutil/index.html">utilities</a>, a method of a
+built-in class, and a routine, a method, a classic function or a command
+handler of a <a href="concurrency/../native/index.html">native library</a>. In the activity that the
+program began on it holds however shortly before its end the request comes; in
+another activity, a request that comes just before the call returns may be
+noticed some clauses later. How much of its work a call does after the request
+is not specified, so a program cannot rely on what the call answers.</p>
+<pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+pipe = SysTempFileName('conc-halt-????')
+address system 'mkfifo' pipe
+address system '(exec 3&gt;'pipe'; kill -INT $PPID; sleep 0.3; echo text &gt;&amp;3) &amp;'
+signal on halt
+call SysFileSearch 'text', pipe, 'found.'
+say 'the search ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+call SysFileDelete pipe
+::END
+</code></pre>
+<pre><code class="language-output">HALT in line 5
+</code></pre>
+<pre><code class="language-rexx">names = .array~of('routine', 'method', 'classic function', 'command')
+clauses = .array~of('x = FxInterrupt(300)', 'x = .native~new~interrupt(300)', -
+  'x = FxClassicInterrupt(300)', "address fixture 'interrupt 300'")
+do with index i item name over names
+  f = SysTempFileName('conc-halt-????.rex')
+  call lineout f, "call FxAddHandler 'fixture'"
+  call lineout f, 'signal on halt'
+  call lineout f, clauses[i]
+  do line over .resources~child
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  say name':' out.1
+  call SysFileDelete f
+end
+::resource child
+say 'the clause ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+::requires 'specfixture' LIBRARY
+::class native
+::method interrupt external 'LIBRARY specfixture FxMethodInterrupt'
+::END
+</code></pre>
+<pre><code class="language-output">routine: HALT in line 3
+method: HALT in line 3
+classic function: HALT in line 3
+command: HALT in line 3
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> In the first example the shell sends the signal once the search has
+opened the pipe for reading, and writes the text that the search waits for
+only later. In the second each native entry sends the signal to the process
+it runs in and returns three tenths of a second later.</p>
+</blockquote>
+<div class="rule" id="r-conc.halt.signal.trap"><a href="concurrency/halt.html#r-conc.halt.signal.trap">[conc.halt.signal.trap]</a></div>
+<p>A <code>SIGNAL</code> trap takes a HALT that was asked for <a href="concurrency/halt.html#r-conc.halt.signal.call">during a
+call</a> at the end of the calling clause, and with no
+trap it becomes SYNTAX <code>4.1</code> there. Under a <code>CALL</code> trap the activity runs its
+next clause first: the routine of the trap is called at the end of that one,
+and <code>SIGL</code> is its line. Where the calling clause is itself the instruction of
+a THEN, an ELSE or a WHEN, the routine is called before the next clause
+instead, and <code>SIGL</code> is the line of the calling clause. Whether and when the
+routine is called is not specified where the calling clause is in the text of
+an INTERPRET or a label follows it.</p>
+<pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt name count
+call FxAddHandler 'fixture'
+taken. = 0
+do 50
+  x = FxInterrupt(0)
+  nop
+  x = .native~new~interrupt(0)
+  nop
+  x = FxClassicInterrupt(0)
+  nop
+  address fixture 'interrupt 0'
+  nop
+  if 1 then
+    x = FxInterrupt(0)
+  nop
+end
+say 'after the next clause:' taken.6 taken.8 taken.10 taken.12
+say 'at the call of a THEN:' taken.14
+m = .native~new~start('started')
+signal on halt
+m~wait
+exit
+halt: say m~result
+exit
+count: taken.sigl += 1
+return
+::requires 'specfixture' LIBRARY
+::class native
+::method interrupt external 'LIBRARY specfixture FxMethodInterrupt'
+::method started
+call on halt name took
+x = FxInterrupt(300)
+say 'the next clause'
+say 'the one after it'
+return 'ended'
+took: say 'HALT in line' sigl
+return
+::END
+</code></pre>
+<pre><code class="language-output">after the next clause: 50 50 50 50
+at the call of a THEN: 50
+the next clause
+HALT in line 33
+the one after it
+ended
+</code></pre>
+<blockquote>
+<p><strong>Note.</strong> Each call with the argument 0 sends the signal just before it
+returns.</p>
+</blockquote>
 <h2 id="the-end-of-the-program"><a class="header" href="#the-end-of-the-program">The end of the program</a></h2>
 <div class="rule" id="r-conc.halt.end.alive"><a href="concurrency/halt.html#r-conc.halt.end.alive">[conc.halt.end.alive]</a></div>
 <p>When the main program has ended, the program goes on until every other
@@ -114834,9 +114977,10 @@ to the next.</p>
 <tr><td><code>FxInstance</code></td><td>none</td><td>the interpreter instance the calling activity is given, written as an address</td></tr>
 <tr><td><code>FxHaltAll</code></td><td>none</td><td>asks the interpreter to halt every activity</td></tr>
 <tr><td><code>FxHaltThis</code></td><td>none</td><td>asks the interpreter to halt the calling activity</td></tr>
-<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
+<tr><td><code>FxInterrupt</code></td><td>a number of milliseconds</td><td>sends SIGINT to its own process and answers <code>0</code> that many milliseconds later</td></tr>
+<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>interrupt N</code> sends SIGINT to its own process and answers <code>0</code> after <code>N</code> milliseconds, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
 <tr><td><code>FxTwin</code>, <code>FXTWIN</code></td><td>none</td><td><code>first row</code> and <code>second row</code>: two rows whose names differ only in case</td></tr>
-<tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
+<tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code>, <code>FxClassicInterrupt</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
 </tbody></table>
 </div>
 <p>and these methods:</p>
@@ -114849,6 +114993,7 @@ to the next.</p>
 <tr><td><code>FxSteps</code></td><td>a string of steps, a variable name, an object and a message name</td><td>does what each character of the string says, <code>s</code> sends the message to the object, <code>v</code> gets the object variable of that name, <code>+</code> asks for <a href="native/calls.html">the lock</a> of the method's scope and <code>-</code> gives it up; answers <code>done</code></td></tr>
 <tr><td><code>FxMethodRaise</code></td><td>a message</td><td>raises <code>SYNTAX 93.900</code> with it, and answers <code>returned</code></td></tr>
 <tr><td><code>FxMethodThrow</code></td><td>a condition name</td><td>throws the condition; the call does not return</td></tr>
+<tr><td><code>FxMethodInterrupt</code></td><td>a number of milliseconds</td><td>as <code>FxInterrupt</code></td></tr>
 </tbody></table>
 </div>
 <p>A loader runs when the library is loaded, and adds 1 to the entry
@@ -114857,8 +115002,8 @@ to the next.</p>
 <code>FxClassicJoin</code> answers the name it was called by, a colon, the number of its
 arguments, a colon, and its arguments separated by commas, with an omitted
 argument written <code>()</code>; <code>FXCLASSICUPPER</code> is the same function under a name in
-capitals; <code>FxClassicFail</code> refuses every call; and <code>FxClassicNone</code> answers no
-result.</p>
+capitals; <code>FxClassicFail</code> refuses every call; <code>FxClassicNone</code> answers no
+result; and <code>FxClassicInterrupt</code> does as <code>FxInterrupt</code>.</p>
 <p><code>specnewer</code> has a package entry that asks for an interpreter newer than any
 there is, with the one routine <code>FxNewer</code>. Its loader would set
 <code>SPECNEWER.LOADED</code> in <code>.local</code>.</p>

@@ -817,174 +817,172 @@
 <a href=#817 id=817 data-nosnippet>817</a>    } <span class="kw">else </span>{
 <a href=#818 id=818 data-nosnippet>818</a>        hash()
 <a href=#819 id=819 data-nosnippet>819</a>    };
-<a href=#820 id=820 data-nosnippet>820</a>    <span class="comment">// A signal that came meanwhile asks for a HALT at the end of this clause.
-<a href=#821 id=821 data-nosnippet>821</a>    </span>interp.serve_signal_now();
-<a href=#822 id=822 data-nosnippet>822</a>    <span class="kw">match </span>hashed {
-<a href=#823 id=823 data-nosnippet>823</a>        Crypted::Hash(answer) =&gt; <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>answer)),
-<a href=#824 id=824 data-nosnippet>824</a>        Crypted::Refused { answer, errno } =&gt; {
-<a href=#825 id=825 data-nosnippet>825</a>            interp.activity.rxunixsys_errno = errno;
-<a href=#826 id=826 data-nosnippet>826</a>            <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>answer))
-<a href=#827 id=827 data-nosnippet>827</a>        }
-<a href=#828 id=828 data-nosnippet>828</a>    }
-<a href=#829 id=829 data-nosnippet>829</a>}
+<a href=#820 id=820 data-nosnippet>820</a>    <span class="kw">match </span>hashed {
+<a href=#821 id=821 data-nosnippet>821</a>        Crypted::Hash(answer) =&gt; <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>answer)),
+<a href=#822 id=822 data-nosnippet>822</a>        Crypted::Refused { answer, errno } =&gt; {
+<a href=#823 id=823 data-nosnippet>823</a>            interp.activity.rxunixsys_errno = errno;
+<a href=#824 id=824 data-nosnippet>824</a>            <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>answer))
+<a href=#825 id=825 data-nosnippet>825</a>        }
+<a href=#826 id=826 data-nosnippet>826</a>    }
+<a href=#827 id=827 data-nosnippet>827</a>}
+<a href=#828 id=828 data-nosnippet>828</a>
+<a href=#829 id=829 data-nosnippet>829</a><span class="comment">// --- System ------------------------------------------------------------------
 <a href=#830 id=830 data-nosnippet>830</a>
-<a href=#831 id=831 data-nosnippet>831</a><span class="comment">// --- System ------------------------------------------------------------------
-<a href=#832 id=832 data-nosnippet>832</a>
-<a href=#833 id=833 data-nosnippet>833</a></span><span class="doccomment">/// `SysUname([option])`: the system name where omitted.
-<a href=#834 id=834 data-nosnippet>834</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>uname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#835 id=835 data-nosnippet>835</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#836 id=836 data-nosnippet>836</a>    <span class="kw">let </span>which = <span class="kw">match </span>args.first().copied().flatten() {
-<a href=#837 id=837 data-nosnippet>837</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; option(<span class="kw-2">&amp;</span>c_string(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>),
-<a href=#838 id=838 data-nosnippet>838</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(<span class="string">b'S'</span>),
-<a href=#839 id=839 data-nosnippet>839</a>    };
-<a href=#840 id=840 data-nosnippet>840</a>    <span class="kw">let </span>info = rustix::system::uname();
-<a href=#841 id=841 data-nosnippet>841</a>    <span class="kw">let </span>field = <span class="kw">match </span>which {
-<a href=#842 id=842 data-nosnippet>842</a>        <span class="prelude-val">Some</span>(<span class="string">b'S'</span>) =&gt; info.sysname(),
-<a href=#843 id=843 data-nosnippet>843</a>        <span class="prelude-val">Some</span>(<span class="string">b'N'</span>) =&gt; info.nodename(),
-<a href=#844 id=844 data-nosnippet>844</a>        <span class="prelude-val">Some</span>(<span class="string">b'R'</span>) =&gt; info.release(),
-<a href=#845 id=845 data-nosnippet>845</a>        <span class="prelude-val">Some</span>(<span class="string">b'V'</span>) =&gt; info.version(),
-<a href=#846 id=846 data-nosnippet>846</a>        <span class="prelude-val">Some</span>(<span class="string">b'M'</span>) =&gt; info.machine(),
-<a href=#847 id=847 data-nosnippet>847</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp)),
-<a href=#848 id=848 data-nosnippet>848</a>    };
-<a href=#849 id=849 data-nosnippet>849</a>    <span class="prelude-val">Ok</span>(string(interp, field.to_bytes()))
-<a href=#850 id=850 data-nosnippet>850</a>}
-<a href=#851 id=851 data-nosnippet>851</a>
-<a href=#852 id=852 data-nosnippet>852</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gethostname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#853 id=853 data-nosnippet>853</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#854 id=854 data-nosnippet>854</a>    <span class="kw">let </span>info = rustix::system::uname();
-<a href=#855 id=855 data-nosnippet>855</a>    <span class="prelude-val">Ok</span>(string(interp, info.nodename().to_bytes()))
-<a href=#856 id=856 data-nosnippet>856</a>}
-<a href=#857 id=857 data-nosnippet>857</a>
-<a href=#858 id=858 data-nosnippet>858</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>getsizeofptr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#859 id=859 data-nosnippet>859</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#860 id=860 data-nosnippet>860</a>    <span class="prelude-val">Ok</span>(number(interp, usize::BITS))
-<a href=#861 id=861 data-nosnippet>861</a>}
-<a href=#862 id=862 data-nosnippet>862</a>
-<a href=#863 id=863 data-nosnippet>863</a><span class="kw">fn </span>tzname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], daylight: bool) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#864 id=864 data-nosnippet>864</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#865 id=865 data-nosnippet>865</a>    <span class="kw">let </span>(standard, summer) = tzname::names(interp.env_get(<span class="string">b"TZ"</span>), interp.env_get(<span class="string">b"TZDIR"</span>));
-<a href=#866 id=866 data-nosnippet>866</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw">if </span>daylight { <span class="kw-2">&amp;</span>summer } <span class="kw">else </span>{ <span class="kw-2">&amp;</span>standard }))
-<a href=#867 id=867 data-nosnippet>867</a>}
-<a href=#868 id=868 data-nosnippet>868</a>
-<a href=#869 id=869 data-nosnippet>869</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gettzname1(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#870 id=870 data-nosnippet>870</a>    tzname(interp, args, <span class="bool-val">false</span>)
-<a href=#871 id=871 data-nosnippet>871</a>}
-<a href=#872 id=872 data-nosnippet>872</a>
-<a href=#873 id=873 data-nosnippet>873</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gettzname2(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#874 id=874 data-nosnippet>874</a>    tzname(interp, args, <span class="bool-val">true</span>)
-<a href=#875 id=875 data-nosnippet>875</a>}
-<a href=#876 id=876 data-nosnippet>876</a>
-<a href=#877 id=877 data-nosnippet>877</a><span class="doccomment">/// `SysWordexp(text)`: parses the supported word list directly.
-<a href=#878 id=878 data-nosnippet>878</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wordexp(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#879 id=879 data-nosnippet>879</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#880 id=880 data-nosnippet>880</a>    <span class="kw">let </span>value = required(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#881 id=881 data-nosnippet>881</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(text) = interp.blamed_string_conversion(value)<span class="question-mark">? </span><span class="kw">else </span>{
-<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_needs_a_string_value(<span class="number">1</span>).into());
-<a href=#883 id=883 data-nosnippet>883</a>    };
-<a href=#884 id=884 data-nosnippet>884</a>    <span class="kw">let </span>bytes = interp.to_text(text).into_owned();
-<a href=#885 id=885 data-nosnippet>885</a>    <span class="kw">let </span>words =
-<a href=#886 id=886 data-nosnippet>886</a>        wordexp::words(<span class="kw-2">&amp;</span>bytes, |name| interp.env_get(name)).ok_or_else(|| failed(interp))<span class="question-mark">?</span>;
-<a href=#887 id=887 data-nosnippet>887</a>    <span class="prelude-val">Ok</span>(array(interp, words))
-<a href=#888 id=888 data-nosnippet>888</a>}
-<a href=#889 id=889 data-nosnippet>889</a>
-<a href=#890 id=890 data-nosnippet>890</a><span class="doccomment">/// `SysSetxattr(path, name, value)`: the value with a trailing NUL.
-<a href=#891 id=891 data-nosnippet>891</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>setxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#892 id=892 data-nosnippet>892</a>    check_arity(args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#893 id=893 data-nosnippet>893</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#894 id=894 data-nosnippet>894</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#895 id=895 data-nosnippet>895</a>    <span class="kw">let </span><span class="kw-2">mut </span>stored = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#896 id=896 data-nosnippet>896</a>    stored.push(<span class="number">0</span>);
-<a href=#897 id=897 data-nosnippet>897</a>    <span class="kw">let </span>set = rustix::fs::setxattr(
-<a href=#898 id=898 data-nosnippet>898</a>        name.as_slice(),
-<a href=#899 id=899 data-nosnippet>899</a>        attribute.as_slice(),
-<a href=#900 id=900 data-nosnippet>900</a>        <span class="kw-2">&amp;</span>stored,
-<a href=#901 id=901 data-nosnippet>901</a>        rustix::fs::XattrFlags::empty(),
-<a href=#902 id=902 data-nosnippet>902</a>    )
-<a href=#903 id=903 data-nosnippet>903</a>    .map_err(os);
-<a href=#904 id=904 data-nosnippet>904</a>    <span class="prelude-val">Ok</span>(code(interp, set))
-<a href=#905 id=905 data-nosnippet>905</a>}
-<a href=#906 id=906 data-nosnippet>906</a>
-<a href=#907 id=907 data-nosnippet>907</a><span class="doccomment">/// What `read` fills a buffer with, the buffer doubled for as long as the
-<a href=#908 id=908 data-nosnippet>908</a>/// call answers `ERANGE`, up to the 64 KiB an attribute holds at most.
-<a href=#909 id=909 data-nosnippet>909</a></span><span class="kw">fn </span>grown(read: <span class="kw">impl </span>Fn(<span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;) -&gt; rustix::io::Result&lt;usize&gt;) -&gt; rustix::io::Result&lt;Vec&lt;u8&gt;&gt; {
-<a href=#910 id=910 data-nosnippet>910</a>    <span class="kw">let </span><span class="kw-2">mut </span>size = <span class="number">256</span>;
-<a href=#911 id=911 data-nosnippet>911</a>    <span class="kw">loop </span>{
-<a href=#912 id=912 data-nosnippet>912</a>        <span class="kw">let </span><span class="kw-2">mut </span>buffer = <span class="macro">vec!</span>[<span class="number">0</span>; size];
-<a href=#913 id=913 data-nosnippet>913</a>        <span class="kw">match </span>read(<span class="kw-2">&amp;mut </span>buffer) {
-<a href=#914 id=914 data-nosnippet>914</a>            <span class="prelude-val">Ok</span>(length) =&gt; {
-<a href=#915 id=915 data-nosnippet>915</a>                buffer.truncate(length);
-<a href=#916 id=916 data-nosnippet>916</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(buffer);
-<a href=#917 id=917 data-nosnippet>917</a>            }
-<a href=#918 id=918 data-nosnippet>918</a>            <span class="prelude-val">Err</span>(rustix::io::Errno::RANGE) <span class="kw">if </span>size &lt; <span class="number">1 </span>&lt;&lt; <span class="number">17 </span>=&gt; size <span class="kw-2">*</span>= <span class="number">2</span>,
-<a href=#919 id=919 data-nosnippet>919</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(error),
-<a href=#920 id=920 data-nosnippet>920</a>        }
-<a href=#921 id=921 data-nosnippet>921</a>    }
-<a href=#922 id=922 data-nosnippet>922</a>}
-<a href=#923 id=923 data-nosnippet>923</a>
-<a href=#924 id=924 data-nosnippet>924</a><span class="doccomment">/// `SysGetxattr(path, name)`: the value up to its first NUL, `""` where it
-<a href=#925 id=925 data-nosnippet>925</a>/// cannot be read.
-<a href=#926 id=926 data-nosnippet>926</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>getxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#927 id=927 data-nosnippet>927</a>    check_arity(args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#928 id=928 data-nosnippet>928</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#929 id=929 data-nosnippet>929</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#930 id=930 data-nosnippet>930</a>    <span class="kw">let </span>read = grown(|buffer| {
-<a href=#931 id=931 data-nosnippet>931</a>        rustix::fs::getxattr(name.as_slice(), attribute.as_slice(), <span class="kw-2">&amp;mut </span>buffer[..])
-<a href=#932 id=932 data-nosnippet>932</a>    })
-<a href=#933 id=933 data-nosnippet>933</a>    .map_err(os);
-<a href=#934 id=934 data-nosnippet>934</a>    <span class="kw">let </span><span class="kw-2">mut </span>text = kept(interp, read).unwrap_or_default();
-<a href=#935 id=935 data-nosnippet>935</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(end) = text.iter().position(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>) {
-<a href=#936 id=936 data-nosnippet>936</a>        text.truncate(end);
-<a href=#937 id=937 data-nosnippet>937</a>    }
-<a href=#938 id=938 data-nosnippet>938</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>text))
-<a href=#939 id=939 data-nosnippet>939</a>}
-<a href=#940 id=940 data-nosnippet>940</a>
-<a href=#941 id=941 data-nosnippet>941</a><span class="doccomment">/// `SysListxattr(path)`: an `Array` of the names, or `""` (a string) where
-<a href=#942 id=942 data-nosnippet>942</a>/// they cannot be listed.
-<a href=#943 id=943 data-nosnippet>943</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>listxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#944 id=944 data-nosnippet>944</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#945 id=945 data-nosnippet>945</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#946 id=946 data-nosnippet>946</a>    <span class="kw">let </span>listed =
-<a href=#947 id=947 data-nosnippet>947</a>        grown(|buffer| rustix::fs::listxattr(name.as_slice(), <span class="kw-2">&amp;mut </span>buffer[..])).map_err(os);
-<a href=#948 id=948 data-nosnippet>948</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(list) = kept(interp, listed) <span class="kw">else </span>{
-<a href=#949 id=949 data-nosnippet>949</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(string(interp, <span class="string">b""</span>));
-<a href=#950 id=950 data-nosnippet>950</a>    };
-<a href=#951 id=951 data-nosnippet>951</a>    <span class="kw">let </span>names = list
-<a href=#952 id=952 data-nosnippet>952</a>        .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
-<a href=#953 id=953 data-nosnippet>953</a>        .filter(|name| !name.is_empty())
-<a href=#954 id=954 data-nosnippet>954</a>        .map(&lt;[u8]&gt;::to_vec)
-<a href=#955 id=955 data-nosnippet>955</a>        .collect();
-<a href=#956 id=956 data-nosnippet>956</a>    <span class="prelude-val">Ok</span>(array(interp, names))
-<a href=#957 id=957 data-nosnippet>957</a>}
-<a href=#958 id=958 data-nosnippet>958</a>
-<a href=#959 id=959 data-nosnippet>959</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>removexattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#960 id=960 data-nosnippet>960</a>    check_arity(args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#961 id=961 data-nosnippet>961</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#962 id=962 data-nosnippet>962</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#963 id=963 data-nosnippet>963</a>    <span class="kw">let </span>removed = rustix::fs::removexattr(name.as_slice(), attribute.as_slice()).map_err(os);
-<a href=#964 id=964 data-nosnippet>964</a>    <span class="prelude-val">Ok</span>(code(interp, removed))
-<a href=#965 id=965 data-nosnippet>965</a>}
-<a href=#966 id=966 data-nosnippet>966</a>
-<a href=#967 id=967 data-nosnippet>967</a><span class="doccomment">/// `SysGeterrno()`: the `errno` of this library's last failing call on this
-<a href=#968 id=968 data-nosnippet>968</a>/// activity, 0 before any.
-<a href=#969 id=969 data-nosnippet>969</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>geterrno(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#970 id=970 data-nosnippet>970</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#971 id=971 data-nosnippet>971</a>    <span class="kw">let </span>errno = interp.activity.rxunixsys_errno;
-<a href=#972 id=972 data-nosnippet>972</a>    <span class="prelude-val">Ok</span>(number(interp, errno))
-<a href=#973 id=973 data-nosnippet>973</a>}
-<a href=#974 id=974 data-nosnippet>974</a>
-<a href=#975 id=975 data-nosnippet>975</a><span class="doccomment">/// `SysGeterrnomsg(n)`: `Ok` for 0, else the platform's text for error number
-<a href=#976 id=976 data-nosnippet>976</a>/// `n` (`r[rxunixsys.index.errno]`), never the null string.
-<a href=#977 id=977 data-nosnippet>977</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>geterrnomsg(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#978 id=978 data-nosnippet>978</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#979 id=979 data-nosnippet>979</a>    <span class="kw">let </span>errno = int(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#980 id=980 data-nosnippet>980</a>    <span class="kw">if </span>errno == <span class="number">0 </span>{
-<a href=#981 id=981 data-nosnippet>981</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(string(interp, <span class="string">b"Ok"</span>));
-<a href=#982 id=982 data-nosnippet>982</a>    }
-<a href=#983 id=983 data-nosnippet>983</a>    <span class="comment">// The platform words every other number, read at run time.
-<a href=#984 id=984 data-nosnippet>984</a>    </span><span class="kw">let </span>message = <span class="kw">super</span>::rexxutil::messages::strerror(errno);
-<a href=#985 id=985 data-nosnippet>985</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>message))
-<a href=#986 id=986 data-nosnippet>986</a>}
-<a href=#987 id=987 data-nosnippet>987</a>
-<a href=#988 id=988 data-nosnippet>988</a><span class="attr">#[cfg(test)]
-<a href=#989 id=989 data-nosnippet>989</a></span><span class="kw">mod </span>tests;
+<a href=#831 id=831 data-nosnippet>831</a></span><span class="doccomment">/// `SysUname([option])`: the system name where omitted.
+<a href=#832 id=832 data-nosnippet>832</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>uname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#833 id=833 data-nosnippet>833</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#834 id=834 data-nosnippet>834</a>    <span class="kw">let </span>which = <span class="kw">match </span>args.first().copied().flatten() {
+<a href=#835 id=835 data-nosnippet>835</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; option(<span class="kw-2">&amp;</span>c_string(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>),
+<a href=#836 id=836 data-nosnippet>836</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(<span class="string">b'S'</span>),
+<a href=#837 id=837 data-nosnippet>837</a>    };
+<a href=#838 id=838 data-nosnippet>838</a>    <span class="kw">let </span>info = rustix::system::uname();
+<a href=#839 id=839 data-nosnippet>839</a>    <span class="kw">let </span>field = <span class="kw">match </span>which {
+<a href=#840 id=840 data-nosnippet>840</a>        <span class="prelude-val">Some</span>(<span class="string">b'S'</span>) =&gt; info.sysname(),
+<a href=#841 id=841 data-nosnippet>841</a>        <span class="prelude-val">Some</span>(<span class="string">b'N'</span>) =&gt; info.nodename(),
+<a href=#842 id=842 data-nosnippet>842</a>        <span class="prelude-val">Some</span>(<span class="string">b'R'</span>) =&gt; info.release(),
+<a href=#843 id=843 data-nosnippet>843</a>        <span class="prelude-val">Some</span>(<span class="string">b'V'</span>) =&gt; info.version(),
+<a href=#844 id=844 data-nosnippet>844</a>        <span class="prelude-val">Some</span>(<span class="string">b'M'</span>) =&gt; info.machine(),
+<a href=#845 id=845 data-nosnippet>845</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp)),
+<a href=#846 id=846 data-nosnippet>846</a>    };
+<a href=#847 id=847 data-nosnippet>847</a>    <span class="prelude-val">Ok</span>(string(interp, field.to_bytes()))
+<a href=#848 id=848 data-nosnippet>848</a>}
+<a href=#849 id=849 data-nosnippet>849</a>
+<a href=#850 id=850 data-nosnippet>850</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gethostname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#851 id=851 data-nosnippet>851</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#852 id=852 data-nosnippet>852</a>    <span class="kw">let </span>info = rustix::system::uname();
+<a href=#853 id=853 data-nosnippet>853</a>    <span class="prelude-val">Ok</span>(string(interp, info.nodename().to_bytes()))
+<a href=#854 id=854 data-nosnippet>854</a>}
+<a href=#855 id=855 data-nosnippet>855</a>
+<a href=#856 id=856 data-nosnippet>856</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>getsizeofptr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#857 id=857 data-nosnippet>857</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#858 id=858 data-nosnippet>858</a>    <span class="prelude-val">Ok</span>(number(interp, usize::BITS))
+<a href=#859 id=859 data-nosnippet>859</a>}
+<a href=#860 id=860 data-nosnippet>860</a>
+<a href=#861 id=861 data-nosnippet>861</a><span class="kw">fn </span>tzname(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], daylight: bool) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#862 id=862 data-nosnippet>862</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#863 id=863 data-nosnippet>863</a>    <span class="kw">let </span>(standard, summer) = tzname::names(interp.env_get(<span class="string">b"TZ"</span>), interp.env_get(<span class="string">b"TZDIR"</span>));
+<a href=#864 id=864 data-nosnippet>864</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw">if </span>daylight { <span class="kw-2">&amp;</span>summer } <span class="kw">else </span>{ <span class="kw-2">&amp;</span>standard }))
+<a href=#865 id=865 data-nosnippet>865</a>}
+<a href=#866 id=866 data-nosnippet>866</a>
+<a href=#867 id=867 data-nosnippet>867</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gettzname1(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#868 id=868 data-nosnippet>868</a>    tzname(interp, args, <span class="bool-val">false</span>)
+<a href=#869 id=869 data-nosnippet>869</a>}
+<a href=#870 id=870 data-nosnippet>870</a>
+<a href=#871 id=871 data-nosnippet>871</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>gettzname2(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#872 id=872 data-nosnippet>872</a>    tzname(interp, args, <span class="bool-val">true</span>)
+<a href=#873 id=873 data-nosnippet>873</a>}
+<a href=#874 id=874 data-nosnippet>874</a>
+<a href=#875 id=875 data-nosnippet>875</a><span class="doccomment">/// `SysWordexp(text)`: parses the supported word list directly.
+<a href=#876 id=876 data-nosnippet>876</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>wordexp(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#877 id=877 data-nosnippet>877</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#878 id=878 data-nosnippet>878</a>    <span class="kw">let </span>value = required(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#879 id=879 data-nosnippet>879</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(text) = interp.blamed_string_conversion(value)<span class="question-mark">? </span><span class="kw">else </span>{
+<a href=#880 id=880 data-nosnippet>880</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_needs_a_string_value(<span class="number">1</span>).into());
+<a href=#881 id=881 data-nosnippet>881</a>    };
+<a href=#882 id=882 data-nosnippet>882</a>    <span class="kw">let </span>bytes = interp.to_text(text).into_owned();
+<a href=#883 id=883 data-nosnippet>883</a>    <span class="kw">let </span>words =
+<a href=#884 id=884 data-nosnippet>884</a>        wordexp::words(<span class="kw-2">&amp;</span>bytes, |name| interp.env_get(name)).ok_or_else(|| failed(interp))<span class="question-mark">?</span>;
+<a href=#885 id=885 data-nosnippet>885</a>    <span class="prelude-val">Ok</span>(array(interp, words))
+<a href=#886 id=886 data-nosnippet>886</a>}
+<a href=#887 id=887 data-nosnippet>887</a>
+<a href=#888 id=888 data-nosnippet>888</a><span class="doccomment">/// `SysSetxattr(path, name, value)`: the value with a trailing NUL.
+<a href=#889 id=889 data-nosnippet>889</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>setxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#890 id=890 data-nosnippet>890</a>    check_arity(args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#891 id=891 data-nosnippet>891</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#892 id=892 data-nosnippet>892</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#893 id=893 data-nosnippet>893</a>    <span class="kw">let </span><span class="kw-2">mut </span>stored = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#894 id=894 data-nosnippet>894</a>    stored.push(<span class="number">0</span>);
+<a href=#895 id=895 data-nosnippet>895</a>    <span class="kw">let </span>set = rustix::fs::setxattr(
+<a href=#896 id=896 data-nosnippet>896</a>        name.as_slice(),
+<a href=#897 id=897 data-nosnippet>897</a>        attribute.as_slice(),
+<a href=#898 id=898 data-nosnippet>898</a>        <span class="kw-2">&amp;</span>stored,
+<a href=#899 id=899 data-nosnippet>899</a>        rustix::fs::XattrFlags::empty(),
+<a href=#900 id=900 data-nosnippet>900</a>    )
+<a href=#901 id=901 data-nosnippet>901</a>    .map_err(os);
+<a href=#902 id=902 data-nosnippet>902</a>    <span class="prelude-val">Ok</span>(code(interp, set))
+<a href=#903 id=903 data-nosnippet>903</a>}
+<a href=#904 id=904 data-nosnippet>904</a>
+<a href=#905 id=905 data-nosnippet>905</a><span class="doccomment">/// What `read` fills a buffer with, the buffer doubled for as long as the
+<a href=#906 id=906 data-nosnippet>906</a>/// call answers `ERANGE`, up to the 64 KiB an attribute holds at most.
+<a href=#907 id=907 data-nosnippet>907</a></span><span class="kw">fn </span>grown(read: <span class="kw">impl </span>Fn(<span class="kw-2">&amp;mut </span>Vec&lt;u8&gt;) -&gt; rustix::io::Result&lt;usize&gt;) -&gt; rustix::io::Result&lt;Vec&lt;u8&gt;&gt; {
+<a href=#908 id=908 data-nosnippet>908</a>    <span class="kw">let </span><span class="kw-2">mut </span>size = <span class="number">256</span>;
+<a href=#909 id=909 data-nosnippet>909</a>    <span class="kw">loop </span>{
+<a href=#910 id=910 data-nosnippet>910</a>        <span class="kw">let </span><span class="kw-2">mut </span>buffer = <span class="macro">vec!</span>[<span class="number">0</span>; size];
+<a href=#911 id=911 data-nosnippet>911</a>        <span class="kw">match </span>read(<span class="kw-2">&amp;mut </span>buffer) {
+<a href=#912 id=912 data-nosnippet>912</a>            <span class="prelude-val">Ok</span>(length) =&gt; {
+<a href=#913 id=913 data-nosnippet>913</a>                buffer.truncate(length);
+<a href=#914 id=914 data-nosnippet>914</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(buffer);
+<a href=#915 id=915 data-nosnippet>915</a>            }
+<a href=#916 id=916 data-nosnippet>916</a>            <span class="prelude-val">Err</span>(rustix::io::Errno::RANGE) <span class="kw">if </span>size &lt; <span class="number">1 </span>&lt;&lt; <span class="number">17 </span>=&gt; size <span class="kw-2">*</span>= <span class="number">2</span>,
+<a href=#917 id=917 data-nosnippet>917</a>            <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(error),
+<a href=#918 id=918 data-nosnippet>918</a>        }
+<a href=#919 id=919 data-nosnippet>919</a>    }
+<a href=#920 id=920 data-nosnippet>920</a>}
+<a href=#921 id=921 data-nosnippet>921</a>
+<a href=#922 id=922 data-nosnippet>922</a><span class="doccomment">/// `SysGetxattr(path, name)`: the value up to its first NUL, `""` where it
+<a href=#923 id=923 data-nosnippet>923</a>/// cannot be read.
+<a href=#924 id=924 data-nosnippet>924</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>getxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#925 id=925 data-nosnippet>925</a>    check_arity(args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#926 id=926 data-nosnippet>926</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#927 id=927 data-nosnippet>927</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#928 id=928 data-nosnippet>928</a>    <span class="kw">let </span>read = grown(|buffer| {
+<a href=#929 id=929 data-nosnippet>929</a>        rustix::fs::getxattr(name.as_slice(), attribute.as_slice(), <span class="kw-2">&amp;mut </span>buffer[..])
+<a href=#930 id=930 data-nosnippet>930</a>    })
+<a href=#931 id=931 data-nosnippet>931</a>    .map_err(os);
+<a href=#932 id=932 data-nosnippet>932</a>    <span class="kw">let </span><span class="kw-2">mut </span>text = kept(interp, read).unwrap_or_default();
+<a href=#933 id=933 data-nosnippet>933</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(end) = text.iter().position(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>) {
+<a href=#934 id=934 data-nosnippet>934</a>        text.truncate(end);
+<a href=#935 id=935 data-nosnippet>935</a>    }
+<a href=#936 id=936 data-nosnippet>936</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>text))
+<a href=#937 id=937 data-nosnippet>937</a>}
+<a href=#938 id=938 data-nosnippet>938</a>
+<a href=#939 id=939 data-nosnippet>939</a><span class="doccomment">/// `SysListxattr(path)`: an `Array` of the names, or `""` (a string) where
+<a href=#940 id=940 data-nosnippet>940</a>/// they cannot be listed.
+<a href=#941 id=941 data-nosnippet>941</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>listxattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#942 id=942 data-nosnippet>942</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#943 id=943 data-nosnippet>943</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#944 id=944 data-nosnippet>944</a>    <span class="kw">let </span>listed =
+<a href=#945 id=945 data-nosnippet>945</a>        grown(|buffer| rustix::fs::listxattr(name.as_slice(), <span class="kw-2">&amp;mut </span>buffer[..])).map_err(os);
+<a href=#946 id=946 data-nosnippet>946</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(list) = kept(interp, listed) <span class="kw">else </span>{
+<a href=#947 id=947 data-nosnippet>947</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(string(interp, <span class="string">b""</span>));
+<a href=#948 id=948 data-nosnippet>948</a>    };
+<a href=#949 id=949 data-nosnippet>949</a>    <span class="kw">let </span>names = list
+<a href=#950 id=950 data-nosnippet>950</a>        .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
+<a href=#951 id=951 data-nosnippet>951</a>        .filter(|name| !name.is_empty())
+<a href=#952 id=952 data-nosnippet>952</a>        .map(&lt;[u8]&gt;::to_vec)
+<a href=#953 id=953 data-nosnippet>953</a>        .collect();
+<a href=#954 id=954 data-nosnippet>954</a>    <span class="prelude-val">Ok</span>(array(interp, names))
+<a href=#955 id=955 data-nosnippet>955</a>}
+<a href=#956 id=956 data-nosnippet>956</a>
+<a href=#957 id=957 data-nosnippet>957</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>removexattr(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#958 id=958 data-nosnippet>958</a>    check_arity(args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#959 id=959 data-nosnippet>959</a>    <span class="kw">let </span>name = path(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#960 id=960 data-nosnippet>960</a>    <span class="kw">let </span>attribute = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#961 id=961 data-nosnippet>961</a>    <span class="kw">let </span>removed = rustix::fs::removexattr(name.as_slice(), attribute.as_slice()).map_err(os);
+<a href=#962 id=962 data-nosnippet>962</a>    <span class="prelude-val">Ok</span>(code(interp, removed))
+<a href=#963 id=963 data-nosnippet>963</a>}
+<a href=#964 id=964 data-nosnippet>964</a>
+<a href=#965 id=965 data-nosnippet>965</a><span class="doccomment">/// `SysGeterrno()`: the `errno` of this library's last failing call on this
+<a href=#966 id=966 data-nosnippet>966</a>/// activity, 0 before any.
+<a href=#967 id=967 data-nosnippet>967</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>geterrno(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#968 id=968 data-nosnippet>968</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#969 id=969 data-nosnippet>969</a>    <span class="kw">let </span>errno = interp.activity.rxunixsys_errno;
+<a href=#970 id=970 data-nosnippet>970</a>    <span class="prelude-val">Ok</span>(number(interp, errno))
+<a href=#971 id=971 data-nosnippet>971</a>}
+<a href=#972 id=972 data-nosnippet>972</a>
+<a href=#973 id=973 data-nosnippet>973</a><span class="doccomment">/// `SysGeterrnomsg(n)`: `Ok` for 0, else the platform's text for error number
+<a href=#974 id=974 data-nosnippet>974</a>/// `n` (`r[rxunixsys.index.errno]`), never the null string.
+<a href=#975 id=975 data-nosnippet>975</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>geterrnomsg(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#976 id=976 data-nosnippet>976</a>    check_arity(args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#977 id=977 data-nosnippet>977</a>    <span class="kw">let </span>errno = int(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#978 id=978 data-nosnippet>978</a>    <span class="kw">if </span>errno == <span class="number">0 </span>{
+<a href=#979 id=979 data-nosnippet>979</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(string(interp, <span class="string">b"Ok"</span>));
+<a href=#980 id=980 data-nosnippet>980</a>    }
+<a href=#981 id=981 data-nosnippet>981</a>    <span class="comment">// The platform words every other number, read at run time.
+<a href=#982 id=982 data-nosnippet>982</a>    </span><span class="kw">let </span>message = <span class="kw">super</span>::rexxutil::messages::strerror(errno);
+<a href=#983 id=983 data-nosnippet>983</a>    <span class="prelude-val">Ok</span>(string(interp, <span class="kw-2">&amp;</span>message))
+<a href=#984 id=984 data-nosnippet>984</a>}
+<a href=#985 id=985 data-nosnippet>985</a>
+<a href=#986 id=986 data-nosnippet>986</a><span class="attr">#[cfg(test)]
+<a href=#987 id=987 data-nosnippet>987</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

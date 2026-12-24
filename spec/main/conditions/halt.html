@@ -189,7 +189,8 @@ the instructions chapter.</p>
 <div class="rule" id="r-cond.halt.raise"><a href="#r-cond.halt.raise">[cond.halt.raise]</a></div>
 <p>HALT is raised by a request that the host makes, and by a RAISE instruction
 that names it. Which host requests exist, and after which clause one is
-noticed, is not specified; where a noticed request is raised is specified
+noticed, is not specified, except for <a href="../concurrency/halt.html#r-conc.halt.signal.call">a request made during a
+call</a>; where a noticed request is raised is specified
 <a href="#r-cond.halt.raise.handlers">below</a>. On Linux, SIGINT and SIGTERM are such requests
 (<a href="../concurrency/halt.html#r-conc.halt.signal">the signal rule</a>). The condition has no description
 unless the RAISE instruction gave one with DESCRIPTION, so <code>CONDITION('D')</code>

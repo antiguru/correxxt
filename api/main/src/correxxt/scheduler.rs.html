@@ -5944,374 +5944,375 @@
 <a href=#5944 id=5944 data-nosnippet>5944</a>    <span class="doccomment">/// Serves a signal whose handler has run and whose halt the timer thread
 <a href=#5945 id=5945 data-nosnippet>5945</a>    /// has not posted yet: a terminal's Ctrl-C ends a command's child and
 <a href=#5946 id=5946 data-nosnippet>5946</a>    /// signals this process at once, and the halt belongs to the command's
-<a href=#5947 id=5947 data-nosnippet>5947</a>    /// clause.
-<a href=#5948 id=5948 data-nosnippet>5948</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>serve_signal_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#5949 id=5949 data-nosnippet>5949</a>        <span class="kw">crate</span>::timer::serve_signal();
-<a href=#5950 id=5950 data-nosnippet>5950</a>        <span class="self">self</span>.serve_posted_halt();
-<a href=#5951 id=5951 data-nosnippet>5951</a>    }
-<a href=#5952 id=5952 data-nosnippet>5952</a>
-<a href=#5953 id=5953 data-nosnippet>5953</a>    <span class="attr">#[cold]
-<a href=#5954 id=5954 data-nosnippet>5954</a>    #[inline(never)]
-<a href=#5955 id=5955 data-nosnippet>5955</a>    </span><span class="kw">fn </span>serve_halt_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#5956 id=5956 data-nosnippet>5956</a>        <span class="self">self</span>.timer.requests().clear(<span class="kw">crate</span>::timer::HALT);
-<a href=#5957 id=5957 data-nosnippet>5957</a>        <span class="kw">let </span><span class="kw-2">mut </span>posted = <span class="self">self</span>.timer.drain();
-<a href=#5958 id=5958 data-nosnippet>5958</a>        <span class="kw">let </span>before = posted.len();
-<a href=#5959 id=5959 data-nosnippet>5959</a>        posted.retain(|post| !<span class="macro">matches!</span>(post, Posted::Halt));
-<a href=#5960 id=5960 data-nosnippet>5960</a>        <span class="kw">let </span>halted = posted.len() &lt; before;
-<a href=#5961 id=5961 data-nosnippet>5961</a>        <span class="self">self</span>.timer.requeue(posted);
-<a href=#5962 id=5962 data-nosnippet>5962</a>        <span class="kw">if </span>halted {
-<a href=#5963 id=5963 data-nosnippet>5963</a>            <span class="self">self</span>.halt_all();
-<a href=#5964 id=5964 data-nosnippet>5964</a>        }
-<a href=#5965 id=5965 data-nosnippet>5965</a>    }
-<a href=#5966 id=5966 data-nosnippet>5966</a>
-<a href=#5967 id=5967 data-nosnippet>5967</a>    <span class="doccomment">/// Takes the running activation's halt request and raises it, for a
-<a href=#5968 id=5968 data-nosnippet>5968</a>    /// `GUARD WHEN` a halt woke: `true` where one was taken.
-<a href=#5969 id=5969 data-nosnippet>5969</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_requested_halt(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
-<a href=#5970 id=5970 data-nosnippet>5970</a>        <span class="kw">let </span>here = <span class="self">self</span>.activation().id;
-<a href=#5971 id=5971 data-nosnippet>5971</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(at) = <span class="self">self
-<a href=#5972 id=5972 data-nosnippet>5972</a>            </span>.activity
-<a href=#5973 id=5973 data-nosnippet>5973</a>            .pending_traps
-<a href=#5974 id=5974 data-nosnippet>5974</a>            .iter()
-<a href=#5975 id=5975 data-nosnippet>5975</a>            .position(|pending| pending.request &amp;&amp; pending.activation == here)
-<a href=#5976 id=5976 data-nosnippet>5976</a>        <span class="kw">else </span>{
-<a href=#5977 id=5977 data-nosnippet>5977</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
-<a href=#5978 id=5978 data-nosnippet>5978</a>        };
-<a href=#5979 id=5979 data-nosnippet>5979</a>        <span class="kw">let </span>pending = <span class="self">self
-<a href=#5980 id=5980 data-nosnippet>5980</a>            </span>.activity
-<a href=#5981 id=5981 data-nosnippet>5981</a>            .pending_traps
-<a href=#5982 id=5982 data-nosnippet>5982</a>            .remove(at)
-<a href=#5983 id=5983 data-nosnippet>5983</a>            .expect(<span class="string">"position answered an index inside the queue"</span>);
-<a href=#5984 id=5984 data-nosnippet>5984</a>        <span class="self">self</span>.raise_requested_halt(pending.description, pending.object == <span class="prelude-val">Some</span>(ObjRef::NIL))<span class="question-mark">?</span>;
-<a href=#5985 id=5985 data-nosnippet>5985</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
-<a href=#5986 id=5986 data-nosnippet>5986</a>    }
-<a href=#5987 id=5987 data-nosnippet>5987</a>
-<a href=#5988 id=5988 data-nosnippet>5988</a>    <span class="doccomment">/// Takes the running activation's halt request where it ends a pinned
-<a href=#5989 id=5989 data-nosnippet>5989</a>    /// wait, in the clause that waits (`r[conc.locks.deviation.14]`). A
-<a href=#5990 id=5990 data-nosnippet>5990</a>    /// `CALL ON HALT` trap would queue its call for the end of that clause,
-<a href=#5991 id=5991 data-nosnippet>5991</a>    /// which comes only once the wait has ended, so the trap is passed over
-<a href=#5992 id=5992 data-nosnippet>5992</a>    /// and the HALT is raised as an untrapped one is, which ends the program
-<a href=#5993 id=5993 data-nosnippet>5993</a>    /// unless a SYNTAX trap or CATCH clause takes it. The request stays
-<a href=#5994 id=5994 data-nosnippet>5994</a>    /// queued for the end of a later clause, as it does where the wait ends
-<a href=#5995 id=5995 data-nosnippet>5995</a>    /// in the error the activity beneath ends in.
-<a href=#5996 id=5996 data-nosnippet>5996</a>    </span><span class="kw">fn </span>take_halt_ending_pinned_wait(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#5997 id=5997 data-nosnippet>5997</a>        <span class="kw">let </span>call = <span class="self">self
-<a href=#5998 id=5998 data-nosnippet>5998</a>            </span>.trap_or_catch_for(<span class="string">b"HALT"</span>, <span class="kw">crate</span>::ir::drive::RaisedCode::None)
-<a href=#5999 id=5999 data-nosnippet>5999</a>            .is_some_and(|trap| trap.call);
-<a href=#6000 id=6000 data-nosnippet>6000</a>        <span class="kw">if </span>call {
-<a href=#6001 id=6001 data-nosnippet>6001</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::halt().into());
-<a href=#6002 id=6002 data-nosnippet>6002</a>        }
-<a href=#6003 id=6003 data-nosnippet>6003</a>        <span class="self">self</span>.take_requested_halt().map(drop)
-<a href=#6004 id=6004 data-nosnippet>6004</a>    }
-<a href=#6005 id=6005 data-nosnippet>6005</a>}
-<a href=#6006 id=6006 data-nosnippet>6006</a>
-<a href=#6007 id=6007 data-nosnippet>6007</a><span class="doccomment">/// Whether a halt request queued for `activity`'s running call has yet to end
-<a href=#6008 id=6008 data-nosnippet>6008</a>/// a wait ([`Interp::halt_owes_a_wait`]).
-<a href=#6009 id=6009 data-nosnippet>6009</a></span><span class="kw">fn </span>halt_owes_a_wait(activity: <span class="kw-2">&amp;</span>Activity) -&gt; bool {
-<a href=#6010 id=6010 data-nosnippet>6010</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(here) = activity.running.as_ref().map(|running| running.id) <span class="kw">else </span>{
-<a href=#6011 id=6011 data-nosnippet>6011</a>        <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#6012 id=6012 data-nosnippet>6012</a>    };
-<a href=#6013 id=6013 data-nosnippet>6013</a>    activity
-<a href=#6014 id=6014 data-nosnippet>6014</a>        .pending_traps
-<a href=#6015 id=6015 data-nosnippet>6015</a>        .iter()
-<a href=#6016 id=6016 data-nosnippet>6016</a>        .any(|pending| pending.request &amp;&amp; pending.wakes &amp;&amp; pending.activation == here)
-<a href=#6017 id=6017 data-nosnippet>6017</a>}
-<a href=#6018 id=6018 data-nosnippet>6018</a>
-<a href=#6019 id=6019 data-nosnippet>6019</a><span class="doccomment">/// Queues a halt request for `target`'s running activation, or for the code
-<a href=#6020 id=6020 data-nosnippet>6020</a>/// that issued the command it hands to a handler ([`halt_target`]): `None`
-<a href=#6021 id=6021 data-nosnippet>6021</a>/// where it has none, `Some(false)` where one is already queued, else
-<a href=#6022 id=6022 data-nosnippet>6022</a>/// `Some(true)`.
-<a href=#6023 id=6023 data-nosnippet>6023</a></span><span class="kw">fn </span>request_halt(
-<a href=#6024 id=6024 data-nosnippet>6024</a>    target: <span class="kw-2">&amp;mut </span>Activity,
-<a href=#6025 id=6025 data-nosnippet>6025</a>    description: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
-<a href=#6026 id=6026 data-nosnippet>6026</a>    description_is_nil: bool,
-<a href=#6027 id=6027 data-nosnippet>6027</a>    polled: bool,
-<a href=#6028 id=6028 data-nosnippet>6028</a>) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
-<a href=#6029 id=6029 data-nosnippet>6029</a>    <span class="kw">let </span>(activation, fragment_depth) = halt_target(target)<span class="question-mark">?</span>;
-<a href=#6030 id=6030 data-nosnippet>6030</a>    <span class="kw">if </span>target.pending_traps.iter().any(|pending| pending.request) {
-<a href=#6031 id=6031 data-nosnippet>6031</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="bool-val">false</span>);
-<a href=#6032 id=6032 data-nosnippet>6032</a>    }
-<a href=#6033 id=6033 data-nosnippet>6033</a>    target.pending_traps.push_back(PendingTrap {
-<a href=#6034 id=6034 data-nosnippet>6034</a>        condition: <span class="string">b"HALT"</span>.as_slice().into(),
-<a href=#6035 id=6035 data-nosnippet>6035</a>        rc: <span class="prelude-val">None</span>,
-<a href=#6036 id=6036 data-nosnippet>6036</a>        description,
-<a href=#6037 id=6037 data-nosnippet>6037</a>        object: description_is_nil.then_some(ObjRef::NIL),
-<a href=#6038 id=6038 data-nosnippet>6038</a>        activation,
-<a href=#6039 id=6039 data-nosnippet>6039</a>        boundary: <span class="kw">crate</span>::TrapBoundary::Later,
-<a href=#6040 id=6040 data-nosnippet>6040</a>        request: <span class="bool-val">true</span>,
-<a href=#6041 id=6041 data-nosnippet>6041</a>        polled,
-<a href=#6042 id=6042 data-nosnippet>6042</a>        wakes: <span class="bool-val">false</span>,
-<a href=#6043 id=6043 data-nosnippet>6043</a>        fragment_depth,
-<a href=#6044 id=6044 data-nosnippet>6044</a>        trace_failure: <span class="prelude-val">None</span>,
-<a href=#6045 id=6045 data-nosnippet>6045</a>    });
-<a href=#6046 id=6046 data-nosnippet>6046</a>    <span class="prelude-val">Some</span>(<span class="bool-val">true</span>)
-<a href=#6047 id=6047 data-nosnippet>6047</a>}
-<a href=#6048 id=6048 data-nosnippet>6048</a>
-<a href=#6049 id=6049 data-nosnippet>6049</a><span class="doccomment">/// The activation a halt asked of `activity` is queued for, with the
-<a href=#6050 id=6050 data-nosnippet>6050</a>/// [`Activity::fragment_depth`] it is queued at: its running one, or the code
-<a href=#6051 id=6051 data-nosnippet>6051</a>/// that issued a command while the command is handed to a handler
-<a href=#6052 id=6052 data-nosnippet>6052</a>/// ([`Activity::halt_owner`]).
-<a href=#6053 id=6053 data-nosnippet>6053</a></span><span class="kw">fn </span>halt_target(activity: <span class="kw-2">&amp;</span>Activity) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw">crate</span>::activation::ActivationId, usize)&gt; {
-<a href=#6054 id=6054 data-nosnippet>6054</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(owner) = activity.halt_owner {
-<a href=#6055 id=6055 data-nosnippet>6055</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(owner);
-<a href=#6056 id=6056 data-nosnippet>6056</a>    }
-<a href=#6057 id=6057 data-nosnippet>6057</a>    <span class="prelude-val">Some</span>((activity.running.as_ref()<span class="question-mark">?</span>.id, activity.fragment_depth))
-<a href=#6058 id=6058 data-nosnippet>6058</a>}
-<a href=#6059 id=6059 data-nosnippet>6059</a>
-<a href=#6060 id=6060 data-nosnippet>6060</a><span class="attr">#[cfg(test)]
-<a href=#6061 id=6061 data-nosnippet>6061</a></span><span class="macro">thread_local!</span> {
-<a href=#6062 id=6062 data-nosnippet>6062</a>    <span class="doccomment">/// How many new activities on this thread started with an arena that
-<a href=#6063 id=6063 data-nosnippet>6063</a>    /// has a block, which only a pooled one has.
-<a href=#6064 id=6064 data-nosnippet>6064</a>    </span><span class="kw">static </span>ADOPTED_ARENAS: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
-<a href=#6065 id=6065 data-nosnippet>6065</a>    <span class="doccomment">/// How many driver exits for a native call this thread has made.
-<a href=#6066 id=6066 data-nosnippet>6066</a>    </span><span class="kw">static </span>NATIVE_EXITS: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
-<a href=#6067 id=6067 data-nosnippet>6067</a>    <span class="doccomment">/// How many abandoned calls' frames the last run on this thread still
-<a href=#6068 id=6068 data-nosnippet>6068</a>    /// held at its end.
-<a href=#6069 id=6069 data-nosnippet>6069</a>    </span><span class="kw">static </span>ABANDONED_HELD: std::cell::Cell&lt;usize&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
-<a href=#6070 id=6070 data-nosnippet>6070</a>    <span class="doccomment">/// What the cancelled waits on this thread withdrew their activities
-<a href=#6071 id=6071 data-nosnippet>6071</a>    /// from.
-<a href=#6072 id=6072 data-nosnippet>6072</a>    </span><span class="kw">static </span>CANCELLED_WAITS: std::cell::Cell&lt;CancelledWaits&gt; =
-<a href=#6073 id=6073 data-nosnippet>6073</a>        <span class="kw">const </span>{ std::cell::Cell::new(CancelledWaits { when_parks: <span class="number">0</span>, guard_waits: <span class="number">0</span>, sleeps: <span class="number">0 </span>}) };
-<a href=#6074 id=6074 data-nosnippet>6074</a>}
-<a href=#6075 id=6075 data-nosnippet>6075</a>
-<a href=#6076 id=6076 data-nosnippet>6076</a><span class="doccomment">/// How many cancelled waits found their activity in each wait
-<a href=#6077 id=6077 data-nosnippet>6077</a>/// [`Interp::cancel_wait`] withdraws it from.
-<a href=#6078 id=6078 data-nosnippet>6078</a></span><span class="attr">#[cfg(test)]
-<a href=#6079 id=6079 data-nosnippet>6079</a>#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-<a href=#6080 id=6080 data-nosnippet>6080</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>CancelledWaits {
-<a href=#6081 id=6081 data-nosnippet>6081</a>    <span class="doccomment">/// A `GUARD WHEN` park.
-<a href=#6082 id=6082 data-nosnippet>6082</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) when_parks: u64,
-<a href=#6083 id=6083 data-nosnippet>6083</a>    <span class="doccomment">/// A guard lock's queue.
-<a href=#6084 id=6084 data-nosnippet>6084</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) guard_waits: u64,
-<a href=#6085 id=6085 data-nosnippet>6085</a>    <span class="doccomment">/// The sleepers.
-<a href=#6086 id=6086 data-nosnippet>6086</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) sleeps: u64,
-<a href=#6087 id=6087 data-nosnippet>6087</a>}
-<a href=#6088 id=6088 data-nosnippet>6088</a>
-<a href=#6089 id=6089 data-nosnippet>6089</a><span class="doccomment">/// [`CANCELLED_WAITS`]'s counts.
-<a href=#6090 id=6090 data-nosnippet>6090</a></span><span class="attr">#[cfg(test)]
-<a href=#6091 id=6091 data-nosnippet>6091</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancelled_waits() -&gt; CancelledWaits {
-<a href=#6092 id=6092 data-nosnippet>6092</a>    CANCELLED_WAITS.with(std::cell::Cell::get)
-<a href=#6093 id=6093 data-nosnippet>6093</a>}
-<a href=#6094 id=6094 data-nosnippet>6094</a>
-<a href=#6095 id=6095 data-nosnippet>6095</a><span class="doccomment">/// [`ABANDONED_HELD`]'s count.
-<a href=#6096 id=6096 data-nosnippet>6096</a></span><span class="attr">#[cfg(test)]
-<a href=#6097 id=6097 data-nosnippet>6097</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>abandoned_held() -&gt; usize {
-<a href=#6098 id=6098 data-nosnippet>6098</a>    ABANDONED_HELD.with(std::cell::Cell::get)
-<a href=#6099 id=6099 data-nosnippet>6099</a>}
-<a href=#6100 id=6100 data-nosnippet>6100</a>
-<a href=#6101 id=6101 data-nosnippet>6101</a><span class="doccomment">/// Sets [`ABANDONED_HELD`] from `activities`.
-<a href=#6102 id=6102 data-nosnippet>6102</a></span><span class="attr">#[cfg(test)]
-<a href=#6103 id=6103 data-nosnippet>6103</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>note_abandoned_held(activities: <span class="kw-2">&amp;</span>Activities) {
-<a href=#6104 id=6104 data-nosnippet>6104</a>    ABANDONED_HELD.with(|held| held.set(activities.abandoned.len()));
-<a href=#6105 id=6105 data-nosnippet>6105</a>}
-<a href=#6106 id=6106 data-nosnippet>6106</a>
-<a href=#6107 id=6107 data-nosnippet>6107</a><span class="attr">#[cfg(test)]
-<a href=#6108 id=6108 data-nosnippet>6108</a></span><span class="macro">thread_local!</span> {
-<a href=#6109 id=6109 data-nosnippet>6109</a>    <span class="doccomment">/// How many native calls this thread's interpreters ran with the baton
-<a href=#6110 id=6110 data-nosnippet>6110</a>    /// vacated.
-<a href=#6111 id=6111 data-nosnippet>6111</a>    </span><span class="kw">static </span>VACATES: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
-<a href=#6112 id=6112 data-nosnippet>6112</a>}
-<a href=#6113 id=6113 data-nosnippet>6113</a>
-<a href=#6114 id=6114 data-nosnippet>6114</a><span class="doccomment">/// [`VACATES`]'s count.
-<a href=#6115 id=6115 data-nosnippet>6115</a></span><span class="attr">#[cfg(test)]
-<a href=#6116 id=6116 data-nosnippet>6116</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>vacates() -&gt; u64 {
-<a href=#6117 id=6117 data-nosnippet>6117</a>    VACATES.with(std::cell::Cell::get)
-<a href=#6118 id=6118 data-nosnippet>6118</a>}
-<a href=#6119 id=6119 data-nosnippet>6119</a>
-<a href=#6120 id=6120 data-nosnippet>6120</a><span class="doccomment">/// [`ADOPTED_ARENAS`]'s count.
-<a href=#6121 id=6121 data-nosnippet>6121</a></span><span class="attr">#[cfg(test)]
-<a href=#6122 id=6122 data-nosnippet>6122</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>adopted_arenas() -&gt; u64 {
-<a href=#6123 id=6123 data-nosnippet>6123</a>    ADOPTED_ARENAS.with(std::cell::Cell::get)
-<a href=#6124 id=6124 data-nosnippet>6124</a>}
-<a href=#6125 id=6125 data-nosnippet>6125</a>
-<a href=#6126 id=6126 data-nosnippet>6126</a><span class="doccomment">/// [`NATIVE_EXITS`]'s count.
-<a href=#6127 id=6127 data-nosnippet>6127</a></span><span class="attr">#[cfg(test)]
-<a href=#6128 id=6128 data-nosnippet>6128</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>native_exits() -&gt; u64 {
-<a href=#6129 id=6129 data-nosnippet>6129</a>    NATIVE_EXITS.with(std::cell::Cell::get)
-<a href=#6130 id=6130 data-nosnippet>6130</a>}
-<a href=#6131 id=6131 data-nosnippet>6131</a>
-<a href=#6132 id=6132 data-nosnippet>6132</a><span class="doccomment">/// An outcome [`crate::Interp::exec_instruction`] answers in place of running
-<a href=#6133 id=6133 data-nosnippet>6133</a>/// its instruction.
-<a href=#6134 id=6134 data-nosnippet>6134</a></span><span class="attr">#[cfg(test)]
-<a href=#6135 id=6135 data-nosnippet>6135</a>#[derive(Clone, Copy, Debug)]
-<a href=#6136 id=6136 data-nosnippet>6136</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Scripted {
-<a href=#6137 id=6137 data-nosnippet>6137</a>    <span class="doccomment">/// `Park` for a sleep already due, without running the instruction.
-<a href=#6138 id=6138 data-nosnippet>6138</a>    </span>Park,
-<a href=#6139 id=6139 data-nosnippet>6139</a>}
-<a href=#6140 id=6140 data-nosnippet>6140</a>
-<a href=#6141 id=6141 data-nosnippet>6141</a><span class="doccomment">/// A state the next switch in the simulation mode breaks before it checks
-<a href=#6142 id=6142 data-nosnippet>6142</a>/// the invariants, where the run has what it needs.
-<a href=#6143 id=6143 data-nosnippet>6143</a></span><span class="attr">#[cfg(test)]
-<a href=#6144 id=6144 data-nosnippet>6144</a>#[derive(Clone, Copy, Debug)]
-<a href=#6145 id=6145 data-nosnippet>6145</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Corruption {
-<a href=#6146 id=6146 data-nosnippet>6146</a>    <span class="doccomment">/// The first ready activity queued again.
-<a href=#6147 id=6147 data-nosnippet>6147</a>    </span>ReadyTwice,
-<a href=#6148 id=6148 data-nosnippet>6148</a>    <span class="doccomment">/// The running activity queued.
-<a href=#6149 id=6149 data-nosnippet>6149</a>    </span>RunningReady,
-<a href=#6150 id=6150 data-nosnippet>6150</a>    <span class="doccomment">/// The first ready activity recorded as a message's waiter.
-<a href=#6151 id=6151 data-nosnippet>6151</a>    </span>ReadyParked,
-<a href=#6152 id=6152 data-nosnippet>6152</a>    <span class="doccomment">/// A sleeper taken off the sleepers, readied by nothing.
-<a href=#6153 id=6153 data-nosnippet>6153</a>    </span>NoWakeSource,
-<a href=#6154 id=6154 data-nosnippet>6154</a>    <span class="doccomment">/// A guard waiter's wait record dropped.
-<a href=#6155 id=6155 data-nosnippet>6155</a>    </span>GuardQueue,
-<a href=#6156 id=6156 data-nosnippet>6156</a>    <span class="doccomment">/// The baton read as held by another thread.
-<a href=#6157 id=6157 data-nosnippet>6157</a>    </span>Baton,
-<a href=#6158 id=6158 data-nosnippet>6158</a>    <span class="doccomment">/// A handle past the table's end queued as ready.
-<a href=#6159 id=6159 data-nosnippet>6159</a>    </span>BogusReady,
-<a href=#6160 id=6160 data-nosnippet>6160</a>    <span class="doccomment">/// A handle neither free nor naming an activity.
-<a href=#6161 id=6161 data-nosnippet>6161</a>    </span>UnfiledHandle,
-<a href=#6162 id=6162 data-nosnippet>6162</a>    <span class="doccomment">/// The first ready activity's handle also freed.
-<a href=#6163 id=6163 data-nosnippet>6163</a>    </span>FreeFiled,
-<a href=#6164 id=6164 data-nosnippet>6164</a>    <span class="doccomment">/// The running activity's handle freed.
-<a href=#6165 id=6165 data-nosnippet>6165</a>    </span>RunningFree,
-<a href=#6166 id=6166 data-nosnippet>6166</a>    <span class="doccomment">/// The first ready activity's record moved into the running slot.
-<a href=#6167 id=6167 data-nosnippet>6167</a>    </span>RunningFiled,
-<a href=#6168 id=6168 data-nosnippet>6168</a>    <span class="doccomment">/// A lock's owner set to a handle naming no activity.
-<a href=#6169 id=6169 data-nosnippet>6169</a>    </span>GuardOwnerDead,
-<a href=#6170 id=6170 data-nosnippet>6170</a>    <span class="doccomment">/// A lock's first waiter queued again.
-<a href=#6171 id=6171 data-nosnippet>6171</a>    </span>GuardWaiterTwice,
-<a href=#6172 id=6172 data-nosnippet>6172</a>    <span class="doccomment">/// A lock's first waiter taken off its queue, its wait record kept.
-<a href=#6173 id=6173 data-nosnippet>6173</a>    </span>GuardWaitUnqueued,
-<a href=#6174 id=6174 data-nosnippet>6174</a>    <span class="doccomment">/// The baton released for the check, and taken again after it.
-<a href=#6175 id=6175 data-nosnippet>6175</a>    </span>BatonReleased,
-<a href=#6176 id=6176 data-nosnippet>6176</a>}
-<a href=#6177 id=6177 data-nosnippet>6177</a>
-<a href=#6178 id=6178 data-nosnippet>6178</a><span class="attr">#[cfg(test)]
-<a href=#6179 id=6179 data-nosnippet>6179</a></span><span class="macro">thread_local!</span> {
-<a href=#6180 id=6180 data-nosnippet>6180</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">static </span>CORRUPTION: std::cell::Cell&lt;<span class="prelude-ty">Option</span>&lt;Corruption&gt;&gt; =
-<a href=#6181 id=6181 data-nosnippet>6181</a>        <span class="kw">const </span>{ std::cell::Cell::new(<span class="prelude-val">None</span>) };
-<a href=#6182 id=6182 data-nosnippet>6182</a>    <span class="kw">static </span>BATON_ELSEWHERE: std::cell::Cell&lt;bool&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="bool-val">false</span>) };
-<a href=#6183 id=6183 data-nosnippet>6183</a>    <span class="kw">static </span>BATON_RELEASED: std::cell::Cell&lt;bool&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="bool-val">false</span>) };
-<a href=#6184 id=6184 data-nosnippet>6184</a>}
-<a href=#6185 id=6185 data-nosnippet>6185</a>
-<a href=#6186 id=6186 data-nosnippet>6186</a><span class="attr">#[cfg(test)]
-<a href=#6187 id=6187 data-nosnippet>6187</a></span><span class="kw">impl </span>Interp {
-<a href=#6188 id=6188 data-nosnippet>6188</a>    <span class="doccomment">/// Applies the [`Corruption`] this thread asked for, once the run has a
-<a href=#6189 id=6189 data-nosnippet>6189</a>    /// state it applies to.
-<a href=#6190 id=6190 data-nosnippet>6190</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_corrupt(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#6191 id=6191 data-nosnippet>6191</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(corruption) = CORRUPTION.with(std::cell::Cell::take) <span class="kw">else </span>{
-<a href=#6192 id=6192 data-nosnippet>6192</a>            <span class="kw">return</span>;
-<a href=#6193 id=6193 data-nosnippet>6193</a>        };
-<a href=#6194 id=6194 data-nosnippet>6194</a>        <span class="kw">let </span>table = <span class="kw-2">&amp;mut </span><span class="self">self</span>.activities;
-<a href=#6195 id=6195 data-nosnippet>6195</a>        <span class="kw">let </span>running = table.running;
-<a href=#6196 id=6196 data-nosnippet>6196</a>        <span class="kw">let </span>first = table.ready.front().copied();
-<a href=#6197 id=6197 data-nosnippet>6197</a>        <span class="kw">let </span>applied = <span class="kw">match </span>(corruption, first) {
-<a href=#6198 id=6198 data-nosnippet>6198</a>            (Corruption::ReadyTwice, <span class="prelude-val">Some</span>(first)) =&gt; {
-<a href=#6199 id=6199 data-nosnippet>6199</a>                table.ready.push_back(first);
-<a href=#6200 id=6200 data-nosnippet>6200</a>                <span class="bool-val">true
-<a href=#6201 id=6201 data-nosnippet>6201</a>            </span>}
-<a href=#6202 id=6202 data-nosnippet>6202</a>            (Corruption::RunningReady, <span class="kw">_</span>) =&gt; {
-<a href=#6203 id=6203 data-nosnippet>6203</a>                table.ready.push_back(running);
-<a href=#6204 id=6204 data-nosnippet>6204</a>                <span class="bool-val">true
-<a href=#6205 id=6205 data-nosnippet>6205</a>            </span>}
-<a href=#6206 id=6206 data-nosnippet>6206</a>            (Corruption::ReadyParked, <span class="prelude-val">Some</span>(first)) =&gt; {
-<a href=#6207 id=6207 data-nosnippet>6207</a>                table
-<a href=#6208 id=6208 data-nosnippet>6208</a>                    .waiters
-<a href=#6209 id=6209 data-nosnippet>6209</a>                    .entry(MessageId(u32::MAX))
-<a href=#6210 id=6210 data-nosnippet>6210</a>                    .or_default()
-<a href=#6211 id=6211 data-nosnippet>6211</a>                    .push(first);
-<a href=#6212 id=6212 data-nosnippet>6212</a>                <span class="bool-val">true
-<a href=#6213 id=6213 data-nosnippet>6213</a>            </span>}
-<a href=#6214 id=6214 data-nosnippet>6214</a>            (Corruption::NoWakeSource, <span class="kw">_</span>) =&gt; {
-<a href=#6215 id=6215 data-nosnippet>6215</a>                <span class="kw">let </span>sleeper = table
-<a href=#6216 id=6216 data-nosnippet>6216</a>                    .sleepers
-<a href=#6217 id=6217 data-nosnippet>6217</a>                    .iter()
-<a href=#6218 id=6218 data-nosnippet>6218</a>                    .map(|Reverse((<span class="kw">_</span>, <span class="kw">_</span>, sleeper))| <span class="kw-2">*</span>sleeper)
-<a href=#6219 id=6219 data-nosnippet>6219</a>                    .find(|sleeper| <span class="kw-2">*</span>sleeper != running);
-<a href=#6220 id=6220 data-nosnippet>6220</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(sleeper) = sleeper {
-<a href=#6221 id=6221 data-nosnippet>6221</a>                    table
-<a href=#6222 id=6222 data-nosnippet>6222</a>                        .sleepers
-<a href=#6223 id=6223 data-nosnippet>6223</a>                        .retain(|Reverse((<span class="kw">_</span>, <span class="kw">_</span>, other))| <span class="kw-2">*</span>other != sleeper);
-<a href=#6224 id=6224 data-nosnippet>6224</a>                }
-<a href=#6225 id=6225 data-nosnippet>6225</a>                sleeper.is_some()
-<a href=#6226 id=6226 data-nosnippet>6226</a>            }
-<a href=#6227 id=6227 data-nosnippet>6227</a>            (Corruption::GuardQueue, <span class="kw">_</span>) =&gt; <span class="kw">match </span>table.guards.first_queued() {
-<a href=#6228 id=6228 data-nosnippet>6228</a>                <span class="prelude-val">Some</span>(waiter) =&gt; {
-<a href=#6229 id=6229 data-nosnippet>6229</a>                    table.guards.woken(waiter);
-<a href=#6230 id=6230 data-nosnippet>6230</a>                    <span class="bool-val">true
-<a href=#6231 id=6231 data-nosnippet>6231</a>                </span>}
-<a href=#6232 id=6232 data-nosnippet>6232</a>                <span class="prelude-val">None </span>=&gt; <span class="bool-val">false</span>,
-<a href=#6233 id=6233 data-nosnippet>6233</a>            },
-<a href=#6234 id=6234 data-nosnippet>6234</a>            (Corruption::Baton, <span class="kw">_</span>) =&gt; {
-<a href=#6235 id=6235 data-nosnippet>6235</a>                BATON_ELSEWHERE.with(|elsewhere| elsewhere.set(<span class="bool-val">true</span>));
-<a href=#6236 id=6236 data-nosnippet>6236</a>                <span class="bool-val">true
-<a href=#6237 id=6237 data-nosnippet>6237</a>            </span>}
-<a href=#6238 id=6238 data-nosnippet>6238</a>            (Corruption::BogusReady, <span class="kw">_</span>) =&gt; {
-<a href=#6239 id=6239 data-nosnippet>6239</a>                table.ready.push_back(ActivityId(<span class="number">9999</span>));
-<a href=#6240 id=6240 data-nosnippet>6240</a>                <span class="bool-val">true
-<a href=#6241 id=6241 data-nosnippet>6241</a>            </span>}
-<a href=#6242 id=6242 data-nosnippet>6242</a>            (Corruption::UnfiledHandle, <span class="kw">_</span>) =&gt; {
-<a href=#6243 id=6243 data-nosnippet>6243</a>                table.idle.push(<span class="prelude-val">None</span>);
-<a href=#6244 id=6244 data-nosnippet>6244</a>                <span class="bool-val">true
-<a href=#6245 id=6245 data-nosnippet>6245</a>            </span>}
-<a href=#6246 id=6246 data-nosnippet>6246</a>            (Corruption::FreeFiled, <span class="prelude-val">Some</span>(first)) =&gt; {
-<a href=#6247 id=6247 data-nosnippet>6247</a>                table.free.push(first.<span class="number">0</span>);
-<a href=#6248 id=6248 data-nosnippet>6248</a>                <span class="bool-val">true
-<a href=#6249 id=6249 data-nosnippet>6249</a>            </span>}
-<a href=#6250 id=6250 data-nosnippet>6250</a>            (Corruption::RunningFree, <span class="kw">_</span>) =&gt; {
-<a href=#6251 id=6251 data-nosnippet>6251</a>                table.free.push(running.<span class="number">0</span>);
-<a href=#6252 id=6252 data-nosnippet>6252</a>                <span class="bool-val">true
-<a href=#6253 id=6253 data-nosnippet>6253</a>            </span>}
-<a href=#6254 id=6254 data-nosnippet>6254</a>            (Corruption::RunningFiled, <span class="prelude-val">Some</span>(first)) =&gt; {
-<a href=#6255 id=6255 data-nosnippet>6255</a>                <span class="kw">let </span>moved = table.idle[first.index()].take();
-<a href=#6256 id=6256 data-nosnippet>6256</a>                table.idle[running.index()] = moved;
-<a href=#6257 id=6257 data-nosnippet>6257</a>                <span class="bool-val">true
-<a href=#6258 id=6258 data-nosnippet>6258</a>            </span>}
-<a href=#6259 id=6259 data-nosnippet>6259</a>            (Corruption::GuardOwnerDead, <span class="kw">_</span>) =&gt; table.guards.corrupt_owner(ActivityId(<span class="number">9999</span>)),
-<a href=#6260 id=6260 data-nosnippet>6260</a>            (Corruption::GuardWaiterTwice, <span class="kw">_</span>) =&gt; table.guards.corrupt_queue_twice(),
-<a href=#6261 id=6261 data-nosnippet>6261</a>            (Corruption::GuardWaitUnqueued, <span class="kw">_</span>) =&gt; table.guards.corrupt_unqueue(),
-<a href=#6262 id=6262 data-nosnippet>6262</a>            (Corruption::BatonReleased, <span class="kw">_</span>) =&gt; {
-<a href=#6263 id=6263 data-nosnippet>6263</a>                <span class="self">self</span>.baton.release();
-<a href=#6264 id=6264 data-nosnippet>6264</a>                BATON_RELEASED.with(|released| released.set(<span class="bool-val">true</span>));
-<a href=#6265 id=6265 data-nosnippet>6265</a>                <span class="bool-val">true
-<a href=#6266 id=6266 data-nosnippet>6266</a>            </span>}
-<a href=#6267 id=6267 data-nosnippet>6267</a>            (
-<a href=#6268 id=6268 data-nosnippet>6268</a>                Corruption::ReadyTwice
-<a href=#6269 id=6269 data-nosnippet>6269</a>                | Corruption::ReadyParked
-<a href=#6270 id=6270 data-nosnippet>6270</a>                | Corruption::FreeFiled
-<a href=#6271 id=6271 data-nosnippet>6271</a>                | Corruption::RunningFiled,
-<a href=#6272 id=6272 data-nosnippet>6272</a>                <span class="prelude-val">None</span>,
-<a href=#6273 id=6273 data-nosnippet>6273</a>            ) =&gt; <span class="bool-val">false</span>,
-<a href=#6274 id=6274 data-nosnippet>6274</a>        };
-<a href=#6275 id=6275 data-nosnippet>6275</a>        <span class="kw">if </span>!applied {
-<a href=#6276 id=6276 data-nosnippet>6276</a>            CORRUPTION.with(|asked| asked.set(<span class="prelude-val">Some</span>(corruption)));
-<a href=#6277 id=6277 data-nosnippet>6277</a>        }
-<a href=#6278 id=6278 data-nosnippet>6278</a>    }
-<a href=#6279 id=6279 data-nosnippet>6279</a>
-<a href=#6280 id=6280 data-nosnippet>6280</a>    <span class="doccomment">/// Takes the baton back where [`Corruption::BatonReleased`] released it.
-<a href=#6281 id=6281 data-nosnippet>6281</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_uncorrupt(<span class="kw-2">&amp;</span><span class="self">self</span>) {
-<a href=#6282 id=6282 data-nosnippet>6282</a>        <span class="kw">if </span>BATON_RELEASED.with(std::cell::Cell::take) {
-<a href=#6283 id=6283 data-nosnippet>6283</a>            <span class="self">self</span>.baton.acquire();
-<a href=#6284 id=6284 data-nosnippet>6284</a>        }
-<a href=#6285 id=6285 data-nosnippet>6285</a>    }
-<a href=#6286 id=6286 data-nosnippet>6286</a>}
-<a href=#6287 id=6287 data-nosnippet>6287</a>
-<a href=#6288 id=6288 data-nosnippet>6288</a><span class="attr">#[cfg(test)]
-<a href=#6289 id=6289 data-nosnippet>6289</a></span><span class="macro">thread_local!</span> {
-<a href=#6290 id=6290 data-nosnippet>6290</a>    <span class="kw">static </span>SCRIPT: std::cell::RefCell&lt;std::collections::VecDeque&lt;Scripted&gt;&gt; =
-<a href=#6291 id=6291 data-nosnippet>6291</a>        <span class="kw">const </span>{ std::cell::RefCell::new(std::collections::VecDeque::new()) };
-<a href=#6292 id=6292 data-nosnippet>6292</a>}
-<a href=#6293 id=6293 data-nosnippet>6293</a>
-<a href=#6294 id=6294 data-nosnippet>6294</a><span class="doccomment">/// Queues `outcomes` for the next `Op::Exec` instructions this thread runs.
-<a href=#6295 id=6295 data-nosnippet>6295</a></span><span class="attr">#[cfg(test)]
-<a href=#6296 id=6296 data-nosnippet>6296</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>script(outcomes: <span class="kw-2">&amp;</span>[Scripted]) {
-<a href=#6297 id=6297 data-nosnippet>6297</a>    SCRIPT.with(|script| script.borrow_mut().extend(outcomes.iter().copied()));
-<a href=#6298 id=6298 data-nosnippet>6298</a>}
-<a href=#6299 id=6299 data-nosnippet>6299</a>
-<a href=#6300 id=6300 data-nosnippet>6300</a><span class="doccomment">/// The next queued outcome, outside the library bootstrap.
-<a href=#6301 id=6301 data-nosnippet>6301</a></span><span class="attr">#[cfg(test)]
-<a href=#6302 id=6302 data-nosnippet>6302</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_scripted() -&gt; <span class="prelude-ty">Option</span>&lt;Scripted&gt; {
-<a href=#6303 id=6303 data-nosnippet>6303</a>    <span class="kw">if </span>!<span class="kw">crate</span>::ir::drive::counting() {
-<a href=#6304 id=6304 data-nosnippet>6304</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#6305 id=6305 data-nosnippet>6305</a>    }
-<a href=#6306 id=6306 data-nosnippet>6306</a>    SCRIPT.with(|script| script.borrow_mut().pop_front())
-<a href=#6307 id=6307 data-nosnippet>6307</a>}
-<a href=#6308 id=6308 data-nosnippet>6308</a>
-<a href=#6309 id=6309 data-nosnippet>6309</a><span class="kw">mod </span>pool;
-<a href=#6310 id=6310 data-nosnippet>6310</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>pool::{POOL_BOUND, POOL_STACK_BYTES, Pool, Worker, posting_panics};
-<a href=#6311 id=6311 data-nosnippet>6311</a><span class="attr">#[cfg(test)]
-<a href=#6312 id=6312 data-nosnippet>6312</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>pool::{last_pool_held, threads_beyond_bound, threads_spawned};
-<a href=#6313 id=6313 data-nosnippet>6313</a>
-<a href=#6314 id=6314 data-nosnippet>6314</a><span class="attr">#[cfg(test)]
-<a href=#6315 id=6315 data-nosnippet>6315</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
-<a href=#6316 id=6316 data-nosnippet>6316</a></span><span class="kw">mod </span>tests;
+<a href=#5947 id=5947 data-nosnippet>5947</a>    /// clause. So does a signal that comes just before a native call returns
+<a href=#5948 id=5948 data-nosnippet>5948</a>    /// (`r[conc.halt.signal.call]`).
+<a href=#5949 id=5949 data-nosnippet>5949</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>serve_signal_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#5950 id=5950 data-nosnippet>5950</a>        <span class="kw">crate</span>::timer::serve_signal();
+<a href=#5951 id=5951 data-nosnippet>5951</a>        <span class="self">self</span>.serve_posted_halt();
+<a href=#5952 id=5952 data-nosnippet>5952</a>    }
+<a href=#5953 id=5953 data-nosnippet>5953</a>
+<a href=#5954 id=5954 data-nosnippet>5954</a>    <span class="attr">#[cold]
+<a href=#5955 id=5955 data-nosnippet>5955</a>    #[inline(never)]
+<a href=#5956 id=5956 data-nosnippet>5956</a>    </span><span class="kw">fn </span>serve_halt_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#5957 id=5957 data-nosnippet>5957</a>        <span class="self">self</span>.timer.requests().clear(<span class="kw">crate</span>::timer::HALT);
+<a href=#5958 id=5958 data-nosnippet>5958</a>        <span class="kw">let </span><span class="kw-2">mut </span>posted = <span class="self">self</span>.timer.drain();
+<a href=#5959 id=5959 data-nosnippet>5959</a>        <span class="kw">let </span>before = posted.len();
+<a href=#5960 id=5960 data-nosnippet>5960</a>        posted.retain(|post| !<span class="macro">matches!</span>(post, Posted::Halt));
+<a href=#5961 id=5961 data-nosnippet>5961</a>        <span class="kw">let </span>halted = posted.len() &lt; before;
+<a href=#5962 id=5962 data-nosnippet>5962</a>        <span class="self">self</span>.timer.requeue(posted);
+<a href=#5963 id=5963 data-nosnippet>5963</a>        <span class="kw">if </span>halted {
+<a href=#5964 id=5964 data-nosnippet>5964</a>            <span class="self">self</span>.halt_all();
+<a href=#5965 id=5965 data-nosnippet>5965</a>        }
+<a href=#5966 id=5966 data-nosnippet>5966</a>    }
+<a href=#5967 id=5967 data-nosnippet>5967</a>
+<a href=#5968 id=5968 data-nosnippet>5968</a>    <span class="doccomment">/// Takes the running activation's halt request and raises it, for a
+<a href=#5969 id=5969 data-nosnippet>5969</a>    /// `GUARD WHEN` a halt woke: `true` where one was taken.
+<a href=#5970 id=5970 data-nosnippet>5970</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_requested_halt(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
+<a href=#5971 id=5971 data-nosnippet>5971</a>        <span class="kw">let </span>here = <span class="self">self</span>.activation().id;
+<a href=#5972 id=5972 data-nosnippet>5972</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(at) = <span class="self">self
+<a href=#5973 id=5973 data-nosnippet>5973</a>            </span>.activity
+<a href=#5974 id=5974 data-nosnippet>5974</a>            .pending_traps
+<a href=#5975 id=5975 data-nosnippet>5975</a>            .iter()
+<a href=#5976 id=5976 data-nosnippet>5976</a>            .position(|pending| pending.request &amp;&amp; pending.activation == here)
+<a href=#5977 id=5977 data-nosnippet>5977</a>        <span class="kw">else </span>{
+<a href=#5978 id=5978 data-nosnippet>5978</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#5979 id=5979 data-nosnippet>5979</a>        };
+<a href=#5980 id=5980 data-nosnippet>5980</a>        <span class="kw">let </span>pending = <span class="self">self
+<a href=#5981 id=5981 data-nosnippet>5981</a>            </span>.activity
+<a href=#5982 id=5982 data-nosnippet>5982</a>            .pending_traps
+<a href=#5983 id=5983 data-nosnippet>5983</a>            .remove(at)
+<a href=#5984 id=5984 data-nosnippet>5984</a>            .expect(<span class="string">"position answered an index inside the queue"</span>);
+<a href=#5985 id=5985 data-nosnippet>5985</a>        <span class="self">self</span>.raise_requested_halt(pending.description, pending.object == <span class="prelude-val">Some</span>(ObjRef::NIL))<span class="question-mark">?</span>;
+<a href=#5986 id=5986 data-nosnippet>5986</a>        <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>)
+<a href=#5987 id=5987 data-nosnippet>5987</a>    }
+<a href=#5988 id=5988 data-nosnippet>5988</a>
+<a href=#5989 id=5989 data-nosnippet>5989</a>    <span class="doccomment">/// Takes the running activation's halt request where it ends a pinned
+<a href=#5990 id=5990 data-nosnippet>5990</a>    /// wait, in the clause that waits (`r[conc.locks.deviation.14]`). A
+<a href=#5991 id=5991 data-nosnippet>5991</a>    /// `CALL ON HALT` trap would queue its call for the end of that clause,
+<a href=#5992 id=5992 data-nosnippet>5992</a>    /// which comes only once the wait has ended, so the trap is passed over
+<a href=#5993 id=5993 data-nosnippet>5993</a>    /// and the HALT is raised as an untrapped one is, which ends the program
+<a href=#5994 id=5994 data-nosnippet>5994</a>    /// unless a SYNTAX trap or CATCH clause takes it. The request stays
+<a href=#5995 id=5995 data-nosnippet>5995</a>    /// queued for the end of a later clause, as it does where the wait ends
+<a href=#5996 id=5996 data-nosnippet>5996</a>    /// in the error the activity beneath ends in.
+<a href=#5997 id=5997 data-nosnippet>5997</a>    </span><span class="kw">fn </span>take_halt_ending_pinned_wait(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#5998 id=5998 data-nosnippet>5998</a>        <span class="kw">let </span>call = <span class="self">self
+<a href=#5999 id=5999 data-nosnippet>5999</a>            </span>.trap_or_catch_for(<span class="string">b"HALT"</span>, <span class="kw">crate</span>::ir::drive::RaisedCode::None)
+<a href=#6000 id=6000 data-nosnippet>6000</a>            .is_some_and(|trap| trap.call);
+<a href=#6001 id=6001 data-nosnippet>6001</a>        <span class="kw">if </span>call {
+<a href=#6002 id=6002 data-nosnippet>6002</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::halt().into());
+<a href=#6003 id=6003 data-nosnippet>6003</a>        }
+<a href=#6004 id=6004 data-nosnippet>6004</a>        <span class="self">self</span>.take_requested_halt().map(drop)
+<a href=#6005 id=6005 data-nosnippet>6005</a>    }
+<a href=#6006 id=6006 data-nosnippet>6006</a>}
+<a href=#6007 id=6007 data-nosnippet>6007</a>
+<a href=#6008 id=6008 data-nosnippet>6008</a><span class="doccomment">/// Whether a halt request queued for `activity`'s running call has yet to end
+<a href=#6009 id=6009 data-nosnippet>6009</a>/// a wait ([`Interp::halt_owes_a_wait`]).
+<a href=#6010 id=6010 data-nosnippet>6010</a></span><span class="kw">fn </span>halt_owes_a_wait(activity: <span class="kw-2">&amp;</span>Activity) -&gt; bool {
+<a href=#6011 id=6011 data-nosnippet>6011</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(here) = activity.running.as_ref().map(|running| running.id) <span class="kw">else </span>{
+<a href=#6012 id=6012 data-nosnippet>6012</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#6013 id=6013 data-nosnippet>6013</a>    };
+<a href=#6014 id=6014 data-nosnippet>6014</a>    activity
+<a href=#6015 id=6015 data-nosnippet>6015</a>        .pending_traps
+<a href=#6016 id=6016 data-nosnippet>6016</a>        .iter()
+<a href=#6017 id=6017 data-nosnippet>6017</a>        .any(|pending| pending.request &amp;&amp; pending.wakes &amp;&amp; pending.activation == here)
+<a href=#6018 id=6018 data-nosnippet>6018</a>}
+<a href=#6019 id=6019 data-nosnippet>6019</a>
+<a href=#6020 id=6020 data-nosnippet>6020</a><span class="doccomment">/// Queues a halt request for `target`'s running activation, or for the code
+<a href=#6021 id=6021 data-nosnippet>6021</a>/// that issued the command it hands to a handler ([`halt_target`]): `None`
+<a href=#6022 id=6022 data-nosnippet>6022</a>/// where it has none, `Some(false)` where one is already queued, else
+<a href=#6023 id=6023 data-nosnippet>6023</a>/// `Some(true)`.
+<a href=#6024 id=6024 data-nosnippet>6024</a></span><span class="kw">fn </span>request_halt(
+<a href=#6025 id=6025 data-nosnippet>6025</a>    target: <span class="kw-2">&amp;mut </span>Activity,
+<a href=#6026 id=6026 data-nosnippet>6026</a>    description: <span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;,
+<a href=#6027 id=6027 data-nosnippet>6027</a>    description_is_nil: bool,
+<a href=#6028 id=6028 data-nosnippet>6028</a>    polled: bool,
+<a href=#6029 id=6029 data-nosnippet>6029</a>) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
+<a href=#6030 id=6030 data-nosnippet>6030</a>    <span class="kw">let </span>(activation, fragment_depth) = halt_target(target)<span class="question-mark">?</span>;
+<a href=#6031 id=6031 data-nosnippet>6031</a>    <span class="kw">if </span>target.pending_traps.iter().any(|pending| pending.request) {
+<a href=#6032 id=6032 data-nosnippet>6032</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(<span class="bool-val">false</span>);
+<a href=#6033 id=6033 data-nosnippet>6033</a>    }
+<a href=#6034 id=6034 data-nosnippet>6034</a>    target.pending_traps.push_back(PendingTrap {
+<a href=#6035 id=6035 data-nosnippet>6035</a>        condition: <span class="string">b"HALT"</span>.as_slice().into(),
+<a href=#6036 id=6036 data-nosnippet>6036</a>        rc: <span class="prelude-val">None</span>,
+<a href=#6037 id=6037 data-nosnippet>6037</a>        description,
+<a href=#6038 id=6038 data-nosnippet>6038</a>        object: description_is_nil.then_some(ObjRef::NIL),
+<a href=#6039 id=6039 data-nosnippet>6039</a>        activation,
+<a href=#6040 id=6040 data-nosnippet>6040</a>        boundary: <span class="kw">crate</span>::TrapBoundary::Later,
+<a href=#6041 id=6041 data-nosnippet>6041</a>        request: <span class="bool-val">true</span>,
+<a href=#6042 id=6042 data-nosnippet>6042</a>        polled,
+<a href=#6043 id=6043 data-nosnippet>6043</a>        wakes: <span class="bool-val">false</span>,
+<a href=#6044 id=6044 data-nosnippet>6044</a>        fragment_depth,
+<a href=#6045 id=6045 data-nosnippet>6045</a>        trace_failure: <span class="prelude-val">None</span>,
+<a href=#6046 id=6046 data-nosnippet>6046</a>    });
+<a href=#6047 id=6047 data-nosnippet>6047</a>    <span class="prelude-val">Some</span>(<span class="bool-val">true</span>)
+<a href=#6048 id=6048 data-nosnippet>6048</a>}
+<a href=#6049 id=6049 data-nosnippet>6049</a>
+<a href=#6050 id=6050 data-nosnippet>6050</a><span class="doccomment">/// The activation a halt asked of `activity` is queued for, with the
+<a href=#6051 id=6051 data-nosnippet>6051</a>/// [`Activity::fragment_depth`] it is queued at: its running one, or the code
+<a href=#6052 id=6052 data-nosnippet>6052</a>/// that issued a command while the command is handed to a handler
+<a href=#6053 id=6053 data-nosnippet>6053</a>/// ([`Activity::halt_owner`]).
+<a href=#6054 id=6054 data-nosnippet>6054</a></span><span class="kw">fn </span>halt_target(activity: <span class="kw-2">&amp;</span>Activity) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw">crate</span>::activation::ActivationId, usize)&gt; {
+<a href=#6055 id=6055 data-nosnippet>6055</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(owner) = activity.halt_owner {
+<a href=#6056 id=6056 data-nosnippet>6056</a>        <span class="kw">return </span><span class="prelude-val">Some</span>(owner);
+<a href=#6057 id=6057 data-nosnippet>6057</a>    }
+<a href=#6058 id=6058 data-nosnippet>6058</a>    <span class="prelude-val">Some</span>((activity.running.as_ref()<span class="question-mark">?</span>.id, activity.fragment_depth))
+<a href=#6059 id=6059 data-nosnippet>6059</a>}
+<a href=#6060 id=6060 data-nosnippet>6060</a>
+<a href=#6061 id=6061 data-nosnippet>6061</a><span class="attr">#[cfg(test)]
+<a href=#6062 id=6062 data-nosnippet>6062</a></span><span class="macro">thread_local!</span> {
+<a href=#6063 id=6063 data-nosnippet>6063</a>    <span class="doccomment">/// How many new activities on this thread started with an arena that
+<a href=#6064 id=6064 data-nosnippet>6064</a>    /// has a block, which only a pooled one has.
+<a href=#6065 id=6065 data-nosnippet>6065</a>    </span><span class="kw">static </span>ADOPTED_ARENAS: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
+<a href=#6066 id=6066 data-nosnippet>6066</a>    <span class="doccomment">/// How many driver exits for a native call this thread has made.
+<a href=#6067 id=6067 data-nosnippet>6067</a>    </span><span class="kw">static </span>NATIVE_EXITS: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
+<a href=#6068 id=6068 data-nosnippet>6068</a>    <span class="doccomment">/// How many abandoned calls' frames the last run on this thread still
+<a href=#6069 id=6069 data-nosnippet>6069</a>    /// held at its end.
+<a href=#6070 id=6070 data-nosnippet>6070</a>    </span><span class="kw">static </span>ABANDONED_HELD: std::cell::Cell&lt;usize&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
+<a href=#6071 id=6071 data-nosnippet>6071</a>    <span class="doccomment">/// What the cancelled waits on this thread withdrew their activities
+<a href=#6072 id=6072 data-nosnippet>6072</a>    /// from.
+<a href=#6073 id=6073 data-nosnippet>6073</a>    </span><span class="kw">static </span>CANCELLED_WAITS: std::cell::Cell&lt;CancelledWaits&gt; =
+<a href=#6074 id=6074 data-nosnippet>6074</a>        <span class="kw">const </span>{ std::cell::Cell::new(CancelledWaits { when_parks: <span class="number">0</span>, guard_waits: <span class="number">0</span>, sleeps: <span class="number">0 </span>}) };
+<a href=#6075 id=6075 data-nosnippet>6075</a>}
+<a href=#6076 id=6076 data-nosnippet>6076</a>
+<a href=#6077 id=6077 data-nosnippet>6077</a><span class="doccomment">/// How many cancelled waits found their activity in each wait
+<a href=#6078 id=6078 data-nosnippet>6078</a>/// [`Interp::cancel_wait`] withdraws it from.
+<a href=#6079 id=6079 data-nosnippet>6079</a></span><span class="attr">#[cfg(test)]
+<a href=#6080 id=6080 data-nosnippet>6080</a>#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+<a href=#6081 id=6081 data-nosnippet>6081</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>CancelledWaits {
+<a href=#6082 id=6082 data-nosnippet>6082</a>    <span class="doccomment">/// A `GUARD WHEN` park.
+<a href=#6083 id=6083 data-nosnippet>6083</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) when_parks: u64,
+<a href=#6084 id=6084 data-nosnippet>6084</a>    <span class="doccomment">/// A guard lock's queue.
+<a href=#6085 id=6085 data-nosnippet>6085</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) guard_waits: u64,
+<a href=#6086 id=6086 data-nosnippet>6086</a>    <span class="doccomment">/// The sleepers.
+<a href=#6087 id=6087 data-nosnippet>6087</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) sleeps: u64,
+<a href=#6088 id=6088 data-nosnippet>6088</a>}
+<a href=#6089 id=6089 data-nosnippet>6089</a>
+<a href=#6090 id=6090 data-nosnippet>6090</a><span class="doccomment">/// [`CANCELLED_WAITS`]'s counts.
+<a href=#6091 id=6091 data-nosnippet>6091</a></span><span class="attr">#[cfg(test)]
+<a href=#6092 id=6092 data-nosnippet>6092</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>cancelled_waits() -&gt; CancelledWaits {
+<a href=#6093 id=6093 data-nosnippet>6093</a>    CANCELLED_WAITS.with(std::cell::Cell::get)
+<a href=#6094 id=6094 data-nosnippet>6094</a>}
+<a href=#6095 id=6095 data-nosnippet>6095</a>
+<a href=#6096 id=6096 data-nosnippet>6096</a><span class="doccomment">/// [`ABANDONED_HELD`]'s count.
+<a href=#6097 id=6097 data-nosnippet>6097</a></span><span class="attr">#[cfg(test)]
+<a href=#6098 id=6098 data-nosnippet>6098</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>abandoned_held() -&gt; usize {
+<a href=#6099 id=6099 data-nosnippet>6099</a>    ABANDONED_HELD.with(std::cell::Cell::get)
+<a href=#6100 id=6100 data-nosnippet>6100</a>}
+<a href=#6101 id=6101 data-nosnippet>6101</a>
+<a href=#6102 id=6102 data-nosnippet>6102</a><span class="doccomment">/// Sets [`ABANDONED_HELD`] from `activities`.
+<a href=#6103 id=6103 data-nosnippet>6103</a></span><span class="attr">#[cfg(test)]
+<a href=#6104 id=6104 data-nosnippet>6104</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>note_abandoned_held(activities: <span class="kw-2">&amp;</span>Activities) {
+<a href=#6105 id=6105 data-nosnippet>6105</a>    ABANDONED_HELD.with(|held| held.set(activities.abandoned.len()));
+<a href=#6106 id=6106 data-nosnippet>6106</a>}
+<a href=#6107 id=6107 data-nosnippet>6107</a>
+<a href=#6108 id=6108 data-nosnippet>6108</a><span class="attr">#[cfg(test)]
+<a href=#6109 id=6109 data-nosnippet>6109</a></span><span class="macro">thread_local!</span> {
+<a href=#6110 id=6110 data-nosnippet>6110</a>    <span class="doccomment">/// How many native calls this thread's interpreters ran with the baton
+<a href=#6111 id=6111 data-nosnippet>6111</a>    /// vacated.
+<a href=#6112 id=6112 data-nosnippet>6112</a>    </span><span class="kw">static </span>VACATES: std::cell::Cell&lt;u64&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="number">0</span>) };
+<a href=#6113 id=6113 data-nosnippet>6113</a>}
+<a href=#6114 id=6114 data-nosnippet>6114</a>
+<a href=#6115 id=6115 data-nosnippet>6115</a><span class="doccomment">/// [`VACATES`]'s count.
+<a href=#6116 id=6116 data-nosnippet>6116</a></span><span class="attr">#[cfg(test)]
+<a href=#6117 id=6117 data-nosnippet>6117</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>vacates() -&gt; u64 {
+<a href=#6118 id=6118 data-nosnippet>6118</a>    VACATES.with(std::cell::Cell::get)
+<a href=#6119 id=6119 data-nosnippet>6119</a>}
+<a href=#6120 id=6120 data-nosnippet>6120</a>
+<a href=#6121 id=6121 data-nosnippet>6121</a><span class="doccomment">/// [`ADOPTED_ARENAS`]'s count.
+<a href=#6122 id=6122 data-nosnippet>6122</a></span><span class="attr">#[cfg(test)]
+<a href=#6123 id=6123 data-nosnippet>6123</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>adopted_arenas() -&gt; u64 {
+<a href=#6124 id=6124 data-nosnippet>6124</a>    ADOPTED_ARENAS.with(std::cell::Cell::get)
+<a href=#6125 id=6125 data-nosnippet>6125</a>}
+<a href=#6126 id=6126 data-nosnippet>6126</a>
+<a href=#6127 id=6127 data-nosnippet>6127</a><span class="doccomment">/// [`NATIVE_EXITS`]'s count.
+<a href=#6128 id=6128 data-nosnippet>6128</a></span><span class="attr">#[cfg(test)]
+<a href=#6129 id=6129 data-nosnippet>6129</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>native_exits() -&gt; u64 {
+<a href=#6130 id=6130 data-nosnippet>6130</a>    NATIVE_EXITS.with(std::cell::Cell::get)
+<a href=#6131 id=6131 data-nosnippet>6131</a>}
+<a href=#6132 id=6132 data-nosnippet>6132</a>
+<a href=#6133 id=6133 data-nosnippet>6133</a><span class="doccomment">/// An outcome [`crate::Interp::exec_instruction`] answers in place of running
+<a href=#6134 id=6134 data-nosnippet>6134</a>/// its instruction.
+<a href=#6135 id=6135 data-nosnippet>6135</a></span><span class="attr">#[cfg(test)]
+<a href=#6136 id=6136 data-nosnippet>6136</a>#[derive(Clone, Copy, Debug)]
+<a href=#6137 id=6137 data-nosnippet>6137</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Scripted {
+<a href=#6138 id=6138 data-nosnippet>6138</a>    <span class="doccomment">/// `Park` for a sleep already due, without running the instruction.
+<a href=#6139 id=6139 data-nosnippet>6139</a>    </span>Park,
+<a href=#6140 id=6140 data-nosnippet>6140</a>}
+<a href=#6141 id=6141 data-nosnippet>6141</a>
+<a href=#6142 id=6142 data-nosnippet>6142</a><span class="doccomment">/// A state the next switch in the simulation mode breaks before it checks
+<a href=#6143 id=6143 data-nosnippet>6143</a>/// the invariants, where the run has what it needs.
+<a href=#6144 id=6144 data-nosnippet>6144</a></span><span class="attr">#[cfg(test)]
+<a href=#6145 id=6145 data-nosnippet>6145</a>#[derive(Clone, Copy, Debug)]
+<a href=#6146 id=6146 data-nosnippet>6146</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Corruption {
+<a href=#6147 id=6147 data-nosnippet>6147</a>    <span class="doccomment">/// The first ready activity queued again.
+<a href=#6148 id=6148 data-nosnippet>6148</a>    </span>ReadyTwice,
+<a href=#6149 id=6149 data-nosnippet>6149</a>    <span class="doccomment">/// The running activity queued.
+<a href=#6150 id=6150 data-nosnippet>6150</a>    </span>RunningReady,
+<a href=#6151 id=6151 data-nosnippet>6151</a>    <span class="doccomment">/// The first ready activity recorded as a message's waiter.
+<a href=#6152 id=6152 data-nosnippet>6152</a>    </span>ReadyParked,
+<a href=#6153 id=6153 data-nosnippet>6153</a>    <span class="doccomment">/// A sleeper taken off the sleepers, readied by nothing.
+<a href=#6154 id=6154 data-nosnippet>6154</a>    </span>NoWakeSource,
+<a href=#6155 id=6155 data-nosnippet>6155</a>    <span class="doccomment">/// A guard waiter's wait record dropped.
+<a href=#6156 id=6156 data-nosnippet>6156</a>    </span>GuardQueue,
+<a href=#6157 id=6157 data-nosnippet>6157</a>    <span class="doccomment">/// The baton read as held by another thread.
+<a href=#6158 id=6158 data-nosnippet>6158</a>    </span>Baton,
+<a href=#6159 id=6159 data-nosnippet>6159</a>    <span class="doccomment">/// A handle past the table's end queued as ready.
+<a href=#6160 id=6160 data-nosnippet>6160</a>    </span>BogusReady,
+<a href=#6161 id=6161 data-nosnippet>6161</a>    <span class="doccomment">/// A handle neither free nor naming an activity.
+<a href=#6162 id=6162 data-nosnippet>6162</a>    </span>UnfiledHandle,
+<a href=#6163 id=6163 data-nosnippet>6163</a>    <span class="doccomment">/// The first ready activity's handle also freed.
+<a href=#6164 id=6164 data-nosnippet>6164</a>    </span>FreeFiled,
+<a href=#6165 id=6165 data-nosnippet>6165</a>    <span class="doccomment">/// The running activity's handle freed.
+<a href=#6166 id=6166 data-nosnippet>6166</a>    </span>RunningFree,
+<a href=#6167 id=6167 data-nosnippet>6167</a>    <span class="doccomment">/// The first ready activity's record moved into the running slot.
+<a href=#6168 id=6168 data-nosnippet>6168</a>    </span>RunningFiled,
+<a href=#6169 id=6169 data-nosnippet>6169</a>    <span class="doccomment">/// A lock's owner set to a handle naming no activity.
+<a href=#6170 id=6170 data-nosnippet>6170</a>    </span>GuardOwnerDead,
+<a href=#6171 id=6171 data-nosnippet>6171</a>    <span class="doccomment">/// A lock's first waiter queued again.
+<a href=#6172 id=6172 data-nosnippet>6172</a>    </span>GuardWaiterTwice,
+<a href=#6173 id=6173 data-nosnippet>6173</a>    <span class="doccomment">/// A lock's first waiter taken off its queue, its wait record kept.
+<a href=#6174 id=6174 data-nosnippet>6174</a>    </span>GuardWaitUnqueued,
+<a href=#6175 id=6175 data-nosnippet>6175</a>    <span class="doccomment">/// The baton released for the check, and taken again after it.
+<a href=#6176 id=6176 data-nosnippet>6176</a>    </span>BatonReleased,
+<a href=#6177 id=6177 data-nosnippet>6177</a>}
+<a href=#6178 id=6178 data-nosnippet>6178</a>
+<a href=#6179 id=6179 data-nosnippet>6179</a><span class="attr">#[cfg(test)]
+<a href=#6180 id=6180 data-nosnippet>6180</a></span><span class="macro">thread_local!</span> {
+<a href=#6181 id=6181 data-nosnippet>6181</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">static </span>CORRUPTION: std::cell::Cell&lt;<span class="prelude-ty">Option</span>&lt;Corruption&gt;&gt; =
+<a href=#6182 id=6182 data-nosnippet>6182</a>        <span class="kw">const </span>{ std::cell::Cell::new(<span class="prelude-val">None</span>) };
+<a href=#6183 id=6183 data-nosnippet>6183</a>    <span class="kw">static </span>BATON_ELSEWHERE: std::cell::Cell&lt;bool&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="bool-val">false</span>) };
+<a href=#6184 id=6184 data-nosnippet>6184</a>    <span class="kw">static </span>BATON_RELEASED: std::cell::Cell&lt;bool&gt; = <span class="kw">const </span>{ std::cell::Cell::new(<span class="bool-val">false</span>) };
+<a href=#6185 id=6185 data-nosnippet>6185</a>}
+<a href=#6186 id=6186 data-nosnippet>6186</a>
+<a href=#6187 id=6187 data-nosnippet>6187</a><span class="attr">#[cfg(test)]
+<a href=#6188 id=6188 data-nosnippet>6188</a></span><span class="kw">impl </span>Interp {
+<a href=#6189 id=6189 data-nosnippet>6189</a>    <span class="doccomment">/// Applies the [`Corruption`] this thread asked for, once the run has a
+<a href=#6190 id=6190 data-nosnippet>6190</a>    /// state it applies to.
+<a href=#6191 id=6191 data-nosnippet>6191</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_corrupt(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#6192 id=6192 data-nosnippet>6192</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(corruption) = CORRUPTION.with(std::cell::Cell::take) <span class="kw">else </span>{
+<a href=#6193 id=6193 data-nosnippet>6193</a>            <span class="kw">return</span>;
+<a href=#6194 id=6194 data-nosnippet>6194</a>        };
+<a href=#6195 id=6195 data-nosnippet>6195</a>        <span class="kw">let </span>table = <span class="kw-2">&amp;mut </span><span class="self">self</span>.activities;
+<a href=#6196 id=6196 data-nosnippet>6196</a>        <span class="kw">let </span>running = table.running;
+<a href=#6197 id=6197 data-nosnippet>6197</a>        <span class="kw">let </span>first = table.ready.front().copied();
+<a href=#6198 id=6198 data-nosnippet>6198</a>        <span class="kw">let </span>applied = <span class="kw">match </span>(corruption, first) {
+<a href=#6199 id=6199 data-nosnippet>6199</a>            (Corruption::ReadyTwice, <span class="prelude-val">Some</span>(first)) =&gt; {
+<a href=#6200 id=6200 data-nosnippet>6200</a>                table.ready.push_back(first);
+<a href=#6201 id=6201 data-nosnippet>6201</a>                <span class="bool-val">true
+<a href=#6202 id=6202 data-nosnippet>6202</a>            </span>}
+<a href=#6203 id=6203 data-nosnippet>6203</a>            (Corruption::RunningReady, <span class="kw">_</span>) =&gt; {
+<a href=#6204 id=6204 data-nosnippet>6204</a>                table.ready.push_back(running);
+<a href=#6205 id=6205 data-nosnippet>6205</a>                <span class="bool-val">true
+<a href=#6206 id=6206 data-nosnippet>6206</a>            </span>}
+<a href=#6207 id=6207 data-nosnippet>6207</a>            (Corruption::ReadyParked, <span class="prelude-val">Some</span>(first)) =&gt; {
+<a href=#6208 id=6208 data-nosnippet>6208</a>                table
+<a href=#6209 id=6209 data-nosnippet>6209</a>                    .waiters
+<a href=#6210 id=6210 data-nosnippet>6210</a>                    .entry(MessageId(u32::MAX))
+<a href=#6211 id=6211 data-nosnippet>6211</a>                    .or_default()
+<a href=#6212 id=6212 data-nosnippet>6212</a>                    .push(first);
+<a href=#6213 id=6213 data-nosnippet>6213</a>                <span class="bool-val">true
+<a href=#6214 id=6214 data-nosnippet>6214</a>            </span>}
+<a href=#6215 id=6215 data-nosnippet>6215</a>            (Corruption::NoWakeSource, <span class="kw">_</span>) =&gt; {
+<a href=#6216 id=6216 data-nosnippet>6216</a>                <span class="kw">let </span>sleeper = table
+<a href=#6217 id=6217 data-nosnippet>6217</a>                    .sleepers
+<a href=#6218 id=6218 data-nosnippet>6218</a>                    .iter()
+<a href=#6219 id=6219 data-nosnippet>6219</a>                    .map(|Reverse((<span class="kw">_</span>, <span class="kw">_</span>, sleeper))| <span class="kw-2">*</span>sleeper)
+<a href=#6220 id=6220 data-nosnippet>6220</a>                    .find(|sleeper| <span class="kw-2">*</span>sleeper != running);
+<a href=#6221 id=6221 data-nosnippet>6221</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(sleeper) = sleeper {
+<a href=#6222 id=6222 data-nosnippet>6222</a>                    table
+<a href=#6223 id=6223 data-nosnippet>6223</a>                        .sleepers
+<a href=#6224 id=6224 data-nosnippet>6224</a>                        .retain(|Reverse((<span class="kw">_</span>, <span class="kw">_</span>, other))| <span class="kw-2">*</span>other != sleeper);
+<a href=#6225 id=6225 data-nosnippet>6225</a>                }
+<a href=#6226 id=6226 data-nosnippet>6226</a>                sleeper.is_some()
+<a href=#6227 id=6227 data-nosnippet>6227</a>            }
+<a href=#6228 id=6228 data-nosnippet>6228</a>            (Corruption::GuardQueue, <span class="kw">_</span>) =&gt; <span class="kw">match </span>table.guards.first_queued() {
+<a href=#6229 id=6229 data-nosnippet>6229</a>                <span class="prelude-val">Some</span>(waiter) =&gt; {
+<a href=#6230 id=6230 data-nosnippet>6230</a>                    table.guards.woken(waiter);
+<a href=#6231 id=6231 data-nosnippet>6231</a>                    <span class="bool-val">true
+<a href=#6232 id=6232 data-nosnippet>6232</a>                </span>}
+<a href=#6233 id=6233 data-nosnippet>6233</a>                <span class="prelude-val">None </span>=&gt; <span class="bool-val">false</span>,
+<a href=#6234 id=6234 data-nosnippet>6234</a>            },
+<a href=#6235 id=6235 data-nosnippet>6235</a>            (Corruption::Baton, <span class="kw">_</span>) =&gt; {
+<a href=#6236 id=6236 data-nosnippet>6236</a>                BATON_ELSEWHERE.with(|elsewhere| elsewhere.set(<span class="bool-val">true</span>));
+<a href=#6237 id=6237 data-nosnippet>6237</a>                <span class="bool-val">true
+<a href=#6238 id=6238 data-nosnippet>6238</a>            </span>}
+<a href=#6239 id=6239 data-nosnippet>6239</a>            (Corruption::BogusReady, <span class="kw">_</span>) =&gt; {
+<a href=#6240 id=6240 data-nosnippet>6240</a>                table.ready.push_back(ActivityId(<span class="number">9999</span>));
+<a href=#6241 id=6241 data-nosnippet>6241</a>                <span class="bool-val">true
+<a href=#6242 id=6242 data-nosnippet>6242</a>            </span>}
+<a href=#6243 id=6243 data-nosnippet>6243</a>            (Corruption::UnfiledHandle, <span class="kw">_</span>) =&gt; {
+<a href=#6244 id=6244 data-nosnippet>6244</a>                table.idle.push(<span class="prelude-val">None</span>);
+<a href=#6245 id=6245 data-nosnippet>6245</a>                <span class="bool-val">true
+<a href=#6246 id=6246 data-nosnippet>6246</a>            </span>}
+<a href=#6247 id=6247 data-nosnippet>6247</a>            (Corruption::FreeFiled, <span class="prelude-val">Some</span>(first)) =&gt; {
+<a href=#6248 id=6248 data-nosnippet>6248</a>                table.free.push(first.<span class="number">0</span>);
+<a href=#6249 id=6249 data-nosnippet>6249</a>                <span class="bool-val">true
+<a href=#6250 id=6250 data-nosnippet>6250</a>            </span>}
+<a href=#6251 id=6251 data-nosnippet>6251</a>            (Corruption::RunningFree, <span class="kw">_</span>) =&gt; {
+<a href=#6252 id=6252 data-nosnippet>6252</a>                table.free.push(running.<span class="number">0</span>);
+<a href=#6253 id=6253 data-nosnippet>6253</a>                <span class="bool-val">true
+<a href=#6254 id=6254 data-nosnippet>6254</a>            </span>}
+<a href=#6255 id=6255 data-nosnippet>6255</a>            (Corruption::RunningFiled, <span class="prelude-val">Some</span>(first)) =&gt; {
+<a href=#6256 id=6256 data-nosnippet>6256</a>                <span class="kw">let </span>moved = table.idle[first.index()].take();
+<a href=#6257 id=6257 data-nosnippet>6257</a>                table.idle[running.index()] = moved;
+<a href=#6258 id=6258 data-nosnippet>6258</a>                <span class="bool-val">true
+<a href=#6259 id=6259 data-nosnippet>6259</a>            </span>}
+<a href=#6260 id=6260 data-nosnippet>6260</a>            (Corruption::GuardOwnerDead, <span class="kw">_</span>) =&gt; table.guards.corrupt_owner(ActivityId(<span class="number">9999</span>)),
+<a href=#6261 id=6261 data-nosnippet>6261</a>            (Corruption::GuardWaiterTwice, <span class="kw">_</span>) =&gt; table.guards.corrupt_queue_twice(),
+<a href=#6262 id=6262 data-nosnippet>6262</a>            (Corruption::GuardWaitUnqueued, <span class="kw">_</span>) =&gt; table.guards.corrupt_unqueue(),
+<a href=#6263 id=6263 data-nosnippet>6263</a>            (Corruption::BatonReleased, <span class="kw">_</span>) =&gt; {
+<a href=#6264 id=6264 data-nosnippet>6264</a>                <span class="self">self</span>.baton.release();
+<a href=#6265 id=6265 data-nosnippet>6265</a>                BATON_RELEASED.with(|released| released.set(<span class="bool-val">true</span>));
+<a href=#6266 id=6266 data-nosnippet>6266</a>                <span class="bool-val">true
+<a href=#6267 id=6267 data-nosnippet>6267</a>            </span>}
+<a href=#6268 id=6268 data-nosnippet>6268</a>            (
+<a href=#6269 id=6269 data-nosnippet>6269</a>                Corruption::ReadyTwice
+<a href=#6270 id=6270 data-nosnippet>6270</a>                | Corruption::ReadyParked
+<a href=#6271 id=6271 data-nosnippet>6271</a>                | Corruption::FreeFiled
+<a href=#6272 id=6272 data-nosnippet>6272</a>                | Corruption::RunningFiled,
+<a href=#6273 id=6273 data-nosnippet>6273</a>                <span class="prelude-val">None</span>,
+<a href=#6274 id=6274 data-nosnippet>6274</a>            ) =&gt; <span class="bool-val">false</span>,
+<a href=#6275 id=6275 data-nosnippet>6275</a>        };
+<a href=#6276 id=6276 data-nosnippet>6276</a>        <span class="kw">if </span>!applied {
+<a href=#6277 id=6277 data-nosnippet>6277</a>            CORRUPTION.with(|asked| asked.set(<span class="prelude-val">Some</span>(corruption)));
+<a href=#6278 id=6278 data-nosnippet>6278</a>        }
+<a href=#6279 id=6279 data-nosnippet>6279</a>    }
+<a href=#6280 id=6280 data-nosnippet>6280</a>
+<a href=#6281 id=6281 data-nosnippet>6281</a>    <span class="doccomment">/// Takes the baton back where [`Corruption::BatonReleased`] released it.
+<a href=#6282 id=6282 data-nosnippet>6282</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sim_uncorrupt(<span class="kw-2">&amp;</span><span class="self">self</span>) {
+<a href=#6283 id=6283 data-nosnippet>6283</a>        <span class="kw">if </span>BATON_RELEASED.with(std::cell::Cell::take) {
+<a href=#6284 id=6284 data-nosnippet>6284</a>            <span class="self">self</span>.baton.acquire();
+<a href=#6285 id=6285 data-nosnippet>6285</a>        }
+<a href=#6286 id=6286 data-nosnippet>6286</a>    }
+<a href=#6287 id=6287 data-nosnippet>6287</a>}
+<a href=#6288 id=6288 data-nosnippet>6288</a>
+<a href=#6289 id=6289 data-nosnippet>6289</a><span class="attr">#[cfg(test)]
+<a href=#6290 id=6290 data-nosnippet>6290</a></span><span class="macro">thread_local!</span> {
+<a href=#6291 id=6291 data-nosnippet>6291</a>    <span class="kw">static </span>SCRIPT: std::cell::RefCell&lt;std::collections::VecDeque&lt;Scripted&gt;&gt; =
+<a href=#6292 id=6292 data-nosnippet>6292</a>        <span class="kw">const </span>{ std::cell::RefCell::new(std::collections::VecDeque::new()) };
+<a href=#6293 id=6293 data-nosnippet>6293</a>}
+<a href=#6294 id=6294 data-nosnippet>6294</a>
+<a href=#6295 id=6295 data-nosnippet>6295</a><span class="doccomment">/// Queues `outcomes` for the next `Op::Exec` instructions this thread runs.
+<a href=#6296 id=6296 data-nosnippet>6296</a></span><span class="attr">#[cfg(test)]
+<a href=#6297 id=6297 data-nosnippet>6297</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>script(outcomes: <span class="kw-2">&amp;</span>[Scripted]) {
+<a href=#6298 id=6298 data-nosnippet>6298</a>    SCRIPT.with(|script| script.borrow_mut().extend(outcomes.iter().copied()));
+<a href=#6299 id=6299 data-nosnippet>6299</a>}
+<a href=#6300 id=6300 data-nosnippet>6300</a>
+<a href=#6301 id=6301 data-nosnippet>6301</a><span class="doccomment">/// The next queued outcome, outside the library bootstrap.
+<a href=#6302 id=6302 data-nosnippet>6302</a></span><span class="attr">#[cfg(test)]
+<a href=#6303 id=6303 data-nosnippet>6303</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>take_scripted() -&gt; <span class="prelude-ty">Option</span>&lt;Scripted&gt; {
+<a href=#6304 id=6304 data-nosnippet>6304</a>    <span class="kw">if </span>!<span class="kw">crate</span>::ir::drive::counting() {
+<a href=#6305 id=6305 data-nosnippet>6305</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#6306 id=6306 data-nosnippet>6306</a>    }
+<a href=#6307 id=6307 data-nosnippet>6307</a>    SCRIPT.with(|script| script.borrow_mut().pop_front())
+<a href=#6308 id=6308 data-nosnippet>6308</a>}
+<a href=#6309 id=6309 data-nosnippet>6309</a>
+<a href=#6310 id=6310 data-nosnippet>6310</a><span class="kw">mod </span>pool;
+<a href=#6311 id=6311 data-nosnippet>6311</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>pool::{POOL_BOUND, POOL_STACK_BYTES, Pool, Worker, posting_panics};
+<a href=#6312 id=6312 data-nosnippet>6312</a><span class="attr">#[cfg(test)]
+<a href=#6313 id=6313 data-nosnippet>6313</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>pool::{last_pool_held, threads_beyond_bound, threads_spawned};
+<a href=#6314 id=6314 data-nosnippet>6314</a>
+<a href=#6315 id=6315 data-nosnippet>6315</a><span class="attr">#[cfg(test)]
+<a href=#6316 id=6316 data-nosnippet>6316</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
+<a href=#6317 id=6317 data-nosnippet>6317</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
