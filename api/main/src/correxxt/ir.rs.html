@@ -822,496 +822,498 @@
 <a href=#822 id=822 data-nosnippet>822</a>    }
 <a href=#823 id=823 data-nosnippet>823</a>
 <a href=#824 id=824 data-nosnippet>824</a>    <span class="doccomment">/// Reserves the slot for one call op, answering the index it carries. It
-<a href=#825 id=825 data-nosnippet>825</a>    /// never fails: `compile` compares the count with [`Widths::call_sites`]
-<a href=#826 id=826 data-nosnippet>826</a>    /// once the body is compiled, and a site past the `u16` indices answers
-<a href=#827 id=827 data-nosnippet>827</a>    /// [`UNCACHED_CALL`], in a chunk that check refuses.
+<a href=#825 id=825 data-nosnippet>825</a>    /// never fails: a call op past the `u16` indices answers [`UNCACHED_CALL`]
+<a href=#826 id=826 data-nosnippet>826</a>    /// and takes no slot, so it resolves its target at each call, as with
+<a href=#827 id=827 data-nosnippet>827</a>    /// [`CALL_SITE_CACHE`] off.
 <a href=#828 id=828 data-nosnippet>828</a>    </span><span class="kw">fn </span>reserve(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; u16 {
 <a href=#829 id=829 data-nosnippet>829</a>        <span class="kw">let </span>at = <span class="self">self</span>.next;
 <a href=#830 id=830 data-nosnippet>830</a>        <span class="self">self</span>.next += <span class="number">1</span>;
-<a href=#831 id=831 data-nosnippet>831</a>        <span class="kw">if </span>CALL_SITE_CACHE {
-<a href=#832 id=832 data-nosnippet>832</a>            <span class="self">self</span>.slots.push(CallSite::new());
-<a href=#833 id=833 data-nosnippet>833</a>        }
-<a href=#834 id=834 data-nosnippet>834</a>        u16::try_from(at).unwrap_or(UNCACHED_CALL)
-<a href=#835 id=835 data-nosnippet>835</a>    }
-<a href=#836 id=836 data-nosnippet>836</a>
-<a href=#837 id=837 data-nosnippet>837</a>    <span class="doccomment">/// How many call ops have taken a slot.
-<a href=#838 id=838 data-nosnippet>838</a>    </span><span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
-<a href=#839 id=839 data-nosnippet>839</a>        <span class="self">self</span>.next
-<a href=#840 id=840 data-nosnippet>840</a>    }
-<a href=#841 id=841 data-nosnippet>841</a>
-<a href=#842 id=842 data-nosnippet>842</a>    <span class="doccomment">/// What site `at` resolved to last time, or `None` for a site that has not
-<a href=#843 id=843 data-nosnippet>843</a>    /// resolved yet or has no slot at all -- which is what makes
-<a href=#844 id=844 data-nosnippet>844</a>    /// [`CALL_SITE_CACHE`] off behave as no table rather than as a table that
-<a href=#845 id=845 data-nosnippet>845</a>    /// answers wrongly.
-<a href=#846 id=846 data-nosnippet>846</a>    </span><span class="kw">fn </span>resolved(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16, generation: u32) -&gt; <span class="prelude-ty">Option</span>&lt;Resolved&gt; {
-<a href=#847 id=847 data-nosnippet>847</a>        <span class="self">self</span>.slots
-<a href=#848 id=848 data-nosnippet>848</a>            .get(usize::cast_from(at))
-<a href=#849 id=849 data-nosnippet>849</a>            .and_then(|slot| slot.get(generation))
-<a href=#850 id=850 data-nosnippet>850</a>    }
-<a href=#851 id=851 data-nosnippet>851</a>
-<a href=#852 id=852 data-nosnippet>852</a>    <span class="doccomment">/// Records what site `at` resolved to, under `generation`.
-<a href=#853 id=853 data-nosnippet>853</a>    ///
-<a href=#854 id=854 data-nosnippet>854</a>    /// **A miss is never kept.** `Resolved::Unresolved` is the answer for a
-<a href=#855 id=855 data-nosnippet>855</a>    /// name nothing has yet, and a file the search would find next time must
-<a href=#856 id=856 data-nosnippet>856</a>    /// not be masked by this table -- the same reason a raising resolution
-<a href=#857 id=857 data-nosnippet>857</a>    /// was never cached.
-<a href=#858 id=858 data-nosnippet>858</a>    </span><span class="kw">fn </span>remember(
-<a href=#859 id=859 data-nosnippet>859</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#860 id=860 data-nosnippet>860</a>        at: u16,
-<a href=#861 id=861 data-nosnippet>861</a>        resolved: Resolved,
-<a href=#862 id=862 data-nosnippet>862</a>        generation: u32,
-<a href=#863 id=863 data-nosnippet>863</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
-<a href=#864 id=864 data-nosnippet>864</a>    ) -&gt; Repin {
-<a href=#865 id=865 data-nosnippet>865</a>        <span class="kw">if </span><span class="macro">matches!</span>(resolved, Resolved::Unresolved) {
-<a href=#866 id=866 data-nosnippet>866</a>            <span class="kw">return </span>Repin::NONE;
-<a href=#867 id=867 data-nosnippet>867</a>        }
-<a href=#868 id=868 data-nosnippet>868</a>        <span class="kw">match </span><span class="self">self</span>.slots.get(usize::cast_from(at)) {
-<a href=#869 id=869 data-nosnippet>869</a>            <span class="prelude-val">Some</span>(slot) =&gt; slot.set(resolved, generation, hold),
-<a href=#870 id=870 data-nosnippet>870</a>            <span class="prelude-val">None </span>=&gt; Repin::NONE,
-<a href=#871 id=871 data-nosnippet>871</a>        }
-<a href=#872 id=872 data-nosnippet>872</a>    }
-<a href=#873 id=873 data-nosnippet>873</a>}
-<a href=#874 id=874 data-nosnippet>874</a>
-<a href=#875 id=875 data-nosnippet>875</a><span class="doccomment">/// One body's compiled instruction stream, cached on `Interp` under its
-<a href=#876 id=876 data-nosnippet>876</a>/// `Plan`'s `BodyKey` **and the [`ChunkTrace`] it was compiled under**
-<a href=#877 id=877 data-nosnippet>877</a>/// (`Interp::chunk_for`, in `plan.rs`).
-<a href=#878 id=878 data-nosnippet>878</a>/// A clause's source line and its nesting indent, both fixed by the source
-<a href=#879 id=879 data-nosnippet>879</a>/// text and so decided once, where the chunk is compiled.
-<a href=#880 id=880 data-nosnippet>880</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-<a href=#881 id=881 data-nosnippet>881</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClausePosition {
-<a href=#882 id=882 data-nosnippet>882</a>    <span class="doccomment">/// `Plan::lines`' own entry: the source line the clause starts on.
-<a href=#883 id=883 data-nosnippet>883</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) line: u32,
-<a href=#884 id=884 data-nosnippet>884</a>    <span class="doccomment">/// `Plan::indents`' own entry: the nesting indent **before**
-<a href=#885 id=885 data-nosnippet>885</a>    /// `Activity::activation_indent` is added,
-<a href=#886 id=886 data-nosnippet>886</a>    /// which is what `Interp::printed_indent` adds to it.
-<a href=#887 id=887 data-nosnippet>887</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) indent: u32,
-<a href=#888 id=888 data-nosnippet>888</a>}
-<a href=#889 id=889 data-nosnippet>889</a>
-<a href=#890 id=890 data-nosnippet>890</a><span class="doccomment">/// What [`Chunk::opening_at`] answers for one clause.
-<a href=#891 id=891 data-nosnippet>891</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-<a href=#892 id=892 data-nosnippet>892</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClauseOpening {
-<a href=#893 id=893 data-nosnippet>893</a>    <span class="doccomment">/// The clause's line and indent, meaningful only where `tabled`.
-<a href=#894 id=894 data-nosnippet>894</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) position: ClausePosition,
-<a href=#895 id=895 data-nosnippet>895</a>    <span class="doccomment">/// Whether `position` holds the clause's own answer. **False for every
-<a href=#896 id=896 data-nosnippet>896</a>    /// clause of a body whose plan cannot supply every entry** -- a body
-<a href=#897 id=897 data-nosnippet>897</a>    /// planned without source has no line table, and a clause line or indent
-<a href=#898 id=898 data-nosnippet>898</a>    /// too wide for a `u32` has no entry either -- and then the driver reads
-<a href=#899 id=899 data-nosnippet>899</a>    /// the tables as it always did, so this is a shortcut and never the only
-<a href=#900 id=900 data-nosnippet>900</a>    /// route to an answer.
-<a href=#901 id=901 data-nosnippet>901</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) tabled: bool,
-<a href=#902 id=902 data-nosnippet>902</a>    <span class="doccomment">/// The register top when the clause opens: every register at or above it
-<a href=#903 id=903 data-nosnippet>903</a>    /// is dead there, because the allocator is a stack and what an enclosing
-<a href=#904 id=904 data-nosnippet>904</a>    /// construct keeps live across its clauses (a loop header's values, a
-<a href=#905 id=905 data-nosnippet>905</a>    /// `SELECT CASE` value) sits below it. The driver clears them as the
-<a href=#906 id=906 data-nosnippet>906</a>    /// clause opens, so that no value a finished clause computed stays rooted
-<a href=#907 id=907 data-nosnippet>907</a>    /// by its register.
-<a href=#908 id=908 data-nosnippet>908</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) register_top: u16,
-<a href=#909 id=909 data-nosnippet>909</a>}
-<a href=#910 id=910 data-nosnippet>910</a>
-<a href=#911 id=911 data-nosnippet>911</a><span class="doccomment">/// Where a loop's header test sits in the stream: its [`Op::LoopTest`], and
-<a href=#912 id=912 data-nosnippet>912</a>/// the body's first op, past the test's region.
-<a href=#913 id=913 data-nosnippet>913</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
-<a href=#914 id=914 data-nosnippet>914</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>LoopTestOps {
-<a href=#915 id=915 data-nosnippet>915</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) test: u32,
-<a href=#916 id=916 data-nosnippet>916</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) body: u32,
-<a href=#917 id=917 data-nosnippet>917</a>}
-<a href=#918 id=918 data-nosnippet>918</a>
-<a href=#919 id=919 data-nosnippet>919</a><span class="doccomment">/// Where a loop's `WHILE` or `UNTIL` condition sits in
-<a href=#920 id=920 data-nosnippet>920</a>/// [`Chunk::conditions`]: the ops of `[start, end)` leave its value in
-<a href=#921 id=921 data-nosnippet>921</a>/// register `dst`.
-<a href=#922 id=922 data-nosnippet>922</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
-<a href=#923 id=923 data-nosnippet>923</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ConditionOps {
-<a href=#924 id=924 data-nosnippet>924</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: u32,
-<a href=#925 id=925 data-nosnippet>925</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) end: u32,
-<a href=#926 id=926 data-nosnippet>926</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) dst: u16,
-<a href=#927 id=927 data-nosnippet>927</a>}
-<a href=#928 id=928 data-nosnippet>928</a>
-<a href=#929 id=929 data-nosnippet>929</a><span class="doccomment">/// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
-<a href=#930 id=930 data-nosnippet>930</a>/// at `root` compiled to the ops of `[start, end)`, past the body's last op,
-<a href=#931 id=931 data-nosnippet>931</a>/// whose last op is an [`Op::Answer`].
-<a href=#932 id=932 data-nosnippet>932</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
-<a href=#933 id=933 data-nosnippet>933</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ValueRegion {
-<a href=#934 id=934 data-nosnippet>934</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) root: ExprId,
-<a href=#935 id=935 data-nosnippet>935</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: u32,
-<a href=#936 id=936 data-nosnippet>936</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) end: u32,
-<a href=#937 id=937 data-nosnippet>937</a>}
-<a href=#938 id=938 data-nosnippet>938</a>
-<a href=#939 id=939 data-nosnippet>939</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>Chunk {
-<a href=#940 id=940 data-nosnippet>940</a>    <span class="doccomment">/// The trace setting this stream's ops were emitted for, which is half of
-<a href=#941 id=941 data-nosnippet>941</a>    /// the key it is cached under and the thing the driver compares the
-<a href=#942 id=942 data-nosnippet>942</a>    /// setting in force against.
-<a href=#943 id=943 data-nosnippet>943</a>    </span>trace: ChunkTrace,
-<a href=#944 id=944 data-nosnippet>944</a>    <span class="doccomment">/// Whether `trace_flow` settled each clause's setting at compile time and
-<a href=#945 id=945 data-nosnippet>945</a>    /// left out the echoes it found would not print (`compile`), rather than
-<a href=#946 id=946 data-nosnippet>946</a>    /// keeping every echo behind its run-time gate (`compile_unsettled`).
-<a href=#947 id=947 data-nosnippet>947</a>    </span>settled: bool,
-<a href=#948 id=948 data-nosnippet>948</a>    <span class="doccomment">/// One entry per instruction, in instruction order: every instruction
-<a href=#949 id=949 data-nosnippet>949</a>    /// compiles, so an instruction no specialised op covers still gets one.
-<a href=#950 id=950 data-nosnippet>950</a>    </span>ops: valid::ValidOps,
-<a href=#951 id=951 data-nosnippet>951</a>    <span class="doccomment">/// Instruction index -&gt; **the op control resumes at** when it arrives at
-<a href=#952 id=952 data-nosnippet>952</a>    /// that instruction. One entry per instruction, in order, plus one final
-<a href=#953 id=953 data-nosnippet>953</a>    /// entry at `ops.len()`: `run_bounded`'s absorption guard is inclusive,
-<a href=#954 id=954 data-nosnippet>954</a>    /// so a construct's resume point can be one past its last instruction,
-<a href=#955 id=955 data-nosnippet>955</a>    /// and a map that stopped at `len - 1` would panic there instead of
-<a href=#956 id=956 data-nosnippet>956</a>    /// failing loudly at compile.
-<a href=#957 id=957 data-nosnippet>957</a>    </span>op_of: Vec&lt;u32&gt;,
-<a href=#958 id=958 data-nosnippet>958</a>    <span class="doccomment">/// The register allocator's high-water mark (the plan's Decisions
-<a href=#959 id=959 data-nosnippet>959</a>    /// section: "the chunk records its high-water mark").
-<a href=#960 id=960 data-nosnippet>960</a>    /// `Interp::drive` reserves this many registers before running a
-<a href=#961 id=961 data-nosnippet>961</a>    /// chunk and truncates them away on the way out, and `Interp::run_fragment`
-<a href=#962 id=962 data-nosnippet>962</a>    /// does the same for the chunk an `INTERPRET` compiles.
-<a href=#963 id=963 data-nosnippet>963</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) registers: u16,
-<a href=#964 id=964 data-nosnippet>964</a>    <span class="doccomment">/// Instruction index -&gt; what the driver reads as that clause opens, one
-<a href=#965 id=965 data-nosnippet>965</a>    /// entry per instruction in instruction order. One table rather than one
-<a href=#966 id=966 data-nosnippet>966</a>    /// per field, so opening a clause pays for one bounds check and one base
-<a href=#967 id=967 data-nosnippet>967</a>    /// pointer.
-<a href=#968 id=968 data-nosnippet>968</a>    </span>openings: Box&lt;[ClauseOpening]&gt;,
-<a href=#969 id=969 data-nosnippet>969</a>    <span class="doccomment">/// The literal values [`Op::Const`] loads, **one entry per distinct
-<a href=#970 id=970 data-nosnippet>970</a>    /// literal** rather than one per occurrence.
-<a href=#971 id=971 data-nosnippet>971</a>    </span>consts: Vec&lt;Box&lt;[u8]&gt;&gt;,
-<a href=#972 id=972 data-nosnippet>972</a>    <span class="doccomment">/// The value each entry of [`Chunk::consts`] was interned to, or
-<a href=#973 id=973 data-nosnippet>973</a>    /// [`ObjRef::NIL`] for one not built yet.
-<a href=#974 id=974 data-nosnippet>974</a>    </span>interned: Vec&lt;Cell&lt;ObjRef&gt;&gt;,
-<a href=#975 id=975 data-nosnippet>975</a>    <span class="doccomment">/// The same for [`Op::LoadConstant`], indexed by the constant symbol's own
-<a href=#976 id=976 data-nosnippet>976</a>    /// `SymbolId` rather than by a slot `compile` assigned.
-<a href=#977 id=977 data-nosnippet>977</a>    </span>interned_symbols: Vec&lt;Cell&lt;ObjRef&gt;&gt;,
-<a href=#978 id=978 data-nosnippet>978</a>    <span class="doccomment">/// What `trace_flow::analyse` answered for each instruction, kept only
-<a href=#979 id=979 data-nosnippet>979</a>    /// where `debug_assert` is compiled in: the driver checks a `Known`
-<a href=#980 id=980 data-nosnippet>980</a>    /// answer against the setting actually in force at that clause, which is
-<a href=#981 id=981 data-nosnippet>981</a>    /// what makes the analysis checked rather than argued.
-<a href=#982 id=982 data-nosnippet>982</a>    </span><span class="attr">#[cfg(debug_assertions)]
-<a href=#983 id=983 data-nosnippet>983</a>    </span>settings: Box&lt;[trace_flow::Setting]&gt;,
-<a href=#984 id=984 data-nosnippet>984</a>    <span class="doccomment">/// The quickening hints [`Op::Arith`] reads, one per such op.
-<a href=#985 id=985 data-nosnippet>985</a>    </span>hints: Hints,
-<a href=#986 id=986 data-nosnippet>986</a>    <span class="doccomment">/// The resolutions the call ops read and write, one per such op.
-<a href=#987 id=987 data-nosnippet>987</a>    </span>calls: Calls,
-<a href=#988 id=988 data-nosnippet>988</a>    <span class="doccomment">/// **The `WHILE`/`UNTIL` conditions, outside the stream.** A loop's
-<a href=#989 id=989 data-nosnippet>989</a>    /// condition is evaluated inside its header's own clause, which the flat
-<a href=#990 id=990 data-nosnippet>990</a>    /// loop opens and closes around it, so it is not a region the driver
-<a href=#991 id=991 data-nosnippet>991</a>    /// walks: `Interp::run_condition` runs these ops for it. Value ops only
-<a href=#992 id=992 data-nosnippet>992</a>    /// -- loads, constants and operators -- and no trace op, so a condition
-<a href=#993 id=993 data-nosnippet>993</a>    /// is run from here only while `TRACE` shows no intermediates.
-<a href=#994 id=994 data-nosnippet>994</a>    </span>conditions: valid::ValidOps,
-<a href=#995 id=995 data-nosnippet>995</a>    <span class="doccomment">/// Instruction index -&gt; the range of [`Chunk::conditions`] its loop's
-<a href=#996 id=996 data-nosnippet>996</a>    /// condition compiled to, for a `DO`/`LOOP` whose condition did.
-<a href=#997 id=997 data-nosnippet>997</a>    </span>condition_of: Box&lt;[<span class="prelude-ty">Option</span>&lt;ConditionOps&gt;]&gt;,
-<a href=#998 id=998 data-nosnippet>998</a>    <span class="doccomment">/// Instruction index -&gt; the header test region of a `DO`/`LOOP` whose
-<a href=#999 id=999 data-nosnippet>999</a>    /// condition calls or sends, which [`Chunk::conditions`] cannot hold
-<a href=#1000 id=1000 data-nosnippet>1000</a>    /// because a call op parks the region it is in.
-<a href=#1001 id=1001 data-nosnippet>1001</a>    </span>loop_test_of: Box&lt;[<span class="prelude-ty">Option</span>&lt;LoopTestOps&gt;]&gt;,
-<a href=#1002 id=1002 data-nosnippet>1002</a>    <span class="doccomment">/// Which of this chunk's loops run compiled (`crate::jit`). Boxed: held
-<a href=#1003 id=1003 data-nosnippet>1003</a>    /// in place it makes the chunk two words wider than the build without
-<a href=#1004 id=1004 data-nosnippet>1004</a>    /// the feature, and the driver's loop compiles worse around a chunk of
-<a href=#1005 id=1005 data-nosnippet>1005</a>    /// that shape (#849).
-<a href=#1006 id=1006 data-nosnippet>1006</a>    </span><span class="attr">#[cfg(feature = <span class="string">"jit"</span>)]
-<a href=#1007 id=1007 data-nosnippet>1007</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) jit: Box&lt;drive::jit_host::Loops&gt;,
-<a href=#1008 id=1008 data-nosnippet>1008</a>    <span class="doccomment">/// The blocks with CATCH clauses, which [`Op::GuardEnter`] indexes.
-<a href=#1009 id=1009 data-nosnippet>1009</a>    /// `None` for the chunk of a body that has none, which is nearly every
-<a href=#1010 id=1010 data-nosnippet>1010</a>    /// one. The slice is boxed again so that the field is one word, as the
-<a href=#1011 id=1011 data-nosnippet>1011</a>    /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
-<a href=#1012 id=1012 data-nosnippet>1012</a>    </span>guards: GuardTable,
-<a href=#1013 id=1013 data-nosnippet>1013</a>    <span class="doccomment">/// **The value regions, sorted by root.** An expression a step function
-<a href=#1014 id=1014 data-nosnippet>1014</a>    /// evaluates in the middle of its work -- a loop condition its test
-<a href=#1015 id=1015 data-nosnippet>1015</a>    /// region does not take, an `ADDRESS` command's `WITH` redirection --
-<a href=#1016 id=1016 data-nosnippet>1016</a>    /// compiles to a region of its own after the body's last op, where no op
-<a href=#1017 id=1017 data-nosnippet>1017</a>    /// of the body jumps or falls through, and the step function runs it by
-<a href=#1018 id=1018 data-nosnippet>1018</a>    /// the slot's root ([`Chunk::value_region`]). Boxed twice, as
-<a href=#1019 id=1019 data-nosnippet>1019</a>    /// [`Chunk::guards`] is, so that the field is one word.
-<a href=#1020 id=1020 data-nosnippet>1020</a>    </span>value_regions: ValueRegions,
-<a href=#1021 id=1021 data-nosnippet>1021</a>}
-<a href=#1022 id=1022 data-nosnippet>1022</a>
-<a href=#1023 id=1023 data-nosnippet>1023</a><span class="doccomment">/// [`Chunk::value_regions`]' type, one word wide.
-<a href=#1024 id=1024 data-nosnippet>1024</a></span><span class="kw">type </span>ValueRegions = <span class="prelude-ty">Option</span>&lt;Box&lt;Box&lt;[ValueRegion]&gt;&gt;&gt;;
-<a href=#1025 id=1025 data-nosnippet>1025</a>
-<a href=#1026 id=1026 data-nosnippet>1026</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(size_of::&lt;ValueRegions&gt;() == size_of::&lt;usize&gt;());
+<a href=#831 id=831 data-nosnippet>831</a>        <span class="kw">let </span>site = u16::try_from(at).unwrap_or(UNCACHED_CALL);
+<a href=#832 id=832 data-nosnippet>832</a>        <span class="kw">if </span>CALL_SITE_CACHE &amp;&amp; site != UNCACHED_CALL {
+<a href=#833 id=833 data-nosnippet>833</a>            <span class="self">self</span>.slots.push(CallSite::new());
+<a href=#834 id=834 data-nosnippet>834</a>        }
+<a href=#835 id=835 data-nosnippet>835</a>        site
+<a href=#836 id=836 data-nosnippet>836</a>    }
+<a href=#837 id=837 data-nosnippet>837</a>
+<a href=#838 id=838 data-nosnippet>838</a>    <span class="doccomment">/// How many call ops have reserved a site.
+<a href=#839 id=839 data-nosnippet>839</a>    </span><span class="attr">#[cfg(test)]
+<a href=#840 id=840 data-nosnippet>840</a>    </span><span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+<a href=#841 id=841 data-nosnippet>841</a>        <span class="self">self</span>.next
+<a href=#842 id=842 data-nosnippet>842</a>    }
+<a href=#843 id=843 data-nosnippet>843</a>
+<a href=#844 id=844 data-nosnippet>844</a>    <span class="doccomment">/// What site `at` resolved to last time, or `None` for a site that has not
+<a href=#845 id=845 data-nosnippet>845</a>    /// resolved yet or has no slot at all -- which is what makes
+<a href=#846 id=846 data-nosnippet>846</a>    /// [`CALL_SITE_CACHE`] off behave as no table rather than as a table that
+<a href=#847 id=847 data-nosnippet>847</a>    /// answers wrongly.
+<a href=#848 id=848 data-nosnippet>848</a>    </span><span class="kw">fn </span>resolved(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16, generation: u32) -&gt; <span class="prelude-ty">Option</span>&lt;Resolved&gt; {
+<a href=#849 id=849 data-nosnippet>849</a>        <span class="self">self</span>.slots
+<a href=#850 id=850 data-nosnippet>850</a>            .get(usize::cast_from(at))
+<a href=#851 id=851 data-nosnippet>851</a>            .and_then(|slot| slot.get(generation))
+<a href=#852 id=852 data-nosnippet>852</a>    }
+<a href=#853 id=853 data-nosnippet>853</a>
+<a href=#854 id=854 data-nosnippet>854</a>    <span class="doccomment">/// Records what site `at` resolved to, under `generation`.
+<a href=#855 id=855 data-nosnippet>855</a>    ///
+<a href=#856 id=856 data-nosnippet>856</a>    /// **A miss is never kept.** `Resolved::Unresolved` is the answer for a
+<a href=#857 id=857 data-nosnippet>857</a>    /// name nothing has yet, and a file the search would find next time must
+<a href=#858 id=858 data-nosnippet>858</a>    /// not be masked by this table -- the same reason a raising resolution
+<a href=#859 id=859 data-nosnippet>859</a>    /// was never cached.
+<a href=#860 id=860 data-nosnippet>860</a>    </span><span class="kw">fn </span>remember(
+<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#862 id=862 data-nosnippet>862</a>        at: u16,
+<a href=#863 id=863 data-nosnippet>863</a>        resolved: Resolved,
+<a href=#864 id=864 data-nosnippet>864</a>        generation: u32,
+<a href=#865 id=865 data-nosnippet>865</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
+<a href=#866 id=866 data-nosnippet>866</a>    ) -&gt; Repin {
+<a href=#867 id=867 data-nosnippet>867</a>        <span class="kw">if </span><span class="macro">matches!</span>(resolved, Resolved::Unresolved) {
+<a href=#868 id=868 data-nosnippet>868</a>            <span class="kw">return </span>Repin::NONE;
+<a href=#869 id=869 data-nosnippet>869</a>        }
+<a href=#870 id=870 data-nosnippet>870</a>        <span class="kw">match </span><span class="self">self</span>.slots.get(usize::cast_from(at)) {
+<a href=#871 id=871 data-nosnippet>871</a>            <span class="prelude-val">Some</span>(slot) =&gt; slot.set(resolved, generation, hold),
+<a href=#872 id=872 data-nosnippet>872</a>            <span class="prelude-val">None </span>=&gt; Repin::NONE,
+<a href=#873 id=873 data-nosnippet>873</a>        }
+<a href=#874 id=874 data-nosnippet>874</a>    }
+<a href=#875 id=875 data-nosnippet>875</a>}
+<a href=#876 id=876 data-nosnippet>876</a>
+<a href=#877 id=877 data-nosnippet>877</a><span class="doccomment">/// One body's compiled instruction stream, cached on `Interp` under its
+<a href=#878 id=878 data-nosnippet>878</a>/// `Plan`'s `BodyKey` **and the [`ChunkTrace`] it was compiled under**
+<a href=#879 id=879 data-nosnippet>879</a>/// (`Interp::chunk_for`, in `plan.rs`).
+<a href=#880 id=880 data-nosnippet>880</a>/// A clause's source line and its nesting indent, both fixed by the source
+<a href=#881 id=881 data-nosnippet>881</a>/// text and so decided once, where the chunk is compiled.
+<a href=#882 id=882 data-nosnippet>882</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+<a href=#883 id=883 data-nosnippet>883</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClausePosition {
+<a href=#884 id=884 data-nosnippet>884</a>    <span class="doccomment">/// `Plan::lines`' own entry: the source line the clause starts on.
+<a href=#885 id=885 data-nosnippet>885</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) line: u32,
+<a href=#886 id=886 data-nosnippet>886</a>    <span class="doccomment">/// `Plan::indents`' own entry: the nesting indent **before**
+<a href=#887 id=887 data-nosnippet>887</a>    /// `Activity::activation_indent` is added,
+<a href=#888 id=888 data-nosnippet>888</a>    /// which is what `Interp::printed_indent` adds to it.
+<a href=#889 id=889 data-nosnippet>889</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) indent: u32,
+<a href=#890 id=890 data-nosnippet>890</a>}
+<a href=#891 id=891 data-nosnippet>891</a>
+<a href=#892 id=892 data-nosnippet>892</a><span class="doccomment">/// What [`Chunk::opening_at`] answers for one clause.
+<a href=#893 id=893 data-nosnippet>893</a></span><span class="attr">#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+<a href=#894 id=894 data-nosnippet>894</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClauseOpening {
+<a href=#895 id=895 data-nosnippet>895</a>    <span class="doccomment">/// The clause's line and indent, meaningful only where `tabled`.
+<a href=#896 id=896 data-nosnippet>896</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) position: ClausePosition,
+<a href=#897 id=897 data-nosnippet>897</a>    <span class="doccomment">/// Whether `position` holds the clause's own answer. **False for every
+<a href=#898 id=898 data-nosnippet>898</a>    /// clause of a body whose plan cannot supply every entry** -- a body
+<a href=#899 id=899 data-nosnippet>899</a>    /// planned without source has no line table, and a clause line or indent
+<a href=#900 id=900 data-nosnippet>900</a>    /// too wide for a `u32` has no entry either -- and then the driver reads
+<a href=#901 id=901 data-nosnippet>901</a>    /// the tables as it always did, so this is a shortcut and never the only
+<a href=#902 id=902 data-nosnippet>902</a>    /// route to an answer.
+<a href=#903 id=903 data-nosnippet>903</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) tabled: bool,
+<a href=#904 id=904 data-nosnippet>904</a>    <span class="doccomment">/// The register top when the clause opens: every register at or above it
+<a href=#905 id=905 data-nosnippet>905</a>    /// is dead there, because the allocator is a stack and what an enclosing
+<a href=#906 id=906 data-nosnippet>906</a>    /// construct keeps live across its clauses (a loop header's values, a
+<a href=#907 id=907 data-nosnippet>907</a>    /// `SELECT CASE` value) sits below it. The driver clears them as the
+<a href=#908 id=908 data-nosnippet>908</a>    /// clause opens, so that no value a finished clause computed stays rooted
+<a href=#909 id=909 data-nosnippet>909</a>    /// by its register.
+<a href=#910 id=910 data-nosnippet>910</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) register_top: u16,
+<a href=#911 id=911 data-nosnippet>911</a>}
+<a href=#912 id=912 data-nosnippet>912</a>
+<a href=#913 id=913 data-nosnippet>913</a><span class="doccomment">/// Where a loop's header test sits in the stream: its [`Op::LoopTest`], and
+<a href=#914 id=914 data-nosnippet>914</a>/// the body's first op, past the test's region.
+<a href=#915 id=915 data-nosnippet>915</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
+<a href=#916 id=916 data-nosnippet>916</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>LoopTestOps {
+<a href=#917 id=917 data-nosnippet>917</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) test: u32,
+<a href=#918 id=918 data-nosnippet>918</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) body: u32,
+<a href=#919 id=919 data-nosnippet>919</a>}
+<a href=#920 id=920 data-nosnippet>920</a>
+<a href=#921 id=921 data-nosnippet>921</a><span class="doccomment">/// Where a loop's `WHILE` or `UNTIL` condition sits in
+<a href=#922 id=922 data-nosnippet>922</a>/// [`Chunk::conditions`]: the ops of `[start, end)` leave its value in
+<a href=#923 id=923 data-nosnippet>923</a>/// register `dst`.
+<a href=#924 id=924 data-nosnippet>924</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
+<a href=#925 id=925 data-nosnippet>925</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ConditionOps {
+<a href=#926 id=926 data-nosnippet>926</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: u32,
+<a href=#927 id=927 data-nosnippet>927</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) end: u32,
+<a href=#928 id=928 data-nosnippet>928</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) dst: u16,
+<a href=#929 id=929 data-nosnippet>929</a>}
+<a href=#930 id=930 data-nosnippet>930</a>
+<a href=#931 id=931 data-nosnippet>931</a><span class="doccomment">/// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
+<a href=#932 id=932 data-nosnippet>932</a>/// at `root` compiled to the ops of `[start, end)`, past the body's last op,
+<a href=#933 id=933 data-nosnippet>933</a>/// whose last op is an [`Op::Answer`].
+<a href=#934 id=934 data-nosnippet>934</a></span><span class="attr">#[derive(Clone, Copy, Debug)]
+<a href=#935 id=935 data-nosnippet>935</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ValueRegion {
+<a href=#936 id=936 data-nosnippet>936</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) root: ExprId,
+<a href=#937 id=937 data-nosnippet>937</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) start: u32,
+<a href=#938 id=938 data-nosnippet>938</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) end: u32,
+<a href=#939 id=939 data-nosnippet>939</a>}
+<a href=#940 id=940 data-nosnippet>940</a>
+<a href=#941 id=941 data-nosnippet>941</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>Chunk {
+<a href=#942 id=942 data-nosnippet>942</a>    <span class="doccomment">/// The trace setting this stream's ops were emitted for, which is half of
+<a href=#943 id=943 data-nosnippet>943</a>    /// the key it is cached under and the thing the driver compares the
+<a href=#944 id=944 data-nosnippet>944</a>    /// setting in force against.
+<a href=#945 id=945 data-nosnippet>945</a>    </span>trace: ChunkTrace,
+<a href=#946 id=946 data-nosnippet>946</a>    <span class="doccomment">/// Whether `trace_flow` settled each clause's setting at compile time and
+<a href=#947 id=947 data-nosnippet>947</a>    /// left out the echoes it found would not print (`compile`), rather than
+<a href=#948 id=948 data-nosnippet>948</a>    /// keeping every echo behind its run-time gate (`compile_unsettled`).
+<a href=#949 id=949 data-nosnippet>949</a>    </span>settled: bool,
+<a href=#950 id=950 data-nosnippet>950</a>    <span class="doccomment">/// One entry per instruction, in instruction order: every instruction
+<a href=#951 id=951 data-nosnippet>951</a>    /// compiles, so an instruction no specialised op covers still gets one.
+<a href=#952 id=952 data-nosnippet>952</a>    </span>ops: valid::ValidOps,
+<a href=#953 id=953 data-nosnippet>953</a>    <span class="doccomment">/// Instruction index -&gt; **the op control resumes at** when it arrives at
+<a href=#954 id=954 data-nosnippet>954</a>    /// that instruction. One entry per instruction, in order, plus one final
+<a href=#955 id=955 data-nosnippet>955</a>    /// entry at `ops.len()`: `run_bounded`'s absorption guard is inclusive,
+<a href=#956 id=956 data-nosnippet>956</a>    /// so a construct's resume point can be one past its last instruction,
+<a href=#957 id=957 data-nosnippet>957</a>    /// and a map that stopped at `len - 1` would panic there instead of
+<a href=#958 id=958 data-nosnippet>958</a>    /// failing loudly at compile.
+<a href=#959 id=959 data-nosnippet>959</a>    </span>op_of: Vec&lt;u32&gt;,
+<a href=#960 id=960 data-nosnippet>960</a>    <span class="doccomment">/// The register allocator's high-water mark (the plan's Decisions
+<a href=#961 id=961 data-nosnippet>961</a>    /// section: "the chunk records its high-water mark").
+<a href=#962 id=962 data-nosnippet>962</a>    /// `Interp::drive` reserves this many registers before running a
+<a href=#963 id=963 data-nosnippet>963</a>    /// chunk and truncates them away on the way out, and `Interp::run_fragment`
+<a href=#964 id=964 data-nosnippet>964</a>    /// does the same for the chunk an `INTERPRET` compiles.
+<a href=#965 id=965 data-nosnippet>965</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) registers: u16,
+<a href=#966 id=966 data-nosnippet>966</a>    <span class="doccomment">/// Instruction index -&gt; what the driver reads as that clause opens, one
+<a href=#967 id=967 data-nosnippet>967</a>    /// entry per instruction in instruction order. One table rather than one
+<a href=#968 id=968 data-nosnippet>968</a>    /// per field, so opening a clause pays for one bounds check and one base
+<a href=#969 id=969 data-nosnippet>969</a>    /// pointer.
+<a href=#970 id=970 data-nosnippet>970</a>    </span>openings: Box&lt;[ClauseOpening]&gt;,
+<a href=#971 id=971 data-nosnippet>971</a>    <span class="doccomment">/// The literal values [`Op::Const`] loads, **one entry per distinct
+<a href=#972 id=972 data-nosnippet>972</a>    /// literal** rather than one per occurrence.
+<a href=#973 id=973 data-nosnippet>973</a>    </span>consts: Vec&lt;Box&lt;[u8]&gt;&gt;,
+<a href=#974 id=974 data-nosnippet>974</a>    <span class="doccomment">/// The value each entry of [`Chunk::consts`] was interned to, or
+<a href=#975 id=975 data-nosnippet>975</a>    /// [`ObjRef::NIL`] for one not built yet.
+<a href=#976 id=976 data-nosnippet>976</a>    </span>interned: Vec&lt;Cell&lt;ObjRef&gt;&gt;,
+<a href=#977 id=977 data-nosnippet>977</a>    <span class="doccomment">/// The same for [`Op::LoadConstant`], indexed by the constant symbol's own
+<a href=#978 id=978 data-nosnippet>978</a>    /// `SymbolId` rather than by a slot `compile` assigned.
+<a href=#979 id=979 data-nosnippet>979</a>    </span>interned_symbols: Vec&lt;Cell&lt;ObjRef&gt;&gt;,
+<a href=#980 id=980 data-nosnippet>980</a>    <span class="doccomment">/// What `trace_flow::analyse` answered for each instruction, kept only
+<a href=#981 id=981 data-nosnippet>981</a>    /// where `debug_assert` is compiled in: the driver checks a `Known`
+<a href=#982 id=982 data-nosnippet>982</a>    /// answer against the setting actually in force at that clause, which is
+<a href=#983 id=983 data-nosnippet>983</a>    /// what makes the analysis checked rather than argued.
+<a href=#984 id=984 data-nosnippet>984</a>    </span><span class="attr">#[cfg(debug_assertions)]
+<a href=#985 id=985 data-nosnippet>985</a>    </span>settings: Box&lt;[trace_flow::Setting]&gt;,
+<a href=#986 id=986 data-nosnippet>986</a>    <span class="doccomment">/// The quickening hints [`Op::Arith`] reads, one per such op.
+<a href=#987 id=987 data-nosnippet>987</a>    </span>hints: Hints,
+<a href=#988 id=988 data-nosnippet>988</a>    <span class="doccomment">/// The resolutions the call ops read and write, one per such op.
+<a href=#989 id=989 data-nosnippet>989</a>    </span>calls: Calls,
+<a href=#990 id=990 data-nosnippet>990</a>    <span class="doccomment">/// **The `WHILE`/`UNTIL` conditions, outside the stream.** A loop's
+<a href=#991 id=991 data-nosnippet>991</a>    /// condition is evaluated inside its header's own clause, which the flat
+<a href=#992 id=992 data-nosnippet>992</a>    /// loop opens and closes around it, so it is not a region the driver
+<a href=#993 id=993 data-nosnippet>993</a>    /// walks: `Interp::run_condition` runs these ops for it. Value ops only
+<a href=#994 id=994 data-nosnippet>994</a>    /// -- loads, constants and operators -- and no trace op, so a condition
+<a href=#995 id=995 data-nosnippet>995</a>    /// is run from here only while `TRACE` shows no intermediates.
+<a href=#996 id=996 data-nosnippet>996</a>    </span>conditions: valid::ValidOps,
+<a href=#997 id=997 data-nosnippet>997</a>    <span class="doccomment">/// Instruction index -&gt; the range of [`Chunk::conditions`] its loop's
+<a href=#998 id=998 data-nosnippet>998</a>    /// condition compiled to, for a `DO`/`LOOP` whose condition did.
+<a href=#999 id=999 data-nosnippet>999</a>    </span>condition_of: Box&lt;[<span class="prelude-ty">Option</span>&lt;ConditionOps&gt;]&gt;,
+<a href=#1000 id=1000 data-nosnippet>1000</a>    <span class="doccomment">/// Instruction index -&gt; the header test region of a `DO`/`LOOP` whose
+<a href=#1001 id=1001 data-nosnippet>1001</a>    /// condition calls or sends, which [`Chunk::conditions`] cannot hold
+<a href=#1002 id=1002 data-nosnippet>1002</a>    /// because a call op parks the region it is in.
+<a href=#1003 id=1003 data-nosnippet>1003</a>    </span>loop_test_of: Box&lt;[<span class="prelude-ty">Option</span>&lt;LoopTestOps&gt;]&gt;,
+<a href=#1004 id=1004 data-nosnippet>1004</a>    <span class="doccomment">/// Which of this chunk's loops run compiled (`crate::jit`). Boxed: held
+<a href=#1005 id=1005 data-nosnippet>1005</a>    /// in place it makes the chunk two words wider than the build without
+<a href=#1006 id=1006 data-nosnippet>1006</a>    /// the feature, and the driver's loop compiles worse around a chunk of
+<a href=#1007 id=1007 data-nosnippet>1007</a>    /// that shape (#849).
+<a href=#1008 id=1008 data-nosnippet>1008</a>    </span><span class="attr">#[cfg(feature = <span class="string">"jit"</span>)]
+<a href=#1009 id=1009 data-nosnippet>1009</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) jit: Box&lt;drive::jit_host::Loops&gt;,
+<a href=#1010 id=1010 data-nosnippet>1010</a>    <span class="doccomment">/// The blocks with CATCH clauses, which [`Op::GuardEnter`] indexes.
+<a href=#1011 id=1011 data-nosnippet>1011</a>    /// `None` for the chunk of a body that has none, which is nearly every
+<a href=#1012 id=1012 data-nosnippet>1012</a>    /// one. The slice is boxed again so that the field is one word, as the
+<a href=#1013 id=1013 data-nosnippet>1013</a>    /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
+<a href=#1014 id=1014 data-nosnippet>1014</a>    </span>guards: GuardTable,
+<a href=#1015 id=1015 data-nosnippet>1015</a>    <span class="doccomment">/// **The value regions, sorted by root.** An expression a step function
+<a href=#1016 id=1016 data-nosnippet>1016</a>    /// evaluates in the middle of its work -- a loop condition its test
+<a href=#1017 id=1017 data-nosnippet>1017</a>    /// region does not take, an `ADDRESS` command's `WITH` redirection --
+<a href=#1018 id=1018 data-nosnippet>1018</a>    /// compiles to a region of its own after the body's last op, where no op
+<a href=#1019 id=1019 data-nosnippet>1019</a>    /// of the body jumps or falls through, and the step function runs it by
+<a href=#1020 id=1020 data-nosnippet>1020</a>    /// the slot's root ([`Chunk::value_region`]). Boxed twice, as
+<a href=#1021 id=1021 data-nosnippet>1021</a>    /// [`Chunk::guards`] is, so that the field is one word.
+<a href=#1022 id=1022 data-nosnippet>1022</a>    </span>value_regions: ValueRegions,
+<a href=#1023 id=1023 data-nosnippet>1023</a>}
+<a href=#1024 id=1024 data-nosnippet>1024</a>
+<a href=#1025 id=1025 data-nosnippet>1025</a><span class="doccomment">/// [`Chunk::value_regions`]' type, one word wide.
+<a href=#1026 id=1026 data-nosnippet>1026</a></span><span class="kw">type </span>ValueRegions = <span class="prelude-ty">Option</span>&lt;Box&lt;Box&lt;[ValueRegion]&gt;&gt;&gt;;
 <a href=#1027 id=1027 data-nosnippet>1027</a>
-<a href=#1028 id=1028 data-nosnippet>1028</a><span class="doccomment">/// [`Chunk::guards`]' type, one word wide.
-<a href=#1029 id=1029 data-nosnippet>1029</a></span><span class="kw">type </span>GuardTable = <span class="prelude-ty">Option</span>&lt;Box&lt;Box&lt;[std::rc::Rc&lt;drive::GuardInfo&gt;]&gt;&gt;&gt;;
-<a href=#1030 id=1030 data-nosnippet>1030</a>
-<a href=#1031 id=1031 data-nosnippet>1031</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(size_of::&lt;GuardTable&gt;() == size_of::&lt;usize&gt;());
+<a href=#1028 id=1028 data-nosnippet>1028</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(size_of::&lt;ValueRegions&gt;() == size_of::&lt;usize&gt;());
+<a href=#1029 id=1029 data-nosnippet>1029</a>
+<a href=#1030 id=1030 data-nosnippet>1030</a><span class="doccomment">/// [`Chunk::guards`]' type, one word wide.
+<a href=#1031 id=1031 data-nosnippet>1031</a></span><span class="kw">type </span>GuardTable = <span class="prelude-ty">Option</span>&lt;Box&lt;Box&lt;[std::rc::Rc&lt;drive::GuardInfo&gt;]&gt;&gt;&gt;;
 <a href=#1032 id=1032 data-nosnippet>1032</a>
-<a href=#1033 id=1033 data-nosnippet>1033</a><span class="kw">impl </span>Chunk {
-<a href=#1034 id=1034 data-nosnippet>1034</a>    <span class="doccomment">/// The length of each body-wide table: the constants, the arithmetic
-<a href=#1035 id=1035 data-nosnippet>1035</a>    /// hints, the send sites, the call sites and the `.NAME` memos.
-<a href=#1036 id=1036 data-nosnippet>1036</a>    </span><span class="attr">#[cfg(test)]
-<a href=#1037 id=1037 data-nosnippet>1037</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>table_lengths(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; [usize; <span class="number">5</span>] {
-<a href=#1038 id=1038 data-nosnippet>1038</a>        [
-<a href=#1039 id=1039 data-nosnippet>1039</a>            <span class="self">self</span>.consts.len(),
-<a href=#1040 id=1040 data-nosnippet>1040</a>            <span class="self">self</span>.hints.len(),
-<a href=#1041 id=1041 data-nosnippet>1041</a>            <span class="self">self</span>.calls.sends.len(),
-<a href=#1042 id=1042 data-nosnippet>1042</a>            <span class="self">self</span>.calls.len(),
-<a href=#1043 id=1043 data-nosnippet>1043</a>            <span class="self">self</span>.calls.environments.len(),
-<a href=#1044 id=1044 data-nosnippet>1044</a>        ]
-<a href=#1045 id=1045 data-nosnippet>1045</a>    }
-<a href=#1046 id=1046 data-nosnippet>1046</a>
-<a href=#1047 id=1047 data-nosnippet>1047</a>    <span class="doccomment">/// The op instruction `index` starts at, or `None` when the map is
-<a href=#1048 id=1048 data-nosnippet>1048</a>    /// shorter than the body it belongs to.
-<a href=#1049 id=1049 data-nosnippet>1049</a>    </span><span class="kw">fn </span>op_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;u32&gt; {
-<a href=#1050 id=1050 data-nosnippet>1050</a>        <span class="self">self</span>.op_of.get(index).copied()
-<a href=#1051 id=1051 data-nosnippet>1051</a>    }
-<a href=#1052 id=1052 data-nosnippet>1052</a>
-<a href=#1053 id=1053 data-nosnippet>1053</a>    <span class="doccomment">/// The clause at instruction index `index`'s own [`ClauseOpening`], or,
-<a href=#1054 id=1054 data-nosnippet>1054</a>    /// for an index past the table, an untabled one whose register top is
-<a href=#1055 id=1055 data-nosnippet>1055</a>    /// the whole file, which clears nothing.
-<a href=#1056 id=1056 data-nosnippet>1056</a>    </span><span class="attr">#[inline(always)]
-<a href=#1057 id=1057 data-nosnippet>1057</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>opening_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; ClauseOpening {
-<a href=#1058 id=1058 data-nosnippet>1058</a>        <span class="kw">match </span><span class="self">self</span>.openings.get(index) {
-<a href=#1059 id=1059 data-nosnippet>1059</a>            <span class="prelude-val">Some</span>(opening) =&gt; <span class="kw-2">*</span>opening,
-<a href=#1060 id=1060 data-nosnippet>1060</a>            <span class="prelude-val">None </span>=&gt; ClauseOpening {
-<a href=#1061 id=1061 data-nosnippet>1061</a>                position: ClausePosition { line: <span class="number">0</span>, indent: <span class="number">0 </span>},
-<a href=#1062 id=1062 data-nosnippet>1062</a>                tabled: <span class="bool-val">false</span>,
-<a href=#1063 id=1063 data-nosnippet>1063</a>                register_top: <span class="self">self</span>.registers,
-<a href=#1064 id=1064 data-nosnippet>1064</a>            },
-<a href=#1065 id=1065 data-nosnippet>1065</a>        }
-<a href=#1066 id=1066 data-nosnippet>1066</a>    }
-<a href=#1067 id=1067 data-nosnippet>1067</a>
-<a href=#1068 id=1068 data-nosnippet>1068</a>    <span class="doccomment">/// The ops of `[0, stop)`, or `None` when this stream is shorter than
-<a href=#1069 id=1069 data-nosnippet>1069</a>    /// that. A counter guarded against the answer's own length is in range
-<a href=#1070 id=1070 data-nosnippet>1070</a>    /// without a second check per op.
-<a href=#1071 id=1071 data-nosnippet>1071</a>    </span><span class="attr">#[inline]
-<a href=#1072 id=1072 data-nosnippet>1072</a>    </span><span class="kw">fn </span>ops_upto(<span class="kw-2">&amp;</span><span class="self">self</span>, stop: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
-<a href=#1073 id=1073 data-nosnippet>1073</a>        <span class="self">self</span>.ops.get(..usize::cast_from(stop))
-<a href=#1074 id=1074 data-nosnippet>1074</a>    }
-<a href=#1075 id=1075 data-nosnippet>1075</a>
-<a href=#1076 id=1076 data-nosnippet>1076</a>    <span class="doccomment">/// The ops of `[at, end)`, or `None` when that is not a range of this
-<a href=#1077 id=1077 data-nosnippet>1077</a>    /// stream.
-<a href=#1078 id=1078 data-nosnippet>1078</a>    /// The index of the op after `op`, which is one of this chunk's own.
-<a href=#1079 id=1079 data-nosnippet>1079</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>op_after(<span class="kw-2">&amp;</span><span class="self">self</span>, op: <span class="kw-2">&amp;</span>Op) -&gt; u32 {
-<a href=#1080 id=1080 data-nosnippet>1080</a>        <span class="kw">let </span>offset =
-<a href=#1081 id=1081 data-nosnippet>1081</a>            (std::ptr::from_ref(op).addr() - <span class="self">self</span>.ops.as_ptr().addr()) / std::mem::size_of::&lt;Op&gt;();
-<a href=#1082 id=1082 data-nosnippet>1082</a>        <span class="macro">debug_assert!</span>(
-<a href=#1083 id=1083 data-nosnippet>1083</a>            std::ptr::eq(<span class="kw-2">&amp;</span><span class="self">self</span>.ops[offset], op),
-<a href=#1084 id=1084 data-nosnippet>1084</a>            <span class="string">"an op outside the chunk it was found in"
-<a href=#1085 id=1085 data-nosnippet>1085</a>        </span>);
-<a href=#1086 id=1086 data-nosnippet>1086</a>        u32::try_from(offset).expect(<span class="string">"a position in a stream op_index holds to u32"</span>) + <span class="number">1
-<a href=#1087 id=1087 data-nosnippet>1087</a>    </span>}
-<a href=#1088 id=1088 data-nosnippet>1088</a>
-<a href=#1089 id=1089 data-nosnippet>1089</a>    <span class="kw">fn </span>ops_in(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32, end: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
-<a href=#1090 id=1090 data-nosnippet>1090</a>        <span class="self">self</span>.ops.get(usize::cast_from(at)..usize::cast_from(end))
-<a href=#1091 id=1091 data-nosnippet>1091</a>    }
-<a href=#1092 id=1092 data-nosnippet>1092</a>
-<a href=#1093 id=1093 data-nosnippet>1093</a>    <span class="doccomment">/// The guard [`Op::GuardEnter`] entry `guard` opens.
-<a href=#1094 id=1094 data-nosnippet>1094</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>guard(<span class="kw-2">&amp;</span><span class="self">self</span>, guard: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>std::rc::Rc&lt;drive::GuardInfo&gt;&gt; {
-<a href=#1095 id=1095 data-nosnippet>1095</a>        <span class="self">self</span>.guards.as_deref()<span class="question-mark">?</span>.get(usize::cast_from(guard))
-<a href=#1096 id=1096 data-nosnippet>1096</a>    }
-<a href=#1097 id=1097 data-nosnippet>1097</a>
-<a href=#1098 id=1098 data-nosnippet>1098</a>    <span class="doccomment">/// The ops `[start, end)` of the value region of the slot rooted at
-<a href=#1099 id=1099 data-nosnippet>1099</a>    /// `root`, or `None` where the compiler built none for it.
-<a href=#1100 id=1100 data-nosnippet>1100</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_region(<span class="kw-2">&amp;</span><span class="self">self</span>, root: ExprId) -&gt; <span class="prelude-ty">Option</span>&lt;(u32, u32)&gt; {
-<a href=#1101 id=1101 data-nosnippet>1101</a>        <span class="attr">#[cfg(test)]
-<a href=#1102 id=1102 data-nosnippet>1102</a>        </span><span class="kw">if </span>counters::value_regions_forgotten() {
-<a href=#1103 id=1103 data-nosnippet>1103</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#1104 id=1104 data-nosnippet>1104</a>        }
-<a href=#1105 id=1105 data-nosnippet>1105</a>        <span class="kw">let </span>regions = <span class="self">self</span>.value_regions.as_deref()<span class="question-mark">?</span>;
-<a href=#1106 id=1106 data-nosnippet>1106</a>        <span class="kw">let </span>at = regions
-<a href=#1107 id=1107 data-nosnippet>1107</a>            .binary_search_by_key(<span class="kw-2">&amp;</span>root.index(), |region| region.root.index())
-<a href=#1108 id=1108 data-nosnippet>1108</a>            .ok()<span class="question-mark">?</span>;
-<a href=#1109 id=1109 data-nosnippet>1109</a>        <span class="kw">let </span>region = regions[at];
-<a href=#1110 id=1110 data-nosnippet>1110</a>        <span class="prelude-val">Some</span>((region.start, region.end))
-<a href=#1111 id=1111 data-nosnippet>1111</a>    }
-<a href=#1112 id=1112 data-nosnippet>1112</a>
-<a href=#1113 id=1113 data-nosnippet>1113</a>    <span class="doccomment">/// Every value region, in root order.
-<a href=#1114 id=1114 data-nosnippet>1114</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_regions(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[ValueRegion] {
-<a href=#1115 id=1115 data-nosnippet>1115</a>        <span class="self">self</span>.value_regions
-<a href=#1116 id=1116 data-nosnippet>1116</a>            .as_deref()
-<a href=#1117 id=1117 data-nosnippet>1117</a>            .map_or(<span class="kw-2">&amp;</span>[], |regions| <span class="kw-2">&amp;</span>regions[..])
-<a href=#1118 id=1118 data-nosnippet>1118</a>    }
-<a href=#1119 id=1119 data-nosnippet>1119</a>
-<a href=#1120 id=1120 data-nosnippet>1120</a>    <span class="doccomment">/// The compiled condition of the loop at instruction `index`, if it
-<a href=#1121 id=1121 data-nosnippet>1121</a>    /// compiled to [`Chunk::conditions`].
-<a href=#1122 id=1122 data-nosnippet>1122</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;ConditionOps&gt; {
-<a href=#1123 id=1123 data-nosnippet>1123</a>        <span class="self">self</span>.condition_of.get(index).copied().flatten()
-<a href=#1124 id=1124 data-nosnippet>1124</a>    }
-<a href=#1125 id=1125 data-nosnippet>1125</a>
-<a href=#1126 id=1126 data-nosnippet>1126</a>    <span class="doccomment">/// The header test region of the loop at instruction `index`, if its
-<a href=#1127 id=1127 data-nosnippet>1127</a>    /// condition compiled into the stream.
-<a href=#1128 id=1128 data-nosnippet>1128</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>loop_test_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;LoopTestOps&gt; {
-<a href=#1129 id=1129 data-nosnippet>1129</a>        <span class="self">self</span>.loop_test_of.get(index).copied().flatten()
-<a href=#1130 id=1130 data-nosnippet>1130</a>    }
-<a href=#1131 id=1131 data-nosnippet>1131</a>
-<a href=#1132 id=1132 data-nosnippet>1132</a>    <span class="doccomment">/// The ops of `condition`, or `None` when its range is not one of
-<a href=#1133 id=1133 data-nosnippet>1133</a>    /// [`Chunk::conditions`].
-<a href=#1134 id=1134 data-nosnippet>1134</a>    </span><span class="attr">#[inline]
-<a href=#1135 id=1135 data-nosnippet>1135</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_ops(<span class="kw-2">&amp;</span><span class="self">self</span>, condition: ConditionOps) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
-<a href=#1136 id=1136 data-nosnippet>1136</a>        <span class="self">self</span>.conditions
-<a href=#1137 id=1137 data-nosnippet>1137</a>            .get(usize::cast_from(condition.start)..usize::cast_from(condition.end))
-<a href=#1138 id=1138 data-nosnippet>1138</a>    }
-<a href=#1139 id=1139 data-nosnippet>1139</a>
-<a href=#1140 id=1140 data-nosnippet>1140</a>    <span class="doccomment">/// The setting this chunk's trace ops were emitted for.
-<a href=#1141 id=1141 data-nosnippet>1141</a>    </span><span class="kw">fn </span>trace(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; ChunkTrace {
-<a href=#1142 id=1142 data-nosnippet>1142</a>        <span class="self">self</span>.trace
-<a href=#1143 id=1143 data-nosnippet>1143</a>    }
-<a href=#1144 id=1144 data-nosnippet>1144</a>
-<a href=#1145 id=1145 data-nosnippet>1145</a>    <span class="doccomment">/// Whether this stream was compiled with each clause's setting settled
-<a href=#1146 id=1146 data-nosnippet>1146</a>    /// ([`Chunk::settled`]).
-<a href=#1147 id=1147 data-nosnippet>1147</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>settled(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#1148 id=1148 data-nosnippet>1148</a>        <span class="self">self</span>.settled
-<a href=#1149 id=1149 data-nosnippet>1149</a>    }
-<a href=#1150 id=1150 data-nosnippet>1150</a>
-<a href=#1151 id=1151 data-nosnippet>1151</a>    <span class="doccomment">/// What the analysis answered for instruction `index`.
-<a href=#1152 id=1152 data-nosnippet>1152</a>    </span><span class="attr">#[cfg(debug_assertions)]
-<a href=#1153 id=1153 data-nosnippet>1153</a>    </span><span class="kw">fn </span>setting_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;trace_flow::Setting&gt; {
-<a href=#1154 id=1154 data-nosnippet>1154</a>        <span class="self">self</span>.settings.get(index).copied()
-<a href=#1155 id=1155 data-nosnippet>1155</a>    }
-<a href=#1156 id=1156 data-nosnippet>1156</a>
-<a href=#1157 id=1157 data-nosnippet>1157</a>    <span class="doccomment">/// The bytes of constant `at`, or `None` when the index is outside the
-<a href=#1158 id=1158 data-nosnippet>1158</a>    /// table this chunk was compiled with.
-<a href=#1159 id=1159 data-nosnippet>1159</a>    </span><span class="kw">fn </span>konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt; {
-<a href=#1160 id=1160 data-nosnippet>1160</a>        <span class="self">self</span>.consts
-<a href=#1161 id=1161 data-nosnippet>1161</a>            .get(usize::cast_from(at))
-<a href=#1162 id=1162 data-nosnippet>1162</a>            .map(|bytes| <span class="kw-2">&amp;</span>bytes[..])
-<a href=#1163 id=1163 data-nosnippet>1163</a>    }
-<a href=#1164 id=1164 data-nosnippet>1164</a>
-<a href=#1165 id=1165 data-nosnippet>1165</a>    <span class="doccomment">/// The value constant `at` was interned to, or [`ObjRef::NIL`] when it has
-<a href=#1166 id=1166 data-nosnippet>1166</a>    /// not been built yet or the index names no entry.
-<a href=#1167 id=1167 data-nosnippet>1167</a>    </span><span class="kw">fn </span>interned_konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; ObjRef {
-<a href=#1168 id=1168 data-nosnippet>1168</a>        <span class="kw">match </span><span class="self">self</span>.interned.get(usize::cast_from(at)) {
-<a href=#1169 id=1169 data-nosnippet>1169</a>            <span class="prelude-val">Some</span>(cell) =&gt; cell.get(),
-<a href=#1170 id=1170 data-nosnippet>1170</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
-<a href=#1171 id=1171 data-nosnippet>1171</a>        }
-<a href=#1172 id=1172 data-nosnippet>1172</a>    }
-<a href=#1173 id=1173 data-nosnippet>1173</a>
-<a href=#1174 id=1174 data-nosnippet>1174</a>    <span class="doccomment">/// Records what constant `at` was interned to.
-<a href=#1175 id=1175 data-nosnippet>1175</a>    </span><span class="kw">fn </span>remember_konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32, value: ObjRef) {
-<a href=#1176 id=1176 data-nosnippet>1176</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(cell) = <span class="self">self</span>.interned.get(usize::cast_from(at)) {
-<a href=#1177 id=1177 data-nosnippet>1177</a>            cell.set(value);
-<a href=#1178 id=1178 data-nosnippet>1178</a>        }
-<a href=#1179 id=1179 data-nosnippet>1179</a>    }
-<a href=#1180 id=1180 data-nosnippet>1180</a>
-<a href=#1181 id=1181 data-nosnippet>1181</a>    <span class="doccomment">/// The value constant symbol `symbol` was interned to, or [`ObjRef::NIL`]
-<a href=#1182 id=1182 data-nosnippet>1182</a>    /// when it has not been built yet.
-<a href=#1183 id=1183 data-nosnippet>1183</a>    </span><span class="kw">fn </span>interned_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: SymbolId) -&gt; ObjRef {
-<a href=#1184 id=1184 data-nosnippet>1184</a>        <span class="kw">match </span><span class="self">self</span>.interned_symbols.get(symbol.index()) {
-<a href=#1185 id=1185 data-nosnippet>1185</a>            <span class="prelude-val">Some</span>(cell) =&gt; cell.get(),
-<a href=#1186 id=1186 data-nosnippet>1186</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
-<a href=#1187 id=1187 data-nosnippet>1187</a>        }
-<a href=#1188 id=1188 data-nosnippet>1188</a>    }
-<a href=#1189 id=1189 data-nosnippet>1189</a>
-<a href=#1190 id=1190 data-nosnippet>1190</a>    <span class="doccomment">/// Records what constant symbol `symbol` was interned to.
-<a href=#1191 id=1191 data-nosnippet>1191</a>    </span><span class="kw">fn </span>remember_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: SymbolId, value: ObjRef) {
-<a href=#1192 id=1192 data-nosnippet>1192</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(cell) = <span class="self">self</span>.interned_symbols.get(symbol.index()) {
-<a href=#1193 id=1193 data-nosnippet>1193</a>            cell.set(value);
-<a href=#1194 id=1194 data-nosnippet>1194</a>        }
-<a href=#1195 id=1195 data-nosnippet>1195</a>    }
-<a href=#1196 id=1196 data-nosnippet>1196</a>
-<a href=#1197 id=1197 data-nosnippet>1197</a>    <span class="doccomment">/// Every value this chunk interned, for the caller dropping it.
-<a href=#1198 id=1198 data-nosnippet>1198</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>interned_values(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = ObjRef&gt; + <span class="lifetime">'_ </span>{
-<a href=#1199 id=1199 data-nosnippet>1199</a>        <span class="self">self</span>.interned
-<a href=#1200 id=1200 data-nosnippet>1200</a>            .iter()
-<a href=#1201 id=1201 data-nosnippet>1201</a>            .chain(<span class="kw-2">&amp;</span><span class="self">self</span>.interned_symbols)
-<a href=#1202 id=1202 data-nosnippet>1202</a>            .map(Cell::get)
-<a href=#1203 id=1203 data-nosnippet>1203</a>            .filter(|value| <span class="kw-2">*</span>value != ObjRef::NIL)
-<a href=#1204 id=1204 data-nosnippet>1204</a>    }
-<a href=#1205 id=1205 data-nosnippet>1205</a>
-<a href=#1206 id=1206 data-nosnippet>1206</a>    <span class="doccomment">/// Whether `reg` is inside the frame `Interp::drive` reserves for this
-<a href=#1207 id=1207 data-nosnippet>1207</a>    /// chunk.
-<a href=#1208 id=1208 data-nosnippet>1208</a>    </span><span class="kw">fn </span>holds_register(<span class="kw-2">&amp;</span><span class="self">self</span>, reg: u16) -&gt; bool {
-<a href=#1209 id=1209 data-nosnippet>1209</a>        reg &lt; <span class="self">self</span>.registers
-<a href=#1210 id=1210 data-nosnippet>1210</a>    }
-<a href=#1211 id=1211 data-nosnippet>1211</a>
-<a href=#1212 id=1212 data-nosnippet>1212</a>    <span class="doccomment">/// Whether arithmetic site `at` is still worth trying the small-integer
-<a href=#1213 id=1213 data-nosnippet>1213</a>    /// path for ([`Hints::tries_small_int`]).
-<a href=#1214 id=1214 data-nosnippet>1214</a>    </span><span class="kw">fn </span>tries_small_int(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; bool {
-<a href=#1215 id=1215 data-nosnippet>1215</a>        <span class="self">self</span>.hints.tries_small_int(at)
-<a href=#1216 id=1216 data-nosnippet>1216</a>    }
-<a href=#1217 id=1217 data-nosnippet>1217</a>
-<a href=#1218 id=1218 data-nosnippet>1218</a>    <span class="doccomment">/// Records that arithmetic site `at` has fallen through to the general
-<a href=#1219 id=1219 data-nosnippet>1219</a>    /// path ([`Hints::saw_general`]).
-<a href=#1220 id=1220 data-nosnippet>1220</a>    </span><span class="kw">fn </span>saw_general(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) {
-<a href=#1221 id=1221 data-nosnippet>1221</a>        <span class="self">self</span>.hints.saw_general(at);
-<a href=#1222 id=1222 data-nosnippet>1222</a>    }
-<a href=#1223 id=1223 data-nosnippet>1223</a>
-<a href=#1224 id=1224 data-nosnippet>1224</a>    <span class="doccomment">/// What call site `at` resolved to last time ([`Calls::resolved`]).
-<a href=#1225 id=1225 data-nosnippet>1225</a>    </span><span class="kw">fn </span>resolved_call(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16, generation: u32) -&gt; <span class="prelude-ty">Option</span>&lt;Resolved&gt; {
-<a href=#1226 id=1226 data-nosnippet>1226</a>        <span class="self">self</span>.calls.resolved(at, generation)
-<a href=#1227 id=1227 data-nosnippet>1227</a>    }
-<a href=#1228 id=1228 data-nosnippet>1228</a>
-<a href=#1229 id=1229 data-nosnippet>1229</a>    <span class="doccomment">/// Records what call site `at` resolved to ([`Calls::remember`]).
-<a href=#1230 id=1230 data-nosnippet>1230</a>    </span><span class="kw">fn </span>remember_call(
-<a href=#1231 id=1231 data-nosnippet>1231</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#1232 id=1232 data-nosnippet>1232</a>        at: u16,
-<a href=#1233 id=1233 data-nosnippet>1233</a>        resolved: Resolved,
-<a href=#1234 id=1234 data-nosnippet>1234</a>        generation: u32,
-<a href=#1235 id=1235 data-nosnippet>1235</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
-<a href=#1236 id=1236 data-nosnippet>1236</a>    ) -&gt; Repin {
-<a href=#1237 id=1237 data-nosnippet>1237</a>        <span class="self">self</span>.calls.remember(at, resolved, generation, hold)
-<a href=#1238 id=1238 data-nosnippet>1238</a>    }
-<a href=#1239 id=1239 data-nosnippet>1239</a>
-<a href=#1240 id=1240 data-nosnippet>1240</a>    <span class="doccomment">/// Every hold this chunk's call sites have, for the caller dropping it.
-<a href=#1241 id=1241 data-nosnippet>1241</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>site_holds(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = SiteHold&gt; + <span class="lifetime">'_ </span>{
-<a href=#1242 id=1242 data-nosnippet>1242</a>        <span class="self">self</span>.calls.slots.iter().filter_map(|slot| slot.held.get())
-<a href=#1243 id=1243 data-nosnippet>1243</a>    }
-<a href=#1244 id=1244 data-nosnippet>1244</a>
-<a href=#1245 id=1245 data-nosnippet>1245</a>    <span class="doccomment">/// Every `Routine` copy this chunk's call sites pin, for the caller
-<a href=#1246 id=1246 data-nosnippet>1246</a>    /// dropping it.
-<a href=#1247 id=1247 data-nosnippet>1247</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pinned_copies(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = ObjRef&gt; + <span class="lifetime">'_ </span>{
-<a href=#1248 id=1248 data-nosnippet>1248</a>        <span class="self">self</span>.calls
-<a href=#1249 id=1249 data-nosnippet>1249</a>            .slots
-<a href=#1250 id=1250 data-nosnippet>1250</a>            .iter()
-<a href=#1251 id=1251 data-nosnippet>1251</a>            .map(CallSite::pinned)
-<a href=#1252 id=1252 data-nosnippet>1252</a>            .filter(|copy| <span class="kw-2">*</span>copy != ObjRef::NIL)
-<a href=#1253 id=1253 data-nosnippet>1253</a>    }
-<a href=#1254 id=1254 data-nosnippet>1254</a>
-<a href=#1255 id=1255 data-nosnippet>1255</a>    <span class="doccomment">/// The message name send site `at` sends, or `None` for a site this
-<a href=#1256 id=1256 data-nosnippet>1256</a>    /// chunk does not have.
-<a href=#1257 id=1257 data-nosnippet>1257</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>send_name(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt; {
-<a href=#1258 id=1258 data-nosnippet>1258</a>        <span class="self">self</span>.calls
-<a href=#1259 id=1259 data-nosnippet>1259</a>            .sends
-<a href=#1260 id=1260 data-nosnippet>1260</a>            .get(usize::cast_from(at))
-<a href=#1261 id=1261 data-nosnippet>1261</a>            .map(|site| <span class="kw-2">&amp;</span>site.name[..])
-<a href=#1262 id=1262 data-nosnippet>1262</a>    }
-<a href=#1263 id=1263 data-nosnippet>1263</a>
-<a href=#1264 id=1264 data-nosnippet>1264</a>    <span class="doccomment">/// Send site `at`'s message name and the memo of its last resolution.
-<a href=#1265 id=1265 data-nosnippet>1265</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>send_site(
-<a href=#1266 id=1266 data-nosnippet>1266</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#1267 id=1267 data-nosnippet>1267</a>        at: u32,
-<a href=#1268 id=1268 data-nosnippet>1268</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span>[u8], <span class="kw-2">&amp;</span>Cell&lt;<span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::dispatch::SendMemo&gt;&gt;)&gt; {
-<a href=#1269 id=1269 data-nosnippet>1269</a>        <span class="self">self</span>.calls
-<a href=#1270 id=1270 data-nosnippet>1270</a>            .sends
-<a href=#1271 id=1271 data-nosnippet>1271</a>            .get(usize::cast_from(at))
-<a href=#1272 id=1272 data-nosnippet>1272</a>            .map(|site| (<span class="kw-2">&amp;</span>site.name[..], <span class="kw-2">&amp;</span>site.memo))
-<a href=#1273 id=1273 data-nosnippet>1273</a>    }
-<a href=#1274 id=1274 data-nosnippet>1274</a>
-<a href=#1275 id=1275 data-nosnippet>1275</a>    <span class="doccomment">/// The memo of `.NAME` read site `at`, or `None` for a site this chunk
-<a href=#1276 id=1276 data-nosnippet>1276</a>    /// does not have.
-<a href=#1277 id=1277 data-nosnippet>1277</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>environment_site(
-<a href=#1278 id=1278 data-nosnippet>1278</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#1279 id=1279 data-nosnippet>1279</a>        at: usize,
-<a href=#1280 id=1280 data-nosnippet>1280</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Cell&lt;<span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::environment::EnvMemo&gt;&gt;&gt; {
-<a href=#1281 id=1281 data-nosnippet>1281</a>        <span class="self">self</span>.calls.environments.get(at)
-<a href=#1282 id=1282 data-nosnippet>1282</a>    }
-<a href=#1283 id=1283 data-nosnippet>1283</a>
-<a href=#1284 id=1284 data-nosnippet>1284</a>    <span class="doccomment">/// Call site `at`, lent to a call that resolves after its arguments.
-<a href=#1285 id=1285 data-nosnippet>1285</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>call_site_slot(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16) -&gt; CallSiteSlot&lt;<span class="lifetime">'_</span>&gt; {
-<a href=#1286 id=1286 data-nosnippet>1286</a>        CallSiteSlot { chunk: <span class="self">self</span>, at }
-<a href=#1287 id=1287 data-nosnippet>1287</a>    }
-<a href=#1288 id=1288 data-nosnippet>1288</a>}
-<a href=#1289 id=1289 data-nosnippet>1289</a>
-<a href=#1290 id=1290 data-nosnippet>1290</a><span class="doccomment">/// One chunk's call site, lent to a call that settles its resolution once its
-<a href=#1291 id=1291 data-nosnippet>1291</a>/// arguments have run.
-<a href=#1292 id=1292 data-nosnippet>1292</a></span><span class="attr">#[derive(Clone, Copy)]
-<a href=#1293 id=1293 data-nosnippet>1293</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>CallSiteSlot&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#1294 id=1294 data-nosnippet>1294</a>    chunk: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk,
-<a href=#1295 id=1295 data-nosnippet>1295</a>    at: u16,
-<a href=#1296 id=1296 data-nosnippet>1296</a>}
-<a href=#1297 id=1297 data-nosnippet>1297</a>
-<a href=#1298 id=1298 data-nosnippet>1298</a><span class="kw">impl </span>CallSiteSlot&lt;<span class="lifetime">'_</span>&gt; {
-<a href=#1299 id=1299 data-nosnippet>1299</a>    <span class="doccomment">/// Records `resolved` at the site, under `generation`, with `hold`.
-<a href=#1300 id=1300 data-nosnippet>1300</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>remember(
-<a href=#1301 id=1301 data-nosnippet>1301</a>        <span class="self">self</span>,
-<a href=#1302 id=1302 data-nosnippet>1302</a>        resolved: Resolved,
-<a href=#1303 id=1303 data-nosnippet>1303</a>        generation: u32,
-<a href=#1304 id=1304 data-nosnippet>1304</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
-<a href=#1305 id=1305 data-nosnippet>1305</a>    ) -&gt; Repin {
-<a href=#1306 id=1306 data-nosnippet>1306</a>        <span class="self">self</span>.chunk
-<a href=#1307 id=1307 data-nosnippet>1307</a>            .remember_call(<span class="self">self</span>.at, resolved, generation, hold)
-<a href=#1308 id=1308 data-nosnippet>1308</a>    }
-<a href=#1309 id=1309 data-nosnippet>1309</a>}
-<a href=#1310 id=1310 data-nosnippet>1310</a>
-<a href=#1311 id=1311 data-nosnippet>1311</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; CallSiteSlot&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#1312 id=1312 data-nosnippet>1312</a>    <span class="doccomment">/// The chunk the site is in.
-<a href=#1313 id=1313 data-nosnippet>1313</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>chunk(<span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk {
-<a href=#1314 id=1314 data-nosnippet>1314</a>        <span class="self">self</span>.chunk
-<a href=#1315 id=1315 data-nosnippet>1315</a>    }
-<a href=#1316 id=1316 data-nosnippet>1316</a>}
+<a href=#1033 id=1033 data-nosnippet>1033</a><span class="kw">const _</span>: () = <span class="macro">assert!</span>(size_of::&lt;GuardTable&gt;() == size_of::&lt;usize&gt;());
+<a href=#1034 id=1034 data-nosnippet>1034</a>
+<a href=#1035 id=1035 data-nosnippet>1035</a><span class="kw">impl </span>Chunk {
+<a href=#1036 id=1036 data-nosnippet>1036</a>    <span class="doccomment">/// The length of each body-wide table: the constants, the arithmetic
+<a href=#1037 id=1037 data-nosnippet>1037</a>    /// hints, the send sites, the call sites and the `.NAME` memos.
+<a href=#1038 id=1038 data-nosnippet>1038</a>    </span><span class="attr">#[cfg(test)]
+<a href=#1039 id=1039 data-nosnippet>1039</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>table_lengths(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; [usize; <span class="number">5</span>] {
+<a href=#1040 id=1040 data-nosnippet>1040</a>        [
+<a href=#1041 id=1041 data-nosnippet>1041</a>            <span class="self">self</span>.consts.len(),
+<a href=#1042 id=1042 data-nosnippet>1042</a>            <span class="self">self</span>.hints.len(),
+<a href=#1043 id=1043 data-nosnippet>1043</a>            <span class="self">self</span>.calls.sends.len(),
+<a href=#1044 id=1044 data-nosnippet>1044</a>            <span class="self">self</span>.calls.len(),
+<a href=#1045 id=1045 data-nosnippet>1045</a>            <span class="self">self</span>.calls.environments.len(),
+<a href=#1046 id=1046 data-nosnippet>1046</a>        ]
+<a href=#1047 id=1047 data-nosnippet>1047</a>    }
+<a href=#1048 id=1048 data-nosnippet>1048</a>
+<a href=#1049 id=1049 data-nosnippet>1049</a>    <span class="doccomment">/// The op instruction `index` starts at, or `None` when the map is
+<a href=#1050 id=1050 data-nosnippet>1050</a>    /// shorter than the body it belongs to.
+<a href=#1051 id=1051 data-nosnippet>1051</a>    </span><span class="kw">fn </span>op_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;u32&gt; {
+<a href=#1052 id=1052 data-nosnippet>1052</a>        <span class="self">self</span>.op_of.get(index).copied()
+<a href=#1053 id=1053 data-nosnippet>1053</a>    }
+<a href=#1054 id=1054 data-nosnippet>1054</a>
+<a href=#1055 id=1055 data-nosnippet>1055</a>    <span class="doccomment">/// The clause at instruction index `index`'s own [`ClauseOpening`], or,
+<a href=#1056 id=1056 data-nosnippet>1056</a>    /// for an index past the table, an untabled one whose register top is
+<a href=#1057 id=1057 data-nosnippet>1057</a>    /// the whole file, which clears nothing.
+<a href=#1058 id=1058 data-nosnippet>1058</a>    </span><span class="attr">#[inline(always)]
+<a href=#1059 id=1059 data-nosnippet>1059</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>opening_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; ClauseOpening {
+<a href=#1060 id=1060 data-nosnippet>1060</a>        <span class="kw">match </span><span class="self">self</span>.openings.get(index) {
+<a href=#1061 id=1061 data-nosnippet>1061</a>            <span class="prelude-val">Some</span>(opening) =&gt; <span class="kw-2">*</span>opening,
+<a href=#1062 id=1062 data-nosnippet>1062</a>            <span class="prelude-val">None </span>=&gt; ClauseOpening {
+<a href=#1063 id=1063 data-nosnippet>1063</a>                position: ClausePosition { line: <span class="number">0</span>, indent: <span class="number">0 </span>},
+<a href=#1064 id=1064 data-nosnippet>1064</a>                tabled: <span class="bool-val">false</span>,
+<a href=#1065 id=1065 data-nosnippet>1065</a>                register_top: <span class="self">self</span>.registers,
+<a href=#1066 id=1066 data-nosnippet>1066</a>            },
+<a href=#1067 id=1067 data-nosnippet>1067</a>        }
+<a href=#1068 id=1068 data-nosnippet>1068</a>    }
+<a href=#1069 id=1069 data-nosnippet>1069</a>
+<a href=#1070 id=1070 data-nosnippet>1070</a>    <span class="doccomment">/// The ops of `[0, stop)`, or `None` when this stream is shorter than
+<a href=#1071 id=1071 data-nosnippet>1071</a>    /// that. A counter guarded against the answer's own length is in range
+<a href=#1072 id=1072 data-nosnippet>1072</a>    /// without a second check per op.
+<a href=#1073 id=1073 data-nosnippet>1073</a>    </span><span class="attr">#[inline]
+<a href=#1074 id=1074 data-nosnippet>1074</a>    </span><span class="kw">fn </span>ops_upto(<span class="kw-2">&amp;</span><span class="self">self</span>, stop: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
+<a href=#1075 id=1075 data-nosnippet>1075</a>        <span class="self">self</span>.ops.get(..usize::cast_from(stop))
+<a href=#1076 id=1076 data-nosnippet>1076</a>    }
+<a href=#1077 id=1077 data-nosnippet>1077</a>
+<a href=#1078 id=1078 data-nosnippet>1078</a>    <span class="doccomment">/// The ops of `[at, end)`, or `None` when that is not a range of this
+<a href=#1079 id=1079 data-nosnippet>1079</a>    /// stream.
+<a href=#1080 id=1080 data-nosnippet>1080</a>    /// The index of the op after `op`, which is one of this chunk's own.
+<a href=#1081 id=1081 data-nosnippet>1081</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>op_after(<span class="kw-2">&amp;</span><span class="self">self</span>, op: <span class="kw-2">&amp;</span>Op) -&gt; u32 {
+<a href=#1082 id=1082 data-nosnippet>1082</a>        <span class="kw">let </span>offset =
+<a href=#1083 id=1083 data-nosnippet>1083</a>            (std::ptr::from_ref(op).addr() - <span class="self">self</span>.ops.as_ptr().addr()) / std::mem::size_of::&lt;Op&gt;();
+<a href=#1084 id=1084 data-nosnippet>1084</a>        <span class="macro">debug_assert!</span>(
+<a href=#1085 id=1085 data-nosnippet>1085</a>            std::ptr::eq(<span class="kw-2">&amp;</span><span class="self">self</span>.ops[offset], op),
+<a href=#1086 id=1086 data-nosnippet>1086</a>            <span class="string">"an op outside the chunk it was found in"
+<a href=#1087 id=1087 data-nosnippet>1087</a>        </span>);
+<a href=#1088 id=1088 data-nosnippet>1088</a>        u32::try_from(offset).expect(<span class="string">"a position in a stream op_index holds to u32"</span>) + <span class="number">1
+<a href=#1089 id=1089 data-nosnippet>1089</a>    </span>}
+<a href=#1090 id=1090 data-nosnippet>1090</a>
+<a href=#1091 id=1091 data-nosnippet>1091</a>    <span class="kw">fn </span>ops_in(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32, end: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
+<a href=#1092 id=1092 data-nosnippet>1092</a>        <span class="self">self</span>.ops.get(usize::cast_from(at)..usize::cast_from(end))
+<a href=#1093 id=1093 data-nosnippet>1093</a>    }
+<a href=#1094 id=1094 data-nosnippet>1094</a>
+<a href=#1095 id=1095 data-nosnippet>1095</a>    <span class="doccomment">/// The guard [`Op::GuardEnter`] entry `guard` opens.
+<a href=#1096 id=1096 data-nosnippet>1096</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>guard(<span class="kw-2">&amp;</span><span class="self">self</span>, guard: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>std::rc::Rc&lt;drive::GuardInfo&gt;&gt; {
+<a href=#1097 id=1097 data-nosnippet>1097</a>        <span class="self">self</span>.guards.as_deref()<span class="question-mark">?</span>.get(usize::cast_from(guard))
+<a href=#1098 id=1098 data-nosnippet>1098</a>    }
+<a href=#1099 id=1099 data-nosnippet>1099</a>
+<a href=#1100 id=1100 data-nosnippet>1100</a>    <span class="doccomment">/// The ops `[start, end)` of the value region of the slot rooted at
+<a href=#1101 id=1101 data-nosnippet>1101</a>    /// `root`, or `None` where the compiler built none for it.
+<a href=#1102 id=1102 data-nosnippet>1102</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_region(<span class="kw-2">&amp;</span><span class="self">self</span>, root: ExprId) -&gt; <span class="prelude-ty">Option</span>&lt;(u32, u32)&gt; {
+<a href=#1103 id=1103 data-nosnippet>1103</a>        <span class="attr">#[cfg(test)]
+<a href=#1104 id=1104 data-nosnippet>1104</a>        </span><span class="kw">if </span>counters::value_regions_forgotten() {
+<a href=#1105 id=1105 data-nosnippet>1105</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#1106 id=1106 data-nosnippet>1106</a>        }
+<a href=#1107 id=1107 data-nosnippet>1107</a>        <span class="kw">let </span>regions = <span class="self">self</span>.value_regions.as_deref()<span class="question-mark">?</span>;
+<a href=#1108 id=1108 data-nosnippet>1108</a>        <span class="kw">let </span>at = regions
+<a href=#1109 id=1109 data-nosnippet>1109</a>            .binary_search_by_key(<span class="kw-2">&amp;</span>root.index(), |region| region.root.index())
+<a href=#1110 id=1110 data-nosnippet>1110</a>            .ok()<span class="question-mark">?</span>;
+<a href=#1111 id=1111 data-nosnippet>1111</a>        <span class="kw">let </span>region = regions[at];
+<a href=#1112 id=1112 data-nosnippet>1112</a>        <span class="prelude-val">Some</span>((region.start, region.end))
+<a href=#1113 id=1113 data-nosnippet>1113</a>    }
+<a href=#1114 id=1114 data-nosnippet>1114</a>
+<a href=#1115 id=1115 data-nosnippet>1115</a>    <span class="doccomment">/// Every value region, in root order.
+<a href=#1116 id=1116 data-nosnippet>1116</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>value_regions(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[ValueRegion] {
+<a href=#1117 id=1117 data-nosnippet>1117</a>        <span class="self">self</span>.value_regions
+<a href=#1118 id=1118 data-nosnippet>1118</a>            .as_deref()
+<a href=#1119 id=1119 data-nosnippet>1119</a>            .map_or(<span class="kw-2">&amp;</span>[], |regions| <span class="kw-2">&amp;</span>regions[..])
+<a href=#1120 id=1120 data-nosnippet>1120</a>    }
+<a href=#1121 id=1121 data-nosnippet>1121</a>
+<a href=#1122 id=1122 data-nosnippet>1122</a>    <span class="doccomment">/// The compiled condition of the loop at instruction `index`, if it
+<a href=#1123 id=1123 data-nosnippet>1123</a>    /// compiled to [`Chunk::conditions`].
+<a href=#1124 id=1124 data-nosnippet>1124</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;ConditionOps&gt; {
+<a href=#1125 id=1125 data-nosnippet>1125</a>        <span class="self">self</span>.condition_of.get(index).copied().flatten()
+<a href=#1126 id=1126 data-nosnippet>1126</a>    }
+<a href=#1127 id=1127 data-nosnippet>1127</a>
+<a href=#1128 id=1128 data-nosnippet>1128</a>    <span class="doccomment">/// The header test region of the loop at instruction `index`, if its
+<a href=#1129 id=1129 data-nosnippet>1129</a>    /// condition compiled into the stream.
+<a href=#1130 id=1130 data-nosnippet>1130</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>loop_test_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;LoopTestOps&gt; {
+<a href=#1131 id=1131 data-nosnippet>1131</a>        <span class="self">self</span>.loop_test_of.get(index).copied().flatten()
+<a href=#1132 id=1132 data-nosnippet>1132</a>    }
+<a href=#1133 id=1133 data-nosnippet>1133</a>
+<a href=#1134 id=1134 data-nosnippet>1134</a>    <span class="doccomment">/// The ops of `condition`, or `None` when its range is not one of
+<a href=#1135 id=1135 data-nosnippet>1135</a>    /// [`Chunk::conditions`].
+<a href=#1136 id=1136 data-nosnippet>1136</a>    </span><span class="attr">#[inline]
+<a href=#1137 id=1137 data-nosnippet>1137</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_ops(<span class="kw-2">&amp;</span><span class="self">self</span>, condition: ConditionOps) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[Op]&gt; {
+<a href=#1138 id=1138 data-nosnippet>1138</a>        <span class="self">self</span>.conditions
+<a href=#1139 id=1139 data-nosnippet>1139</a>            .get(usize::cast_from(condition.start)..usize::cast_from(condition.end))
+<a href=#1140 id=1140 data-nosnippet>1140</a>    }
+<a href=#1141 id=1141 data-nosnippet>1141</a>
+<a href=#1142 id=1142 data-nosnippet>1142</a>    <span class="doccomment">/// The setting this chunk's trace ops were emitted for.
+<a href=#1143 id=1143 data-nosnippet>1143</a>    </span><span class="kw">fn </span>trace(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; ChunkTrace {
+<a href=#1144 id=1144 data-nosnippet>1144</a>        <span class="self">self</span>.trace
+<a href=#1145 id=1145 data-nosnippet>1145</a>    }
+<a href=#1146 id=1146 data-nosnippet>1146</a>
+<a href=#1147 id=1147 data-nosnippet>1147</a>    <span class="doccomment">/// Whether this stream was compiled with each clause's setting settled
+<a href=#1148 id=1148 data-nosnippet>1148</a>    /// ([`Chunk::settled`]).
+<a href=#1149 id=1149 data-nosnippet>1149</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>settled(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#1150 id=1150 data-nosnippet>1150</a>        <span class="self">self</span>.settled
+<a href=#1151 id=1151 data-nosnippet>1151</a>    }
+<a href=#1152 id=1152 data-nosnippet>1152</a>
+<a href=#1153 id=1153 data-nosnippet>1153</a>    <span class="doccomment">/// What the analysis answered for instruction `index`.
+<a href=#1154 id=1154 data-nosnippet>1154</a>    </span><span class="attr">#[cfg(debug_assertions)]
+<a href=#1155 id=1155 data-nosnippet>1155</a>    </span><span class="kw">fn </span>setting_at(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;trace_flow::Setting&gt; {
+<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="self">self</span>.settings.get(index).copied()
+<a href=#1157 id=1157 data-nosnippet>1157</a>    }
+<a href=#1158 id=1158 data-nosnippet>1158</a>
+<a href=#1159 id=1159 data-nosnippet>1159</a>    <span class="doccomment">/// The bytes of constant `at`, or `None` when the index is outside the
+<a href=#1160 id=1160 data-nosnippet>1160</a>    /// table this chunk was compiled with.
+<a href=#1161 id=1161 data-nosnippet>1161</a>    </span><span class="kw">fn </span>konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt; {
+<a href=#1162 id=1162 data-nosnippet>1162</a>        <span class="self">self</span>.consts
+<a href=#1163 id=1163 data-nosnippet>1163</a>            .get(usize::cast_from(at))
+<a href=#1164 id=1164 data-nosnippet>1164</a>            .map(|bytes| <span class="kw-2">&amp;</span>bytes[..])
+<a href=#1165 id=1165 data-nosnippet>1165</a>    }
+<a href=#1166 id=1166 data-nosnippet>1166</a>
+<a href=#1167 id=1167 data-nosnippet>1167</a>    <span class="doccomment">/// The value constant `at` was interned to, or [`ObjRef::NIL`] when it has
+<a href=#1168 id=1168 data-nosnippet>1168</a>    /// not been built yet or the index names no entry.
+<a href=#1169 id=1169 data-nosnippet>1169</a>    </span><span class="kw">fn </span>interned_konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; ObjRef {
+<a href=#1170 id=1170 data-nosnippet>1170</a>        <span class="kw">match </span><span class="self">self</span>.interned.get(usize::cast_from(at)) {
+<a href=#1171 id=1171 data-nosnippet>1171</a>            <span class="prelude-val">Some</span>(cell) =&gt; cell.get(),
+<a href=#1172 id=1172 data-nosnippet>1172</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
+<a href=#1173 id=1173 data-nosnippet>1173</a>        }
+<a href=#1174 id=1174 data-nosnippet>1174</a>    }
+<a href=#1175 id=1175 data-nosnippet>1175</a>
+<a href=#1176 id=1176 data-nosnippet>1176</a>    <span class="doccomment">/// Records what constant `at` was interned to.
+<a href=#1177 id=1177 data-nosnippet>1177</a>    </span><span class="kw">fn </span>remember_konst(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32, value: ObjRef) {
+<a href=#1178 id=1178 data-nosnippet>1178</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(cell) = <span class="self">self</span>.interned.get(usize::cast_from(at)) {
+<a href=#1179 id=1179 data-nosnippet>1179</a>            cell.set(value);
+<a href=#1180 id=1180 data-nosnippet>1180</a>        }
+<a href=#1181 id=1181 data-nosnippet>1181</a>    }
+<a href=#1182 id=1182 data-nosnippet>1182</a>
+<a href=#1183 id=1183 data-nosnippet>1183</a>    <span class="doccomment">/// The value constant symbol `symbol` was interned to, or [`ObjRef::NIL`]
+<a href=#1184 id=1184 data-nosnippet>1184</a>    /// when it has not been built yet.
+<a href=#1185 id=1185 data-nosnippet>1185</a>    </span><span class="kw">fn </span>interned_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: SymbolId) -&gt; ObjRef {
+<a href=#1186 id=1186 data-nosnippet>1186</a>        <span class="kw">match </span><span class="self">self</span>.interned_symbols.get(symbol.index()) {
+<a href=#1187 id=1187 data-nosnippet>1187</a>            <span class="prelude-val">Some</span>(cell) =&gt; cell.get(),
+<a href=#1188 id=1188 data-nosnippet>1188</a>            <span class="prelude-val">None </span>=&gt; ObjRef::NIL,
+<a href=#1189 id=1189 data-nosnippet>1189</a>        }
+<a href=#1190 id=1190 data-nosnippet>1190</a>    }
+<a href=#1191 id=1191 data-nosnippet>1191</a>
+<a href=#1192 id=1192 data-nosnippet>1192</a>    <span class="doccomment">/// Records what constant symbol `symbol` was interned to.
+<a href=#1193 id=1193 data-nosnippet>1193</a>    </span><span class="kw">fn </span>remember_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, symbol: SymbolId, value: ObjRef) {
+<a href=#1194 id=1194 data-nosnippet>1194</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(cell) = <span class="self">self</span>.interned_symbols.get(symbol.index()) {
+<a href=#1195 id=1195 data-nosnippet>1195</a>            cell.set(value);
+<a href=#1196 id=1196 data-nosnippet>1196</a>        }
+<a href=#1197 id=1197 data-nosnippet>1197</a>    }
+<a href=#1198 id=1198 data-nosnippet>1198</a>
+<a href=#1199 id=1199 data-nosnippet>1199</a>    <span class="doccomment">/// Every value this chunk interned, for the caller dropping it.
+<a href=#1200 id=1200 data-nosnippet>1200</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>interned_values(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = ObjRef&gt; + <span class="lifetime">'_ </span>{
+<a href=#1201 id=1201 data-nosnippet>1201</a>        <span class="self">self</span>.interned
+<a href=#1202 id=1202 data-nosnippet>1202</a>            .iter()
+<a href=#1203 id=1203 data-nosnippet>1203</a>            .chain(<span class="kw-2">&amp;</span><span class="self">self</span>.interned_symbols)
+<a href=#1204 id=1204 data-nosnippet>1204</a>            .map(Cell::get)
+<a href=#1205 id=1205 data-nosnippet>1205</a>            .filter(|value| <span class="kw-2">*</span>value != ObjRef::NIL)
+<a href=#1206 id=1206 data-nosnippet>1206</a>    }
+<a href=#1207 id=1207 data-nosnippet>1207</a>
+<a href=#1208 id=1208 data-nosnippet>1208</a>    <span class="doccomment">/// Whether `reg` is inside the frame `Interp::drive` reserves for this
+<a href=#1209 id=1209 data-nosnippet>1209</a>    /// chunk.
+<a href=#1210 id=1210 data-nosnippet>1210</a>    </span><span class="kw">fn </span>holds_register(<span class="kw-2">&amp;</span><span class="self">self</span>, reg: u16) -&gt; bool {
+<a href=#1211 id=1211 data-nosnippet>1211</a>        reg &lt; <span class="self">self</span>.registers
+<a href=#1212 id=1212 data-nosnippet>1212</a>    }
+<a href=#1213 id=1213 data-nosnippet>1213</a>
+<a href=#1214 id=1214 data-nosnippet>1214</a>    <span class="doccomment">/// Whether arithmetic site `at` is still worth trying the small-integer
+<a href=#1215 id=1215 data-nosnippet>1215</a>    /// path for ([`Hints::tries_small_int`]).
+<a href=#1216 id=1216 data-nosnippet>1216</a>    </span><span class="kw">fn </span>tries_small_int(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; bool {
+<a href=#1217 id=1217 data-nosnippet>1217</a>        <span class="self">self</span>.hints.tries_small_int(at)
+<a href=#1218 id=1218 data-nosnippet>1218</a>    }
+<a href=#1219 id=1219 data-nosnippet>1219</a>
+<a href=#1220 id=1220 data-nosnippet>1220</a>    <span class="doccomment">/// Records that arithmetic site `at` has fallen through to the general
+<a href=#1221 id=1221 data-nosnippet>1221</a>    /// path ([`Hints::saw_general`]).
+<a href=#1222 id=1222 data-nosnippet>1222</a>    </span><span class="kw">fn </span>saw_general(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) {
+<a href=#1223 id=1223 data-nosnippet>1223</a>        <span class="self">self</span>.hints.saw_general(at);
+<a href=#1224 id=1224 data-nosnippet>1224</a>    }
+<a href=#1225 id=1225 data-nosnippet>1225</a>
+<a href=#1226 id=1226 data-nosnippet>1226</a>    <span class="doccomment">/// What call site `at` resolved to last time ([`Calls::resolved`]).
+<a href=#1227 id=1227 data-nosnippet>1227</a>    </span><span class="kw">fn </span>resolved_call(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16, generation: u32) -&gt; <span class="prelude-ty">Option</span>&lt;Resolved&gt; {
+<a href=#1228 id=1228 data-nosnippet>1228</a>        <span class="self">self</span>.calls.resolved(at, generation)
+<a href=#1229 id=1229 data-nosnippet>1229</a>    }
+<a href=#1230 id=1230 data-nosnippet>1230</a>
+<a href=#1231 id=1231 data-nosnippet>1231</a>    <span class="doccomment">/// Records what call site `at` resolved to ([`Calls::remember`]).
+<a href=#1232 id=1232 data-nosnippet>1232</a>    </span><span class="kw">fn </span>remember_call(
+<a href=#1233 id=1233 data-nosnippet>1233</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#1234 id=1234 data-nosnippet>1234</a>        at: u16,
+<a href=#1235 id=1235 data-nosnippet>1235</a>        resolved: Resolved,
+<a href=#1236 id=1236 data-nosnippet>1236</a>        generation: u32,
+<a href=#1237 id=1237 data-nosnippet>1237</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
+<a href=#1238 id=1238 data-nosnippet>1238</a>    ) -&gt; Repin {
+<a href=#1239 id=1239 data-nosnippet>1239</a>        <span class="self">self</span>.calls.remember(at, resolved, generation, hold)
+<a href=#1240 id=1240 data-nosnippet>1240</a>    }
+<a href=#1241 id=1241 data-nosnippet>1241</a>
+<a href=#1242 id=1242 data-nosnippet>1242</a>    <span class="doccomment">/// Every hold this chunk's call sites have, for the caller dropping it.
+<a href=#1243 id=1243 data-nosnippet>1243</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>site_holds(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = SiteHold&gt; + <span class="lifetime">'_ </span>{
+<a href=#1244 id=1244 data-nosnippet>1244</a>        <span class="self">self</span>.calls.slots.iter().filter_map(|slot| slot.held.get())
+<a href=#1245 id=1245 data-nosnippet>1245</a>    }
+<a href=#1246 id=1246 data-nosnippet>1246</a>
+<a href=#1247 id=1247 data-nosnippet>1247</a>    <span class="doccomment">/// Every `Routine` copy this chunk's call sites pin, for the caller
+<a href=#1248 id=1248 data-nosnippet>1248</a>    /// dropping it.
+<a href=#1249 id=1249 data-nosnippet>1249</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pinned_copies(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">impl </span>Iterator&lt;Item = ObjRef&gt; + <span class="lifetime">'_ </span>{
+<a href=#1250 id=1250 data-nosnippet>1250</a>        <span class="self">self</span>.calls
+<a href=#1251 id=1251 data-nosnippet>1251</a>            .slots
+<a href=#1252 id=1252 data-nosnippet>1252</a>            .iter()
+<a href=#1253 id=1253 data-nosnippet>1253</a>            .map(CallSite::pinned)
+<a href=#1254 id=1254 data-nosnippet>1254</a>            .filter(|copy| <span class="kw-2">*</span>copy != ObjRef::NIL)
+<a href=#1255 id=1255 data-nosnippet>1255</a>    }
+<a href=#1256 id=1256 data-nosnippet>1256</a>
+<a href=#1257 id=1257 data-nosnippet>1257</a>    <span class="doccomment">/// The message name send site `at` sends, or `None` for a site this
+<a href=#1258 id=1258 data-nosnippet>1258</a>    /// chunk does not have.
+<a href=#1259 id=1259 data-nosnippet>1259</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>send_name(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u32) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt; {
+<a href=#1260 id=1260 data-nosnippet>1260</a>        <span class="self">self</span>.calls
+<a href=#1261 id=1261 data-nosnippet>1261</a>            .sends
+<a href=#1262 id=1262 data-nosnippet>1262</a>            .get(usize::cast_from(at))
+<a href=#1263 id=1263 data-nosnippet>1263</a>            .map(|site| <span class="kw-2">&amp;</span>site.name[..])
+<a href=#1264 id=1264 data-nosnippet>1264</a>    }
+<a href=#1265 id=1265 data-nosnippet>1265</a>
+<a href=#1266 id=1266 data-nosnippet>1266</a>    <span class="doccomment">/// Send site `at`'s message name and the memo of its last resolution.
+<a href=#1267 id=1267 data-nosnippet>1267</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>send_site(
+<a href=#1268 id=1268 data-nosnippet>1268</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#1269 id=1269 data-nosnippet>1269</a>        at: u32,
+<a href=#1270 id=1270 data-nosnippet>1270</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span>[u8], <span class="kw-2">&amp;</span>Cell&lt;<span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::dispatch::SendMemo&gt;&gt;)&gt; {
+<a href=#1271 id=1271 data-nosnippet>1271</a>        <span class="self">self</span>.calls
+<a href=#1272 id=1272 data-nosnippet>1272</a>            .sends
+<a href=#1273 id=1273 data-nosnippet>1273</a>            .get(usize::cast_from(at))
+<a href=#1274 id=1274 data-nosnippet>1274</a>            .map(|site| (<span class="kw-2">&amp;</span>site.name[..], <span class="kw-2">&amp;</span>site.memo))
+<a href=#1275 id=1275 data-nosnippet>1275</a>    }
+<a href=#1276 id=1276 data-nosnippet>1276</a>
+<a href=#1277 id=1277 data-nosnippet>1277</a>    <span class="doccomment">/// The memo of `.NAME` read site `at`, or `None` for a site this chunk
+<a href=#1278 id=1278 data-nosnippet>1278</a>    /// does not have.
+<a href=#1279 id=1279 data-nosnippet>1279</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>environment_site(
+<a href=#1280 id=1280 data-nosnippet>1280</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#1281 id=1281 data-nosnippet>1281</a>        at: usize,
+<a href=#1282 id=1282 data-nosnippet>1282</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Cell&lt;<span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::environment::EnvMemo&gt;&gt;&gt; {
+<a href=#1283 id=1283 data-nosnippet>1283</a>        <span class="self">self</span>.calls.environments.get(at)
+<a href=#1284 id=1284 data-nosnippet>1284</a>    }
+<a href=#1285 id=1285 data-nosnippet>1285</a>
+<a href=#1286 id=1286 data-nosnippet>1286</a>    <span class="doccomment">/// Call site `at`, lent to a call that resolves after its arguments.
+<a href=#1287 id=1287 data-nosnippet>1287</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>call_site_slot(<span class="kw-2">&amp;</span><span class="self">self</span>, at: u16) -&gt; CallSiteSlot&lt;<span class="lifetime">'_</span>&gt; {
+<a href=#1288 id=1288 data-nosnippet>1288</a>        CallSiteSlot { chunk: <span class="self">self</span>, at }
+<a href=#1289 id=1289 data-nosnippet>1289</a>    }
+<a href=#1290 id=1290 data-nosnippet>1290</a>}
+<a href=#1291 id=1291 data-nosnippet>1291</a>
+<a href=#1292 id=1292 data-nosnippet>1292</a><span class="doccomment">/// One chunk's call site, lent to a call that settles its resolution once its
+<a href=#1293 id=1293 data-nosnippet>1293</a>/// arguments have run.
+<a href=#1294 id=1294 data-nosnippet>1294</a></span><span class="attr">#[derive(Clone, Copy)]
+<a href=#1295 id=1295 data-nosnippet>1295</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>CallSiteSlot&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#1296 id=1296 data-nosnippet>1296</a>    chunk: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk,
+<a href=#1297 id=1297 data-nosnippet>1297</a>    at: u16,
+<a href=#1298 id=1298 data-nosnippet>1298</a>}
+<a href=#1299 id=1299 data-nosnippet>1299</a>
+<a href=#1300 id=1300 data-nosnippet>1300</a><span class="kw">impl </span>CallSiteSlot&lt;<span class="lifetime">'_</span>&gt; {
+<a href=#1301 id=1301 data-nosnippet>1301</a>    <span class="doccomment">/// Records `resolved` at the site, under `generation`, with `hold`.
+<a href=#1302 id=1302 data-nosnippet>1302</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>remember(
+<a href=#1303 id=1303 data-nosnippet>1303</a>        <span class="self">self</span>,
+<a href=#1304 id=1304 data-nosnippet>1304</a>        resolved: Resolved,
+<a href=#1305 id=1305 data-nosnippet>1305</a>        generation: u32,
+<a href=#1306 id=1306 data-nosnippet>1306</a>        hold: <span class="prelude-ty">Option</span>&lt;SiteHold&gt;,
+<a href=#1307 id=1307 data-nosnippet>1307</a>    ) -&gt; Repin {
+<a href=#1308 id=1308 data-nosnippet>1308</a>        <span class="self">self</span>.chunk
+<a href=#1309 id=1309 data-nosnippet>1309</a>            .remember_call(<span class="self">self</span>.at, resolved, generation, hold)
+<a href=#1310 id=1310 data-nosnippet>1310</a>    }
+<a href=#1311 id=1311 data-nosnippet>1311</a>}
+<a href=#1312 id=1312 data-nosnippet>1312</a>
+<a href=#1313 id=1313 data-nosnippet>1313</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; CallSiteSlot&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#1314 id=1314 data-nosnippet>1314</a>    <span class="doccomment">/// The chunk the site is in.
+<a href=#1315 id=1315 data-nosnippet>1315</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>chunk(<span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk {
+<a href=#1316 id=1316 data-nosnippet>1316</a>        <span class="self">self</span>.chunk
+<a href=#1317 id=1317 data-nosnippet>1317</a>    }
+<a href=#1318 id=1318 data-nosnippet>1318</a>}
 </code></pre></div></section></main></body></html>
