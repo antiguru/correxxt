@@ -221,6 +221,8 @@
       if description == .nil then description = .array~new
       -- read as the value of an IF (r[expr.logical.truth]), with `\`'s 34.901
       else if \ ('' || description~isA(.array)) then description = .array~of(description)
+      -- an object that answers true but is no Array is one value too
+      else if \ description~isInstanceOf:.Object(.array) then description = .array~of(description)
       pending = .array~of('SYNTAX', number, .nil, description)
       return rc
     end

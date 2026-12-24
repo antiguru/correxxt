@@ -2082,7 +2082,7 @@ report line, the probe that found it for #1370, crashed the same way, 1 of 1.
 This crate writes the same two reports in that order, then `main 1 1 42.3`,
 and ends with rc 0 (`r[class.message.start.report]`,
 `r[class.message.notify]`); the lib test
-`a_notifier_failing_in_a_started_activity_replaces_its_failure` pins it. Cause
+`a_notifier_failing_in_a_started_activity_leaves_its_failure` pins it. Cause
 not investigated; no upstream ticket.
 
 Recorded on r13878 (not rerun on r13934): SIGSEGV, rc 139, 3 of 3 from fresh directories on
@@ -2233,6 +2233,6 @@ raised `98.941` before the description was read. It does depend on the
 condition name being SYNTAX: ERROR, FAILURE, NOTREADY and NOVALUE with the same
 description ended with rc 0, 1 of 1 each, and HALT raised its own condition.
 
-This crate ends the same program with `Error 40.1`, `&1` as for an array
-description, rc 216 (`r[class.commandcontext.raise]`). Cause not
+This crate ends the same program with `Error 40.1`, the object as its one
+value, rc 216 (`r[class.commandcontext.raise.syntax]`). Cause not
 investigated; no upstream ticket.

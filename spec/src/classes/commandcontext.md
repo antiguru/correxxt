@@ -1394,7 +1394,8 @@ condition is always an `Array`, empty when `additional` is omitted or `.nil`.
 Whether `additional` is an `Array` is asked by sending it `isA` with `Array`,
 whose answer is read as [a truth value](r:expr.logical.truth): one that is then
 neither 0 nor 1 raises `SYNTAX 34.901` in the handler ([Deviation
-239](r:class.commandcontext.deviation.239)).
+239](r:class.commandcontext.deviation.239)). An object that answers 1 but is
+not an instance of `Array` or of a subclass of it supplies one value.
 The text of the message is not specified. `code` is required (`SYNTAX 93.901`).
 The method reads a string by its own characters and sends other code objects
 `REQUEST('String')`. If the request gives no string, it raises `93.986` in
@@ -1459,7 +1460,7 @@ x        went through, rc 0
 
 ```rexx
 x = .commandhandler~register('spec_cc_addl', .w~new)
-do w over 'text none nil array two bad pad exact'~makeArray(' ')
+do w over 'text none nil array two bad pad exact liar'~makeArray(' ')
   call try w
 end
 x = .commandhandler~deregister('spec_cc_addl')
@@ -1487,8 +1488,12 @@ raised:
     when command = 'bad' then x = caller~raise('SYNTAX', '40.999', .array~of('a', 'b'))
     when command = 'pad' then x = caller~raise('SYNTAX', '40.0999', .array~of('a', 'b'))
     when command = 'exact' then x = caller~raise('SYNTAX', '98.941', .array~of('a', 'b'))
+    when command = 'liar' then x = caller~raise('SYNTAX', 98.900, .liar~new)
   end
   return 0
+::class liar
+::method isA
+  return 1
 ```
 
 ```output
@@ -1500,6 +1505,7 @@ two   98.900 Array 2 a|b
 bad   98.941 Array 1 40.999
 pad   98.941 Array 1 40.999
 exact 98.941 Array 2 a|b
+liar  98.900 Array 1 a LIAR
 ```
 
 r[class.commandcontext.raise.once]
