@@ -102,9 +102,13 @@ fewer where the address space is limited, or where the system gives no further
 thread: the thread that waits for the callback then runs the others, and the
 call's activity goes on only once that thread has left each nested construct it
 entered meanwhile. A construct there that waits for that activity waits until
-its wait ends some other way, or for ever. ooRexx begins every callback, and
-lets each call's activity go on, at once. The tests of this rule need a call
-that blocks, so they run outside this page.
+its wait ends some other way, or for ever. Each blocked call, and each thread
+that runs the others, takes 192 MiB of address space, so a few calls can use up
+what the process has: from about eight at once on a 32-bit platform, or 24 under
+a limit of 8 GiB, a call may raise SYNTAX 48.1, and a callback's wait for a
+guard lock may end the program with exit code 120 or last for ever. ooRexx
+begins every callback, and lets each call's activity go on, at once. The tests
+of this rule need a call that blocks, so they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
