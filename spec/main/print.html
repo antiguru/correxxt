@@ -11288,14 +11288,16 @@ for an object whose <code>REQUEST</code> is private, or whose <code>MAKESTRING</
 method is private and would be sent, the exit code is 0 and no error is
 raised. A string that has the form of a
 <a href="instructions/../conventions.html#r-conv.whole.form">whole-number argument</a>, and that is a whole number from
--2147483648 to 2147483647, is handed to the host as that integer. Blanks
-around the number, an exponent, and a decimal part of zeros do not matter. An
+-2147483648 to 2147483647 once it is rounded to 20 significant digits, is
+handed to the host as that integer. Blanks around the number, an exponent, a
+decimal part of zeros, and a decimal part that the rounding takes away do not
+matter: <code>12.00000000000000001</code> has 19 digits and gives 0, while
+<code>12.0000000000000000001</code> has 21 and gives 12. An
 integer from 0 to 255 is the exit status itself. What a host makes of an
 integer outside 0 to 255 is not specified. Any other
 value gives the exit code 0 and raises no error: no value, a fraction, a
 string that is no number, a whole number outside the 32-bit range, and an
-object whose string is none of these. A string of more than 18 digits, zeros
-included, is not specified.</p>
+object whose string is none of these.</p>
 <blockquote>
 <p><strong>Note.</strong> Unix-like hosts keep the low eight bits of the integer, so that
 257 and -1 give 1 and 255; another host may report the integer as it is.
@@ -11344,6 +11346,14 @@ exit 5
 </code></pre>
 <pre><code class="language-output rc=7"></code></pre>
 <p class="example-status">No output. Exit code 7.</p>
+<pre><code class="language-rexx">exit 12.00000000000000001
+</code></pre>
+<pre><code class="language-output rc=0"></code></pre>
+<p class="example-status">No output.</p>
+<pre><code class="language-rexx">exit '11.9999999999999999999'
+</code></pre>
+<pre><code class="language-output rc=12"></code></pre>
+<p class="example-status">No output. Exit code 12.</p>
 <pre><code class="language-rexx">exit 7.5
 </code></pre>
 <pre><code class="language-output"></code></pre>
@@ -85755,7 +85765,8 @@ and its <code>TRACELINE</code>, how far that <code>TRACELINE</code> is indented,
 <code>HASSCOPELOCK</code> and <code>SCOPELOCKCOUNT</code> of the lines that follow an <code>EXPOSE</code> in a
 method, are not specified. The <code>NAME</code> of the <code>STACKFRAME</code> of a <code>&gt;I&gt;</code> line is what
 <a href="classes/stackframe.html#r-class.stackframe.name"><code>name</code></a> answers for the level it announces, the name a
-routine was called by or the message name of a method. The first example shows
+routine was called by or the message name of a method, and its <code>ARGUMENTS</code>
+are the arguments the level was called with, also where the package's <code>::OPTIONS TRACE</code> announces it before its first clause runs. The first example shows
 each set of entries once, with the first word of the line that has it, and the
 second the <code>NAME</code> of the announcements.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.sink~new)
@@ -85852,11 +85863,12 @@ exit
 .traceobject~option = 'P'
 .traceobject~collector = log
 call oha
-call 'Oha'
-x = .o~new~m
+call 'Oha' 7
+x = .o~new~m(4, 5)
 .traceobject~collector = .nil
 do t over log
-  if t~traceline~word(1) = '&gt;I&gt;' then say t~stackframe~type t~stackframe~name
+  if t~traceline~word(1) = '&gt;I&gt;' then
+    say t~stackframe~type t~stackframe~name t~stackframe~arguments~items
 end
 exit
 ::routine oha
@@ -85866,9 +85878,9 @@ exit
   return 1
 ::options trace label
 </code></pre>
-<pre><code class="language-output">ROUTINE OHA
-ROUTINE Oha
-METHOD M
+<pre><code class="language-output">ROUTINE OHA 0
+ROUTINE Oha 1
+METHOD M 2
 </code></pre>
 <h2 id="class-attributes-1"><a class="header" href="#class-attributes-1">Class attributes</a></h2>
 <div class="rule" id="r-class.traceobject.collector"><a href="classes/traceobject.html#r-class.traceobject.collector">[class.traceobject.collector]</a></div>
@@ -126296,7 +126308,10 @@ handle. A <code>timeout</code> that is <code>0</code> or omitted sets no limit: 
 when a post is there. A <code>timeout</code> above <code>0</code> is a limit, and the call does not
 answer <code>121</code> before at least that long has gone by; how much longer it takes
 is not specified. A <code>timeout</code> below <code>0</code> makes the call answer <code>0</code> at once,
-without a wait and without using a post, whether the semaphore has one or not.
+without a wait and without using a post, whether the semaphore has one or not,
+for any handle whose number names an open semaphore of either kind, however the
+number is written (with blanks, a sign or a decimal part); a handle whose number
+names no open semaphore answers <code>6</code>.
 A wait that a HALT ends (<a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
 ends</a>) ends at once without using a post: with no
 limit it answers <code>0</code>, as ooRexx's does when a signal ends it, and with a limit
@@ -126324,7 +126339,11 @@ numeric digits 3
 call try "SysWaitEventSem(h, 1000.4)"
 numeric digits 20
 call try "SysWaitEventSem(h, 1, 2)"
+m = SysCreateMutexSem()
 call SysCloseEventSem h
+say SysWaitEventSem(h, -1) SysWaitEventSem(h) SysWaitEventSem(m, -1),
+  SysWaitEventSem(' 'm'.0', -1)
+call SysCloseMutexSem m
 exit
 try:
   signal on syntax name e
@@ -126347,6 +126366,7 @@ e: say condition('o')~code
 88.907
 88.907
 88.922
+6 6 0 0
 </code></pre>
 <div class="rule" id="r-util.syseventsem.blocking"><a href="rexxutil/syseventsem.html#r-util.syseventsem.blocking">[util.syseventsem.blocking]</a></div>
 <p>A wait that has to wait suspends the activity that made it, and the other
@@ -126720,7 +126740,9 @@ it, so a second request by that activity waits for its whole <code>timeout</code
 a number of milliseconds from <code>-2147483648</code> to <code>2147483647</code>, where <code>0</code> or no
 <code>timeout</code> sets no limit, a value above <code>0</code> is a limit that the call does not
 answer <code>121</code> before, and a value below <code>0</code> answers <code>0</code> at once without a wait
-and without taking the lock. Any other value raises <code>SYNTAX 88.907</code>. A wait
+and without taking the lock for any handle whose number names an open
+semaphore of either kind, however the number is written, or <code>6</code> for a handle
+whose number names no open semaphore. Any other value raises <code>SYNTAX 88.907</code>. A wait
 that a HALT ends (<a href="rexxutil/../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
 ends</a>) ends at once without taking the lock, which
 stays with whoever held it: with no limit it answers <code>0</code>, as ooRexx's does when
@@ -126744,7 +126766,11 @@ call try "SysRequestMutexSem(m, 2147483648)"
 call try "SysRequestMutexSem(m, -2147483649)"
 call try "SysRequestMutexSem(m, 1, 2)"
 call try "SysRequestMutexSem()"
+e = SysCreateEventSem()
 call SysCloseMutexSem m
+say SysRequestMutexSem(m, -1) SysRequestMutexSem(m) SysRequestMutexSem(e, -1),
+  SysRequestMutexSem('+'e, -1)
+call SysCloseEventSem e
 exit
 try:
   signal on syntax name e
@@ -126767,6 +126793,7 @@ e: say condition('o')~code
 88.907
 88.922
 88.901
+6 6 0 0
 </code></pre>
 <div class="rule" id="r-util.sysmutexsem.release"><a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.release">[util.sysmutexsem.release]</a></div>
 <p>SysReleaseMutexSem makes the lock free and answers <code>0</code>. It does so whichever

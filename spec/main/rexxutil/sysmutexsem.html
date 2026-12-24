@@ -254,7 +254,9 @@ it, so a second request by that activity waits for its whole <code>timeout</code
 a number of milliseconds from <code>-2147483648</code> to <code>2147483647</code>, where <code>0</code> or no
 <code>timeout</code> sets no limit, a value above <code>0</code> is a limit that the call does not
 answer <code>121</code> before, and a value below <code>0</code> answers <code>0</code> at once without a wait
-and without taking the lock. Any other value raises <code>SYNTAX 88.907</code>. A wait
+and without taking the lock for any handle whose number names an open
+semaphore of either kind, however the number is written, or <code>6</code> for a handle
+whose number names no open semaphore. Any other value raises <code>SYNTAX 88.907</code>. A wait
 that a HALT ends (<a href="../concurrency/halt.html#r-conc.halt.deviation.10">the rule for the waits a HALT
 ends</a>) ends at once without taking the lock, which
 stays with whoever held it: with no limit it answers <code>0</code>, as ooRexx's does when
@@ -278,7 +280,11 @@ call try "SysRequestMutexSem(m, 2147483648)"
 call try "SysRequestMutexSem(m, -2147483649)"
 call try "SysRequestMutexSem(m, 1, 2)"
 call try "SysRequestMutexSem()"
+e = SysCreateEventSem()
 call SysCloseMutexSem m
+say SysRequestMutexSem(m, -1) SysRequestMutexSem(m) SysRequestMutexSem(e, -1),
+  SysRequestMutexSem('+'e, -1)
+call SysCloseEventSem e
 exit
 try:
   signal on syntax name e
@@ -301,6 +307,7 @@ e: say condition('o')~code
 88.907
 88.922
 88.901
+6 6 0 0
 </code></pre>
 <div class="rule" id="r-util.sysmutexsem.release"><a href="#r-util.sysmutexsem.release">[util.sysmutexsem.release]</a></div>
 <p>SysReleaseMutexSem makes the lock free and answers <code>0</code>. It does so whichever
