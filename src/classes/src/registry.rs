@@ -191,7 +191,7 @@ impl ClassRegistry {
 
     /// Every class for which [`ClassTables::owes_uninit`] holds, in the order in
     /// which the end of a program sends them the message
-    /// (`env.invocation.uninit.classes`), and records them all as done.
+    /// ([`place_at_end`]), and records them all as done.
     pub fn take_owed_uninits(&mut self) -> Vec<ObjRef> {
         let mut owed = self.tables.take_owed_by_turn();
         // This sort keeps the order of classes with the same place.

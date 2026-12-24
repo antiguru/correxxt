@@ -66,9 +66,10 @@ answer rather than an order, such as which of several entries at one index `at`
 answers, the program keeps that line out of the differential, and a test of
 correxxt alone asserts it.
 
-The order in which class objects are sent `UNINIT` when a program ends is fixed
-(`r[env.invocation.uninit.classes]`), and the `lang/uninit_class_*.rex` programs
-print it. The order of other objects is not, nor is it whether an object or a
+The order in which objects are sent `UNINIT` when a program ends is not specified
+(`r[env.invocation.uninit]`). For a few class objects it is the same in both
+interpreters (`src/classes/src/ending.rs`), and the `lang/uninit_class_*.rex`
+programs print it. For other objects it is not, nor is it whether an object or a
 class goes first, so a program whose end sends `UNINIT` to more than one object,
 or to an object and a class, stays out of the differential.
 

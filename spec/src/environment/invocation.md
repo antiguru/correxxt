@@ -308,8 +308,7 @@ local directory, or another object that it can reach. An object that is held
 when the main program ends is therefore not sent it before the end. It is not
 specified whether or when an object that the program has stopped referring to
 is sent `UNINIT`, whether the objects that are left when the main program ends
-are sent it, or in what order, except for [class
-objects](r:env.invocation.uninit.classes). The first example holds three objects of a
+are sent it, or in what order. The first example holds three objects of a
 class whose `UNINIT` counts the messages it gets: while they are held, the
 count is 0 however often storage is reclaimed ([GC](r:bif.gc.args)), and after
 one is dropped the count is at most 1. In the second, the `UNINIT` of the
@@ -363,63 +362,11 @@ say 'at most once:' (.environment~count <= 1)
 at most once: 1
 ```
 
-r[env.invocation.uninit.classes]
-When the main program ends, each class object that is left and has a class
-method `UNINIT` is sent it, in an order that follows from the ids of the classes
-([ID](r:class.class.id)). The place of a class is a number from 0 to 16: starting
-from 0, for each byte of the id the value so far is multiplied by 31 and the byte
-is added as a number from -128 to 127, modulo 2\*\*64, and the place is the
-remainder of the result, taken as an unsigned number, after division by 17. The
-classes go by ascending place. Those with the same place go in the order in which
-they came to have the method, which for most is the order in which they were
-made. When one change gives the method to several classes, as `inherit` does for a
-class with subclasses, the class itself has it first. Its subclasses follow, the
-one made last first, and each is followed directly by its own subclasses in the
-same way. A class that loses the method, as with `uninherit`, and gets it again
-has the turn of the first time. It makes no difference whether a directive or a
-message such as `subclass` made the class. When an object and a class are both
-sent `UNINIT` at the end, which of them is first is not specified. In a program
-with more than 20 such classes ooRexx can use another order, and a program should
-not rely on one. In the first example, the places of A, B, C and D are 14, 15, 16
-and 0. In the second, those of QQ and ZED are both 8, and QQ comes to have the
-method after ZED.
-
-```rexx
-say 'end'
-::class c
-::method uninit class
-  say self~id
-::class b subclass c
-::class a subclass c
-::class d subclass c
-```
-
-```output
-end
-D
-A
-B
-C
-```
-
-```rexx
-.qq~inherit(.mx)
-say 'end'
-::class qq
-::class zed
-::method uninit class
-  say self~id
-::class mx mixinclass object
-::method uninit class
-  say self~id
-```
-
-```output
-end
-ZED
-QQ
-MX
-```
+> At the end of a program with up to 20 classes that have a class method
+> `UNINIT`, correxxt sends it to them in the order that ooRexx mostly has.
+> With more of them, or after many objects with an `UNINIT`, the order of
+> ooRexx itself changes, even with the directory that the program is in. A
+> program should not rely on any order.
 
 r[env.invocation.end.uninit]
 An `EXIT`, or an error that no trap handles, in the `UNINIT` method of an

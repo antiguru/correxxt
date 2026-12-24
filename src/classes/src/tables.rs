@@ -1104,7 +1104,7 @@ impl ClassTables {
     }
 
     /// [`Self::give_uninit_turn`] for a class and every one that follows it, after
-    /// a change to all of them at once (`env.invocation.uninit.classes`): the
+    /// a change to all of them at once: the
     /// class itself comes first, then its subclasses, the last one made first,
     /// each with its own directly behind it.
     fn give_uninit_turns(&mut self, slot: Slot) {

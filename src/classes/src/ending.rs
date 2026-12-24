@@ -4,8 +4,11 @@
 const PLACES: u64 = 17;
 
 /// The place of `name`, a number below 17, where the end of a program goes
-/// through things by their names (`env.invocation.uninit.classes`). Every byte
+/// through things by their names. Those with a lower place go first. Every byte
 /// counts, so the same letters in another case can have another place.
+///
+/// No rule fixes this order (`env.invocation.uninit`). It is the one that ooRexx
+/// has with a few of them.
 pub fn place_at_end(name: &[u8]) -> u64 {
     let value = name.iter().fold(0_u64, |value, byte| {
         let byte = i64::from(byte.cast_signed()).cast_unsigned();
