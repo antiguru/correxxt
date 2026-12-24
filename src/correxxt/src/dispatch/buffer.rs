@@ -1531,7 +1531,7 @@ pub(super) fn replace_at_plan(
         replaced = contents - begin;
     }
     let kept = if begin > contents { begin } else { contents };
-    (replaced, kept - replaced + new_len)
+    (replaced, (kept - replaced).saturating_add(new_len))
 }
 
 /// [`replace_at_plan`]'s assembly: the front padded out to `begin`, then
