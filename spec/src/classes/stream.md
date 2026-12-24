@@ -587,6 +587,36 @@ three two three
 4
 ```
 
+r[class.stream.standard.unbuffered]
+An instance named `STDOUT` or `STDERR`, with or without a colon after it and
+in any case, writes each string to the standard output or error as it is
+written, whatever the options of its `open`, so its output keeps its order
+among what SAY, trace output and other such instances write there, and none of
+it is lost when the program ends without closing it. A write that the
+descriptor refuses fails as it is made, and a close then has nothing left to
+write and answers `READY:`.
+
+```rexx
+o = .stream~new('STDOUT')
+o~lineout('one')
+say 'two'
+p = .stream~new('stdout:')
+p~open('write')
+p~charout('three ')
+o~lineout('four')
+call lineout 'STDOUT', 'five'
+q = .stream~new('STDOUT')
+q~lineout('six')
+```
+
+```output
+one
+two
+three four
+five
+six
+```
+
 ## What the stream functions do
 
 r[class.stream.builtins]
@@ -611,8 +641,7 @@ strings. A method with no counterpart among the functions, or whose messages
 another rule states, has a rule of its own. The Deviations that the rules of
 the functions state hold for the methods that do the same:
 [49](r:bif.stream.deviation.49), [56](r:bif.lineout.deviation.56), [57](r:bif.stream.deviation.57),
-[60](r:bif.lineout.deviation.60), [74](r:bif.stream.deviation.74),
-[79](r:bif.stream.deviation.79), [98](r:bif.stream.deviation.98),
+[60](r:bif.lineout.deviation.60), [79](r:bif.stream.deviation.79), [98](r:bif.stream.deviation.98),
 [99](r:bif.index.stream.notready.deviation.99) and
 [100](r:bif.stream.deviation.100). Those of `lines` and the invalid `seek`
 have rules of their own below, [58](r:class.stream.deviation.58) and
@@ -1471,7 +1500,7 @@ the stream is not open after it, also when it was. The state is that of [the
 state rule](r:class.stream.state). Opening a stream that is open opens it
 afresh, as [the function does](r:bif.stream.open.again). When `open` with
 `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, the stream is `UNKNOWN`
-afterwards ([Deviation 145](r:bif.stream.deviation.145)).
+afterwards, as [after the command](r:bif.stream.open.binary.failed).
 
 ```rexx
 f = 'spec-stream-open-zq.tmp'

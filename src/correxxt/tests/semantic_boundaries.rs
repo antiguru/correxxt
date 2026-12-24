@@ -105,7 +105,7 @@ fn owned_stdout_position_is_empty_before_open_and_after_close() {
 }
 
 #[test]
-fn owned_stdout_aliases_keep_their_buffered_positions() {
+fn owned_stdout_aliases_write_through_at_the_oracles_positions() {
     let directory = Path::new("tests/semantic_boundaries_stdout");
     let mut cases = 0;
     for entry in std::fs::read_dir(directory).unwrap() {

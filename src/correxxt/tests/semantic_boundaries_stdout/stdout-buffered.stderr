@@ -1,6 +1,6 @@
 STDOUT held 4 sys 3
-STDOUT both 4 sys 3
+STDOUT both 4 sys 5
 STDOUT flushed 4 sys 5
-STDOUT: held 4 sys 3
-STDOUT: both 4 sys 3
-STDOUT: flushed 4 sys 5
+STDOUT: held 9 sys 8
+STDOUT: both 9 sys 10
+STDOUT: flushed 9 sys 10

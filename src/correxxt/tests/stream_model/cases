@@ -250,7 +250,7 @@ LI
 ----
 model: O_both_nobuffer=READY: READY 1 1;CO_abcd=0 READY 1 1;LO_e=0 READY 1 1;CH=1 READY 1 1;LN=1 READY 1 1;LC=1 READY 1 1;CI_2=ab READY 1 1;LI=cde READY 1 1; [-]
 
-# A buffered write to a transient stream after another (Deviation 48).
+# A buffered write to a transient stream after another.
 case name=transient-buffered-writes transient=1
 O both
 CO abc

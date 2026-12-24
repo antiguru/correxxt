@@ -445,11 +445,11 @@ sign, a leading zero, a decimal point or an exponent, or that literal's own
 value carried unchanged through variables, arguments, returns and
 collections.
 
-## 48. Writing to a transient stream
+## 48. Withdrawn
 
-A write to a transient stream never seeks. On a FIFO, ooRexx fails a write
-that follows a still-buffered write, and a close after one, with NOTREADY
-`ERROR:29`.
+A write to a transient stream never seeks, and on a FIFO a write that follows a
+still-buffered write, and a close after one, succeed, as in ooRexx since
+upstream bug #2290.
 
 ## 49. Read and write positions
 
@@ -608,11 +608,10 @@ A standard output or standard error closed when the interpreter starts is
 open on `/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
 ([rule](r:bif.lineout.deviation.73)).
 
-## 74. APPEND on a write-only file
+## 74. Withdrawn
 
-A stream opened APPEND on a file it can only write writes every line at the
-file's current end. ooRexx writes at the end as it was when opened,
-overwriting what another writer appended meanwhile.
+A stream opened WRITE on a file it can only write keeps APPEND and REPLACE, as
+in ooRexx since upstream bug #2287 ([rule](r:bif.stream.open.write-only)).
 
 ## 75. A condition raised while its CALL trap is delayed
 
@@ -667,10 +666,10 @@ ooRexx uses the default's name in both cases. SAY on an unset compound
 variable converts the default object itself on both interpreters. A trace
 value line shows the default's name.
 
-## 82. Closing LINEOUT on a FIFO
+## 82. Withdrawn
 
-A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
-([rule](r:bif.lineout.deviation.82)).
+A LINEOUT that closes a FIFO consumes no input and answers 0, as in ooRexx
+r14327 ([rule](r:bif.lineout.close.fifo)).
 
 ## 83. Withdrawn
 
@@ -1277,11 +1276,11 @@ that is not a string whose string value is one of these, such as an Array.
 ooRexx answers each of
 these as the object answered it, an object that is not a string included.
 
-## 145. The state after a failed open with BINARY and no RECLENGTH
+## 145. Withdrawn
 
-When `open` with `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, as it does
-for a file that is missing or empty, the stream is `UNKNOWN` afterwards.
-ooRexx leaves it `READY`.
+When `open` with `BINARY` and no `RECLENGTH` raises `SYNTAX 93.0`, the stream
+is `UNKNOWN` afterwards, as in ooRexx since upstream bug #2298
+([rule](r:bif.stream.open.binary.failed)).
 
 ## 146. A command string with a NUL character
 
