@@ -41,11 +41,13 @@ impl ArraySlots {
     /// The 1-based index of the last occupied slot, or 0.
     #[inline]
     pub fn last_item(&self) -> usize {
-        debug_assert_eq!(
-            self.last,
-            last_within(&self.items, self.items.len()),
-            "the cached last item disagrees with the slots"
-        );
+        if cfg!(debug_assertions) && self.items.len() <= CHECKED_LEN {
+            debug_assert_eq!(
+                self.last,
+                last_within(&self.items, self.items.len()),
+                "the cached last item disagrees with the slots"
+            );
+        }
         self.last
     }
 
@@ -242,8 +244,8 @@ impl From<Vec<Option<ObjRef>>> for ArraySlots {
     }
 }
 
-/// The most slots an array may have for a debug build to check its kept item
-/// count on a read.
+/// The most slots an array may have for a debug build to verify its kept
+/// item count or last occupied slot on a read.
 const CHECKED_LEN: usize = 4096;
 
 /// How many of `items` hold an object.
@@ -255,8 +257,17 @@ fn occupied(items: &[Option<ObjRef>]) -> usize {
 fn last_within(items: &[Option<ObjRef>], bound: usize) -> usize {
     items[..bound]
         .iter()
-        .rposition(Option::is_some)
+        .rposition(|slot| {
+            #[cfg(test)]
+            LAST_SCAN_VISITS.with(|visits| visits.set(visits.get() + 1));
+            slot.is_some()
+        })
         .map_or(0, |at| at + 1)
+}
+
+#[cfg(test)]
+thread_local! {
+    static LAST_SCAN_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -316,6 +327,24 @@ mod tests {
         assert_eq!(slots.last_item(), 1);
         slots.clear();
         assert_eq!(slots.last_item(), 0);
+    }
+
+    /// Even a debug build does not verify the cached last position by
+    /// scanning arbitrarily many trailing holes on each read.
+    #[test]
+    fn large_last_reads_do_not_scan() {
+        let mut slots = ArraySlots::empty(100_000).expect("many slots");
+        slots.set(7, some(1));
+        slots.set(3, some(2));
+        let before = super::LAST_SCAN_VISITS.with(std::cell::Cell::get);
+        for _ in 0..16 {
+            assert_eq!(slots.last_item(), 8);
+        }
+        assert_eq!(super::LAST_SCAN_VISITS.with(std::cell::Cell::get), before);
+        slots.set(7, None);
+        let before = super::LAST_SCAN_VISITS.with(std::cell::Cell::get);
+        assert_eq!(slots.last_item(), 4);
+        assert_eq!(super::LAST_SCAN_VISITS.with(std::cell::Cell::get), before);
     }
 
     /// Every write method, each followed by the count it leaves, which the

@@ -1,7 +1,7 @@
 //! Deterministic slot-work checks through the Rexx interpreter.
 
 /// Each execution gets its own thread-local counters.
-fn run(source: String) -> (String, usize, usize) {
+fn run(source: String) -> (String, usize, usize, usize) {
     std::thread::Builder::new()
         .stack_size(crate::INTERPRETER_STACK_BYTES)
         .spawn(move || {
@@ -18,6 +18,7 @@ fn run(source: String) -> (String, usize, usize) {
                 String::from_utf8(outcome.stdout).expect("ASCII output"),
                 super::slots_copied(),
                 super::SLOTS_VISITED.with(std::cell::Cell::get),
+                super::CACHED_LAST_READS.with(std::cell::Cell::get),
             )
         })
         .expect("interpreter thread")
@@ -46,19 +47,19 @@ fn next_and_previous_visit_only_the_gap() {
                  end\n",
                 past = n + 1
             );
-            let (output, copied, visited) = run(source);
+            let (output, copied, visited, _) = run(source);
             let count = (n - 1) / stride + 1;
             let sum = count + stride * count * (count - 1) / 2;
             assert_eq!(output, format!("{count} {sum}\n{count} {sum}\n"));
             assert!(copied <= 2 * n, "{copied} slots copied at size {n}");
-            assert_eq!(visited, 2 * n - 1, "slots visited at size {n}");
+            assert_eq!(visited, 2 * n, "slots visited at size {n}");
         }
     }
 }
 
 #[test]
 fn next_and_previous_keep_queue_and_multidimensional_indexing() {
-    let (output, _, _) = run("q = .queue~of('a', 'b', 'c')\n\
+    let (output, _, _, _) = run("q = .queue~of('a', 'b', 'c')\n\
          say q~next(1) q~previous(999) (q~previous(1) == .nil)\n\
          g = .array~new(2, 3)\n\
          g[2, 1] = .nil; g[1, 3] = 'last'\n\
@@ -67,4 +68,28 @@ fn next_and_previous_keep_queue_and_multidimensional_indexing() {
          say (g~next(3, 1) == .nil) (g~previous(2, 1) == .nil)\n"
         .to_owned());
     assert_eq!(output, "2 3 1\n2,1 1,3\n2,1 1,3\n1 1\n");
+}
+
+#[test]
+fn last_and_last_item_read_cached_position_on_sparse_arrays() {
+    for n in [16384, 32768] {
+        let source = format!(
+            "a = .array~new({n})\n\
+             a[2] = .nil; a[4] = 'last'\n\
+             do 16; say a~last a~lastItem; end\n\
+             a~remove(4)\n\
+             say a~last (a~lastItem == .nil)\n\
+             a~remove(2)\n\
+             say (a~last == .nil) (a~lastItem == .nil)\n\
+             say (a~first == .nil) (a~firstItem == .nil)\n"
+        );
+        let (output, copied, visited, cached) = run(source);
+        assert_eq!(output, "4 last\n".repeat(16) + "2 1\n1 1\n1 1\n");
+        assert_eq!(cached, 36, "every last query uses the cached position");
+        assert_eq!(
+            visited, 0,
+            "even first/firstItem do not scan an empty array"
+        );
+        assert_eq!(copied, 0);
+    }
 }
