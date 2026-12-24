@@ -4,8 +4,8 @@
 
 use super::collection::{
     append_slot, append_to_array_body, array_grow, array_of, array_splice, array_splice_slot,
-    dimensions_of, is_queue, item_argument, last_item, new_supplier, occupied, ordered_pairs,
-    position_in, queue_index, read_slots, same_item, slots_of, store_of, subscript_object,
+    dimensions_of, is_queue, item_argument, last_item, new_supplier, ordered_pairs, position_in,
+    queue_index, read_slots, same_item, slots_of, store_of, subscript_object,
 };
 use super::{
     Arity, BehaviourId, Body, Cleared, Failure, IndexUse, Interp, NativeMethod, ObjRef, Raised,
@@ -349,14 +349,19 @@ fn array_step(
             }
         }
     };
-    let offsets = occupied(interp, receiver)?;
+    // Positions are 1-based. A forward step starts at the slot just
+    // after it, and a backward step ends just before it. Borrow only that
+    // part of the store and stop at the first occupied slot.
+    let slots = array_slots(interp, receiver)?;
     let found = if forward {
-        offsets.into_iter().find(|offset| *offset + 1 > position)
+        let start = position.min(slots.len());
+        slots[start..]
+            .iter()
+            .position(super::slot_is_occupied)
+            .map(|offset| start + offset)
     } else {
-        offsets
-            .into_iter()
-            .rev()
-            .find(|offset| *offset + 1 < position)
+        let end = position.saturating_sub(1).min(slots.len());
+        slots[..end].iter().rposition(super::slot_is_occupied)
     };
     let Some(offset) = found else {
         return Ok(Some(ObjRef::NIL));
