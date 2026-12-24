@@ -118,6 +118,16 @@ fn a_byte_read_answers_what_is_there_without_waiting() {
     assert_eq!(input.read_bytes(1), Vec::<u8>::new());
 }
 
+/// A count beyond what memory holds answers what the input holds, as from a
+/// file, rather than ending the interpreter on the allocation.
+#[test]
+fn a_byte_read_beyond_memory_answers_what_is_there() {
+    let mut input = Input::new(ProgramInput::Bytes(b"abc".to_vec()));
+    assert_eq!(input.read_bytes(1), b"a".to_vec());
+    assert_eq!(input.read_bytes(usize::MAX), b"bc".to_vec());
+    assert_eq!(input.read_bytes(usize::MAX), Vec::<u8>::new());
+}
+
 /// A source that answers one byte per `read` and never reports the end,
 /// as a pipe with a writer still attached does.
 struct Dribble(u8);

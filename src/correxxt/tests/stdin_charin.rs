@@ -126,6 +126,22 @@ fn a_large_count_is_answered_whole() {
 
 /// A HALT that a signal asks for ends the wait as a read that fails: the
 /// state is `ERROR` and what had come is dropped. The oracle prints the same.
+/// A count beyond what memory holds answers what came before the end, as it
+/// does on a file, rather than ending the interpreter.
+// spec: bif.charin.transient
+#[test]
+fn a_count_beyond_memory_answers_what_came() {
+    let source = "call on notready name nr\n\
+                  say charin(,,99999999999) stream('stdin', 'd')\n\
+                  say .stdin~charIn(, 99999999999)~length\n\
+                  exit\n\
+                  nr: say 'notready'; return\n";
+    assert_eq!(
+        printed("stdin-charin-beyond-memory", source, &[b"hel", b"lo"]),
+        "hello NOTREADY:EOF\nnotready\n0\nnotready\n"
+    );
+}
+
 // spec: bif.charin.transient
 #[test]
 fn a_halt_ends_the_wait_as_a_failed_read() {

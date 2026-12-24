@@ -435,21 +435,30 @@ impl Input {
     /// Up to `wanted` bytes of what is buffered or readable; standard input
     /// from a pipe has been filled to the count, or to its end, before this
     /// runs ([`Interp::fill_stdin`]). Empty once there is nothing left.
+    ///
+    /// The answer is sized by what there is, never by the count, so a count
+    /// beyond what memory holds answers what has come.
     fn read_bytes(&mut self, wanted: usize) -> Vec<u8> {
-        let mut buffer = vec![0u8; wanted];
-        let read = match &mut self.source {
+        let (mut buffer, read) = match &mut self.source {
             Source::Nothing => {
                 self.exhausted = true;
                 return Vec::new();
             }
             Source::Stdin(stdin) => {
                 let count = wanted.min(stdin.buffered.len());
-                buffer[..count].copy_from_slice(&stdin.buffered[..count]);
-                stdin.buffered.drain(..count);
-                Ok(count)
+                let taken: Vec<u8> = stdin.buffered.drain(..count).collect();
+                (taken, Ok(count))
             }
             Source::File(file) => return file.read_bytes(wanted),
-            Source::Bytes(cursor) => cursor.read(&mut buffer),
+            Source::Bytes(cursor) => {
+                let left = cursor
+                    .get_ref()
+                    .len()
+                    .saturating_sub(usize::try_from(cursor.position()).unwrap_or(usize::MAX));
+                let mut buffer = vec![0u8; wanted.min(left)];
+                let read = cursor.read(&mut buffer);
+                (buffer, read)
+            }
         };
         let filled = match read {
             Ok(0) | Err(_) => {
