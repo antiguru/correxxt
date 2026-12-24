@@ -107,6 +107,12 @@ fn check(tails: &Tails, model: &Model, pool: usize, context: &dyn Fn() -> String
         .collect();
     assert_eq!(in_order, model.0, "in_order, {}", context());
     assert_eq!(tails.len(), model.0.len(), "len, {}", context());
+    assert_eq!(
+        tails.live_count(),
+        model.0.iter().filter(|(_, value)| value.is_some()).count(),
+        "live_count, {}",
+        context()
+    );
     assert_eq!(tails.is_empty(), model.0.is_empty(), "{}", context());
     assert_eq!(tails.map_len(), model.0.len(), "map_len, {}", context());
     let values: Vec<Option<ObjRef>> = tails.values().collect();
@@ -185,6 +191,8 @@ fn run(seed: u64, ops: usize) {
         counter += 1;
         let value = if rng.chance(20) {
             None
+        } else if rng.chance(10) {
+            Some(ObjRef::NIL)
         } else {
             Some(ObjRef::small_int(counter).expect("a small counter"))
         };
