@@ -223,7 +223,8 @@ fn sizes_multiply_up_to_the_limit_of_the_language() {
 
 /// `new` bounds the product of its sizes, not each size: after a size of 0, a size past the
 /// limit makes an array of no slots with that dimension, as ooRexx makes it. A first size one
-/// past the limit is let through before a size of 0, as on ooRexx, and one two past it is not.
+/// past the limit is let through before a size of 0, as on ooRexx, and one two past it is not,
+/// and is raised before a later size that is not a size.
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn a_size_past_the_limit_after_a_size_of_0_makes_an_empty_array() {
@@ -233,11 +234,14 @@ fn a_size_past_the_limit_after_a_size_of_0_makes_an_empty_array() {
          say .array~new(2, 0, big)~dimensions~makeString('L', 'x')\n\
          say try('r = .array~new(288230376151711744, 0)') try('r = .array~new(1, 288230376151711744)')\n\
          say .array~new(100000000000000001, 0)~dimensions~makeString('L', 'x')\n\
-         say try('r = .array~new(100000000000000002, 0)') try('r = .array~new(100000000000000001, 1)')";
+         say try('r = .array~new(100000000000000002, 0)') try('r = .array~new(100000000000000001, 1)')\n\
+         say try('r = .array~new(100000000000000002, 0, 1000000000000000000)'),\n\
+           try('r = .array~new(.array~of(100000000000000002, 0, -1))'),\n\
+           try('r = .array~new(0, 100000000000000002, 1000000000000000000)')";
     assert_eq!(
         output(source),
         "2 0 0 288230376151711744\n2x0x288230376151711744\n93.959 93.959\n\
-         100000000000000001x0\n93.959 93.959\n"
+         100000000000000001x0\n93.959 93.959\n93.959 93.959 93.906\n"
     );
 }
 

@@ -790,9 +790,14 @@ pub(super) fn native_array_new(
     for size in list.iter().flatten().flatten() {
         interp.roots.activity_mut().push_temp(*size);
     }
+    // The product so far is checked as each size is read, so a product past
+    // the limit is raised before a later size that is not a size.
     let mut sizes = Vec::new();
+    let mut product = 1;
     for (size, position) in list.as_deref().unwrap_or(args).iter().zip(1..) {
-        sizes.push(array_size_argument(interp, *size, position)?);
+        let size = array_size_argument(interp, *size, position)?;
+        product = grown_array_size(product, size)?;
+        sizes.push(size);
     }
     let (dimensions, slot_count) = match sizes[..] {
         [] if list.is_none() => (None, 0),
