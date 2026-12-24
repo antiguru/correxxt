@@ -13,14 +13,45 @@ use crate::keywords;
 use crate::symbols::{SymbolId, SymbolTable};
 use crate::token::{SymbolKind, Token, TokenKind};
 
+// Keep a SymbolId key in ordinary builds. Test builds use the same key
+// operations, with a counter for each hash or equality check (not each
+// set method call). A linear-scan regression must count each comparison.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(test), derive(PartialEq, Eq, Hash))]
+pub(super) struct GuardName(SymbolId);
+
+#[cfg(test)]
+thread_local! {
+    static GUARD_PROBES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+impl PartialEq for GuardName {
+    fn eq(&self, other: &Self) -> bool {
+        GUARD_PROBES.with(|p| p.set(p.get() + 1));
+        self.0 == other.0
+    }
+}
+
+#[cfg(test)]
+impl Eq for GuardName {}
+
+#[cfg(test)]
+impl std::hash::Hash for GuardName {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        GUARD_PROBES.with(|p| p.set(p.get() + 1));
+        self.0.hash(state);
+    }
+}
+
 /// The variables of a body that belong to its object.
 pub(super) enum Exposed {
     /// None: the body starts with neither EXPOSE nor USE LOCAL.
     None,
     /// The simple variables and stems that an EXPOSE lists.
-    Listed(FxHashSet<SymbolId>),
+    Listed(FxHashSet<GuardName>),
     /// All but those that a USE LOCAL lists and [`ALWAYS_LOCAL`] (instr.use.local).
-    AllBut(FxHashSet<SymbolId>),
+    AllBut(FxHashSet<GuardName>),
 }
 
 /// The variables that USE LOCAL leaves to the method.
@@ -28,9 +59,9 @@ const ALWAYS_LOCAL: [&str; 5] = ["RC", "RESULT", "SIGL", "SELF", "SUPER"];
 
 impl Exposed {
     /// The variables that `variables` lists outside of parentheses.
-    fn listed(variables: &[VariableRef]) -> FxHashSet<SymbolId> {
+    fn listed(variables: &[VariableRef]) -> FxHashSet<GuardName> {
         let direct = variables.iter().filter_map(|variable| match *variable {
-            VariableRef::Direct(id) => Some(id),
+            VariableRef::Direct(id) => Some(GuardName(id)),
             VariableRef::Indirect(_) => None,
         });
         direct.collect()
@@ -40,9 +71,9 @@ impl Exposed {
     fn contains(&self, name: SymbolId, symbols: &SymbolTable) -> bool {
         match self {
             Exposed::None => false,
-            Exposed::Listed(names) => names.contains(&name),
+            Exposed::Listed(names) => names.contains(&GuardName(name)),
             Exposed::AllBut(names) => {
-                !names.contains(&name) && !ALWAYS_LOCAL.contains(&symbols.name(name))
+                !names.contains(&GuardName(name)) && !ALWAYS_LOCAL.contains(&symbols.name(name))
             }
         }
     }
@@ -169,7 +200,9 @@ impl BodyReader<'_, '_, '_, '_> {
         let mut watched = Vec::new();
         for id in names {
             for part in self.parts(id) {
-                if self.exposed.contains(part, self.parser.symbols()) && seen.insert(part) {
+                if self.exposed.contains(part, self.parser.symbols())
+                    && seen.insert(GuardName(part))
+                {
                     watched.push(self.name(part));
                 }
             }
@@ -195,5 +228,64 @@ impl BodyReader<'_, '_, '_, '_> {
             .chain(variables)
             .map(|name| self.parser.symbols_mut().intern(name))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GUARD_PROBES;
+    use crate::keywords;
+    use crate::{
+        Bounds, ExprParser, InstructionKind, ProgramSource, SourceKind, Tokens, read_body,
+    };
+    use std::fmt::Write;
+
+    #[test]
+    fn guard_many_exposed_or_local_names_use_linear_membership_work() {
+        const N: usize = 256;
+        for local in [false, true] {
+            let mut text = if local { "use local" } else { "expose" }.to_owned();
+            for i in 0..N {
+                write!(text, " x{i}").unwrap();
+            }
+            text.push_str("\nguard on when f(");
+            // Each name appears twice, in descending order. EXPOSE watches
+            // x0..x(N-1); USE LOCAL watches just xN, since all others are local.
+            for i in (0..=N).rev() {
+                write!(text, "x{i},x{i},").unwrap();
+            }
+            text.push_str("1)");
+            let len = text.len();
+            let source = ProgramSource::new(text.into_bytes(), SourceKind::Program);
+            let mut symbols = keywords::symbols();
+            let tokens = Tokens::scan(&source, &mut symbols);
+            GUARD_PROBES.with(|p| p.set(0));
+            let body = read_body(&mut tokens.reader(), &mut ExprParser::new(&mut symbols))
+                .expect("no error");
+            assert_eq!(
+                body.check(Bounds {
+                    text: len,
+                    symbols: symbols.len()
+                }),
+                Ok(())
+            );
+            let InstructionKind::Guard(guard) = &body.instructions[1].kind else {
+                panic!("no GUARD");
+            };
+            let expected = if local {
+                vec![format!("X{N}").into_bytes().into_boxed_slice()]
+            } else {
+                (0..N)
+                    .rev()
+                    .map(|i| format!("X{i}").into_bytes().into_boxed_slice())
+                    .collect()
+            };
+            assert_eq!(guard.watched, expected);
+            let probes = GUARD_PROBES.with(std::cell::Cell::get);
+            assert!(
+                probes <= 16 * (N + 1),
+                "GUARD name work for local={local}: {probes} operations"
+            );
+        }
     }
 }
