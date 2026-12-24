@@ -425,6 +425,8 @@ impl Surface for Interp {
         let upper = name.to_ascii_uppercase();
         match classify(&upper) {
             SymbolKind::Bad => None,
+            // An environment symbol names no variable.
+            SymbolKind::Literal if upper[0] == b'.' => None,
             // A constant symbol is its own value.
             SymbolKind::Numeric | SymbolKind::Literal => Some(self.text(&upper)),
             SymbolKind::LiteralDot => self.dot_variable(&upper).ok(),

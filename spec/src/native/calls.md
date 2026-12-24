@@ -1470,6 +1470,44 @@ LIT (unset)
 inner LIT
 ```
 
+r[native.calls.variables.symbols]
+An environment symbol, which starts with a period and is no number, names no
+variable: it reads as none, whatever the environment has under it, and setting
+or dropping it does nothing. Any other symbol that starts with a digit or a
+period, a single period included, reads as itself in upper case, and setting
+or dropping it does nothing either. A name that is no symbol reads as none.
+
+```rexx
+do name over .array~of('.nil', '.true', '.foo', '..', '.5', '5', '1x', '.', 'a b')
+  call fxsetvar name, 'new'
+  call fxdropvar name
+  say name fxgetvar(name)
+end
+say .nil .true
+::requires 'specfixture' LIBRARY
+```
+
+```output
+.nil (unset)
+.true (unset)
+.foo (unset)
+.. (unset)
+.5 .5
+5 5
+1x 1X
+. .
+a b (unset)
+The NIL object 1
+```
+
+r[native.calls.variables.pool]
+`RexxVariablePool` answers a request that names an environment symbol
+symbolically with `RXSHV_NEWV`. `RXSHV_SYFET` gives the string value of what
+the symbol names where the caller runs, and `RXSHV_SYSET` and `RXSHV_SYDRO` do
+nothing. For a request that names it directly, and for any request that names a
+number, another symbol that starts with a digit, or a single period, the answer
+is `RXSHV_BADN`.
+
 r[native.calls.numeric]
 A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.
 
