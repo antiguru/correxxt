@@ -1151,6 +1151,58 @@ fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
     );
 }
 
+/// A signal that comes while a Sys function runs asks for a HALT at the end of
+/// the clause that calls it, which ends the program where no trap takes it.
+/// The search reads a pipe that a shell holds open past the signal. The sleep
+/// before it writes out the readiness line.
+// spec: conc.halt.signal.call
+#[test]
+fn sigint_during_a_long_sys_function_halts_at_the_end_of_its_clause() {
+    halts_after(
+        "search",
+        "address system 'mkfifo pipe; (exec 3>pipe; sleep 1) > /dev/null 2>&1 &'\nsay 'a'; call SysSleep 0.01\n\
+         call SysFileSearch 'text', 'pipe', 'found.'\nsay 'b'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(300)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\n".to_string(),
+            stderr: expand(
+                "     3 *-* call SysFileSearch 'text', 'pipe', 'found.'\n\
+                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// As [`sigint_during_a_long_sys_function_halts_at_the_end_of_its_clause`],
+/// for a method of a library that correxxt runs in Rust. The clause calls it
+/// many times, so that the signal comes during one of the calls.
+// spec: conc.halt.signal.call
+#[test]
+fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
+    let matches = "r~match(t) ".repeat(16);
+    halts_after(
+        "match",
+        &format!(
+            "signal on halt name stopped\nr = .RegularExpression~new('(a|b)*c')\n\
+             t = copies('ab', 1000000)\nsay 'a'; call SysSleep 0.01\nx = {matches}\nsay 'b'\nexit\n\
+             stopped: say 'stopped at' sigl\n::requires 'rxregexp.cls'\n"
+        ),
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped at 5\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// A command that a handler written in Rexx forwards to the native SYSTEM
 /// handler (`r[class.nativecommandhandler.command]`) waits for its child in
 /// the method that forwards it; a signal during that wait ends it as it ends a command's issued

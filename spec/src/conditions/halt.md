@@ -23,7 +23,8 @@ the instructions chapter.
 r[cond.halt.raise]
 HALT is raised by a request that the host makes, and by a RAISE instruction
 that names it. Which host requests exist, and after which clause one is
-noticed, is not specified; where a noticed request is raised is specified
+noticed, is not specified, except for [a request made during a
+call](r:conc.halt.signal.call); where a noticed request is raised is specified
 [below](r:cond.halt.raise.handlers). On Linux, SIGINT and SIGTERM are such requests
 ([the signal rule](r:conc.halt.signal)). The condition has no description
 unless the RAISE instruction gave one with DESCRIPTION, so `CONDITION('D')`
