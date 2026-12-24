@@ -1423,12 +1423,15 @@ LIT (unset)
 inner LIT
 </code></pre>
 <div class="rule" id="r-native.calls.variables.symbols"><a href="#r-native.calls.variables.symbols">[native.calls.variables.symbols]</a></div>
-<p>An environment symbol, which starts with a period and is no number, names no
-variable: it reads as none, whatever the environment has under it, and setting
-or dropping it does nothing. Any other symbol that starts with a digit or a
-period, a single period included, reads as itself in upper case, and setting
-or dropping it does nothing either. A name that is no symbol reads as none.</p>
-<pre><code class="language-rexx">do name over .array~of('.nil', '.true', '.foo', '..', '.5', '5', '1x', '.', 'a b')
+<p>An environment symbol names no variable: it reads as none, whatever the
+environment has under it, and setting or dropping it does nothing. It is a
+symbol that starts with a period, unless it is a period alone, a
+<a href="../lexical/symbols.html#r-lex.symbols.number">number</a>, or a number but for the digits missing before
+its <code>E</code>, after it or both, as <code>.E5</code>, <code>.5E</code> and <code>.E</code> are. Any other symbol that
+starts with a digit or a period reads as itself in upper case, and setting or
+dropping it does nothing either. A name that is no symbol reads as none.</p>
+<pre><code class="language-rexx">do name over .array~of('.nil', '.true', '.foo', '..', '.1E5V', '.5', '.E', '.e5', '.5E',,
+    '5', '1x', '.', 'a b')
   call fxsetvar name, 'new'
   call fxdropvar name
   say name fxgetvar(name)
@@ -1440,7 +1443,11 @@ say .nil .true
 .true (unset)
 .foo (unset)
 .. (unset)
+.1E5V (unset)
 .5 .5
+.E .E
+.e5 .E5
+.5E .5E
 5 5
 1x 1X
 . .
@@ -1448,12 +1455,12 @@ a b (unset)
 The NIL object 1
 </code></pre>
 <div class="rule" id="r-native.calls.variables.pool"><a href="#r-native.calls.variables.pool">[native.calls.variables.pool]</a></div>
-<p><code>RexxVariablePool</code> answers a request that names an environment symbol
-symbolically with <code>RXSHV_NEWV</code>. <code>RXSHV_SYFET</code> gives the string value of what
-the symbol names where the caller runs, and <code>RXSHV_SYSET</code> and <code>RXSHV_SYDRO</code> do
-nothing. For a request that names it directly, and for any request that names a
-number, another symbol that starts with a digit, or a single period, the answer
-is <code>RXSHV_BADN</code>.</p>
+<p><code>RexxVariablePool</code> answers a request that names an <a href="#r-native.calls.variables.symbols">environment
+symbol</a> symbolically with <code>RXSHV_NEWV</code>.
+<code>RXSHV_SYFET</code> gives the string value of what the symbol names where the caller
+runs, and <code>RXSHV_SYSET</code> and <code>RXSHV_SYDRO</code> do nothing. For a request that names
+it directly, and for any request that names another symbol that starts with a
+digit or a period, the answer is <code>RXSHV_BADN</code>.</p>
 <div class="rule" id="r-native.calls.numeric"><a href="#r-native.calls.numeric">[native.calls.numeric]</a></div>
 <p>A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.</p>
 <pre><code class="language-rexx">say fxnumeric()
@@ -1617,15 +1624,12 @@ loose +s-s: held free
 <a href="../lexical/symbols.html#r-lex.symbols.kinds">symbol</a> in lower or upper case and of at most <a href="../lexical/symbols.html#r-lex.symbols.length">250
 characters</a>. Under any other name, such as one with a
 tail, a blank or a character that no symbol has, nothing is set and none is
-read, and the use does not take the lock. An <a href="../lexical/symbols.html#r-lex.symbols.environment">environment
-symbol</a> names no object variable either, but its
-use takes the lock. A symbol that starts with a period and is <a href="../lexical/symbols.html#r-lex.symbols.number">spelled like a
-number</a>, as <code>.5</code> is, does not take it, and neither do a
-period alone and a period with an <code>E</code> and only digits or nothing after it.
-Each line of the example shows a name, whether its use takes the lock, and
-what is read after the name was set.</p>
+read, and the use does not take the lock. An <a href="#r-native.calls.variables.symbols">environment
+symbol</a> names no object variable either, but
+its use takes the lock. Each line of the example shows a name, whether its use
+takes the lock, and what is read after the name was set.</p>
 <pre><code class="language-rexx">do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
-    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+    '.', '.5', '.5E2', '.E', '.E5', '.5E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
   o = .n2zqgrn~new
   w = .n2zqwatchn~new(o)
   o~ops('vs', name, w, 'LOOK')
@@ -1669,6 +1673,8 @@ end
 [.5] free (unset)
 [.5E2] free (unset)
 [.E] free (unset)
+[.E5] free (unset)
+[.5E] free (unset)
 [.V] held (unset)
 [.nil] held (unset)
 [..] held (unset)

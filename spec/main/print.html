@@ -112908,8 +112908,8 @@ else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: a wait in a callback of a library's call that
-only an activity the callback stopped while it ran a clause can end
+wait is refused at once even then: where no thread is left, a wait in a callback
+of a library's call that only the activity which the callback stopped can end
 (<a href="concurrency/../native/threads.html#r-native.threads.blocking">rule</a>). A
 wait that another process may end always goes on: one for a line of a queue that
 the API service holds, a named queue or the session queue once a command has
@@ -116601,12 +116601,15 @@ LIT (unset)
 inner LIT
 </code></pre>
 <div class="rule" id="r-native.calls.variables.symbols"><a href="native/calls.html#r-native.calls.variables.symbols">[native.calls.variables.symbols]</a></div>
-<p>An environment symbol, which starts with a period and is no number, names no
-variable: it reads as none, whatever the environment has under it, and setting
-or dropping it does nothing. Any other symbol that starts with a digit or a
-period, a single period included, reads as itself in upper case, and setting
-or dropping it does nothing either. A name that is no symbol reads as none.</p>
-<pre><code class="language-rexx">do name over .array~of('.nil', '.true', '.foo', '..', '.5', '5', '1x', '.', 'a b')
+<p>An environment symbol names no variable: it reads as none, whatever the
+environment has under it, and setting or dropping it does nothing. It is a
+symbol that starts with a period, unless it is a period alone, a
+<a href="native/../lexical/symbols.html#r-lex.symbols.number">number</a>, or a number but for the digits missing before
+its <code>E</code>, after it or both, as <code>.E5</code>, <code>.5E</code> and <code>.E</code> are. Any other symbol that
+starts with a digit or a period reads as itself in upper case, and setting or
+dropping it does nothing either. A name that is no symbol reads as none.</p>
+<pre><code class="language-rexx">do name over .array~of('.nil', '.true', '.foo', '..', '.1E5V', '.5', '.E', '.e5', '.5E',,
+    '5', '1x', '.', 'a b')
   call fxsetvar name, 'new'
   call fxdropvar name
   say name fxgetvar(name)
@@ -116618,7 +116621,11 @@ say .nil .true
 .true (unset)
 .foo (unset)
 .. (unset)
+.1E5V (unset)
 .5 .5
+.E .E
+.e5 .E5
+.5E .5E
 5 5
 1x 1X
 . .
@@ -116626,12 +116633,12 @@ a b (unset)
 The NIL object 1
 </code></pre>
 <div class="rule" id="r-native.calls.variables.pool"><a href="native/calls.html#r-native.calls.variables.pool">[native.calls.variables.pool]</a></div>
-<p><code>RexxVariablePool</code> answers a request that names an environment symbol
-symbolically with <code>RXSHV_NEWV</code>. <code>RXSHV_SYFET</code> gives the string value of what
-the symbol names where the caller runs, and <code>RXSHV_SYSET</code> and <code>RXSHV_SYDRO</code> do
-nothing. For a request that names it directly, and for any request that names a
-number, another symbol that starts with a digit, or a single period, the answer
-is <code>RXSHV_BADN</code>.</p>
+<p><code>RexxVariablePool</code> answers a request that names an <a href="native/calls.html#r-native.calls.variables.symbols">environment
+symbol</a> symbolically with <code>RXSHV_NEWV</code>.
+<code>RXSHV_SYFET</code> gives the string value of what the symbol names where the caller
+runs, and <code>RXSHV_SYSET</code> and <code>RXSHV_SYDRO</code> do nothing. For a request that names
+it directly, and for any request that names another symbol that starts with a
+digit or a period, the answer is <code>RXSHV_BADN</code>.</p>
 <div class="rule" id="r-native.calls.numeric"><a href="native/calls.html#r-native.calls.numeric">[native.calls.numeric]</a></div>
 <p>A routine may read the caller's NUMERIC DIGITS, FUZZ and FORM.</p>
 <pre><code class="language-rexx">say fxnumeric()
@@ -116795,15 +116802,12 @@ loose +s-s: held free
 <a href="native/../lexical/symbols.html#r-lex.symbols.kinds">symbol</a> in lower or upper case and of at most <a href="native/../lexical/symbols.html#r-lex.symbols.length">250
 characters</a>. Under any other name, such as one with a
 tail, a blank or a character that no symbol has, nothing is set and none is
-read, and the use does not take the lock. An <a href="native/../lexical/symbols.html#r-lex.symbols.environment">environment
-symbol</a> names no object variable either, but its
-use takes the lock. A symbol that starts with a period and is <a href="native/../lexical/symbols.html#r-lex.symbols.number">spelled like a
-number</a>, as <code>.5</code> is, does not take it, and neither do a
-period alone and a period with an <code>E</code> and only digits or nothing after it.
-Each line of the example shows a name, whether its use takes the lock, and
-what is read after the name was set.</p>
+read, and the use does not take the lock. An <a href="native/calls.html#r-native.calls.variables.symbols">environment
+symbol</a> names no object variable either, but
+its use takes the lock. Each line of the example shows a name, whether its use
+takes the lock, and what is read after the name was set.</p>
 <pre><code class="language-rexx">do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
-    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+    '.', '.5', '.5E2', '.E', '.E5', '.5E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
   o = .n2zqgrn~new
   w = .n2zqwatchn~new(o)
   o~ops('vs', name, w, 'LOOK')
@@ -116847,6 +116851,8 @@ end
 [.5] free (unset)
 [.5E2] free (unset)
 [.E] free (unset)
+[.E5] free (unset)
+[.5E] free (unset)
 [.V] held (unset)
 [.nil] held (unset)
 [..] held (unset)
@@ -116917,72 +116923,80 @@ also where the call is made inside a nested construct, such as <code>INTERPRET</
 program that a <code>CALL</code> runs. They run as well while the interpreter waits for an
 answer from the API service: to an operation on an external data queue, a
 registration, a macrospace routine, or the search for and the call of a macro.
-This holds too for a call made while no other activity is alive, once a
-callback of it starts one, and for a call whose callbacks ran for longer than
-the slice before it blocked. A trace line's delivery that holds a guard is the
-exception: its calls and its waits for the service need not give the other
-activities a turn (<a href="native/../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation
-14</a>). It holds as well for a call made by a
-callback of a call that has blocked and has the others run on another thread,
-with a known limit: an activity that was running as that callback began, rather
-than waiting, stays stopped until the callback returns (#2080), and a wait of
-the callback that only that activity can end is refused, exit code 120. Where the
-system refuses a thread to run the others on, a callback that another thread
-makes while the call blocks runs on that thread, and a callback of the blocked
-call itself, made while that callback waits in a native call of its own, runs
-then too. A further known limit holds there: a callback sent again for a guard
-lock that another activity holds runs only once a thread can be had to run that
-activity, or once the call has returned (#1752, #2080). Once the call has
-returned, its activity goes on as a ready activity does, also while an activity
-that ran meanwhile is inside a nested construct. The tests of this rule need a
-call that blocks until another activity acts, or an API service that does not
-answer, so they run outside this page.</p>
+This holds too for a call made while no other activity is alive, once a callback
+of it starts one, and for a call whose callbacks ran for longer than the slice
+before it blocked. A trace line's delivery that holds a guard is the exception:
+its calls and its waits for the service need not give the other activities a
+turn (<a href="native/../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation 14</a>). It holds as
+well for a call made by a callback, and the activity that was running as the
+callback began goes on beside it, so that the callback can wait for that
+activity. Where no thread is left for that, as <a href="native/threads.html#r-native.threads.blocking.deviation.235">the rule of Deviation
+235</a> counts them, that activity stays
+stopped until the callback returns, and a wait of the callback that only that
+activity can end is refused, exit code 120. Where the system refuses a thread to
+run the others on, a callback that another thread makes while the call blocks
+runs on that thread, and a callback of the blocked call itself, made while that
+callback waits in a native call of its own, runs then too. A further known limit
+holds there: a callback sent again for a guard lock that another activity holds
+runs only once a thread can be had to run that activity, or once the call has
+returned (#1752). Once the call has returned, its activity goes on as a ready
+activity does, also while an activity that ran meanwhile is inside a nested
+construct. The tests of this rule need a call that blocks until another activity
+acts, or an API service that does not answer, so they run outside this page.</p>
 <div class="rule" id="r-native.threads.blocking.deviation.235"><a href="native/threads.html#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a> <a class="deviation-link" href="native/../deviations.html#deviation-235">Deviation 235</a></div>
 <p>A call or a wait for the service that has blocked for longer than a scheduling
-slice has the other activities run on another thread meanwhile; one that
-returns within the slice runs none (<a href="native/../deviations.html#deviation-235">Deviation
-235</a>).
-ooRexx runs them throughout the call. Once the blocked call has returned, its
-activity goes on as a ready activity does, also where the activity running on
-that thread is inside a nested construct, such as INTERPRET, a method that
-<code>run</code> runs or an <code>UNINIT</code> method that a collection runs. A call made by a
-callback, where the thread that lent the baton for the callback runs the
-others, is the exception: its activity goes on only once that thread has left
-each nested construct it entered meanwhile (#2080). A construct there that
-waits for that activity waits until its wait ends some other way, or for ever.
-ooRexx lets it go on at once. The tests of this rule need a call that blocks, so
-they run outside this page.</p>
+slice has the other activities run on another thread meanwhile; one that returns
+within the slice runs none (<a href="native/../deviations.html#deviation-235">Deviation 235</a>). ooRexx runs them throughout the
+call. Once the blocked call has returned, its activity goes on as a ready
+activity does, also where the activity running on that thread is inside a nested
+construct, such as INTERPRET, a method that <code>run</code> runs or an <code>UNINIT</code> method
+that a collection runs. At most 128 callbacks of calls are under way at a time,
+2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
+that the process may use. One more begins once another has returned, or after a
+second in which none has; one that a callback under way waits for, or that
+belongs to a call it made, begins at once. A call made by a callback is the
+exception once more than 256 are under way even so, 4 on a 32-bit platform and
+fewer where the address space is limited, or where the system gives no further
+thread: the thread that waits for the callback then runs the others, and the
+call's activity goes on only once that thread has left each nested construct it
+entered meanwhile. A construct there that waits for that activity waits until
+its wait ends some other way, or for ever. Each blocked call, and each thread
+that runs the others, takes 192 MiB of address space, so a few calls can use up
+what the process has: from about eight at once on a 32-bit platform, or 24 under
+a limit of 8 GiB, a call may raise SYNTAX 48.1, and a callback's wait for a
+guard lock may end the program with exit code 120 or last for ever. ooRexx
+begins every callback, and lets each call's activity go on, at once. The tests
+of this rule need a call that blocks, so they run outside this page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.178"><a href="native/threads.html#r-native.threads.attach.deviation.178">[native.threads.attach.deviation.178]</a> <a class="deviation-link" href="native/../deviations.html#deviation-178">Deviation 178</a></div>
 <p>While a message that an attached thread sends runs, the activity that was
-running when it arrived makes no progress in Rexx clauses (<a href="native/../deviations.html#deviation-178">Deviation
-178</a>).
-The message runs at that activity's next clause boundary, or during its wait or
-its call into a native library that is not built in, and the activity goes on
-only once the message has finished. A message that arrives while another runs is
-held until that one returns, waits or calls into such a library, the earliest
-first, and so is a call back into the interpreter that a routine of such a
-library makes then, among the messages in the order they arrive. So is a call
-into the interpreter that the thread which created the instance makes then:
-it counts as one more such message. One that
-arrives while another waits runs on top of it, and the earlier
-goes on only once the later has finished. A message the thread sends with
-<code>SendMessage</code> or one of its variants, whose method needs at its entry a guard
-lock a stopped activity holds, waits for it as in ooRexx, is sent again in the
-place in the lock's queue that its wait took when it began, and <code>TRACE</code>
-announces the method's entry once. A guard lock that a stopped activity acquires
-after a message began to wait for it counts from then as one it holds. Any other
-wait counts as one of a message that has begun, including the wait of a routine
-the thread calls with <code>CallRoutine</code> or of a method another API call sends to,
-such as the <code>MAKESTRING</code> that <code>ObjectToString</code> sends. Once a message has begun,
-a wait of it for something only a stopped activity can give never ends. A wait
-for a guard lock such an activity holds and no other message does, or for the
-completion of a message whose send it runs, is refused at once, and the program
-ends with exit code 120. Any other, such as a <code>GUARD WHEN</code>, goes on for ever,
-with a line on stderr, which says how long it has waited, once it has waited
-five seconds and nothing but a stopped activity is left to end it. In ooRexx the
-thread's messages run alongside the other activities. The tests of this rule
-need an extension of their own that sends messages by name, so they run outside
-this page.</p>
+running when it arrived makes no progress in Rexx clauses (<a href="native/../deviations.html#deviation-178">Deviation 178</a>). The
+message runs at that activity's next clause boundary, or during its wait or its
+call into a native library that is not built in, and the activity goes on only
+once the message has finished. A message that arrives while another runs is held
+until that one returns, waits or calls into such a library, the earliest first,
+and so is a call back into the interpreter that a routine of such a library
+makes then, among the messages in the order they arrive. So is a call into the
+interpreter that the thread which created the instance makes then. A message
+that arrives while another waits runs on top of it, and the earlier goes on only
+once the later has finished; a routine's call back, or the creating thread's
+call, runs beside it. A message the thread sends with <code>SendMessage</code> or one of
+its variants, whose method needs at its entry a guard lock a stopped activity
+holds, waits for it as in ooRexx, is sent again in the place in the lock's queue
+that its wait took when it began, and <code>TRACE</code> announces the method's entry once.
+A guard lock that a stopped activity acquires after a message began to wait for
+it counts from then as one it holds. Any other wait counts as one of a message
+that has begun, including the wait of a routine the thread calls with
+<code>CallRoutine</code> or of a method another API call sends to, such as the <code>MAKESTRING</code>
+that <code>ObjectToString</code> sends. Once a message has begun, a wait of it for
+something only a stopped activity can give never ends. A wait for a guard lock
+such an activity holds and no other message does, or for the completion of a
+message whose send it runs, is refused at once, and the program ends with exit
+code 120. Any other, such as a <code>GUARD WHEN</code>, goes on for ever, with a line on
+stderr, which says how long it has waited, once it has waited five seconds and
+nothing but a stopped activity is left to end it. In ooRexx the thread's
+messages run alongside the other activities. The tests of this rule need an
+extension of their own that sends messages by name, so they run outside this
+page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.177"><a href="native/threads.html#r-native.threads.attach.deviation.177">[native.threads.attach.deviation.177]</a> <a class="deviation-link" href="native/../deviations.html#deviation-177">Deviation 177</a></div>
 <p><code>DetachThread</code>, <code>HaltThread</code> and <code>SetThreadTrace</code> called through an attached
 thread's context from any other thread return at once and do nothing, and so
@@ -159618,9 +159632,9 @@ where the wait provably never ends: while no native code from outside the
 interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
 present, a thread it started may still end the wait, so the wait goes on. One
-wait is refused at once even then: a wait in a callback of a library's call that
-only an activity the callback stopped while it ran a clause can end
-(<a href="native/threads.html#r-native.threads.blocking">rule</a>, #2080). A
+wait is refused at once even then: where no thread is left, a wait in a callback
+of a library's call that only the activity which the callback stopped can end
+(<a href="native/threads.html#r-native.threads.blocking">rule</a>). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says
@@ -160837,18 +160851,18 @@ ooRexx aborts the process or hangs in these cases.</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.attach.deviation.177"><code>native.threads.attach.deviation.177</code></a>.</p>
 <h2 id="deviation-178"><a class="header" href="#deviation-178">178. A message from an attached thread stops the activity it interrupts</a></h2>
 <p>While a message that a thread attached to the interpreter sends runs, the
-activity that was running when it arrived, the main program or another, makes
-no progress in Rexx clauses. The message runs at that activity's next clause
+activity that was running when it arrived, the main program or another, makes no
+progress in Rexx clauses. The message runs at that activity's next clause
 boundary, or during a wait of the activity, such as <code>SysSleep</code>, a semaphore's
-<code>wait</code>, a guard or a message's <code>result</code>, or during a call it makes into a
-native library that is not built into the interpreter. The activity goes on
-only once the message has finished, even where its wait or its call ended
-first. A message that arrives while another runs is held until that one has
-returned, waits or calls into such a library, the earliest held first, and so
-is a call back into the interpreter that a routine of such a library makes
-then, among the messages in the order they arrive. One
-that arrives while another waits runs on top of it, and the earlier goes on
-only once the later has finished. A message the thread sends with
+<code>wait</code>, a guard or a message's <code>result</code>, or during a call it makes into a native
+library that is not built into the interpreter. The activity goes on only once
+the message has finished, even where its wait or its call ended first. A message
+that arrives while another runs is held until that one has returned, waits or
+calls into such a library, the earliest held first, and so is a call back into
+the interpreter that a routine of such a library makes then, among the messages
+in the order they arrive. A message that arrives while another waits runs on top
+of it, and the earlier goes on only once the later has finished; a library
+routine's call back runs beside it. A message the thread sends with
 <code>SendMessage</code> or one of its variants, whose method needs at its entry a guard
 lock that a stopped activity holds, waits for the lock as in ooRexx: nothing of
 the message has run yet, so the interpreter sends it again, in the place in the
@@ -160863,21 +160877,21 @@ has begun, a wait of it for something only a stopped activity can give never
 ends. Where it waits for a guard lock that such an activity holds and no other
 message does, or for the completion of a message whose send such an activity
 runs, directly or through a chain of such waits, the wait is refused at once as
-<a href="deviations.html#deviation-14">Deviation 14</a> refuses an
-inverted wait: the thread's send answers nothing, and the program, which runs
-on to its end, ends with exit code 120. Any other such wait, such as a <code>GUARD WHEN</code>, a semaphore's <code>wait</code> with no timeout, or a wait for a guard lock another
-message holds, goes on for ever. Once it has waited five seconds, and nothing
-else is left that could end it, a line on stderr says so and says how many
-seconds it has waited: no activity is ready, none is asleep but one a message
-stopped, no message is held or to be sent again, and no call is in flight but
-those the waiting messages run above. A stopped activity's sleep does not hold
-the line back, since the activity cannot go on when it wakes. A wait that
-another sleeping activity or a call in flight may still end is not reported
-until they are gone. A loop that polls for such a change runs for ever, and
-nothing is said. ooRexx runs each attached thread's messages on that thread,
-alongside the other activities, and each such program completes. Issue #681
-tracks doing the same. Holding a library routine's call back with the messages
-was ruled by the owner on 2026-12-11 (#765).</p>
+<a href="deviations.html#deviation-14">Deviation 14</a> refuses an inverted wait: the thread's send answers nothing, and
+the program, which runs on to its end, ends with exit code 120. Any other such
+wait, such as a <code>GUARD WHEN</code>, a semaphore's <code>wait</code> with no timeout, or a wait
+for a guard lock another message holds, goes on for ever. Once it has waited
+five seconds, and nothing else is left that could end it, a line on stderr says
+so and says how many seconds it has waited: no activity is ready, none is asleep
+but one a message stopped, no message is held or to be sent again, and no call
+is in flight but those the waiting messages run above. A stopped activity's
+sleep does not hold the line back, since the activity cannot go on when it
+wakes. A wait that another sleeping activity or a call in flight may still end
+is not reported until they are gone. A loop that polls for such a change runs
+for ever, and nothing is said. ooRexx runs each attached thread's messages on
+that thread, alongside the other activities, and each such program completes.
+Issue #681 tracks doing the same. Holding a library routine's call back with the
+messages was ruled by the owner on 2026-12-11 (#765).</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.attach.deviation.178"><code>native.threads.attach.deviation.178</code></a>. Cited in <a href="concurrency/locks.html">Locks</a>, <a href="native/loading.html">Loading</a>, <a href="deviations.html#deviation-14">Deviation 14</a>.</p>
 <h2 id="deviation-179"><a class="header" href="#deviation-179">179. Withdrawn</a></h2>
 <p>The language level: correxxt implements level 6.07, the level of ooRexx, and
@@ -161406,22 +161420,33 @@ UDPSocket</a>. Withdrawn on 2026-12-21.</p>
 <code>receive</code> on correxxt and on ooRexx r14230. See the <a href="oosockets/udpsocket.html#r-oosockets.udpsocket.peek.error">rule for
 UDPSocket</a>. Withdrawn on 2026-12-21.</p>
 <h2 id="deviation-235"><a class="header" href="#deviation-235">235. A blocked native call runs the others after a slice, and a callback's may return late</a></h2>
-<p>While a call into a native library that is not built in, or a wait for an
-answer of the API service, keeps an activity off the interpreter, the other
-activities run on another thread only once it has done so for longer than a
-scheduling slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">rule</a>); a call
-that returns within the slice runs no other activity. ooRexx runs each
-activity on its own thread, so the others run throughout the call. Once the
-call has returned, its activity goes on as a ready activity does, also where
-the thread running the others is inside a nested construct, such as INTERPRET,
-a method that <code>run</code> runs or an <code>UNINIT</code> method that a collection runs; ooRexx
-lets it go on at once. A call made by a callback, where the thread that lent the
-baton for the callback runs the others, goes on only once that thread has left
-each nested construct it entered meanwhile (#2080); one there that waits for
-that activity waits until its wait ends some other way, or for ever. Ruled by
-the owner on 2026-12-16 (#1701). It held every call's activity back until such a
-construct ended, until the redesign that ruling called for narrowed it; the
-owner ruled on 2026-12-23 that it stays for calls made by a callback (#2080).</p>
+<p>While a call into a native library that is not built in, or a wait for an answer
+of the API service, keeps an activity off the interpreter, the other activities
+run on another thread only once it has done so for longer than a scheduling
+slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">rule</a>); a call that returns
+within the slice runs no other activity. ooRexx runs each activity on its own
+thread, so the others run throughout the call. Once the call has returned, its
+activity goes on as a ready activity does, also where the thread running the
+others is inside a nested construct, such as INTERPRET, a method that <code>run</code> runs
+or an <code>UNINIT</code> method that a collection runs; ooRexx lets it go on at once. At
+most 128 callbacks of such calls are under way at a time, 2 on a 32-bit
+platform, and no more than one for each 1.5 GiB of address space that the
+process may use. One more begins once another has returned, or after a second in
+which none has; one that a callback under way waits for, or that belongs to a
+call it made, begins at once. Once more than 256 are under way even so, 4 on a
+32-bit platform and fewer where the address space is limited, or where the
+system gives no further thread, a call made by a callback is served by the
+thread that waits for the callback. It then goes on only once that thread has
+left each nested construct it entered meanwhile; one there that waits for that
+activity waits until its wait ends some other way, or for ever. Each blocked
+call, and each thread that runs the others, takes 192 MiB of address space, so a
+few calls can use up what the process has: from about eight at once on a 32-bit
+platform, or 24 under a limit of 8 GiB, a call may raise SYNTAX 48.1, and a
+callback's wait for a guard lock may end the program with exit code 120 or last
+for ever. ooRexx begins every callback at once. Ruled by the owner on 2026-12-16
+(#1701). It held every call's activity back until such a construct ended, until
+the redesign that ruling called for narrowed it, and then every call a callback
+made, until the owner ruled on 2026-12-24 that those go on too (#2080).</p>
 <p class="deviation-uses">Stated in <a href="native/threads.html#r-native.threads.blocking.deviation.235"><code>native.threads.blocking.deviation.235</code></a>.</p>
 <h2 id="deviation-236"><a class="header" href="#deviation-236">236. A macro package that two activities load at once is installed once</a></h2>
 <p>When a <code>::REQUIRES</code> directive, or <code>new</code> or <code>loadPackage</code> of <code>Package</code>, in one
@@ -161461,8 +161486,7 @@ a wait would be made with native code from outside the interpreter present and
 could keep the activity that runs the prologue from running; <a href="deviations.html#deviation-14">Deviation
 14</a> does not refuse a wait
 while such code is present, so the load could wait for ever. Ruled by the owner
-on 2026-12-17 (#1788); #2080 and #681, which let a buried activity run on,
-revisit it.</p>
+on 2026-12-17 (#1788); #681, which lets a buried activity run on, revisits it.</p>
 <p class="deviation-uses">Stated in <a href="environment/search.html#r-env.search.required.deviation.238"><code>env.search.required.deviation.238</code></a>.</p>
 <h2 id="deviation-239"><a class="header" href="#deviation-239">239. An answer used as a truth value is read as an IF reads it</a></h2>
 <p>Wherever an instruction or a built-in method uses the answer to a message as a
