@@ -3,208 +3,237 @@
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>correxxt_cast::CastTruncate;
 <a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span>std::io::{IsTerminal, Write};
 <a href=#5 id=5 data-nosnippet>5</a>
-<a href=#6 id=6 data-nosnippet>6</a><span class="kw">use super</span>::{Command, Program};
-<a href=#7 id=7 data-nosnippet>7</a>
-<a href=#8 id=8 data-nosnippet>8</a><span class="doccomment">/// Runs the interpreter with the launcher-supplied arguments and the
-<a href=#9 id=9 data-nosnippet>9</a>/// process's standard streams.
-<a href=#10 id=10 data-nosnippet>10</a></span><span class="kw">pub fn </span>run_cli(args: <span class="kw-2">&amp;</span>[Vec&lt;u8&gt;]) -&gt; u8 {
-<a href=#11 id=11 data-nosnippet>11</a>    <span class="kw">crate</span>::install_signal_handlers();
-<a href=#12 id=12 data-nosnippet>12</a>    <span class="kw">let </span>run = <span class="kw">match </span><span class="kw">super</span>::parse(args) {
-<a href=#13 id=13 data-nosnippet>13</a>        Command::Usage =&gt; {
-<a href=#14 id=14 data-nosnippet>14</a>            <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw">super</span>::USAGE);
-<a href=#15 id=15 data-nosnippet>15</a>            <span class="kw">return </span><span class="kw">super</span>::USAGE_STATUS;
-<a href=#16 id=16 data-nosnippet>16</a>        }
-<a href=#17 id=17 data-nosnippet>17</a>        Command::Version =&gt; {
-<a href=#18 id=18 data-nosnippet>18</a>            <span class="kw">let </span><span class="kw-2">mut </span>banner = <span class="kw">super</span>::version_banner();
-<a href=#19 id=19 data-nosnippet>19</a>            banner.push(<span class="string">b'\n'</span>);
-<a href=#20 id=20 data-nosnippet>20</a>            <span class="kw">let _ </span>= std::io::stdout().write_all(<span class="kw-2">&amp;</span>banner);
-<a href=#21 id=21 data-nosnippet>21</a>            <span class="kw">let _ </span>= std::io::stdout().flush();
-<a href=#22 id=22 data-nosnippet>22</a>            <span class="kw">return </span><span class="number">0</span>;
-<a href=#23 id=23 data-nosnippet>23</a>        }
-<a href=#24 id=24 data-nosnippet>24</a>        Command::Run(run) =&gt; run,
-<a href=#25 id=25 data-nosnippet>25</a>    };
-<a href=#26 id=26 data-nosnippet>26</a>
-<a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">let </span><span class="kw-2">mut </span>invocation = <span class="kw">crate</span>::join_command_line(<span class="kw-2">&amp;</span>run.words)
-<a href=#28 id=28 data-nosnippet>28</a>        .with_input(<span class="kw">crate</span>::ProgramInput::Stdin)
-<a href=#29 id=29 data-nosnippet>29</a>        .with_standard_transient(transient_standard_streams())
-<a href=#30 id=30 data-nosnippet>30</a>        <span class="comment">// After what native code wrote through C's streams, in that order.
-<a href=#31 id=31 data-nosnippet>31</a>        </span>.with_sinks(<span class="kw">crate</span>::Sinks {
-<a href=#32 id=32 data-nosnippet>32</a>            stdout: Box::new(|bytes| {
-<a href=#33 id=33 data-nosnippet>33</a>                <span class="kw">crate</span>::flush_c_streams();
-<a href=#34 id=34 data-nosnippet>34</a>                <span class="kw">let </span><span class="kw-2">mut </span>stdout = std::io::stdout();
-<a href=#35 id=35 data-nosnippet>35</a>                stdout.write_all(bytes).and_then(|()| stdout.flush())
-<a href=#36 id=36 data-nosnippet>36</a>            }),
-<a href=#37 id=37 data-nosnippet>37</a>            stderr: Box::new(|bytes| {
-<a href=#38 id=38 data-nosnippet>38</a>                <span class="kw">crate</span>::flush_c_streams();
-<a href=#39 id=39 data-nosnippet>39</a>                std::io::stderr().write_all(bytes)
-<a href=#40 id=40 data-nosnippet>40</a>            }),
-<a href=#41 id=41 data-nosnippet>41</a>            stdout_terminal: std::io::stdout().is_terminal(),
-<a href=#42 id=42 data-nosnippet>42</a>            unbuffered: run.unbuffered || <span class="kw">crate</span>::unbuffered_requested(),
-<a href=#43 id=43 data-nosnippet>43</a>            own_descriptors: <span class="bool-val">true</span>,
-<a href=#44 id=44 data-nosnippet>44</a>        });
-<a href=#45 id=45 data-nosnippet>45</a>
-<a href=#46 id=46 data-nosnippet>46</a>    <span class="comment">// `REXX_HASH_SEED` fixes the seed of the keyed string hash. The
-<a href=#47 id=47 data-nosnippet>47</a>    // interpreter reads it, and passes over a value it cannot read, so that
-<a href=#48 id=48 data-nosnippet>48</a>    // value is refused here. An empty value leaves the seed unset.
-<a href=#49 id=49 data-nosnippet>49</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(value) = std::env::var_os(<span class="kw">crate</span>::HASH_SEED_ENV)
-<a href=#50 id=50 data-nosnippet>50</a>        &amp;&amp; <span class="kw">let </span><span class="prelude-val">Err</span>(message) = <span class="kw">crate</span>::parse_hash_seed(value.as_encoded_bytes())
-<a href=#51 id=51 data-nosnippet>51</a>    {
-<a href=#52 id=52 data-nosnippet>52</a>        <span class="macro">eprintln!</span>(<span class="string">"rexx: {message}"</span>);
-<a href=#53 id=53 data-nosnippet>53</a>        <span class="kw">return </span><span class="number">2</span>;
-<a href=#54 id=54 data-nosnippet>54</a>    }
-<a href=#55 id=55 data-nosnippet>55</a>
-<a href=#56 id=56 data-nosnippet>56</a>    <span class="comment">// `REXX_HEAP_LIMIT` bounds the heap (r[env.invocation.heap-limit]). An
-<a href=#57 id=57 data-nosnippet>57</a>    // embedded run passes over a value it cannot read, so that value is
-<a href=#58 id=58 data-nosnippet>58</a>    // refused here.
-<a href=#59 id=59 data-nosnippet>59</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(value) = std::env::var_os(<span class="kw">crate</span>::HEAP_LIMIT_ENV)
-<a href=#60 id=60 data-nosnippet>60</a>        &amp;&amp; <span class="kw">let </span><span class="prelude-val">Err</span>(message) = <span class="kw">crate</span>::parse_heap_limit(value.as_encoded_bytes())
-<a href=#61 id=61 data-nosnippet>61</a>    {
-<a href=#62 id=62 data-nosnippet>62</a>        <span class="macro">eprintln!</span>(<span class="string">"rexx: {message}"</span>);
-<a href=#63 id=63 data-nosnippet>63</a>        <span class="kw">return </span><span class="number">2</span>;
-<a href=#64 id=64 data-nosnippet>64</a>    }
-<a href=#65 id=65 data-nosnippet>65</a>
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="comment">// `REXX_SWITCH_MODE` is the deterministic switch mode, for tests:
-<a href=#67 id=67 data-nosnippet>67</a>    // `every`, `at:K` for the program's K-th clause, or the simulation mode,
-<a href=#68 id=68 data-nosnippet>68</a>    // `sim`, `sim:SEED[,...]` or `sim:replay=FILE[,trace=FILE]`. Empty is
-<a href=#69 id=69 data-nosnippet>69</a>    // unset, as it is for `REXX_HEAP_LIMIT` and `REXX_HASH_SEED`.
-<a href=#70 id=70 data-nosnippet>70</a>    </span>invocation = <span class="kw">match </span>std::env::var(<span class="string">"REXX_SWITCH_MODE"</span>).as_deref() {
-<a href=#71 id=71 data-nosnippet>71</a>        <span class="prelude-val">Ok</span>(<span class="string">""</span>) =&gt; invocation,
-<a href=#72 id=72 data-nosnippet>72</a>        <span class="prelude-val">Ok</span>(<span class="string">"every"</span>) =&gt; invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::EveryOpportunity),
-<a href=#73 id=73 data-nosnippet>73</a>        <span class="prelude-val">Ok</span>(mode) <span class="kw">if </span>mode == <span class="string">"sim" </span>|| mode.starts_with(<span class="string">"sim:"</span>) =&gt; {
-<a href=#74 id=74 data-nosnippet>74</a>            <span class="kw">match </span><span class="kw">crate</span>::SimConfig::parse(mode) {
-<a href=#75 id=75 data-nosnippet>75</a>                <span class="prelude-val">Ok</span>(config) =&gt; {
-<a href=#76 id=76 data-nosnippet>76</a>                    <span class="kw">if </span>mode == <span class="string">"sim" </span>{
-<a href=#77 id=77 data-nosnippet>77</a>                        <span class="macro">eprintln!</span>(<span class="string">"rexx-sim: seed={}"</span>, config.seed);
-<a href=#78 id=78 data-nosnippet>78</a>                    }
-<a href=#79 id=79 data-nosnippet>79</a>                    invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::Sim(config))
-<a href=#80 id=80 data-nosnippet>80</a>                }
-<a href=#81 id=81 data-nosnippet>81</a>                <span class="prelude-val">Err</span>(error) =&gt; {
-<a href=#82 id=82 data-nosnippet>82</a>                    <span class="macro">eprintln!</span>(<span class="string">"rexx: REXX_SWITCH_MODE: {error}"</span>);
-<a href=#83 id=83 data-nosnippet>83</a>                    <span class="kw">return </span><span class="number">2</span>;
-<a href=#84 id=84 data-nosnippet>84</a>                }
-<a href=#85 id=85 data-nosnippet>85</a>            }
-<a href=#86 id=86 data-nosnippet>86</a>        }
-<a href=#87 id=87 data-nosnippet>87</a>        <span class="prelude-val">Ok</span>(mode) =&gt; <span class="kw">match </span>mode.strip_prefix(<span class="string">"at:"</span>).map(str::parse) {
-<a href=#88 id=88 data-nosnippet>88</a>            <span class="prelude-val">Some</span>(<span class="prelude-val">Ok</span>(clause)) =&gt; invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::AtClause(clause)),
-<a href=#89 id=89 data-nosnippet>89</a>            <span class="kw">_ </span>=&gt; {
-<a href=#90 id=90 data-nosnippet>90</a>                <span class="macro">eprintln!</span>(
-<a href=#91 id=91 data-nosnippet>91</a>                    <span class="string">"rexx: REXX_SWITCH_MODE is `every`, `at:K` or `sim[:SEED,...]`, not `{mode}`"
-<a href=#92 id=92 data-nosnippet>92</a>                </span>);
-<a href=#93 id=93 data-nosnippet>93</a>                <span class="kw">return </span><span class="number">2</span>;
-<a href=#94 id=94 data-nosnippet>94</a>            }
-<a href=#95 id=95 data-nosnippet>95</a>        },
-<a href=#96 id=96 data-nosnippet>96</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; invocation,
-<a href=#97 id=97 data-nosnippet>97</a>    };
-<a href=#98 id=98 data-nosnippet>98</a>
-<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>(outcome, instore) = <span class="kw">match </span>run.program {
-<a href=#100 id=100 data-nosnippet>100</a>        Program::Instore(text) =&gt; (
-<a href=#101 id=101 data-nosnippet>101</a>            <span class="kw">crate</span>::run_program_named(<span class="string">b"INSTORE"</span>, text, invocation.without_syscargs()),
-<a href=#102 id=102 data-nosnippet>102</a>            <span class="bool-val">true</span>,
-<a href=#103 id=103 data-nosnippet>103</a>        ),
-<a href=#104 id=104 data-nosnippet>104</a>        Program::File(name) =&gt; {
-<a href=#105 id=105 data-nosnippet>105</a>            invocation = invocation.with_syscargs(run.syscargs, run.syscargs_base);
-<a href=#106 id=106 data-nosnippet>106</a>            <span class="kw">let </span>options = run.default_options.is_some();
-<a href=#107 id=107 data-nosnippet>107</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>((directive, count)) = run.default_options {
-<a href=#108 id=108 data-nosnippet>108</a>                invocation = invocation.with_default_options(directive, count);
-<a href=#109 id=109 data-nosnippet>109</a>            }
-<a href=#110 id=110 data-nosnippet>110</a>            <span class="kw">match </span><span class="kw">super</span>::load(<span class="kw-2">&amp;</span>name) {
-<a href=#111 id=111 data-nosnippet>111</a>                <span class="prelude-val">Ok</span>((found, text)) =&gt; (
-<a href=#112 id=112 data-nosnippet>112</a>                    <span class="kw">crate</span>::run_program_named(
-<a href=#113 id=113 data-nosnippet>113</a>                        found.as_os_str().as_encoded_bytes(),
-<a href=#114 id=114 data-nosnippet>114</a>                        text,
-<a href=#115 id=115 data-nosnippet>115</a>                        invocation,
-<a href=#116 id=116 data-nosnippet>116</a>                    ),
-<a href=#117 id=117 data-nosnippet>117</a>                    <span class="bool-val">false</span>,
-<a href=#118 id=118 data-nosnippet>118</a>                ),
-<a href=#119 id=119 data-nosnippet>119</a>                <span class="comment">// The oracle sends `-o`'s options before it looks for the
-<a href=#120 id=120 data-nosnippet>120</a>                // program, so their failure is the one reported. An empty
-<a href=#121 id=121 data-nosnippet>121</a>                // program runs nothing but that send.
-<a href=#122 id=122 data-nosnippet>122</a>                </span><span class="prelude-val">Err</span>(failure) <span class="kw">if </span>options =&gt; {
-<a href=#123 id=123 data-nosnippet>123</a>                    <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_named(<span class="string">b""</span>, Vec::new(), invocation);
-<a href=#124 id=124 data-nosnippet>124</a>                    <span class="kw">if </span>outcome.exit_code == <span class="number">0 </span>{
-<a href=#125 id=125 data-nosnippet>125</a>                        <span class="kw">return </span>report(failure);
-<a href=#126 id=126 data-nosnippet>126</a>                    }
-<a href=#127 id=127 data-nosnippet>127</a>                    (outcome, <span class="bool-val">false</span>)
-<a href=#128 id=128 data-nosnippet>128</a>                }
-<a href=#129 id=129 data-nosnippet>129</a>                <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>report(failure),
-<a href=#130 id=130 data-nosnippet>130</a>            }
-<a href=#131 id=131 data-nosnippet>131</a>        }
-<a href=#132 id=132 data-nosnippet>132</a>    };
-<a href=#133 id=133 data-nosnippet>133</a>
-<a href=#134 id=134 data-nosnippet>134</a>    <span class="comment">// What the sinks did not already take, after what native code left in
-<a href=#135 id=135 data-nosnippet>135</a>    // C's streams.
-<a href=#136 id=136 data-nosnippet>136</a>    </span><span class="kw">crate</span>::flush_c_streams();
-<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let _ </span>= std::io::stdout().write_all(<span class="kw-2">&amp;</span>outcome.stdout);
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let _ </span>= std::io::stdout().flush();
-<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw-2">&amp;</span>outcome.stderr);
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(sim) = outcome
-<a href=#141 id=141 data-nosnippet>141</a>        .sim
-<a href=#142 id=142 data-nosnippet>142</a>        .filter(|<span class="kw">_</span>| std::env::var_os(<span class="kw">crate</span>::SIM_CHILD_ENV).is_none())
-<a href=#143 id=143 data-nosnippet>143</a>    {
-<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">let </span>trace = sim
-<a href=#145 id=145 data-nosnippet>145</a>            .trace_hash
-<a href=#146 id=146 data-nosnippet>146</a>            .map(|hash| <span class="macro">format!</span>(<span class="string">" trace={hash:016x}"</span>))
-<a href=#147 id=147 data-nosnippet>147</a>            .unwrap_or_default();
-<a href=#148 id=148 data-nosnippet>148</a>        <span class="kw">let </span>hash = sim
-<a href=#149 id=149 data-nosnippet>149</a>            .hash_seed
-<a href=#150 id=150 data-nosnippet>150</a>            .map(|seed| <span class="macro">format!</span>(<span class="string">" hash={seed}"</span>))
-<a href=#151 id=151 data-nosnippet>151</a>            .unwrap_or_default();
-<a href=#152 id=152 data-nosnippet>152</a>        <span class="kw">let </span>profile = <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) {
-<a href=#153 id=153 data-nosnippet>153</a>            <span class="string">"debug"
-<a href=#154 id=154 data-nosnippet>154</a>        </span>} <span class="kw">else </span>{
-<a href=#155 id=155 data-nosnippet>155</a>            <span class="string">"release"
-<a href=#156 id=156 data-nosnippet>156</a>        </span>};
-<a href=#157 id=157 data-nosnippet>157</a>        <span class="macro">eprintln!</span>(
-<a href=#158 id=158 data-nosnippet>158</a>            <span class="string">"rexx-sim: seed={} policy={} steps={} contended={} switches={}{trace}{hash} profile={profile} \
-<a href=#159 id=159 data-nosnippet>159</a>             stack={}"</span>,
-<a href=#160 id=160 data-nosnippet>160</a>            sim.seed,
-<a href=#161 id=161 data-nosnippet>161</a>            sim.policy,
-<a href=#162 id=162 data-nosnippet>162</a>            sim.steps,
-<a href=#163 id=163 data-nosnippet>163</a>            sim.contended,
-<a href=#164 id=164 data-nosnippet>164</a>            sim.switches,
-<a href=#165 id=165 data-nosnippet>165</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES
-<a href=#166 id=166 data-nosnippet>166</a>        );
-<a href=#167 id=167 data-nosnippet>167</a>    }
-<a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">let </span>status = <span class="kw">if </span>instore {
-<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">super</span>::instore_status(<span class="kw">super</span>::instore_code(<span class="kw-2">&amp;</span>outcome))
-<a href=#171 id=171 data-nosnippet>171</a>    } <span class="kw">else </span>{
-<a href=#172 id=172 data-nosnippet>172</a>        outcome.exit_code
-<a href=#173 id=173 data-nosnippet>173</a>    };
-<a href=#174 id=174 data-nosnippet>174</a>    <span class="comment">// A process exit status is one byte.
-<a href=#175 id=175 data-nosnippet>175</a>    </span>u8::cast_truncate(status.cast_unsigned())
-<a href=#176 id=176 data-nosnippet>176</a>}
-<a href=#177 id=177 data-nosnippet>177</a>
-<a href=#178 id=178 data-nosnippet>178</a><span class="doccomment">/// Writes a report the launcher makes itself and exits with its status.
-<a href=#179 id=179 data-nosnippet>179</a></span><span class="kw">fn </span>report((text, status): (Vec&lt;u8&gt;, i32)) -&gt; u8 {
-<a href=#180 id=180 data-nosnippet>180</a>    <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw-2">&amp;</span>text);
-<a href=#181 id=181 data-nosnippet>181</a>    u8::cast_truncate(status.cast_unsigned())
-<a href=#182 id=182 data-nosnippet>182</a>}
-<a href=#183 id=183 data-nosnippet>183</a>
-<a href=#184 id=184 data-nosnippet>184</a><span class="doccomment">/// Whether standard input, output and error are each a terminal or a pipe, from
-<a href=#185 id=185 data-nosnippet>185</a>/// each descriptor's own status, which every Unix answers. A closed one is not.
-<a href=#186 id=186 data-nosnippet>186</a></span><span class="attr">#[cfg(unix)]
-<a href=#187 id=187 data-nosnippet>187</a></span><span class="kw">fn </span>transient_standard_streams() -&gt; [bool; <span class="number">3</span>] {
-<a href=#188 id=188 data-nosnippet>188</a>    <span class="kw">use </span>std::os::fd::{AsFd, BorrowedFd};
-<a href=#189 id=189 data-nosnippet>189</a>    <span class="kw">let </span>transient = |fd: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;| {
-<a href=#190 id=190 data-nosnippet>190</a>        rustix::fs::fstat(fd).is_ok_and(|status| {
-<a href=#191 id=191 data-nosnippet>191</a>            <span class="macro">matches!</span>(
-<a href=#192 id=192 data-nosnippet>192</a>                rustix::fs::FileType::from_raw_mode(status.st_mode),
-<a href=#193 id=193 data-nosnippet>193</a>                rustix::fs::FileType::CharacterDevice
-<a href=#194 id=194 data-nosnippet>194</a>                    | rustix::fs::FileType::Fifo
-<a href=#195 id=195 data-nosnippet>195</a>                    | rustix::fs::FileType::Socket
-<a href=#196 id=196 data-nosnippet>196</a>            )
-<a href=#197 id=197 data-nosnippet>197</a>        })
-<a href=#198 id=198 data-nosnippet>198</a>    };
-<a href=#199 id=199 data-nosnippet>199</a>    [
-<a href=#200 id=200 data-nosnippet>200</a>        transient(std::io::stdin().as_fd()),
-<a href=#201 id=201 data-nosnippet>201</a>        transient(std::io::stdout().as_fd()),
-<a href=#202 id=202 data-nosnippet>202</a>        transient(std::io::stderr().as_fd()),
-<a href=#203 id=203 data-nosnippet>203</a>    ]
-<a href=#204 id=204 data-nosnippet>204</a>}
-<a href=#205 id=205 data-nosnippet>205</a>
-<a href=#206 id=206 data-nosnippet>206</a><span class="attr">#[cfg(windows)]
-<a href=#207 id=207 data-nosnippet>207</a></span><span class="kw">fn </span>transient_standard_streams() -&gt; [bool; <span class="number">3</span>] {
-<a href=#208 id=208 data-nosnippet>208</a>    <span class="kw">super</span>::transient_standard_streams()
-<a href=#209 id=209 data-nosnippet>209</a>}
+<a href=#6 id=6 data-nosnippet>6</a><span class="kw">use super</span>::{Command, Program, Run};
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use crate</span>::{Invocation, Outcome};
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a><span class="doccomment">/// Runs the interpreter with the launcher-supplied arguments and the
+<a href=#10 id=10 data-nosnippet>10</a>/// process's standard streams.
+<a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">pub fn </span>run_cli(args: <span class="kw-2">&amp;</span>[Vec&lt;u8&gt;]) -&gt; u8 {
+<a href=#12 id=12 data-nosnippet>12</a>    <span class="kw">crate</span>::install_signal_handlers();
+<a href=#13 id=13 data-nosnippet>13</a>    <span class="kw">let </span>run = <span class="kw">match </span><span class="kw">super</span>::read(args) {
+<a href=#14 id=14 data-nosnippet>14</a>        Command::Usage =&gt; {
+<a href=#15 id=15 data-nosnippet>15</a>            <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw">super</span>::USAGE);
+<a href=#16 id=16 data-nosnippet>16</a>            <span class="kw">return </span><span class="number">255</span>;
+<a href=#17 id=17 data-nosnippet>17</a>        }
+<a href=#18 id=18 data-nosnippet>18</a>        Command::Version =&gt; {
+<a href=#19 id=19 data-nosnippet>19</a>            <span class="kw">let </span><span class="kw-2">mut </span>banner = <span class="kw">super</span>::version_banner();
+<a href=#20 id=20 data-nosnippet>20</a>            banner.push(<span class="string">b'\n'</span>);
+<a href=#21 id=21 data-nosnippet>21</a>            <span class="kw">let _ </span>= std::io::stdout().write_all(<span class="kw-2">&amp;</span>banner);
+<a href=#22 id=22 data-nosnippet>22</a>            <span class="kw">let _ </span>= std::io::stdout().flush();
+<a href=#23 id=23 data-nosnippet>23</a>            <span class="kw">return </span><span class="number">0</span>;
+<a href=#24 id=24 data-nosnippet>24</a>        }
+<a href=#25 id=25 data-nosnippet>25</a>        Command::Run(run) =&gt; run,
+<a href=#26 id=26 data-nosnippet>26</a>    };
+<a href=#27 id=27 data-nosnippet>27</a>
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">let </span><span class="kw-2">mut </span>invocation = with_streams(<span class="kw">crate</span>::join_command_line(<span class="kw-2">&amp;</span>run.arguments), run.unbuffered);
+<a href=#29 id=29 data-nosnippet>29</a>
+<a href=#30 id=30 data-nosnippet>30</a>    <span class="comment">// `REXX_HASH_SEED` fixes the seed of the keyed string hash. The
+<a href=#31 id=31 data-nosnippet>31</a>    // interpreter reads it, and passes over a value it cannot read, so that
+<a href=#32 id=32 data-nosnippet>32</a>    // value is refused here. An empty value leaves the seed unset.
+<a href=#33 id=33 data-nosnippet>33</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(value) = std::env::var_os(<span class="kw">crate</span>::HASH_SEED_ENV)
+<a href=#34 id=34 data-nosnippet>34</a>        &amp;&amp; <span class="kw">let </span><span class="prelude-val">Err</span>(message) = <span class="kw">crate</span>::parse_hash_seed(value.as_encoded_bytes())
+<a href=#35 id=35 data-nosnippet>35</a>    {
+<a href=#36 id=36 data-nosnippet>36</a>        <span class="macro">eprintln!</span>(<span class="string">"rexx: {message}"</span>);
+<a href=#37 id=37 data-nosnippet>37</a>        <span class="kw">return </span><span class="number">2</span>;
+<a href=#38 id=38 data-nosnippet>38</a>    }
+<a href=#39 id=39 data-nosnippet>39</a>
+<a href=#40 id=40 data-nosnippet>40</a>    <span class="comment">// `REXX_HEAP_LIMIT` bounds the heap (r[env.invocation.heap-limit]). An
+<a href=#41 id=41 data-nosnippet>41</a>    // embedded run passes over a value it cannot read, so that value is
+<a href=#42 id=42 data-nosnippet>42</a>    // refused here.
+<a href=#43 id=43 data-nosnippet>43</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(value) = std::env::var_os(<span class="kw">crate</span>::HEAP_LIMIT_ENV)
+<a href=#44 id=44 data-nosnippet>44</a>        &amp;&amp; <span class="kw">let </span><span class="prelude-val">Err</span>(message) = <span class="kw">crate</span>::parse_heap_limit(value.as_encoded_bytes())
+<a href=#45 id=45 data-nosnippet>45</a>    {
+<a href=#46 id=46 data-nosnippet>46</a>        <span class="macro">eprintln!</span>(<span class="string">"rexx: {message}"</span>);
+<a href=#47 id=47 data-nosnippet>47</a>        <span class="kw">return </span><span class="number">2</span>;
+<a href=#48 id=48 data-nosnippet>48</a>    }
+<a href=#49 id=49 data-nosnippet>49</a>
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="comment">// `REXX_SWITCH_MODE` is the deterministic switch mode, for tests:
+<a href=#51 id=51 data-nosnippet>51</a>    // `every`, `at:K` for the program's K-th clause, or the simulation mode,
+<a href=#52 id=52 data-nosnippet>52</a>    // `sim`, `sim:SEED[,...]` or `sim:replay=FILE[,trace=FILE]`. Empty is
+<a href=#53 id=53 data-nosnippet>53</a>    // unset, as it is for `REXX_HEAP_LIMIT` and `REXX_HASH_SEED`.
+<a href=#54 id=54 data-nosnippet>54</a>    </span>invocation = <span class="kw">match </span>std::env::var(<span class="string">"REXX_SWITCH_MODE"</span>).as_deref() {
+<a href=#55 id=55 data-nosnippet>55</a>        <span class="prelude-val">Ok</span>(<span class="string">""</span>) =&gt; invocation,
+<a href=#56 id=56 data-nosnippet>56</a>        <span class="prelude-val">Ok</span>(<span class="string">"every"</span>) =&gt; invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::EveryOpportunity),
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="prelude-val">Ok</span>(mode) <span class="kw">if </span>mode == <span class="string">"sim" </span>|| mode.starts_with(<span class="string">"sim:"</span>) =&gt; {
+<a href=#58 id=58 data-nosnippet>58</a>            <span class="kw">match </span><span class="kw">crate</span>::SimConfig::parse(mode) {
+<a href=#59 id=59 data-nosnippet>59</a>                <span class="prelude-val">Ok</span>(config) =&gt; {
+<a href=#60 id=60 data-nosnippet>60</a>                    <span class="kw">if </span>mode == <span class="string">"sim" </span>{
+<a href=#61 id=61 data-nosnippet>61</a>                        <span class="macro">eprintln!</span>(<span class="string">"rexx-sim: seed={}"</span>, config.seed);
+<a href=#62 id=62 data-nosnippet>62</a>                    }
+<a href=#63 id=63 data-nosnippet>63</a>                    invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::Sim(config))
+<a href=#64 id=64 data-nosnippet>64</a>                }
+<a href=#65 id=65 data-nosnippet>65</a>                <span class="prelude-val">Err</span>(error) =&gt; {
+<a href=#66 id=66 data-nosnippet>66</a>                    <span class="macro">eprintln!</span>(<span class="string">"rexx: REXX_SWITCH_MODE: {error}"</span>);
+<a href=#67 id=67 data-nosnippet>67</a>                    <span class="kw">return </span><span class="number">2</span>;
+<a href=#68 id=68 data-nosnippet>68</a>                }
+<a href=#69 id=69 data-nosnippet>69</a>            }
+<a href=#70 id=70 data-nosnippet>70</a>        }
+<a href=#71 id=71 data-nosnippet>71</a>        <span class="prelude-val">Ok</span>(mode) =&gt; <span class="kw">match </span>mode.strip_prefix(<span class="string">"at:"</span>).map(str::parse) {
+<a href=#72 id=72 data-nosnippet>72</a>            <span class="prelude-val">Some</span>(<span class="prelude-val">Ok</span>(clause)) =&gt; invocation.with_switch_mode(<span class="kw">crate</span>::SwitchMode::AtClause(clause)),
+<a href=#73 id=73 data-nosnippet>73</a>            <span class="kw">_ </span>=&gt; {
+<a href=#74 id=74 data-nosnippet>74</a>                <span class="macro">eprintln!</span>(
+<a href=#75 id=75 data-nosnippet>75</a>                    <span class="string">"rexx: REXX_SWITCH_MODE is `every`, `at:K` or `sim[:SEED,...]`, not `{mode}`"
+<a href=#76 id=76 data-nosnippet>76</a>                </span>);
+<a href=#77 id=77 data-nosnippet>77</a>                <span class="kw">return </span><span class="number">2</span>;
+<a href=#78 id=78 data-nosnippet>78</a>            }
+<a href=#79 id=79 data-nosnippet>79</a>        },
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; invocation,
+<a href=#81 id=81 data-nosnippet>81</a>    };
+<a href=#82 id=82 data-nosnippet>82</a>
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span>(outcome, status) = <span class="kw">match </span>start(run, invocation) {
+<a href=#84 id=84 data-nosnippet>84</a>        <span class="prelude-val">Ok</span>(started) =&gt; started,
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="prelude-val">Err</span>(refused) =&gt; <span class="kw">return </span>report(refused),
+<a href=#86 id=86 data-nosnippet>86</a>    };
+<a href=#87 id=87 data-nosnippet>87</a>
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">crate</span>::flush_c_streams();
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">let _ </span>= std::io::stdout().write_all(<span class="kw-2">&amp;</span>outcome.stdout);
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">let _ </span>= std::io::stdout().flush();
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw-2">&amp;</span>outcome.stderr);
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(sim) = outcome
+<a href=#93 id=93 data-nosnippet>93</a>        .sim
+<a href=#94 id=94 data-nosnippet>94</a>        .filter(|<span class="kw">_</span>| std::env::var_os(<span class="kw">crate</span>::SIM_CHILD_ENV).is_none())
+<a href=#95 id=95 data-nosnippet>95</a>    {
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="kw">let </span>trace = sim
+<a href=#97 id=97 data-nosnippet>97</a>            .trace_hash
+<a href=#98 id=98 data-nosnippet>98</a>            .map(|hash| <span class="macro">format!</span>(<span class="string">" trace={hash:016x}"</span>))
+<a href=#99 id=99 data-nosnippet>99</a>            .unwrap_or_default();
+<a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">let </span>hash = sim
+<a href=#101 id=101 data-nosnippet>101</a>            .hash_seed
+<a href=#102 id=102 data-nosnippet>102</a>            .map(|seed| <span class="macro">format!</span>(<span class="string">" hash={seed}"</span>))
+<a href=#103 id=103 data-nosnippet>103</a>            .unwrap_or_default();
+<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">let </span>profile = <span class="kw">if </span><span class="macro">cfg!</span>(debug_assertions) {
+<a href=#105 id=105 data-nosnippet>105</a>            <span class="string">"debug"
+<a href=#106 id=106 data-nosnippet>106</a>        </span>} <span class="kw">else </span>{
+<a href=#107 id=107 data-nosnippet>107</a>            <span class="string">"release"
+<a href=#108 id=108 data-nosnippet>108</a>        </span>};
+<a href=#109 id=109 data-nosnippet>109</a>        <span class="macro">eprintln!</span>(
+<a href=#110 id=110 data-nosnippet>110</a>            <span class="string">"rexx-sim: seed={} policy={} steps={} contended={} switches={}{trace}{hash} profile={profile} \
+<a href=#111 id=111 data-nosnippet>111</a>             stack={}"</span>,
+<a href=#112 id=112 data-nosnippet>112</a>            sim.seed,
+<a href=#113 id=113 data-nosnippet>113</a>            sim.policy,
+<a href=#114 id=114 data-nosnippet>114</a>            sim.steps,
+<a href=#115 id=115 data-nosnippet>115</a>            sim.contended,
+<a href=#116 id=116 data-nosnippet>116</a>            sim.switches,
+<a href=#117 id=117 data-nosnippet>117</a>            <span class="kw">crate</span>::INTERPRETER_STACK_BYTES
+<a href=#118 id=118 data-nosnippet>118</a>        );
+<a href=#119 id=119 data-nosnippet>119</a>    }
+<a href=#120 id=120 data-nosnippet>120</a>
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="comment">// A process exit status is one byte.
+<a href=#122 id=122 data-nosnippet>122</a>    </span>u8::cast_truncate(status.cast_unsigned())
+<a href=#123 id=123 data-nosnippet>123</a>}
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a><span class="doccomment">/// `invocation` with the standard streams of the process.
+<a href=#126 id=126 data-nosnippet>126</a></span><span class="kw">fn </span>with_streams(invocation: Invocation, unbuffered: bool) -&gt; Invocation {
+<a href=#127 id=127 data-nosnippet>127</a>    invocation
+<a href=#128 id=128 data-nosnippet>128</a>        .with_input(<span class="kw">crate</span>::ProgramInput::Stdin)
+<a href=#129 id=129 data-nosnippet>129</a>        .with_standard_transient(transient_standard_streams())
+<a href=#130 id=130 data-nosnippet>130</a>        .with_sinks(<span class="kw">crate</span>::Sinks {
+<a href=#131 id=131 data-nosnippet>131</a>            stdout: Box::new(|bytes| {
+<a href=#132 id=132 data-nosnippet>132</a>                <span class="kw">crate</span>::flush_c_streams();
+<a href=#133 id=133 data-nosnippet>133</a>                <span class="kw">let </span><span class="kw-2">mut </span>stdout = std::io::stdout();
+<a href=#134 id=134 data-nosnippet>134</a>                stdout.write_all(bytes).and_then(|()| stdout.flush())
+<a href=#135 id=135 data-nosnippet>135</a>            }),
+<a href=#136 id=136 data-nosnippet>136</a>            stderr: Box::new(|bytes| {
+<a href=#137 id=137 data-nosnippet>137</a>                <span class="kw">crate</span>::flush_c_streams();
+<a href=#138 id=138 data-nosnippet>138</a>                std::io::stderr().write_all(bytes)
+<a href=#139 id=139 data-nosnippet>139</a>            }),
+<a href=#140 id=140 data-nosnippet>140</a>            stdout_terminal: std::io::stdout().is_terminal(),
+<a href=#141 id=141 data-nosnippet>141</a>            unbuffered: unbuffered || <span class="kw">crate</span>::unbuffered_requested(),
+<a href=#142 id=142 data-nosnippet>142</a>            own_descriptors: <span class="bool-val">true</span>,
+<a href=#143 id=143 data-nosnippet>143</a>        })
+<a href=#144 id=144 data-nosnippet>144</a>}
+<a href=#145 id=145 data-nosnippet>145</a>
+<a href=#146 id=146 data-nosnippet>146</a><span class="doccomment">/// Runs the program of `run` and answers its outcome with the number whose low eight bits are the
+<a href=#147 id=147 data-nosnippet>147</a>/// status of the command (`env.invocation.status`). `invocation` holds the program's argument and
+<a href=#148 id=148 data-nosnippet>148</a>/// its streams. `Err` is a report for standard error with the status, where no program ran
+<a href=#149 id=149 data-nosnippet>149</a>/// (`env.invocation.notfound`).
+<a href=#150 id=150 data-nosnippet>150</a></span><span class="kw">fn </span>start(run: Run, invocation: Invocation) -&gt; <span class="prelude-ty">Result</span>&lt;(Outcome, i32), (Vec&lt;u8&gt;, i32)&gt; {
+<a href=#151 id=151 data-nosnippet>151</a>    <span class="kw">let </span>name = <span class="kw">match </span>run.program {
+<a href=#152 id=152 data-nosnippet>152</a>        Program::Text(text) =&gt; {
+<a href=#153 id=153 data-nosnippet>153</a>            <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_named(<span class="string">b"INSTORE"</span>, text, invocation.without_syscargs());
+<a href=#154 id=154 data-nosnippet>154</a>            <span class="kw">let </span>status = i32::from(<span class="kw">super</span>::short_code(<span class="kw-2">&amp;</span>outcome));
+<a href=#155 id=155 data-nosnippet>155</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((outcome, status));
+<a href=#156 id=156 data-nosnippet>156</a>        }
+<a href=#157 id=157 data-nosnippet>157</a>        Program::File(name) =&gt; name,
+<a href=#158 id=158 data-nosnippet>158</a>    };
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="comment">// What an empty program that reads the options alone gets.
+<a href=#160 id=160 data-nosnippet>160</a>    </span><span class="kw">let </span>alone = run.options.as_ref().map(|<span class="kw">_</span>| {
+<a href=#161 id=161 data-nosnippet>161</a>        with_streams(Invocation::none(), run.unbuffered)
+<a href=#162 id=162 data-nosnippet>162</a>            .with_syscargs(run.arguments.clone(), run.first_index)
+<a href=#163 id=163 data-nosnippet>163</a>    });
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">let </span><span class="kw-2">mut </span>invocation = invocation.with_syscargs(run.arguments, run.first_index);
+<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span>options = run.options.map(|options| {
+<a href=#166 id=166 data-nosnippet>166</a>        <span class="kw">let </span>count = <span class="kw">if </span>options.every_program { -<span class="number">1 </span>} <span class="kw">else </span>{ <span class="number">1 </span>};
+<a href=#167 id=167 data-nosnippet>167</a>        (options.directive, count)
+<a href=#168 id=168 data-nosnippet>168</a>    });
+<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((directive, count)) = <span class="kw-2">&amp;</span>options {
+<a href=#170 id=170 data-nosnippet>170</a>        invocation = invocation.with_default_options(directive.clone(), <span class="kw-2">*</span>count);
+<a href=#171 id=171 data-nosnippet>171</a>    }
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="kw">let </span>alone = alone
+<a href=#173 id=173 data-nosnippet>173</a>        .zip(options)
+<a href=#174 id=174 data-nosnippet>174</a>        .map(|(alone, (directive, count))| alone.with_default_options(directive, count));
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">let </span>ran = <span class="kw">super</span>::load(<span class="kw-2">&amp;</span>name).and_then(|(path, text)| {
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw">let </span>path = path.as_os_str().as_encoded_bytes();
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">let </span>outcome = <span class="kw">crate</span>::run_program_named(path, text, invocation);
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="kw">let </span>status = outcome.exit_code;
+<a href=#179 id=179 data-nosnippet>179</a>        <span class="comment">// A text that does not parse and an image that cannot be restored are refused before the
+<a href=#180 id=180 data-nosnippet>180</a>        // interpreter starts, which itself makes calls. Nothing has read the options then.
+<a href=#181 id=181 data-nosnippet>181</a>        </span><span class="kw">if </span>outcome.stack.max_depth == <span class="number">0 </span>{
+<a href=#182 id=182 data-nosnippet>182</a>            <span class="prelude-val">Err</span>((outcome.stderr, status))
+<a href=#183 id=183 data-nosnippet>183</a>        } <span class="kw">else </span>{
+<a href=#184 id=184 data-nosnippet>184</a>            <span class="prelude-val">Ok</span>((outcome, status))
+<a href=#185 id=185 data-nosnippet>185</a>        }
+<a href=#186 id=186 data-nosnippet>186</a>    });
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">match </span>(ran, alone) {
+<a href=#188 id=188 data-nosnippet>188</a>        (<span class="prelude-val">Err</span>(report), <span class="prelude-val">Some</span>(alone)) =&gt; <span class="prelude-val">Ok</span>(after_options(<span class="kw-2">&amp;</span>name, alone, report)),
+<a href=#189 id=189 data-nosnippet>189</a>        (ran, <span class="kw">_</span>) =&gt; ran,
+<a href=#190 id=190 data-nosnippet>190</a>    }
+<a href=#191 id=191 data-nosnippet>191</a>}
+<a href=#192 id=192 data-nosnippet>192</a>
+<a href=#193 id=193 data-nosnippet>193</a><span class="doccomment">/// Reads the options that `alone` holds for the program `name`, which cannot run, and answers the
+<a href=#194 id=194 data-nosnippet>194</a>/// outcome with the report on them alone where they are refused, and with `report`, the one on the
+<a href=#195 id=195 data-nosnippet>195</a>/// program, where they are not (`env.invocation.optstring`).
+<a href=#196 id=196 data-nosnippet>196</a></span><span class="kw">fn </span>after_options(name: <span class="kw-2">&amp;</span>[u8], alone: Invocation, report: (Vec&lt;u8&gt;, i32)) -&gt; (Outcome, i32) {
+<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">let </span><span class="kw-2">mut </span>outcome = <span class="kw">crate</span>::run_program_named(name, Vec::new(), alone);
+<a href=#198 id=198 data-nosnippet>198</a>    <span class="kw">if </span>outcome.exit_code != <span class="number">0 </span>{
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="kw">let </span>status = outcome.exit_code;
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">return </span>(outcome, status);
+<a href=#201 id=201 data-nosnippet>201</a>    }
+<a href=#202 id=202 data-nosnippet>202</a>    <span class="kw">let </span>(text, status) = report;
+<a href=#203 id=203 data-nosnippet>203</a>    outcome.stderr.extend_from_slice(<span class="kw-2">&amp;</span>text);
+<a href=#204 id=204 data-nosnippet>204</a>    (outcome, status)
+<a href=#205 id=205 data-nosnippet>205</a>}
+<a href=#206 id=206 data-nosnippet>206</a>
+<a href=#207 id=207 data-nosnippet>207</a><span class="doccomment">/// Writes a report the launcher makes itself and exits with its status.
+<a href=#208 id=208 data-nosnippet>208</a></span><span class="kw">fn </span>report((text, status): (Vec&lt;u8&gt;, i32)) -&gt; u8 {
+<a href=#209 id=209 data-nosnippet>209</a>    <span class="kw">let _ </span>= std::io::stderr().write_all(<span class="kw-2">&amp;</span>text);
+<a href=#210 id=210 data-nosnippet>210</a>    u8::cast_truncate(status.cast_unsigned())
+<a href=#211 id=211 data-nosnippet>211</a>}
+<a href=#212 id=212 data-nosnippet>212</a>
+<a href=#213 id=213 data-nosnippet>213</a><span class="doccomment">/// Whether standard input, output and error are each a terminal or a pipe, from
+<a href=#214 id=214 data-nosnippet>214</a>/// each descriptor's own status, which every Unix answers. A closed one is not.
+<a href=#215 id=215 data-nosnippet>215</a></span><span class="attr">#[cfg(unix)]
+<a href=#216 id=216 data-nosnippet>216</a></span><span class="kw">fn </span>transient_standard_streams() -&gt; [bool; <span class="number">3</span>] {
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">use </span>std::os::fd::{AsFd, BorrowedFd};
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">let </span>transient = |fd: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;| {
+<a href=#219 id=219 data-nosnippet>219</a>        rustix::fs::fstat(fd).is_ok_and(|status| {
+<a href=#220 id=220 data-nosnippet>220</a>            <span class="macro">matches!</span>(
+<a href=#221 id=221 data-nosnippet>221</a>                rustix::fs::FileType::from_raw_mode(status.st_mode),
+<a href=#222 id=222 data-nosnippet>222</a>                rustix::fs::FileType::CharacterDevice
+<a href=#223 id=223 data-nosnippet>223</a>                    | rustix::fs::FileType::Fifo
+<a href=#224 id=224 data-nosnippet>224</a>                    | rustix::fs::FileType::Socket
+<a href=#225 id=225 data-nosnippet>225</a>            )
+<a href=#226 id=226 data-nosnippet>226</a>        })
+<a href=#227 id=227 data-nosnippet>227</a>    };
+<a href=#228 id=228 data-nosnippet>228</a>    [
+<a href=#229 id=229 data-nosnippet>229</a>        transient(std::io::stdin().as_fd()),
+<a href=#230 id=230 data-nosnippet>230</a>        transient(std::io::stdout().as_fd()),
+<a href=#231 id=231 data-nosnippet>231</a>        transient(std::io::stderr().as_fd()),
+<a href=#232 id=232 data-nosnippet>232</a>    ]
+<a href=#233 id=233 data-nosnippet>233</a>}
+<a href=#234 id=234 data-nosnippet>234</a>
+<a href=#235 id=235 data-nosnippet>235</a><span class="attr">#[cfg(windows)]
+<a href=#236 id=236 data-nosnippet>236</a></span><span class="kw">fn </span>transient_standard_streams() -&gt; [bool; <span class="number">3</span>] {
+<a href=#237 id=237 data-nosnippet>237</a>    <span class="kw">super</span>::transient_standard_streams()
+<a href=#238 id=238 data-nosnippet>238</a>}
 </code></pre></div></section></main></body></html>
