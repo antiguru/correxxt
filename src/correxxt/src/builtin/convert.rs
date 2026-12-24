@@ -385,7 +385,7 @@ pub(crate) fn b2x_bytes(interp: &Interp, string: &[u8]) -> Result<Vec<u8>, Failu
 
 /// The `NUMERIC DIGITS` in force at the call.
 fn current_digits(interp: &Interp) -> u64 {
-    interp.activation().settings.digits()
+    interp.numeric_settings().digits()
 }
 
 /// The body `C2D` and `X2D` share.

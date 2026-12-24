@@ -1,4 +1,4 @@
-//! Argument handling shared by the host implementations of `SysFileTree`.
+//! `SysFileTree`: what is common to all systems.
 
 use correxxt_core::ObjRef;
 
@@ -15,6 +15,12 @@ use unix as platform;
 mod windows;
 #[cfg(windows)]
 use windows as platform;
+
+/// The routine's name as its errors give it.
+const ROUTINE: &str = "SysFileTree";
+
+/// The most characters of an attribute mask.
+const LONGEST_MASK: usize = 5;
 
 /// What one call looks for and how it reports what it finds, from the option
 /// letters.
@@ -36,61 +42,8 @@ struct TreeOptions {
     caseless: bool,
 }
 
-impl TreeOptions {
-    /// The letters in any case, each of `F`, `D` and
-    /// `B` replacing what an earlier one chose. `None` for any other letter.
-    fn parse(text: &[u8]) -> Option<TreeOptions> {
-        let mut options = TreeOptions {
-            files: true,
-            directories: true,
-            recurse: false,
-            names_only: false,
-            editable_time: false,
-            long_time: false,
-            long_size: false,
-            #[cfg(unix)]
-            caseless: false,
-        };
-        for letter in text {
-            match letter.to_ascii_uppercase() {
-                b'F' => (options.files, options.directories) = (true, false),
-                b'D' => (options.files, options.directories) = (false, true),
-                b'B' => (options.files, options.directories) = (true, true),
-                b'S' => options.recurse = true,
-                b'O' => options.names_only = true,
-                b'T' => options.editable_time = true,
-                b'L' => options.long_time = true,
-                b'H' => options.long_size = true,
-                #[cfg(unix)]
-                b'I' => options.caseless = true,
-                #[cfg(windows)]
-                b'I' => {}
-                _ => return None,
-            }
-        }
-        Some(options)
-    }
-}
-
-/// An attribute mask, cut at a NUL, is empty or up
-/// to five of `+`, `-` and `*`. Unix applies neither mask.
-fn check_mask(mask: Option<&[u8]>, position: usize) -> Result<(), Failure> {
-    let mask = mask.map_or(&[][..], c_string);
-    if mask.len() > 5 || mask.iter().any(|byte| !matches!(byte, b'+' | b'-' | b'*')) {
-        return Err(
-            Raised::routine_mask("SysFileTree", position, 5, "'+', '-', or '*'", mask).into(),
-        );
-    }
-    Ok(())
-}
-
-/// `SysFileTree(filespec, stem [, options [, tattrib [, nattrib]]])`: the
-/// names matching `filespec`, into a stem or an array. The directory part of
-/// the spec is literal and only its final name may hold wildcards.
-///
-/// Errors after the stem is resolved still set its tail `0` to `0`, as
-/// `StemHandler`'s destructor does. The order entries are found in is the
-/// directory's own, which is not specified.
+/// `SysFileTree(filespec, stem [, options [, tattrib [, nattrib]]])`. A call that raises an error
+/// after the stem is known sets its tail `0` to 0.
 pub(crate) fn file_tree(
     interp: &mut Interp,
     _name: &'static [u8],
@@ -104,7 +57,7 @@ pub(crate) fn file_tree(
     let new_mask = optional_text(interp, args, 5)?;
     let found = Found::resolve(interp, target, 2)?;
 
-    let options = match validate(
+    let options = match checked_options(
         &spec,
         options.as_deref(),
         target_mask.as_deref(),
@@ -131,30 +84,79 @@ pub(crate) fn file_tree(
     Ok(answer(interp, 0))
 }
 
-/// The arguments' checks in the order `TreeFinder`'s constructor makes them:
-/// the spec, the options, then the two masks.
-fn validate(
+/// The options of a call, after its arguments are checked (`util.sysfiletree.order`): the pattern,
+/// the option letters and the two attribute masks. An argument that is not given is `None`. Each may
+/// have more after a NUL, which doesn't count: [`c_string`] leaves it away.
+fn checked_options(
     spec: &[u8],
     options: Option<&[u8]>,
     target_mask: Option<&[u8]>,
     new_mask: Option<&[u8]>,
 ) -> Result<TreeOptions, Failure> {
-    if spec.is_empty() {
-        return Err(Raised::routine_null_argument("SysFileTree", 1).into());
+    if c_string(spec).is_empty() {
+        return Err(Raised::routine_null_argument(ROUTINE, 1).into());
     }
-    let options = match options.map(c_string) {
-        None => TreeOptions::parse(b"").expect("no letters is valid"),
-        Some([]) => return Err(Raised::routine_null_argument("SysFileTree", 3).into()),
-        Some(letters) => TreeOptions::parse(letters).ok_or_else(|| {
-            Raised::routine_option_combination(
-                "SysFileTree",
-                "options",
-                "F, D, B, S, T, L, I, O, or H",
-                letters,
-            )
-        })?,
+    let mut checked = TreeOptions {
+        files: true,
+        directories: true,
+        recurse: false,
+        names_only: false,
+        editable_time: false,
+        long_time: false,
+        long_size: false,
+        #[cfg(unix)]
+        caseless: false,
     };
-    check_mask(target_mask, 4)?;
-    check_mask(new_mask, 5)?;
-    Ok(options)
+    if let Some(options) = options.map(c_string) {
+        if options.is_empty() {
+            return Err(Raised::routine_null_argument(ROUTINE, 3).into());
+        }
+        for letter in options {
+            match letter.to_ascii_uppercase() {
+                b'B' => (checked.files, checked.directories) = (true, true),
+                b'D' => (checked.files, checked.directories) = (false, true),
+                b'F' => (checked.files, checked.directories) = (true, false),
+                b'S' => checked.recurse = true,
+                b'O' => checked.names_only = true,
+                b'T' => checked.editable_time = true,
+                b'L' => checked.long_time = true,
+                b'H' => checked.long_size = true,
+                #[cfg(unix)]
+                b'I' => checked.caseless = true,
+                // Windows never minds the case (`util.sysfiletree.windows`).
+                #[cfg(windows)]
+                b'I' => {}
+                _ => {
+                    return Err(Raised::routine_option_combination(
+                        ROUTINE,
+                        "options",
+                        "F, D, B, S, T, L, I, O, or H",
+                        options,
+                    )
+                    .into());
+                }
+            }
+        }
+    }
+    check_mask(4, target_mask)?;
+    check_mask(5, new_mask)?;
+    Ok(checked)
+}
+
+/// Checks the attribute mask at `position` (`util.sysfiletree.masks`).
+fn check_mask(position: usize, mask: Option<&[u8]>) -> Result<(), Failure> {
+    let Some(mask) = mask.map(c_string) else {
+        return Ok(());
+    };
+    if mask.len() > LONGEST_MASK || mask.iter().any(|sign| !b"+-*".contains(sign)) {
+        return Err(Raised::routine_mask(
+            ROUTINE,
+            position,
+            LONGEST_MASK,
+            "'+', '-', or '*'",
+            mask,
+        )
+        .into());
+    }
+    Ok(())
 }

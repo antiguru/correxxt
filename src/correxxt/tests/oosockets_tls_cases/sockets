@@ -240,7 +240,9 @@ out> 48.4 [certificate is not trusted] TLS
 out> ERROR
 
 # records TLS still holds after a write that timed out: flush waits for
-# them, and close reports their failed write when the peer has gone
+# them, and close reports their failed write when the peer has gone. The
+# write is larger than the system's buffers can hold on both ends, which
+# grow to 4 MiB each on macOS, so records are still held when close runs
 program
 d = "tests/oosockets_tls/"
 srv = .TLSServerSocket~new(0, .TLSOptions~new~~certificate(d"server.pem"), "127.0.0.1")
@@ -248,7 +250,7 @@ reply = .Server~new~start("serve", srv)
 c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~~trust(d"ca.pem"), 10)
 c~lineOut("hi")
 c~writeTimeout = 0.3
-say (c~charOut(copies("x", 8000000)) > 0) c~description
+say (c~charOut(copies("x", 32000000)) > 0) c~description
 c~writeTimeout = 0.2
 say c~flush
 call syssleep 0.8

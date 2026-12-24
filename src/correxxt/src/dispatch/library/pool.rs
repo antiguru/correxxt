@@ -6,7 +6,7 @@ use correxxt_api::callbacks::{CallBack, PoolAnswer, PoolRequest};
 use correxxt_api::values::{Activation, CStringPool, Conversion};
 use correxxt_core::{Body, ObjRef};
 
-use super::condition_of;
+use super::{condition_of, is_environment_symbol};
 use crate::activation::CallType;
 use crate::builtin::datatype::{SymbolKind, classify};
 use crate::run::{Ended, Resolved};
@@ -190,7 +190,9 @@ impl Interp {
                     let (stem, key) = self.compound_parts(&upper);
                     Some(Target::Compound { stem, key })
                 }
-                SymbolKind::Literal if upper[0] == b'.' => Some(Target::Environment(upper)),
+                SymbolKind::Literal if is_environment_symbol(&upper) => {
+                    Some(Target::Environment(upper))
+                }
                 SymbolKind::Bad
                 | SymbolKind::Numeric
                 | SymbolKind::Literal

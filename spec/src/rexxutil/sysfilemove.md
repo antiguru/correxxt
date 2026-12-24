@@ -94,9 +94,11 @@ call SysRmDir 'c1zqmvd2'
 r[util.sysfilemove.replace]
 Some entries at `target` are replaced by the move. When `source` is not a
 directory, they are a fifo, and a symbolic link that points to nothing, to a
-directory or to a fifo. When `source` is a directory, it is a directory with
-no entries. The link, the fifo or the empty directory goes, and what a link
-pointed to is not changed.
+directory or to a fifo. When `source` is a directory, it is a directory with no
+entries. The link, the fifo or the empty directory goes, and what a link
+pointed to is not changed. A move to another file system replaces none of
+these: it answers `17` when an entry has the name `target` and it or `source`
+is a link, and the bytes of a file go into a fifo, which stays.
 
 ```rexx
 call charout 'c1zqmra', 'AAA'
@@ -149,22 +151,33 @@ SysFileMove answers a number that is not zero when it cannot move, and nothing
 changes: neither name is changed and the files keep their bytes. A move to
 another file system copies the file, and when the copy fails, as on a full
 disk, the call answers the system's number and [leaves no part of the
-copy](r:util.sysfilemove.deviation.265). It answers
-`17` when `source` names an entry and `target` names the same one, under the
-same name, under another name or through a symbolic link; and when `target`,
+copy](r:util.sysfilemove.deviation.265). It answers `17` when `source` names an
+entry and `target` names the same one, under the same name, under another name
+or through a symbolic link, except that a move of a symbolic link that leads
+nowhere to its own name answers `0` and changes nothing; and when `target`,
 with symbolic links followed, is a regular file, whether `source` exists or
-not, since a move does not replace a file. Otherwise the directories of the
-two names are looked up first, that of `source` before that of `target`: the
-call answers `2` when a component of either before the last does not exist and
-`20` when one is a file, whether `source` exists or not, so that
+not, since a move does not replace a file. Otherwise the directories of the two
+names are looked up first, that of `source` before that of `target`: the call
+answers `2` when a component of either before the last does not exist and `20`
+when one is a file, whether `source` exists or not, so that
 `SysFileMove('none', 'f/x')` answers `20` and `SysFileMove('none/x', 'f/x')`
 answers `2`. Otherwise it answers `2` when `source` names nothing, `21` when a
 file is moved to a directory, `20` when a file is moved to a name that ends in
-a slash, `39` when a directory is moved to a directory
-that has entries, `20` when a directory is moved to a symbolic link or to an
-entry, such as a fifo, that is neither a directory nor a regular file, `22`
-when a directory is moved into itself, and `13` when the system refuses, as it
-does for a directory that may not be changed.
+a slash, `39` when a directory is moved to a directory that has entries, `20`
+when a directory is moved to a symbolic link or to an entry, such as a fifo,
+that is neither a directory nor a regular file, `22` when a directory is moved
+into itself, and `13` when the system refuses, as it does for a directory that
+may not be changed.
+
+```rexx
+address system 'ln -s c1zqmfnone c1zqmfl'
+say SysFileMove('c1zqmfl', './c1zqmfl') SysIsFileLink('c1zqmfl')
+call SysFileDelete 'c1zqmfl'
+```
+
+```output
+0 1
+```
 
 ```rexx
 call charout 'c1zqmfa', 'AAA'
