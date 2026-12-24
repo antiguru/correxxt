@@ -47,8 +47,8 @@ impl Side {
 
 const GUARD: &str = "include guard: the guard names are each header's own";
 const STUBS: &str = "helper macro of the upstream entry-table machinery; include/ spells its own";
-const CAST: &str = "ours casts each descriptor value to the parameter type, so a C method can take \
-                    OSELF (decisions.md, the header fixes)";
+const CAST: &str = "ours casts each descriptor value to the parameter type (decisions.md, the \
+                    header fixes)";
 
 /// Lines present in only one tree, each with its reason: (side, line prefix, reason). A prefix
 /// covers the lines that start with it followed by a space, an opening parenthesis or the end of
@@ -113,12 +113,7 @@ fn exceptions() -> Vec<(Side, String, &'static str)> {
         [
             (
                 "macro SET_REXX_VALUE",
-                "ours sets the type code and the value; upstream's does not compile (decisions.md, \
-                 the header fixes)",
-            ),
-            (
-                "macro SSIZE_MIN",
-                "ours is the least ssize_t; upstream's is 0 (decisions.md, the header fixes)",
+                "ours is an expression, upstream's a block, so a use in an expression compiles",
             ),
             (
                 "macro MAKERXSTRING",

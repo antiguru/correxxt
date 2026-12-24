@@ -176,7 +176,7 @@ struct _ValueDescriptor {
          * The value of a descriptor whose `type` is
          * `REXX_VALUE_OSELF`.
          */
-        RexxClassObject value_OSELF;
+        RexxObjectPtr value_OSELF;
         /**
          * The value of a descriptor whose `type` is
          * `REXX_VALUE_SUPER`.
