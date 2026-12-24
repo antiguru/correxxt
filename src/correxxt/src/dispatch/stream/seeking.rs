@@ -14,8 +14,9 @@ pub(super) struct Seekable<'a> {
     pub open: &'a mut OpenFile,
     pub mode: OpenMode,
     pub append_extent: u64,
-    /// The SEEK itself opened the stream.
-    pub just_opened: bool,
+    /// The mode that the SEEK found, before it opened a stream that was closed: that of its last
+    /// OPEN, or none.
+    pub found: OpenMode,
 }
 
 /// The positions that a SEEK sets, one or both.
@@ -61,9 +62,9 @@ impl Seekable<'_> {
         Ok(answer)
     }
 
-    /// The positions to set. A command that names none sets every one that the stream was opened
-    /// with, or both of a stream that it opened itself. The write position of a stream for reading
-    /// only can't be set (`bif.stream.deviation.59`).
+    /// The positions to set. A command that names none sets every one that the stream was last
+    /// opened with, also where it has been closed since, and both where nothing had opened it. The
+    /// write position of a stream for reading only can't be set (`bif.stream.deviation.59`).
     fn sides(&self, named: Option<Side>) -> Result<Sides, StreamStatus> {
         match named {
             Some(Side::Read) => Ok(Sides {
@@ -76,8 +77,8 @@ impl Seekable<'_> {
                 write: true,
             }),
             None => Ok(Sides {
-                read: self.just_opened || !self.mode.write_only,
-                write: self.just_opened || !self.mode.read_only,
+                read: !self.found.write_only,
+                write: !self.found.read_only,
             }),
         }
     }
@@ -139,7 +140,7 @@ pub(super) fn seek_standard_output(
         open: &mut *open,
         mode: mode_for(Access::Both),
         append_extent: 0,
-        just_opened: false,
+        found: mode_for(Access::Both),
     };
     let moved = output.seek(options, offset);
     if moved.is_ok() && options.side != Some(Side::Read) {

@@ -18,12 +18,13 @@ mod seeking;
 
 use correxxt_cast::CastFrom;
 use opening::{Opened, host_number, mode_for, open_as_asked, open_unasked};
-use options::{Access, OpenOptions, Records, SeekOptions, names_nobuffer};
+use options::{Access, OpenOptions, Records, SeekOptions, Unit, names_nobuffer};
 use read::{read_at, read_line_from, transient_has_data};
 use seeking::{Seekable, seek_standard_output};
 
 use correxxt_core::{
-    Body, Decoded, NativeState, ObjRef, STREAM_BUFFER, StandardStream, StreamState, StreamStatus,
+    Body, Decoded, LineOuts, NativeState, ObjRef, STREAM_BUFFER, StandardStream, StreamState,
+    StreamStatus,
 };
 use correxxt_num::{DIGITS64, Number};
 
@@ -372,7 +373,7 @@ pub(super) fn open(
     let state = require_mut(interp, receiver)?;
     state.status = StreamStatus::Unknown;
     state.mode = correxxt_core::OpenMode::default();
-    state.append_extent = 0;
+    state.set_append_extent(0);
     let (standard, handle) = (state.standard.is_some(), state.handle.is_some());
     if let Some(error) = lost {
         return open_failed(interp, receiver, &error);
@@ -432,7 +433,7 @@ pub(super) fn open(
         record_length,
         ..mode_for(options.access)
     };
-    state.append_extent = if append { opened.size } else { 0 };
+    state.set_append_extent(if append { opened.size } else { 0 });
     state.open = Some(opened.at(write_position, options.nobuffer));
     state.status = StreamStatus::Ready;
     Ok(Some(interp.text(b"READY:")))
@@ -519,7 +520,7 @@ fn ensure_open(
         state.qualified = state.name.as_slice().into();
     }
     state.mode = mode;
-    state.append_extent = 0;
+    state.set_append_extent(0);
     state.open = Some(opened.at(write_position, false));
     state.status = StreamStatus::Ready;
     Ok(true)
@@ -620,6 +621,14 @@ fn owned_stdout_alias(interp: &Interp, receiver: ObjRef) -> Result<bool, Failure
     Ok(!state.local && state.handle.is_none() && query::owned_standard_output(interp, receiver)?)
 }
 
+/// Standard output as a file that shares the descriptor's offset.
+fn output_file() -> std::io::Result<std::fs::File> {
+    #[cfg(unix)]
+    return Ok(rustix::io::dup(std::io::stdout())?.into());
+    #[cfg(windows)]
+    return crate::host::standard_file(1);
+}
+
 /// Installs the owned stdout duplicate if absent, returning an OS error to the
 /// entry point that determines the NOTREADY result.
 fn ensure_owned_stdout_file(
@@ -631,13 +640,7 @@ fn ensure_owned_stdout_file(
         return Ok(None);
     }
     let buffered = !state.mode.nobuffer;
-    #[cfg(unix)]
-    let file = match rustix::io::dup(std::io::stdout()) {
-        Ok(descriptor) => std::fs::File::from(descriptor),
-        Err(error) => return Ok(Some(error.into())),
-    };
-    #[cfg(windows)]
-    let file = match crate::host::standard_file(1) {
+    let file = match output_file() {
         Ok(file) => file,
         Err(error) => return Ok(Some(error)),
     };
@@ -1222,14 +1225,22 @@ pub(super) fn charout(
         return close_for_write(interp, receiver, b"0");
     }
     if let Some(which) = standard_opened(interp, receiver)? {
+        let data = data.unwrap_or_default();
+        let residual = data.len().to_string().into_bytes();
         // The standard input refuses every write, so a start is never looked
         // at: it fails with NOTREADY, not with a positioning error.
         if which != StandardStream::In {
             refuse_transient_position(interp, which, start.is_some())?;
             start.map(positive).transpose()?;
+            // Of the standard streams only the output has a write position to set.
+            if let Some(start) = start
+                && query::owned_standard_output(interp, receiver)?
+                && let Err(status) =
+                    seek_output(interp, receiver, SeekOptions::to_write(Unit::Char), start)?
+            {
+                return notready(interp, receiver, status, residual);
+            }
         }
-        let data = data.unwrap_or_default();
-        let residual = data.len().to_string().into_bytes();
         return standard_write(interp, receiver, which, &data, &residual);
     }
     let residual = data.as_ref().map_or(0, Vec::len).to_string().into_bytes();
@@ -1238,7 +1249,7 @@ pub(super) fn charout(
     }
     let state = require_mut(interp, receiver)?;
     let append = state.mode.append;
-    let extent = state.append_extent;
+    let extent = state.append_extent();
     let Some(open) = state.open.as_mut() else {
         return Ok(Some(interp.text(b"0")));
     };
@@ -1300,9 +1311,27 @@ pub(super) fn lineout(
     if let Some(which) = standard_opened(interp, receiver)? {
         refuse_transient_position(interp, which, line.is_some())?;
         line.map(positive).transpose()?;
+        if let Some(line) = line
+            && query::owned_standard_output(interp, receiver)?
+        {
+            let mut moved = seek_output(interp, receiver, SeekOptions::to_write(Unit::Line), line)?;
+            if moved == Err(StreamStatus::Error(NOT_FOR_READING)) {
+                moved = seek_unread_line(interp, receiver, line)?;
+            }
+            if let Err(status) = moved {
+                return notready(interp, receiver, status, b"1".to_vec());
+            }
+            if data.is_none() {
+                return Ok(Some(interp.text(b"0")));
+            }
+        }
         let mut bytes = data.unwrap_or_default();
         bytes.push(b'\n');
-        return standard_write(interp, receiver, which, &bytes, b"1");
+        let answer = standard_write(interp, receiver, which, &bytes, b"1")?;
+        if query::owned_standard_output(interp, receiver)? {
+            count_line_out(require_mut(interp, receiver)?);
+        }
+        return Ok(answer);
     }
     if !begin_write(interp, receiver, b"1")? {
         return Ok(Some(interp.text(b"1")));
@@ -1329,7 +1358,7 @@ pub(super) fn lineout(
     let record = record_length(interp, receiver)?;
     let mode = require(interp, receiver)?.mode;
     let state = require_mut(interp, receiver)?;
-    let extent = state.append_extent;
+    let extent = state.append_extent();
     let Some(open) = state.open.as_mut() else {
         return Ok(Some(interp.text(b"1")));
     };
@@ -1383,6 +1412,38 @@ pub(super) fn lineout(
             notready(interp, receiver, StreamStatus::Error(errno), b"1".to_vec())
         }
     }
+}
+
+/// Counts the line that a LINEOUT has just written to standard output, unless the write failed.
+fn count_line_out(state: &mut StreamState) {
+    if state.status == StreamStatus::Ready {
+        let count = state.line_outs().count.saturating_add(1);
+        let end = state.open.as_ref().map_or(0, |open| open.write_position);
+        state.set_line_outs(LineOuts { count, end });
+    }
+}
+
+/// Sets the write position of standard output to `line` where the file is open for writing only, so
+/// that no line can be found in it. A line after those that the stream itself has written with
+/// LINEOUT is where the last of them ended, and any other one the start of the file, from where
+/// they are counted anew (`bif.index.stream.transient`).
+fn seek_unread_line(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    line: i64,
+) -> Result<Result<i64, StreamStatus>, Failure> {
+    let written = require(interp, receiver)?.line_outs();
+    let start = if written.count > 0 && line > written.count {
+        if written.end == 0 {
+            // The stream has no position but the place that the output has reached.
+            return Ok(Ok(line));
+        }
+        written.end
+    } else {
+        require_mut(interp, receiver)?.set_line_outs(LineOuts::default());
+        1
+    };
+    seek_output(interp, receiver, SeekOptions::to_write(Unit::Char), start)
 }
 
 /// `LINEOUT` on a record stream that closes it or positions it by line: blanks
@@ -1715,6 +1776,13 @@ fn whole_number(interp: &mut Interp, value: ObjRef, which: usize) -> Result<u64,
 /// chooses rather than the system call reporting it.
 const EACCES: i32 = libc::EACCES;
 
+/// The host's number for a read of a file that is open for writing only.
+#[cfg(unix)]
+const NOT_FOR_READING: i32 = libc::EBADF;
+/// `ERROR_ACCESS_DENIED`.
+#[cfg(windows)]
+const NOT_FOR_READING: i32 = 5;
+
 /// `seek(options)`, `position(options)` and their commands (`bif.stream.seek`,
 /// `bif.stream.seek.line`, `class.stream.seek`): moves a position and answers the new one.
 pub(super) fn position(
@@ -1753,29 +1821,22 @@ pub(super) fn position(
                 open,
                 mode: mode_for(Access::Read),
                 append_extent: 0,
-                just_opened: false,
+                found: mode_for(Access::Read),
             };
             input.seek(options, offset)
         } else if owned_stdout_alias(interp, receiver)? {
-            interp.hand_over_stdout();
-            let refused = ensure_owned_stdout_file(interp, receiver)?;
-            match (refused, require_mut(interp, receiver)?.open.as_mut()) {
-                (None, Some(open)) => seek_standard_output(open, options, offset),
-                (refused, _) => Err(StreamStatus::Error(
-                    refused.as_ref().map_or(libc::EBADF, host_number),
-                )),
-            }
+            seek_output(interp, receiver, options, offset)?
         } else {
             // A stream with no file of its own there has no position to set.
             Err(StreamStatus::Error(libc::ESPIPE))
         }
     } else {
-        let just_opened = require(interp, receiver)?.open.is_none();
+        let found = require(interp, receiver)?.mode;
         if !ensure_open(interp, receiver, false, b"0")? {
             return Ok(Some(interp.text(b"0")));
         }
         let state = require_mut(interp, receiver)?;
-        let (mode, append_extent) = (state.mode, state.append_extent);
+        let (mode, append_extent) = (state.mode, state.append_extent());
         let Some(open) = state.open.as_mut().filter(|open| !open.transient) else {
             return Err(Raised::transient_positioning().into());
         };
@@ -1783,7 +1844,7 @@ pub(super) fn position(
             open,
             mode,
             append_extent,
-            just_opened,
+            found,
         };
         stream.seek(options, offset)
     };
@@ -1794,6 +1855,35 @@ pub(super) fn position(
         }
         Err(status) => notready(interp, receiver, status, b"0".to_vec()),
     }
+}
+
+/// [`seek_standard_output`] for `receiver`, a stream on standard output that is a file, once what
+/// the program has written there by other ways is in the file.
+fn seek_output(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    options: SeekOptions,
+    offset: i64,
+) -> Result<Result<i64, StreamStatus>, Failure> {
+    interp.hand_over_stdout();
+    if !owned_stdout_alias(interp, receiver)? {
+        // The offset is all the position that such a stream has.
+        return Ok(match output_file() {
+            Ok(file) => {
+                let mut open = correxxt_core::OpenFile::standard_output(file, false);
+                seek_standard_output(&mut open, options, offset)
+            }
+            Err(error) => Err(StreamStatus::Error(host_number(&error))),
+        });
+    }
+    let refused = ensure_owned_stdout_file(interp, receiver)?;
+    let open = require_mut(interp, receiver)?.open.as_mut();
+    Ok(match (refused, open) {
+        (None, Some(open)) => seek_standard_output(open, options, offset),
+        (refused, _) => Err(StreamStatus::Error(
+            refused.as_ref().map_or(libc::EBADF, host_number),
+        )),
+    })
 }
 
 /// The errno with which the system refuses character `at` (1-based) as a

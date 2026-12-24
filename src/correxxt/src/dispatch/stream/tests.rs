@@ -188,6 +188,29 @@ s~close
     assert_eq!(out, "READY: 0 1 5\n0 0 9\n");
 }
 
+/// A SEEK that names neither position opens a closed stream and sets both, but only the position
+/// that the last OPEN gave one that was open for reading or writing only (`r[bif.stream.seek]`).
+#[test]
+fn a_seek_of_a_closed_stream_goes_by_how_it_was_open() {
+    let out = printed(
+        "seek-closed",
+        "s = .stream~new(f)~~open('write'); s~charout('0123456789ab'); s~close
+say s~seek('3') s~query('position') s~query('position write') s~charin s~close
+s~open('write'); s~close
+say s~seek('-1') s~query('position') s~query('position write') s~close
+s~open('read'); s~close
+say s~seek('3') s~query('position') s~query('position write') s~charin s~close
+s~open('both'); s~close
+say s~seek('3') s~query('position') s~query('position write') s~charin s~close
+say .stream~new(f)~~seek('3')~charin
+",
+    );
+    assert_eq!(
+        out,
+        "3 1 3 0 READY:\n12 1 12 READY:\n3 3 13 2 READY:\n3 3 3 2 READY:\n2\n"
+    );
+}
+
 /// REPLACE leaves the data of a file that can be written and not read, and the write position is
 /// after it.
 #[cfg(unix)]

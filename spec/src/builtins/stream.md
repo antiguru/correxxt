@@ -813,9 +813,13 @@ character](r:bif.stream.deviation.79) wherever the write position is. A
 position that the system refuses for the file, such as one past the largest
 file its file system can hold, moves nothing: `SEEK` answers 0, leaves the
 state `ERROR` with the system's reason, and raises NOTREADY (Deviation 255).
-A stream that is not open is opened by `SEEK`; when it cannot be, `SEEK` answers 0,
-raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
-creates nothing. The characters written to the stream before a `SEEK` are in
+A stream that is not open is opened by `SEEK`, for reading and writing. A `SEEK`
+that opens it with neither `READ` nor `WRITE` sets the positions that the last
+`OPEN` of the stream gave it, and so only one after an `OPEN` for reading only or
+for writing only, and it sets both of a stream that had no `OPEN`. When the stream
+cannot be opened, `SEEK` answers 0, raises
+[NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and creates
+nothing. The characters written to the stream before a `SEEK` are in
 the file when it returns. On a stream that the program made for the standard
 output, when that is a file, a `SEEK` of the write position moves the place
 where all output of the program goes next. An offset that is not a whole number or is too large for 63

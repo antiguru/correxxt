@@ -248,6 +248,17 @@ pub(super) struct SeekOptions {
 }
 
 impl SeekOptions {
+    /// Those of a write that names where it starts, as a character or a line. The offset isn't in
+    /// them.
+    pub const fn to_write(unit: Unit) -> SeekOptions {
+        SeekOptions {
+            origin: Origin::Start,
+            offset: None,
+            side: Some(Side::Write),
+            unit,
+        }
+    }
+
     /// Reads them in any order (`bif.stream.seek`).
     pub fn parse(text: &[u8]) -> Result<SeekOptions, Raised> {
         let (mut origin, mut offset, mut side, mut unit) = (None, None, None, None);
