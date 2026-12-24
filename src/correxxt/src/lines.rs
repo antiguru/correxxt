@@ -205,11 +205,19 @@ pub(crate) fn lines_after(
     Ok(answer)
 }
 
+/// The position that line `line` of a stream of records starts at, or `None` where 63 bits don't
+/// hold it.
+pub(crate) fn record_start(line: i64, record_length: u64) -> Option<i64> {
+    let before = (line.max(1) - 1).checked_mul(as_position(record_length))?;
+    before.checked_add(1)
+}
+
 /// The start of line `target` and the line reached: past the last line end of
 /// a text stream, the end of the stream on the line after the last line end.
 /// Line ends are counted from the start every time (rexxref
 /// iostrms.xml:476-490). A record stream's line n is character `(n - 1) *
-/// reclength + 1` (iostrms.xml:465-472).
+/// reclength + 1` (iostrms.xml:465-472), and a caller refuses a line without a
+/// [`record_start`] first.
 pub(crate) fn seek_line(
     open: &mut correxxt_core::OpenFile,
     target: i64,
@@ -221,7 +229,10 @@ pub(crate) fn seek_line(
     }
     let line = u64::try_from(target).unwrap_or(1);
     if record_length > 0 {
-        return (line, as_position(record_length) * (target - 1) + 1);
+        return (
+            line,
+            record_start(target, record_length).unwrap_or(i64::MAX),
+        );
     }
     // Line ends are passed from the mark when it lies on an earlier line.
     let (from, from_line) = match open.line_mark() {
