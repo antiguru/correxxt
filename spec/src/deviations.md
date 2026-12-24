@@ -2663,13 +2663,10 @@ system that cannot write the whole file removes the part it wrote
 ([rule](r:util.sysfilemove.deviation.265)), where ooRexx leaves it. Ruled by the
 owner on 2026-12-23 (#2096).
 
-## 266. A negative fraction that rounds to -1 keeps its sign as an exponent
+## 266. Withdrawn
 
-`**` rounds its exponent to NUMERIC DIGITS digits, and a negative fraction that
-rounds to -1 there is the exponent -1: under NUMERIC DIGITS 1, `2 ** '-0.99'` is
-0.5, as `2 ** -1` is. ooRexx loses the sign of such a fraction, takes the
-exponent as 1 and answers 2 (upstream bug #2314). An exponent from -1 down keeps
-its sign on both. Ruled by the owner on 2026-12-23 (#2103).
+A negative fraction that rounds to -1 as the exponent of `**` is the exponent
+-1, as in ooRexx since upstream bug #2314 ([rule](r:num.arithmetic.exponent.sign)).
 
 ## 267. A power within the exponent range is answered however its base is written
 
