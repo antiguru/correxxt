@@ -394,6 +394,37 @@ for f in ../src/correxxt/tests/oosockets_tls/*.p12; do for s in 0 1 2 3; do { pr
 cargo +nightly fuzz run -s none tls_pkcs12 corpus/tls_pkcs12 "$seeds" -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
 ```
 
+The `parser`, `parsed_image` and `compiled_image` targets do not execute Rexx programs.
+The first passes arbitrary source bytes through the scanner and parser, checking the arena of
+any accepted program. The second exercises the checked reader of the parser's internal image:
+it reads arbitrary bytes, truncates a valid image, or edits bytes of a valid image built from the
+seed program at startup. The text fingerprint otherwise keeps almost every raw input out.
+The third exercises `correxxt::compiled::restore`, the reader of the binary and base64 forms
+written by `rexxc`. It also reparses the source of any accepted image. It reads arbitrary bytes,
+adds the binary or encoded marker, truncates a valid binary image, edits either form of a valid
+image, or edits the binary form and regenerates its digest so that malformed lengths can reach
+the body reader.
+The structured targets use their first byte to select the mode and three-byte commands
+(two-byte little-endian offset and an XOR mask) to edit their seeds. They never invoke the
+interpreter or load a library named in the source. These checks do not establish execution
+safety or conformance. Number parsing, template matching and INTERPRET need separate
+targets ([#1165](https://github.com/antiguru/correxxt/issues/1165)).
+
+From the repository root, run the fixed-seed smoke on stable with
+`cargo test --locked --manifest-path fuzz/Cargo.toml --lib`. Under the memory cap, longer
+coverage-guided searches run from `fuzz/`:
+
+```sh
+mkdir -p corpus/parser
+cargo +nightly fuzz run -s none parser corpus/parser seeds/parser -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
+cargo +nightly fuzz run -s none parsed_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
+cargo +nightly fuzz run -s none compiled_image -- -max_len=4096 -timeout=10 -rss_limit_mb=2048 -max_total_time=300
+```
+
+The `Fuzz program readers` workflow runs these three targets for 30 seconds each when
+started by hand, in one job, rather than adding a nightly toolchain build to every PR.
+Its uploaded artifacts include any failing input that libFuzzer saved.
+
 A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
 
 ## The specification checker
