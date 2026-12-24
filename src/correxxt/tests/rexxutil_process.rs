@@ -30,9 +30,8 @@ fn rexx(name: &str, program: &str) -> (Command, std::path::PathBuf) {
 
 /// `SysWait` reaps any child of the process, so running it in a test binary
 /// whose other tests start commands would take their children. With no child
-/// it answers `-1`, where the oracle answers a status it never set
-/// (`corpus/oracle-crashes.txt` entry 45), from the main activity and from
-/// two started ones, normally and under the simulation mode.
+/// it answers `-1`, from the main activity and from two started ones,
+/// normally and under the simulation mode.
 #[test]
 fn sys_wait_with_no_child_answers_minus_one() {
     let run = |mode: Option<&str>| {
@@ -198,7 +197,7 @@ fn a_child_reaped_before_exec_leaves_sys_wait_none_to_wait_for() {
 /// interpreters, and `SysWait` answers `-1` at once. Each side runs with a
 /// private service, so this run is the one that starts the daemon; for this
 /// crate the daemon's lock file in the directory shows that it did.
-// spec: util.syswait.deviation.157
+// spec: util.syswait.no-child
 #[test]
 fn sys_wait_after_the_api_daemon_started_answers_minus_one() {
     let program = "q = rxqueue('create')\nsay (q <> '') SysWait()\ncall rxqueue 'delete', q\n";

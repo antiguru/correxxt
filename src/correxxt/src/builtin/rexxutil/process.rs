@@ -440,9 +440,8 @@ pub(crate) fn fork(
     Err(Loud::fork_child(name).into())
 }
 
-/// What `SysWait` answers where `wait` finds no child or fails: the reference
-/// run answers a status it never set (oracle defect,
-/// `corpus/oracle-crashes.txt` entry 45).
+/// What `SysWait` answers where `wait` finds no child or fails
+/// (`r[util.syswait.no-child]`).
 const NO_CHILD: i64 = -1;
 
 /// `SysWait()`: `wait` for any child of this process, answering its raw status,

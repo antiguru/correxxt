@@ -1376,10 +1376,11 @@ calls it, so that every activity, running or started later, and every command
 started afterwards has the new niceness. ooRexx changes the priority of the
 system thread that runs the calling activity.
 
-## 157. SysWait with no child
+## 157. Withdrawn
 
-SysWait answers `-1` when the program has no child process to wait for. ooRexx
-answers a number that nothing set, which differs from run to run.
+SysWait answers `-1` when the program has no child process to wait for, on
+correxxt and on ooRexx r14327 (ooRexx r14252, upstream bug #2277). See the
+[rule](r:util.syswait.no-child).
 
 ## 158. A semaphore function with a handle that names no open semaphore
 
