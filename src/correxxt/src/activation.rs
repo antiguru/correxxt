@@ -1635,6 +1635,17 @@ impl Interp {
             .expect("a live activation")
     }
 
+    /// The NUMERIC settings in force: the running activation's, or the
+    /// defaults on an activity that runs a started message's built-in method,
+    /// which has no activation of its own (`r[class.message.start.settings]`).
+    pub(crate) fn numeric_settings(&self) -> &Settings {
+        static DEFAULT: std::sync::LazyLock<Settings> = std::sync::LazyLock::new(Settings::default);
+        match self.activity.running.as_deref() {
+            Some(activation) => &activation.settings,
+            None => &DEFAULT,
+        }
+    }
+
     /// The running activation, or `None` where nothing is running.
     pub(crate) fn running_activation(&self) -> Option<&Activation> {
         self.activity.running.as_deref()
