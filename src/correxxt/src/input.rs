@@ -741,6 +741,7 @@ impl Interp {
         self.hand_over_before_read();
         if !self.fill_stdin(Need::Bytes(wanted))? {
             if let Source::Stdin(stdin) = &mut self.input.source {
+                stdin.line_scan.consume(stdin.buffered.len());
                 stdin.buffered.clear();
             }
             return Ok(None);
