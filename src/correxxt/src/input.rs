@@ -22,7 +22,9 @@ use std::io::{BufRead, Cursor, Read};
 use correxxt_core::ObjRef;
 
 use crate::invocation::ProgramInput;
-use crate::lines::{as_position, lines_after, memory_count, offset_of, read_from, size_of};
+use crate::lines::{
+    LineScan, as_position, lines_after, memory_count, offset_of, read_from, size_of,
+};
 use crate::{Failure, Interp};
 
 /// `.input`'s position: the one line cursor every input construct advances.
@@ -56,6 +58,7 @@ enum Source {
 #[derive(Default)]
 struct Stdin {
     buffered: Vec<u8>,
+    line_scan: LineScan,
     /// A chunk read found the end of the input, or failed.
     ended: bool,
     /// A chunk read is in flight, perhaps one a halt abandoned.
@@ -316,12 +319,12 @@ impl Input {
 
     /// Whether standard input needs a chunk more before the next read can
     /// answer: a whole line where `line`, else any byte.
-    fn stdin_wants(&self, line: bool) -> bool {
-        let Source::Stdin(stdin) = &self.source else {
+    fn stdin_wants(&mut self, line: bool) -> bool {
+        let Source::Stdin(stdin) = &mut self.source else {
             return false;
         };
         let ready = match line {
-            true => stdin.buffered.contains(&b'\n'),
+            true => stdin.line_scan.find(&stdin.buffered).is_some(),
             false => !stdin.buffered.is_empty(),
         };
         !ready && !stdin.ended
@@ -387,11 +390,12 @@ impl Input {
                 return None;
             }
             Source::Stdin(stdin) => {
-                let end = match stdin.buffered.iter().position(|byte| *byte == b'\n') {
+                let end = match stdin.line_scan.find(&stdin.buffered) {
                     Some(at) => at + 1,
                     None => stdin.buffered.len(),
                 };
                 line.extend(stdin.buffered.drain(..end));
+                stdin.line_scan.consume(end);
                 Ok(end)
             }
             Source::File(file) => {
@@ -438,6 +442,7 @@ impl Input {
                 let count = wanted.min(stdin.buffered.len());
                 buffer[..count].copy_from_slice(&stdin.buffered[..count]);
                 stdin.buffered.drain(..count);
+                stdin.line_scan.consume(count);
                 Ok(count)
             }
             Source::File(file) => return file.read_bytes(wanted),

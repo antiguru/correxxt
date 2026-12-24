@@ -555,3 +555,43 @@ fn stdin_recovers_in_configured_inline_mode_after_spawn_failure() {
     }
     recover_stdin(0);
 }
+
+/// A long line on a pipe arrives in pieces. Each readiness ask can examine
+/// only what arrived since the last one, even if the writer has not sent
+/// anything more yet. A byte read may consume some of the scanned prefix.
+#[test]
+fn stdin_long_line_search_scans_only_new_bytes() {
+    let mut input = Input {
+        source: Source::Stdin(Stdin::default()),
+        exhausted: false,
+        lines_asked: false,
+    };
+    let pieces = 128;
+    for _ in 0..pieces {
+        input.receive(vec![b'a'; STDIN_CHUNK]);
+        assert!(input.stdin_wants(true));
+        assert!(input.stdin_wants(true));
+    }
+    assert_eq!(input.read_bytes(2), b"aa");
+    input.receive(b"\r".to_vec());
+    assert!(input.stdin_wants(true));
+    input.receive(b"\nnext\nlast\r".to_vec());
+    assert!(!input.stdin_wants(true));
+    let line = input.read_line().expect("a complete line");
+    assert_eq!(line.len(), pieces * STDIN_CHUNK - 2);
+    assert!(line.iter().all(|byte| *byte == b'a'));
+    assert_eq!(input.read_line().as_deref(), Some(&b"next"[..]));
+    assert!(input.stdin_wants(true));
+    input.receive(Vec::new());
+    assert!(!input.stdin_wants(true));
+    assert_eq!(input.read_line().as_deref(), Some(&b"last\r"[..]));
+    assert_eq!(input.read_line(), None);
+    let Source::Stdin(stdin) = &input.source else {
+        unreachable!();
+    };
+    assert!(
+        stdin.line_scan.scanned <= pieces * STDIN_CHUNK + 20,
+        "{} bytes scanned",
+        stdin.line_scan.scanned
+    );
+}

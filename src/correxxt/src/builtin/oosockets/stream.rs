@@ -224,6 +224,7 @@ pub(crate) struct Connection {
     /// Bytes that have come and not been read: those from `start` on.
     input: Vec<u8>,
     start: usize,
+    line_scan: crate::lines::LineScan,
     /// What the transport answered past the bytes in `input`.
     end: Option<End>,
     /// `shutdownInput` ended the input: every read is at the end.
@@ -292,6 +293,7 @@ impl Connection {
             shown,
             input: Vec::new(),
             start: 0,
+            line_scan: Default::default(),
             end: None,
             input_shut: false,
             kept: Vec::new(),
@@ -331,6 +333,7 @@ impl Connection {
             shown: Vec::new(),
             input: Vec::new(),
             start: 0,
+            line_scan: Default::default(),
             end: None,
             input_shut: false,
             kept: Vec::new(),
@@ -422,8 +425,14 @@ impl Connection {
         &self.input[self.start..]
     }
 
+    /// The newline offset relative to the unread bytes, if a line is ready.
+    fn newline(&mut self) -> Option<usize> {
+        self.line_scan.find(&self.input[self.start..])
+    }
+
     /// Drops the first `count` unread bytes.
     fn consume(&mut self, count: usize) {
+        self.line_scan.consume(count);
         self.peeked = self.peeked.saturating_sub(count);
         self.start += count;
         if self.start == self.input.len() {
@@ -460,6 +469,7 @@ impl Connection {
                     if self.input_shut {
                         self.input.clear();
                         self.start = 0;
+                        self.line_scan = Default::default();
                     }
                 }
                 Err(Fault::Os(WOULD_BLOCK)) => return if took { Os::Took } else { Os::Nothing },
@@ -960,23 +970,24 @@ fn take(connection: &mut Connection, want: Want) -> Option<Vec<u8>> {
         // What has come is seen by the peek, all of it, whatever it answers.
         connection.peeked = connection.unread().len();
     }
-    let unread = connection.unread();
     let (answer, used) = match want {
         Want::Line => {
-            let at = unread.iter().position(|&byte| byte == b'\n')?;
-            let mut line = &unread[..at];
+            let at = connection.newline()?;
+            let mut line = &connection.unread()[..at];
             if line.last() == Some(&b'\r') {
                 line = &line[..line.len() - 1];
             }
             (line.to_vec(), at + 1)
         }
         Want::Chars(count) => {
+            let unread = connection.unread();
             if unread.len() < count {
                 return None;
             }
             (unread[..count].to_vec(), count)
         }
         Want::Some(most) | Want::Peek(most) => {
+            let unread = connection.unread();
             if unread.is_empty() {
                 return None;
             }
@@ -1607,19 +1618,19 @@ impl Selectable for Member {
         if state.read_under_way() {
             return Readiness::Later;
         }
-        let answers = |state: &Connection| {
+        let answers = |state: &mut Connection| {
             state.end.is_some()
                 || match mode {
-                    Mode::Line => state.unread().contains(&b'\n'),
+                    Mode::Line => state.newline().is_some(),
                     _ => !state.unread().is_empty(),
                 }
         };
-        if answers(&state) {
+        if answers(&mut state) {
             return Readiness::Ready;
         }
         let most = state.unread().len() + 1;
         state.fill_now(most);
-        if answers(&state) {
+        if answers(&mut state) {
             return Readiness::Ready;
         }
         Readiness::Waits {
@@ -1894,6 +1905,7 @@ pub(crate) fn shutdown_input(
     state.input_shut = true;
     state.input.clear();
     state.start = 0;
+    state.line_scan = Default::default();
     if let Some(Reading(reading)) = state.reading.take() {
         reading.end();
     }
