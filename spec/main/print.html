@@ -57745,7 +57745,12 @@ when <code>count</code> is omitted or runs past the end. The first entry of the 
 at index 1, and an empty slot of the receiver stays an empty slot. The items
 are the receiver's own objects, and the receiver is not changed. A <code>start</code>
 beyond the size of the receiver, or a <code>count</code> of 0, gives an array with no
-entries and no dimension. The index is read as <a href="classes/array.html#r-class.array.indexes">the index
+entries and no dimension, or, for an instance of a subclass, one dimension of
+size 0. For an instance of a subclass the section is the object that the
+class's <code>new</code> makes, sent the number of entries, with each item put in the slot
+of its place: it keeps the dimensions that <code>new</code> gave it, its size where that
+is larger, and the items that <code>new</code> put where the section has an empty slot.
+The index is read as <a href="classes/array.html#r-class.array.indexes">the index
 rule</a> says, so an array of one index is accepted, and
 <code>SYNTAX 93.907</code> is raised for a single index that is not a whole number of at
 least 1. An index list with several subscripts gives an empty result when the
@@ -57786,6 +57791,11 @@ call try 'empty~section(.array~of(2, 2), -1)'
 call try 'empty~section(.array~of(2, , 3))'
 call try '.array~new(0)~section(.array~of(2, 2))'
 call try 'a~section(.array~of(2, 2))'
+x = .grid~of(1, 2, 3)~section(2)
+say x~class~id x~dimension x~size x~items .grid~of(1, 2)~section(5)~dimension
+q = .square~of(1, 2, 3)~section(2)
+q[2, 2] = 'z'
+say q~dimensions~makeString('L', 'x') q~size q~items q[1, 1] q[2, 1] q[2, 2]
 exit
 try:
   signal on syntax name bad
@@ -57794,6 +57804,10 @@ try:
   return
 bad: say arg(1) '=&gt;' condition('o')~code
   return
+::class grid subclass array
+::class square subclass array
+::method new class
+  return self~new:super(2, 2)
 </code></pre>
 <pre><code class="language-output">4 3 b,d,e
 3 2 1
@@ -57814,6 +57828,8 @@ empty~section(.array~of(2, 2), -1) =&gt; 93.923
 empty~section(.array~of(2, , 3)) =&gt; 98.975
 .array~new(0)~section(.array~of(2, 2)) =&gt; 93.926
 a~section(.array~of(2, 2)) =&gt; 93.926
+GRID 1 2 2 1
+2x2 4 3 2 3 z
 </code></pre>
 <div class="rule" id="r-class.array.section.sends"><a href="classes/array.html#r-class.array.section.sends">[class.array.section.sends]</a></div>
 <p><code>section</code> makes its answer by sending <code>new</code> to the class of the receiver with
@@ -58242,16 +58258,22 @@ c = .array~new(2, 2)
 c[2, 2] = 'q'
 d = c~copy
 say d~dimensions~makeString('L', 'x') d[2, 2] d~items
+g = .grid~new(2, 3)
+g[1, 2] = 'x'
+h = g~copy
+say h~class~id h~dimensions~makeString('L', 'x') h[1, 2] h~items
 ::class many subclass array
 ::attribute tag
 ::method init
   say 'init'
   forward class (super)
+::class grid subclass array
 </code></pre>
 <pre><code class="language-output">init
 MANY 3 2 T 0 1
 2 3 x new
 2x2 q 1
+GRID 2x3 x 1
 </code></pre>
 <div class="rule" id="r-class.array.inherited"><a href="classes/array.html#r-class.array.inherited">[class.array.inherited]</a></div>
 <p>The methods <code>union</code>, <code>difference</code>, <code>intersection</code>, <code>xor</code>, <code>subset</code>, <code>disjoint</code>
@@ -140734,6 +140756,7 @@ do system over 'UNIX Type: L8', 'Windows_NT', 'MVS is the system'
   ftp~ftpSetUser(.server~new(answers, files)~address, 'user', 'secret')
   say ftp~ftpDir ftp~response~toString('L', ', ')
   say ftp~ftpLs('*.txt') ftp~response~toString('L', ', ')
+  say ftp~ftpLs ftp~response~toString('L', ', ')
   ftp~ftpLogoff
 end
 ::requires "rxftp.cls"
@@ -140814,6 +140837,9 @@ server|LIST -aL ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -140824,6 +140850,9 @@ server|LIST ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -140833,6 +140862,9 @@ server|LIST
 0 a.txt, b.txt
 server|PASV
 server|NLST *.txt
+0 a.txt, b.txt
+server|PASV
+server|NLST
 0 a.txt, b.txt
 server|QUIT
 </code></pre>
@@ -141058,10 +141090,10 @@ opens it in the mode <code>PASSIVE</code>, as at first, and the server in the mo
 so it needs no session. The first letter of its argument decides, in either case,
 and another letter than these two raises <code>SYNTAX 93.914</code>.</p>
 <pre><code class="language-rexx">ftp = .rxftp~new
-server = .server~new(.Table~of(('PASV', '500 no')), 'a.txt' || '0d0a'x)
+server = .server~new(.Table~of(('PASV', '500 no'), ('PORT', '500 no')))
 ftp~ftpSetUser(server~address, 'user', 'secret')
 say ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
-say ftp~ftpSetMode('active') ftp~ftpGetMode ftp~ftpLs ftp~response[1]
+say ftp~ftpSetMode('active') ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
 say ftp~ftpSetMode('P') ftp~ftpGetMode
 ftp~ftpLogoff
 signal on syntax
@@ -141141,11 +141173,79 @@ server|SYST
 server|PASV
 PASSIVE -1 FTPCOMMAND
 server|PORT
-server|NLST ./*
-0 ACTIVE 0 a.txt
+0 ACTIVE -1 FTPCOMMAND
 0 PASSIVE
 server|QUIT
 93.914
+</code></pre>
+<div class="rule" id="r-pkg.rxftp.mode.deviation.263"><a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263">[pkg.rxftp.mode.deviation.263]</a> <a class="deviation-link" href="packages/../deviations.html#deviation-263">Deviation 263</a></div>
+<p>In the mode <code>ACTIVE</code>, correxxt's class sends <code>PORT</code> with a port that the system
+chose because it is free, and it waits there before it sends the command. ooRexx's
+class takes the port after its own port of the session, and for each transfer that
+follows the next one, whether it is free or not. When a connection of any program
+has that port, the method answers -1 with <code>FTPCOMMAND</code> after the server has accepted
+<code>PORT</code>. That can happen at any time, so the example, in which the server takes the
+port, is not run on ooRexx.</p>
+<pre><code class="language-rexx">ftp = .rxftp~new
+ftp~ftpSetUser('127.0.0.1:'.server~new~port, 'user', 'secret')
+ftp~ftpSetMode('ACTIVE')
+do 2
+  say ftp~ftpLs ftp~response[1]
+end
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server that takes the two ports after the one its client has. */
+::class server
+::method init
+  expose door
+  door = self~take(0)
+  self~serve
+::method port
+  expose door
+  return door~getSockName~port
+::method take
+  socket = .Socket~new
+  if socket~bind(.InetAddress~new('127.0.0.1', arg(1))) = 0 then socket~listen(1)
+  return socket
+::method serve unguarded
+  expose door
+  reply
+  peer = door~accept
+  taken = .Array~new
+  do next = 1 to 2
+    taken~append(self~take(peer~getPeerName~port + next))
+  end
+  client = .StreamSocket~new(peer)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse var line verb a',' b',' c',' d',' high',' low
+    select
+      when verb == 'PORT' then do
+        port = high * 256 + low
+        client~lineOut('200 ok')
+      end
+      when verb == 'NLST' then do
+        client~lineOut('150 go on')
+        data = .Socket~new
+        data~connect(.InetAddress~new('127.0.0.1', port))
+        data~send('a.txt' || '0d0a'x)
+        data~close
+        client~lineOut('226 done')
+      end
+      otherwise client~lineOut('200 ok')
+    end
+  end
+  client~close
+  do socket over taken
+    socket~close
+  end
+</code></pre>
+<pre><code class="language-output">0 a.txt
+0 a.txt
 </code></pre>
 <h2 id="the-trace"><a class="header" href="#the-trace">The trace</a></h2>
 <div class="rule" id="r-pkg.rxftp.trace"><a href="packages/rxftp.html#r-pkg.rxftp.trace">[pkg.rxftp.trace]</a></div>
@@ -162015,7 +162115,10 @@ session and a reply to <code>PASV</code> without an address answer -1 with <code
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to <code>PWD</code> stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).</p>
-<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>.</p>
+<p>In active mode the port for the data is a free one
+(<a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263">rule</a>). ooRexx's class takes the port after its own
+without a look at whether it is free, and answers -1 when another connection has it.</p>
+<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>, <a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263"><code>pkg.rxftp.mode.deviation.263</code></a>.</p>
 <h2 id="deviation-264"><a class="header" href="#deviation-264">264. The methods of CommandContext are guarded alike</a></h2>
 <p><code>isRedirected</code>, <code>isValid</code> and <code>variables</code> of <code>CommandContext</code> are guarded on
 correxxt, like the class's other documented methods

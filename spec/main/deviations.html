@@ -2460,7 +2460,10 @@ session and a reply to <code>PASV</code> without an address answer -1 with <code
 says of an error, and raise nothing. A refused account answers -1 and not 0. The last line
 of a listing needs no line end. A doubled quote in the reply to <code>PWD</code> stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).</p>
-<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>.</p>
+<p>In active mode the port for the data is a free one
+(<a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263">rule</a>). ooRexx's class takes the port after its own
+without a look at whether it is free, and answers -1 when another connection has it.</p>
+<p class="deviation-uses">Stated in <a href="packages/rxftp.html#r-pkg.rxftp.deviation.263"><code>pkg.rxftp.deviation.263</code></a>, <a href="packages/rxftp.html#r-pkg.rxftp.mode.deviation.263"><code>pkg.rxftp.mode.deviation.263</code></a>.</p>
 <h2 id="deviation-264"><a class="header" href="#deviation-264">264. The methods of CommandContext are guarded alike</a></h2>
 <p><code>isRedirected</code>, <code>isValid</code> and <code>variables</code> of <code>CommandContext</code> are guarded on
 correxxt, like the class's other documented methods

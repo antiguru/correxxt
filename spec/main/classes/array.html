@@ -1156,7 +1156,12 @@ when <code>count</code> is omitted or runs past the end. The first entry of the 
 at index 1, and an empty slot of the receiver stays an empty slot. The items
 are the receiver's own objects, and the receiver is not changed. A <code>start</code>
 beyond the size of the receiver, or a <code>count</code> of 0, gives an array with no
-entries and no dimension. The index is read as <a href="#r-class.array.indexes">the index
+entries and no dimension, or, for an instance of a subclass, one dimension of
+size 0. For an instance of a subclass the section is the object that the
+class's <code>new</code> makes, sent the number of entries, with each item put in the slot
+of its place: it keeps the dimensions that <code>new</code> gave it, its size where that
+is larger, and the items that <code>new</code> put where the section has an empty slot.
+The index is read as <a href="#r-class.array.indexes">the index
 rule</a> says, so an array of one index is accepted, and
 <code>SYNTAX 93.907</code> is raised for a single index that is not a whole number of at
 least 1. An index list with several subscripts gives an empty result when the
@@ -1197,6 +1202,11 @@ call try 'empty~section(.array~of(2, 2), -1)'
 call try 'empty~section(.array~of(2, , 3))'
 call try '.array~new(0)~section(.array~of(2, 2))'
 call try 'a~section(.array~of(2, 2))'
+x = .grid~of(1, 2, 3)~section(2)
+say x~class~id x~dimension x~size x~items .grid~of(1, 2)~section(5)~dimension
+q = .square~of(1, 2, 3)~section(2)
+q[2, 2] = 'z'
+say q~dimensions~makeString('L', 'x') q~size q~items q[1, 1] q[2, 1] q[2, 2]
 exit
 try:
   signal on syntax name bad
@@ -1205,6 +1215,10 @@ try:
   return
 bad: say arg(1) '=&gt;' condition('o')~code
   return
+::class grid subclass array
+::class square subclass array
+::method new class
+  return self~new:super(2, 2)
 </code></pre>
 <pre><code class="language-output">4 3 b,d,e
 3 2 1
@@ -1225,6 +1239,8 @@ empty~section(.array~of(2, 2), -1) =&gt; 93.923
 empty~section(.array~of(2, , 3)) =&gt; 98.975
 .array~new(0)~section(.array~of(2, 2)) =&gt; 93.926
 a~section(.array~of(2, 2)) =&gt; 93.926
+GRID 1 2 2 1
+2x2 4 3 2 3 z
 </code></pre>
 <div class="rule" id="r-class.array.section.sends"><a href="#r-class.array.section.sends">[class.array.section.sends]</a></div>
 <p><code>section</code> makes its answer by sending <code>new</code> to the class of the receiver with
@@ -1653,16 +1669,22 @@ c = .array~new(2, 2)
 c[2, 2] = 'q'
 d = c~copy
 say d~dimensions~makeString('L', 'x') d[2, 2] d~items
+g = .grid~new(2, 3)
+g[1, 2] = 'x'
+h = g~copy
+say h~class~id h~dimensions~makeString('L', 'x') h[1, 2] h~items
 ::class many subclass array
 ::attribute tag
 ::method init
   say 'init'
   forward class (super)
+::class grid subclass array
 </code></pre>
 <pre><code class="language-output">init
 MANY 3 2 T 0 1
 2 3 x new
 2x2 q 1
+GRID 2x3 x 1
 </code></pre>
 <div class="rule" id="r-class.array.inherited"><a href="#r-class.array.inherited">[class.array.inherited]</a></div>
 <p>The methods <code>union</code>, <code>difference</code>, <code>intersection</code>, <code>xor</code>, <code>subset</code>, <code>disjoint</code>
