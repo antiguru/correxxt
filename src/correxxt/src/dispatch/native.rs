@@ -129,13 +129,6 @@ static LIBRARY_REXX_METHODS: &[NativeExternal] = &[
         Receiver::Read,
     ),
     implemented(
-        "correxxt_supplier_check",
-        Family::Supplier,
-        Arity::Fixed(0),
-        super::collection::supplier::check_set_up,
-        Receiver::Read,
-    ),
-    implemented(
         "correxxt_stream_mid_line",
         Family::Stream,
         Arity::Fixed(1),

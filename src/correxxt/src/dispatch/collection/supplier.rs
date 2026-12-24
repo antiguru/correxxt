@@ -293,19 +293,6 @@ pub(in crate::dispatch) fn collected(
     }
 }
 
-/// `correxxt_supplier_check`: nothing where the supplier is set up, and the
-/// refusal of one that is not (r[class.supplier.deviation.135]). It sends
-/// nothing.
-pub(in crate::dispatch) fn check_set_up(
-    interp: &mut Interp,
-    _cleared: Cleared,
-    receiver: ObjRef,
-    _args: &[Option<ObjRef>],
-) -> Result<Option<ObjRef>, Failure> {
-    supplier_state(interp, receiver)?;
-    Ok(None)
-}
-
 /// `Supplier`'s primitive methods, chained into `ObjectModel::build` beside
 /// [`super::super::NATIVE_METHODS`].
 pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod)] = &[
