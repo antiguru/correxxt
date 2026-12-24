@@ -133,6 +133,25 @@ why the selected revisions belong together. After updating the pins, follow
 fixtures, and compare the public interface.
 
 The pins live in several places, and a bump moves all of them in one commit.
+
+Regenerate `corpus/suite-groups.txt` from the **remote pinned ooTest revision** (the
+canonical paths beneath `test/trunk/ooRexx`, without the `.testGroup` suffix):
+
+```sh
+revision=$(cat corpus/suite-revision.txt)
+{
+    printf '# ootest revision %s\n' "$revision"
+    svn list -R -r "$revision" "https://svn.code.sf.net/p/oorexx/code-0/test/trunk/ooRexx" \
+        | sed -n 's/\.testGroup$//p' | LC_ALL=C sort
+} > corpus/suite-groups.txt
+```
+
+Review the census diff and commit it with the pin. The suite gate compares its local
+discovery with these paths before applying any group selection. Both the Rust
+whole-group reconciliation and the conformance summary require the complete set
+of judged paths before accepting a record marked as a full run. Do not generate
+the inventory from the checkout whose completeness is being checked.
+
 Commit the new `third_party/ooRexx` gitlink before running
 `scripts/setup-third-party.sh`, because its `git submodule update` resets an
 uncommitted gitlink. Build the oracle in the bump's own worktree, and link that

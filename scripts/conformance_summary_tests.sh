@@ -19,6 +19,14 @@ export REXX_API_DIR="$scratch/api"
 cp "$here/conformance_summary.rex" "$repo/scripts/"
 cd "$repo/corpus"
 printf '%s\n' 13624 > suite-revision.txt
+cat > suite-groups.txt <<'LIST'
+# ootest revision 13624
+API/classic/CLASSIC
+API/oo/METHOD
+base/class/Stream
+base/keyword/GUARD
+extensions/sockets/TCPSocket
+LIST
 printf '  # included paths\n\nlang/one.rex\n\tlang/two.rex \t\nlang/three.rex\n \xc2\xa0lang/one.rex\n' > differential.txt
 printf '  # excluded paths\n  lang/four.rex\tRecorded\tDeviation  \n' > unfiled.txt
 printf 'LENGTH\timplemented\nBEEP\tlater-level\n' > builtin-status.txt
@@ -171,10 +179,22 @@ TSV
 render --run-commit "$commit" --suite-report 'one row.tsv'
 clean_stderr
 shows 'ooTest r13624, all groups, unverified: the record has no completion line. These are per-test outcomes as recorded by the suite gate.'
-{ cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# complete 1\n'; } > complete.tsv
+{ cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# judged base/class/Stream\n# judged API/oo/METHOD\n# judged base/keyword/GUARD\n# judged extensions/sockets/TCPSocket\n# complete 5\n'; } > complete.tsv
 render --run-commit "$commit" --suite-report complete.tsv
 clean_stderr
-shows 'ooTest r13624, all groups, the run complete over 1 group. These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, all groups, the run complete over 5 groups. These are per-test outcomes as recorded by the suite gate.'
+
+# Same count but a different path (and no rows in the substituted group).
+sed 's/# judged extensions\/sockets\/TCPSocket/# judged extensions\/sockets\/UDPSocket/' complete.tsv > invalid.tsv
+rejects 'group census differs' --run-commit "$commit" --suite-report invalid.tsv
+sed '/# judged extensions\/sockets\/TCPSocket/d; s/# complete 5/# complete 4/' complete.tsv > invalid.tsv
+rejects 'group census differs' --run-commit "$commit" --suite-report invalid.tsv
+sed 's/# judged extensions\/sockets\/TCPSocket/# judged API\/oo\/METHOD/' complete.tsv > invalid.tsv
+rejects 'malformed or repeated judged line' --run-commit "$commit" --suite-report invalid.tsv
+sed 's/# groups all/# groups all but extensions\/sockets/; /# judged extensions\/sockets\/TCPSocket/d; s/# complete 5/# complete 4/' complete.tsv > stable.tsv
+render --run-commit "$commit" --suite-report stable.tsv
+clean_stderr
+shows 'ooTest r13624, selected groups (all but extensions/sockets), the run complete over 4 groups. These are per-test outcomes as recorded by the suite gate.'
 
 rejects 'observations require --run-commit' --corpus-log 'corpus first.log'
 rejects '--run-commit does not match the inventory commit' --run-commit "$pin"

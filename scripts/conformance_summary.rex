@@ -98,7 +98,7 @@ end
 corpus = .nil
 if options~hasIndex('--corpus-log') then corpus = corpusResults(readLines(options['--corpus-log']), programs)
 suite = .nil
-if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision, concurrent)
+if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision, concurrent, inventory(commit, 'suite-groups.txt'))
 
 say '# Correxxt conformance'
 say
@@ -386,7 +386,7 @@ cannotRead:
   return .array~of(seen~items, width, total, matched)
 
 ::routine suiteResults
-  use strict arg lines, revision, concurrent
+  use strict arg lines, revision, concurrent, manifest
   source = 'ooTest tests.tsv'
   tab = '09'x
   call checkRevision lines, revision, source
@@ -423,7 +423,34 @@ cannotRead:
     end
   end
   if seen~items = 0 then call fail source 'has no test results'
-  return .array~of(selected, counts, valid, completion(raw, seen, source))
+  judged = completion(raw, seen, source)
+  call checkRevision manifest, revision, 'suite-groups.txt'
+  expected = .table~new
+  do path over inventoryLines(manifest)
+    if expected~hasIndex(path) then call fail 'suite-groups.txt repeats' path
+    expected[path] = .true
+  end
+  if expected~items = 0 then call fail 'suite-groups.txt has no group paths'
+  if judged \== .nil then do
+    if selected == 'all but extensions/sockets' then do
+      do path over expected~allIndexes
+        if path~startsWith('extensions/sockets/') then expected~remove(path)
+      end
+    end
+    extra = .array~new
+    missing = .array~new
+    do path over judged~allIndexes~sort
+      if \expected~hasIndex(path) then extra~append(path)
+    end
+    if selected == 'all' | selected == 'all but extensions/sockets' then do
+      do path over expected~allIndexes~sort
+        if \judged~hasIndex(path) then missing~append(path)
+      end
+    end
+    if extra~items > 0 | missing~items > 0 then
+      call fail source 'group census differs: missing' missing~makeString('L', ',') 'extra' extra~makeString('L', ',')
+  end
+  return .array~of(selected, counts, valid, judged)
 
 /* The groups the record's completion lines say the run judged, or .nil for a record without
    them, which the summary then calls unverified. The suite gate writes a `# judged` line for each
