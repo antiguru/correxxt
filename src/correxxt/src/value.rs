@@ -740,7 +740,6 @@ impl Interp {
             true => enhanced_object_name(id),
             false => crate::environment::default_object_name(id),
         }
-        .into_bytes()
     }
 
     /// [`Interp::string_value_text`] with nothing sent: the rendering the
@@ -926,11 +925,11 @@ impl Interp {
             // array's own string value is in.
             Redirect::InstanceDefault(class) => {
                 let id = crate::environment::default_object_name(self.classes().id_string(class));
-                return Cow::Owned(id.into_bytes());
+                return Cow::Owned(id);
             }
             Redirect::EnhancedDefault(class) => {
                 let id = enhanced_object_name(self.classes().id_string(class));
-                return Cow::Owned(id.into_bytes());
+                return Cow::Owned(id);
             }
             Redirect::None => {}
         }
@@ -1579,8 +1578,8 @@ enum Redirect {
 
 /// The default name of an object `Class~enhanced` built, which takes no
 /// article.
-pub(crate) fn enhanced_object_name(id: &str) -> String {
-    format!("enhanced {id}")
+pub(crate) fn enhanced_object_name(id: &[u8]) -> Vec<u8> {
+    [b"enhanced ", id].concat()
 }
 
 impl Interp {

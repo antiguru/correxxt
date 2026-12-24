@@ -243,6 +243,7 @@
   - [SysGettzname1](rxunixsys/sysgettzname1.md)
   - [SysGettzname2](rxunixsys/sysgettzname2.md)
   - [SysWordexp](rxunixsys/syswordexp.md)
+  - [SysCrypt](rxunixsys/syscrypt.md)
   - [SysSetxattr](rxunixsys/syssetxattr.md)
   - [SysGetxattr](rxunixsys/sysgetxattr.md)
   - [SysListxattr](rxunixsys/syslistxattr.md)

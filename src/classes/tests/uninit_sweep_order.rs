@@ -47,7 +47,7 @@ fn sweep(registry: &mut ClassRegistry) -> Vec<String> {
     registry
         .take_uninit_classes_in_sweep_order()
         .into_iter()
-        .map(|class| registry.id_string(class).to_string())
+        .map(|class| String::from_utf8_lossy(registry.id_string(class)).into_owned())
         .collect()
 }
 

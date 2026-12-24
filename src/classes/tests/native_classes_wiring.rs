@@ -377,7 +377,7 @@ fn id_string_matches_the_recorded_id_for_a_representative_sample() {
         ("StackFrame", "StackFrame"),
     ] {
         let id = r.lookup(&name.to_ascii_uppercase()).unwrap();
-        assert_eq!(r.id_string(id), expected);
+        assert_eq!(r.id_string(id), expected.as_bytes());
     }
 }
 

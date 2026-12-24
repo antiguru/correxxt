@@ -6,6 +6,8 @@
 
 pub mod callbacks;
 pub mod constants;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod crypt;
 pub mod exports;
 pub mod ffi;
 pub mod handles;

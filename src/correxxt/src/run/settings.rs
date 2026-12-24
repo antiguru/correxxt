@@ -440,7 +440,7 @@ impl Interp {
         if let Some(identity) = &self.activation().method_identity {
             return Some(Announced::Method {
                 name: identity.name.to_vec(),
-                scope: self.class_id_text(identity.scope).as_bytes().to_vec(),
+                scope: self.class_id_text(identity.scope).to_vec(),
             });
         }
         // A program an embedding or the `rexx` command started announces

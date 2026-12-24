@@ -923,8 +923,9 @@ impl Loud {
     /// row sent every documented method with its required arguments, and
     /// every scope override, and each resolved method answered.
     #[cold]
-    fn unbound_method(name: &[u8], scope: &str) -> Loud {
+    fn unbound_method(name: &[u8], scope: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(name);
+        let scope = String::from_utf8_lossy(scope);
         Loud {
             message: owned_message(&format!("method \"{shown}\" of class \"{scope}\"")),
         }
@@ -935,8 +936,9 @@ impl Loud {
     /// and which the reference run answers by dying (oracle defect,
     /// `corpus/oracle-crashes.txt` entry 50).
     #[cold]
-    fn hash_collection_without_store(method: &[u8], class: &str) -> Loud {
+    fn hash_collection_without_store(method: &[u8], class: &[u8]) -> Loud {
         let shown = String::from_utf8_lossy(method);
+        let class = String::from_utf8_lossy(class);
         Loud {
             message: owned_message(&format!(
                 "method \"{shown}\" of a \"{class}\" built without its store"
@@ -2235,7 +2237,7 @@ struct Interp {
     /// The instance methods a `::CLASS`'s directives are installing, minted and
     /// waiting to be defined together once the last is, while
     /// [`Interp::install_class_members`] installs that side; `None` otherwise.
-    instance_installs: Option<Vec<(String, correxxt_classes::MethodId)>>,
+    instance_installs: Option<Vec<(Box<[u8]>, correxxt_classes::MethodId)>>,
     /// The threads native calls and blocking operations run on; last, so
     /// that every island value is dropped before its threads end.
     pool: crate::scheduler::Pool,
