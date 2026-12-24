@@ -56,12 +56,31 @@ pub(crate) fn pool_variable_name(name: &[u8]) -> Option<Vec<u8>> {
 pub(crate) fn name_takes_guard(name: &[u8]) -> bool {
     match classify(name) {
         SymbolKind::Name | SymbolKind::Stem => true,
-        SymbolKind::Literal => name.starts_with(b"."),
+        SymbolKind::Literal => name.starts_with(b".") && !reads_as_a_number(name),
         SymbolKind::Bad
         | SymbolKind::CompoundName
         | SymbolKind::LiteralDot
         | SymbolKind::Numeric => false,
     }
+}
+
+/// Whether the use of `name`, a constant symbol, is read as a number for the guard lock
+/// (`r[native.calls.guard.names]`): digits with one period among them, or none, and then maybe an
+/// `E` with only digits or nothing after it, as `.E`, `.E1` and `.1E` are, though they are no
+/// numbers.
+fn reads_as_a_number(name: &[u8]) -> bool {
+    let mantissa_length = name
+        .iter()
+        .position(|byte| !byte.is_ascii_digit() && *byte != b'.')
+        .unwrap_or(name.len());
+    let (mantissa, rest) = name.split_at(mantissa_length);
+    let one_period = mantissa.iter().filter(|byte| **byte == b'.').count() == 1;
+    let exponent = match rest {
+        [] => true,
+        [b'E' | b'e', digits @ ..] => digits.iter().all(u8::is_ascii_digit),
+        _ => false,
+    };
+    one_period && exponent
 }
 
 impl Interp {

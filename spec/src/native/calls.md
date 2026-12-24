@@ -1707,13 +1707,16 @@ read, and the use does not take the lock. An [environment
 symbol](r:lex.symbols.environment) names no object variable either, but its
 use takes the lock. A symbol that starts with a period and is [spelled like a
 number](r:lex.symbols.number), as `.5` is, does not take it, and neither do a
-period alone and a period with an `E` and only digits or nothing after it.
+period alone and a symbol of digits with one period among them, or of the
+period alone, followed by an `E` with only digits or nothing after it, as `.E`,
+`.E1` and `.1E` are.
 Each line of the example shows a name, whether its use takes the lock, and
 what is read after the name was set.
 
 ```rexx
 do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
-    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+    '.', '.5', '.5E2', '.E', '.E1', '.1E', '.EV', '.V', '.nil', '..', 'V'~copies(250),,
+    'V'~copies(251))
   o = .n2zqgrn~new
   w = .n2zqwatchn~new(o)
   o~ops('vs', name, w, 'LOOK')
@@ -1759,6 +1762,9 @@ end
 [.5] free (unset)
 [.5E2] free (unset)
 [.E] free (unset)
+[.E1] free (unset)
+[.1E] free (unset)
+[.EV] held (unset)
 [.V] held (unset)
 [.nil] held (unset)
 [..] held (unset)
