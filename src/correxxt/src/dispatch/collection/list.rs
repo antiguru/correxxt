@@ -128,6 +128,7 @@ pub(super) fn list_state(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef
     if !is_list(interp, receiver) {
         return Err(crate::Raised::receiver_kind("List").into());
     }
+    crate::dispatch::class_protocol::refuse_pending_init(interp, receiver)?;
     let chain = interp.alloc_charged(BehaviourId::ARRAY, Body::array(vec![link(None); HEADER]));
     interp.roots.activity_mut().push_temp(chain);
     interp.set_pool_variable(receiver, scope, LIST_CHAIN, chain);
@@ -270,6 +271,7 @@ fn native_list_init(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     super::optional_length_argument(interp, args, 0)?;
+    crate::dispatch::class_protocol::init_reached(interp, receiver);
     // **`INIT` sent a second time keeps the contents.** `List~init` takes the
     // optional size and nothing else; the entries belong to the allocated
     // object. Measured, `l~init` on a two-item list still answers `items 2`,

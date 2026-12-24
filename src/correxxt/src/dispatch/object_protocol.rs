@@ -637,6 +637,9 @@ pub(super) fn native_copy(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
+    // Only a collection is listed, and its copy needs the contents its own
+    // `INIT` sets up (r[class.mapcollection.init.early]).
+    super::class_protocol::refuse_pending_init(interp, receiver)?;
     copy_object(interp, receiver).map(Some)
 }
 

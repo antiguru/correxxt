@@ -5,7 +5,7 @@ use super::{
     Arity, ArrayArgument, Body, Cleared, Failure, Interp, Loud, MESSAGE_ARGUMENTS, MESSAGE_NAME,
     MESSAGE_SCOPE, MESSAGE_TARGET, NativeMethod, ObjRef, Raised, SourceTaker, array_argument,
     class_receiver, compile_method_source_in, compile_routine_source, decode_message_name, hash,
-    native, native_new, new_instance, option_method_argument, optional_length_argument,
+    native, new_instance, option_method_argument, optional_length_argument,
     required_string_argument, required_string_named_argument,
 };
 
@@ -58,7 +58,7 @@ pub(super) fn native_directory_new(
     if class == interp.object_model().held.directory {
         native_hash_collection_new(interp, cleared, receiver, args)
     } else {
-        native_new(interp, cleared, receiver, args)
+        super::class_protocol::native_collection_new(interp, cleared, receiver, args)
     }
 }
 
