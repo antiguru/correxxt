@@ -408,8 +408,7 @@ fn external_specification(descriptor: &[u8], name: &[u8]) -> Option<(Vec<u8>, Ve
     Some((library, entry))
 }
 
-/// The `name` argument `Method` and `Routine` share:
-/// `stringArgument(pgmname, "name")`.
+/// The `name` argument that `Method` and `Routine` share.
 fn executable_name_argument(
     interp: &mut Interp,
     args: &[Option<ObjRef>],
