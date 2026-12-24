@@ -12,6 +12,7 @@ use correxxt_core::{
 };
 
 use super::super::hash;
+use super::is_environment_symbol;
 use crate::Novalue;
 use crate::builtin::datatype::{SymbolKind, classify};
 
@@ -426,7 +427,7 @@ impl Surface for Interp {
         match classify(&upper) {
             SymbolKind::Bad => None,
             // An environment symbol names no variable.
-            SymbolKind::Literal if upper[0] == b'.' => None,
+            SymbolKind::Literal if is_environment_symbol(&upper) => None,
             // A constant symbol is its own value.
             SymbolKind::Numeric | SymbolKind::Literal => Some(self.text(&upper)),
             SymbolKind::LiteralDot => self.dot_variable(&upper).ok(),
