@@ -117,3 +117,44 @@ fn a_collection_equals_itself() {
     );
     assert_eq!(answer, ["1"]);
 }
+
+/// Named and numeric references can be adjacent, with literal text
+/// before, between and after them.
+#[test]
+fn xml_entities_decode_in_order() {
+    let answer = lines_of(
+        "entities",
+        r#"
+parser = .Yaml~new
+do body over 'plain text', 'a&amp;&lt;&gt;&quot;&apos;&#65;&#x20ac;z', '&amp;', 'x&amp;y&lt;z', 'trailing&amp'
+  text = '<yaml><document><scalar type="str">'body'</scalar></document></yaml>'
+  say parser~parseXml(text)~c2x
+end
+do body over '&unknown;', '&bad', '&;', '&#xZZ;'
+  call try body
+end
+exit
+try: signal on syntax
+  text = '<yaml><document><scalar type="str">'arg(1)'</scalar></document></yaml>'
+  say parser~parseXml(text)
+  return
+syntax:
+  say condition('o')~code
+  return
+"#,
+    );
+    assert_eq!(
+        answer,
+        [
+            "706C61696E2074657874",
+            "61263C3E222741E282AC7A",
+            "26",
+            "7826793C7A",
+            "747261696C696E6726",
+            "88.941",
+            "88.941",
+            "88.941",
+            "88.941",
+        ]
+    );
+}

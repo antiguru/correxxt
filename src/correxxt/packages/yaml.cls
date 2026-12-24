@@ -1360,11 +1360,17 @@ each: procedure
 /* The string that XMLTEXT wrote as TEXT.                                     */
 ::routine rexxText
   use strict arg text
-  if text~pos('&') = 0 then return text
+  amp = text~pos('&')
+  if amp = 0 then return text
   string = .MutableBuffer~new
-  do while text~pos('&') > 0
-    parse var text before '&' name ';' text
-    string~append(before)
+  at = 1
+  do while amp > 0
+    string~append(text~substr(at, amp - at))
+    stop = text~pos(';', amp + 1)
+    /* An absent semicolon, as with a PARSE literal that was not found,   */
+    /* leaves the whole remainder as the entity's name.                  */
+    if stop = 0 then stop = text~length + 1
+    name = text~substr(amp + 1, stop - amp - 1)
     select case name
       when 'lt' then string~append('<')
       when 'gt' then string~append('>')
@@ -1378,8 +1384,10 @@ each: procedure
         if \number~datatype('W') then call fail 'XML', 'Unknown entity &'name';', 0, ''
         string~append(utf8(number))
     end
+    at = stop + 1
+    amp = text~pos('&', at)
   end
-  return string~append(text)~string
+  return string~append(text~substr(at))~string
 
 ::routine utf8
   use strict arg number
