@@ -455,9 +455,8 @@ upstream bug #2290.
 
 A persistent stream keeps separate read and write positions as the reference
 manual describes, buffered or not: a relative SEEK moves from the position it
-names. ooRexx moves it from a position it tracks, which can be the other one,
-and on an unbuffered stream its from-the-end seeks land elsewhere too. A
-relative SEEK that names neither position, on a stream open for
+names. On an unbuffered stream, the relative and from-the-end seeks of ooRexx
+land elsewhere. A relative SEEK that names neither position, on a stream open for
 reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.
