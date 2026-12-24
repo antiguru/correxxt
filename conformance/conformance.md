@@ -1,6 +1,6 @@
 # Correxxt conformance
 
-- Correxxt inventory commit `5b8af664000f162d86062aafa808e74c01f7ccf2`
+- Correxxt inventory commit `f4d39dbb5a76ddc040a54dbd04900083ae6c9f2f`
 - ooRexx pin `aa63389997a6493849fcb90be282bae4bd645ba6` from `third_party/ooRexx`
 - ooTest pin r14231
 
@@ -8,9 +8,9 @@
 
 These counts describe recorded coverage and exclusions.
 
-- 1608 programs are listed in `differential.txt`.
+- 1613 programs are listed in `differential.txt`.
 - 22 programs are outside the differential in `unfiled.txt`.
-- `deviations.tsv` lists 217 active and 45 withdrawn Deviations.
+- `deviations.tsv` lists 224 active and 45 withdrawn Deviations.
 
 | Recorded built-in probe status | Names | Detail |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ the gate excludes on correxxt, each with its reason.
 | Keywords | 6 | 34 | 0 | 0 |
 | Native API | 3 | 4 | 0 | 0 |
 | Other extensions | 0 | 16 | 0 | 0 |
-| Platform extensions | 8 | 0 | 166 | 0 |
+| Platform extensions | 7 | 0 | 166 | 0 |
 | Regressions | 0 | 0 | 2 | 0 |
 | RexxUtil | 1 | 0 | 180 | 0 |
 | Runtime and source | 4 | 2 | 0 | 0 |
@@ -49,7 +49,7 @@ Counts describe those shards only. Programs that did not finish are among the no
 
 | Program comparisons reported | Matching | Did not match |
 | --- | --- | --- |
-| 1608 | 1608 | 0 |
+| 1613 | 1613 | 0 |
 
 ### ooTest suite
 
@@ -64,7 +64,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Classes | correxxt | 11246 | 11209 | 37 | 0 | 0 | 0 | 0 | 0 |
 | Classes | ooRexx | 11246 | 11246 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Concurrency | correxxt | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Concurrency | ooRexx | 232 | 231 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Concurrency | ooRexx | 232 | 232 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | correxxt | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Directives | ooRexx | 467 | 467 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Documentation examples | correxxt | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -79,7 +79,7 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Other | ooRexx | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other extensions | correxxt | 1682 | 1682 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Other extensions | ooRexx | 1682 | 1682 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Platform extensions | correxxt | 31 | 23 | 8 | 0 | 0 | 0 | 166 | 0 |
+| Platform extensions | correxxt | 31 | 24 | 7 | 0 | 0 | 0 | 166 | 0 |
 | Platform extensions | ooRexx | 31 | 31 | 0 | 0 | 0 | 0 | 166 | 0 |
 | Regressions | correxxt | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Regressions | ooRexx | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 |
@@ -188,7 +188,6 @@ An excluded test is outside the gate on that engine, for the reason its group's 
 | Other extensions | Unspecified | assertions 507; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
 | Other extensions | Unspecified | assertions 511; the test compares the inserts of error 93.989, whose wording is unspecified, r[conv.error.text]; the code stays checked | 1 |
 | Platform extensions | Deviation 90 | SysWordexp refuses the unquoted pathname pattern * | 1 |
-| Platform extensions | Environment | SysCrypt raises 43.1 on both sides, no SysCrypt routine being found; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 1 |
 | Platform extensions | Environment | the test stats the C++ rxapi's socket file $XDG_RUNTIME_DIR/.ooRexx-VERSION-ARCH-USER.service, which this crate's service (own name and protocol, D7) does not create; record: corpus/suite-oracle-runs/extensions-platform-unix-rxunixsys-SysUnix.txt | 6 |
 | Platform extensions | NotRun | platform windows | 166 |
 | Regressions | NotRun | restrictOS line 41 | 2 |
