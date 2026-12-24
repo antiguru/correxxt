@@ -526,8 +526,7 @@ say 'at most once:' (.environment~count &lt;= 1)
 <p>At the end of a program with up to 20 classes that have a class method
 <code>UNINIT</code>, correxxt sends it to them in the order that ooRexx mostly has.
 With more of them, or after many objects with an <code>UNINIT</code>, the order of
-ooRexx itself changes, even with the directory that the program is in. A
-program should not rely on any order.</p>
+ooRexx itself changes. A program should not rely on any order.</p>
 </blockquote>
 <div class="rule" id="r-env.invocation.end.uninit"><a href="#r-env.invocation.end.uninit">[env.invocation.end.uninit]</a></div>
 <p>An <code>EXIT</code>, or an error that no trap handles, in the <code>UNINIT</code> method of an

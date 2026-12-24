@@ -103621,8 +103621,7 @@ say 'at most once:' (.environment~count &lt;= 1)
 <p>At the end of a program with up to 20 classes that have a class method
 <code>UNINIT</code>, correxxt sends it to them in the order that ooRexx mostly has.
 With more of them, or after many objects with an <code>UNINIT</code>, the order of
-ooRexx itself changes, even with the directory that the program is in. A
-program should not rely on any order.</p>
+ooRexx itself changes. A program should not rely on any order.</p>
 </blockquote>
 <div class="rule" id="r-env.invocation.end.uninit"><a href="environment/invocation.html#r-env.invocation.end.uninit">[env.invocation.end.uninit]</a></div>
 <p>An <code>EXIT</code>, or an error that no trap handles, in the <code>UNINIT</code> method of an
@@ -114873,6 +114872,7 @@ number of the error the call raised, in the entries <code>SPECCALLING.SQRT</code
 <code>SPECCALLING.STEM</code> of <code>.local</code>. Its one routine is <code>FxClassicJoin</code> as well.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="loading"><a class="header" href="#loading">Loading</a></h1>
 <p class="references">rexxref: Directives &gt; ::ROUTINE; Functions &gt; Built-in Functions &gt; RXFUNCADD</p>
+<p class="deviations">Deviations: <a href="native/../deviations.html#deviation-273">D273</a></p>
 <p>A native library provides code in one of two forms. A library with a <em>package
 entry</em> lists its routines and its methods in two tables, and the interpreter
 loads it as a whole. A library without one exports <em>classic functions</em>, each
@@ -115151,13 +115151,18 @@ programs in one process through the <code>correxxt</code> Rust crate runs each a
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as <a href="native/loading.html#r-native.loading.shared">the shared-load
 rule</a> says, so a library is loaded once for all of
-them, and its unloader runs at the end of whichever of them ends last.</p>
+them, and its unloader runs at the end of whichever of them ends last. No rule
+fixes the order in which one termination runs the unloaders of several libraries.</p>
 <blockquote>
 <p><strong>Note.</strong> For example, the host of the <a href="native/loading.html#r-native.loading.shared">shared-load
 example</a> terminates the first instance and then the
 second. The test library prints <code>unloader</code> once, while the second instance
 is terminated.</p>
 </blockquote>
+<div class="rule" id="r-native.loading.unload.deviation.273"><a href="native/loading.html#r-native.loading.unload.deviation.273">[native.loading.unload.deviation.273]</a> <a class="deviation-link" href="native/../deviations.html#deviation-273">Deviation 273</a></div>
+<p>When one termination runs the unloaders of more than 16 libraries, their order
+can differ from the one that ooRexx has. With up to 16 it is the same. A library
+should not rely on either.</p>
 <div class="rule" id="r-native.loading.again"><a href="native/loading.html#r-native.loading.again">[native.loading.again]</a></div>
 <p>The last live instance of a process stays live until the unloaders its
 termination runs have returned. Once they have, every library whose unloader
@@ -161902,6 +161907,12 @@ its compiled code, and would free each argument's register once it is pushed,
 which the compiled code's calls of built-in functions read at the call. Ruled
 by the owner on 2026-12-23.</p>
 <p class="deviation-uses">Stated in <a href="instructions/call.html#r-instr.call.args.deviation.271"><code>instr.call.args.deviation.271</code></a>.</p>
+<h2 id="deviation-273"><a class="header" href="#deviation-273">273. The order of the unloaders of more than 16 libraries</a></h2>
+<p>When a program has loaded more than 16 native libraries, their unloaders can run
+in another order than on ooRexx (<a href="native/loading.html#r-native.loading.unload.deviation.273">rule</a>).
+Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
+once. Ruled by the owner on 2026-12-24 (#2212).</p>
+<p class="deviation-uses">Stated in <a href="native/loading.html#r-native.loading.unload.deviation.273"><code>native.loading.unload.deviation.273</code></a>.</p>
 
                     </main>
 

@@ -2537,6 +2537,12 @@ its compiled code, and would free each argument's register once it is pushed,
 which the compiled code's calls of built-in functions read at the call. Ruled
 by the owner on 2026-12-23.</p>
 <p class="deviation-uses">Stated in <a href="instructions/call.html#r-instr.call.args.deviation.271"><code>instr.call.args.deviation.271</code></a>.</p>
+<h2 id="deviation-273"><a class="header" href="#deviation-273">273. The order of the unloaders of more than 16 libraries</a></h2>
+<p>When a program has loaded more than 16 native libraries, their unloaders can run
+in another order than on ooRexx (<a href="native/loading.html#r-native.loading.unload.deviation.273">rule</a>).
+Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
+once. Ruled by the owner on 2026-12-24 (#2212).</p>
+<p class="deviation-uses">Stated in <a href="native/loading.html#r-native.loading.unload.deviation.273"><code>native.loading.unload.deviation.273</code></a>.</p>
 
                     </main>
 
