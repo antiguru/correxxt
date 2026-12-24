@@ -194,25 +194,36 @@ fn sizes_multiply_up_to_the_limit_of_the_language() {
     assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 1]), Err((93, 959)));
     assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE, 2]), Err((93, 959)));
     assert_eq!(code(&[u64::MAX, u64::MAX]), Err((93, 959)));
-    // Only the running product is bounded: a size past the limit after a size of 0 makes an
-    // array of no slots, and one before it is past the limit.
-    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 1, 0]), Err((93, 959)));
+    // Only products are bounded: a size past the limit after a size of 0 makes an array of no
+    // slots. A product of the sizes so far may pass the limit by one, and the product of all of
+    // them may not.
+    let one_past = [
+        code(&[MAX_FIXED_ARRAY_SIZE + 1, 0]),
+        code(&[MAX_FIXED_ARRAY_SIZE + 1, 1, 0]),
+    ];
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 2, 0]), Err((93, 959)));
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE / 2 + 1, 2, 0]), Err((93, 959)));
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 1, 1]), Err((93, 959)));
+    assert_eq!(code(&[1, MAX_FIXED_ARRAY_SIZE + 1]), Err((93, 959)));
     let none = code(&[0, MAX_FIXED_ARRAY_SIZE + 1]);
     let most = code(&[MAX_FIXED_ARRAY_SIZE / 5, 5]);
     #[cfg(target_pointer_width = "64")]
     {
         assert_eq!(none, Ok(0));
+        assert_eq!(one_past, [Ok(0), Ok(0)]);
         assert_eq!(most, Ok(100_000_000_000_000_000));
     }
     #[cfg(target_pointer_width = "32")]
     {
         assert_eq!(none, Err((5, 0)));
+        assert_eq!(one_past, [Err((5, 0)), Err((5, 0))]);
         assert_eq!(most, Err((5, 0)));
     }
 }
 
 /// `new` bounds the product of its sizes, not each size: after a size of 0, a size past the
-/// limit makes an array of no slots with that dimension, as ooRexx makes it.
+/// limit makes an array of no slots with that dimension, as ooRexx makes it. A first size one
+/// past the limit is let through before a size of 0, as on ooRexx, and one two past it is not.
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn a_size_past_the_limit_after_a_size_of_0_makes_an_empty_array() {
@@ -220,10 +231,13 @@ fn a_size_past_the_limit_after_a_size_of_0_makes_an_empty_array() {
          a = .array~new(0, big)\n\
          say a~dimension a~size a~items a~dimension(2)\n\
          say .array~new(2, 0, big)~dimensions~makeString('L', 'x')\n\
-         say try('r = .array~new(288230376151711744, 0)') try('r = .array~new(1, 288230376151711744)')";
+         say try('r = .array~new(288230376151711744, 0)') try('r = .array~new(1, 288230376151711744)')\n\
+         say .array~new(100000000000000001, 0)~dimensions~makeString('L', 'x')\n\
+         say try('r = .array~new(100000000000000002, 0)') try('r = .array~new(100000000000000001, 1)')";
     assert_eq!(
         output(source),
-        "2 0 0 288230376151711744\n2x0x288230376151711744\n93.959 93.959\n"
+        "2 0 0 288230376151711744\n2x0x288230376151711744\n93.959 93.959\n\
+         100000000000000001x0\n93.959 93.959\n"
     );
 }
 

@@ -172,14 +172,17 @@ fn array_is_fixed_dimension(interp: &Interp, receiver: ObjRef) -> Result<bool, F
 /// allocator cannot give ([`fixed_array_size`]), not as a size past this.
 pub(super) const MAX_FIXED_ARRAY_SIZE: u64 = 100_000_000_000_000_000;
 
-/// The product of `size` and `extent`, or 93.959 past [`MAX_FIXED_ARRAY_SIZE`].
-/// Both are the language's numbers, not yet bounded by what the target
-/// addresses, so that a product past the limit is told from one the target
-/// cannot hold ([`fixed_array_size`]). Only the product is bounded: an extent
-/// past the limit beside an earlier extent of 0 makes an array of no slots.
+/// The product of `size` and `extent`, or 93.959 past one more than
+/// [`MAX_FIXED_ARRAY_SIZE`]. Both are the language's numbers, not yet bounded
+/// by what the target addresses, so that a product past the limit is told from
+/// one the target cannot hold ([`fixed_array_size`]). Only products are
+/// bounded: an extent past the limit beside an earlier extent of 0 makes an
+/// array of no slots. A product of the sizes so far may pass the limit by one,
+/// as on ooRexx, where `new(100000000000000001, 0)` makes an empty array; the
+/// product of all of them is held to the limit itself ([`array_sizes`]).
 fn grown_array_size(size: u64, extent: u64) -> Result<u64, Failure> {
     size.checked_mul(extent)
-        .filter(|size| *size <= MAX_FIXED_ARRAY_SIZE)
+        .filter(|size| *size <= MAX_FIXED_ARRAY_SIZE + 1)
         .ok_or_else(|| Failure::from(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE)))
 }
 
@@ -454,6 +457,9 @@ fn array_sizes(sizes: &[u64]) -> Result<(Vec<usize>, usize), Failure> {
     let slot_count = sizes
         .iter()
         .try_fold(1, |count, size| grown_array_size(count, *size))?;
+    if slot_count > MAX_FIXED_ARRAY_SIZE {
+        return Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into());
+    }
     let slot_count = fixed_array_size(slot_count)?;
     let sizes = sizes.iter().map(|size| fixed_array_size(*size));
     Ok((sizes.collect::<Result<_, _>>()?, slot_count))
