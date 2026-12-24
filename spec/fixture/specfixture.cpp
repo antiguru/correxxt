@@ -17,9 +17,11 @@
 #include "oorexxapi.h"
 
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 // ---------------------------------------------------------------------------------------------
@@ -73,6 +75,27 @@ extern "C" size_t RexxEntry FxClassicNone(const char *, size_t, CONSTRXSTRING *,
 {
     result->strptr = NULL;
     result->strlength = 0;
+    return 0;
+}
+
+// Sends SIGINT to its own process and returns a good while later, whatever signals come.
+static void interruptThisProcess()
+{
+    kill(getpid(), SIGINT);
+    struct timespec left = {0, 300000000};
+    while (nanosleep(&left, &left) != 0)
+    {
+    }
+}
+
+// Answers `0` once it has sent the signal.
+// Serves r[conc.halt.signal.call].
+extern "C" size_t RexxEntry FxClassicInterrupt(const char *, size_t, CONSTRXSTRING *, const char *,
+                                               RXSTRING *result)
+{
+    interruptThisProcess();
+    result->strptr[0] = '0';
+    result->strlength = 1;
     return 0;
 }
 
@@ -497,13 +520,23 @@ RexxRoutine0(RexxObjectPtr, FxHaltThis)
     return NULLOBJECT;
 }
 
+// Sends SIGINT to its own process and answers 0 a good while later.
+// Serves r[conc.halt.signal.call].
+RexxRoutine0(int, FxInterrupt)
+{
+    interruptThisProcess();
+    return 0;
+}
+
 // ---------------------------------------------------------------------------------------------
 // A command handler.
 
 // Serves r[native.handlers.answer], r[native.handlers.condition], r[native.handlers.context],
-// r[native.calls.throw.handler], r[native.calls.condition-object.entries.handler].
+// r[native.calls.throw.handler], r[native.calls.condition-object.entries.handler],
+// r[conc.halt.signal.call].
 // Runs the command `WORD [VALUE]`: `rc N` answers N, `text S` answers the string S, `none`
-// answers nothing, `error N` and `failure N` raise that condition with the return code N, `var S`
+// answers nothing, `interrupt` sends SIGINT to its own process and answers 0 a good while later,
+// `error N` and `failure N` raise that condition with the return code N, `var S`
 // sets the issuing program's variable `CMDVAR` to S and answers 0, `address` answers the
 // environment's name, `throw NAME` throws the condition NAME with the description `from the
 // handler`, and `object NAME` raises a condition from the Directory that is the entry NAME of
@@ -517,6 +550,11 @@ static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStri
     if (strcmp(word, "rc") == 0)
     {
         return context->WholeNumber(atol(value));
+    }
+    if (strcmp(word, "interrupt") == 0)
+    {
+        interruptThisProcess();
+        return context->WholeNumber(0);
     }
     if (strcmp(word, "text") == 0)
     {
@@ -649,6 +687,14 @@ RexxRoutine3(logical_t, FxStillLives, RexxObjectPtr, source, RexxObjectPtr, coll
 RexxMethod1(RexxObjectPtr, FxSelf, OSELF, self)
 {
     return self;
+}
+
+// Sends SIGINT to its own process and answers 0 a good while later.
+// Serves r[conc.halt.signal.call].
+RexxMethod0(int, FxMethodInterrupt)
+{
+    interruptThisProcess();
+    return 0;
 }
 
 // Serves r[native.calls.method].
@@ -788,9 +834,11 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxAddHandler, FxAddHandler),
     REXX_TYPED_ROUTINE(FxHaltAll, FxHaltAll),
     REXX_TYPED_ROUTINE(FxHaltThis, FxHaltThis),
+    REXX_TYPED_ROUTINE(FxInterrupt, FxInterrupt),
     REXX_CLASSIC_ROUTINE(FxClassicJoin, FxClassicJoin),
     REXX_CLASSIC_ROUTINE(FxClassicFail, FxClassicFail),
     REXX_CLASSIC_ROUTINE(FxClassicNone, FxClassicNone),
+    REXX_CLASSIC_ROUTINE(FxClassicInterrupt, FxClassicInterrupt),
     // Two rows whose names differ only in case.
     REXX_TYPED_ROUTINE(FxTwin, FxTwinFirst),
     REXX_TYPED_ROUTINE(FXTWIN, FxTwinSecond),
@@ -808,6 +856,7 @@ static RexxMethodEntry fixtureMethods[] =
     REXX_METHOD(FxSteps, FxSteps),
     REXX_METHOD(FxMethodRaise, FxMethodRaise),
     REXX_METHOD(FxMethodThrow, FxMethodThrow),
+    REXX_METHOD(FxMethodInterrupt, FxMethodInterrupt),
     REXX_LAST_METHOD()
 };
 

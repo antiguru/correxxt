@@ -696,6 +696,84 @@ the continuation took HALT
 > The second sends it while the rest of a method that has replied loops: the
 > continuation takes it, which a `halt` of the message does not do.
 
+r[conc.halt.signal.call]
+A request that the host makes while native code runs, called as a function, a
+routine, a method or a command handler, is noticed by the end of the clause
+that called it: the activity takes the HALT there, and runs no later clause
+first. That holds for a built-in function, a function of the
+[utilities](../rexxutil/index.md), a method of a built-in class, and a
+routine, a method, a classic function or a command handler of a [native
+library](../native/index.md), however long the call goes on. How much of its
+work a call does after the request is not specified, so a program cannot rely
+on what the call answers.
+
+```rexx
+f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+pipe = SysTempFileName('conc-halt-????')
+address system 'mkfifo' pipe
+address system '(exec 3>'pipe'; kill -INT $PPID; sleep 0.3; echo text >&3) &'
+signal on halt
+call SysFileSearch 'text', pipe, 'found.'
+say 'the search ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+call SysFileDelete pipe
+::END
+```
+
+```output
+HALT in line 5
+```
+
+```rexx
+names = .array~of('routine', 'method', 'classic function', 'command')
+clauses = .array~of('x = FxInterrupt()', 'x = .native~new~interrupt', -
+  'x = FxClassicInterrupt()', "address fixture 'interrupt'")
+do with index i item name over names
+  f = SysTempFileName('conc-halt-????.rex')
+  call lineout f, "call FxAddHandler 'fixture'"
+  call lineout f, 'signal on halt'
+  call lineout f, clauses[i]
+  do line over .resources~child
+    call lineout f, line
+  end
+  call lineout f
+  address system 'rexx' f with output stem out.
+  say name':' out.1
+  call SysFileDelete f
+end
+::resource child
+say 'the clause ended with no HALT'
+exit
+halt: say condition('c') 'in line' sigl
+::requires 'specfixture' LIBRARY
+::class native
+::method interrupt external 'LIBRARY specfixture FxMethodInterrupt'
+::END
+```
+
+```output
+routine: HALT in line 3
+method: HALT in line 3
+classic function: HALT in line 3
+command: HALT in line 3
+```
+
+> **Note.** In the first example the shell sends the signal once the search has
+> opened the pipe for reading, and writes the text that the search waits for
+> only later. In the second each native entry sends the signal to the process
+> it runs in and returns three tenths of a second later.
+
 ## The end of the program
 
 r[conc.halt.end.alive]
