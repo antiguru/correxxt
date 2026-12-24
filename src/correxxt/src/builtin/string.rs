@@ -100,6 +100,16 @@ pub(crate) fn delete_range(bytes: &mut Vec<u8>, begin: usize, range: Option<usiz
 
 // ---- the shared search primitives ----
 
+mod search;
+
+// Keep the slice/word scans for small needles or very few candidates, where
+// their worst-case work is already linear and a factorization buys little.
+const SHORT_SEARCH: usize = 32;
+
+fn use_two_way(window_len: usize, needle_len: usize) -> bool {
+    needle_len > SHORT_SEARCH && window_len - needle_len >= SHORT_SEARCH
+}
+
 /// The 1-based offset of the first `needle` at or after `start` that lies
 /// wholly within `range` bytes of `start`, or 0 for no match. `start` is
 /// zero-based and an empty needle never matches.
@@ -112,6 +122,10 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
         return 0;
     }
     let window = &haystack[start..start + range];
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<false, false>(window, needle)
+            .map_or(0, |offset| start + offset + 1);
+    }
     // **The ends are compared before the whole**, and that is what the naive
     // form costs: `candidate == needle` on byte slices is a `memcmp` call, and
     // without a guard it is made at every position the needle could start at.
@@ -127,10 +141,11 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
     let mut at = 0;
     while let Some(offset) = find_byte(&window[at..starts], first) {
         let position = at + offset;
-        if window[position + last] == needle[last]
-            && window[position..position + needle.len()] == *needle
-        {
-            return start + position + 1;
+        if window[position + last] == needle[last] {
+            search::note_work(needle.len());
+            if window[position..position + needle.len()] == *needle {
+                return start + position + 1;
+            }
         }
         at = position + 1;
     }
@@ -160,7 +175,7 @@ pub(crate) fn find_byte(hay: &[u8], byte: u8) -> Option<usize> {
 /// The 1-based offset of the last `needle` that ends at or before `start`
 /// and begins no earlier than `range` bytes before that end, or 0.
 pub(crate) fn find_backward(haystack: &[u8], needle: &[u8], start: usize, range: usize) -> usize {
-    find_backward_with(haystack, needle, start, range, <[u8]>::eq)
+    find_backward_with::<false>(haystack, needle, start, range)
 }
 
 /// [`find_backward`] with ASCII case folded away.
@@ -170,16 +185,15 @@ pub(crate) fn caseless_find_backward(
     start: usize,
     range: usize,
 ) -> usize {
-    find_backward_with(haystack, needle, start, range, caseless_eq)
+    find_backward_with::<true>(haystack, needle, start, range)
 }
 
-/// The backward search both spellings run, `matches` the only difference.
-fn find_backward_with(
+/// The backward search both spellings run, with optional ASCII folding.
+fn find_backward_with<const CASELESS: bool>(
     haystack: &[u8],
     needle: &[u8],
     start: usize,
     range: usize,
-    matches: impl Fn(&[u8], &[u8]) -> bool,
 ) -> usize {
     if needle.is_empty() || haystack.is_empty() || needle.len() > range {
         return 0;
@@ -190,9 +204,20 @@ fn find_backward_with(
     if needle.len() > window.len() {
         return 0;
     }
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<true, CASELESS>(window, needle)
+            .map_or(0, |offset| end - range + offset + 1);
+    }
     window
         .windows(needle.len())
-        .rposition(|candidate| matches(candidate, needle))
+        .rposition(|candidate| {
+            search::note_work(needle.len());
+            if CASELESS {
+                caseless_eq(candidate, needle)
+            } else {
+                candidate == needle
+            }
+        })
         .map_or(0, |offset| end - range + offset + 1)
 }
 
@@ -214,9 +239,16 @@ pub(crate) fn caseless_find_forward(
         return 0;
     }
     let window = &haystack[start..start + range];
+    if use_two_way(window.len(), needle.len()) {
+        return search::two_way::<false, true>(window, needle)
+            .map_or(0, |offset| start + offset + 1);
+    }
     window
         .windows(needle.len())
-        .position(|candidate| caseless_eq(candidate, needle))
+        .position(|candidate| {
+            search::note_work(needle.len());
+            caseless_eq(candidate, needle)
+        })
         .map_or(0, |offset| start + offset + 1)
 }
 
