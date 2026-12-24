@@ -451,7 +451,6 @@ pub(crate) fn set_pool_strands(strands: usize) {
     POOL_STRANDS.with(|bound| bound.set(Some(strands)));
 }
 
-#[cfg(test)]
 /// Gives the pool threads of interpreters this thread makes `bytes` of stack.
 #[cfg(test)]
 pub(crate) fn set_pool_stack(bytes: usize) {
