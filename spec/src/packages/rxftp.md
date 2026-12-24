@@ -609,6 +609,7 @@ do system over 'UNIX Type: L8', 'Windows_NT', 'MVS is the system'
   ftp~ftpSetUser(.server~new(answers, files)~address, 'user', 'secret')
   say ftp~ftpDir ftp~response~toString('L', ', ')
   say ftp~ftpLs('*.txt') ftp~response~toString('L', ', ')
+  say ftp~ftpLs ftp~response~toString('L', ', ')
   ftp~ftpLogoff
 end
 ::requires "rxftp.cls"
@@ -691,6 +692,9 @@ server|LIST -aL ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -701,6 +705,9 @@ server|LIST ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -710,6 +717,9 @@ server|LIST
 0 a.txt, b.txt
 server|PASV
 server|NLST *.txt
+0 a.txt, b.txt
+server|PASV
+server|NLST
 0 a.txt, b.txt
 server|QUIT
 ```
@@ -948,10 +958,10 @@ and another letter than these two raises `SYNTAX 93.914`.
 
 ```rexx
 ftp = .rxftp~new
-server = .server~new(.Table~of(('PASV', '500 no')))
+server = .server~new(.Table~of(('PASV', '500 no'), ('PORT', '500 no')))
 ftp~ftpSetUser(server~address, 'user', 'secret')
 say ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
-say ftp~ftpSetMode('active') ftp~ftpGetMode
+say ftp~ftpSetMode('active') ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
 say ftp~ftpSetMode('P') ftp~ftpGetMode
 ftp~ftpLogoff
 signal on syntax
@@ -1032,7 +1042,8 @@ server|PASS secret
 server|SYST
 server|PASV
 PASSIVE -1 FTPCOMMAND
-0 ACTIVE
+server|PORT
+0 ACTIVE -1 FTPCOMMAND
 0 PASSIVE
 server|QUIT
 93.914
