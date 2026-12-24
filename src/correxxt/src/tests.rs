@@ -1878,6 +1878,24 @@ fn a_stem_read_as_a_number_offers_no_nostring() {
     );
 }
 
+/// The length arguments of the `POS`, `LASTPOS` and `VERIFY` functions and both
+/// arguments of `BEEP` read a stem as a number too, as the oracle does.
+#[test]
+fn a_stem_as_a_functions_length_or_beep_argument_offers_no_nostring() {
+    assert_eq!(
+        // What BEEP writes for the sound itself is not what this checks.
+        clean_stdout(
+            "/w/l.rex",
+            b"l. = 3; f. = 440; d. = 1\nsignal on nostring name n\n\
+              say pos('a', 'banana', 1, l.) lastpos('a', 'banana', 6, l.) \
+              verify('abc', 'ab', 'N', 1, l.)\n\
+              say '['beep(f., d.)']'\nexit\nn: say 'NOSTRING' condition('d')\n"
+        )
+        .replace('\u{7}', ""),
+        "2 6 3\n[]\n"
+    );
+}
+
 /// A stem's `STRING` is its default's string representation (rexxref
 /// intro.xml, Stems), sent `STRING` where the default's class overrides it;
 /// the oracle answers the default's name (t8.7c/probes/stemarr/b.rex). A

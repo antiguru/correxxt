@@ -379,7 +379,8 @@ own: it is read through its default. That is the case for an operand of an
 arithmetic operator, the left operand of `&`, `|` and `&&`, the operand of a
 prefix `\`, the value of NUMERIC DIGITS and NUMERIC FUZZ, an argument that
 a built-in function or a method reads as a whole number, such as the length
-of SUBSTR or the count of COPIES, and the numbers after the first that MAX
+of SUBSTR, POS, LASTPOS or VERIFY, the count of COPIES or the arguments of
+BEEP, and the numbers after the first that MAX
 and MIN compare, as functions or as methods. The right operand of `&`, `|`
 and `&&` needs its string, as do the conditions of IF, WHEN, WHILE and
 UNTIL.
@@ -388,7 +389,7 @@ UNTIL.
 s. = 2
 t. = 1
 signal on nostring name n
-say s. + 1 (1 + s.) substr('abcd', s.) copies('x', s.)
+say s. + 1 (1 + s.) substr('abcd', s.) copies('x', s.) pos('a', 'banana', 1, s.)
 say (s. = 2) (\t.) (t. & 0)
 numeric digits s.
 say digits()
@@ -398,7 +399,7 @@ n: say 'NOSTRING' condition('d')
 ```
 
 ```output
-3 3 bcd xx
+3 3 bcd xx 2
 1 0 0
 2
 NOSTRING 1
