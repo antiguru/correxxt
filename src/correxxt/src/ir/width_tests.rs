@@ -88,6 +88,27 @@ fn a_routine_with_more_call_sites_than_u16_runs() {
     assert_eq!(outcome.exit_code, 0);
 }
 
+/// The call ops past the `u16` site indices each resolve their own target: a
+/// call of `g` and a call of `h` after them run `g` and `h`, not the function
+/// an earlier call past the indices ran.
+#[test]
+fn call_ops_past_the_u16_site_indices_run_their_own_functions() {
+    let mut source = b"call r\nsay result\nexit\n::routine r\nn = 0\n".to_vec();
+    for _ in 0..=usize::from(u16::MAX) {
+        source.extend_from_slice(b"x = f()\n");
+    }
+    source.extend_from_slice(b"n = n + f()\nn = n + g()\nn = n + h()\nn = n + g()\n");
+    source.extend_from_slice(b"return n\nf: return 1\ng: return 10\nh: return 100\n");
+    let outcome = crate::run_program("/w/targets.rex", source, crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "121\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(outcome.exit_code, 0);
+}
+
 /// The call site indices are `u16`, so the last index handed out is one below
 /// the uncached-call sentinel, and the call ops after it carry the sentinel:
 /// the body compiles at any number of calls.
