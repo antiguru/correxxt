@@ -678,7 +678,7 @@ impl Interp {
         self.activity.internal_depth = depth + 1;
         let outcome = body(self, row.name.as_bytes(), &shared[from..]);
         self.activity.internal_depth = depth;
-        self.serve_posted_halt();
+        self.serve_signal_now();
         drop(shared);
         if let Some(level) = self.activity.internal_levels.get_mut(depth) {
             lend_arguments(&mut level.arguments, args);

@@ -78,22 +78,26 @@ extern "C" size_t RexxEntry FxClassicNone(const char *, size_t, CONSTRXSTRING *,
     return 0;
 }
 
-// Sends SIGINT to its own process and returns a good while later, whatever signals come.
-static void interruptThisProcess()
+// Sends SIGINT to its own process and returns `milliseconds` later, whatever signals come.
+static void interruptThisProcess(long milliseconds)
 {
     kill(getpid(), SIGINT);
-    struct timespec left = {0, 300000000};
-    while (nanosleep(&left, &left) != 0)
+    struct timespec left = {milliseconds / 1000, milliseconds % 1000 * 1000000};
+    while (milliseconds > 0 && nanosleep(&left, &left) != 0)
     {
     }
 }
 
-// Answers `0` once it has sent the signal.
+// Sends SIGINT to its own process and answers `0` as many milliseconds later as its argument says.
 // Serves r[conc.halt.signal.call].
-extern "C" size_t RexxEntry FxClassicInterrupt(const char *, size_t, CONSTRXSTRING *, const char *,
-                                               RXSTRING *result)
+extern "C" size_t RexxEntry FxClassicInterrupt(const char *, size_t argc, CONSTRXSTRING *argv,
+                                               const char *, RXSTRING *result)
 {
-    interruptThisProcess();
+    if (argc != 1)
+    {
+        return 1;
+    }
+    interruptThisProcess(atol(argv[0].strptr));
     result->strptr[0] = '0';
     result->strlength = 1;
     return 0;
@@ -520,11 +524,11 @@ RexxRoutine0(RexxObjectPtr, FxHaltThis)
     return NULLOBJECT;
 }
 
-// Sends SIGINT to its own process and answers 0 a good while later.
+// Sends SIGINT to its own process and answers 0 after `milliseconds`.
 // Serves r[conc.halt.signal.call].
-RexxRoutine0(int, FxInterrupt)
+RexxRoutine1(int, FxInterrupt, int, milliseconds)
 {
-    interruptThisProcess();
+    interruptThisProcess(milliseconds);
     return 0;
 }
 
@@ -535,7 +539,7 @@ RexxRoutine0(int, FxInterrupt)
 // r[native.calls.throw.handler], r[native.calls.condition-object.entries.handler],
 // r[conc.halt.signal.call].
 // Runs the command `WORD [VALUE]`: `rc N` answers N, `text S` answers the string S, `none`
-// answers nothing, `interrupt` sends SIGINT to its own process and answers 0 a good while later,
+// answers nothing, `interrupt N` sends SIGINT to its own process and answers 0 N milliseconds later,
 // `error N` and `failure N` raise that condition with the return code N, `var S`
 // sets the issuing program's variable `CMDVAR` to S and answers 0, `address` answers the
 // environment's name, `throw NAME` throws the condition NAME with the description `from the
@@ -553,7 +557,7 @@ static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStri
     }
     if (strcmp(word, "interrupt") == 0)
     {
-        interruptThisProcess();
+        interruptThisProcess(atol(value));
         return context->WholeNumber(0);
     }
     if (strcmp(word, "text") == 0)
@@ -689,11 +693,11 @@ RexxMethod1(RexxObjectPtr, FxSelf, OSELF, self)
     return self;
 }
 
-// Sends SIGINT to its own process and answers 0 a good while later.
+// Sends SIGINT to its own process and answers 0 after `milliseconds`.
 // Serves r[conc.halt.signal.call].
-RexxMethod0(int, FxMethodInterrupt)
+RexxMethod1(int, FxMethodInterrupt, int, milliseconds)
 {
-    interruptThisProcess();
+    interruptThisProcess(milliseconds);
     return 0;
 }
 

@@ -186,7 +186,7 @@ impl Interp {
         let trapped = self.call_trapped_native_condition();
         let popped = self.pop_native_frame();
         pin_leave!(self);
-        self.serve_posted_halt();
+        self.serve_signal_now();
         self.collect_under_stress();
         self.end_call_guard(popped.guard);
         let trapped = trapped?;
@@ -466,7 +466,7 @@ impl Interp {
         };
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
-        self.serve_posted_halt();
+        self.serve_signal_now();
         self.collect_under_stress();
         self.end_call_guard(popped.guard);
         match popped.raise(self) {
@@ -524,7 +524,7 @@ impl Interp {
         let (ran, code) = (self.native_frame().executable, self.native_frame().code);
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
-        self.serve_posted_halt();
+        self.serve_signal_now();
         self.collect_under_stress();
         match popped.raise(self) {
             None if self.activity.native_park.is_some() => Ok(Started::Entered),
@@ -554,7 +554,7 @@ impl Interp {
         let (ran, code) = (self.native_frame().executable, self.native_frame().code);
         let popped = self.pop_native_frame();
         pin_leave!(self);
-        self.serve_posted_halt();
+        self.serve_signal_now();
         self.collect_under_stress();
         let outcome = match (pending, trapped) {
             (Some(number), _) => {

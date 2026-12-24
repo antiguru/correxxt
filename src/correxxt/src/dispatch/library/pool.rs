@@ -79,7 +79,7 @@ impl Interp {
         };
         let mut popped = self.pop_native_frame();
         pin_leave!(self);
-        self.serve_posted_halt();
+        self.serve_signal_now();
         if let Some(number) = pending {
             return Err(condition_of(number));
         }

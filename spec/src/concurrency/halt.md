@@ -699,13 +699,16 @@ the continuation took HALT
 r[conc.halt.signal.call]
 A request that the host makes while native code runs, called as a function, a
 routine, a method or a command handler, is noticed by the end of the clause
-that called it: the activity takes the HALT there, and runs no later clause
-first. That holds for a built-in function, a function of the
+that called it, however long the call goes on and however shortly before its
+end the request comes. That holds for a built-in function, a function of the
 [utilities](../rexxutil/index.md), a method of a built-in class, and a
 routine, a method, a classic function or a command handler of a [native
-library](../native/index.md), however long the call goes on. How much of its
-work a call does after the request is not specified, so a program cannot rely
-on what the call answers.
+library](../native/index.md). A `SIGNAL` trap takes the HALT at the end of
+that clause, and with no trap it becomes SYNTAX `4.1` there. Under a `CALL`
+trap the activity runs its next clause first: the routine of the trap is
+called at the end of that one, and `SIGL` is its line. How much of its work a
+call does after the request is not specified, so a program cannot rely on what
+the call answers.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
@@ -737,8 +740,8 @@ HALT in line 5
 
 ```rexx
 names = .array~of('routine', 'method', 'classic function', 'command')
-clauses = .array~of('x = FxInterrupt()', 'x = .native~new~interrupt', -
-  'x = FxClassicInterrupt()', "address fixture 'interrupt'")
+clauses = .array~of('x = FxInterrupt(300)', 'x = .native~new~interrupt(300)', -
+  'x = FxClassicInterrupt(300)', "address fixture 'interrupt 300'")
 do with index i item name over names
   f = SysTempFileName('conc-halt-????.rex')
   call lineout f, "call FxAddHandler 'fixture'"
@@ -769,10 +772,66 @@ classic function: HALT in line 3
 command: HALT in line 3
 ```
 
+```rexx
+f = SysTempFileName('conc-halt-????.rex')
+do line over .resources~child
+  call lineout f, line
+end
+call lineout f
+address system 'rexx' f with output stem out.
+do i = 1 to out.0
+  say out.i
+end
+call SysFileDelete f
+::resource child
+call on halt name count
+call FxAddHandler 'fixture'
+taken. = 0
+do 50
+  x = FxInterrupt(0)
+  nop
+  x = .native~new~interrupt(0)
+  nop
+  x = FxClassicInterrupt(0)
+  nop
+  address fixture 'interrupt 0'
+  nop
+end
+say 'taken after the next clause:' taken.6 taken.8 taken.10 taken.12
+m = .native~new~start('started')
+signal on halt
+m~wait
+exit
+halt: say m~result
+exit
+count: taken.sigl += 1
+return
+::requires 'specfixture' LIBRARY
+::class native
+::method interrupt external 'LIBRARY specfixture FxMethodInterrupt'
+::method started
+call on halt name took
+x = FxInterrupt(300)
+say 'the next clause'
+say 'the one after it'
+return 'ended'
+took: say 'HALT in line' sigl
+return
+::END
+```
+
+```output
+taken after the next clause: 50 50 50 50
+the next clause
+HALT in line 29
+the one after it
+ended
+```
+
 > **Note.** In the first example the shell sends the signal once the search has
 > opened the pipe for reading, and writes the text that the search waits for
-> only later. In the second each native entry sends the signal to the process
-> it runs in and returns three tenths of a second later.
+> only later. In the others each native entry sends the signal to the process
+> it runs in and returns as many milliseconds later as its argument says.
 
 ## The end of the program
 
