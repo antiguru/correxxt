@@ -392,7 +392,7 @@ fn position_for_writing(
     indexes: &[Option<ObjRef>],
     first: usize,
 ) -> Result<usize, Failure> {
-    checked_dimension_count(interp, store, indexes.len(), first)?;
+    let count = checked_dimension_count(interp, store, indexes.len(), first)?;
     if let [only] = indexes {
         let index = single_index(interp, *only, first)?;
         // Reading the index can run a method that gives the array its dimensions.
@@ -406,8 +406,10 @@ fn position_for_writing(
         return Ok(index);
     }
     let mut wanted = Vec::with_capacity(indexes.len());
-    // The error of an omitted index names the position after it.
-    for (index, position) in indexes.iter().zip(first + 1..) {
+    // The error of an omitted index names the argument after it, but its place among the indexes
+    // where the array has no dimensions yet.
+    let first_position = if count.is_some() { first + 1 } else { 1 };
+    for (index, position) in indexes.iter().zip(first_position..) {
         wanted.push(position_index(interp, *index, position)?);
     }
     checked_dimension_count(interp, store, indexes.len(), first)?;
@@ -770,9 +772,11 @@ pub(super) fn native_array_new(
     let (dimensions, slot_count) = match sizes[..] {
         [] if list.is_none() => (None, 0),
         [size] => {
-            let (_, slot_count) = array_sizes(&[size])?;
-            // Only an array without slots needs a list to show that it has a dimension.
-            ((size == 0).then(|| Box::from([0])), slot_count)
+            let (dimensions, slot_count) = array_sizes(&[size])?;
+            // With the list the array keeps its dimension when it has no slots. One that got its
+            // size as an argument of its own loses it with its last slot.
+            let kept = size == 0 || list.is_some();
+            (kept.then(|| dimensions.into()), slot_count)
         }
         _ => {
             let (dimensions, slot_count) = array_sizes(&sizes)?;

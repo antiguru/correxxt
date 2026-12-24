@@ -142,6 +142,47 @@ fn an_index_list_without_items_names_the_slot_of_an_array_without_dimensions() {
 }
 
 #[test]
+fn an_omitted_index_of_a_put_is_named_by_its_place() {
+    let source = "do new over .array~of('.array~new', '.array~new(2, 2)', '.array~new(2, 2, 2)')\n\
+         call charout , named(new, 'a~put(5, , 1)') named(new, 'a[, 1] = 5')\n\
+         call charout , ' ' || named(new, 'a~put(5, , 1, 1)') named(new, 'a~put(5, 1, , 1)')\n\
+         say ' ' || named(new, 'a[1, , 1] = 5')\n\
+         end\n\
+         exit\n\
+         named: procedure\n\
+         use arg new, code\n\
+         signal on syntax name bad\n\
+         interpret 'a =' new; interpret code; return 'done'\n\
+         bad: c = condition('o'); return c~code'/'c~additional[1]\n";
+    let expected = "93.903/1 93.903/1 93.903/1 93.903/2 93.903/2\n\
+         93.903/3 93.903/3 93.926/2 93.926/2 93.926/2\n\
+         93.925/3 93.925/3 93.903/3 93.903/4 93.903/4\n";
+    assert_eq!(output(source), expected);
+}
+
+#[test]
+fn an_array_from_a_list_with_one_size_keeps_its_one_dimension() {
+    let source = "do new over .array~of('.array~new(.array~of(1))', '.array~new(.array~of(0))',,\n\
+         '.array~new(0)', '.array~new(1)')\n\
+         interpret 'a =' new\n\
+         call charout , a~dimension a~size a~dimension(1) || '; '\n\
+         a[2] = 'x'; a~delete(1); a~delete(1)\n\
+         call charout , a~dimension a~size a~dimension(1) || '; '\n\
+         r = try('a[2, 2] = 5', a)\n\
+         say r a~dimension a~size\n\
+         end\n\
+         a = .array~new(.array~of(2))\n\
+         a[1] = 'p'; a~append('q'); a[5] = 'r'\n\
+         say a~size a~items a~dimension a~dimensions~makeString('L', 'x') a~dimension(1)\n";
+    let expected = "1 1 1; 1 0 0; 93.926 1 0\n\
+         1 0 0; 1 0 0; 93.926 1 0\n\
+         1 0 0; 1 0 0; 93.926 1 0\n\
+         1 1 1; 0 0 0; done 2 4\n\
+         5 3 1 5 5\n";
+    assert_eq!(output(source), expected);
+}
+
+#[test]
 fn sizes_multiply_up_to_the_limit_of_the_language() {
     let code = |sizes: &[u64]| match array_sizes(sizes) {
         Ok((_, count)) => Ok(count),
@@ -154,11 +195,10 @@ fn sizes_multiply_up_to_the_limit_of_the_language() {
     assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE, 2]), Err((93, 959)));
     assert_eq!(code(&[u64::MAX, u64::MAX]), Err((93, 959)));
     let most = code(&[MAX_FIXED_ARRAY_SIZE / 5, 5]);
-    if cfg!(target_pointer_width = "64") {
-        assert_eq!(most, Ok(100_000_000_000_000_000));
-    } else {
-        assert_eq!(most, Err((5, 0)));
-    }
+    #[cfg(target_pointer_width = "64")]
+    assert_eq!(most, Ok(100_000_000_000_000_000));
+    #[cfg(target_pointer_width = "32")]
+    assert_eq!(most, Err((5, 0)));
 }
 
 /// An array made from an empty list of sizes has one slot, no dimension and an empty list as its
