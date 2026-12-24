@@ -1271,11 +1271,11 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.148"><code>env.commands.deviation.148</code></a>.</p>
-<h2 id="deviation-149"><a class="header" href="#deviation-149">149. An <code>export</code> or <code>set</code> with an empty name</a></h2>
-<p><code>export =3</code> and <code>set =3</code> change nothing and answer 0. ooRexx has the environment
-run the string, so that <code>sh</code> answers 2 for the first and <code>PATH</code> 127 for both
-(<a href="environment/commands.html#r-env.commands.deviation.149">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.149"><code>env.commands.deviation.149</code></a>.</p>
+<h2 id="deviation-149"><a class="header" href="#deviation-149">149. Withdrawn</a></h2>
+<p>An <code>export</code> or a <code>set</code> with an empty name, such as <code>export =3</code>, is run by the
+environment on correxxt as on ooRexx, so that <code>sh</code> answers 2 for <code>export =3</code>
+where it is dash and <code>PATH</code> answers 127. See the <a href="environment/commands.html#r-env.commands.export.empty">rule for an empty
+name</a>. Withdrawn by the owner on 2026-12-24.</p>
 <h2 id="deviation-150"><a class="header" href="#deviation-150">150. An INTERPRET in a line read at an interactive trace stop</a></h2>
 <p>The clauses of a string that an INTERPRET in such a line runs are not traced,
 like the rest of the line, and no stop follows them. ooRexx traces them and

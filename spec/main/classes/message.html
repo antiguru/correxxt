@@ -1461,6 +1461,34 @@ report line 0 0
 party notified
 main goes on 1 1
 </code></pre>
+<div class="rule" id="r-class.message.start.settings"><a href="#r-class.message.start.settings">[class.message.start.settings]</a></div>
+<p>A started message whose method is a built-in method, such as the arithmetic
+of a number or the <code>INDEX</code> of an array, runs under the default NUMERIC
+settings, DIGITS 9, FUZZ 0 and FORM SCIENTIFIC, whatever the settings of the
+activation that started it. That holds for <code>start</code> and <code>startWith</code> of an
+object and for <code>start</code> and <code>reply</code> of a message object.</p>
+<pre><code class="language-rexx">numeric digits 20
+say 1~start('/', 3)~result
+say 1~startWith('/', .array~of(3))~result
+m = .message~new(2, '**', 'I', 40)
+m~start
+say m~result
+say .message~new(-5, 'abs')~reply~result
+say .array~of(3, 1, 2)~start('index', 1)~result
+numeric digits 3
+numeric fuzz 1
+numeric form engineering
+say 1000~start('=', 1001)~result (1000 = 1001) 12345~start('+', 0)~result (12345 + 0)
+say 10~start('**', 10)~result (10 ** 10)
+</code></pre>
+<pre><code class="language-output">0.333333333
+0.333333333
+1.09951163E+12
+5
+2
+0 1 12345 12.3E+3
+1E+10 10E+9
+</code></pre>
 <div class="rule" id="r-class.message.startwith"><a href="#r-class.message.startwith">[class.message.startwith]</a></div>
 <p><code>startWith(target, array)</code> is <code>start</code> with the arguments in an array, as
 <code>sendWith</code> is <code>send</code>: the arguments always replace those of the message, the

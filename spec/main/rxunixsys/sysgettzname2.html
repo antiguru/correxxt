@@ -182,12 +182,19 @@ zone. What every function of <a href="index.html">the rxunixsys library</a> shar
 too.</p>
 <h2 id="the-result"><a class="header" href="#the-result">The result</a></h2>
 <div class="rule" id="r-rxunixsys.sysgettzname2.answer"><a href="#r-rxunixsys.sysgettzname2.answer">[rxunixsys.sysgettzname2.answer]</a></div>
-<p><code>SysGettzname2()</code> answers the abbreviation of the name of the time zone of
-the program for daylight saving time, which is what
-<a href="sysgettzname1.html">SysGettzname1</a> answers where the zone has no daylight saving
-time. The zone is the one the environment variable <code>TZ</code> names at the time of the
-call, or the local zone of the system where it has none, and a call reads the
-variable again.</p>
+<p><code>SysGettzname2()</code> answers the abbreviation of the name of the time zone of the
+program for daylight saving time: the one of the latest daylight saving time
+that the zone has had, so <code>JDT</code> for <code>Asia/Tokyo</code>, or what
+<a href="sysgettzname1.html">SysGettzname1</a> answers where the zone never had any. The
+zone is the one the environment variable <code>TZ</code> names at the time of the call, or
+the local zone of the system where it has none, and a call reads the variable
+again.</p>
+<pre><code class="language-rexx">call value 'TZ', 'Asia/Tokyo', 'ENVIRONMENT'
+say SysGettzname1() SysGettzname2()
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">JST JDT
+</code></pre>
 <pre><code class="language-rexx">call value 'TZ', 'EST5EDT', 'ENVIRONMENT'
 say SysGettzname2()
 call value 'TZ', 'UTC', 'ENVIRONMENT'

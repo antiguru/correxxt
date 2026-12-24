@@ -287,14 +287,17 @@ interpreter's own catalog. Any other <code>filename</code> names a Unix message 
 as <code>gencat</code> makes it. A name with a slash in it is the path of the file, taken
 from the current directory when it does not start with a slash. A name with no
 slash is searched for along the environment variable <code>NLSPATH</code>, a list of
-patterns separated by colons, in which <code>%N</code> stands for the name, and <code>%L</code> and
-<code>%l</code> stand for the locale that <code>LANG</code> names when the call is made, and for its
-language part. Which other places the system searches when no pattern names a
-file is not specified. Any other name, <code>REXX.CAT</code>, <code>./rexx.cat</code> and the null
-string included, is looked for as the name of a Unix catalog. A catalog that
-is not found, and a message that the catalog does not have, are not errors:
-the call answers <a href="#r-util.sysgetmessage.answer">a text for each</a>, and so is
-<a href="#r-util.sysgetmessage.damaged">a damaged catalog</a>.</p>
+patterns separated by colons, in which <code>%N</code> stands for the name, <code>%L</code> for the
+locale that <code>LANG</code> names when the call is made, or <code>C</code> where it names none,
+<code>%l</code>, <code>%t</code> and <code>%c</code> for the language, the territory and the codeset of that
+locale, and <code>%%</code> for a <code>%</code>. A pattern with another letter after a <code>%</code> names no
+file, an empty pattern is the name alone, and the first file that can be opened
+counts. Which other places the system searches when no pattern names a file is
+not specified. Any other name, <code>REXX.CAT</code>, <code>./rexx.cat</code> and the null string
+included, is looked for as the name of a Unix catalog. A catalog that is not
+found, and a message that the catalog does not have, are not errors: the call
+answers <a href="#r-util.sysgetmessage.answer">a text for each</a>, and so is <a href="#r-util.sysgetmessage.damaged">a damaged
+catalog</a>.</p>
 <pre><code class="language-rexx">say (SysGetMessage(100, 'rexx.cat', 'c6zqa', 'c6zqb', 'c6zqc') == SysGetMessage(100, , 'c6zqa', 'c6zqb', 'c6zqc'))
 m = SysGetMessage(100, , 'c6zqa', 'c6zqb', 'c6zqc')
 say (pos('c6zqa', m) &gt; 0) (pos('c6zqb', m) &gt; 0) (pos('c6zqc', m) &gt; 0) (pos('&amp;', m) = 0)

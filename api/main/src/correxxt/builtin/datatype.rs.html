@@ -157,7 +157,7 @@
 <a href=#157 id=157 data-nosnippet>157</a>    };
 <a href=#158 id=158 data-nosnippet>158</a>    <span class="prelude-val">Ok</span>(<span class="kw">match </span>number {
 <a href=#159 id=159 data-nosnippet>159</a>        <span class="prelude-val">Some</span>(number) =&gt; {
-<a href=#160 id=160 data-nosnippet>160</a>            <span class="kw">let </span>digits = interp.activation().settings.digits();
+<a href=#160 id=160 data-nosnippet>160</a>            <span class="kw">let </span>digits = interp.numeric_settings().digits();
 <a href=#161 id=161 data-nosnippet>161</a>            interp.lostdigits_check_with(<span class="kw-2">&amp;</span>number, |interp| interp.to_text(value).into_owned())<span class="question-mark">?</span>;
 <a href=#162 id=162 data-nosnippet>162</a>            number
 <a href=#163 id=163 data-nosnippet>163</a>                .add(<span class="kw-2">&amp;</span>Number::zero(), digits)

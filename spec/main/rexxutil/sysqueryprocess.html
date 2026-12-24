@@ -216,12 +216,12 @@ e: say condition('o')~code
 88.922
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.info"><a href="#r-util.sysqueryprocess.info">[util.sysqueryprocess.info]</a></div>
-<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
-<code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of the string is
-the word. Any other string raises <code>SYNTAX 40.1</code>: the null string, a word with
-a blank before or after it, a part of a word such as <code>P</code>, a word with
-something added, and the words <code>TID</code>, <code>TPRIO</code> and <code>TTIME</code> as well, which ask
-for a fact about a thread that Linux has no answer for.</p>
+<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code>,
+<code>PSWAPS</code> and <code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of
+the string is the word. Any other string raises <code>SYNTAX 40.1</code>: the null string,
+a word with a blank before or after it, a part of a word such as <code>P</code>, a word
+with something added, and the words <code>TID</code>, <code>TPRIO</code> and <code>TTIME</code> as well, which
+ask for a fact about a thread that Linux has no answer for.</p>
 <pre><code class="language-rexx">do w over .array~of('PID', 'ppid', 'Pprio', 'ptime', 'PMEM', 'PrcvDsig')
   say w '-&gt;' (SysQueryProcess(w) \== '')
 end
@@ -359,6 +359,15 @@ say a.1 (n2 &gt;= n) (n2 - n &lt; 150000)
 </code></pre>
 <pre><code class="language-output">Max_Memory_RSS: [] 1 1
 done 1 1
+</code></pre>
+<div class="rule" id="r-util.sysqueryprocess.pswaps"><a href="#r-util.sysqueryprocess.pswaps">[util.sysqueryprocess.pswaps]</a></div>
+<p><code>PSWAPS</code> answers a line of text of the form <code>Memory_swaps: </code> and a whole number.
+On Linux that number is <code>0</code> for every process, because the system does not
+count what it stands for.</p>
+<pre><code class="language-rexx">parse value SysQueryProcess('PSWAPS') with head n extra
+say head n '['extra']'
+</code></pre>
+<pre><code class="language-output">Memory_swaps: 0 []
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.prcvdsig"><a href="#r-util.sysqueryprocess.prcvdsig">[util.sysqueryprocess.prcvdsig]</a></div>
 <p><code>PRCVDSIG</code> answers a line of text of the form <code>Received_signals: </code> and a whole

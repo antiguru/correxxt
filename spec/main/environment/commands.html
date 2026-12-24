@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="command-environments"><a class="header" href="#command-environments">Command environments</a></h1>
 <p class="references">rexxref: General Concepts &gt; Commands to External Environments &gt; Environment; Useful Services &gt; The RXQUEUE Filter</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-11">D11</a>, <a href="../deviations.html#deviation-91">D91</a>, <a href="../deviations.html#deviation-93">D93</a>, <a href="../deviations.html#deviation-146">D146</a>, <a href="../deviations.html#deviation-147">D147</a>, <a href="../deviations.html#deviation-148">D148</a>, <a href="../deviations.html#deviation-149">D149</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-11">D11</a>, <a href="../deviations.html#deviation-91">D91</a>, <a href="../deviations.html#deviation-93">D93</a>, <a href="../deviations.html#deviation-146">D146</a>, <a href="../deviations.html#deviation-147">D147</a>, <a href="../deviations.html#deviation-148">D148</a></p>
 <p>A command that a program sends goes to an environment, which runs it and
 answers with a return code. <a href="../instructions/command.html#r-instr.command.send">The commands page</a>
 specifies what is sent and how <code>RC</code> and <code>.RS</code> are set, <a href="../instructions/address.html">the ADDRESS
@@ -821,9 +821,9 @@ at the first other character, which is read as usual. A <code>$</code> that no s
 follows, one before a name longer than that, and one whose <code>{</code> no <code>}</code> closes
 straight after the name, is an ordinary character. A quote that nothing
 closes runs to the end of the string. Blanks are kept wherever they are, and a
-<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing,
-and neither does one whose name is empty, <code>export =3</code> for one, which answers 0
-(<a href="#r-env.commands.deviation.149">the deviation rule</a>). A string without <code>=</code> that
+<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing.
+One whose name is empty, <code>export =3</code> for one, is run as any other string is
+(<a href="#r-env.commands.export.empty">the rule for an empty name</a>). A string without <code>=</code> that
 holds a <code>|</code> or a <code>&gt;</code> within double quotes or after a backslash is not done by
 the interpreter, but run as any other string is. <code>export</code> and <code>set</code> with no
 argument are run by the shell.</p>
@@ -951,22 +951,21 @@ say '['value('A4ZQ_Z', , e)']'
 [u5]
 [w2]
 </code></pre>
-<div class="rule" id="r-env.commands.deviation.149"><a href="#r-env.commands.deviation.149">[env.commands.deviation.149]</a> <a class="deviation-link" href="../deviations.html#deviation-149">Deviation 149</a></div>
-<p>An <code>export</code> or a <code>set</code> with an empty name changes nothing and answers 0. This is
-<a href="../deviations.html#deviation-149">Deviation 149</a>: ooRexx has the environment run the string, so that a shell
-answers what it says of such a command, 2 for the first one of the example where
-the shell is dash, and <code>PATH</code> 127.</p>
+<div class="rule" id="r-env.commands.export.empty"><a href="#r-env.commands.export.empty">[env.commands.export.empty]</a></div>
+<p>An <code>export</code> or a <code>set</code> whose name is empty is not done by the interpreter but
+run as any other string is. A shell answers what it says of such a command,
+and <code>PATH</code>, which finds no program named <code>export</code> or <code>set</code>, answers 127.</p>
 <pre><code class="language-rexx">address system
 'export =3'
-say rc
-'set =3'
-say rc
+say rc \= 0
 address path 'export =3'
 say rc
+address path 'set =3'
+say rc
 </code></pre>
-<pre><code class="language-output">0
-0
-0
+<pre><code class="language-output">1
+127
+127
 </code></pre>
 <h2 id="redirection"><a class="header" href="#redirection">Redirection</a></h2>
 <div class="rule" id="r-env.commands.redirect"><a href="#r-env.commands.redirect">[env.commands.redirect]</a></div>

@@ -50399,6 +50399,34 @@ report line 0 0
 party notified
 main goes on 1 1
 </code></pre>
+<div class="rule" id="r-class.message.start.settings"><a href="classes/message.html#r-class.message.start.settings">[class.message.start.settings]</a></div>
+<p>A started message whose method is a built-in method, such as the arithmetic
+of a number or the <code>INDEX</code> of an array, runs under the default NUMERIC
+settings, DIGITS 9, FUZZ 0 and FORM SCIENTIFIC, whatever the settings of the
+activation that started it. That holds for <code>start</code> and <code>startWith</code> of an
+object and for <code>start</code> and <code>reply</code> of a message object.</p>
+<pre><code class="language-rexx">numeric digits 20
+say 1~start('/', 3)~result
+say 1~startWith('/', .array~of(3))~result
+m = .message~new(2, '**', 'I', 40)
+m~start
+say m~result
+say .message~new(-5, 'abs')~reply~result
+say .array~of(3, 1, 2)~start('index', 1)~result
+numeric digits 3
+numeric fuzz 1
+numeric form engineering
+say 1000~start('=', 1001)~result (1000 = 1001) 12345~start('+', 0)~result (12345 + 0)
+say 10~start('**', 10)~result (10 ** 10)
+</code></pre>
+<pre><code class="language-output">0.333333333
+0.333333333
+1.09951163E+12
+5
+2
+0 1 12345 12.3E+3
+1E+10 10E+9
+</code></pre>
 <div class="rule" id="r-class.message.startwith"><a href="classes/message.html#r-class.message.startwith">[class.message.startwith]</a></div>
 <p><code>startWith(target, array)</code> is <code>start</code> with the arguments in an array, as
 <code>sendWith</code> is <code>send</code>: the arguments always replace those of the message, the
@@ -104755,7 +104783,7 @@ rule</a> says of <code>new</code> and <code>loadPackage</code>. The tests of thi
 rule need a native library that loads a package, so they run outside this page.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="command-environments"><a class="header" href="#command-environments">Command environments</a></h1>
 <p class="references">rexxref: General Concepts &gt; Commands to External Environments &gt; Environment; Useful Services &gt; The RXQUEUE Filter</p>
-<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-11">D11</a>, <a href="environment/../deviations.html#deviation-91">D91</a>, <a href="environment/../deviations.html#deviation-93">D93</a>, <a href="environment/../deviations.html#deviation-146">D146</a>, <a href="environment/../deviations.html#deviation-147">D147</a>, <a href="environment/../deviations.html#deviation-148">D148</a>, <a href="environment/../deviations.html#deviation-149">D149</a></p>
+<p class="deviations">Deviations: <a href="environment/../deviations.html#deviation-11">D11</a>, <a href="environment/../deviations.html#deviation-91">D91</a>, <a href="environment/../deviations.html#deviation-93">D93</a>, <a href="environment/../deviations.html#deviation-146">D146</a>, <a href="environment/../deviations.html#deviation-147">D147</a>, <a href="environment/../deviations.html#deviation-148">D148</a></p>
 <p>A command that a program sends goes to an environment, which runs it and
 answers with a return code. <a href="environment/../instructions/command.html#r-instr.command.send">The commands page</a>
 specifies what is sent and how <code>RC</code> and <code>.RS</code> are set, <a href="environment/../instructions/address.html">the ADDRESS
@@ -105401,9 +105429,9 @@ at the first other character, which is read as usual. A <code>$</code> that no s
 follows, one before a name longer than that, and one whose <code>{</code> no <code>}</code> closes
 straight after the name, is an ordinary character. A quote that nothing
 closes runs to the end of the string. Blanks are kept wherever they are, and a
-<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing,
-and neither does one whose name is empty, <code>export =3</code> for one, which answers 0
-(<a href="environment/commands.html#r-env.commands.deviation.149">the deviation rule</a>). A string without <code>=</code> that
+<code>~</code> is an ordinary character. A string without <code>=</code> sets nothing.
+One whose name is empty, <code>export =3</code> for one, is run as any other string is
+(<a href="environment/commands.html#r-env.commands.export.empty">the rule for an empty name</a>). A string without <code>=</code> that
 holds a <code>|</code> or a <code>&gt;</code> within double quotes or after a backslash is not done by
 the interpreter, but run as any other string is. <code>export</code> and <code>set</code> with no
 argument are run by the shell.</p>
@@ -105531,22 +105559,21 @@ say '['value('A4ZQ_Z', , e)']'
 [u5]
 [w2]
 </code></pre>
-<div class="rule" id="r-env.commands.deviation.149"><a href="environment/commands.html#r-env.commands.deviation.149">[env.commands.deviation.149]</a> <a class="deviation-link" href="environment/../deviations.html#deviation-149">Deviation 149</a></div>
-<p>An <code>export</code> or a <code>set</code> with an empty name changes nothing and answers 0. This is
-<a href="environment/../deviations.html#deviation-149">Deviation 149</a>: ooRexx has the environment run the string, so that a shell
-answers what it says of such a command, 2 for the first one of the example where
-the shell is dash, and <code>PATH</code> 127.</p>
+<div class="rule" id="r-env.commands.export.empty"><a href="environment/commands.html#r-env.commands.export.empty">[env.commands.export.empty]</a></div>
+<p>An <code>export</code> or a <code>set</code> whose name is empty is not done by the interpreter but
+run as any other string is. A shell answers what it says of such a command,
+and <code>PATH</code>, which finds no program named <code>export</code> or <code>set</code>, answers 127.</p>
 <pre><code class="language-rexx">address system
 'export =3'
-say rc
-'set =3'
-say rc
+say rc \= 0
 address path 'export =3'
 say rc
+address path 'set =3'
+say rc
 </code></pre>
-<pre><code class="language-output">0
-0
-0
+<pre><code class="language-output">1
+127
+127
 </code></pre>
 <h2 id="redirection-2"><a class="header" href="#redirection-2">Redirection</a></h2>
 <div class="rule" id="r-env.commands.redirect"><a href="environment/commands.html#r-env.commands.redirect">[env.commands.redirect]</a></div>
@@ -119560,9 +119587,11 @@ call SysRmDir 'c1zqmvd2'
 <div class="rule" id="r-util.sysfilemove.replace"><a href="rexxutil/sysfilemove.html#r-util.sysfilemove.replace">[util.sysfilemove.replace]</a></div>
 <p>Some entries at <code>target</code> are replaced by the move. When <code>source</code> is not a
 directory, they are a fifo, and a symbolic link that points to nothing, to a
-directory or to a fifo. When <code>source</code> is a directory, it is a directory with
-no entries. The link, the fifo or the empty directory goes, and what a link
-pointed to is not changed.</p>
+directory or to a fifo. When <code>source</code> is a directory, it is a directory with no
+entries. The link, the fifo or the empty directory goes, and what a link
+pointed to is not changed. A move to another file system replaces none of
+these: it answers <code>17</code> when an entry has the name <code>target</code> and it or <code>source</code>
+is a link, and the bytes of a file go into a fifo, which stays.</p>
 <pre><code class="language-rexx">call charout 'c1zqmra', 'AAA'
 call charout 'c1zqmra'
 call charout 'c1zqmrb', 'BB'
@@ -119610,22 +119639,29 @@ call SysRmDir 'c1zqmrh'
 changes: neither name is changed and the files keep their bytes. A move to
 another file system copies the file, and when the copy fails, as on a full
 disk, the call answers the system's number and <a href="rexxutil/sysfilemove.html#r-util.sysfilemove.deviation.265">leaves no part of the
-copy</a>. It answers
-<code>17</code> when <code>source</code> names an entry and <code>target</code> names the same one, under the
-same name, under another name or through a symbolic link; and when <code>target</code>,
+copy</a>. It answers <code>17</code> when <code>source</code> names an
+entry and <code>target</code> names the same one, under the same name, under another name
+or through a symbolic link, except that a move of a symbolic link that leads
+nowhere to its own name answers <code>0</code> and changes nothing; and when <code>target</code>,
 with symbolic links followed, is a regular file, whether <code>source</code> exists or
-not, since a move does not replace a file. Otherwise the directories of the
-two names are looked up first, that of <code>source</code> before that of <code>target</code>: the
-call answers <code>2</code> when a component of either before the last does not exist and
-<code>20</code> when one is a file, whether <code>source</code> exists or not, so that
+not, since a move does not replace a file. Otherwise the directories of the two
+names are looked up first, that of <code>source</code> before that of <code>target</code>: the call
+answers <code>2</code> when a component of either before the last does not exist and <code>20</code>
+when one is a file, whether <code>source</code> exists or not, so that
 <code>SysFileMove('none', 'f/x')</code> answers <code>20</code> and <code>SysFileMove('none/x', 'f/x')</code>
 answers <code>2</code>. Otherwise it answers <code>2</code> when <code>source</code> names nothing, <code>21</code> when a
 file is moved to a directory, <code>20</code> when a file is moved to a name that ends in
-a slash, <code>39</code> when a directory is moved to a directory
-that has entries, <code>20</code> when a directory is moved to a symbolic link or to an
-entry, such as a fifo, that is neither a directory nor a regular file, <code>22</code>
-when a directory is moved into itself, and <code>13</code> when the system refuses, as it
-does for a directory that may not be changed.</p>
+a slash, <code>39</code> when a directory is moved to a directory that has entries, <code>20</code>
+when a directory is moved to a symbolic link or to an entry, such as a fifo,
+that is neither a directory nor a regular file, <code>22</code> when a directory is moved
+into itself, and <code>13</code> when the system refuses, as it does for a directory that
+may not be changed.</p>
+<pre><code class="language-rexx">address system 'ln -s c1zqmfnone c1zqmfl'
+say SysFileMove('c1zqmfl', './c1zqmfl') SysIsFileLink('c1zqmfl')
+call SysFileDelete 'c1zqmfl'
+</code></pre>
+<pre><code class="language-output">0 1
+</code></pre>
 <pre><code class="language-rexx">call charout 'c1zqmfa', 'AAA'
 call charout 'c1zqmfa'
 call charout 'c1zqmfb', 'BBBBBB'
@@ -120455,26 +120491,56 @@ s?/*  F
 directory itself, and one with a slash at its end, or with <code>*</code> after it,
 matches the entries in it. A <code>filespec</code> whose last component is <code>.</code> or <code>..</code>
 names a directory and not a pattern: it matches the entries of that directory,
-as the same path with a slash at its end does, so <code>dir/sub/..</code> and <code>dir/.</code>
-both match the entries of <code>dir</code>. A path that has a component that is a file, a
-component that does not exist, a directory on the way that the program may
-not search, or a directory that the program may not read whose entries are
-needed (the one the last component is matched in, or the one a <code>filespec</code>
-ending in a slash names), matches nothing and is not an error; the unreadable
-directory itself is still matched by its own name. A relative path is read as
-<a href="rexxutil/index.html#r-util.index.names">every name is</a>. A <code>filespec</code> that starts with <code>~</code> is
-read as <a href="rexxutil/index.html#r-util.index.home">the home rule</a> says, with these exceptions. A
-<code>filespec</code> that is <code>~name</code> alone, where no user has that name, is a pattern
-for the entries of the current directory, so it matches a directory <code>~name</code>
-there. A <code>filespec</code> that starts with <code>~name/</code>, where no user has that name,
-starts at <code>/</code> when only one component follows the slash, and matches nothing
-when more follow. A <code>filespec</code> that starts with <code>~/</code> when <code>HOME</code> has no value
-is read as one that starts with <code>~name/</code> for such a name. A <code>HOME</code> that does not start with a slash is taken from the
-current directory, as any relative name is. Each name stored
-is the full name of the match, formed as <a href="rexxutil/../builtins/qualify.html#r-bif.qualify.normal">QUALIFY</a> forms
-a name: made absolute, with the repeated slashes, the periods and the <code>..</code>
-components of the path taken out.
-Symbolic links in the path are not replaced.</p>
+as the same path with a slash at its end does, so <code>dir/sub/..</code> and <code>dir/.</code> both
+match the entries of <code>dir</code>. The <code>filespec</code> <code>..</code> alone is the exception and
+matches nothing; <code>../</code> matches the entries of the directory above. A path that
+has a component that is a file, a component that does not exist, a directory on
+the way that the program may not search, or a directory that the program may
+not read whose entries are needed (the one the last component is matched in, or
+the one a <code>filespec</code> ending in a slash names), matches nothing and is not an
+error; the unreadable directory itself is still matched by its own name. A
+relative path is read as <a href="rexxutil/index.html#r-util.index.names">every name is</a>. A <code>filespec</code> that
+starts with <code>~</code> is read as <a href="rexxutil/index.html#r-util.index.home">the home rule</a> says, with these
+exceptions. A <code>filespec</code> that is <code>~name</code> alone, where no user has that name, is
+a pattern for the entries of the current directory, so it matches a directory
+<code>~name</code> there. Of a <code>filespec</code> that starts with <code>~name/</code>, where no user has
+that name, only what follows its last slash counts, and it is looked for in
+<code>/</code>; when that is nothing, <code>.</code> or <code>..</code>, the entries of <code>/</code> match. A <code>filespec</code>
+that starts with <code>~/</code> when <code>HOME</code> has no value is read as one that starts with
+<code>~name/</code> for such a name. A <code>HOME</code> that does not start with a slash is taken
+from the current directory, as any relative name is. Each name stored is the
+full name of the match, formed as <a href="rexxutil/../builtins/qualify.html#r-bif.qualify.normal">QUALIFY</a> forms a name:
+made absolute, with the repeated slashes, the periods and the <code>..</code> components
+of the path taken out. Symbolic links in the path are not replaced.</p>
+<pre><code class="language-rexx">call sysmkdir 'c2zqft66'
+call sysmkdir 'c2zqft66/sub'
+call lineout 'c2zqft66/one.txt', 'x'
+call lineout 'c2zqft66/one.txt'
+here = directory()
+call directory 'c2zqft66/sub'
+call t '..'
+call t '../'
+call t '~c2zqnouser/etc'
+call t '~c2zqnouser/none/etc'
+call directory here
+call sysfiledelete 'c2zqft66/one.txt'
+call sysrmdir 'c2zqft66/sub'
+call sysrmdir 'c2zqft66'
+exit
+t:
+  call sysfiletree arg(1), 'f.', 'BO'
+  a = .array~new
+  do i = 1 to f.0
+    a~append(filespec('n', f.i))
+  end
+  say strip(arg(1) f.0 a~sort~makestring('l', ' '))
+return
+</code></pre>
+<pre><code class="language-output">.. 0
+../ 2 one.txt sub
+~c2zqnouser/etc 1 etc
+~c2zqnouser/none/etc 1 etc
+</code></pre>
 <pre><code class="language-rexx">here = directory()
 d = 'c2zqft06'
 call sysmkdir d
@@ -125254,12 +125320,12 @@ e: say condition('o')~code
 88.922
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.info"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.info">[util.sysqueryprocess.info]</a></div>
-<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code> and
-<code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of the string is
-the word. Any other string raises <code>SYNTAX 40.1</code>: the null string, a word with
-a blank before or after it, a part of a word such as <code>P</code>, a word with
-something added, and the words <code>TID</code>, <code>TPRIO</code> and <code>TTIME</code> as well, which ask
-for a fact about a thread that Linux has no answer for.</p>
+<p><code>info</code> is one of the words <code>PID</code>, <code>PPID</code>, <code>PGID</code>, <code>PPRIO</code>, <code>PTIME</code>, <code>PMEM</code>,
+<code>PSWAPS</code> and <code>PRCVDSIG</code>, in any mix of upper and lower case, and the whole of
+the string is the word. Any other string raises <code>SYNTAX 40.1</code>: the null string,
+a word with a blank before or after it, a part of a word such as <code>P</code>, a word
+with something added, and the words <code>TID</code>, <code>TPRIO</code> and <code>TTIME</code> as well, which
+ask for a fact about a thread that Linux has no answer for.</p>
 <pre><code class="language-rexx">do w over .array~of('PID', 'ppid', 'Pprio', 'ptime', 'PMEM', 'PrcvDsig')
   say w '-&gt;' (SysQueryProcess(w) \== '')
 end
@@ -125397,6 +125463,15 @@ say a.1 (n2 &gt;= n) (n2 - n &lt; 150000)
 </code></pre>
 <pre><code class="language-output">Max_Memory_RSS: [] 1 1
 done 1 1
+</code></pre>
+<div class="rule" id="r-util.sysqueryprocess.pswaps"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.pswaps">[util.sysqueryprocess.pswaps]</a></div>
+<p><code>PSWAPS</code> answers a line of text of the form <code>Memory_swaps: </code> and a whole number.
+On Linux that number is <code>0</code> for every process, because the system does not
+count what it stands for.</p>
+<pre><code class="language-rexx">parse value SysQueryProcess('PSWAPS') with head n extra
+say head n '['extra']'
+</code></pre>
+<pre><code class="language-output">Memory_swaps: 0 []
 </code></pre>
 <div class="rule" id="r-util.sysqueryprocess.prcvdsig"><a href="rexxutil/sysqueryprocess.html#r-util.sysqueryprocess.prcvdsig">[util.sysqueryprocess.prcvdsig]</a></div>
 <p><code>PRCVDSIG</code> answers a line of text of the form <code>Received_signals: </code> and a whole
@@ -127428,14 +127503,17 @@ interpreter's own catalog. Any other <code>filename</code> names a Unix message 
 as <code>gencat</code> makes it. A name with a slash in it is the path of the file, taken
 from the current directory when it does not start with a slash. A name with no
 slash is searched for along the environment variable <code>NLSPATH</code>, a list of
-patterns separated by colons, in which <code>%N</code> stands for the name, and <code>%L</code> and
-<code>%l</code> stand for the locale that <code>LANG</code> names when the call is made, and for its
-language part. Which other places the system searches when no pattern names a
-file is not specified. Any other name, <code>REXX.CAT</code>, <code>./rexx.cat</code> and the null
-string included, is looked for as the name of a Unix catalog. A catalog that
-is not found, and a message that the catalog does not have, are not errors:
-the call answers <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.answer">a text for each</a>, and so is
-<a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.damaged">a damaged catalog</a>.</p>
+patterns separated by colons, in which <code>%N</code> stands for the name, <code>%L</code> for the
+locale that <code>LANG</code> names when the call is made, or <code>C</code> where it names none,
+<code>%l</code>, <code>%t</code> and <code>%c</code> for the language, the territory and the codeset of that
+locale, and <code>%%</code> for a <code>%</code>. A pattern with another letter after a <code>%</code> names no
+file, an empty pattern is the name alone, and the first file that can be opened
+counts. Which other places the system searches when no pattern names a file is
+not specified. Any other name, <code>REXX.CAT</code>, <code>./rexx.cat</code> and the null string
+included, is looked for as the name of a Unix catalog. A catalog that is not
+found, and a message that the catalog does not have, are not errors: the call
+answers <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.answer">a text for each</a>, and so is <a href="rexxutil/sysgetmessage.html#r-util.sysgetmessage.damaged">a damaged
+catalog</a>.</p>
 <pre><code class="language-rexx">say (SysGetMessage(100, 'rexx.cat', 'c6zqa', 'c6zqb', 'c6zqc') == SysGetMessage(100, , 'c6zqa', 'c6zqb', 'c6zqc'))
 m = SysGetMessage(100, , 'c6zqa', 'c6zqb', 'c6zqc')
 say (pos('c6zqa', m) &gt; 0) (pos('c6zqb', m) &gt; 0) (pos('c6zqc', m) &gt; 0) (pos('&amp;', m) = 0)
@@ -129675,12 +129753,19 @@ zone. What every function of <a href="rxunixsys/index.html">the rxunixsys librar
 too.</p>
 <h2 id="the-result-41"><a class="header" href="#the-result-41">The result</a></h2>
 <div class="rule" id="r-rxunixsys.sysgettzname2.answer"><a href="rxunixsys/sysgettzname2.html#r-rxunixsys.sysgettzname2.answer">[rxunixsys.sysgettzname2.answer]</a></div>
-<p><code>SysGettzname2()</code> answers the abbreviation of the name of the time zone of
-the program for daylight saving time, which is what
-<a href="rxunixsys/sysgettzname1.html">SysGettzname1</a> answers where the zone has no daylight saving
-time. The zone is the one the environment variable <code>TZ</code> names at the time of the
-call, or the local zone of the system where it has none, and a call reads the
-variable again.</p>
+<p><code>SysGettzname2()</code> answers the abbreviation of the name of the time zone of the
+program for daylight saving time: the one of the latest daylight saving time
+that the zone has had, so <code>JDT</code> for <code>Asia/Tokyo</code>, or what
+<a href="rxunixsys/sysgettzname1.html">SysGettzname1</a> answers where the zone never had any. The
+zone is the one the environment variable <code>TZ</code> names at the time of the call, or
+the local zone of the system where it has none, and a call reads the variable
+again.</p>
+<pre><code class="language-rexx">call value 'TZ', 'Asia/Tokyo', 'ENVIRONMENT'
+say SysGettzname1() SysGettzname2()
+::requires 'rxunixsys' library
+</code></pre>
+<pre><code class="language-output">JST JDT
+</code></pre>
 <pre><code class="language-rexx">call value 'TZ', 'EST5EDT', 'ENVIRONMENT'
 say SysGettzname2()
 call value 'TZ', 'UTC', 'ENVIRONMENT'
@@ -160508,11 +160593,11 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.</p>
 <p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.148"><code>env.commands.deviation.148</code></a>.</p>
-<h2 id="deviation-149"><a class="header" href="#deviation-149">149. An <code>export</code> or <code>set</code> with an empty name</a></h2>
-<p><code>export =3</code> and <code>set =3</code> change nothing and answer 0. ooRexx has the environment
-run the string, so that <code>sh</code> answers 2 for the first and <code>PATH</code> 127 for both
-(<a href="environment/commands.html#r-env.commands.deviation.149">rule</a>).</p>
-<p class="deviation-uses">Stated in <a href="environment/commands.html#r-env.commands.deviation.149"><code>env.commands.deviation.149</code></a>.</p>
+<h2 id="deviation-149"><a class="header" href="#deviation-149">149. Withdrawn</a></h2>
+<p>An <code>export</code> or a <code>set</code> with an empty name, such as <code>export =3</code>, is run by the
+environment on correxxt as on ooRexx, so that <code>sh</code> answers 2 for <code>export =3</code>
+where it is dash and <code>PATH</code> answers 127. See the <a href="environment/commands.html#r-env.commands.export.empty">rule for an empty
+name</a>. Withdrawn by the owner on 2026-12-24.</p>
 <h2 id="deviation-150"><a class="header" href="#deviation-150">150. An INTERPRET in a line read at an interactive trace stop</a></h2>
 <p>The clauses of a string that an INTERPRET in such a line runs are not traced,
 like the rest of the line, and no stop follows them. ooRexx traces them and
