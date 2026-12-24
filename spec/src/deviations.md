@@ -2688,3 +2688,13 @@ A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
 is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
 In ooRexx it is one too, except right before a sign that no digit follows:
 `.5E+a` looks up an entry of the environment named `5E` there and uses its value.
+
+## 272. Which output of two streams on one file stays
+
+When a program writes to one open file through two streams, one of them a
+`HANDLE:n` stream, a write at a named position can go over what the other stream
+has written ([rule](r:bif.stream.deviation.272)). That happens on ooRexx too, but
+in some programs other output is lost than on correxxt. An example is a program
+that is run with its standard output redirected to a file, and writes there
+through `HANDLE:1` and a stream named `stdout`, and then at line 1 again. Ruled
+by the owner on 2026-12-24 (#2213).

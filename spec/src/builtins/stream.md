@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265]
+deviations: [49, 55, 57, 59, 74, 79, 80, 98, 100, 145, 167, 168, 171, 255, 265, 272]
 ---
 
 # STREAM
@@ -1412,8 +1412,8 @@ SIZE` and `QUERY DATETIME` answer for a file of that name, as for any other
 stream. Once opened, `QUERY SIZE` answers the byte count of the descriptor's
 regular file, or 0 when the descriptor does not refer to a regular file.
 Where reads and writes through a `HANDLE:` stream land relative to those
-through another stream on the same descriptor, what a `HANDLE:` stream does
-with a number that names no open descriptor, and which of the descriptors the
+through another stream on the same descriptor ([Deviation
+272](r:bif.stream.deviation.272)), what a `HANDLE:` stream does with a number that names no open descriptor, and which of the descriptors the
 interpreter holds for itself it reaches, are not specified.
 
 ```rexx
@@ -1928,3 +1928,41 @@ failure that `FLUSH` or a write has answered is not answered again. The stream
 that a [redirection](r:instr.address.with.stream) writes raises NOTREADY for
 such a failure too. ooRexx answers `READY:` or 0 in each case and raises
 nothing.
+
+r[bif.stream.deviation.272]
+Where two streams write to one open file, one of them a `HANDLE:n` stream, each
+counts only what was written through itself. A LINEOUT or CHAROUT that names a
+position goes by that count, so it can write over what the other stream has
+written. Which output stays is not specified. ooRexx loses output in this way
+too, but in some programs another part of it.
+
+```rexx
+f = 'spec-stream-dev272.tmp'
+call sysfiledelete f
+file = .stream~new(f)
+file~open('write replace')
+h = file~query('handle')
+s = .stream~new('HANDLE:'h)
+t = .stream~new('HANDLE:'h)
+s~lineOut('one')
+t~lineOut('two')
+s~lineOut('three')
+s~lineOut('four', 1)
+s~close
+t~close
+file~close
+text = .stream~new(f)
+kept = text~charIn(1, text~chars)
+text~close
+call sysfiledelete f
+do line over 'one', 'two', 'three', 'four'
+  say line kept~contains(line)
+end
+```
+
+```output
+one 0
+two 1
+three 0
+four 0
+```
