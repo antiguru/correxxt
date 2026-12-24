@@ -532,6 +532,7 @@ impl Interp {
             Self::file_walk(registers, base, &walk, stopped)?;
         }
         self.give_source(walk.source);
+        self.serve_posted_halt();
         Ok(true)
     }
 
@@ -712,6 +713,7 @@ impl Interp {
             Self::file_walk(registers, base, &walk, stopped)?;
         }
         self.give_source(walk.source);
+        self.serve_posted_halt();
         Ok(())
     }
 

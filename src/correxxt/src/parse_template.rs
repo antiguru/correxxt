@@ -437,6 +437,7 @@ impl Interp {
         // trade every lender in this interpreter makes.
         self.give_source(source);
         self.give_parse_strings(strings);
+        self.serve_posted_halt();
         Ok(())
     }
 
@@ -507,6 +508,7 @@ impl Interp {
             }
         }
         self.give_source(source);
+        self.serve_posted_halt();
         Ok(())
     }
 

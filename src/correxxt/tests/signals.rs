@@ -1218,6 +1218,127 @@ fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
     );
 }
 
+/// SIGINT during a loop over `clause`, which takes some milliseconds, after
+/// the assignments of `setup`: the halt is taken at the clause it finds
+/// running, and not at the call after it, which looks for one.
+fn halts_a_long_clause(name: &str, setup: &str, clause: &str) {
+    halts_after(
+        name,
+        &format!(
+            "{setup}\nsay 'a'; call SysSleep 0.01\ndo i = 1 to 200\n  {clause}\n  \
+             y = abs(1)\nend\nsay 'b'\n"
+        ),
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\n".to_string(),
+            stderr: expand(&format!(
+                "     4 *-*   {clause}\n\
+                 Error 4 running PROGRAM line 4:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            ))
+            .to_string(),
+        },
+    );
+}
+
+/// A comparison of two long operands, as strings by the operator, as strings
+/// since they are no numbers, and as numbers, and of a long one with a literal
+/// that is no number.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_comparison_halts_at_the_end_of_its_clause() {
+    let strings = "a = copies('a', 50000000); b = copies('a', 50000000)";
+    halts_a_long_clause("strict", strings, "x = (a == b)");
+    halts_a_long_clause("equal", strings, "x = (a = b)");
+    let numbers = "numeric digits 10000000; a = copies('7', 10000000); b = copies('7', 10000000)";
+    halts_a_long_clause("numbers", numbers, "x = (a = b)");
+    halts_a_long_clause("literal", "a = copies(' ', 50000000)", "x = (a = '')");
+}
+
+/// A concatenation of two long strings, of a long one to the string that the
+/// operator before it built, and of a long one to a number.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_concatenation_halts_at_the_end_of_its_clause() {
+    let strings = "a = copies('a', 30000000); s = copies('s', 40); n = 12345.6789 + 1";
+    halts_a_long_clause("join", strings, "x = a || a");
+    halts_a_long_clause("onto", strings, "x = s || s || a");
+    halts_a_long_clause("number", strings, "x = n || a");
+}
+
+/// A calculation with many digits.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_calculation_halts_at_the_end_of_its_clause() {
+    let numbers = "numeric digits 10000000; a = copies('7', 10000000); b = copies('3', 10000000)";
+    halts_a_long_clause("add", numbers, "x = a + b");
+    halts_a_long_clause("minus", numbers, "x = -a");
+}
+
+/// A `PARSE` that searches a long string for a literal and for the value of a
+/// variable, one that takes words from it, and one that folds it first.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_parse_halts_at_the_end_of_its_clause() {
+    let letters = "a = copies('a', 50000000); p.1 = 'zq'";
+    halts_a_long_clause("search", letters, "parse var a x 'zq' y");
+    halts_a_long_clause("variable", letters, "parse var a x (p.1) y");
+    let blanks = "a = copies(' ', 10000000)'a'";
+    halts_a_long_clause("words", blanks, "parse var a x y");
+    halts_a_long_clause("folded", blanks, "parse upper var a x y");
+}
+
+/// The conversion of a long number that bounds a loop.
+// spec: conc.halt.signal.work
+#[test]
+fn sigint_during_a_long_loop_header_halts_at_the_end_of_its_clause() {
+    halts_after(
+        "header",
+        "a = copies(' ', 200000000)'1'\nsay 'a'; call SysSleep 0.01\n\
+         do j = 1 to a\n  say 'pass' j\nend\nsay 'b'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(40)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\n".to_string(),
+            stderr: expand(
+                "     3 *-* do j = 1 to a\n\
+                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// The translation of a long text for `INTERPRET`: the text runs, and the halt
+/// is taken when its clause ends.
+#[test]
+fn sigint_during_a_long_translation_halts_at_the_end_of_the_interpret() {
+    halts_after(
+        "translation",
+        "t = \"say 'text'; if 0 then do;\" copies('nop;', 2000000) 'end'\n\
+         say 'a'; call SysSleep 0.01\ninterpret t\nsay 'b'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(100)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\ntext\n".to_string(),
+            stderr: expand(
+                "     3 *-* interpret t\n\
+                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
 /// A command that a handler written in Rexx forwards to the native SYSTEM
 /// handler (`r[class.nativecommandhandler.command]`) waits for its child in
 /// the method that forwards it; a signal during that wait ends it as it ends a command's issued

@@ -163,6 +163,8 @@ impl Interp {
                 if !self.uninit_ready.is_empty() {
                     self.drain_leaving_fragment(&other)?;
                 }
+                // A signal that came while the text was translated.
+                self.serve_posted_halt();
                 Ok(other)
             }
         }
