@@ -254,9 +254,12 @@ mod tests {
         let second_dir = second_dir.to_path_buf();
 
         let rxapi = second_dir.join("rxapi");
-        // Linux reports the copied executable's name in /proc. Reusing the
-        // test binary avoids differences in multicall coreutils dispatch.
-        std::fs::copy(std::env::current_exe().unwrap(), &rxapi).unwrap();
+        // Linux reports the name of the path a process was started by in
+        // /proc. Reusing the test binary avoids differences in multicall
+        // coreutils dispatch. A link, not a copy: another test thread that
+        // forks while a copy is open for writing leaves a child holding that
+        // descriptor, and executing the copy then fails with ETXTBSY.
+        std::os::unix::fs::symlink(std::env::current_exe().unwrap(), &rxapi).unwrap();
         let daemon = |service: &PrivateService| {
             let mut command = Command::new(&rxapi);
             service.configure(&mut command);
