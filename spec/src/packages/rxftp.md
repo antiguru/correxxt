@@ -609,6 +609,7 @@ do system over 'UNIX Type: L8', 'Windows_NT', 'MVS is the system'
   ftp~ftpSetUser(.server~new(answers, files)~address, 'user', 'secret')
   say ftp~ftpDir ftp~response~toString('L', ', ')
   say ftp~ftpLs('*.txt') ftp~response~toString('L', ', ')
+  say ftp~ftpLs ftp~response~toString('L', ', ')
   ftp~ftpLogoff
 end
 ::requires "rxftp.cls"
@@ -691,6 +692,9 @@ server|LIST -aL ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -701,6 +705,9 @@ server|LIST ./*
 server|PASV
 server|NLST *.txt
 0 a.txt, b.txt
+server|PASV
+server|NLST ./*
+0 a.txt, b.txt
 server|QUIT
 server|USER user
 server|PASS secret
@@ -710,6 +717,9 @@ server|LIST
 0 a.txt, b.txt
 server|PASV
 server|NLST *.txt
+0 a.txt, b.txt
+server|PASV
+server|NLST
 0 a.txt, b.txt
 server|QUIT
 ```
@@ -948,10 +958,10 @@ and another letter than these two raises `SYNTAX 93.914`.
 
 ```rexx
 ftp = .rxftp~new
-server = .server~new(.Table~of(('PASV', '500 no')), 'a.txt' || '0d0a'x)
+server = .server~new(.Table~of(('PASV', '500 no'), ('PORT', '500 no')))
 ftp~ftpSetUser(server~address, 'user', 'secret')
 say ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
-say ftp~ftpSetMode('active') ftp~ftpGetMode ftp~ftpLs ftp~response[1]
+say ftp~ftpSetMode('active') ftp~ftpGetMode ftp~ftpLs ftp~ftpErrno
 say ftp~ftpSetMode('P') ftp~ftpGetMode
 ftp~ftpLogoff
 signal on syntax
@@ -1033,11 +1043,84 @@ server|SYST
 server|PASV
 PASSIVE -1 FTPCOMMAND
 server|PORT
-server|NLST ./*
-0 ACTIVE 0 a.txt
+0 ACTIVE -1 FTPCOMMAND
 0 PASSIVE
 server|QUIT
 93.914
+```
+
+r[pkg.rxftp.mode.deviation.263]
+In the mode `ACTIVE`, correxxt's class sends `PORT` with a port that the system
+chose because it is free, and it waits there before it sends the command. ooRexx's
+class takes the port after its own port of the session, and for each transfer that
+follows the next one, whether it is free or not. When a connection of any program
+has that port, the method answers -1 with `FTPCOMMAND` after the server has accepted
+`PORT`. That can happen at any time, so the example, in which the server takes the
+port, is not run on ooRexx.
+
+```rexx
+ftp = .rxftp~new
+ftp~ftpSetUser('127.0.0.1:'.server~new~port, 'user', 'secret')
+ftp~ftpSetMode('ACTIVE')
+do 2
+  say ftp~ftpLs ftp~response[1]
+end
+ftp~ftpLogoff
+::requires "rxftp.cls"
+::requires "streamsocket.cls"
+
+/* A server that takes the two ports after the one its client has. */
+::class server
+::method init
+  expose door
+  door = self~take(0)
+  self~serve
+::method port
+  expose door
+  return door~getSockName~port
+::method take
+  socket = .Socket~new
+  if socket~bind(.InetAddress~new('127.0.0.1', arg(1))) = 0 then socket~listen(1)
+  return socket
+::method serve unguarded
+  expose door
+  reply
+  peer = door~accept
+  taken = .Array~new
+  do next = 1 to 2
+    taken~append(self~take(peer~getPeerName~port + next))
+  end
+  client = .StreamSocket~new(peer)
+  client~lineOut('220 ready')
+  do until verb == 'QUIT'
+    line = client~lineIn
+    if client~state \== 'READY' then leave
+    parse var line verb a',' b',' c',' d',' high',' low
+    select
+      when verb == 'PORT' then do
+        port = high * 256 + low
+        client~lineOut('200 ok')
+      end
+      when verb == 'NLST' then do
+        client~lineOut('150 go on')
+        data = .Socket~new
+        data~connect(.InetAddress~new('127.0.0.1', port))
+        data~send('a.txt' || '0d0a'x)
+        data~close
+        client~lineOut('226 done')
+      end
+      otherwise client~lineOut('200 ok')
+    end
+  end
+  client~close
+  do socket over taken
+    socket~close
+  end
+```
+
+```output
+0 a.txt
+0 a.txt
 ```
 
 ## The trace

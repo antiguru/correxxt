@@ -2634,6 +2634,10 @@ says of an error, and raise nothing. A refused account answers -1 and not 0. The
 of a listing needs no line end. A doubled quote in the reply to `PWD` stands for a quote
 in the name (RFC 959, appendix II). Ruled by the owner on 2026-12-23 (#2083).
 
+In active mode the port for the data is a free one
+([rule](r:pkg.rxftp.mode.deviation.263)). ooRexx's class takes the port after its own
+without a look at whether it is free, and answers -1 when another connection has it.
+
 ## 264. The methods of CommandContext are guarded alike
 
 `isRedirected`, `isValid` and `variables` of `CommandContext` are guarded on
