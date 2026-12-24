@@ -91,10 +91,12 @@ A clause that holds more than 65,535 values at once while it runs raises
 more than 65,535 arguments, and a parenthesized list with more than 65,535
 items. A message reaches the limit with more than 65,534 arguments, as its
 receiver is one of the values, and so does a built-in method such as
-`.array~of`. The `ARRAY` of a `RAISE` reaches it with more than 65,532 items,
-and a `USE ARG` with more than 65,535 targets that have a default. Other values
-that the clause holds at the same time, such as the left operand of an
-expression that the call is part of, lower each limit by one apiece. A `SYNTAX`
+`.array~of`. The `ARRAY` of a `RAISE` reaches it with more than 65,534 items,
+with one fewer for its description and for a value of `RETURN` or `EXIT`, and
+two fewer for the code of `ERROR`, `FAILURE` or `SYNTAX`. A `USE ARG` reaches
+it with more than 65,535 targets that have a default. Other values that the
+clause holds at the same time, such as the left operand of an expression that
+the call is part of, lower each limit by one apiece. A `SYNTAX`
 trap of the code that runs the clause takes the condition. ooRexx runs such a
 call.
 

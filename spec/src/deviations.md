@@ -2693,9 +2693,10 @@ In ooRexx it is one too, except right before a sign that no digit follows:
 A clause that holds more than 65,535 values at once while it runs raises
 `SYNTAX 5`, system resources exhausted, when it runs: a call, a function call
 or a parenthesized list with more than 65,535 arguments or items, a message
-with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,532
-items, and a `USE ARG` with more than 65,535 targets that have a default, and
-fewer where the clause holds other values beside them
+with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,534
+items, or fewer where the `RAISE` also gives a code, a description or a value
+for `RETURN` or `EXIT`, and a `USE ARG` with more than 65,535 targets that have
+a default, and fewer where the clause holds other values beside them
 ([rule](r:instr.call.args.deviation.271)). ooRexx runs them: it takes a million
 arguments in one call. correxxt compiles a clause to operations whose register
 numbers and argument counts are 16 bits wide, and a width of the compiled form
