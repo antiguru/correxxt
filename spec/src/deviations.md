@@ -2728,10 +2728,11 @@ though the file holds nothing of the image. Ruled by the owner on 2026-12-24.
 
 ## 278. The trace setting `?` of a package
 
-`options('Trace', '?')` of a package answers the setting before it and leaves
-the setting as it was, so that a later `options('Trace')` answers it again
-([rule](r:class.package.options.deviation.278)). ooRexx stores a setting that
-`options('Trace')` then answers as `?n/a?`. Ruled by the owner on 2026-12-24.
+`options('Trace', '?')` of a package answers the setting before it and sets
+the package to NORMAL, which a later `options('Trace')` answers
+([rule](r:class.package.options.deviation.278)). ooRexx sets the same untraced
+setting, so that code of the package then runs untraced on both, but
+`options('Trace')` answers it as `?n/a?`. Ruled by the owner on 2026-12-24.
 
 ## 279. A damaged catalog that NLSPATH finds
 

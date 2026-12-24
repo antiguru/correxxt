@@ -2989,18 +2989,20 @@ say "answered"
 ```
 
 r[class.package.options.deviation.278]
-`options('Trace', '?')` answers the trace setting before it and changes
-nothing, so that `options('Trace')` answers the same setting after it. ooRexx
-stores a setting for `?` that `options('Trace')` answers as `?n/a?` until
-another setting replaces it (Deviation 278).
+`options('Trace', '?')` answers the trace setting before it and sets NORMAL,
+which `options('Trace')` answers after it, and code of the package then runs
+untraced. ooRexx sets the same untraced setting but `options('Trace')` answers
+it as `?n/a?` until another setting replaces it (Deviation 278).
 
 ```rexx
 p = .package~new('n', 'return 1')
-say p~options('Trace', '?') p~options('Trace')
 say p~options('Trace', 'R') p~options('Trace')
+say p~options('Trace', '?') p~options('Trace')
+say p~options('Trace', 'A') p~options('Trace')
 ```
 
 ```output
-NORMAL NORMAL
 NORMAL RESULTS
+RESULTS NORMAL
+NORMAL ALL
 ```
