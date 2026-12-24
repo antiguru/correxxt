@@ -1454,15 +1454,31 @@ rule](r:bif.index.stream.args)'s checks raises `SYNTAX 93.958` when it is
 given to a transient stream. CHAROUT given the name `STDIN` and a valid start
 is the exception: the call [fails as any write to the standard input
 does](r:bif.charout.fail), with NOTREADY and the number of
-characters it did not write as its answer. On a standard output that is a file,
-CHAROUT's start and LINEOUT's line number are the write position, as for any
-file. Where that file is open for writing only, its lines cannot be found. A line
-number past the lines that the stream itself has written with LINEOUT is then the
-place where the last of them ended, or for `.STDOUT` the place that the output of
-the program has reached, and any other line number is the start of the file, from
-which they are counted anew. The examples of this book run with a pipe as
-standard input and as standard output. What a standard stream that is connected
-to anything else does with a start is not specified.
+characters it did not write as its answer. The examples of this book run with a
+pipe as standard input and as standard output. What a standard stream that is
+connected to anything but a pipe or a file does with a start is not specified.
+
+On a standard output that is a file, CHAROUT's start and LINEOUT's line number
+are the write position, as for any file. Where that file is open for writing
+only, its lines cannot be found, and LINEOUT goes by the lines that have been
+written:
+
+* On the program's own standard output, each SAY and each LINEOUT with a string
+  is one line, whatever line ends its string holds. That is what SAY and
+  `.STDOUT` write, and CHAROUT and LINEOUT without a name or with the name
+  `STDOUT`. What a CHAROUT, a command or a stream that the program makes writes
+  there is no line.
+* A stream that the program makes for the standard output has the lines of its
+  own LINEOUTs alone. When a query of the write position's line has told the
+  program the line of such a stream, a later line is where the stream stands.
+* The line after the last one, and any later one, is where the last one ended,
+  also after a SEEK, and it writes over what has been written behind that since.
+  Any other line is the start of the file, from which the lines are counted
+  anew.
+
+Where a program writes through a `HANDLE:1` stream and through another stream on
+the same file, it is not specified which output comes first in the file, nor
+whether one stays when the other goes back over it.
 
 ```rexx
 signal on syntax name a
