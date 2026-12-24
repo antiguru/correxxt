@@ -2688,3 +2688,10 @@ A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
 is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
 In ooRexx it is one too, except right before a sign that no digit follows:
 `.5E+a` looks up an entry of the environment named `5E` there and uses its value.
+
+## 273. The order of the unloaders of more than 16 libraries
+
+When a program has loaded more than 16 native libraries, their unloaders can run
+in another order than on ooRexx ([rule](r:native.loading.unload.deviation.273)).
+Up to 16 libraries unload in the order that ooRexx has. Each unloader still runs
+once. Ruled by the owner on 2026-12-24 (#2212).
