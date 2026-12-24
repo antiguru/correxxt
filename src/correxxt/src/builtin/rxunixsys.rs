@@ -704,8 +704,7 @@ struct Service {
     aliases: Vec<Vec<u8>>,
 }
 
-/// The first line of `/etc/services`, the files source glibc's
-/// `getservbyname` and `getservbyport` read, for protocol `protocol` that
+/// The first line of `/etc/services`, for protocol `protocol` that
 /// `wanted` accepts.
 fn service(protocol: &[u8], wanted: impl Fn(&Service) -> bool) -> Option<Service> {
     let table = std::fs::read("/etc/services").ok()?;
