@@ -397,7 +397,7 @@ thread_local! {
 #[cfg(test)]
 fn new_pool() -> crate::scheduler::Pool {
     let (stack, bound) = POOL_SHAPE.with(std::cell::Cell::get);
-    let pool = crate::scheduler::Pool::new(
+    let mut pool = crate::scheduler::Pool::new(
         stack.unwrap_or(crate::scheduler::POOL_STACK_BYTES),
         bound.unwrap_or(crate::scheduler::POOL_BOUND),
     );
@@ -405,6 +405,9 @@ fn new_pool() -> crate::scheduler::Pool {
         pool.fix_at_bound();
     }
     pool.refuse(POOL_REFUSALS.with(std::cell::Cell::get));
+    if let Some(strands) = POOL_STRANDS.with(std::cell::Cell::get) {
+        pool.bound_strands(strands);
+    }
     pool
 }
 
@@ -434,6 +437,19 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn set_pool_fixed() {
     POOL_FIXED.with(|fixed| fixed.set(true));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many strands interpreters this thread makes may set aside, where
+    /// not as many as [`scheduler::Pool::strand_bound`] says of its own.
+    static POOL_STRANDS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Lets interpreters this thread makes set `strands` strands aside.
+#[cfg(test)]
+pub(crate) fn set_pool_strands(strands: usize) {
+    POOL_STRANDS.with(|bound| bound.set(Some(strands)));
 }
 
 /// Gives the pool threads of interpreters this thread makes `bytes` of stack.
