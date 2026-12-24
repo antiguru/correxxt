@@ -5,9 +5,10 @@ use correxxt_cast::CastFrom;
 use std::borrow::Cow;
 use std::fmt::Write;
 
-/// What `FORMAT` can fail with: the width that was too narrow, by which
-/// argument gave it. Both are error 93, and the number each reports is the
-/// operand as the caller was given it, which only the caller has.
+/// What `FORMAT` and `TRUNC` can fail with: a width that was too narrow, by
+/// which argument gave it, or a result there is no room for. The first two are
+/// error 93, and the number each reports is the operand as the caller was given
+/// it, which only the caller has.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FormatError {
     /// `before` is too narrow for the integer part produced (which, in
@@ -15,8 +16,9 @@ pub enum FormatError {
     BeforeOversize { before: u32 },
     /// `expp` is too narrow to hold the exponent's digits. Error 93.941.
     ExponentOversize { width: u32 },
-    /// There is no room for a result of that length. Error 5.
-    NoRoom,
+    /// The result is longer than a string can be, or its storage could not be
+    /// had. Error 5, no substitution.
+    SystemResources,
 }
 
 impl FormatError {
@@ -29,32 +31,34 @@ impl FormatError {
         match self {
             FormatError::BeforeOversize { .. } => (93, 942),
             FormatError::ExponentOversize { .. } => (93, 941),
-            FormatError::NoRoom => (5, 0),
+            FormatError::SystemResources => (5, 0),
         }
     }
 
-    /// The width that was too narrow, where one was.
+    /// The width that was too narrow, or `None` where the result had no room.
     pub fn width(self) -> Option<u32> {
         match self {
             FormatError::BeforeOversize { before: width }
             | FormatError::ExponentOversize { width } => Some(width),
-            FormatError::NoRoom => None,
+            FormatError::SystemResources => None,
         }
     }
 
     /// The substitution values, `given` being the operand's string value as the
     /// caller received it.
     pub fn additional(self, given: &str) -> Vec<String> {
-        self.width()
-            .map_or_else(Vec::new, |width| vec![given.to_owned(), width.to_string()])
+        match self.width() {
+            Some(width) => vec![given.to_owned(), width.to_string()],
+            None => Vec::new(),
+        }
     }
 
     /// The message text, from the generated table.
     pub fn message(self, given: &str) -> String {
         let subs = self.additional(given);
         let refs: Vec<&str> = subs.iter().map(String::as_str).collect();
-        let (major, sub) = self.sub_code();
-        crate::error_text(major, sub, &refs)
+        let (code, sub) = self.sub_code();
+        crate::error_text(code, sub, &refs)
     }
 }
 
@@ -63,7 +67,7 @@ impl Number {
     /// `NUMERIC FORM`.
     pub fn format_form(&self, digits: u64, form: Form) -> String {
         self.format_with(digits, form, None, None, None, None)
-            .expect("no `before`/`expp` supplied, so no width check can fail")
+            .expect("no `before`/`expp` supplied, and room for the digits of a number")
     }
 
     /// Writes into `out` what [`Number::format_form`] answers at `digits`,
@@ -145,8 +149,7 @@ impl Number {
         fits(exponent)?;
         let layout = pad_to_before(plain_layout(Shape::of(&mantissa), after), before)?;
         let field = ExponentField::decide(exponent, expp);
-        let mut out =
-            with_room(layout.len().saturating_add(field.len())).ok_or(FormatError::NoRoom)?;
+        let mut out = room_for(layout.len().saturating_add(field.len()))?;
         emit_plain(&mut out, &mantissa, layout);
         field.push_to(&mut out);
         Ok(out)
@@ -169,30 +172,28 @@ impl Number {
 
     /// Implements `TRUNC(number, places)`. Truncates, does not round, and
     /// -- unlike `FORMAT` -- never produces exponential form: `TRUNC(1E10)`
-    /// is the eleven-digit integer, not `1E+10`.
-    pub fn trunc(&self, digits: u64, places: u32) -> String {
-        let n = self.round_to(digits);
-        let truncated = truncate_to_places(&n, places);
-        render_plain(&truncated, Some(places))
+    /// is the eleven-digit integer, not `1E+10`. A result without room is
+    /// [`FormatError::SystemResources`].
+    pub fn trunc(&self, digits: u64, places: u32) -> Result<String, FormatError> {
+        let truncated = truncate_to_places(&self.round_to(digits), places);
+        let layout = plain_layout(Shape::of(&truncated), Some(places));
+        let mut out = room_for(layout.len())?;
+        emit_plain(&mut out, &truncated, layout);
+        Ok(out)
     }
 
-    /// [`trunc`](Self::trunc), or `None` where there is no room for a result
-    /// of that length.
-    pub fn checked_trunc(&self, digits: u64, places: u32) -> Option<String> {
-        let n = truncate_to_places(&self.round_to(digits), places);
-        let layout = plain_layout(Shape::of(&n), Some(places));
-        let mut out = with_room(layout.len())?;
-        emit_plain(&mut out, &n, layout);
-        Some(out)
+    /// [`trunc`](Self::trunc) without decimals.
+    pub(crate) fn trunc_whole(&self, digits: u64) -> String {
+        render_plain(&truncate_to_places(&self.round_to(digits), 0), Some(0))
     }
 }
 
-/// An empty string with room for `len` bytes. `None` where the allocator
-/// refuses them, or no address space holds them.
-fn with_room(len: usize) -> Option<String> {
+/// An empty string with room for `len` characters.
+fn room_for(len: usize) -> Result<String, FormatError> {
     let mut out = String::new();
-    out.try_reserve_exact(len).ok()?;
-    Some(out)
+    out.try_reserve_exact(len)
+        .map_err(|_| FormatError::SystemResources)?;
+    Ok(out)
 }
 
 /// The exponential trigger `format_with` compares against, with `expp`'s
@@ -407,7 +408,7 @@ fn truncate_to_places(n: &Number, places: u32) -> Number {
 }
 
 /// A plain rendering of `n` on its own, with no `before` and no exponent
-/// field: [`plain_layout`] decides it, [`emit_plain`] writes it. For `TRUNC`.
+/// field: [`plain_layout`] decides it, [`emit_plain`] writes it.
 fn render_plain(n: &Number, after: Option<u32>) -> String {
     let layout = plain_layout(Shape::of(n), after);
     let mut out = String::with_capacity(layout.len());
@@ -457,18 +458,15 @@ impl PlainLayout {
     /// The `+ 1` is the point itself, and it is inside the `map_or` rather
     /// than added unconditionally: a value with no decimal part prints no
     /// point, and a count one byte over would be right by luck rather than by
-    /// construction.
-    ///
-    /// Held at the largest `usize`, which nothing has room for: where that has
-    /// 32 bits, a call can ask for more.
+    /// construction. A count that a `usize` can't hold stays at its end, where
+    /// no string can have that length either.
     fn len(self) -> usize {
-        self.dec
-            .map_or(0, |(natural, extra)| {
-                natural.saturating_add(extra).saturating_add(1)
-            })
-            .saturating_add(self.int_len)
+        let decimals = self
+            .dec
+            .map_or(0, |(natural, extra)| extra.saturating_add(natural + 1));
+        (self.sign + self.int_len)
             .saturating_add(self.pad)
-            .saturating_add(self.sign)
+            .saturating_add(decimals)
     }
 }
 
@@ -638,5 +636,59 @@ fn push_digits(out: &mut String, digits: &[u8]) {
 fn push_repeated(out: &mut String, ch: char, count: usize) {
     for _ in 0..count {
         out.push(ch);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FormatError, PlainLayout, room_for};
+
+    #[test]
+    fn a_result_without_room_is_5_0() {
+        for len in [usize::MAX, isize::MAX.unsigned_abs() + 1] {
+            assert_eq!(room_for(len), Err(FormatError::SystemResources));
+        }
+        assert_eq!(FormatError::SystemResources.sub_code(), (5, 0));
+        assert!(FormatError::SystemResources.additional("1").is_empty());
+    }
+
+    #[test]
+    fn a_length_past_the_widest_number_stays_there() {
+        let layout = |pad, dec| PlainLayout {
+            pad,
+            sign: 1,
+            int_len: 2,
+            dec,
+            point: 0,
+        };
+        assert_eq!(layout(4, Some((3, 5))).len(), 16);
+        assert_eq!(layout(4, None).len(), 7);
+        assert_eq!(layout(usize::MAX - 2, None).len(), usize::MAX);
+        assert_eq!(layout(4, Some((3, usize::MAX - 5))).len(), usize::MAX);
+    }
+
+    /// Each width is short enough for a string by itself.
+    #[cfg(target_pointer_width = "32")]
+    #[test]
+    fn parts_that_are_too_long_together_are_5_0() {
+        use crate::{Form, Number};
+
+        let number = Number::parse("-1.5").expect("a number");
+        let most = Some(i32::MAX.unsigned_abs() - 2);
+        let small = Some(3);
+        for (before, after) in [(most, small), (small, most), (most, most), (None, most)] {
+            let answer = number.format_with(9, Form::Scientific, before, after, None, None);
+            assert_eq!(
+                answer,
+                Err(FormatError::SystemResources),
+                "{before:?} {after:?}"
+            );
+        }
+        let answer = number.format_with(9, Form::Scientific, most, most, most, Some(0));
+        assert_eq!(answer, Err(FormatError::SystemResources));
+        assert_eq!(
+            number.trunc(9, 2_147_483_645),
+            Err(FormatError::SystemResources)
+        );
     }
 }

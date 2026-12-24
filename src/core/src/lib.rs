@@ -27,7 +27,7 @@ mod tails;
 pub use behaviour::BehaviourTable;
 pub use body::{
     AlignedBytes, BehaviourHandle, BehaviourId, Body, BufferBytes, BufferState, ExtensionFields,
-    ExtensionState, Lookahead, MethodId, NativeObject, NativeState, NotNumeric, Object,
+    ExtensionState, LineOuts, Lookahead, MethodId, NativeObject, NativeState, NotNumeric, Object,
     ObjectMethod, ObjectMethods, OpenFile, OpenMode, PackageFields, PackageState, PoolEntry,
     PoolHint, SLOT_BYTES, STREAM_BUFFER, ScopePools, StandardStream, StreamState, StreamStatus,
     VarRef, VarRefHome, pointer_to_string,

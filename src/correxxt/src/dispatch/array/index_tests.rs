@@ -194,11 +194,55 @@ fn sizes_multiply_up_to_the_limit_of_the_language() {
     assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 1]), Err((93, 959)));
     assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE, 2]), Err((93, 959)));
     assert_eq!(code(&[u64::MAX, u64::MAX]), Err((93, 959)));
+    // Only products are bounded: a size past the limit after a size of 0 makes an array of no
+    // slots. A product of the sizes so far may pass the limit by one, and the product of all of
+    // them may not.
+    let one_past = [
+        code(&[MAX_FIXED_ARRAY_SIZE + 1, 0]),
+        code(&[MAX_FIXED_ARRAY_SIZE + 1, 1, 0]),
+    ];
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 2, 0]), Err((93, 959)));
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE / 2 + 1, 2, 0]), Err((93, 959)));
+    assert_eq!(code(&[MAX_FIXED_ARRAY_SIZE + 1, 1]), Err((93, 959)));
+    assert_eq!(code(&[1, MAX_FIXED_ARRAY_SIZE + 1]), Err((93, 959)));
+    let none = code(&[0, MAX_FIXED_ARRAY_SIZE + 1]);
     let most = code(&[MAX_FIXED_ARRAY_SIZE / 5, 5]);
     #[cfg(target_pointer_width = "64")]
-    assert_eq!(most, Ok(100_000_000_000_000_000));
+    {
+        assert_eq!(none, Ok(0));
+        assert_eq!(one_past, [Ok(0), Ok(0)]);
+        assert_eq!(most, Ok(100_000_000_000_000_000));
+    }
     #[cfg(target_pointer_width = "32")]
-    assert_eq!(most, Err((5, 0)));
+    {
+        assert_eq!(none, Err((5, 0)));
+        assert_eq!(one_past, [Err((5, 0)), Err((5, 0))]);
+        assert_eq!(most, Err((5, 0)));
+    }
+}
+
+/// `new` bounds the product of its sizes, not each size: after a size of 0, a size past the
+/// limit makes an array of no slots with that dimension, as ooRexx makes it. A first size one
+/// past the limit is let through before a size of 0, as on ooRexx, and one two past it is not,
+/// and is raised before a later size that is not a size.
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn a_size_past_the_limit_after_a_size_of_0_makes_an_empty_array() {
+    let source = "big = 288230376151711744\n\
+         a = .array~new(0, big)\n\
+         say a~dimension a~size a~items a~dimension(2)\n\
+         say .array~new(2, 0, big)~dimensions~makeString('L', 'x')\n\
+         say try('r = .array~new(288230376151711744, 0)') try('r = .array~new(1, 288230376151711744)')\n\
+         say .array~new(100000000000000001, 0)~dimensions~makeString('L', 'x')\n\
+         say try('r = .array~new(100000000000000002, 0)') try('r = .array~new(100000000000000001, 1)')\n\
+         say try('r = .array~new(100000000000000002, 0, 1000000000000000000)'),\n\
+           try('r = .array~new(.array~of(100000000000000002, 0, -1))'),\n\
+           try('r = .array~new(0, 100000000000000002, 1000000000000000000)')";
+    assert_eq!(
+        output(source),
+        "2 0 0 288230376151711744\n2x0x288230376151711744\n93.959 93.959\n\
+         100000000000000001x0\n93.959 93.959\n93.959 93.959 93.906\n"
+    );
 }
 
 /// An array made from an empty list of sizes has one slot, no dimension and an empty list as its
@@ -221,4 +265,32 @@ fn an_array_without_a_dimension_stays_one() {
         "93.954 93.954 93.954 93.954 93.954 93.954 93.926 93.926 1 0 1 0\n\
          0 0 0 0 0 x\n93.954 1 0\n"
     );
+}
+
+/// The messages on an array made from no sizes (`class.array.new.no-sizes`) that change its form
+/// or answer an index, where it is empty, holds an item, and is emptied again.
+#[test]
+fn an_array_without_a_dimension_answers_as_one_when_it_is_copied_or_emptied() {
+    let source = "a = .array~new(.array~new); call show a\n\
+         a~fill('f'); call show a\n\
+         b = a~copy; a~empty; call show a; call show b\n\
+         call show .sub~new(.array~new)~~fill('f')\n\
+         say try('r = a~union(.array~of(1))', a) try('r = a~union(.array~of(1))', b)\n\
+         exit\n\
+         show: procedure; use arg a\n\
+         do code over 'a~append(1)', 'a~insert(1, .nil)', 'a~delete(1)', 'a~section(1, 1)'\n\
+           call charout , try(code, a)' '\n\
+         end\n\
+         say a~size a~dimension a~items a~dimensions~items a~allIndexes~items\n\
+         do index over a~first, a~last, a~index('f')\n\
+           if index~isNil then call charout , 'none '\n\
+           else call charout , index~class~id index~size index~dimension a[index]' '\n\
+         end\n\
+         say; return\n\
+         ::class sub subclass array\n";
+    let refused = "93.954 ".repeat(4);
+    let empty = format!("{refused}1 0 0 0 0\nnone none none \n");
+    let full = format!("{refused}1 0 1 0 1\n{}\n", "Array 0 0 f ".repeat(3));
+    let expected = format!("{empty}{full}{empty}{full}{full}93.954 93.954\n");
+    assert_eq!(output(source), expected);
 }

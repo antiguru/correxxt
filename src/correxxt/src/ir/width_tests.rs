@@ -24,7 +24,7 @@ fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
 }
 
 /// The cases in `src/ir/width_cases/`: each `program` case runs its input with
-/// the `Widths` fields its arguments name lowered (`call_sites=1`) and answers
+/// the `Widths` fields its arguments name lowered (`send_sites=1`) and answers
 /// the exit code, stdout and stderr as `rc>`, `out>` and `err>` lines, and
 /// checks that no body was counted in `Outcome::chunks_refused`.
 /// `REWRITE=1` re-records them.
@@ -69,32 +69,51 @@ fn the_width_cases_run_as_recorded() {
     assert!(cases > 0, "src/ir/width_cases ran no case");
 }
 
-/// A routine with one call site more than a `u16` indexes raises 5 at the
-/// `CALL` that enters it: the caller's trap sees it with `SIGL` at the `CALL`,
-/// and the routine's first clause never runs.
+/// A routine with more call sites than a `u16` indexes runs: the calls past
+/// the indices resolve their target at each call, and every call answers.
 #[test]
-fn a_routine_with_more_call_sites_than_u16_raises_5_at_the_call() {
-    let mut source = b"signal on syntax\ncall r\nsay 'not here'\nexit\n\
-                       syntax: say rc condition('o')~code sigl\nexit\n::routine r\nsay 'in r'\n"
-        .to_vec();
-    for _ in 0..=usize::from(u16::MAX) {
-        source.extend_from_slice(b"x = f()\n");
+fn a_routine_with_more_call_sites_than_u16_runs() {
+    let mut source = b"call r\nsay result\nexit\n::routine r\nn = 0\n".to_vec();
+    for _ in 0..=usize::from(u16::MAX) + 2 {
+        source.extend_from_slice(b"n = n + f()\n");
     }
-    source.extend_from_slice(b"f: return 1\n");
+    source.extend_from_slice(b"return n\nf: return 1\n");
     let outcome = crate::run_program("/w/sites.rex", source, crate::Invocation::none());
-    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "5 5.0 2\n");
     assert_eq!(
-        outcome.exit_code,
-        0,
+        String::from_utf8_lossy(&outcome.stdout),
+        format!("{}\n", usize::from(u16::MAX) + 3),
         "{}",
         String::from_utf8_lossy(&outcome.stderr)
     );
+    assert_eq!(outcome.exit_code, 0);
 }
 
-/// The call site width is `u16::MAX` sites, so the last index handed out is
-/// one below the uncached-call sentinel, and one site more refuses the body.
+/// The call ops past the `u16` site indices each resolve their own target: a
+/// call of `g` and a call of `h` after them run `g` and `h`, not the function
+/// an earlier call past the indices ran.
 #[test]
-fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
+fn call_ops_past_the_u16_site_indices_run_their_own_functions() {
+    let mut source = b"call r\nsay result\nexit\n::routine r\nn = 0\n".to_vec();
+    for _ in 0..=usize::from(u16::MAX) {
+        source.extend_from_slice(b"x = f()\n");
+    }
+    source.extend_from_slice(b"n = n + f()\nn = n + g()\nn = n + h()\nn = n + g()\n");
+    source.extend_from_slice(b"return n\nf: return 1\ng: return 10\nh: return 100\n");
+    let outcome = crate::run_program("/w/targets.rex", source, crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "121\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(outcome.exit_code, 0);
+}
+
+/// The call site indices are `u16`, so the last index handed out is one below
+/// the uncached-call sentinel, and the call ops after it carry the sentinel:
+/// the body compiles at any number of calls.
+#[test]
+fn call_ops_past_the_u16_site_indices_compile_uncached() {
     let compile = |sites: usize| {
         let program =
             correxxt_parse::parse_program(b"x = f()\n".repeat(sites)).expect("the program parses");
@@ -111,18 +130,27 @@ fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
             crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
         )
     };
+    let sites = |chunk: &super::Chunk| -> Vec<u16> {
+        chunk
+            .ops
+            .iter()
+            .filter_map(|op| match *op {
+                super::Op::CallArgs { site, .. } => Some(site),
+                _ => None,
+            })
+            .collect()
+    };
     let widest = usize::from(u16::MAX);
-    let chunk = compile(widest).expect("a body at the width compiles");
-    assert_eq!(chunk.table_lengths()[3], widest);
-    let last_site = chunk.ops.iter().rev().find_map(|op| match *op {
-        super::Op::CallArgs { site, .. } => Some(site),
-        _ => None,
-    });
-    assert_eq!(last_site, Some(u16::MAX - 1));
-    assert!(matches!(
-        compile(widest + 1),
-        Err(super::Refused::Body(super::Width::CallSites))
-    ));
+    let chunk = compile(widest).expect("a body at the indices compiles");
+    assert_eq!(sites(&chunk).last(), Some(&(u16::MAX - 1)));
+    let chunk = compile(widest + 2).expect("a body past the indices compiles");
+    let sites = sites(&chunk);
+    assert_eq!(sites.len(), widest + 2);
+    assert_eq!(sites[widest - 1], u16::MAX - 1);
+    assert_eq!(
+        sites[widest..],
+        [super::UNCACHED_CALL, super::UNCACHED_CALL]
+    );
 }
 
 /// A clause past the register width is compiled again as the raising region

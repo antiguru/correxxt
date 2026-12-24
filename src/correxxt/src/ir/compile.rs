@@ -2419,7 +2419,6 @@ fn finish_chunk(
         (consts.values.len(), widths.constants, Width::Constants),
         (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
         (calls.sends.len(), widths.send_sites, Width::SendSites),
-        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
     ])?;
 
     assert_trace_ops_open_a_clause_region(&ops);
@@ -2530,7 +2529,7 @@ fn push_raising_region(
 
 /// The first of `counts` past its width: each entry is a table's length, its
 /// width and the width it names.
-fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
+fn check_body_widths(counts: [(usize, u32, Width); 4]) -> Result<(), Width> {
     match counts
         .into_iter()
         .find(|&(len, width, _)| len > usize::cast_from(width))

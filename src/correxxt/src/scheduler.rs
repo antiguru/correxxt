@@ -5944,7 +5944,8 @@ impl Interp {
     /// Serves a signal whose handler has run and whose halt the timer thread
     /// has not posted yet: a terminal's Ctrl-C ends a command's child and
     /// signals this process at once, and the halt belongs to the command's
-    /// clause.
+    /// clause. So does a signal that comes just before a native call returns
+    /// (`r[conc.halt.signal.call]`).
     pub(crate) fn serve_signal_now(&mut self) {
         crate::timer::serve_signal();
         self.serve_posted_halt();

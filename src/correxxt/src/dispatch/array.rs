@@ -172,16 +172,17 @@ fn array_is_fixed_dimension(interp: &Interp, receiver: ObjRef) -> Result<bool, F
 /// allocator cannot give ([`fixed_array_size`]), not as a size past this.
 pub(super) const MAX_FIXED_ARRAY_SIZE: u64 = 100_000_000_000_000_000;
 
-/// The product of `size` and `extent`, or 93.959 past [`MAX_FIXED_ARRAY_SIZE`].
-/// Both are the language's numbers, not yet bounded by what the target
-/// addresses, so that a product past the limit is told from one the target
-/// cannot hold ([`fixed_array_size`]).
+/// The product of `size` and `extent`, or 93.959 past one more than
+/// [`MAX_FIXED_ARRAY_SIZE`]. Both are the language's numbers, not yet bounded
+/// by what the target addresses, so that a product past the limit is told from
+/// one the target cannot hold ([`fixed_array_size`]). Only products are
+/// bounded: an extent past the limit beside an earlier extent of 0 makes an
+/// array of no slots. A product of the sizes so far may pass the limit by one,
+/// as on ooRexx, where `new(100000000000000001, 0)` makes an empty array; the
+/// product of all of them is held to the limit itself ([`array_sizes`]).
 fn grown_array_size(size: u64, extent: u64) -> Result<u64, Failure> {
-    if extent > MAX_FIXED_ARRAY_SIZE {
-        return Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into());
-    }
     size.checked_mul(extent)
-        .filter(|size| *size <= MAX_FIXED_ARRAY_SIZE)
+        .filter(|size| *size <= MAX_FIXED_ARRAY_SIZE + 1)
         .ok_or_else(|| Failure::from(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE)))
 }
 
@@ -456,6 +457,9 @@ fn array_sizes(sizes: &[u64]) -> Result<(Vec<usize>, usize), Failure> {
     let slot_count = sizes
         .iter()
         .try_fold(1, |count, size| grown_array_size(count, *size))?;
+    if slot_count > MAX_FIXED_ARRAY_SIZE {
+        return Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into());
+    }
     let slot_count = fixed_array_size(slot_count)?;
     let sizes = sizes.iter().map(|size| fixed_array_size(*size));
     Ok((sizes.collect::<Result<_, _>>()?, slot_count))
@@ -786,9 +790,14 @@ pub(super) fn native_array_new(
     for size in list.iter().flatten().flatten() {
         interp.roots.activity_mut().push_temp(*size);
     }
+    // The product so far is checked as each size is read, so a product past
+    // the limit is raised before a later size that is not a size.
     let mut sizes = Vec::new();
+    let mut product = 1;
     for (size, position) in list.as_deref().unwrap_or(args).iter().zip(1..) {
-        sizes.push(array_size_argument(interp, *size, position)?);
+        let size = array_size_argument(interp, *size, position)?;
+        product = grown_array_size(product, size)?;
+        sizes.push(size);
     }
     let (dimensions, slot_count) = match sizes[..] {
         [] if list.is_none() => (None, 0),
@@ -848,8 +857,8 @@ pub(super) fn native_array_of(
     Ok(Some(object))
 }
 
-/// The argument at `position` as a size: a whole number from zero up to [`MAX_FIXED_ARRAY_SIZE`],
-/// with the errors of `class.array.new`.
+/// The argument at `position` as a size: a whole number from zero, with the errors of
+/// `class.array.new`. The product of the sizes is bounded, not each size ([`array_sizes`]).
 fn array_size_argument(
     interp: &mut Interp,
     argument: Option<ObjRef>,
@@ -862,8 +871,7 @@ fn array_size_argument(
         .and_then(|number| number.whole_value(correxxt_num::ARGUMENT_DIGITS))
         .and_then(|whole| u64::try_from(whole).ok());
     match size {
-        Some(size) if size <= MAX_FIXED_ARRAY_SIZE => Ok(size),
-        Some(_) => Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into()),
+        Some(size) => Ok(size),
         None => {
             let found = interp.error_name_text(value)?;
             Err(Raised::argument_not_non_negative(position, &found).into())

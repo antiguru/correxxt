@@ -38,9 +38,8 @@ Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt b
 (<https://nexte.st>). `cargo test --workspace` has no filter, so on a checkout without the
 submodule it also runs the upstream tier, which fails there.
 
-Three tables are generated from the pinned sources and checked in: `classes.tsv`, `errors.tsv`
-and `builtins.txt`, in the `data/` directories of `correxxt-classes` and `correxxt-inventory`.
-A regular build reads these files, never the pinned sources. After bumping the `third_party/ooRexx` submodule, regenerate them and commit the result:
+Two tables are generated from the pinned sources and checked in: `errors.tsv` and
+`builtins.txt`, in the `data/` directory of `correxxt-inventory`. A regular build reads these files, never the pinned sources. After bumping the `third_party/ooRexx` submodule, regenerate them and commit the result:
 
 ```sh
 REXX_UPSTREAM=$PWD/third_party/ooRexx cargo run -p correxxt-upstream -- write
@@ -54,7 +53,15 @@ bump without regeneration and a hand-edited row both fail.
 listed in `OWN_MESSAGES` in `src/upstream/src/errors.rs`, has message number 0, and is not found
 by `RexxGetErrorMessage` or `SysGetMessage`. A new one is added there and the table regenerated.
 
-A fourth file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
+The table of the built-in classes, `src/classes/data/builtin-classes.tsv`, is edited by hand. It
+holds what ooRexx's classes answer when a program asks them for their methods, and which class's
+function a method runs. After a bump of ooRexx, three programs of `corpus/differential.txt` show
+where the classes answer differently: `builtin_class_names.rex`, `builtin_class_own_methods.rex` and
+`builtin_class_object_methods.rex`. Change the rows until they agree. A new method also needs its
+function in the list in `src/correxxt/src/dispatch.rs`. The last line of the first program names all
+classes in `.environment`, so a new class shows there. Add it to `builtin` in the three programs too.
+
+A third derived file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
 submodule's `parser/DirectiveParser.cpp`: `cargo run -p correxxt-extract --bin rexx-extract-docs`
 reads that source, so regenerating it needs the submodule. A regular build and test run do not.
 

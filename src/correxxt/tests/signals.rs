@@ -317,11 +317,24 @@ fn halts_after(
     launch: Launch,
     expected: &Ended,
 ) {
+    halts_within(PROMPT, name, source, ready, steps, launch, expected);
+}
+
+/// [`halts_after`] with `limit` in place of [`PROMPT`].
+fn halts_within(
+    limit: Duration,
+    name: &str,
+    source: &str,
+    ready: &str,
+    steps: &[Step],
+    launch: Launch,
+    expected: &Ended,
+) {
     let signal = first_signal(steps);
     let mut last = None;
     for _ in 0..2 {
         let (ended, took) = run_steps(name, source, ready, steps, launch);
-        if ended == *expected && took < PROMPT {
+        if ended == *expected && took < limit {
             return;
         }
         eprintln!("{name} under SIG{signal}: a mismatch in {took:?}, run again: {ended:?}");
@@ -1130,12 +1143,14 @@ fn sigint_ends_a_command_wait() {
 
 /// A signal that comes while `SysCrypt` makes a long hash asks for a HALT at
 /// the end of the clause that calls it: the hash is finished first, and the
-/// clause after it does not run.
+/// clause after it does not run. The hash alone takes longer than [`PROMPT`] on
+/// a slow 32-bit host.
 // spec: rxunixsys.syscrypt.answer
 #[cfg(target_os = "linux")]
 #[test]
 fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
-    halts_after(
+    halts_within(
+        END_WAIT,
         "crypt",
         "signal on halt name stopped\nx = ''\nsay 'a'\n\
          x = SysCrypt('abc', '$6$rounds=4000000$salt$')\nsay 'b'\nexit\n\
@@ -1146,6 +1161,58 @@ fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
         &Ended {
             code: Some(0),
             stdout: "a\nstopped at 4 109\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
+/// A signal that comes while a Sys function runs asks for a HALT at the end of
+/// the clause that calls it, which ends the program where no trap takes it.
+/// The search reads a pipe that a shell holds open past the signal. The sleep
+/// before it writes out the readiness line.
+// spec: conc.halt.signal.call
+#[test]
+fn sigint_during_a_long_sys_function_halts_at_the_end_of_its_clause() {
+    halts_after(
+        "search",
+        "address system 'mkfifo pipe; (exec 3>pipe; sleep 1) > /dev/null 2>&1 &'\nsay 'a'; call SysSleep 0.01\n\
+         call SysFileSearch 'text', 'pipe', 'found.'\nsay 'b'\n",
+        "a\n",
+        &[Step::Pause(Duration::from_millis(300)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(252),
+            stdout: "a\n".to_string(),
+            stderr: expand(
+                "     3 *-* call SysFileSearch 'text', 'pipe', 'found.'\n\
+                 Error 4 running PROGRAM line 3:  ⟨4⟩\n\
+                 Error 4.1:  ⟨4.1¦HALT⟩\n",
+            )
+            .to_string(),
+        },
+    );
+}
+
+/// As [`sigint_during_a_long_sys_function_halts_at_the_end_of_its_clause`],
+/// for a method of a library that correxxt runs in Rust. The clause calls it
+/// many times, so that the signal comes during one of the calls.
+// spec: conc.halt.signal.call
+#[test]
+fn sigint_during_a_long_library_method_halts_at_the_end_of_its_clause() {
+    let matches = "r~match(t) ".repeat(16);
+    halts_after(
+        "match",
+        &format!(
+            "signal on halt name stopped\nr = .RegularExpression~new('(a|b)*c')\n\
+             t = copies('ab', 1000000)\nsay 'a'; call SysSleep 0.01\nx = {matches}\nsay 'b'\nexit\n\
+             stopped: say 'stopped at' sigl\n::requires 'rxregexp.cls'\n"
+        ),
+        "a\n",
+        &[Step::Pause(Duration::from_millis(200)), Step::Signal("INT")],
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "a\nstopped at 5\n".to_string(),
             stderr: String::new(),
         },
     );
