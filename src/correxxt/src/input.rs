@@ -51,7 +51,68 @@ enum Source {
     Stdin(Stdin),
     /// The process's standard input when it is a regular file.
     File(FileConsole),
-    Bytes(Cursor<Vec<u8>>),
+    Bytes(MemoryInput),
+}
+
+/// A fixed input buffer, with the number of newline bytes left cached on its
+/// first exact line-count query. Its cursor only advances.
+struct MemoryInput {
+    cursor: Cursor<Vec<u8>>,
+    terminators: Option<u64>,
+    #[cfg(test)]
+    scanned: usize,
+}
+
+impl MemoryInput {
+    fn new(bytes: Vec<u8>) -> Self {
+        Self {
+            cursor: Cursor::new(bytes),
+            terminators: None,
+            #[cfg(test)]
+            scanned: 0,
+        }
+    }
+
+    fn lines_left(&mut self, count: bool) -> u64 {
+        let at = usize::try_from(self.cursor.position()).unwrap_or(usize::MAX);
+        let left = self.cursor.get_ref().get(at..).unwrap_or_default();
+        if !count || left.is_empty() {
+            return u64::from(!left.is_empty());
+        }
+        let terminators = *self.terminators.get_or_insert_with(|| {
+            #[cfg(test)]
+            {
+                self.scanned += left.len();
+            }
+            u64::cast_from(left.iter().filter(|byte| **byte == b'\n').count())
+        });
+        // A final unterminated line counts until all its bytes are consumed.
+        terminators + u64::from(left.last() != Some(&b'\n'))
+    }
+
+    fn read_line(&mut self, line: &mut Vec<u8>) -> std::io::Result<usize> {
+        let read = self.cursor.read_until(b'\n', line)?;
+        if let Some(terminators) = &mut self.terminators
+            && read > 0
+            && line.last() == Some(&b'\n')
+        {
+            *terminators -= 1;
+        }
+        Ok(read)
+    }
+
+    fn read_bytes(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.cursor.read(bytes)?;
+        if let Some(terminators) = &mut self.terminators {
+            *terminators -=
+                u64::cast_from(bytes[..read].iter().filter(|byte| **byte == b'\n').count());
+        }
+        Ok(read)
+    }
+
+    fn remaining(&self) -> u64 {
+        u64::cast_from(self.cursor.get_ref().len()).saturating_sub(self.cursor.position())
+    }
 }
 
 /// What standard input has delivered and not been read yet.
@@ -374,7 +435,7 @@ impl Input {
                     Some(file) => Source::File(file),
                     None => Source::Stdin(Stdin::default()),
                 },
-                ProgramInput::Bytes(bytes) => Source::Bytes(Cursor::new(bytes)),
+                ProgramInput::Bytes(bytes) => Source::Bytes(MemoryInput::new(bytes)),
             },
             exhausted: false,
             lines_asked: false,
@@ -402,7 +463,7 @@ impl Input {
                 line = file.read_line();
                 Ok(line.len())
             }
-            Source::Bytes(cursor) => cursor.read_until(b'\n', &mut line),
+            Source::Bytes(memory) => memory.read_line(&mut line),
         };
         match read {
             // Zero bytes with no error is end of input; a read error answers
@@ -446,7 +507,7 @@ impl Input {
                 Ok(count)
             }
             Source::File(file) => return file.read_bytes(wanted),
-            Source::Bytes(cursor) => cursor.read(&mut buffer),
+            Source::Bytes(memory) => memory.read_bytes(&mut buffer),
         };
         let filled = match read {
             Ok(0) | Err(_) => {
@@ -462,8 +523,8 @@ impl Input {
     /// The lines left to read, counted the way [`Input::read_line`] would
     /// split them, when the source can be measured without consuming it.
     /// `None` when it cannot, matching [`Input::remaining`]. Without `count`
-    /// a file console answers 1 or 0 for whether anything is left, with no
-    /// scan (rexxref funct.xml:3296-3306).
+    /// a file console or fixed input answers 1 or 0 for whether anything is
+    /// left, with no scan (rexxref funct.xml:3296-3306).
     fn remaining_lines(&mut self, count: bool) -> Option<u64> {
         if let Source::File(file) = &mut self.source {
             return Some(match count {
@@ -478,26 +539,12 @@ impl Input {
             return self.stdin_waiting().map(u64::from);
         }
         let asked = std::mem::replace(&mut self.lines_asked, true);
-        match &self.source {
+        match &mut self.source {
             // No input answers `1` once and `0` after, which is where this
             // parts from [`Input::remaining`].
             Source::Nothing if asked => Some(0),
             Source::Nothing | Source::Stdin(_) | Source::File(_) => None,
-            Source::Bytes(cursor) => {
-                let at = usize::try_from(cursor.position()).unwrap_or(usize::MAX);
-                let left = cursor.get_ref().get(at..).unwrap_or_default();
-                if left.is_empty() {
-                    return Some(0);
-                }
-                // A final line with no terminator still counts, which is why
-                // this is not simply the newline count.
-                let terminators =
-                    u64::cast_from(left.iter().filter(|byte| **byte == b'\n').count());
-                Some(match left.last() {
-                    Some(b'\n') => terminators,
-                    _ => terminators + 1,
-                })
-            }
+            Source::Bytes(memory) => Some(memory.lines_left(count)),
         }
     }
 
@@ -572,9 +619,7 @@ impl Input {
             // unread `Nothing` is not yet a zero.
             Source::Nothing => None,
             Source::Stdin(_) | Source::File(_) => None,
-            Source::Bytes(cursor) => {
-                Some(u64::cast_from(cursor.get_ref().len()).saturating_sub(cursor.position()))
-            }
+            Source::Bytes(memory) => Some(memory.remaining()),
         }
     }
 }
