@@ -2,13 +2,17 @@
 
 /// Each execution gets its own thread-local counters.
 fn run(source: String) -> (String, usize, usize, usize) {
+    run_with_gc(source, false)
+}
+
+fn run_with_gc(source: String, collect_every_alloc: bool) -> (String, usize, usize, usize) {
     std::thread::Builder::new()
         .stack_size(crate::INTERPRETER_STACK_BYTES)
         .spawn(move || {
             let outcome = crate::execute_on(
                 b"/array-work.rex",
                 source.into_bytes(),
-                false,
+                collect_every_alloc,
                 crate::Invocation::none(),
                 Some(crate::INTERPRETER_STACK_BYTES),
             );
@@ -92,4 +96,72 @@ fn last_and_last_item_read_cached_position_on_sparse_arrays() {
         );
         assert_eq!(copied, 0);
     }
+}
+
+#[test]
+fn array_item_search_early_matches_do_not_copy_the_collection() {
+    for n in [4096, 8192] {
+        let source = format!(
+            "a = .array~new({n})\n\
+             a~fill('rest'); a[1] = 'needle'; a[2] = '2'\n\
+             say a~hasItem('needle') a~index('needle') a~hasItem(2) a~index(2)\n"
+        );
+        let (output, copied, visited, _) = run(source);
+        assert_eq!(output, "1 1 1 2\n");
+        assert_eq!(copied, 0, "no snapshot for these comparisons");
+        assert_eq!(visited, 6, "only the prefix is visited");
+    }
+}
+
+#[test]
+fn array_item_search_keeps_strict_equality_and_multidimensional_order() {
+    let (output, _, _, _) = run(r#"a = .array~of('1.0', '1', , .nil, 'last')
+say a~index(1) a~index('1.0') a~index('last') (a~index('missing') == .nil) a~index(.nil)
+b = .array~new(2, 3)
+b[2, 2] = 7; b[1, 3] = 7
+say b~hasItem(7) b~index(7)~makeString('L', ',')
+say (.array~new(10)~index(.nil) == .nil)
+"#
+    .to_owned());
+    assert_eq!(output, "2 1 5 1 4\n1 2,2\n1\n");
+}
+
+#[test]
+fn array_item_search_snapshots_before_user_equality_or_request() {
+    // The user-defined == or REQUEST empties the receiver during a miss,
+    // but later items in the original snapshot still participate in the
+    // search. The REQUEST example reaches the fallback after a primitive
+    // prefix, not at the first slot.
+    let (output, _, _, _) = run_with_gc(
+        r#"do method over 'hasItem', 'index'
+  a = .array~of('prefix', 'needle')
+  say a~send(method, .wanted~new(a)) a~items
+  b = .array~of('prefix')
+  b~append(.converting~new(b))
+  b~append('needle')
+  say b~send(method, 'needle') b~items
+end
+exit
+::class wanted
+::method init
+  expose target
+  use arg target
+::method '=='
+  expose target
+  use arg value
+  target~empty
+  return value == 'needle'
+::class converting
+::method init
+  expose target
+  use arg target
+::method request
+  expose target
+  target~empty
+  return 'miss'
+"#
+        .to_owned(),
+        true,
+    );
+    assert_eq!(output, "1 0\n1 0\n2 0\n3 0\n");
 }

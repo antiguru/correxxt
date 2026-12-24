@@ -89,14 +89,7 @@ fn native_array_has_item(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let wanted = item_argument(args)?;
-    let search = |interp: &mut Interp| {
-        for (_, item) in ordered_pairs(interp, receiver)? {
-            if same_item(interp, wanted, item)? {
-                return Ok(Some(crate::eval::logical(true)));
-            }
-        }
-        Ok(Some(crate::eval::logical(false)))
-    };
+    let search = |interp: &mut Interp| array_search(interp, receiver, wanted, false);
     // An item not of a base class may compare through a Rexx `==`, and a
     // string's `==` may run an item's Rexx `REQUEST`.
     if interp.is_base_class(wanted) {
@@ -114,12 +107,66 @@ fn native_array_index(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let wanted = item_argument(args)?;
-    for (index, item) in ordered_pairs(interp, receiver)? {
-        if same_item(interp, wanted, item)? {
-            return Ok(Some(index));
+    array_search(interp, receiver, wanted, true)
+}
+
+/// Search without copying a slot or constructing an index while the next
+/// comparison is known not to enter Rexx. At the first comparison that
+/// could run user code, snapshot and root the pairs as before: equality or
+/// REQUEST may change the array or drop the only references to later items.
+fn array_search(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    wanted: ObjRef,
+    want_index: bool,
+) -> Result<Option<ObjRef>, Failure> {
+    let store = store_of(interp, receiver)?;
+    let plain_wanted = interp.plain_string(wanted);
+    let mut offset = 0;
+    let mut checked = 0;
+    loop {
+        let slots = array_slots(interp, store)?;
+        let Some(found) = slots[offset..]
+            .iter()
+            .position(super::slot_is_occupied)
+            .map(|relative| offset + relative)
+        else {
+            break;
+        };
+        let item = slots[found].expect("the search found an occupied slot");
+        // same_item answers true for identical handles before sending
+        // anything. With two plain strings or numbers, strict equality
+        // compares their renderings without converting through REQUEST.
+        // A plain wanted string alone is not proof: the right operand can
+        // be an object that converts to a string by running Rexx.
+        if wanted != item && !(plain_wanted && interp.plain_string(item)) {
+            for (index, item) in ordered_pairs(interp, store)?.into_iter().skip(checked) {
+                if same_item(interp, wanted, item)? {
+                    return Ok(Some(if want_index {
+                        index
+                    } else {
+                        crate::eval::logical(true)
+                    }));
+                }
+            }
+            break;
         }
+        if same_item(interp, wanted, item)? {
+            return Ok(Some(if want_index {
+                let dimensions = dimensions_of(interp, store)?;
+                subscript_object(interp, found, dimensions.as_deref())
+            } else {
+                crate::eval::logical(true)
+            }));
+        }
+        offset = found + 1;
+        checked += 1;
     }
-    Ok(Some(ObjRef::NIL))
+    Ok(Some(if want_index {
+        ObjRef::NIL
+    } else {
+        crate::eval::logical(false)
+    }))
 }
 
 /// `Array~hasIndex(index...)`: whether that slot holds an item. It takes any
