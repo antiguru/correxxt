@@ -61,10 +61,10 @@ fn raise_substitutions_and_intermediate_trace_rendering_stay_separate() {
     for condition in ["user zz", "syntax 40.4"] {
         for operand in ["additional (.array~of(bad))", "array (bad)"] {
             for mode in ["off", "r", "i"] {
-                let value = if condition == "user zz" && mode != "i" {
-                    "raised"
-                } else {
-                    "98.900"
+                let value = match (condition, mode) {
+                    (_, "i") => "98.900",
+                    ("user zz", _) => "raised",
+                    _ => "40.4",
                 };
                 expected.extend_from_slice(
                     format!("{condition} {operand} {mode} {value}\n").as_bytes(),
