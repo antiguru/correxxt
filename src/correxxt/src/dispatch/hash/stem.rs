@@ -210,7 +210,7 @@ thread_local! {
 /// `allIndexes` names, in assignment order (`r[class.stem.deviation.1]`).
 fn stem_live(interp: &Interp, receiver: ObjRef) -> Vec<(Vec<u8>, ObjRef)> {
     match interp.heap.get(receiver).map(|object| &object.body) {
-        Some(Body::Stem { tails, .. }) => {
+        Some(Body::Stem { tails, .. }) if tails.live_count() != 0 => {
             #[cfg(test)]
             STEM_SLOTS_SCANNED.with(|scanned| scanned.set(scanned.get() + tails.slab_len()));
             tails
@@ -473,6 +473,62 @@ fn native_stem_has_index(
     Ok(Some(crate::eval::logical(held)))
 }
 
+/// Whether any locally held tail has the given value, in assignment order.
+/// A primitive prefix needs neither the names nor a snapshot. Before a
+/// comparison may send Rexx (including REQUEST on the right), hold the
+/// remaining values as the old ordered snapshot did; the callback may
+/// overwrite or drop tails, including the only reference to a later value.
+fn stem_has_item(interp: &mut Interp, receiver: ObjRef, wanted: ObjRef) -> Result<bool, Failure> {
+    if stem_live_count(interp, receiver) == 0 {
+        return Ok(false);
+    }
+    let length = match interp.heap.get(receiver).map(|object| &object.body) {
+        Some(Body::Stem { tails, .. }) => tails.slab_len(),
+        _ => 0,
+    };
+    let plain_wanted = interp.plain_string(wanted);
+    let mut ordinal = 0;
+    while ordinal < length {
+        let value = match interp.heap.get(receiver).map(|object| &object.body) {
+            Some(Body::Stem { tails, .. }) => tails.value_at(ordinal),
+            _ => None,
+        };
+        #[cfg(test)]
+        STEM_SLOTS_SCANNED.with(|scanned| scanned.set(scanned.get() + 1));
+        let Some(item) = value else {
+            ordinal += 1;
+            continue;
+        };
+        if wanted != item && !(plain_wanted && interp.plain_string(item)) {
+            let remaining: Vec<_> = match interp.heap.get(receiver).map(|object| &object.body) {
+                Some(Body::Stem { tails, .. }) => {
+                    #[cfg(test)]
+                    STEM_SLOTS_SCANNED
+                        .with(|scanned| scanned.set(scanned.get() + length - ordinal));
+                    (ordinal..length)
+                        .filter_map(|at| tails.value_at(at))
+                        .collect()
+                }
+                _ => Vec::new(),
+            };
+            for &value in &remaining {
+                interp.roots.activity_mut().push_temp(value);
+            }
+            for value in remaining {
+                if super::collection::same_item(interp, wanted, value)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
+        if super::collection::same_item(interp, wanted, item)? {
+            return Ok(true);
+        }
+        ordinal += 1;
+    }
+    Ok(false)
+}
+
 fn native_stem_has_item(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -482,12 +538,9 @@ fn native_stem_has_item(
     let receiver = stem_of(interp, receiver, b"HASITEM")?;
     // Required, as every other class's: a missing item is 93.903 (`r[class.stem.hasitem]`).
     let wanted = super::collection::item_argument(args)?;
-    for (_, value) in stem_live(interp, receiver) {
-        if super::collection::same_item(interp, wanted, value)? {
-            return Ok(Some(crate::eval::logical(true)));
-        }
-    }
-    Ok(Some(crate::eval::logical(false)))
+    Ok(Some(crate::eval::logical(stem_has_item(
+        interp, receiver, wanted,
+    )?)))
 }
 
 fn native_stem_index(
@@ -670,6 +723,86 @@ mod tests {
             .expect("the interpreter thread")
             .join()
             .expect("the run did not panic")
+    }
+
+    #[test]
+    fn stem_has_item_matching_prefix_does_not_snapshot_tails() {
+        for n in [1024, 8192] {
+            let (output, scanned) = run_with_scan_count(format!(
+                r#"s = .stem~new('N.')
+s['first'] = 'needle'
+s['second'] = '2'
+do i = 1 to {n}
+  s[i] = 'rest'
+end
+say s~hasItem('needle') s~hasItem(2)
+"#
+            ));
+            assert_eq!(output, "1 1\n");
+            assert_eq!(scanned, 3);
+        }
+    }
+
+    #[test]
+    fn stem_has_item_keeps_callback_snapshot_and_roots() {
+        let source = r#"s = .stem~new('S.')
+s['first'] = 'prefix'
+s['second'] = .converting~new(s)
+s['last'] = 'needle' || copies('x', 40)
+say s~hasItem('needle' || copies('x', 40)) s~items
+exit
+::class converting
+::method init
+  expose target
+  use arg target
+::method request
+  expose target
+  target~empty
+  do 50; junk = copies('y', 64); end
+  return 'miss'
+"#;
+        let outcome = std::thread::Builder::new()
+            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .spawn(move || {
+                crate::execute_on(
+                    b"/t.rex",
+                    source.as_bytes().to_vec(),
+                    true,
+                    crate::Invocation::none(),
+                    Some(crate::INTERPRETER_STACK_BYTES),
+                )
+            })
+            .expect("interpreter thread")
+            .join()
+            .expect("the run did not panic");
+        assert_eq!(
+            outcome.exit_code,
+            0,
+            "{}",
+            String::from_utf8_lossy(&outcome.stderr)
+        );
+        assert_eq!(outcome.stdout, b"1 0\n");
+    }
+
+    #[test]
+    fn stem_empty_enumeration_does_not_walk_tombstones() {
+        for n in [1024, 8192] {
+            let (output, scanned) = run_with_scan_count(format!(
+                r#"s = .stem~new('N.')
+s[] = 'default'
+do i = 1 to {n}
+  s[i] = i
+  ignored = s~remove(i)
+end
+say s~allIndexes~items s~allItems~items s~makeArray~items
+say s~supplier~available s~toDirectory~items s~hasItem('default')
+say (s~index('default') == .nil) (s~removeItem('default') == .nil)
+say s[1] s['never']
+"#
+            ));
+            assert_eq!(output, "0 0 0\n0 0 0\n1 1\nN.1 default\n");
+            assert_eq!(scanned, 0);
+        }
     }
 
     #[test]
