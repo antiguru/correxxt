@@ -94,7 +94,10 @@
   text = text || 'Content-Type:' type || '; boundary="' || boundary || '"' || self~crlf
   text = text || headers(self) || self~crlf
   if parts~items = 0 then return text
+  /* Append each part once rather than repeatedly joining the growing prefix.
+     Keep the concatenations of each part, including their string coercions. */
+  buffer = .MutableBuffer~new(text)
   do part over parts
-    text = text || '--' || boundary || self~crlf || part~string || self~crlf
+    buffer~append('--' || boundary || self~crlf || part~string || self~crlf)
   end
-  return text || '--' || boundary || '--' || self~crlf
+  return buffer~append('--' || boundary || '--' || self~crlf)~string
