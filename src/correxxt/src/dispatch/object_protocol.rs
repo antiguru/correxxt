@@ -1935,6 +1935,7 @@ pub(super) fn decode_message_name(
     let Some(message) = message else {
         return Err(Raised::missing_named_argument(NAME).into());
     };
+    // `class.object.deviation.109`
     if interp.is_string_valued(message) {
         let name = interp.required_string_value(message)?;
         return Ok((interp.to_text(name).to_ascii_uppercase(), None));

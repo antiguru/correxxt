@@ -370,10 +370,14 @@ impl Interp {
     /// all, and answers how it goes on: with the next clause, with the same one again, or where a line
     /// has sent it.
     pub(crate) fn debug_pause_now(&mut self) -> Result<Pause, Failure> {
-        if self.activity.reading_debug_input || self.silenced() || self.untraceable_code() {
+        if self.activity.reading_debug_input || self.silenced() {
             return Ok(Pause::Go);
         }
         if self.take_debug_bypass() || self.leave_out_stop() {
+            return Ok(Pause::Go);
+        }
+        // The clauses of code without its source don't stop, but the stops to leave out count them.
+        if self.untraceable_code() {
             return Ok(Pause::Go);
         }
         let first = !std::mem::replace(&mut self.activation_mut().debug.prompt_issued, true);

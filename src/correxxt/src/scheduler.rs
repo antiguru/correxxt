@@ -2671,6 +2671,7 @@ impl Interp {
             });
             Some(previous)
         } else if endless && goes_on && previous.is_none_or(|stall| stall.lender.is_none()) {
+            // `conc.locks.deviation.14`
             self.activities.strand.stall = Some(Stall {
                 due: began + STALL_REPORT,
                 reason,
@@ -5029,6 +5030,7 @@ impl Interp {
             self.slice_deferred = false;
             return self.pinned_yield();
         }
+        // `conc.locks.deviation.14`
         let refuses = self.refuses_unending_waits();
         if fresh
             && self.slice_deferred
