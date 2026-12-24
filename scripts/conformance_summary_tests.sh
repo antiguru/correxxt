@@ -26,6 +26,7 @@ API/oo/METHOD
 base/class/Stream
 base/keyword/GUARD
 extensions/sockets/TCPSocket
+extensions/sockets/nested/Example
 LIST
 printf '  # included paths\n\nlang/one.rex\n\tlang/two.rex \t\nlang/three.rex\n \xc2\xa0lang/one.rex\n' > differential.txt
 printf '  # excluded paths\n  lang/four.rex\tRecorded\tDeviation  \n' > unfiled.txt
@@ -179,22 +180,22 @@ TSV
 render --run-commit "$commit" --suite-report 'one row.tsv'
 clean_stderr
 shows 'ooTest r13624, all groups, unverified: the record has no completion line. These are per-test outcomes as recorded by the suite gate.'
-{ cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# judged base/class/Stream\n# judged API/oo/METHOD\n# judged base/keyword/GUARD\n# judged extensions/sockets/TCPSocket\n# complete 5\n'; } > complete.tsv
+{ cat 'one row.tsv'; printf '# judged API/classic/CLASSIC\n# judged base/class/Stream\n# judged API/oo/METHOD\n# judged base/keyword/GUARD\n# judged extensions/sockets/TCPSocket\n# judged extensions/sockets/nested/Example\n# complete 6\n'; } > complete.tsv
 render --run-commit "$commit" --suite-report complete.tsv
 clean_stderr
-shows 'ooTest r13624, all groups, the run complete over 5 groups. These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, all groups, the run complete over 6 groups. These are per-test outcomes as recorded by the suite gate.'
 
 # Same count but a different path (and no rows in the substituted group).
 sed 's/# judged extensions\/sockets\/TCPSocket/# judged extensions\/sockets\/UDPSocket/' complete.tsv > invalid.tsv
 rejects 'group census differs' --run-commit "$commit" --suite-report invalid.tsv
-sed '/# judged extensions\/sockets\/TCPSocket/d; s/# complete 5/# complete 4/' complete.tsv > invalid.tsv
+sed '/# judged extensions\/sockets\/TCPSocket/d; s/# complete 6/# complete 5/' complete.tsv > invalid.tsv
 rejects 'group census differs' --run-commit "$commit" --suite-report invalid.tsv
 sed 's/# judged extensions\/sockets\/TCPSocket/# judged API\/oo\/METHOD/' complete.tsv > invalid.tsv
 rejects 'malformed or repeated judged line' --run-commit "$commit" --suite-report invalid.tsv
-sed 's/# groups all/# groups all but extensions\/sockets/; /# judged extensions\/sockets\/TCPSocket/d; s/# complete 5/# complete 4/' complete.tsv > stable.tsv
+sed 's/# groups all/# groups all but extensions\/sockets/; /# judged extensions\/sockets\/TCPSocket/d; s/# complete 6/# complete 5/' complete.tsv > stable.tsv
 render --run-commit "$commit" --suite-report stable.tsv
 clean_stderr
-shows 'ooTest r13624, selected groups (all but extensions/sockets), the run complete over 4 groups. These are per-test outcomes as recorded by the suite gate.'
+shows 'ooTest r13624, selected groups (all but extensions/sockets), the run complete over 5 groups. These are per-test outcomes as recorded by the suite gate.'
 
 rejects 'observations require --run-commit' --corpus-log 'corpus first.log'
 rejects '--run-commit does not match the inventory commit' --run-commit "$pin"
@@ -229,6 +230,19 @@ rejects 'must end with its one completion line' --run-commit "$commit" --suite-r
 sed '/# judged base\/keyword\/GUARD/d; s/# complete 4/# complete 3/' 'suite results.tsv' > invalid.tsv
 rejects 'has a row of a group it did not judge: base/keyword/GUARD' --run-commit "$commit" \
     --suite-report invalid.tsv
+
+# A script used against a historical commit without a manifest can display observations,
+# but cannot certify group completeness even if a report has a footer.
+git -C "$repo" rm -q corpus/suite-groups.txt
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    commit -qm 'Historical inventory without manifest'
+old_commit=$(git -C "$repo" rev-parse HEAD)
+render --run-commit "$old_commit" --suite-report complete.tsv
+clean_stderr
+shows 'ooTest r13624, all groups, unverified: inventory has no pinned group manifest. These are per-test outcomes as recorded by the suite gate.'
+render --run-commit "$old_commit" --suite-report 'one row.tsv'
+clean_stderr
+shows 'ooTest r13624, all groups, unverified: inventory has no pinned group manifest. These are per-test outcomes as recorded by the suite gate.'
 
 printf 'base/keyword/GUARD.testGroup TEST_Z\n' >> "$repo/src/correxxt/tests/concurrency_tests/derived-list.txt"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \

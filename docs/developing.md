@@ -164,6 +164,7 @@ checkout that kept the old pins.
 * `corpus/suite-revision.txt`, and the `OOTEST_REVISION` constant in
   `src/correxxt/tests/bif_assertions.rs`, `keyword_assertions.rs`,
   `src/extract/tests/extract_bif.rs` and `extract_keyword.rs`.
+* The remote group inventory and revision stamp in `corpus/suite-groups.txt`.
 * The `# ootest revision N` stamp of `corpus/suite-licences.txt`,
   `corpus/suite-not-run.txt`, `corpus/keyword-groups.txt`,
   `corpus/bif-exempt.txt` and `corpus/keyword-exempt.txt`.

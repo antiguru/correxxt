@@ -147,7 +147,10 @@ of shards describe only that subset. For `--suite-report`, use the
 restricted suite run is reported as selected groups. The record ends with a
 `# judged` line for each group the run judged and a last line `# complete N`
 that counts them. A record without them is reported as unverified, and one
-whose completion lines disagree with its rows stops the renderer.
+whose completion lines disagree with its rows stops the renderer. A complete
+full run must also match the pinned group census in `corpus/suite-groups.txt`
+exactly. Historical inventory commits without this manifest can display
+observations, but their group completeness remains unverified.
 
 ```sh
 rexx scripts/conformance_summary.rex \

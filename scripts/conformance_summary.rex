@@ -98,7 +98,7 @@ end
 corpus = .nil
 if options~hasIndex('--corpus-log') then corpus = corpusResults(readLines(options['--corpus-log']), programs)
 suite = .nil
-if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision, concurrent, inventory(commit, 'suite-groups.txt'))
+if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision, concurrent, groupInventory(commit))
 
 say '# Correxxt conformance'
 say
@@ -198,6 +198,13 @@ failed:
 ::routine inventory
   use strict arg commit, name
   return git('show' commit':corpus/'name)
+
+/* Older inventory commits did not have a census. Distinguish an absent path
+   from a failed Git read, and never certify completeness without it. */
+::routine groupInventory
+  use strict arg commit
+  if git('ls-tree --name-only' commit '-- corpus/suite-groups.txt')~items = 0 then return .nil
+  return inventory(commit, 'suite-groups.txt')
 
 ::routine gitId
   use strict arg command
@@ -424,6 +431,7 @@ cannotRead:
   end
   if seen~items = 0 then call fail source 'has no test results'
   judged = completion(raw, seen, source)
+  if manifest == .nil then return .array~of(selected, counts, valid, .nil, 'inventory has no pinned group manifest')
   call checkRevision manifest, revision, 'suite-groups.txt'
   expected = .table~new
   do path over inventoryLines(manifest)
@@ -434,7 +442,7 @@ cannotRead:
   if judged \== .nil then do
     if selected == 'all but extensions/sockets' then do
       do path over expected~allIndexes
-        if path~startsWith('extensions/sockets/') then expected~remove(path)
+        if left(path, max(0, lastpos('/', path) - 1)) == 'extensions/sockets' then expected~remove(path)
       end
     end
     extra = .array~new
@@ -450,7 +458,7 @@ cannotRead:
     if extra~items > 0 | missing~items > 0 then
       call fail source 'group census differs: missing' missing~makeString('L', ',') 'extra' extra~makeString('L', ',')
   end
-  return .array~of(selected, counts, valid, judged)
+  return .array~of(selected, counts, valid, judged, 'the record has no completion line')
 
 /* The groups the record's completion lines say the run judged, or .nil for a record without
    them, which the summary then calls unverified. The suite gate writes a `# judged` line for each
@@ -493,7 +501,7 @@ cannotRead:
   judged = suite[4]
   scope = 'all groups'
   if selected \== 'all' then scope = 'selected groups (' || escapeHtml(selected) || ')'
-  if judged == .nil then scope = scope || ', unverified: the record has no completion line'
+  if judged == .nil then scope = scope || ', unverified: ' || suite[5]
   else if judged~items = 1 then scope = scope || ', the run complete over 1 group'
   else scope = scope || ', the run complete over' judged~items 'groups'
   say 'ooTest r' || revision || ', ' || scope || '. These are per-test outcomes as recorded by the suite gate.'
