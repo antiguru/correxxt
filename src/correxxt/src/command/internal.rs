@@ -126,8 +126,9 @@ fn unquote(name: &[u8]) -> Vec<u8> {
     plain
 }
 
-/// `export` and `set` (`env.commands.export`). `None` with no argument, and for an argument with no
-/// `=` that holds a `|` or a `>`.
+/// `export` and `set` (`env.commands.export`). `None` with no argument, for an argument with no
+/// `=` that holds a `|` or a `>`, and for one whose name is empty, as `export =3`
+/// (`env.commands.export.empty`).
 fn export(interp: &mut Interp, argument: Argument<'_>) -> Option<i32> {
     let argument = argument.filter(|argument| !argument.is_empty())?;
     let Some(equals) = argument.iter().position(|&byte| byte == b'=') else {
@@ -135,10 +136,11 @@ fn export(interp: &mut Interp, argument: Argument<'_>) -> Option<i32> {
         return (!piped).then_some(0);
     };
     let (name, value) = (&argument[..equals], &argument[equals + 1..]);
-    if !name.is_empty() {
-        let value = expand(value, |name| interp.env_get(name));
-        interp.env_set(name, Some(value));
+    if name.is_empty() {
+        return None;
     }
+    let value = expand(value, |name| interp.env_get(name));
+    interp.env_set(name, Some(value));
     Some(0)
 }
 
