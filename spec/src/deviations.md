@@ -706,10 +706,10 @@ for the objects it hands to Java, can use it from any other
 ## 86. The API daemon
 
 The rxapi daemon starts only when a program first needs it, and prints its
-own messages. ooRexx starts it with every interpreter. The daemon runs
-detached, in a session of its own, and is no child of the program that started
-it; the one ooRexx starts is a child of that interpreter's process. Ruled by
-the owner on 2026-12-15 (#864).
+own messages. ooRexx starts it with every interpreter. Ruled by the owner on
+2026-12-15 (#864). The daemon runs detached, in a session of its own, and is
+no child of the program that started it, as ooRexx's is; narrowed to the start
+and the messages (ooRexx r14252, upstream bug #2277).
 
 Its directory (`REXX_API_DIR`) has to belong to the user and give no access
 to anyone else. A directory the group or others can use is refused, and the
