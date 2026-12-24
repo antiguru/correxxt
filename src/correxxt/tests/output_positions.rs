@@ -176,7 +176,8 @@ fn a_line_is_where_lineout_writes() {
 
 /// In a file that is open for writing only no line can be found. The line after those that the
 /// stream has written with LINEOUT, or any after it, is where the last of them ended, and an earlier
-/// one the start, from where they are counted anew (`r[bif.index.stream.transient]`).
+/// one the start, from where they are counted anew (`r[bif.index.stream.counted.own]`).
+// spec: bif.index.stream.counted.own
 #[test]
 fn a_line_past_those_written_follows_them_in_an_output_that_cannot_be_read() {
     // The file for line 1, for line 2, and for the rest.
@@ -230,7 +231,8 @@ s~lineOut('Y')",
 
 /// SAY, `.stdout`, `.output`, and CHAROUT and LINEOUT that name no other stream write to one output
 /// in a file by `>`. Its lines are those that a SAY or a LINEOUT has written, whatever a line holds,
-/// and what else is written there is no line (`r[bif.index.stream.transient]`).
+/// and what else is written there is no line (`r[bif.index.stream.counted]`).
+// spec: bif.index.stream.counted
 #[test]
 fn a_line_of_the_programs_own_output_counts_what_say_and_lineout_wrote() {
     let after_two = ["C\nB\n", "C\nB\n", "A\nB\nC\n", "A\nB\nC\n"];
@@ -350,7 +352,9 @@ s~lineOut('four'); .error~charOut(a s~query('position write line'))",
 }
 
 /// What a `HANDLE:1` stream writes isn't written over by another stream on standard output that
-/// goes back in the file, nor by that stream's first write.
+/// goes back in the file, nor by that stream's first write. No rule promises that
+/// (`r[bif.index.stream.shared]`).
+// spec: bif.index.stream.shared
 #[test]
 fn what_a_handle_stream_writes_beside_another_one_stays() {
     // What has to be in the file for each `n`, in an order that is left open.
