@@ -3,6 +3,7 @@ element: "SysGetMessage"
 kind: function
 syntax: "SysGetMessage(num [, filename [, str]...])"
 rexxref: "Rexx Utilities (RexxUtil) > SysGetMessage (Unix-like systems only)"
+deviations: [279]
 ---
 
 # SysGetMessage
@@ -307,5 +308,36 @@ first [A] [] %s
 1
 first [A] [] %s
 1
+1
+```
+
+## Deviations
+
+r[util.sysgetmessage.deviation.279]
+[The damaged-catalog rule](r:util.sysgetmessage.damaged) holds for a catalog
+that `NLSPATH` finds for a name with no slash as for one named by its path:
+the call answers the text that says the catalog is damaged. ooRexx tells a
+damaged catalog apart only for a name with a slash. For one that `NLSPATH`
+finds, it answers the message it reads there, says that the catalog or the
+message is not found, or ends, depending on the damage (Deviation 279).
+
+```rexx
+call lineout 'c7zqdmg.msg', '$set 1'
+call lineout 'c7zqdmg.msg', '1 first'
+call lineout 'c7zqdmg.msg'
+address system 'gencat c7zqdmg.cat c7zqdmg.msg'
+call value 'NLSPATH', directory()'/%N', 'ENVIRONMENT'
+say SysGetMessage(1, 'c7zqdmg.cat')
+s = .stream~new('c7zqdmg.cat'); sound = s~charin(1, s~chars); s~close
+call SysFileDelete 'c7zqdmg.cat'
+call charout 'c7zqdmg.cat', sound || 'x'
+call charout 'c7zqdmg.cat'
+say (SysGetMessage(1, 'c7zqdmg.cat') == SysGetMessage(1, './c7zqdmg.cat'))
+call SysFileDelete 'c7zqdmg.msg'
+call SysFileDelete 'c7zqdmg.cat'
+```
+
+```output
+first
 1
 ```

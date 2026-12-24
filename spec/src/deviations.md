@@ -2768,3 +2768,28 @@ writes there stays ([rule](r:bif.stream.deviation.276)). Without `NOBUFFER`,
 ooRexx loses what was written after the last `FLUSH` or `CLOSE` of the stream
 when the program ends: all of a short output, and the end of a long one. Ruled
 by the owner on 2026-12-24 (#2213).
+
+## 277. rexxc says that a full disk took the output
+
+`rexxc` whose output file cannot be written, as on a full disk or to
+`/dev/full`, ends with the error `3.902` and the status 253
+([rule](r:env.invocation.deviation.277)). ooRexx says nothing and ends with 0,
+though the file holds nothing of the image. Ruled by the owner on 2026-12-24.
+
+## 278. The trace setting `?` of a package
+
+`options('Trace', '?')` of a package answers the setting before it and sets
+the package to NORMAL, which a later `options('Trace')` answers
+([rule](r:class.package.options.deviation.278)). ooRexx sets the same untraced
+setting, so that code of the package then runs untraced on both, but
+`options('Trace')` answers it as `?n/a?`. Ruled by the owner on 2026-12-24.
+
+## 279. A damaged catalog that NLSPATH finds
+
+A damaged catalog is told apart however it was found: one that `NLSPATH` finds
+for a name with no slash answers the text for a damaged catalog, as one named
+by its path does ([rule](r:util.sysgetmessage.deviation.279)). ooRexx tells a
+damaged catalog apart only for a name with a slash. For one that `NLSPATH`
+finds, it answers the message it reads there, says that the catalog or the
+message is not found, or ends, depending on the damage. Ruled by the owner on
+2026-12-24.
