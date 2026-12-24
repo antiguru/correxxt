@@ -2531,10 +2531,7 @@ impl Interp {
                     Err(failure) => LibraryLoad::Raised(failure),
                 }
             }
-            Ok(None) => {
-                self.libraries.missed(name);
-                LibraryLoad::Missing
-            }
+            Ok(None) => LibraryLoad::Missing,
             Err(mut refused) => {
                 refused.library.keep_thread_context(&self.thread_context());
                 // A refused library runs no loader, so nothing waits on it.

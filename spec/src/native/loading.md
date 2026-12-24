@@ -340,12 +340,17 @@ programs in one process through the `correxxt` Rust crate runs each as an
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as [the shared-load
 rule](r:native.loading.shared) says, so a library is loaded once for all of
-them, and its unloader runs at the end of whichever of them ends last.
+them, and its unloader runs at the end of whichever of them ends last. No rule
+fixes the order in which one termination runs the unloaders of several libraries.
 
 > **Note.** For example, the host of the [shared-load
 > example](r:native.loading.shared) terminates the first instance and then the
 > second. The test library prints `unloader` once, while the second instance
 > is terminated.
+>
+> With up to 16 libraries, correxxt runs the unloaders in the order that ooRexx
+> has. With more of them ooRexx can have another one. A library should not rely on
+> any order.
 
 r[native.loading.again]
 The last live instance of a process stays live until the unloaders its
