@@ -1602,9 +1602,10 @@ where it sets, gets or drops the variable or asks for a reference to it, with
 [certain names only](r:native.calls.guard.names), where it asks for its
 `CSELF`, and, before its code runs, where it declares a `CSELF` argument. A
 native method, guarded or not, also takes the lock where it asks for it, as
-`GUARD ON` does. It holds the lock until it ends or gives it up; once it has
-given the lock up, using an object variable does not take it again. An
-unguarded method uses object variables without the lock. Each trial of the
+`GUARD ON` does. It holds the lock until it ends or gives it up. Once it has
+given up a lock it held, using an object variable does not take the lock
+again; giving it up before it holds it changes nothing. An unguarded method
+uses object variables without the lock. Each trial of the
 example starts a guarded method of the object on another activity from every
 message the native method sends, and says whether that method could run before
 the message ended.

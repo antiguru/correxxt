@@ -812,8 +812,7 @@ fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
 /// waits for a file that the started `T` writes, which it does only once a thread serves the
 /// call's vacancy, and then sends `INNER`, which raises a flag and waits in `MEETAGAIN` for the
 /// started `W`, which waits on the flag under a guard and so runs only while `INNER` blocks.
-/// `T` goes on running until main is done, so that it, not `W`, is the activity that ran last
-/// when the callback began, which stays stopped until the callback returns (#2080).
+/// `T` goes on until main is done, so an activity besides `W` is alive as the callback begins.
 // spec: native.threads.blocking
 #[test]
 fn a_blocking_call_in_a_callback_of_a_served_call_runs_the_others() {

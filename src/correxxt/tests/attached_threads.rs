@@ -961,6 +961,48 @@ fn an_activity_a_callback_stopped_goes_on_in_its_own_callback() {
     );
 }
 
+/// A guarded library method sends its own object a guarded message after another activity took the
+/// object's lock. The message waits, and the activity, which was asleep as the message was sent,
+/// goes on beside it and gives the lock up.
+// spec: native.threads.blocking
+#[test]
+fn a_callback_waits_for_a_lock_that_a_sleeping_activity_holds() {
+    assert_eq!(
+        run("attach-tellself", "tellself.rex"),
+        ("tell\ndone\nheld\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// An activity that is asleep as a call's callback begins wakes and runs while a library call that
+/// the callback makes blocks.
+// spec: native.threads.blocking
+#[test]
+fn a_sleeping_activity_goes_on_while_a_callbacks_own_call_blocks() {
+    assert_eq!(
+        run("attach-sleeper", "sleeper.rex"),
+        (
+            "woke while the callback blocked: 1\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// An activity's refusal while a library call that a callback makes blocks reaches the main
+/// program, which waits for that activity's result: the program ends with it.
+#[test]
+fn a_refusal_beside_a_blocked_callback_ends_the_program() {
+    assert_eq!(
+        run_ours("attach-lostrefusal", "lostrefusal.rex"),
+        (
+            String::new(),
+            "correxxt: an entry-method assignment to \"ZZZ\" with no value is not implemented\n"
+                .to_owned(),
+            120
+        )
+    );
+}
+
 /// A guarded method of the extension takes its lock at its first use of an object variable or where
 /// it asks for it, holds it until it gives it up, and does not take it for a name no variable can
 /// have. The first message starts the program's second activity, while the call holds the lock.
