@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="symbols"><a class="header" href="#symbols">Symbols</a></h1>
 <p class="references">ANSI: 6.2.2, 6.2.1.1, 6.2.1.2, 7.2; rexxref: General Concepts &gt; Structure and General Syntax &gt; Tokens</p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-270">D270</a></p>
 <p>A symbol is a token written without quotes from letters, digits and a few
 marks. It plays one of three roles: a name for a variable, a constant whose
 value is its own text, or a name that the environment of the program resolves.
@@ -277,7 +278,9 @@ say a a. a.b
 <div class="rule" id="r-lex.symbols.environment"><a href="#r-lex.symbols.environment">[lex.symbols.environment]</a></div>
 <p>A symbol that starts with a period is an environment symbol, unless it is
 just the period or has the form of a <a href="#r-lex.symbols.number">number</a>, as <code>.5</code>
-and <code>.5e1</code> do: those two are constant symbols. The characters after the
+and <code>.5e1</code> do: those two are constant symbols. A number that starts with a
+period and is followed by an <code>E</code> with nothing after it, such as <code>.5e</code>, is a
+constant symbol too, though it is no number. The characters after the
 period, in upper case, are the name that the environment of the program
 looks up. When the lookup finds an object, that is the value of the symbol,
 and when it finds none, the value is the symbol's own characters in upper
@@ -288,6 +291,9 @@ the environment chapter</a>.</p>
 <pre><code class="language-rexx">.environment['WIDGET'] = 'found'
 say .widget .Widget .nosuch
 say . .5 .5e1 + 0
+.environment['5E'] = 'found'
+.environment['5EX'] = 'found'
+say .5e .5ex
 call try ".widget = 2"
 call try ".5 = 2"
 call try ". = 2"
@@ -300,9 +306,30 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">found found .NOSUCH
 . .5 5
+.5E found
 31.3
 31.3
 31.3
+</code></pre>
+<div class="rule" id="r-lex.symbols.deviation.270"><a href="#r-lex.symbols.deviation.270">[lex.symbols.deviation.270]</a> <a class="deviation-link" href="../deviations.html#deviation-270">Deviation 270</a></div>
+<p>A plus or minus sign after such an <code>E</code> with no digits is an operator, and the
+symbol before it stays a constant symbol, so <code>.5E+a</code> raises <code>SYNTAX 41.1</code>. ooRexx
+looks the symbol up there when the sign is right after the <code>E</code> and no digit
+follows it, so an entry of <code>.local</code> or <code>.environment</code> named <code>5E</code> is its value.</p>
+<pre><code class="language-rexx">.local['5E'] = 5
+a = 4
+call try '.5E + a'
+call try '.5E+a'
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">41.1 &lt;= .5E + a
+41.1 &lt;= .5E+a
 </code></pre>
 <div class="rule" id="r-lex.symbols.length"><a href="#r-lex.symbols.length">[lex.symbols.length]</a></div>
 <p>A symbol is at most 250 characters, counted as it is written: the stem, the

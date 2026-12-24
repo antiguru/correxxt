@@ -414,13 +414,17 @@ o
 <div class="rule" id="r-instr.interpret.labels"><a href="#r-instr.interpret.labels">[instr.interpret.labels]</a></div>
 <p>The text may not hold a label or a directive. A label raises <code>SYNTAX 47.1</code>, as
 <a href="../lexical/clauses.html#r-lex.clauses.label">the label rule</a> says, and a clause that starts with <code>::</code>
-raises <code>SYNTAX 99.914</code>, wherever in the text it stands. Both are raised before
-any clause of the text runs.</p>
+raises <code>SYNTAX 99.914</code>, wherever in the text it stands. Where a THEN is due, or an
+instruction after a THEN, an ELSE, an OTHERWISE or a FINALLY, the <code>::</code> raises
+<a href="trace.html#r-instr.trace.text.error">what it raises there in a program</a>. All are raised
+before any clause of the text runs.</p>
 <pre><code class="language-rexx">call try 'say "first"; lab: say 2'
 call try 'lab:'
 call try '::class foo'
 call try 'say "first"; ::method m'
 call try '::requires "x.rex"'
+call try 'if 1 then ::routine r'
+call try 'if 1; ::routine r'
 exit
 try:
   signal on syntax name e
@@ -435,6 +439,8 @@ e: say condition('o')~code '&lt;=' arg(1)
 99.914 &lt;= ::class foo
 99.914 &lt;= say "first"; ::method m
 99.914 &lt;= ::requires "x.rex"
+14.3 &lt;= if 1 then ::routine r
+18.1 &lt;= if 1; ::routine r
 </code></pre>
 <h2 id="leaving-the-text"><a class="header" href="#leaving-the-text">Leaving the text</a></h2>
 <div class="rule" id="r-instr.interpret.transfer"><a href="#r-instr.interpret.transfer">[instr.interpret.transfer]</a></div>

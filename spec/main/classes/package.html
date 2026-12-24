@@ -2474,8 +2474,9 @@ what the directive <a href="../directives/options.html#r-dir.options.condition">
 <code>Prolog</code> or <code>Noprolog</code>; and <code>Trace</code>, one of the settings of
 <a href="../directives/options.html#r-dir.options.trace">the trace rule</a>. The answer for an option is the string
 of its setting in upper case, <code>INHERIT</code>, <code>NOINHERIT</code>, <code>CONDITION</code>, <code>SYNTAX</code>,
-<code>PROLOG</code> or <code>NOPROLOG</code>, and the full name of a trace setting; a number is a
-decimal string. The second argument raises an error when it is not an
+<code>PROLOG</code> or <code>NOPROLOG</code>, and for a trace setting <code>ALL</code>, <code>COMMANDS</code>, <code>ERROR</code>,
+<code>FAILURE</code>, <code>INTERMEDIATES</code>, <code>LABELS</code>, <code>NORMAL</code>, <code>OFF</code> or <code>RESULTS</code>; a number is
+a decimal string. The second argument raises an error when it is not an
 acceptable value: <code>SYNTAX 88.908</code> for the null string, <code>88.909</code> for <code>.nil</code>,
 <code>93.905</code> for a <code>Digits</code> value that is not a whole number, <code>93.907</code> when it is
 a whole number that is less than 1, <code>93.906</code> for a <code>Fuzz</code> value that is not a

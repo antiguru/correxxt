@@ -2501,6 +2501,12 @@ INTERPRET clause had, so the clauses from the label on stand as far to the
 right as the block that the INTERPRET stood in, although the block is no longer
 open. Ruled by the owner on 2026-12-23 (#2105).</p>
 <p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.269"><code>instr.trace.deviation.269</code></a>.</p>
+<h2 id="deviation-270"><a class="header" href="#deviation-270">270. A sign after a number that ends with its E</a></h2>
+<p>A symbol of a period, digits and an <code>E</code> with nothing after it, such as <code>.5E</code>,
+is a constant symbol wherever it stands (<a href="lexical/symbols.html#r-lex.symbols.deviation.270">rule</a>).
+In ooRexx it is one too, except right before a sign that no digit follows:
+<code>.5E+a</code> looks up an entry of the environment named <code>5E</code> there and uses its value.</p>
+<p class="deviation-uses">Stated in <a href="lexical/symbols.html#r-lex.symbols.deviation.270"><code>lex.symbols.deviation.270</code></a>.</p>
 
                     </main>
 

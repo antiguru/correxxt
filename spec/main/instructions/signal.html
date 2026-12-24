@@ -743,11 +743,11 @@ LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX or ANY, or USER
 followed by the name of a user condition, which is a symbol read as a constant
 in upper case, so <code>user foo</code> names the condition <code>USER FOO</code>, and not a string.
 ON may be followed by <code>NAME</code> and a label, a symbol or a string, that the trap
-goes to, and the default label is the name of the condition. The label is not
-looked for when the trap is enabled, so an ON for a label that does not exist
-is not an error then. What a trap does when its condition occurs, and the role
-of the label, are the subject of <a href="../conditions/traps.html">the conditions
-chapter</a>. OFF takes no NAME.</p>
+goes to, and the default label is the name of the condition, for a user
+condition the name after USER. The label is not looked for when the trap is
+enabled, so an ON for a label that does not exist is not an error then. What a
+trap does when its condition occurs, and the role of the label, are the subject
+of <a href="../conditions/traps.html">the conditions chapter</a>. OFF takes no NAME.</p>
 <pre><code class="language-rexx">do c over .array~of('error', 'failure', 'halt', 'lostdigits',,
     'nomethod', 'nostring', 'notready', 'novalue', 'syntax', 'any')
   interpret 'signal on' c
@@ -778,11 +778,15 @@ done
 <pre><code class="language-rexx">signal on user foo name h
 call raiser
 h: say condition('c')
+signal on user foo
+call raiser
+foo: say 'at FOO'
 exit
 ::routine raiser
   raise user foo
 </code></pre>
 <pre><code class="language-output">USER FOO
+at FOO
 </code></pre>
 <div class="rule" id="r-instr.signal.on.error"><a href="#r-instr.signal.on.error">[instr.signal.on.error]</a></div>
 <p>The errors of the ON and OFF forms are found when the program is read. A

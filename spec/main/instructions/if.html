@@ -223,7 +223,8 @@ end
 <p>THEN may begin a later clause than the expression. Any number of null clauses
 may stand between the expression and THEN, so a line end, a semicolon, blank
 lines and comments there do not end the IF, and a THEN on the next line
-belongs to the IF above it. The same holds for the WHEN of a
+belongs to the IF above it. A label is no null clause: one in place of the THEN
+raises <code>SYNTAX 18.1</code>, in the text of INTERPRET too. The same holds for the WHEN of a
 <a href="select.html#r-instr.select.run">SELECT</a>. The null clauses after THEN are the subject of
 <a href="#r-instr.if.branch">the rule for branches</a>.</p>
 <pre><code class="language-rexx">if 1
@@ -234,11 +235,15 @@ if 1 /* c */
 
   /* c2 */
 then say 'd'
+signal on syntax name e
+interpret 'if 1; lab: then say "e"'
+e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">a
 b
 c
 d
+18.1
 </code></pre>
 <h2 id="the-value"><a class="header" href="#the-value">The value</a></h2>
 <div class="rule" id="r-instr.if.value"><a href="#r-instr.if.value">[instr.if.value]</a></div>

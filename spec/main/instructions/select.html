@@ -463,7 +463,8 @@ select; when 1 then nop; end 5 =&gt; 10.7
 <p>Between the SELECT and its OTHERWISE or END, the only clauses are WHEN
 clauses with their instruction, and null clauses. A label there raises
 <code>SYNTAX 47.4</code> when the program is read, as <a href="../lexical/clauses.html#r-lex.clauses.label">the label
-rule</a> says. The instruction after a THEN
+rule</a> says, which also names the one place where a label
+may stand. The instruction after a THEN
 is one instruction, which may be a DO group, an IF or another SELECT, so a
 second instruction raises <code>SYNTAX 7.2</code> when the program is read. In an IF in
 the instruction, an ELSE that follows pairs with that IF, as <a href="if.html#r-instr.if.else">the ELSE

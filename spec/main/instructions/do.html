@@ -652,7 +652,9 @@ m n
 method answers something else, raises <code>SYNTAX 98.913</code>. A FOR phrase may follow
 the expression, and its count is checked as for a count loop, with
 <code>SYNTAX 26.3</code>. A TO or a BY phrase after the FOR raises <code>SYNTAX 25.927</code>, as
-<a href="#r-instr.do.deviation.38">Deviation 38</a> says.</p>
+<a href="#r-instr.do.deviation.38">Deviation 38</a> says, and a second FOR raises
+<code>SYNTAX 27.902</code>. Before the FOR, <code>to</code> and <code>by</code> are ordinary symbols of the
+expression.</p>
 <pre><code class="language-rexx">a = .array~of(1, 2, 3)
 do e over a for 2
   say 'for' e
@@ -661,6 +663,9 @@ call try 'do e over .object~new; end'
 call try 'do e over .nilmaker~new; end'
 call try 'do e over a for 1.5; end'
 call try 'do e over a for -1; end'
+call try 'do e over a for 1 for 2; end'
+to = 'last'
+call try 'do e over "the" to; say e; end'
 exit
 try:
   signal on syntax name e
@@ -679,6 +684,9 @@ do e over .object~new; end =&gt; 98.913
 do e over .nilmaker~new; end =&gt; 98.913
 do e over a for 1.5; end =&gt; 26.3
 do e over a for -1; end =&gt; 26.3
+do e over a for 1 for 2; end =&gt; 27.902
+the last
+do e over "the" to; say e; end =&gt; ok
 </code></pre>
 <div class="rule" id="r-instr.do.with"><a href="#r-instr.do.with">[instr.do.with]</a></div>
 <p><code>DO WITH INDEX name ITEM name OVER expression</code> runs the block once for each

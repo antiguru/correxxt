@@ -569,9 +569,10 @@ ab|cdef
 <div class="rule" id="r-parse.patterns.syntax"><a href="#r-parse.patterns.syntax">[parse.patterns.syntax]</a></div>
 <p>A template is checked when the program is read. A token that cannot be part of
 a template, such as <code>*</code>, <code>||</code>, <code>&gt;&gt;</code> or <code>&gt;=</code>, raises <code>SYNTAX 38.1</code>. A sign,
-<code>=</code>, <code>&gt;</code> or <code>&lt;</code> followed by any token other than a number or an opening
-parenthesis, a comma or a symbol that does not start with a digit or a period
-among them, raises <code>SYNTAX 38.2</code>, and one that is the last token of the clause
+<code>=</code>, <code>&gt;</code> or <code>&lt;</code> followed by any token other than a symbol that starts with a
+digit or a period, or an opening parenthesis, raises <code>SYNTAX 38.2</code>, a comma and
+any other symbol among them. A symbol such as <code>.p</code> there gives the position by
+<a href="../lexical/symbols.html#r-lex.symbols.environment">its value</a>. One of these characters that is the last token of the clause
 raises <code>SYNTAX 38.901</code>. (A <code>-</code> that ends a line is a
 <a href="../lexical/clauses.html#r-lex.clauses.continuation">continuation</a> and not a template token.) A
 program file that holds any of these does not run at all, and its exit code is
@@ -592,7 +593,8 @@ parse value 'abc' with u &gt;
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
 <p class="example-status">No output. Exit code 218.</p>
-<pre><code class="language-rexx">call try 'u * v'
+<pre><code class="language-rexx">.local['P'] = 3
+call try 'u * v'
 call try 'u || v'
 call try 'u &gt;&gt; v'
 call try 'u =n v'
@@ -602,6 +604,7 @@ call try 'u &lt; , v'
 call try 'u 3 = v'
 call try 'u + (1) v'
 call try 'u &gt;(1) v'
+call try '1 u + .p v'
 call try 'u +'
 call try 'u 3 ='
 call try 'u &lt;'
@@ -624,6 +627,7 @@ e: say condition('o')~code '&lt;=' arg(1)
 38.2 &lt;= u 3 = v
 ok u + (1) v
 ok u &gt;(1) v
+ok 1 u + .p v
 38.901 &lt;= u +
 38.901 &lt;= u 3 =
 38.901 &lt;= u &lt;

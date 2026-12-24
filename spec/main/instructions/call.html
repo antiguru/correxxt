@@ -457,8 +457,9 @@ two lines 10
 <p><code>CALL namespace:name</code> evaluates its arguments from left to right, then looks
 up the namespace and the routine it makes visible as <a href="../directives/requires.html#r-dir.requires.namespace.lookup">the namespace lookup
 rule</a> says. A change to the namespace made
-by an argument is seen by the lookup. The call sets or drops <code>RESULT</code> as
-<a href="#r-instr.call.result">the result rule</a> says.</p>
+by an argument is seen by the lookup. ON and OFF are names of a namespace too
+when a colon follows them. The call sets or drops <code>RESULT</code> as <a href="#r-instr.call.result">the result
+rule</a> says.</p>
 <pre><code class="language-rexx">p = .context~package
 first = .package~new('first', .array~of('::routine f public', "return 'first'"))
 second = .package~new('second', .array~of('::routine f public', -
@@ -516,12 +517,12 @@ disables it, and neither calls a routine. The condition is ERROR, FAILURE,
 HALT or NOTREADY, or ANY, or USER followed by the name of a user condition, a
 symbol read as a constant in upper case, not a string. ON may be followed by
 <code>NAME</code> and a routine name, a symbol or a string, and the default name is the
-name of the condition. The routine is not looked for when the trap is enabled,
-so a CALL ON for a name that is not a routine is not an error then. What a
-trap does when its condition occurs belongs to <a href="../conditions/traps.html">the chapter on
-conditions</a>. The conditions that only SIGNAL can trap
-are not accepted: NOVALUE, SYNTAX, LOSTDIGITS, NOMETHOD and NOSTRING raise
-<code>SYNTAX 25.1</code> after ON and <code>25.2</code> after OFF.</p>
+name of the condition, for a user condition the name after USER. The routine is
+not looked for when the trap is enabled, so a CALL ON for a name that is not a
+routine is not an error then. What a trap does when its condition occurs
+belongs to <a href="../conditions/traps.html">the chapter on conditions</a>. The conditions
+that only SIGNAL can trap are not accepted: NOVALUE, SYNTAX, LOSTDIGITS,
+NOMETHOD and NOSTRING raise <code>SYNTAX 25.1</code> after ON and <code>25.2</code> after OFF.</p>
 <pre><code class="language-rexx">do c over .array~of('error', 'failure', 'halt', 'notready', 'any')
   interpret 'call on' c
   interpret 'call off' c
@@ -531,15 +532,21 @@ call on user foo name lbl
 call off user foo
 call on error name nolabel
 call off error
+call on user foo
+call raiser
 say 'done'
 exit
 lbl: return
+foo: say 'at FOO'; return
+::routine raiser
+  raise user foo
 </code></pre>
 <pre><code class="language-output">error on and off
 failure on and off
 halt on and off
 notready on and off
 any on and off
+at FOO
 done
 </code></pre>
 <div class="rule" id="r-instr.call.on.receiver"><a href="#r-instr.call.on.receiver">[instr.call.on.receiver]</a></div>
@@ -592,6 +599,8 @@ call try 'call on error name'
 call try 'call on error name lbl extra'
 call try 'call off error name lbl'
 call try 'call on error lbl'
+call try 'call on : x'
+call try 'call off :'
 exit
 try:
   signal on syntax name e
@@ -613,6 +622,8 @@ call on error name =&gt; 19.3
 call on error name lbl extra =&gt; 21.903
 call off error name lbl =&gt; 21.904
 call on error lbl =&gt; 25.914
+call on : x =&gt; 98.987
+call off : =&gt; 20.922
 </code></pre>
 
                     </main>

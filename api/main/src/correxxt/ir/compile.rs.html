@@ -2931,10 +2931,10 @@
 <a href=#2931 id=2931 data-nosnippet>2931</a><span class="doccomment">/// Whether `parse` is `PARSE VAR name w1 ... rest` with no message-term
 <a href=#2932 id=2932 data-nosnippet>2932</a>/// target, which the template engine has a walk of its own for.
 <a href=#2933 id=2933 data-nosnippet>2933</a></span><span class="kw">fn </span>engine_words(exprs: <span class="kw-2">&amp;</span>Exprs, parse: <span class="kw-2">&amp;</span>correxxt_parse::Parse) -&gt; bool {
-<a href=#2934 id=2934 data-nosnippet>2934</a>    <span class="kw">use </span>correxxt_parse::TriggerKind;
+<a href=#2934 id=2934 data-nosnippet>2934</a>    <span class="kw">use </span>correxxt_parse::TriggerPlace;
 <a href=#2935 id=2935 data-nosnippet>2935</a>    <span class="macro">matches!</span>(
 <a href=#2936 id=2936 data-nosnippet>2936</a>        parse.template.as_slice(),
-<a href=#2937 id=2937 data-nosnippet>2937</a>        [<span class="prelude-val">Some</span>(trigger)] <span class="kw">if </span>trigger.kind == TriggerKind::End
+<a href=#2937 id=2937 data-nosnippet>2937</a>        [<span class="prelude-val">Some</span>(trigger)] <span class="kw">if </span>trigger.place == TriggerPlace::Rest
 <a href=#2938 id=2938 data-nosnippet>2938</a>            &amp;&amp; !trigger.targets.iter().flatten().any(|<span class="kw-2">&amp;</span>target| message_target(exprs, target))
 <a href=#2939 id=2939 data-nosnippet>2939</a>    )
 <a href=#2940 id=2940 data-nosnippet>2940</a>}
@@ -2998,8 +2998,8 @@
 <a href=#2998 id=2998 data-nosnippet>2998</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;ExprRef&lt;<span class="lifetime">'a</span>&gt;&gt; {
 <a href=#2999 id=2999 data-nosnippet>2999</a>        entry
 <a href=#3000 id=3000 data-nosnippet>3000</a>            .as_ref()
-<a href=#3001 id=3001 data-nosnippet>3001</a>            .and_then(|trigger| trigger.value.as_ref())
-<a href=#3002 id=3002 data-nosnippet>3002</a>            .map(|operand| body.expr(<span class="kw-2">*</span>operand))
+<a href=#3001 id=3001 data-nosnippet>3001</a>            .and_then(|trigger| trigger.place.expression())
+<a href=#3002 id=3002 data-nosnippet>3002</a>            .map(|operand| body.expr(operand))
 <a href=#3003 id=3003 data-nosnippet>3003</a>            .filter(|operand| {
 <a href=#3004 id=3004 data-nosnippet>3004</a>                !<span class="macro">matches!</span>(
 <a href=#3005 id=3005 data-nosnippet>3005</a>                    operand.kind(),

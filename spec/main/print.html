@@ -1759,6 +1759,7 @@ e: say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="symbols"><a class="header" href="#symbols">Symbols</a></h1>
 <p class="references">ANSI: 6.2.2, 6.2.1.1, 6.2.1.2, 7.2; rexxref: General Concepts &gt; Structure and General Syntax &gt; Tokens</p>
+<p class="deviations">Deviations: <a href="lexical/../deviations.html#deviation-270">D270</a></p>
 <p>A symbol is a token written without quotes from letters, digits and a few
 marks. It plays one of three roles: a name for a variable, a constant whose
 value is its own text, or a name that the environment of the program resolves.
@@ -1861,7 +1862,9 @@ say a a. a.b
 <div class="rule" id="r-lex.symbols.environment"><a href="lexical/symbols.html#r-lex.symbols.environment">[lex.symbols.environment]</a></div>
 <p>A symbol that starts with a period is an environment symbol, unless it is
 just the period or has the form of a <a href="lexical/symbols.html#r-lex.symbols.number">number</a>, as <code>.5</code>
-and <code>.5e1</code> do: those two are constant symbols. The characters after the
+and <code>.5e1</code> do: those two are constant symbols. A number that starts with a
+period and is followed by an <code>E</code> with nothing after it, such as <code>.5e</code>, is a
+constant symbol too, though it is no number. The characters after the
 period, in upper case, are the name that the environment of the program
 looks up. When the lookup finds an object, that is the value of the symbol,
 and when it finds none, the value is the symbol's own characters in upper
@@ -1872,6 +1875,9 @@ the environment chapter</a>.</p>
 <pre><code class="language-rexx">.environment['WIDGET'] = 'found'
 say .widget .Widget .nosuch
 say . .5 .5e1 + 0
+.environment['5E'] = 'found'
+.environment['5EX'] = 'found'
+say .5e .5ex
 call try ".widget = 2"
 call try ".5 = 2"
 call try ". = 2"
@@ -1884,9 +1890,30 @@ e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">found found .NOSUCH
 . .5 5
+.5E found
 31.3
 31.3
 31.3
+</code></pre>
+<div class="rule" id="r-lex.symbols.deviation.270"><a href="lexical/symbols.html#r-lex.symbols.deviation.270">[lex.symbols.deviation.270]</a> <a class="deviation-link" href="lexical/../deviations.html#deviation-270">Deviation 270</a></div>
+<p>A plus or minus sign after such an <code>E</code> with no digits is an operator, and the
+symbol before it stays a constant symbol, so <code>.5E+a</code> raises <code>SYNTAX 41.1</code>. ooRexx
+looks the symbol up there when the sign is right after the <code>E</code> and no digit
+follows it, so an entry of <code>.local</code> or <code>.environment</code> named <code>5E</code> is its value.</p>
+<pre><code class="language-rexx">.local['5E'] = 5
+a = 4
+call try '.5E + a'
+call try '.5E+a'
+exit
+try:
+  signal on syntax name e
+  interpret 'say' arg(1)
+  return
+e: say condition('o')~code '&lt;=' arg(1)
+  return
+</code></pre>
+<pre><code class="language-output">41.1 &lt;= .5E + a
+41.1 &lt;= .5E+a
 </code></pre>
 <div class="rule" id="r-lex.symbols.length"><a href="lexical/symbols.html#r-lex.symbols.length">[lex.symbols.length]</a></div>
 <p>A symbol is at most 250 characters, counted as it is written: the stem, the
@@ -2202,9 +2229,15 @@ and <a href="lexical/index.html#r-lex.index.read-first">ends</a> with the exit c
 <a href="lexical/../instructions/select.html">SELECT</a> body raises <code>SYNTAX 47.2</code>, <code>47.3</code> or
 <code>47.4</code> when the program is read, except a label that stands right after the
 instruction of a THEN with no ELSE in a DO, LOOP, OTHERWISE, CATCH or FINALLY
-body, which is read as a label of that body. A label in the text given to
-<a href="lexical/../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that holds only labels has no clause to
-run, so it ends at once with no output and the exit code 0.</p>
+body, which is read as a label of that body, and one right after an IF with no
+ELSE that is the instruction of a WHEN, where the next WHEN could stand. When
+the expression of that WHEN is false, control goes on after the label. An ELSE
+after such a label raises <code>SYNTAX 47.3</code>. The message of these errors names the
+first token since the last semicolon or line end before the label, and for that
+ELSE the ELSE. A label in the text given to
+<a href="lexical/../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that
+holds only labels has no clause to run, so it ends at once with no output and
+the exit code 0.</p>
 <pre><code class="language-rexx">go : /* c */ say 'a'
 1: say 'b'
 .x: y.1: say 'c'
@@ -2273,6 +2306,35 @@ interpret 'lab: say 1'
 e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">47.1
+</code></pre>
+<pre><code class="language-rexx">select
+  when 1 then
+    if 1 then say 'a'
+  lab:
+  when 2 then say 'b'
+end
+call try 'do; if 1 then nop; a: nop; end'
+call try 'do; a: nop; end'
+call try 'select; when 1 then nop; a: when 2 then nop; end'
+call try 'select; when 1 then if 1 then nop; else nop; a: end'
+call try 'select; when 1 then if 1 then nop; a: else nop; end'
+call try 'if 1 then a: nop'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">a
+do; if 1 then nop; a: nop; end =&gt; ok
+do; a: nop; end =&gt; 47.2
+select; when 1 then nop; a: when 2 then nop; end =&gt; 47.4
+select; when 1 then if 1 then nop; else nop; a: end =&gt; 47.4
+select; when 1 then if 1 then nop; a: else nop; end =&gt; 47.3
+if 1 then a: nop =&gt; 47.3
 </code></pre>
 <h2 id="continuation"><a class="header" href="#continuation">Continuation</a></h2>
 <div class="rule" id="r-lex.clauses.continuation"><a href="lexical/clauses.html#r-lex.clauses.continuation">[lex.clauses.continuation]</a></div>
@@ -6573,7 +6635,8 @@ say b~items a~items
 <p>Syntax that does not fit the forms is found when the program is read, so a
 program file with one writes nothing and ends with the return code of the
 error. The subcodes show in INTERPRET text. <code>SYNTAX 35.914</code> is VALUE with no
-expression. <code>SYNTAX 20.933</code> is WITH with nothing after it, and <code>SYNTAX 20.932</code>
+expression. <code>SYNTAX 20.933</code> is WITH with nothing or something
+that is no symbol after it, and <code>SYNTAX 20.932</code>
 is STEM with no stem symbol. <code>SYNTAX 25.933</code> is a word that is not a type
 where the type is due, among them APPEND or REPLACE before NORMAL or before an
 input type, and the end of the clause; <code>SYNTAX 25.930</code>, <code>SYNTAX 25.931</code> and
@@ -6593,6 +6656,7 @@ address value
 <p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'address value'
 call try 'address system with'
+call try 'address system with "output" normal'
 call try 'address system with output foo'
 call try 'address system with output replace normal'
 call try 'address system with output stem o. error'
@@ -6616,6 +6680,7 @@ e: say arg(1) condition('o')~code
 </code></pre>
 <pre><code class="language-output">address value 35.914
 address system with 20.933
+address system with "output" normal 20.933
 address system with output foo 25.933
 address system with output replace normal 25.933
 address system with output stem o. error 25.933
@@ -7318,8 +7383,9 @@ two lines 10
 <p><code>CALL namespace:name</code> evaluates its arguments from left to right, then looks
 up the namespace and the routine it makes visible as <a href="instructions/../directives/requires.html#r-dir.requires.namespace.lookup">the namespace lookup
 rule</a> says. A change to the namespace made
-by an argument is seen by the lookup. The call sets or drops <code>RESULT</code> as
-<a href="instructions/call.html#r-instr.call.result">the result rule</a> says.</p>
+by an argument is seen by the lookup. ON and OFF are names of a namespace too
+when a colon follows them. The call sets or drops <code>RESULT</code> as <a href="instructions/call.html#r-instr.call.result">the result
+rule</a> says.</p>
 <pre><code class="language-rexx">p = .context~package
 first = .package~new('first', .array~of('::routine f public', "return 'first'"))
 second = .package~new('second', .array~of('::routine f public', -
@@ -7377,12 +7443,12 @@ disables it, and neither calls a routine. The condition is ERROR, FAILURE,
 HALT or NOTREADY, or ANY, or USER followed by the name of a user condition, a
 symbol read as a constant in upper case, not a string. ON may be followed by
 <code>NAME</code> and a routine name, a symbol or a string, and the default name is the
-name of the condition. The routine is not looked for when the trap is enabled,
-so a CALL ON for a name that is not a routine is not an error then. What a
-trap does when its condition occurs belongs to <a href="instructions/../conditions/traps.html">the chapter on
-conditions</a>. The conditions that only SIGNAL can trap
-are not accepted: NOVALUE, SYNTAX, LOSTDIGITS, NOMETHOD and NOSTRING raise
-<code>SYNTAX 25.1</code> after ON and <code>25.2</code> after OFF.</p>
+name of the condition, for a user condition the name after USER. The routine is
+not looked for when the trap is enabled, so a CALL ON for a name that is not a
+routine is not an error then. What a trap does when its condition occurs
+belongs to <a href="instructions/../conditions/traps.html">the chapter on conditions</a>. The conditions
+that only SIGNAL can trap are not accepted: NOVALUE, SYNTAX, LOSTDIGITS,
+NOMETHOD and NOSTRING raise <code>SYNTAX 25.1</code> after ON and <code>25.2</code> after OFF.</p>
 <pre><code class="language-rexx">do c over .array~of('error', 'failure', 'halt', 'notready', 'any')
   interpret 'call on' c
   interpret 'call off' c
@@ -7392,15 +7458,21 @@ call on user foo name lbl
 call off user foo
 call on error name nolabel
 call off error
+call on user foo
+call raiser
 say 'done'
 exit
 lbl: return
+foo: say 'at FOO'; return
+::routine raiser
+  raise user foo
 </code></pre>
 <pre><code class="language-output">error on and off
 failure on and off
 halt on and off
 notready on and off
 any on and off
+at FOO
 done
 </code></pre>
 <div class="rule" id="r-instr.call.on.receiver"><a href="instructions/call.html#r-instr.call.on.receiver">[instr.call.on.receiver]</a></div>
@@ -7453,6 +7525,8 @@ call try 'call on error name'
 call try 'call on error name lbl extra'
 call try 'call off error name lbl'
 call try 'call on error lbl'
+call try 'call on : x'
+call try 'call off :'
 exit
 try:
   signal on syntax name e
@@ -7474,6 +7548,8 @@ call on error name =&gt; 19.3
 call on error name lbl extra =&gt; 21.903
 call off error name lbl =&gt; 21.904
 call on error lbl =&gt; 25.914
+call on : x =&gt; 98.987
+call off : =&gt; 20.922
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="catch"><a class="header" href="#catch">CATCH</a></h1>
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
@@ -7527,10 +7603,11 @@ instruction of an ELSE raises <code>10.11</code>. A condition list that is empty
 has nothing or a string where a name belongs, raises <code>20.936</code>; <code>USER</code> with no
 name after it raises <code>20.915</code>; a name that is not a condition, <code>PROPAGATE</code>
 included, raises <code>25.939</code>; a code given as a literal that is not an error
-number raises <code>35.937</code>; a variable name before <code>=</code> that is a number raises
-<code>31.2</code>; and anything after a complete item other than a comma raises <code>21.904</code>.
-These errors are found when the program is read, as <a href="instructions/../lexical/index.html#r-lex.index.read-first">the rule for a program
-that is read</a> says.</p>
+number raises <code>35.937</code>; a symbol that starts with a digit or a period and is no
+number, as the code after ERROR or FAILURE, raises <code>35.1</code>; a variable name
+before <code>=</code> that is a number raises <code>31.2</code>; and anything after a complete item
+other than a comma raises <code>21.904</code>. These errors are found when the program is
+read, as <a href="instructions/../lexical/index.html#r-lex.index.read-first">the rule for a program that is read</a> says.</p>
 <pre><code class="language-rexx">call try 'catch syntax'
 call try 'do; if 1 then catch syntax; end'
 call try 'do; if 1 then nop; else catch syntax; end'
@@ -7538,6 +7615,8 @@ call try 'do; nop; catch; end'
 call try 'do; nop; catch user; end'
 call try 'do; nop; catch propagate; end'
 call try 'do; nop; catch syntax "abc"; end'
+call try 'do; nop; catch error 1x; end'
+call try 'do; nop; catch error "1x"; end'
 call try 'do; nop; catch 1 = syntax; end'
 call try 'do; nop; catch syntax 1 2; end'
 exit
@@ -7556,6 +7635,8 @@ do; nop; catch; end =&gt; 20.936
 do; nop; catch user; end =&gt; 20.915
 do; nop; catch propagate; end =&gt; 25.939
 do; nop; catch syntax "abc"; end =&gt; 35.937
+do; nop; catch error 1x; end =&gt; 35.1
+do; nop; catch error "1x"; end =&gt; ok
 do; nop; catch 1 = syntax; end =&gt; 31.2
 do; nop; catch syntax 1 2; end =&gt; 21.904
 </code></pre>
@@ -9883,7 +9964,9 @@ m n
 method answers something else, raises <code>SYNTAX 98.913</code>. A FOR phrase may follow
 the expression, and its count is checked as for a count loop, with
 <code>SYNTAX 26.3</code>. A TO or a BY phrase after the FOR raises <code>SYNTAX 25.927</code>, as
-<a href="instructions/do.html#r-instr.do.deviation.38">Deviation 38</a> says.</p>
+<a href="instructions/do.html#r-instr.do.deviation.38">Deviation 38</a> says, and a second FOR raises
+<code>SYNTAX 27.902</code>. Before the FOR, <code>to</code> and <code>by</code> are ordinary symbols of the
+expression.</p>
 <pre><code class="language-rexx">a = .array~of(1, 2, 3)
 do e over a for 2
   say 'for' e
@@ -9892,6 +9975,9 @@ call try 'do e over .object~new; end'
 call try 'do e over .nilmaker~new; end'
 call try 'do e over a for 1.5; end'
 call try 'do e over a for -1; end'
+call try 'do e over a for 1 for 2; end'
+to = 'last'
+call try 'do e over "the" to; say e; end'
 exit
 try:
   signal on syntax name e
@@ -9910,6 +9996,9 @@ do e over .object~new; end =&gt; 98.913
 do e over .nilmaker~new; end =&gt; 98.913
 do e over a for 1.5; end =&gt; 26.3
 do e over a for -1; end =&gt; 26.3
+do e over a for 1 for 2; end =&gt; 27.902
+the last
+do e over "the" to; say e; end =&gt; ok
 </code></pre>
 <div class="rule" id="r-instr.do.with"><a href="instructions/do.html#r-instr.do.with">[instr.do.with]</a></div>
 <p><code>DO WITH INDEX name ITEM name OVER expression</code> runs the block once for each
@@ -10946,7 +11035,9 @@ program file raises when it is read</a>. The codes are
 <code>=</code> where a symbol should be, and for a <code>)</code> with no <code>(</code>; <code>20.906</code> for an empty
 or doubled parenthesis; <code>46.1</code> for two names inside one parenthesis; <code>46.901</code>
 for a parenthesis that is not closed; and <code>31.2</code> or <code>31.3</code> for a name that
-starts with a digit or with a period, written plainly or in parentheses. The
+starts with a digit or with a period, written plainly or in parentheses. A name
+that starts with a period and is a number, or a number with an <code>E</code> and nothing
+after it, raises <code>31.2</code>. The
 text of INTERPRET raises them as <a href="instructions/interpret.html#r-instr.interpret.whole">it does for any error found in
 reading</a>, which the last example shows.</p>
 <pre><code class="language-rexx">say 'before'
@@ -10978,6 +11069,10 @@ call try 'say "first"; drop (a'
 call try 'say "first"; drop 3'
 call try 'say "first"; drop (3)'
 call try 'say "first"; drop .a'
+call try 'say "first"; drop .'
+call try 'say "first"; drop .5'
+call try 'say "first"; drop .5e'
+call try 'say "first"; drop .5ex'
 call try 'say "first"; drop a.b. c..d e.1'
 exit
 try:
@@ -11002,6 +11097,10 @@ e: say condition('o')~code '&lt;=' arg(1)
 31.2 &lt;= say "first"; drop 3
 31.2 &lt;= say "first"; drop (3)
 31.3 &lt;= say "first"; drop .a
+31.3 &lt;= say "first"; drop .
+31.2 &lt;= say "first"; drop .5
+31.2 &lt;= say "first"; drop .5e
+31.3 &lt;= say "first"; drop .5ex
 first
 ok say "first"; drop a.b. c..d e.1
 </code></pre>
@@ -13823,7 +13922,8 @@ end
 <p>THEN may begin a later clause than the expression. Any number of null clauses
 may stand between the expression and THEN, so a line end, a semicolon, blank
 lines and comments there do not end the IF, and a THEN on the next line
-belongs to the IF above it. The same holds for the WHEN of a
+belongs to the IF above it. A label is no null clause: one in place of the THEN
+raises <code>SYNTAX 18.1</code>, in the text of INTERPRET too. The same holds for the WHEN of a
 <a href="instructions/select.html#r-instr.select.run">SELECT</a>. The null clauses after THEN are the subject of
 <a href="instructions/if.html#r-instr.if.branch">the rule for branches</a>.</p>
 <pre><code class="language-rexx">if 1
@@ -13834,11 +13934,15 @@ if 1 /* c */
 
   /* c2 */
 then say 'd'
+signal on syntax name e
+interpret 'if 1; lab: then say "e"'
+e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">a
 b
 c
 d
+18.1
 </code></pre>
 <h2 id="the-value-1"><a class="header" href="#the-value-1">The value</a></h2>
 <div class="rule" id="r-instr.if.value"><a href="instructions/if.html#r-instr.if.value">[instr.if.value]</a></div>
@@ -14311,13 +14415,17 @@ o
 <div class="rule" id="r-instr.interpret.labels"><a href="instructions/interpret.html#r-instr.interpret.labels">[instr.interpret.labels]</a></div>
 <p>The text may not hold a label or a directive. A label raises <code>SYNTAX 47.1</code>, as
 <a href="instructions/../lexical/clauses.html#r-lex.clauses.label">the label rule</a> says, and a clause that starts with <code>::</code>
-raises <code>SYNTAX 99.914</code>, wherever in the text it stands. Both are raised before
-any clause of the text runs.</p>
+raises <code>SYNTAX 99.914</code>, wherever in the text it stands. Where a THEN is due, or an
+instruction after a THEN, an ELSE, an OTHERWISE or a FINALLY, the <code>::</code> raises
+<a href="instructions/trace.html#r-instr.trace.text.error">what it raises there in a program</a>. All are raised
+before any clause of the text runs.</p>
 <pre><code class="language-rexx">call try 'say "first"; lab: say 2'
 call try 'lab:'
 call try '::class foo'
 call try 'say "first"; ::method m'
 call try '::requires "x.rex"'
+call try 'if 1 then ::routine r'
+call try 'if 1; ::routine r'
 exit
 try:
   signal on syntax name e
@@ -14332,6 +14440,8 @@ e: say condition('o')~code '&lt;=' arg(1)
 99.914 &lt;= ::class foo
 99.914 &lt;= say "first"; ::method m
 99.914 &lt;= ::requires "x.rex"
+14.3 &lt;= if 1 then ::routine r
+18.1 &lt;= if 1; ::routine r
 </code></pre>
 <h2 id="leaving-the-text"><a class="header" href="#leaving-the-text">Leaving the text</a></h2>
 <div class="rule" id="r-instr.interpret.transfer"><a href="instructions/interpret.html#r-instr.interpret.transfer">[instr.interpret.transfer]</a></div>
@@ -20082,7 +20192,8 @@ select; when 1 then nop; end 5 =&gt; 10.7
 <p>Between the SELECT and its OTHERWISE or END, the only clauses are WHEN
 clauses with their instruction, and null clauses. A label there raises
 <code>SYNTAX 47.4</code> when the program is read, as <a href="instructions/../lexical/clauses.html#r-lex.clauses.label">the label
-rule</a> says. The instruction after a THEN
+rule</a> says, which also names the one place where a label
+may stand. The instruction after a THEN
 is one instruction, which may be a DO group, an IF or another SELECT, so a
 second instruction raises <code>SYNTAX 7.2</code> when the program is read. In an IF in
 the instruction, an ELSE that follows pairs with that IF, as <a href="instructions/if.html#r-instr.if.else">the ELSE
@@ -20759,11 +20870,11 @@ LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX or ANY, or USER
 followed by the name of a user condition, which is a symbol read as a constant
 in upper case, so <code>user foo</code> names the condition <code>USER FOO</code>, and not a string.
 ON may be followed by <code>NAME</code> and a label, a symbol or a string, that the trap
-goes to, and the default label is the name of the condition. The label is not
-looked for when the trap is enabled, so an ON for a label that does not exist
-is not an error then. What a trap does when its condition occurs, and the role
-of the label, are the subject of <a href="instructions/../conditions/traps.html">the conditions
-chapter</a>. OFF takes no NAME.</p>
+goes to, and the default label is the name of the condition, for a user
+condition the name after USER. The label is not looked for when the trap is
+enabled, so an ON for a label that does not exist is not an error then. What a
+trap does when its condition occurs, and the role of the label, are the subject
+of <a href="instructions/../conditions/traps.html">the conditions chapter</a>. OFF takes no NAME.</p>
 <pre><code class="language-rexx">do c over .array~of('error', 'failure', 'halt', 'lostdigits',,
     'nomethod', 'nostring', 'notready', 'novalue', 'syntax', 'any')
   interpret 'signal on' c
@@ -20794,11 +20905,15 @@ done
 <pre><code class="language-rexx">signal on user foo name h
 call raiser
 h: say condition('c')
+signal on user foo
+call raiser
+foo: say 'at FOO'
 exit
 ::routine raiser
   raise user foo
 </code></pre>
 <pre><code class="language-output">USER FOO
+at FOO
 </code></pre>
 <div class="rule" id="r-instr.signal.on.error"><a href="instructions/signal.html#r-instr.signal.on.error">[instr.signal.on.error]</a></div>
 <p>The errors of the ON and OFF forms are found when the program is read. A
@@ -21703,7 +21818,8 @@ clause that starts as <a href="instructions/trace.html#r-instr.trace.form.value"
 <code>SYNTAX 21.906</code>. VALUE with no expression raises <code>SYNTAX 35.916</code>. Both are
 found when the program is read, so a program file that has one writes nothing
 and ends with the return code of the error, and the subcode shows only in
-INTERPRET text.</p>
+INTERPRET text. The message of <code>SYNTAX 24.1</code> for a setting that is none names
+its first letter, without a question mark before it.</p>
 <pre><code class="language-rexx">say 'not run'
 trace results extra
 </code></pre>
@@ -21717,6 +21833,7 @@ trace value
 <pre><code class="language-rexx">call try 'trace results extra'
 call try 'trace value'
 call try 'trace'
+call try 'trace ?xyz'
 exit
 try: procedure
   signal on syntax name e
@@ -21729,6 +21846,7 @@ e: say arg(1) condition('o')~code
 <pre><code class="language-output">trace results extra 21.906
 trace value 35.916
 trace ok
+trace ?xyz 24.1
 </code></pre>
 <h2 id="when-it-takes-effect"><a class="header" href="#when-it-takes-effect">When it takes effect</a></h2>
 <div class="rule" id="r-instr.trace.effect"><a href="instructions/trace.html#r-instr.trace.effect">[instr.trace.effect]</a></div>
@@ -21911,6 +22029,124 @@ f = 6 /* two
        &gt;&gt;&gt;   "3"
      8 *-* f = 6 /* two  lines */ + 1
        &gt;&gt;&gt;   "7"
+</code></pre>
+<div class="rule" id="r-instr.trace.text.error"><a href="instructions/trace.html#r-instr.trace.text.error">[instr.trace.text.error]</a></div>
+<p>The report of an error that is found when a text is read names a line and shows
+a clause, in the form of <a href="instructions/trace.html#r-instr.trace.text">the text rule</a>: the clause that
+the reading was at when it found the fault, from its first token to the
+semicolon or the end of the line that ends it. When that clause is a label, it
+is shown with what follows it up to there, but a label before the clause with
+the fault is not shown. For a THEN or an ELSE with nothing after it where the
+text ends, the semicolon after the word is shown too.</p>
+<pre><code class="language-rexx">call try 'if 1 then nop; else ;'
+call try 'lab: say (1; nop'
+call try 'do; lab: say 1; end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code '['clause']'
+  return
+</code></pre>
+<pre><code class="language-output">14.4 [else ;]
+36.901 [say (1;]
+47.2 [lab: say 1;]
+</code></pre>
+<div class="rule" id="r-instr.trace.text.error.part"><a href="instructions/trace.html#r-instr.trace.text.error.part">[instr.trace.text.error.part]</a></div>
+<p>An instruction may stand in one line with a THEN, an ELSE, an OTHERWISE or a
+FINALLY before it, with no semicolon between. The report of an error in it then
+starts at that word, and for a THEN at the IF or WHEN when that is not ended by
+a semicolon or a line end either. Two kinds of error are the exception, and
+start at the instruction itself: an END whose name does not fit the block that
+it closes (<code>SYNTAX 10.2</code>, <code>10.3</code>, <code>10.4</code> and <code>10.7</code>), and a SELECT that has no
+WHEN (<code>SYNTAX 7.1</code>), which is found at its END, after the name of the END is
+checked.</p>
+<pre><code class="language-rexx">call try 'if 1 then nop; else ;'
+call try 'if 1 then nop; else say (1'
+call try 'select; when 1 then nop; otherwise nop 1; end'
+call try 'if 1 then nop; else end'
+call try 'select; when 1 then nop; otherwise end x'
+call try 'if 1 then select; end'
+exit
+try:
+  signal on syntax name e
+  interpret arg(1)
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code '['clause']'
+  return
+</code></pre>
+<pre><code class="language-output">14.4 [else ;]
+36.901 [else say (1]
+21.901 [otherwise nop 1;]
+10.6 [else end]
+10.7 [end x]
+7.1 [select;]
+</code></pre>
+<div class="rule" id="r-instr.trace.text.error.open"><a href="instructions/trace.html#r-instr.trace.text.error.open">[instr.trace.text.error.open]</a></div>
+<p>A block that is still open where the text or its body of code ends is reported
+at the last clause, and that clause is shown alone. An OTHERWISE or a FINALLY
+that is the last clause is shown as the word by itself, with nothing that
+follows it. There is one exception: when the last instruction completes
+an IF that has no ELSE, and that IF is itself the instruction of a THEN or an
+ELSE, the report is about what comes next. That is the directive that follows,
+or else the line after the last line of the text, and then no clause is shown. A
+label is no instruction for this rule.</p>
+<pre><code class="language-rexx">call try .array~of('do', 'if 1 then nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop', 'else nop')
+call try .array~of('do', 'if 1 then', 'if 1 then nop', '', '::routine x')
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  say o~code o~position
+  return
+</code></pre>
+<pre><code class="language-output">14.1 2
+14.1 4
+14.1 4
+14.1 5
+</code></pre>
+<div class="rule" id="r-instr.trace.text.error.directive"><a href="instructions/trace.html#r-instr.trace.text.error.directive">[instr.trace.text.error.directive]</a></div>
+<p>A directive ends the code before it. An IF or a WHEN whose THEN is still missing
+is then reported at the directive (<code>SYNTAX 18.1</code> and <code>18.2</code>). A THEN, an ELSE, an
+OTHERWISE or a FINALLY right before a directive is shown as the word by itself,
+and the <code>::</code> may even stand in the same clause: <code>if 1 then ::routine r</code> raises
+<code>SYNTAX 14.3</code>. After any other token of a clause the <code>::</code> raises <code>SYNTAX 35.1</code>,
+or the error that the instruction has for what follows it.</p>
+<pre><code class="language-rexx">call try .array~of('if 1 then;', '::routine r')
+call try .array~of('if 1 then ::routine r')
+call try .array~of('if 1 then nop; else ::routine r')
+call try .array~of('select; when 1 then nop; otherwise ::routine r')
+call try .array~of('do; finally ::routine r')
+call try .array~of('do; finally;')
+call try .array~of('if 1 then nop; else ;')
+call try .array~of('if 1', '::routine r')
+call try .array~of('select; when 1;', '::routine r')
+call try .array~of('do; end x')
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+e: o = condition('o')
+  parse value o~traceback~firstItem with '*-* ' clause
+  say o~code o~position '['clause']'
+  return
+</code></pre>
+<pre><code class="language-output">14.3 1 [then]
+14.3 1 [then]
+14.4 1 [else]
+14.901 1 [otherwise]
+14.1 1 [finally]
+14.1 1 [finally]
+14.4 1 [else ;]
+18.1 2 [::routine r]
+18.2 2 [::routine r]
+10.3 1 [end x]
 </code></pre>
 <div class="rule" id="r-instr.trace.result"><a href="instructions/trace.html#r-instr.trace.result">[instr.trace.result]</a></div>
 <p>A line that shows a value is written below the line of its clause, with seven
@@ -24645,9 +24881,10 @@ ab|cdef
 <div class="rule" id="r-parse.patterns.syntax"><a href="parsing/patterns.html#r-parse.patterns.syntax">[parse.patterns.syntax]</a></div>
 <p>A template is checked when the program is read. A token that cannot be part of
 a template, such as <code>*</code>, <code>||</code>, <code>&gt;&gt;</code> or <code>&gt;=</code>, raises <code>SYNTAX 38.1</code>. A sign,
-<code>=</code>, <code>&gt;</code> or <code>&lt;</code> followed by any token other than a number or an opening
-parenthesis, a comma or a symbol that does not start with a digit or a period
-among them, raises <code>SYNTAX 38.2</code>, and one that is the last token of the clause
+<code>=</code>, <code>&gt;</code> or <code>&lt;</code> followed by any token other than a symbol that starts with a
+digit or a period, or an opening parenthesis, raises <code>SYNTAX 38.2</code>, a comma and
+any other symbol among them. A symbol such as <code>.p</code> there gives the position by
+<a href="parsing/../lexical/symbols.html#r-lex.symbols.environment">its value</a>. One of these characters that is the last token of the clause
 raises <code>SYNTAX 38.901</code>. (A <code>-</code> that ends a line is a
 <a href="parsing/../lexical/clauses.html#r-lex.clauses.continuation">continuation</a> and not a template token.) A
 program file that holds any of these does not run at all, and its exit code is
@@ -24668,7 +24905,8 @@ parse value 'abc' with u &gt;
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
 <p class="example-status">No output. Exit code 218.</p>
-<pre><code class="language-rexx">call try 'u * v'
+<pre><code class="language-rexx">.local['P'] = 3
+call try 'u * v'
 call try 'u || v'
 call try 'u &gt;&gt; v'
 call try 'u =n v'
@@ -24678,6 +24916,7 @@ call try 'u &lt; , v'
 call try 'u 3 = v'
 call try 'u + (1) v'
 call try 'u &gt;(1) v'
+call try '1 u + .p v'
 call try 'u +'
 call try 'u 3 ='
 call try 'u &lt;'
@@ -24700,6 +24939,7 @@ e: say condition('o')~code '&lt;=' arg(1)
 38.2 &lt;= u 3 = v
 ok u + (1) v
 ok u &gt;(1) v
+ok 1 u + .p v
 38.901 &lt;= u +
 38.901 &lt;= u 3 =
 38.901 &lt;= u &lt;
@@ -29619,7 +29859,8 @@ method of an attribute or a constant, whose names are the attribute's name,
 with an equals sign for a setter, and the constant's name. ATTRIBUTE finds an
 attribute that ::ATTRIBUTE or the ATTRIBUTE option of ::METHOD declared and
 no other method, and the annotation is attached to both of the methods of the
-attribute that exist. CONSTANT finds a constant. An element is not found by
+attribute that exist. The name of a setter with its equals sign finds an
+attribute only when there is that setter. CONSTANT finds a constant. An element is not found by
 the wrong kind word, and the error is <code>SYNTAX 99.945</code>. A name that holds an
 equals sign has to be written as a string. A method that was declared with the
 CLASS option, and an attribute that was, are found in the same way as the
@@ -29631,6 +29872,8 @@ no instance method has the name.</p>
 call try '::class k', '::attribute m', '::annotate method m a b'
 call try '::class k', '::attribute m', '::annotate method "m=" a b'
 call try '::class k', '::attribute m', '::annotate method m= a b'
+call try '::class k', '::attribute m', '::annotate attribute "m=" a b'
+call try '::class k', '::attribute m get', '::annotate attribute "m=" a b'
 call try '::class k', '::method m attribute', '::annotate attribute m a b'
 call try '::class k', '::method m', '::annotate attribute m a b'
 call try '::class k', '::constant m 1', '::annotate constant m a b'
@@ -29657,6 +29900,8 @@ e: say src~makestring('l', ' / ') '=&gt;' condition('o')~code
 ::class k / ::attribute m / ::annotate method m a b =&gt; ok
 ::class k / ::attribute m / ::annotate method "m=" a b =&gt; ok
 ::class k / ::attribute m / ::annotate method m= a b =&gt; 20.919
+::class k / ::attribute m / ::annotate attribute "m=" a b =&gt; ok
+::class k / ::attribute m get / ::annotate attribute "m=" a b =&gt; 99.945
 ::class k / ::method m attribute / ::annotate attribute m a b =&gt; ok
 ::class k / ::method m / ::annotate attribute m a b =&gt; 99.945
 ::class k / ::constant m 1 / ::annotate constant m a b =&gt; ok
@@ -48514,8 +48759,9 @@ what the directive <a href="classes/../directives/options.html#r-dir.options.con
 <code>Prolog</code> or <code>Noprolog</code>; and <code>Trace</code>, one of the settings of
 <a href="classes/../directives/options.html#r-dir.options.trace">the trace rule</a>. The answer for an option is the string
 of its setting in upper case, <code>INHERIT</code>, <code>NOINHERIT</code>, <code>CONDITION</code>, <code>SYNTAX</code>,
-<code>PROLOG</code> or <code>NOPROLOG</code>, and the full name of a trace setting; a number is a
-decimal string. The second argument raises an error when it is not an
+<code>PROLOG</code> or <code>NOPROLOG</code>, and for a trace setting <code>ALL</code>, <code>COMMANDS</code>, <code>ERROR</code>,
+<code>FAILURE</code>, <code>INTERMEDIATES</code>, <code>LABELS</code>, <code>NORMAL</code>, <code>OFF</code> or <code>RESULTS</code>; a number is
+a decimal string. The second argument raises an error when it is not an
 acceptable value: <code>SYNTAX 88.908</code> for the null string, <code>88.909</code> for <code>.nil</code>,
 <code>93.905</code> for a <code>Digits</code> value that is not a whole number, <code>93.907</code> when it is
 a whole number that is less than 1, <code>93.906</code> for a <code>Fuzz</code> value that is not a
@@ -109919,7 +110165,9 @@ the second, <code>trace -2</code> hides <code>say 'two'</code> and <code>say 'th
 <code>trace -4</code> hides the loop header, both <code>nop</code> clauses, both <code>end</code> clauses and
 <code>say 'x'</code>, eight clauses up to the one that the fourth stop would follow, and
 <code>say 'y'</code> is shown with its stop. In the fourth, <code>trace 0</code> and <code>trace -0</code> end
-the stop and leave nothing out.</p>
+the stop and leave nothing out. The clauses of <a href="environment/invocation.html#r-env.invocation.rexxc.trace">an
+image</a> have no stop of their own, but one that
+would have a stop in the source program counts as if it had.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('trace 2', '', '', '')))
 .traceoutput~destination(.show~new)
 trace ?a
@@ -161490,6 +161738,12 @@ INTERPRET clause had, so the clauses from the label on stand as far to the
 right as the block that the INTERPRET stood in, although the block is no longer
 open. Ruled by the owner on 2026-12-23 (#2105).</p>
 <p class="deviation-uses">Stated in <a href="instructions/trace.html#r-instr.trace.deviation.269"><code>instr.trace.deviation.269</code></a>.</p>
+<h2 id="deviation-270"><a class="header" href="#deviation-270">270. A sign after a number that ends with its E</a></h2>
+<p>A symbol of a period, digits and an <code>E</code> with nothing after it, such as <code>.5E</code>,
+is a constant symbol wherever it stands (<a href="lexical/symbols.html#r-lex.symbols.deviation.270">rule</a>).
+In ooRexx it is one too, except right before a sign that no digit follows:
+<code>.5E+a</code> looks up an entry of the environment named <code>5E</code> there and uses its value.</p>
+<p class="deviation-uses">Stated in <a href="lexical/symbols.html#r-lex.symbols.deviation.270"><code>lex.symbols.deviation.270</code></a>.</p>
 
                     </main>
 

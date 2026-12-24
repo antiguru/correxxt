@@ -857,7 +857,8 @@ say b~items a~items
 <p>Syntax that does not fit the forms is found when the program is read, so a
 program file with one writes nothing and ends with the return code of the
 error. The subcodes show in INTERPRET text. <code>SYNTAX 35.914</code> is VALUE with no
-expression. <code>SYNTAX 20.933</code> is WITH with nothing after it, and <code>SYNTAX 20.932</code>
+expression. <code>SYNTAX 20.933</code> is WITH with nothing or something
+that is no symbol after it, and <code>SYNTAX 20.932</code>
 is STEM with no stem symbol. <code>SYNTAX 25.933</code> is a word that is not a type
 where the type is due, among them APPEND or REPLACE before NORMAL or before an
 input type, and the end of the clause; <code>SYNTAX 25.930</code>, <code>SYNTAX 25.931</code> and
@@ -877,6 +878,7 @@ address value
 <p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'address value'
 call try 'address system with'
+call try 'address system with "output" normal'
 call try 'address system with output foo'
 call try 'address system with output replace normal'
 call try 'address system with output stem o. error'
@@ -900,6 +902,7 @@ e: say arg(1) condition('o')~code
 </code></pre>
 <pre><code class="language-output">address value 35.914
 address system with 20.933
+address system with "output" normal 20.933
 address system with output foo 25.933
 address system with output replace normal 25.933
 address system with output stem o. error 25.933

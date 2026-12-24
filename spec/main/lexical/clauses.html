@@ -276,9 +276,15 @@ and <a href="index.html#r-lex.index.read-first">ends</a> with the exit code 221.
 <a href="../instructions/select.html">SELECT</a> body raises <code>SYNTAX 47.2</code>, <code>47.3</code> or
 <code>47.4</code> when the program is read, except a label that stands right after the
 instruction of a THEN with no ELSE in a DO, LOOP, OTHERWISE, CATCH or FINALLY
-body, which is read as a label of that body. A label in the text given to
-<a href="../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that holds only labels has no clause to
-run, so it ends at once with no output and the exit code 0.</p>
+body, which is read as a label of that body, and one right after an IF with no
+ELSE that is the instruction of a WHEN, where the next WHEN could stand. When
+the expression of that WHEN is false, control goes on after the label. An ELSE
+after such a label raises <code>SYNTAX 47.3</code>. The message of these errors names the
+first token since the last semicolon or line end before the label, and for that
+ELSE the ELSE. A label in the text given to
+<a href="../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that
+holds only labels has no clause to run, so it ends at once with no output and
+the exit code 0.</p>
 <pre><code class="language-rexx">go : /* c */ say 'a'
 1: say 'b'
 .x: y.1: say 'c'
@@ -347,6 +353,35 @@ interpret 'lab: say 1'
 e: say condition('o')~code
 </code></pre>
 <pre><code class="language-output">47.1
+</code></pre>
+<pre><code class="language-rexx">select
+  when 1 then
+    if 1 then say 'a'
+  lab:
+  when 2 then say 'b'
+end
+call try 'do; if 1 then nop; a: nop; end'
+call try 'do; a: nop; end'
+call try 'select; when 1 then nop; a: when 2 then nop; end'
+call try 'select; when 1 then if 1 then nop; else nop; a: end'
+call try 'select; when 1 then if 1 then nop; a: else nop; end'
+call try 'if 1 then a: nop'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('test', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">a
+do; if 1 then nop; a: nop; end =&gt; ok
+do; a: nop; end =&gt; 47.2
+select; when 1 then nop; a: when 2 then nop; end =&gt; 47.4
+select; when 1 then if 1 then nop; else nop; a: end =&gt; 47.4
+select; when 1 then if 1 then nop; a: else nop; end =&gt; 47.3
+if 1 then a: nop =&gt; 47.3
 </code></pre>
 <h2 id="continuation"><a class="header" href="#continuation">Continuation</a></h2>
 <div class="rule" id="r-lex.clauses.continuation"><a href="#r-lex.clauses.continuation">[lex.clauses.continuation]</a></div>

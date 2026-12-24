@@ -2165,7 +2165,9 @@ the second, <code>trace -2</code> hides <code>say 'two'</code> and <code>say 'th
 <code>trace -4</code> hides the loop header, both <code>nop</code> clauses, both <code>end</code> clauses and
 <code>say 'x'</code>, eight clauses up to the one that the fourth stop would follow, and
 <code>say 'y'</code> is shown with its stop. In the fourth, <code>trace 0</code> and <code>trace -0</code> end
-the stop and leave nothing out.</p>
+the stop and leave nothing out. The clauses of <a href="invocation.html#r-env.invocation.rexxc.trace">an
+image</a> have no stop of their own, but one that
+would have a stop in the source program counts as if it had.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('trace 2', '', '', '')))
 .traceoutput~destination(.show~new)
 trace ?a

@@ -428,7 +428,9 @@ program file raises when it is read</a>. The codes are
 <code>=</code> where a symbol should be, and for a <code>)</code> with no <code>(</code>; <code>20.906</code> for an empty
 or doubled parenthesis; <code>46.1</code> for two names inside one parenthesis; <code>46.901</code>
 for a parenthesis that is not closed; and <code>31.2</code> or <code>31.3</code> for a name that
-starts with a digit or with a period, written plainly or in parentheses. The
+starts with a digit or with a period, written plainly or in parentheses. A name
+that starts with a period and is a number, or a number with an <code>E</code> and nothing
+after it, raises <code>31.2</code>. The
 text of INTERPRET raises them as <a href="interpret.html#r-instr.interpret.whole">it does for any error found in
 reading</a>, which the last example shows.</p>
 <pre><code class="language-rexx">say 'before'
@@ -460,6 +462,10 @@ call try 'say "first"; drop (a'
 call try 'say "first"; drop 3'
 call try 'say "first"; drop (3)'
 call try 'say "first"; drop .a'
+call try 'say "first"; drop .'
+call try 'say "first"; drop .5'
+call try 'say "first"; drop .5e'
+call try 'say "first"; drop .5ex'
 call try 'say "first"; drop a.b. c..d e.1'
 exit
 try:
@@ -484,6 +490,10 @@ e: say condition('o')~code '&lt;=' arg(1)
 31.2 &lt;= say "first"; drop 3
 31.2 &lt;= say "first"; drop (3)
 31.3 &lt;= say "first"; drop .a
+31.3 &lt;= say "first"; drop .
+31.2 &lt;= say "first"; drop .5
+31.2 &lt;= say "first"; drop .5e
+31.3 &lt;= say "first"; drop .5ex
 first
 ok say "first"; drop a.b. c..d e.1
 </code></pre>
