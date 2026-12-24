@@ -2237,13 +2237,17 @@ activity on its own thread, so the others run throughout the call. Once the
 call has returned, its activity goes on as a ready activity does, also where
 the thread running the others is inside a nested construct, such as INTERPRET,
 a method that `run` runs or an `UNINIT` method that a collection runs; ooRexx
-lets it go on at once. Once 256 calls and nested waits have a thread for the
-others, 4 on a 32-bit platform and fewer where the process may use little
-address space, or where the system gives no further thread, a call made by a
-callback is served by the thread that waits for the callback. It then goes on
-only once that thread has left each nested construct it entered meanwhile; one
-there that waits for that activity waits until its wait ends some other way, or
-for ever. Ruled by the owner on 2026-12-16 (#1701). It held every call's activity
+lets it go on at once. At most 128 callbacks of such calls are under way at a
+time, 2 on a 32-bit platform, and no more than one for each 1.5 GiB of address
+space that the process may use. One more begins once another has returned, or
+after a second in which none has; one that a callback under way waits for, or
+that belongs to a call it made, begins at once. Once more than 256 are under way
+even so, 4 on a 32-bit platform and fewer where the address space is limited, or
+where the system gives no further thread, a call made by a callback is served by
+the thread that waits for the callback. It then goes on only once that thread
+has left each nested construct it entered meanwhile; one there that waits for
+that activity waits until its wait ends some other way, or for ever. ooRexx
+begins every callback at once. Ruled by the owner on 2026-12-16 (#1701). It held every call's activity
 back until such a construct ended, until the redesign that ruling called for
 narrowed it, and then every call a callback made, until the owner ruled on
 2026-12-24 that those go on too (#2080).

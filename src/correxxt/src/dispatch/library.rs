@@ -2021,7 +2021,7 @@ impl PooledCall {
                     held.call(native, contexts)
                 }));
                 let blocked = watch.is_some_and(crate::sim::native_watch::Watch::finish);
-                let ended = recalling.recall();
+                let ended = recalling.recall(true);
                 match completion {
                     Ok(completion) => (completion, ended, blocked),
                     // Unwound under the lend: the call's state drops on the
@@ -2072,7 +2072,7 @@ struct Recalling<'p> {
 
 impl<'p> Recalling<'p> {
     /// Recalls the baton and waits until it is lent.
-    fn recall(&self) -> Lent<'p> {
+    fn recall(&self, ends: bool) -> Lent<'p> {
         self.inbox.post(Posted::Recall(Recall {
             by: Recaller::Call {
                 activity: self.activity,
@@ -2081,6 +2081,7 @@ impl<'p> Recalling<'p> {
             thread: std::thread::current().id(),
             base: Some(self.base),
             room: None,
+            ends,
         }));
         crate::island::wait_served(self.baton, false).expect("a wait that is never closed")
     }
@@ -2198,6 +2199,7 @@ impl correxxt_api::values::Baton for Vacated {
             thread: std::thread::current().id(),
             base: Some(self.stack.0),
             room: Some(self.stack.1),
+            ends: false,
         };
         if let Some(vacancy) = self.vacancy.get() {
             match self.baton.take_vacancy(vacancy) {
@@ -2358,6 +2360,7 @@ impl Requester {
             thread: std::thread::current().id(),
             base: stack.map(|(top, _)| top),
             room: stack.map(|(_, size)| size - size / 4),
+            ends: false,
         })
     }
 
@@ -2374,6 +2377,7 @@ impl Requester {
             thread: std::thread::current().id(),
             base: None,
             room: None,
+            ends: false,
         }));
         if !posted {
             return None;
@@ -2391,7 +2395,7 @@ impl correxxt_api::values::Baton for Recalling<'_> {
         }
         #[cfg(test)]
         self.baton.count_take();
-        std::mem::forget(self.recall());
+        std::mem::forget(self.recall(false));
         true
     }
 

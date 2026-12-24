@@ -830,6 +830,67 @@ fn a_blocked_call_in_a_callback_its_lender_serves_returns_after_the_uninit() {
     );
 }
 
+/// Once the run has ended, an activity whose wait was set aside with its strand stays where it is,
+/// as the interpreter has moved from where that strand's frames reach it. A callback served by the
+/// main thread waits, so that another thread serves the next one, `KEPT`, which waits too; the
+/// first then returns, main fails, and `KEPT` stays set aside. `LATE`, the callback of a call
+/// still in flight, posts what `KEPT` waits for and waits, so that its loop finds that one ready.
+// spec: native.threads.end
+#[test]
+fn a_wait_set_aside_as_the_run_ends_does_not_go_on_for_a_later_callback() {
+    let (now, late, on) = (
+        awaited_file("ends-now"),
+        awaited_file("ends-late"),
+        awaited_file("ends-went-on"),
+    );
+    let ran = run(
+        &format!(
+            ".environment~first = .EventSemaphore~new\n\
+             .environment~kept = .EventSemaphore~new\n\
+             .environment~waiting = 0\n\
+             address system 'echo x > {now}'\n\
+             first = .w~new~start('call', '{now}', 'FIRST')\n\
+             call waiting 1\n\
+             .w~new~start('call', '{now}', 'KEPT')\n\
+             call waiting 2\n\
+             .w~new~start('call', '{late}', 'LATE')\n\
+             .environment~first~post\n\
+             first~wait\n\
+             address system '(sleep 0.5; echo x > {late}) &'\n\
+             call syssleep 0.1\n\
+             call SysCreateMutexSem 'named'\n\
+             waiting:\n\
+               do 500 until .environment~waiting = arg(1)\n\
+                 call syssleep 0.01\n\
+               end\n\
+               return\n\
+             ::requires 'pooltest' LIBRARY\n\
+             ::class w\n\
+             ::method call unguarded\n\
+               call AWAITTHENSEND arg(1), .k~new, arg(2)\n\
+             ::class k\n\
+             ::method first\n\
+               .environment~waiting += 1\n\
+               .environment~first~wait\n\
+             ::method kept\n\
+               .environment~waiting += 1\n\
+               .environment~kept~wait\n\
+               call lineout '{on}', 'went on'\n\
+             ::method late\n\
+               .environment~kept~post\n\
+               call syssleep 0.1\n\
+               call lineout '{on}', 'late'\n"
+        ),
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 120, "{}", ran.stderr());
+    let lines = std::fs::read_to_string(&on);
+    for path in [now, late, on] {
+        let _ = std::fs::remove_file(path);
+    }
+    assert_eq!(lines.expect("LATE ran"), "late\n");
+}
+
 /// A native call that blocks, made by a callback of another native call whose vacancy a thread
 /// serves already: the other activities run while it blocks. Main's pinned `AWAITTHENSEND`
 /// waits for a file that the started `T` writes, which it does only once a thread serves the

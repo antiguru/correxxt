@@ -191,14 +191,17 @@ table, not guessed.
   entry keeps one watch per vacancy still on the stack.
   A call that returns within the slice costs no thread. A call made by a callback gets a thread of
   its own too, so callback recursion whose calls block takes a thread a level, up to
-  `Pool::strand_bound` strands set aside. Beyond it, or where the pool gives none, the thread that
+  `Pool::strand_bound` callbacks under way. Beyond it, or where the pool gives none, the thread that
   lent the baton for the callback, which waits for it anyway, serves the call
   (`Baton::lend_serving`, `Interp::start_vacancy_server`), and what it runs lies above the
   activity it stopped. A callback of a call stops no activity but one that delivers a trace line
   (`Interp::enter_recall`): one that comes in the middle of a run ends the running activity's
   slice, and one that comes to a loop whose activity waits from Rust frames below it is left to a
   strand of its own (`Activities::leaves_callbacks`), so that the activity can go on and give up
-  what the callback waits for. An attached activity's callback stops the one it interrupts
+  what the callback waits for. So that such a strand is left for each callback that waits, one that
+  comes while half as many as `Pool::strand_bound` are under way is held back until one of them
+  returns, unless one of them waits for it, or for a second if none returns (`Interp::holds_back`).
+  An attached activity's callback stops the one it interrupts
   (Deviation 178). A vacancy handed to a server begins a strand of the baton (`baton.rs`), and the
   scheduler's state on the Rust stack below it, the loops' owners and set aside activities,
   vacancies, lends and recalls, waits as a strand set aside with it (`scheduler::Strand`). The

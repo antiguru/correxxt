@@ -312,6 +312,9 @@ pub(crate) struct Recall {
     /// How deep Rexx code may run from `base`, where it is not a pool
     /// thread's: a thread attached to an embedding instance.
     pub(crate) room: Option<usize>,
+    /// Whether the call's native code has returned, so that the lend only ends
+    /// the call and runs no Rexx code.
+    pub(crate) ends: bool,
 }
 
 /// What serving a recall changed for its lend, which its end restores
@@ -492,6 +495,11 @@ pub(crate) struct Activities {
     parked: Vec<ParkedStrand>,
     /// How many strands were set aside, which numbers each.
     set_apart: u64,
+    /// Once the run has ended and the interpreter only serves the calls still
+    /// in flight ([`Interp::wind_down`]), the number of the last strand set
+    /// aside before that. The interpreter has moved since, so the frames on
+    /// those strands no longer reach it, and none of them may go on.
+    left_behind: Option<u64>,
     /// How many lends for callbacks were made, on any strand.
     lends_made: u64,
     /// The running activity, while the loop that ran it until it came to
@@ -502,6 +510,9 @@ pub(crate) struct Activities {
     /// for a loop that stops no activity to serve them
     /// ([`Interp::file_completions`], [`Interp::run_others_from`]).
     leaves_callbacks: bool,
+    /// Until when the callbacks held back for want of room stay so
+    /// ([`Interp::holds_back`]), once one is.
+    room_by: Option<Instant>,
     /// The activities whose native call waits for a guard lock on its own
     /// thread, off the baton, each with what ends the wait as it drops
     /// ([`Interp::reserve_call_guard`]).
@@ -640,6 +651,10 @@ pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 /// checks and the raise of 11.1.
 const STACK_MARGIN: usize = 32 * 1024 * 1024;
 
+/// How long a call's callback waits for another to return where as many are
+/// under way as strands may be set aside ([`Interp::holds_back`]).
+const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// An ended activity is pooled while the pool holds no more than this.
 const MAX_POOLED: usize = 5;
 
@@ -720,9 +735,11 @@ impl Activities {
             strand: Strand::default(),
             parked: Vec::new(),
             set_apart: 0,
+            left_behind: None,
             lends_made: 0,
             parked_running: None,
             leaves_callbacks: false,
+            room_by: None,
             call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
@@ -835,6 +852,14 @@ impl Activities {
     /// The strand in force and those set aside.
     fn strands(&self) -> impl Iterator<Item = &Strand> {
         std::iter::once(&self.strand).chain(self.parked.iter().map(|parked| &parked.strand))
+    }
+
+    /// How many strands are set aside at a wait, rather than for a vacated
+    /// call to return on.
+    fn waits_set_aside(&self) -> usize {
+        (self.parked.iter())
+            .filter(|parked| parked.returning.is_none())
+            .count()
     }
 
     /// Where the strand set aside is below a loop of which `activity`'s
@@ -2663,6 +2688,10 @@ impl Interp {
             crate::builtin::rxsock::cancel_helper(&idle.activity);
         }
         self.sim_deliver_native(Some(u64::MAX));
+        self.activities.left_behind = Some(self.activities.set_apart);
+        // A callback of a call still in flight that waits for the program
+        // waits for nothing any more, so its wait is refused.
+        self.external_native_code = false;
         // A call whose callback waits on a strand set aside does not end: the
         // wait was refused as the program ended, and nothing runs it again.
         while self.activities.in_flight > self.activities.runs_below() {
@@ -2721,8 +2750,50 @@ impl Interp {
     fn holds_a_calls_callback(&self) -> bool {
         !self.activities.held.is_empty()
             && !self.holds_callbacks()
+            && (self.activities.held.iter()).any(|(recall, waited)| {
+                waited.is_none() && self.recalls_a_call(recall) && !self.holds_back(recall)
+            })
+    }
+
+    /// Whether `recall`, a call's callback, waits for one of the callbacks
+    /// under way to return. They are half as many as strands may be set aside,
+    /// or as many waits are set aside; were there no strand left for one that
+    /// waits, it would keep the activity below it from going on. The other half
+    /// is for what they start, and for a callback that takes its call's free
+    /// vacancy back, which no loop serves.
+    ///
+    /// One that a callback under way is part of or waits for is not held back,
+    /// nor is a call's end, which waits for nothing. Any other waits no longer
+    /// than [`ROOM_WAIT`] with none returning, since the ones under way may
+    /// wait for what it does in a way that no wait records.
+    fn holds_back(&self, recall: &Recall) -> bool {
+        let bound = self.pool.strand_bound().div_ceil(2);
+        let Recaller::Call { activity, .. } = recall.by else {
+            return false;
+        };
+        let lends = || (self.activities.strands()).flat_map(|strand| &strand.lends);
+        !recall.ends
+            && bound > 0
+            && self.sim.is_none()
+            && self.activities.left_behind.is_none()
+            && lends().count().max(self.activities.waits_set_aside()) >= bound
+            && !lends().any(|lend| {
+                std::iter::successors(Some(lend.lendee), |at| self.waited_on(*at))
+                    .take(self.activities.idle.len())
+                    .any(|at| at == activity)
+            })
+            && (self.activities.room_by).is_none_or(|by| self.now() < by)
+    }
+
+    /// Starts the wait that [`Interp::holds_back`] bounds, where a held
+    /// callback is held back and none has begun.
+    fn await_room(&mut self) {
+        if self.activities.room_by.is_none()
             && (self.activities.held.iter())
-                .any(|(recall, waited)| waited.is_none() && self.recalls_a_call(recall))
+                .any(|(recall, waited)| waited.is_none() && self.holds_back(recall))
+        {
+            self.activities.room_by = Some(self.now() + ROOM_WAIT);
+        }
     }
 
     /// Whether a callback that arrives now is held until the innermost
@@ -2776,7 +2847,10 @@ impl Interp {
         };
         let goes_on = !self.refuses_unending_waits() || reason.ended_from_outside();
         let running = self.activities.running;
-        let lend = (self.activities.strand.lends.iter().rev()).find(|lend| lend.lendee == running);
+        // The innermost lend that runs it, unless that stopped no activity.
+        let lend = (self.activities.strand.lends.iter().rev())
+            .find(|lend| lend.lendee == running)
+            .filter(|lend| lend.lender != NOBODY);
         // An instance's root call waits until `Terminate` whatever the lend
         // does, so the callback does not stop anything there that was making
         // progress, and a line naming it would point at nothing frozen.
@@ -2955,6 +3029,7 @@ impl Interp {
             self.serve_recall(recall, drain, true);
             self.pass_unreserved_grant(waited);
         }
+        self.await_room();
     }
 
     /// Where the earliest held callback that nothing holds any more is in
@@ -2968,7 +3043,7 @@ impl Interp {
         let leaves = self.activities.leaves_callbacks;
         (self.activities.held.iter()).position(|(recall, waited)| match *waited {
             Some((key, held)) => self.activities.guards.owner(key) == Some(held),
-            None => !leaves || !self.recalls_a_call(recall),
+            None => !(leaves && self.recalls_a_call(recall)) && !self.holds_back(recall),
         })
     }
 
@@ -3300,6 +3375,7 @@ impl Interp {
             thread: _,
             base,
             room,
+            ends: _,
         } = recall;
         // Once the interpreter has terminated, a callback is refused
         // (`r[native.threads.end]`): its thread is lent the baton only to
@@ -3309,6 +3385,7 @@ impl Interp {
         {
             return None;
         }
+        self.activities.room_by = None;
         let parked = self.activities.parked_running.take();
         // An embedding instance's root call counts as run below for every
         // lend, whoever calls back: only `Terminate` ends it, and its end
@@ -3422,10 +3499,8 @@ impl Interp {
     /// Whether the strand set aside for `activity` may be handed the baton
     /// while a callback runs on this one.
     fn goes_on_beside(&self, activity: ActivityId) -> bool {
-        (self.parked_for(activity)).is_some_and(|at| {
-            self.baton
-                .may_go_on(self.activities.parked[at].thread, None)
-        })
+        (self.parked_for(activity))
+            .is_some_and(|at| self.strand_may_go_on(&self.activities.parked[at], None))
     }
 
     /// What [`Interp::serve_recall`] does once its lend is given back:
@@ -3443,6 +3518,7 @@ impl Interp {
         else {
             return;
         };
+        self.activities.room_by = None;
         (self.stack_base, self.stack_room) = stack;
         self.activities.strand.runs_below.truncate(counted);
         self.activities.callbacks_lent -= usize::from(callback);
@@ -3639,12 +3715,13 @@ impl Interp {
     /// the vacancy ([`Interp::serve_own_recall`]) or frees it again. Where
     /// the call was made by a callback that a thread lent the baton for and
     /// waits on ([`Interp::serve_recall`]), and the pool has none to give or
-    /// [`pool::Pool::strand_bound`] strands are set aside, that thread serves
-    /// it instead: what it runs lies above the activity it stopped, so the
-    /// call goes on only once that has ended
+    /// more callbacks than [`pool::Pool::strand_bound`] are under way, that
+    /// thread serves it instead: what it runs lies above the activity it
+    /// stopped, so the call goes on only once that has ended
     /// (`r[native.threads.blocking.deviation.235]`).
     pub(crate) fn start_vacancy_server(&self) -> Option<std::thread::ThreadId> {
-        if self.activities.parked.len() >= self.pool.strand_bound()
+        let lends = (self.activities.strands()).map(|strand| strand.lends.len());
+        if lends.sum::<usize>() > self.pool.strand_bound()
             && let Some(lender) = self.baton.lender_serving_below()
         {
             return Some(lender);
@@ -3859,9 +3936,8 @@ impl Interp {
     /// handed the baton, and which may go on once this thread's has ended.
     fn strand_that_picks(&self) -> Option<usize> {
         let here = Some(std::thread::current().id());
-        (self.activities.parked.iter()).rposition(|parked| {
-            parked.returning.is_none() && self.baton.may_go_on(parked.thread, here)
-        })
+        (self.activities.parked.iter())
+            .rposition(|parked| parked.returning.is_none() && self.strand_may_go_on(parked, here))
     }
 
     /// Ends the strand [`Interp::run_unowned`] runs on, whose running
@@ -3951,7 +4027,20 @@ impl Interp {
         let returned = parked.returning.is_none_or(|frame| {
             (self.activities.vacancy(activity, frame)).is_none_or(|vacancy| vacancy.returned)
         });
-        Some(returned && self.baton.may_go_on(parked.thread, returning))
+        Some(returned && self.strand_may_go_on(parked, returning))
+    }
+
+    /// Whether the baton may be handed to the strand `parked`: its frames
+    /// still reach this interpreter ([`Activities::left_behind`]), and its
+    /// lends allow it ([`crate::baton::Baton::may_go_on`], which says what
+    /// `returning` is).
+    fn strand_may_go_on(
+        &self,
+        parked: &ParkedStrand,
+        returning: Option<std::thread::ThreadId>,
+    ) -> bool {
+        (self.activities.left_behind).is_none_or(|last| parked.id > last)
+            && self.baton.may_go_on(parked.thread, returning)
     }
 
     /// In the loop of `me`, whose running activity has `ended` or not, with
@@ -3992,10 +4081,10 @@ impl Interp {
     /// ([`Interp::run_unowned`]), with this thread's set aside, to go on once
     /// `me` is picked, so that no frames of theirs come to lie above `me`'s.
     /// Answers as [`Interp::take_turn`], or `None`, with nothing changed,
-    /// where the pool gives no thread or
-    /// [`pool::Pool::strand_bound`] are set aside.
+    /// where the pool gives no thread or [`pool::Pool::strand_bound`] waits
+    /// are set aside.
     fn start_strand(&mut self, me: ActivityId, ended: bool) -> Result<Option<bool>, Failure> {
-        if self.activities.parked.len() >= self.pool.strand_bound() {
+        if self.activities.waits_set_aside() >= self.pool.strand_bound() {
             return Ok(None);
         }
         let Some(worker) = self.pool.reserve_strand().ok().flatten() else {
@@ -4608,8 +4697,12 @@ impl Interp {
             self.drain_completions(DrainAt::Stopped);
         }
         loop {
-            if self.activities.leaves_callbacks && self.holds_a_calls_callback() {
-                return Ok(Some(NOBODY));
+            if self.holds_a_calls_callback() {
+                if self.activities.leaves_callbacks {
+                    return Ok(Some(NOBODY));
+                }
+                // One held back until now.
+                self.drain_completions(DrainAt::Stopped);
             }
             if !self.activities.sleepers.is_empty() {
                 self.wake_due_sleepers();
@@ -4660,7 +4753,11 @@ impl Interp {
                     halted.strand.halt_ended_wait = true;
                     return Ok(Some(halted.resume));
                 }
-                let sleeper = (self.activities.sleepers.peek()).map(|Reverse((due, _, _))| *due);
+                let sleeper = (self.activities.sleepers.peek())
+                    .map(|Reverse((due, _, _))| *due)
+                    .into_iter()
+                    .chain(self.activities.room_by)
+                    .min();
                 // While an attached thread's callback runs, a later callback
                 // may end a wait, so a loop with nothing else to run or wait
                 // for idles for posts instead of refusing the wait

@@ -1045,6 +1045,39 @@ fn a_callback_served_with_one_of_the_lock_holders_own_waits_for_the_lock() {
     );
 }
 
+/// Eight activities call a library whose callbacks need the lock that sixteen others take: more of
+/// the callbacks want it at once than strands may be set aside under [`MEMORY_LIMIT_KIB`], so that
+/// some are held back until others have returned, and each still gets the lock.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn more_callbacks_than_strands_get_a_lock_in_turn() {
+    assert_eq!(
+        run("attach-callbackmany", "callbackmany.rex"),
+        ("total 2880\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback held back for want of strands begins all the same once none under way has returned for
+/// a second, though they keep running: here they run until it has set a flag.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_callback_held_back_begins_after_a_second() {
+    assert_eq!(
+        run("attach-callbackspin", "callbackspin.rex"),
+        ("done\n".to_owned(), String::new(), 0)
+    );
+}
+
+/// A callback is not held back where the ones under way wait for a lock that its call's activity
+/// holds: fifteen of them would otherwise take a second each.
+// spec: native.threads.blocking.deviation.235
+#[test]
+fn a_callback_that_the_ones_under_way_wait_for_is_not_held_back() {
+    let (answer, took) = run_timed("attach-callbackowner", "callbackowner.rex");
+    assert_eq!(answer, ("done\n".to_owned(), String::new(), 0));
+    assert!(took < std::time::Duration::from_secs(10), "{took:?}");
+}
+
 /// An activity's refusal while a library call that a callback makes blocks reaches the main
 /// program, which waits for that activity's result: the program ends with it.
 #[test]

@@ -92,15 +92,19 @@ within the slice runs none (Deviation 235). ooRexx runs them throughout the
 call. Once the blocked call has returned, its activity goes on as a ready
 activity does, also where the activity running on that thread is inside a nested
 construct, such as INTERPRET, a method that `run` runs or an `UNINIT` method
-that a collection runs. A call made by a callback is the exception once 256
-calls and nested waits have a thread for the others, 4 on a 32-bit platform and
-fewer where the process may use little address space, or where the system gives
-no further thread: the thread that waits for the callback then runs the others,
-and the call's activity goes on only once that thread has left each nested
-construct it entered meanwhile. A construct there that waits for that activity
-waits until its wait ends some other way, or for ever. ooRexx lets it go on at
-once. The tests of this rule need a call that blocks, so they run outside this
-page.
+that a collection runs. At most 128 callbacks of calls are under way at a time,
+2 on a 32-bit platform, and no more than one for each 1.5 GiB of address space
+that the process may use. One more begins once another has returned, or after a
+second in which none has; one that a callback under way waits for, or that
+belongs to a call it made, begins at once. A call made by a callback is the
+exception once more than 256 are under way even so, 4 on a 32-bit platform and
+fewer where the address space is limited, or where the system gives no further
+thread: the thread that waits for the callback then runs the others, and the
+call's activity goes on only once that thread has left each nested construct it
+entered meanwhile. A construct there that waits for that activity waits until
+its wait ends some other way, or for ever. ooRexx begins every callback, and
+lets each call's activity go on, at once. The tests of this rule need a call
+that blocks, so they run outside this page.
 
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
