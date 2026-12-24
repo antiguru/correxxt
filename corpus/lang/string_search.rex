@@ -2,7 +2,7 @@
    caselessContains, lastPos and caselessLastPos -- each answer what the
    oracle answers. The receiver is a plain string, so nothing here can
    change it; that is the whole difference from the MutableBuffer rows,
-   which share these searches through StringUtil's own entry points. */
+   which share these searches. */
 s = 'abcABCabc'
 /* pos with a start and a range. An empty needle never matches, a start past
    the end is 0, and a range that ends before the needle would fit is 0. */

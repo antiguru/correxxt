@@ -1028,8 +1028,8 @@ fn mixin_class_argument(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<
 }
 
 /// One [`InheritRefusal`] as the condition reported in its place, with the
-/// substitutions rendered the way the message renders an object:
-/// `stringValue()`, which is `~objectName` and so follows a rename.
+/// substitutions rendered the way the message renders an object,
+/// by its `~objectName`, and so it follows a rename.
 fn inherit_refusal(
     interp: &mut Interp,
     class: ObjRef,

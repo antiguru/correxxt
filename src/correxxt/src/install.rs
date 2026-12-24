@@ -77,8 +77,8 @@ impl Interp {
         let mut claimed: FxHashMap<(Option<usize>, bool, Vec<u8>), usize> = FxHashMap::default();
         // The declaring directive of each upcased class and routine name,
         // which an `::ANNOTATE CLASS` or `::ANNOTATE ROUTINE` resolves its
-        // target against -- `classDependencies` and `routines`, the tables
-        // `findClassDirective` and `findRoutine` read.
+        // target against. A directive adds to these tables as it is
+        // reached.
         let mut declared_classes: FxHashMap<Vec<u8>, usize> = FxHashMap::default();
         let mut declared_routines: FxHashMap<Vec<u8>, usize> = FxHashMap::default();
         // What each `::ANNOTATE` recorded, keyed by what its target names.
@@ -86,8 +86,7 @@ impl Interp {
         // object does not exist yet: a `::CLASS` has no class object until
         // the install pass creates one.
         let mut staged: BTreeMap<AnnotatedSite, Vec<(Box<[u8]>, Box<[u8]>)>> = BTreeMap::new();
-        // The package's routine records, handed over where this walk finishes
-        // as `resolveDependencies` hands its tables to the package, so a
+        // The package's routine records, handed over where this walk finishes, so a
         // translation that raises leaves none.
         let mut routines: FxHashMap<Box<[u8]>, InstalledRoutine> = FxHashMap::default();
         let mut public_routines: FxHashMap<Box<[u8]>, InstalledRoutine> = FxHashMap::default();
@@ -157,8 +156,8 @@ impl Interp {
                         }
                     };
                     // **Accumulative, and the last write to a name wins.** Each
-                    // arm of `annotateDirective` reaches for its target's own
-                    // table and `processAnnotation` puts into it, so a second
+                    // kind of `::ANNOTATE` has its target's own
+                    // table and puts its pairs into it, so a second
                     // `::ANNOTATE` of one target adds to the first's pairs. For
                     // example, `::annotate class K a 1` beside `::annotate
                     // class K b 2` leaves `~annotations~items` 2, and
@@ -307,8 +306,7 @@ impl Interp {
         self.library_routine_codes.extend(routine_codes);
         self.rexx_routine_rows.extend(rexx_routines);
         self.untranslated.remove(&id);
-        // Where the translation ends and before any `::REQUIRES` loads, which
-        // is where `generateProgram` and `installPackage` run it.
+        // Where the translation ends and before any `::REQUIRES` loads.
         self.override_package_settings(id)?;
         // `rexxc` stops here: a `::REQUIRES` of a missing file and a `::CLASS`
         // subclassing an unknown name are rc 0.
@@ -371,9 +369,9 @@ impl Interp {
 
         // **Install walks the class list once per pass, and each pass
         // finishes before the next begins**: create every class, then resolve
-        // every `::CONSTANT` expression (`:1290`), then send `ACTIVATE` to
-        // every class (`:1299`). Each pass walks `order` rather than the
-        // file, because `processInstall`'s own list is the class list.
+        // every `::CONSTANT` expression, then send `ACTIVATE` to
+        // every class. Each pass walks `order` rather than the
+        // file, because the classes are installed in that order.
         let mut classes: FxHashMap<usize, ObjRef> = FxHashMap::default();
         for index in &order {
             let attached = members.get(index).map_or(&[][..], Vec::as_slice);
@@ -748,7 +746,7 @@ impl Interp {
                     return Ok(loaded);
                 }
                 match resolved {
-                    // `getRequiresFile` translates the name it was given, the manager's
+                    // The file is the one that the name gives, the manager's
                     // replacement included, and an unreadable one is 3.1 naming it.
                     Some(resolved) => {
                         let text = match shipped {
@@ -796,8 +794,7 @@ impl Interp {
         // Built before it is cached: the cache holds the package object
         // weakly, so an entry lives exactly as long as its object.
         let package = self.package_object(Package::Program(required))?;
-        // Installed before the prologue runs, which is where
-        // `getRequiresFile` puts it.
+        // Installed before the prologue runs.
         if let Some(manager) = inherited {
             self.install_security_manager(package, Some(manager));
         }
@@ -828,7 +825,7 @@ impl Interp {
             interp.run_loaded(parsed, required, CallType::Requires, None, requirer)
         });
         if let Err(failure) = ran {
-            // `getRequiresFile` caches a package only once it has translated,
+            // A package is known to later asks only once it has translated,
             // so a later ask for one whose translation raised translates it
             // again; a package that failed to install or in its prologue
             // stays cached.
@@ -905,7 +902,7 @@ impl Interp {
         else {
             return Ok(Some(name.to_vec()));
         };
-        // `secObject != TheNilObject`.
+        // `.nil` installs no manager.
         if let Some(manager) = self.security_entry(info, crate::security::key::SECURITYMANAGER)?
             && manager != ObjRef::NIL
         {
@@ -2015,9 +2012,8 @@ impl Interp {
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;
-        // `generateMethod` and `generateRoutine` give the executable's own
-        // package `parent` as its parent, which its routine and class lookups
-        // walk.
+        // The executable's own package has `parent` as its parent, which its
+        // routine and class lookups walk.
         if let Some(parent) = parent {
             self.set_package_parent(program_id, parent)?;
         }
@@ -2157,9 +2153,8 @@ impl Interp {
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
         self.override_package_settings(program_id)?;
-        // `generateMethod` and `generateRoutine` give the executable's own
-        // package `parent` as its parent, which its routine and class lookups
-        // walk.
+        // The executable's own package has `parent` as its parent, which its
+        // routine and class lookups walk.
         if let Some(parent) = parent {
             self.set_package_parent(program_id, parent)?;
         }
@@ -2338,7 +2333,7 @@ impl Interp {
     }
 
     /// Records a `Method` or `Routine` object whose body is a primitive, so
-    /// that its readers answer `BaseCode`'s: an empty `~source`, the `REXX`
+    /// that its readers answer a primitive's: an empty `~source`, the `REXX`
     /// package, and `0` from `~setSecurityManager`.
     pub(crate) fn record_native_executable(&mut self, object: ObjRef) {
         self.executable_sources.insert(

@@ -53,7 +53,7 @@ impl Surface for Interp {
     }
 
     fn raise_exception(&mut self, number: usize, substitutions: Option<ObjRef>) {
-        // Each item's `stringValue()`, the default name where that raises, and
+        // Each item's name, the default name where that raises, and
         // nothing for an empty slot, which is what message substitution does.
         let items = substitutions
             .and_then(|array| self.array_slots_of(array))
@@ -1395,8 +1395,8 @@ impl Interp {
     }
 
     /// `serve` with the activation `id` of this activity swapped in as the
-    /// running one, as a native callback reaches its caller's variables
-    /// (`Activity::setCallbackParent`), or `None` where this activity holds no
+    /// running one, as a native callback reaches its caller's variables, or
+    /// `None` where this activity holds no
     /// such activation.
     pub(crate) fn in_activation<R>(
         &mut self,

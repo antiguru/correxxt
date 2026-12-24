@@ -1,5 +1,5 @@
 count 21
-/* FORWARD ARGUMENTS takes requestArray's array: a directory's MAKEARRAY and
+/* FORWARD ARGUMENTS converts to an array: a directory's MAKEARRAY and
    an instance's own, and 98.946 where there is none or it is not
    single-dimensional. */
 say .t~new~go(.local)

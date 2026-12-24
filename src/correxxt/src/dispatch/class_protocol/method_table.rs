@@ -36,7 +36,7 @@ pub(in crate::dispatch) fn native_define_methods(
     Ok(None)
 }
 
-/// The (name, value) pairs `createMethodDictionary` obtains from `table`'s
+/// The (name, value) pairs of a table of methods, read from `table`'s
 /// `SUPPLIER`, each index as its string value, in supplier order.
 pub(super) fn method_table_pairs(
     interp: &mut Interp,

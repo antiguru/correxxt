@@ -1,6 +1,6 @@
-/* The same frame reached through a primitive method's argument, where the
- * method's own frame stacks on top of it: stringArgument converts with
- * requestString, so a failing makeString reports REQUEST and then the method
+/* The same frame reached through a built-in method's argument, where the
+ * method's own frame stacks on top of it: the argument is converted by
+ * a REQUEST, so a failing makeString reports REQUEST and then the method
  * that asked for the argument.
  *
  * The pair with required_string_make_string_raises.rex is what says the

@@ -616,7 +616,7 @@ pub trait Host {
     /// The address `object` holds, or `None` where it is not a `.Pointer`.
     fn pointer_value(&self, object: ObjRef) -> Option<POINTER>;
 
-    /// `object`'s `stringValue()`, which sends nothing: a string's bytes, and
+    /// `object`'s own text, which sends nothing: a string's bytes, and
     /// the default name for an object whose class has no primitive one.
     fn string_value_text(&mut self, object: ObjRef) -> Vec<u8>;
 

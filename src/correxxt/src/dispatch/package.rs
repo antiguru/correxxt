@@ -207,7 +207,7 @@ fn form(
     Ok(Some(interp.text(text)))
 }
 
-/// `TraceSetting::toString`, which is the one letter the setting is known by,
+/// The trace setting as text: the one letter the setting is known by,
 /// after a `?` for an interactive setting, and the null string for a setting
 /// that was never made.
 fn trace(
@@ -1011,7 +1011,7 @@ fn load_package(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<super::NativeStarted, Failure> {
-    // `stringArgument(name, 1)`, which numbers the argument where every other
+    // The message numbers the argument where every other
     // reader here names it: measured at rc 163, `p~loadPackage` is 93.903
     // (argument 1) and `p~loadPackage(.nil)` is 88.909 (argument 1).
     let Some(name) = args.first().copied().flatten() else {

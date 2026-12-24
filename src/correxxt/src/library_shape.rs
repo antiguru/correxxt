@@ -17,8 +17,8 @@
 //!   `native` (a Rust method table), `entry:<name>` (a `LIBRARY REXX` entry
 //!   point), `replacement:<file>` (a directive of the library's source file
 //!   `<file>` under `src/lib/rexx/`), or `same-as:<row>` (the method
-//!   object is the same one an earlier row holds, which is what a donation
-//!   leaves). There is no separate `rust` origin: a Rust method is
+//!   object is the same one an earlier row holds, as when a class takes over
+//!   another's methods). There is no separate `rust` origin: a Rust method is
 //!   `native`.
 //! * `library-sends.txt`: every message the Rust side sends in a file that
 //!   reaches a library class by name or through a lookup helper (stream and
@@ -237,7 +237,7 @@ impl Probe {
     }
 
     /// The class whose `::CLASS` directive holds the directive `method` came
-    /// from: the one a donation took it from.
+    /// from: the one another class took it over from.
     fn declaring_class(&self, method: ObjRef) -> Option<String> {
         let installed = self.interp.executable_sources.get(&method)?.installed?;
         let (ExecutableSource::Directive { program, directive }

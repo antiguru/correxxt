@@ -18,7 +18,7 @@ use crate::error::Raised;
 /// The courtesy line every image starts with.
 const SHEBANG: &[u8] = b"#!/usr/bin/env rexx\n";
 
-/// The `fileTag` the binary form carries, compared as `strcmp` does: up to
+/// The tag that the binary form starts with, compared as `strcmp` does: up to
 /// and including its terminator.
 const TAG: &[u8] = b"/**/@REXX\0";
 
@@ -29,7 +29,7 @@ const ENCODED_TAG: &[u8] = b"/**/@REXX@\n";
 /// encoded-image marker).
 const ENCODED_LINE: &[u8] = b"/**/@REXX@";
 
-/// `ProgramMetaData`'s 64-bit size, up to `imageData`.
+/// The size of the header on a 64-bit system, up to the program's own data.
 const HEADER_BYTES: usize = 48;
 
 /// Where the source length sits in the header.
@@ -85,7 +85,7 @@ fn header_prefix(level: LanguageLevel) -> [u8; LENGTH_AT] {
     header[..TAG.len()].copy_from_slice(TAG);
     header[16..18].copy_from_slice(&MAGIC.to_le_bytes());
     header[18..20].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
-    // `wordSize`, then `bigEndian` left 0.
+    // The word size, then the byte order left 0, which is little-endian.
     header[20..22].copy_from_slice(&64u16.to_le_bytes());
     header[REQUIRED_LEVEL_AT..REQUIRED_LEVEL_AT + 4]
         .copy_from_slice(&level_code(level).to_le_bytes());

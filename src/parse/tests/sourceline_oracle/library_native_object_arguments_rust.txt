@@ -2,7 +2,7 @@ count 174
 /* A native argument declared as an object: any object, an array or what
    converts to one, a stem or in a routine a stem's name, an instance of a
    required class, a logical value, and a pointer or its string. What a
-   refusal finds is the argument's `stringValue()`, which runs a class's own
+   refusal finds is the argument's name, which runs a class's own
    `defaultName` and for an array is its default name -- except a logical's,
    which is the string the conversion answered. */
 t = .T~new

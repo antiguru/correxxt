@@ -379,8 +379,7 @@ fn new_pointer_and_set_object_variable_store_the_cself_block() {
     session.ran(uninit, &[]);
 }
 
-/// The write lands in the method's own scope and in no other, which is
-/// `getObjectVariables(getScope())` and what a
+/// The write lands in the method's own scope and in no other, which is what a
 /// subclass method's `expose CSELF` measures against the oracle.
 #[test]
 fn the_write_reaches_the_methods_scope_and_no_other() {

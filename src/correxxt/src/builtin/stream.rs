@@ -270,7 +270,7 @@ pub(crate) fn chars(
 
 /// `LINEOUT(name, [string], [line])`. **With neither a string nor a line the
 /// entry is dropped after the send**, which is what closes the stream and
-/// what makes the next `LINEOUT` to that name reopen it (`:2277`).
+/// what makes the next `LINEOUT` to that name reopen it.
 pub(crate) fn lineout(
     interp: &mut Interp,
     name: &'static [u8],

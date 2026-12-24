@@ -4,7 +4,7 @@
  * renders, and a rendering that is not the receiver simply answers 0.
  * Measured, `'abc'~equals(.nil)` is 0 where `'abc'~compareTo(.nil)` is 88.909
  * -- the same argument, one method reading it leniently and the other with
- * `stringArgument`. That pair is the untrapped tail.
+ * a required string. That pair is the untrapped tail.
  *
  * COMPARETO's start is a position (93.924) and its length a length (93.923);
  * CASELESSCOMPARE's pad is a pad (93.922) and CASELESSABBREV's length a length.

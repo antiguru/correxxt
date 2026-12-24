@@ -1,5 +1,5 @@
 /* FORWARD ARGUMENTS has a single-dimension test of its own, at 98.946, which
-   it shares with a value requestArray answers .nil for. The forwarded target
+   it shares with a value that converts to .nil. The forwarded target
    is another method, so neither arm re-enters the forwarding one. */
 
 o = .K~new

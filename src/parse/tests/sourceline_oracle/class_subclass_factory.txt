@@ -11,7 +11,7 @@ count 74
  *   - ~package is .nil, because the forward passes no package. The row reads
  *     that beside the other answers: the running program's for a ::CLASS, and
  *     REXX for a class built natively.
- *   - The REXX_DEFINED lock does not reach it, so ~inherit, ~uninherit,
+ *   - The built-in classes' lock does not reach it, so ~inherit, ~uninherit,
  *     ~define and ~defineMethods all succeed on what it just built.
  *     corpus/lang/class_rexx_defined_inherit.rex is the other half of that
  *     pair: the same send to .Array is 98.985.

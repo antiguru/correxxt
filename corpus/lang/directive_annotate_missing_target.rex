@@ -5,8 +5,8 @@
 
    The target here is a class this file does declare, and declares BELOW the
    ::ANNOTATE. That is what makes the program a witness for the resolution
-   order rather than for a typo: annotateDirective asks
-   classDependencies->entry(name), a table addClassDirective fills as each
+   order rather than for a typo: an ::ANNOTATE looks
+   the class up among those named so far, and one is added as each
    ::CLASS is reached, so a build resolving against the whole file instead of
    against the part already walked runs this program at rc 0.
 

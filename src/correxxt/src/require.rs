@@ -1,7 +1,7 @@
 //! Where a `::REQUIRES` name is looked for: the routes it is searched over,
 //! the extensions appended to it, and the name the file is then known by.
 
-/// The extension `RESOLVE_REQUIRES` tries ahead of every other, and the one
+/// The extension a `::REQUIRES` tries ahead of every other, and the one
 /// thing that makes a `::REQUIRES` search differ from an external call's.
 const REQUIRES_EXTENSION: &str = ".cls";
 
@@ -90,7 +90,7 @@ pub(crate) fn candidates_with(
     // to itself here and takes one pass, where Unicode lowercasing would invent
     // a second spelling that is never tried.
     let lower = name.to_ascii_lowercase();
-    // `primitiveSearchName`'s own `iterations`: the second pass exists only
+    // The second pass exists only
     // where lowercasing changes the name.
     let spellings: &[&str] = if lower == name {
         &[name]
@@ -370,7 +370,7 @@ mod tests {
         );
     }
 
-    /// `RESOLVE_DEFAULT` drops the `.cls` step and keeps every other.
+    /// An ordinary search drops the `.cls` step and keeps every other.
     #[test]
     fn the_default_resolve_does_not_try_the_requires_extension() {
         assert_eq!(

@@ -8,7 +8,7 @@
  * than the shape suggests; and a negative value with no length to put it in is
  * 93.927 for either.
  *
- * The length argument, where there is one, is an ordinary `lengthArgument`:
+ * The length argument, where there is one, is an ordinary length:
  * 93.923. B2X, C2X, X2B and X2C have none at all, so any argument to them is
  * 93.902 at `0 expected` rather than a length error.
  *

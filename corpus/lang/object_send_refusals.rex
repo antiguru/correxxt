@@ -1,4 +1,4 @@
-/* Every shape decodeMessageName and the two `With` methods refuse, in one
+/* Every shape of a message name and of the `With` methods refused, in one
    program: a raise ends a program, so each is trapped and reported by its
    exit status and its own sub-number, which is what tells one catalogue row
    from another.

@@ -1,16 +1,16 @@
-/* The two methods the image build puts on `.Class` and `removeSetupMethods`
- * strips.
+/* The two methods that `.Class` has only while the oracle is built, and that
+ * no program finds there.
  *
  * They exist while the interpreter's own library runs -- `.String~nl` is
  * there because the embedded core library sent `defineClassMethod`, and
- * `.Supplier`'s donated methods because its prologue sent
+ * the methods `.Supplier` took over because its prologue sent
  * `inheritInstanceMethods` -- and a program can reach neither.
  *
  * The rows above the refusal are what stop "refuse every send to .Class"
  * from passing: `~define` is a mutator the same block declares and it is
  * still there, and the work the two stripped methods did is still visible.
  *
- * The `REXX_DEFINED` lock is the same shape: the library's own prologue
+ * The built-in classes' lock is the same shape: the library's own prologue
  * runs a whole run of `~inherit` clauses against these classes and a
  * program's first one is 98.985.
  *

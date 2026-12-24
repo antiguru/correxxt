@@ -247,7 +247,7 @@ impl OpenFile {
     }
 
     /// Writes `bytes` at byte offset `offset` (where the file stands, on a
-    /// transient stream), as `SysFile::write` does: held while they follow
+    /// transient stream): held while they follow
     /// on from the held bytes and fit, written in buffer-sized pieces as the
     /// buffer fills, and written at once, after the held bytes, when they
     /// are more than a buffer holds.

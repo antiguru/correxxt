@@ -116,7 +116,7 @@ against `do forever; nop; end` -- a program `/proc/<pid>/stat` shows in state
 `System time 0.00`, `Percent of CPU this job got: 0%`. GNU time's `wait4` sees
 only `timeout`. A park and a full-core spin are indistinguishable through it.
 
-`guardWait` blocking on a condition variable is what the cause below predicts,
+A guard's wait blocking on a condition variable is what the cause below predicts,
 and the same prediction held when it was checked directly for this file's
 `Message~result` entry. It has not been checked for this one, because doing so
 means running this program, which this file's own header forbids.
@@ -127,7 +127,7 @@ scope and waits to be woken by another activity changing one of the exposed
 variables the expression names. A program with one activity has nothing that
 can change it, so the wait has no end. `GUARD OFF WHEN` blocks identically:
 the `WHEN` form waits whichever way the `ON`/`OFF` flag is set, and
-`guardWait` releases the object's scope in both cases. The flag decides the
+that wait releases the object's scope in both cases. The flag decides the
 state the activity returns to when it is awake, not what the wait holds.
 
 The neighbours bound it and are clean, all rc 0 and all agreeing with this
@@ -460,7 +460,7 @@ Measured under the standard wrapper with no deadline: nothing on stdout,
 nothing on stderr, and it did not return; it had to be killed by name.
 
 **The "waiting for a line on the console" half is predicted, not measured.**
-`?` is `TraceSetting`'s debug prefix, and interactive debug pauses after a
+`?` is the prefix for interactive debug, which pauses after a
 traced clause to read a command from the console; the wrapper gives the child
 no terminal and nothing else ever writes to it, so nothing can satisfy that
 read. It was not confirmed in ooRexx, and confirming it means running
@@ -967,7 +967,7 @@ r13532 build answers the same. The measurement at r13346 follows.
     return .list~of(1, 2)
 
 SIGSEGV, rc 139, 5 runs of 5 under the standard wrapper, nothing on stdout or stderr. The same
-program with a `MAKEARRAY` answering a string raises 98.946 on both sides. This crate raises 98.946 (`requestArray` answered no array). No
+program with a `MAKEARRAY` answering a string raises 98.946 on both sides. This crate raises 98.946 too. No
 upstream ticket.
 
 ## 29. GUARD WHEN on a compound tail set by another method
@@ -1009,9 +1009,9 @@ r13346 follows.
     ::method makearray
     return 'return "not an array"'
 
-SIGSEGV, rc 139, 5 runs of 5 under the standard wrapper (`Method~new`'s `processExecutableSource`
-takes the answer of `requestArray` as an array). This crate
-raises 93.961 (`requestArray` answered no array, and the class defines no `MAKESTRING`).
+SIGSEGV, rc 139, 5 runs of 5 under the standard wrapper (`Method~new` takes the
+answer of that `MAKEARRAY` as an array). This crate
+raises 93.961 (there is no array, and the class defines no `MAKESTRING`).
 No upstream ticket.
 
 ## 31. A `.DebugInput` whose `LINEIN` answers no value
@@ -1098,12 +1098,12 @@ object with a `STRING` method that answers a non-string object:
       return .directory~new
 
 SIGSEGV, rc 139. `expose v (v)` inside a method and `drop (v)` crash the same way. The oracle's
-`primitiveMakeString` turns the answer into `.nil`, and the list is then read through the string
+conversion turns the answer into `.nil`, and the list is then read through the string
 layout. Run twice on the oracle before r13624; fixed upstream as SF #1743 in r13624. This crate
 reads the object's default string value there, as the oracle does from r13624
 (`r[conv.string.answer]`).
 
-## 34. An `arrayArgument` whose `MAKEARRAY` answers a List, or a string of some contents
+## 34. An array argument whose `MAKEARRAY` answers a List, or a string of some contents
 
 Dropped at r13624 (SF #2150, r13426): Error 98.913 rc 158, 3 of 3 from fresh directories on an
 r13624 build under `memcap 8G` and `timeout 20`, not the wrapper's `ulimit -v`, and 98.913 rc 158
@@ -1115,7 +1115,7 @@ the same. The measurement at r13346 follows.
     ::method makearray; return .list~of(1,2)
 
 SIGSEGV, rc 139, 5 runs of 5 under the standard wrapper, nothing on stdout or stderr.
-the array-argument conversion checks the `requestArray` answer only against
+The array-argument conversion checks the answer only against
 `.nil` and then reads it through the array layout. A string answer is read the same way, and the outcome is fixed by the string's
 content: the table under entry 43 holds it, measured on this program and on that one. This crate
 raises 98.913 for any answer that is not a single-dimensional array. No upstream ticket.
@@ -1194,7 +1194,7 @@ Dropped at r13346: answers `0 0 1` from a directory on another file system than 
 
 Not a crash: an UNDEFINED ANSWER. 3 runs under the standard wrapper: stdout `1  1/01/70   1:00a           0  ----------  <dir>/dangling` each time, rc 0.
 The directory iterator ignores `stat64`'s failure,
-so the line carries whatever its `findFileData` held: a longer probe program printed
+so the line carries whatever it held before: a longer probe program printed
 `1/01/70   1:00a          23  l-----S--T` for the same call, and in a `*` listing whose previous
 entry was a directory the link carried that directory's date, size and mode and was counted under
 `D` and not `F`. Any `stat` failure does the same: a chain of links past the kernel's limit
@@ -1962,7 +1962,7 @@ wrapper at r13532, on the fourth command. The program is the original
 `env.commands.unset` example (`spec/src/environment/commands.md`) up to that
 command; the example now runs the same commands in another order, which did
 not crash in 5 of 5 runs. The crash depends on heap layout, so another order
-may crash too. Probably the r13532 `sys_process_export` (SF #1711): an `unset`
+may crash too. Probably the r13532 change of the `export` command (SF #1711): an `unset`
 frees the old entry without taking it out of `environ`. No upstream ticket.
 
 ## 72. A THROW of a condition other than SYNTAX typed at an interactive pause

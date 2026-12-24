@@ -1,7 +1,7 @@
 /* Every way an Array subscript can be wrong. The three errors are not
  * interchangeable and which one arrives says where the check sits: 93.901 for
  * no subscript at all, 93.926 for more than one -- raised by the method's own
- * body, because `[]` and `At` are declared A_COUNT and so the send refuses no
+ * body, because `[]` and `At` take any number and so the send refuses no
  * count of its own -- and 93.907 for one subscript that is not a positive
  * whole number within ARGUMENT_DIGITS.
  *

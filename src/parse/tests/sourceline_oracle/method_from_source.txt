@@ -20,7 +20,7 @@ count 77
  * empty, and two compiled methods do not share one.
  *
  * The file ends untrapped on an array whose last item is not the last index
- * filled: the oracle walks `1..=lastIndex()`
+ * filled: the oracle walks from 1 to the last index
  * and reports the position string `~define`
  * hands it. `method_from_source_table.rex` is the other caller, which hands
  * down a different one. rc 163.

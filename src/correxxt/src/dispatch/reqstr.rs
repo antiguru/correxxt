@@ -166,7 +166,7 @@ impl Interp {
         let bytes = match answered {
             Some(RequiredString::Object(text)) => self.to_text(text).into_owned(),
             Some(RequiredString::Bytes(bytes)) => bytes,
-            // `stringValue()`, which is what the fast path's own rendering of
+            // The object's name, which is what the fast path's own rendering of
             // an object with no string value comes to.
             None => match self.string_value_text(value) {
                 Ok(bytes) => bytes,

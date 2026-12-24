@@ -200,7 +200,7 @@ const RAW_STDERR_COMPARISON: &[&str] = &[
     // against the `>=>` each pass emits two columns further in.
     "lang/array_trace.rex",
     // Fix round 1, finding B2: RAISE's own keyword value lines. Each renders an
-    // object through `stringValue()` and each is indented, which is what the
+    // object by its name and each is indented, which is what the
     // three programs exist to pin; the two `ADDITIONAL`/`ARRAY` spellings also
     // differ from each other only in their traced element lines.
     "lang/raise_additional_array.rex",

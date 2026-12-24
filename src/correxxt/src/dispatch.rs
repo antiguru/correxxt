@@ -298,8 +298,8 @@ enum NativeBody {
     },
 }
 
-/// The primitives that render their items by `stringValue`, which sends a
-/// `DEFAULTNAME` of an item's own.
+/// The primitives that render each item by its name, which sends a
+/// `DEFAULTNAME` that the item's class defines.
 const RENDERING_METHODS: &[(&str, &str)] = &[("Array", "MAKESTRING"), ("Array", "TOSTRING")];
 
 /// The collection primitives that compare or hash an argument, which a `==` or
@@ -470,7 +470,7 @@ impl Interp {
 
     /// Runs `body`, which a primitive method `name` of `receiver` runs and
     /// which may reach Rexx code, as that method's own level, which
-    /// `.context~stackFrames` lists: the `InternalActivationFrame` every
+    /// `.context~stackFrames` lists: the level that every
     /// primitive runs under. The level's method
     /// is found when a frame is built ([`Interp::running_primitive`]).
     #[cold]
@@ -5247,7 +5247,7 @@ struct NativeLevel<'a> {
     arguments: &'a [Option<ObjRef>],
     /// A routine's `Routine` object, where this crate has one.
     executable: Option<ObjRef>,
-    /// `None` for an `InternalActivationFrame`, which neither has a package nor
+    /// `None` for a primitive's level, which neither has a package nor
     /// re-raises.
     activation: Option<NativeActivationLevel>,
 }

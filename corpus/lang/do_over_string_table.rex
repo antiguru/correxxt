@@ -1,4 +1,4 @@
-/* `DO name OVER` a `StringTable`, which is `requestArray` answering
+/* `DO name OVER` a `StringTable`, whose conversion to an array is
  * `allIndexes()`.
  *
  * **Nothing here depends on the order the indexes arrive in**, and that is
@@ -18,7 +18,7 @@
  * `LEAVE` ends it early.
  *
  * A `StringTable` and not an `IdentityTable`, and that is a rule rather than a
- * choice: the bucket a key lands in is its `getHashValue`, which is content
+ * choice: the bucket a key lands in is its hash, which is content
  * for a string and the object's address for anything else, so an object-keyed
  * collection iterates in a different order on each oracle run. `README.md`'s
  * determinism rule has the measurement and the prohibition.

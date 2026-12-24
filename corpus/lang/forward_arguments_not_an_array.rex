@@ -1,4 +1,4 @@
-/* FORWARD ARGUMENTS is handed to requestArray, and .nil is what that answers
+/* FORWARD ARGUMENTS is converted to an array, and .nil is what that gives
    for a value it cannot convert -- 98.946, which no other instruction raises.
    The adjacent success is the first line: a value that is not an array at all
    converts to a one-item array and reaches the callee as one argument, so the

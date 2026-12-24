@@ -200,7 +200,7 @@ struct Listed {
 }
 
 /// Every method entry of `selection`, shadowed ones included, filtered to
-/// `scope` when one is given: `MethodDictionary::getMethods`.
+/// `scope` when one is given.
 fn behaviour_entries(
     interp: &mut Interp,
     selection: Selection,

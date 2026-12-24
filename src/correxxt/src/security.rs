@@ -21,7 +21,7 @@ pub(crate) mod message {
     pub(crate) const METHOD: &[u8] = b"METHOD";
 }
 
-/// The entry names the checkpoints read and write. `GlobalNames`' own
+/// The entry names the checkpoints read and write, in the
 /// spellings, which are the keys the manager sees and sets.
 pub(crate) mod key {
     pub(crate) const ADDRESS: &[u8] = b"ADDRESS";

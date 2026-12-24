@@ -366,7 +366,7 @@ pub(super) fn annotation_target<'a>(
     declared_classes: &FxHashMap<Vec<u8>, usize>,
     declared_routines: &FxHashMap<Vec<u8>, usize>,
 ) -> Result<Vec<AnnotatedSite>, MissingTarget<'a>> {
-    // `findMethod`'s own order, instance dictionary before class.
+    // The instance methods come before the class methods.
     let member = |name: &[u8]| -> Option<usize> {
         [false, true]
             .into_iter()

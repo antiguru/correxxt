@@ -259,8 +259,8 @@ impl Interp {
     }
 
     /// A command's own `>>>`, gated on [`TraceMode::commands`] rather than on
-    /// `results` -- `traceAllFlags` carries `traceCommands` and not
-    /// `traceResults`, and `TRACE A` shows a command's string all the same.
+    /// `results` -- `TRACE A` traces commands and not
+    /// results, and it shows a command's string all the same.
     /// Emitted **before** the command runs, which is observable: under `TRACE
     /// C` a command writing to its own standard error shows this line first.
     pub(crate) fn trace_command_value(&mut self, indent: usize, value: &[u8]) {
@@ -422,9 +422,7 @@ impl Interp {
     }
 
     /// `>N>` (`TRACE_PREFIX_NAMESPACE`): a namespace-qualified class lookup's
-    /// result, tagged with `namespace:class` and unquoted --
-    /// `traceClassResolution` builds the tag as `n->concatWith(c, ':')` and
-    /// passes `quoteTag` false.
+    /// result, tagged with `namespace:class` and unquoted.
     pub(crate) fn trace_namespace(&mut self, indent: usize, tag: &[u8], value: &[u8]) {
         if !self.traced_mode().intermediates {
             return;
@@ -447,7 +445,7 @@ impl Interp {
 
     /// `>O>` (`TRACE_PREFIX_OPERATOR`): a binary operator's own result,
     /// tagged with the operator's own spelling, quoted
-    /// (`traceOperatorValue` always quotes its tag, unlike `>V>`/`>=>`).
+    /// (an operator's tag always is, unlike that of `>V>`/`>=>`).
     pub(crate) fn trace_operator(&mut self, indent: usize, op: &[u8], value: &[u8]) {
         if !self.traced_mode().intermediates {
             return;
@@ -713,10 +711,10 @@ mod tests {
             ..TraceMode::RESULTS
         };
 
-        // A bare toggle from OFF, which `setTrace` skips entirely.
+        // A bare toggle from OFF, which changes nothing.
         assert_eq!(debug_of(TraceMode::OFF, b"?"), (b'O', false));
-        // A letter that names OFF, which `parseTraceSetting` refuses the
-        // flag to whatever was in force before it.
+        // A letter that names OFF, which never takes the flag,
+        // whatever was in force before it.
         assert_eq!(debug_of(TraceMode::OFF, b"?o"), (b'O', false));
         assert_eq!(debug_of(TraceMode::OFF, b"?off"), (b'O', false));
         assert_eq!(debug_of(paused, b"?o"), (b'O', false));

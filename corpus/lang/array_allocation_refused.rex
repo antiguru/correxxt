@@ -1,7 +1,7 @@
 /* An array size the allocator cannot satisfy raises rather than dying.        */
 /*                                                                            */
 /* The oracle asks the allocator rather than a size limit, so this is the one  */
-/* array error MaxFixedArraySize does not decide: case 5 is that limit's own   */
+/* array error the largest array size doesn't decide: case 5 is that limit's  */
 /* 93.959 and is what separates the two, and case 6 is the adjacent success    */
 /* that says the guard did not simply refuse everything.                       */
 /*                                                                            */

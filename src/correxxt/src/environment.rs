@@ -90,8 +90,8 @@ mod env_seam {
         else {
             return Ok(Admission::Permitted(Admitted(())));
         };
-        // A manager that handles the name and sets no `RESULT` has hidden it:
-        // `checkLocalAccess` answers `OREF_NULL` for that, which its caller
+        // A manager that handles the name and sets no `RESULT` has hidden it,
+        // which the caller
         // reads as a miss.
         match interp.security_entry(info, key::RESULT)? {
             Some(value) => Ok(Admission::Replaced(value)),
@@ -283,7 +283,7 @@ pub(crate) enum Annotated {
 pub(crate) enum PackageTable {
     /// `.METHODS` -- the methods attached to no class. The parser files a
     /// method under the package rather than a class exactly while
-    /// `activeClass` is still unset, so these are the method-shaped directives
+    /// no `::CLASS` has come yet, so these are the method-shaped directives
     /// ahead of the first `::CLASS`. Measured, a lone `::constant sep '/'` and
     /// a lone `::attribute zz` each make `.METHODS` a `StringTable`, and a
     /// `::method foo` under a `::class K` leaves it the string `.METHODS`.
@@ -320,8 +320,8 @@ enum TableValue {
         /// `Routine~call` enters.
         routine: bool,
     },
-    /// A `::RESOURCE`'s own body lines, which is what `.RESOURCES` holds --
-    /// `resources->put(resource, internalname)` over an `ArrayClass`.
+    /// A `::RESOURCE`'s own body lines, which is what `.RESOURCES` holds,
+    /// an `Array` filed under the resource's uppercased name.
     /// Measured, a two-line resource's `~items` is `2` and `SAY` of it prints
     /// both lines.
     Lines(Vec<Vec<u8>>),
@@ -373,16 +373,16 @@ impl Interp {
             self.borrow_native_handle(object);
         }
 
-        // `completeSystemClass` puts every native class into the environment
-        // under its uppercased id, and that is the whole of what this crate
-        // has to put there beyond the entries `addToEnvironment` adds by
+        // Every native class is in the environment
+        // under its uppercased id, and that is all that this crate
+        // has to put there beyond the entries added by
         // hand.
         let mut known: FxHashMap<Box<[u8]>, ObjRef> = self
             .classes()
             .registered()
             .map(|(name, id)| (name.as_bytes().into(), id))
             .collect();
-        // `addToEnvironment` registers these by hand.
+        // The entries that no class is.
         let true_value = crate::eval::LOGICAL_TRUE;
         let false_value = crate::eval::LOGICAL_FALSE;
         // `REXXINFO` is a pre-built *instance* of a class no environment name
@@ -927,8 +927,7 @@ impl Interp {
         }
     }
 
-    /// A public class of the interpreter's own package --
-    /// `TheRexxPackage->findPublicClass`, step 4 of the documented
+    /// A public class of the interpreter's own package: step 4 of the documented
     /// environment-symbol search order (`rexxpg` `classes.xml:838`) and the
     /// step the class search takes between a package's imports and its own
     /// local.
@@ -1691,8 +1690,8 @@ fn package_table_entries(
             correxxt_parse::DirectiveKind::Constant(constant)
                 if unattached && kind == PackageTable::UnattachedMethods =>
             {
-                // One getter, `createConstantGetterMethod`'s own
-                // `addMethod(name, method, false)`. Measured, `::constant sep
+                // One getter, filed among the
+                // instance methods. Measured, `::constant sep
                 // '/'` leaves `.methods~items` `1`.
                 let upper = constant.name.to_ascii_uppercase();
                 let value = unattached_method(&upper, index);
@@ -1700,7 +1699,7 @@ fn package_table_entries(
             }
             correxxt_parse::DirectiveKind::Routine(routine) if kind == PackageTable::Routines => {
                 // Both access scopes, not the public ones alone: `.ROUTINES`
-                // is `package->routines` and `publicRoutines` is a second
+                // has all routines and `publicRoutines` is a second
                 // table nothing here reads. Measured, a file with one `PUBLIC`
                 // and one plain `::ROUTINE` leaves `.routines~items` `2`.
                 entries.push((

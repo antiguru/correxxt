@@ -264,8 +264,7 @@ fn native_stem_all_items(
 
 /// `makeArray` answers the INDEXES here as it does for every other mapped
 /// collection -- measured, `A,C` for a stem holding `A` and `C`, not `1,3`.
-/// The stem's own value, which is what `StemClass`'s forwarding methods send
-/// to -- the `value` field every one of them names.
+/// The stem's own value, which is what a stem's forwarding methods send to.
 fn stem_value(interp: &mut Interp, receiver: ObjRef) -> ObjRef {
     let (default, name) = match interp.heap.get(receiver).map(|object| &object.body) {
         Some(Body::Stem { default, name, .. }) => (*default, name.as_ref().to_vec()),
@@ -275,7 +274,7 @@ fn stem_value(interp: &mut Interp, receiver: ObjRef) -> ObjRef {
 }
 
 /// Sends `message` with `args` to the stem's value on its behalf, which is
-/// what `StemClass`'s forwarding methods do ([`Interp::forwarded`]).
+/// what a stem's forwarding methods do ([`Interp::forwarded`]).
 fn forward_to_value(
     interp: &mut Interp,
     receiver: ObjRef,

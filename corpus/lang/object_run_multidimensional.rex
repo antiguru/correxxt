@@ -1,4 +1,4 @@
-/* ~run's A argument style reaches arrayArgument's named overload under a
+/* ~run's A argument style names its array argument in the message under a
    different name, so the same 88.913 reports `argument array` where
    ~sendWith reports `message arguments`. */
 

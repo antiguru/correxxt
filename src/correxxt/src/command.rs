@@ -1196,7 +1196,7 @@ impl Interp {
         } else {
             ReturnStatus::Normal
         };
-        // No `RC` entry is `IntegerZero`. Either object is what `RC` and a
+        // No `RC` entry is a 0. Either object is what `RC` and a
         // raised condition's `RC` carry.
         let object = match self.security_entry(info, key::RC)? {
             Some(object) => object,

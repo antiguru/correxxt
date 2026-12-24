@@ -728,7 +728,7 @@ pub(super) fn refuse_unreached(
 pub(super) fn refuse_storeless(interp: &mut Interp, receiver: ObjRef) -> Result<(), Failure> {
     // **A `Body::Native` receiver is not this store's**, and the check has to
     // be here because the two are one method. `IdentityTable`'s `At`, `Put` and
-    // `[]` rows are donated to `StringTable` and then `StringTable`'s whole set
+    // `[]` rows are those of `StringTable` too, and `StringTable`'s whole set goes
     // to `Directory`, so `Table`, `IdentityTable`, `StringTable` and `Directory`
     // share one method identity and one body -- which is why registering these
     // names for `Table` alone reached a `StringTable` during the bootstrap. `Directory`, `StringTable` and

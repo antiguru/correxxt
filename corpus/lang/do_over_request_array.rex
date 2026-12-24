@@ -1,11 +1,11 @@
-/* `DO ... OVER` hands its target to `requestArray`, and that is a two-path
- * protocol keyed on `isBaseClass()`: a base-class object answers `makeArray`
+/* `DO ... OVER` converts its target to an array, and that is a two-path
+ * protocol keyed on the class: a built-in class's object answers `makeArray`
  * through a direct call, and anything else -- a user class, or a SUBCLASS of
  * a built-in -- is sent `REQUEST` with `'ARRAY'`.
  *
  * The split is observable, and each block below is one of the four ways.  A
  * subclass of `Array` overriding `makeArray` answers the override, which is
- * how `isArray()` shows itself to be the PRIMITIVE test rather than "an
+ * how the test for an array shows itself to be "an Array itself" and not "an
  * array or a subclass of one" -- the direct path would have answered the
  * slots.  A class overriding `request` answers from `request`, which is how
  * the message name and its argument show themselves.
@@ -45,7 +45,7 @@ do e over s
   say 'subclass' e
 end
 
-/* and so does a subclass of Array, which is what makes isArray primitive */
+/* and so does a subclass of Array, so the test is for an Array itself */
 a = .myArray~new(3)
 a[1] = 'x'
 a[3] = 'z'

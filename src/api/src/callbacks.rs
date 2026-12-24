@@ -66,7 +66,7 @@ pub trait Surface {
     /// Whether `object` is an instance of `String` that is not a number.
     fn is_string(&mut self, object: ObjRef) -> bool;
 
-    /// `raw_string`: a string of `length` zero bytes, which
+    /// A string of `length` zero bytes, which
     /// [`Surface::finish_string`] fills.
     fn new_raw_string(&mut self, length: usize) -> ObjRef;
 
@@ -626,7 +626,7 @@ impl<'a> Activation<'a> {
         });
     }
 
-    /// `RaiseCondition`, with `name` upper-cased as `new_upper_string` does.
+    /// `RaiseCondition`, with `name` in upper case.
     /// A null `description`, `additional` or `result` is an argument not
     /// given; a handle this call does not hold is 93.911 naming its argument,
     /// as `throw` reports one, and no condition is raised.

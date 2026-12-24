@@ -9,14 +9,14 @@
  * converted whether or not the length reaches past the subject -- the pad's
  * own line prints for both calls below and only the second one pads with it.
  * **That is a property of this fetch and not of builtin arguments in
- * general**: a position the oracle fetches with `stack->peek` is never
+ * general**: a position the oracle only looks at is never
  * converted, and `required_string_builtin_raw_argument.rex` is the one such
  * position in the whole set.
  *
  * A bad argument names the *object* and not the conversion, because the
  * oracle's error path is handed the value the expression produced. The
  * message shapes the raises below cover are a whole number, a pad and a
- * number. The pad is the exception that fixes the rule: padArgument converts
+ * number. The pad is the exception that fixes the rule: a pad is converted
  * first and quotes the conversion, so its own line reads the makeString
  * answer.
  *
