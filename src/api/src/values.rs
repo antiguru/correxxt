@@ -156,6 +156,19 @@ pub enum Failure {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Raised;
 
+/// [`Host::reserve_guard`]'s answer.
+pub enum GuardReserve {
+    /// The call has the lock, or needs none.
+    Ready,
+    /// The wait for the lock was refused with a condition, which the host
+    /// holds: the member does nothing more.
+    Refused,
+    /// Another activity holds the lock, and the call waits in its queue. The
+    /// thread asks again once the channel is closed, having given the baton
+    /// back meanwhile.
+    Wait(std::sync::mpsc::Receiver<()>),
+}
+
 impl From<Raised> for Failure {
     fn from(_: Raised) -> Failure {
         Failure::Raised
@@ -501,10 +514,24 @@ pub trait Host {
     fn string_bytes(&self, object: ObjRef) -> Option<Cow<'_, [u8]>>;
 
     /// The `CSELF` object variable's pointer, `None` when the receiver has
-    /// none. It takes
-    /// the guard lock and unwraps the `.Pointer`
-    /// the variable holds.
-    fn cself(&mut self) -> Option<POINTER>;
+    /// none. It takes the guard lock where the call has yet to take it, and
+    /// unwraps the `.Pointer` the variable holds.
+    ///
+    /// # Errors
+    /// [`Raised`] where the lock could not be taken, for the condition the
+    /// host keeps.
+    fn cself(&mut self) -> Result<Option<POINTER>, Raised>;
+
+    /// Has the running method's call hold its guard lock: for a use of the
+    /// object variable `variable`, where the method is guarded, the call has
+    /// yet to take the lock and the name is one a variable can have; or, for
+    /// `None`, in any case. `gives_back` says whether the calling thread
+    /// gives the baton back before the call goes on, so that it can wait
+    /// there for the lock ([`GuardReserve::Wait`]).
+    fn reserve_guard(&mut self, variable: Option<&[u8]>, gives_back: bool) -> GuardReserve {
+        let _ = (variable, gives_back);
+        GuardReserve::Ready
+    }
 
     /// The constant objects the interpreter patches into the thread table once
     /// they exist.
@@ -837,13 +864,18 @@ struct Taken<'a>(&'a dyn Baton);
 /// [`Activation::hold_baton`]'s answer: the baton it took, if any, given up
 /// when this drops.
 pub struct BatonHold<'a> {
-    _taken: Option<Taken<'a>>,
+    taken: Option<Taken<'a>>,
 }
 
 impl<'a> BatonHold<'a> {
     /// No baton taken.
     pub(crate) fn none() -> BatonHold<'a> {
-        BatonHold { _taken: None }
+        BatonHold { taken: None }
+    }
+
+    /// Whether it took the baton, and so gives it back.
+    pub(crate) fn took(&self) -> bool {
+        self.taken.is_some()
     }
 
     /// [`Baton::take_for`] `context`, given up when the answer drops, or
@@ -851,7 +883,7 @@ impl<'a> BatonHold<'a> {
     pub(crate) fn take_for(baton: &'a dyn Baton, context: usize) -> Option<BatonHold<'a>> {
         match baton.take_for(context) {
             TakeFor::Taken => Some(BatonHold {
-                _taken: Some(Taken(baton)),
+                taken: Some(Taken(baton)),
             }),
             TakeFor::Held => Some(BatonHold::none()),
             TakeFor::Refused => None,
@@ -1022,7 +1054,7 @@ impl<'a> Activation<'a> {
     /// before it reads any state of the interpreter's.
     pub fn hold_baton(&self) -> BatonHold<'a> {
         BatonHold {
-            _taken: match self.baton {
+            taken: match self.baton {
                 Some(baton) if baton.take_unless_held() => Some(Taken(baton)),
                 _ => None,
             },

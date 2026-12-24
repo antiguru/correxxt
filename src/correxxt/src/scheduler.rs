@@ -497,6 +497,10 @@ pub(crate) struct Activities {
     set_apart: u64,
     /// How many lends for callbacks were made, on any strand.
     lends_made: u64,
+    /// The activities whose native call waits for a guard lock on its own
+    /// thread, off the baton, each with what ends the wait as it drops
+    /// ([`Interp::reserve_call_guard`]).
+    call_waits: Vec<(ActivityId, std::sync::mpsc::Sender<()>)>,
     /// The record of [`NOBODY`], while an activity runs.
     nobody: Option<Box<Idle>>,
     /// Whether the strand last put in force goes on because its activity
@@ -623,7 +627,7 @@ const MAIN: ActivityId = ActivityId(0);
 /// thread's stack is an activity's, so its loop outlives each activity it
 /// runs. No table names it: its record, blank, is
 /// [`Activities::nobody`] while an activity runs.
-const NOBODY: ActivityId = ActivityId(u32::MAX);
+pub(crate) const NOBODY: ActivityId = ActivityId(u32::MAX);
 
 /// The Rust stack kept free below the deepest point
 /// [`Interp::stack_exhausted`] admits, for the work between two of its
@@ -711,6 +715,7 @@ impl Activities {
             parked: Vec::new(),
             set_apart: 0,
             lends_made: 0,
+            call_waits: Vec::new(),
             nobody: None,
             resumed_woken: false,
             strand_failure: None,
@@ -791,6 +796,32 @@ impl Activities {
             number: self.lends_made,
         });
         self.lends_made += 1;
+    }
+
+    /// How many lends for callbacks were made, on any strand.
+    pub(crate) fn lends_made(&self) -> u64 {
+        self.lends_made
+    }
+
+    /// Has the thread of `activity`'s native call wait on the answer, until
+    /// [`Activities::end_call_wait`].
+    pub(crate) fn begin_call_wait(
+        &mut self,
+        activity: ActivityId,
+    ) -> std::sync::mpsc::Receiver<()> {
+        let (ends, waits) = std::sync::mpsc::channel();
+        self.call_waits.push((activity, ends));
+        waits
+    }
+
+    /// Ends the wait of `activity`'s native call, answering whether it had
+    /// one.
+    pub(crate) fn end_call_wait(&mut self, activity: ActivityId) -> bool {
+        let at = (self.call_waits.iter()).position(|(waiting, _)| *waiting == activity);
+        at.is_some_and(|at| {
+            self.call_waits.swap_remove(at);
+            true
+        })
     }
 
     /// The strand in force and those set aside.
@@ -1690,6 +1721,49 @@ impl Interp {
             at = self.waited_on(next);
         }
         None
+    }
+
+    /// Whether the running activity's innermost native call, which calls back
+    /// for the guard lock `key`, may wait for it on its own thread once that
+    /// thread has given the baton back: every activity that gets the lock
+    /// first, and each it waits for in turn, can run while the call lasts.
+    /// One that a lend to an earlier callback stopped cannot, where the call
+    /// is made under that callback, nor one whose frames lie below the call
+    /// on its thread, nor any where a trace delivery keeps the kernel.
+    pub(crate) fn native_call_may_wait(&self, key: crate::guards::GuardKey) -> bool {
+        if self.delivery_keeps_the_kernel() {
+            return false;
+        }
+        let me = self.activities.running;
+        let frame = self.native_frame();
+        // The lend this callback runs in ends as it gives the baton back.
+        let outlasts = |lend: &&Lend| lend.lendee != me || lend.number < frame.lends;
+        let mut stopped: Vec<ActivityId> = (self.activities.strands())
+            .filter(|strand| {
+                let token = self.native_token();
+                (strand.vacancies.iter()).any(|call| call.activity == me && call.frame == token)
+            })
+            .flat_map(|strand| &strand.owners)
+            .filter(|(owner, below)| *owner != me && *below != Below::Free)
+            .map(|(owner, _)| *owner)
+            .collect();
+        stopped.push(me);
+        while let Some(lender) = (self.activities.strands())
+            .flat_map(|strand| &strand.lends)
+            .filter(outlasts)
+            .find(|lend| stopped.contains(&lend.lendee) && !stopped.contains(&lend.lender))
+            .map(|lend| lend.lender)
+        {
+            stopped.push(lender);
+        }
+        let ahead = self.activities.guards.owner(key);
+        !(ahead.into_iter())
+            .chain(self.activities.guards.queued(key))
+            .any(|ahead| {
+                std::iter::successors(Some(ahead), |at| self.waited_on(*at))
+                    .take(self.activities.idle.len())
+                    .any(|at| stopped.contains(&at))
+            })
     }
 
     /// Whether a wait for `reason` is refused at once: it waits on an activity
@@ -2969,6 +3043,10 @@ impl Interp {
             })
             .collect();
         for lendee in stopped {
+            if self.activities.end_call_wait(lendee) {
+                self.activities.guards.withdraw(lendee);
+                continue;
+            }
             self.activities.guards.keep_place(lendee);
             if let Some(record) = self.record_of(lendee) {
                 record.lock_to_lender = true;

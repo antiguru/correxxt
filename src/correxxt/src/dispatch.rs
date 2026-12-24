@@ -14,6 +14,7 @@ use correxxt_parse::{Access, Operator};
 use crate::activation::{Activation, MethodIdentity, Replied, ReplyState, TraceEntry, body_of};
 use crate::activity::DeferredLevel;
 use crate::error::{FailureSite, Raised};
+use crate::guards::CallGuard;
 use crate::method_rows::MethodRows;
 use crate::plan::{BodyKey, Package, ProgramId};
 use crate::run::{InternalName, MAX_ACTIVATION_DEPTH, Started};
@@ -691,7 +692,7 @@ fn resume_guarded_send(interp: &mut Interp, _receiver: ObjRef) -> Result<Option<
         interp.roots.activity_mut().push_temp(*arg);
     }
     let started = interp.run_other_guarded(
-        Some(key),
+        CallGuard::Held(key),
         invocable,
         cleared,
         resolution,
@@ -3503,7 +3504,8 @@ impl Interp {
     }
 
     /// [`Interp::begin_invoke`] for a method whose body is neither Rexx nor
-    /// native, holding its guard lock where it is guarded.
+    /// native, holding its guard lock where it is guarded, unless the call
+    /// takes it later ([`Interp::guards_on_use`]).
     #[inline(never)]
     fn begin_invoke_other(
         &mut self,
@@ -3515,8 +3517,14 @@ impl Interp {
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         let resolution = self.check_other_library_scope(&invocable, resolution, receiver)?;
-        let guard = self.other_guard(&invocable, resolution, receiver);
-        if let Some(key) = guard
+        let guard = match self.other_guard(&invocable, resolution, receiver) {
+            None => CallGuard::Free,
+            Some(key) => match &invocable {
+                Invocable::Library(binding) if self.guards_on_use(binding, key) => CallGuard::OnUse,
+                _ => CallGuard::Held(key),
+            },
+        };
+        if let CallGuard::Held(key) = guard
             && let crate::guards::Reserve::Contended(owner) = self.take_guard(key)
         {
             let send = GuardedSend {
@@ -3566,7 +3574,7 @@ impl Interp {
         )
     }
 
-    /// The guard lock a send to `invocable` reserves: a generated getter,
+    /// The guard lock a send to `invocable` is to reserve: a generated getter,
     /// setter or `DELEGATE` and an external method, where guarded.
     fn other_guard(
         &self,
@@ -3653,7 +3661,7 @@ impl Interp {
     )]
     fn run_other_guarded(
         &mut self,
-        guard: Option<crate::guards::GuardKey>,
+        guard: CallGuard,
         invocable: Invocable,
         cleared: Cleared,
         resolution: Resolution,
@@ -3690,7 +3698,7 @@ impl Interp {
     )]
     fn run_other_held(
         &mut self,
-        guard: Option<crate::guards::GuardKey>,
+        guard: CallGuard,
         invocable: Invocable,
         cleared: Cleared,
         resolution: Resolution,
@@ -3698,8 +3706,8 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
-        let Some(key) = guard else {
-            return self.run_other(invocable, cleared, resolution, receiver, name, args, false);
+        let CallGuard::Held(key) = guard else {
+            return self.run_other(invocable, cleared, resolution, receiver, name, args, guard);
         };
         if let Invocable::Generated(generated) = &invocable
             && generated.kind == crate::GeneratedKind::Delegate
@@ -3715,7 +3723,7 @@ impl Interp {
         // native method gives it up by taking `scoped_guard`.
         let library = matches!(invocable, Invocable::Library(_));
         let outer = self.activity.scoped_guard.replace(key);
-        let outcome = self.run_other(invocable, cleared, resolution, receiver, name, args, true);
+        let outcome = self.run_other(invocable, cleared, resolution, receiver, name, args, guard);
         let held = std::mem::replace(&mut self.activity.scoped_guard, outer);
         if !library && held.is_some() {
             self.release_guard(key);
@@ -3726,7 +3734,7 @@ impl Interp {
     /// The body of a method that is neither Rexx nor native.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the send's own parts, and whether it holds its guard lock"
+        reason = "the send's own parts, and what it has of its guard lock"
     )]
     fn run_other(
         &mut self,
@@ -3736,7 +3744,7 @@ impl Interp {
         receiver: ObjRef,
         name: &[u8],
         args: &[Option<ObjRef>],
-        reserved: bool,
+        guard: CallGuard,
     ) -> Result<Started<Option<ObjRef>>, Failure> {
         let native = !matches!(invocable, Invocable::Generated(_));
         let outcome = match invocable {
@@ -3801,7 +3809,7 @@ impl Interp {
             Invocable::Rexx(_) | Invocable::Native(_) => return Err(Loud::missing_body().into()),
             Invocable::Library(binding) => {
                 let outcome = match self
-                    .run_library_method(&binding, resolution, receiver, name, args, reserved)
+                    .run_library_method(&binding, resolution, receiver, name, args, guard)
                 {
                     Ok(Started::Entered) => return Ok(Started::Entered),
                     Ok(Started::Ran(value)) => Ok(value),
@@ -4009,7 +4017,7 @@ impl Interp {
                 .activity
                 .native_handles
                 .last()
-                .is_some_and(|frame| frame.reserved)
+                .is_some_and(|frame| matches!(frame.guard, CallGuard::Held(_)))
         {
             self.activity.native_park = Some(Box::new(NativePark {
                 reason,
@@ -4052,7 +4060,7 @@ impl Interp {
         }
         let mut sent = match failure {
             Some(failure) => {
-                self.abandon_native_call(receiver);
+                self.abandon_native_call();
                 Err(failure)
             }
             None => {

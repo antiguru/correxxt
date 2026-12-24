@@ -212,13 +212,14 @@ makes an unguarded method. A method of the name `UNKNOWN`, a method that
 they were made unguarded, whatever the code they run. [The method
 options](r:dir.method.guard) and [`isGuarded`](r:class.method.isguarded) say
 the same of the options and of what a `Method` object answers; this rule says
-what it means for the locks. In the example a guarded holder keeps the lock of
-the class, and an unguarded `relay` method sends each probe to the object and
-appends a word to the log when the probe has answered, so the log shows
-whether the probe had to wait. The probes that wait for the holder are the
-guarded methods, the accessors of a guarded attribute, and the `UNKNOWN`
-method that answers a message the object has no method for; the others run at
-once.
+what it means for the locks. A guarded method of a native library takes the lock
+later, as [the rule for native methods](r:native.calls.guard) says. In the
+example a guarded holder keeps the lock of the class, and an unguarded `relay`
+method sends each probe to the object and appends a word to the log when the
+probe has answered, so the log shows whether the probe had to wait. The probes
+that wait for the holder are the guarded methods, the accessors of a guarded
+attribute, and the `UNKNOWN` method that answers a message the object has no
+method for; the others run at once.
 
 ```rexx
 .k~define('made', .method~new('made', 'return 1'))

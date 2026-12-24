@@ -1594,6 +1594,71 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 1 2 1 2 (unset)
 ```
 
+r[native.calls.guard]
+A guarded native method does not take the lock of its scope as it starts, as
+[a Rexx method does](r:conc.locks.default), but when it first uses an object
+variable, and waits then while another activity holds the lock. It uses one
+where it sets, gets or drops the variable or asks for a reference to it, by a
+name that a simple variable or a stem can have, where it asks for its `CSELF`,
+and, before its code runs, where it declares a `CSELF` argument. A native
+method, guarded or not, also takes the lock where it asks for it, as `GUARD
+ON` does. It holds the lock until it ends or gives it up; once it has given
+the lock up, using an object variable does not take it again. An unguarded
+method uses object variables without the lock. Each trial of the example
+starts a guarded method of the object on another activity from every message
+the native method sends, and says whether that method could run before the
+message ended.
+
+```rexx
+call trial 'ops', 'svs'
+call trial 'ops', 's+s'
+call trial 'ops', 'vs-s'
+call trial 'ops', 'v-vs'
+call trial 'ops', '-svs'
+call trial 'loose', 'svs'
+call trial 'loose', 's+s'
+call trial 'loose', '+s-s'
+exit
+trial: procedure
+  use arg method, steps
+  o = .n2zqgrd~new
+  w = .n2zqwatch~new(o)
+  o~send(method, steps, 'V', w, 'LOOK')
+  say method steps':' w~seen
+  return
+::requires 'specfixture' LIBRARY
+::class n2zqgrd
+::method ops external "LIBRARY specfixture FxSteps"
+::method loose unguarded external "LIBRARY specfixture FxSteps"
+::method probe
+  return 1
+::class n2zqwatch
+::attribute seen get
+::method init
+  expose o seen
+  use arg o
+  seen = ''
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 50 until m~completed
+    call SysSleep 0.005
+  end
+  seen = (seen word('held free', 1 + m~completed))~strip
+```
+
+```output
+ops svs: free held
+ops s+s: free held
+ops vs-s: held free
+ops v-vs: free
+ops -svs: free held
+loose svs: free free
+loose s+s: free held
+loose +s-s: held free
+```
+
 ## Deviations
 
 r[native.calls.deviation.95]

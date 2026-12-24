@@ -2664,8 +2664,10 @@ struct NativeFrame {
     /// Whether the code reports a package, which then leads a condition it
     /// raises with no line, so the condition has no `POSITION`.
     packaged: bool,
-    /// Whether a method's call holds its guard lock.
-    reserved: bool,
+    /// What a method's call has of its guard lock.
+    guard: crate::guards::CallGuard,
+    /// How many lends for callbacks were made before the call.
+    lends: u64,
     /// Whether the frame is a registered command handler's, whose condition
     /// meets its `::OPTIONS ... SYNTAX` only once the command raises it, after
     /// the CATCH clauses (`r[instr.catch.options]`).

@@ -107,6 +107,7 @@ and these methods:
 | `GetFxPartial` | none | records a call in `SPECFIXTURE.ATTRIBUTE.GET` in `.local` and answers `getter ran`. The fixture has no matching setter |
 | `FxScope` | none | the class that defines the method |
 | `FxObjSet`, `FxObjGet` | a variable name, and for `FxObjSet` a value | set and get (or `(unset)`) an object variable of the method's scope |
+| `FxSteps` | a string of steps, a variable name, an object and a message name | does what each character of the string says, `s` sends the message to the object, `v` gets the object variable of that name, `+` asks for [the lock](calls.md) of the method's scope and `-` gives it up; answers `done` |
 | `FxMethodRaise` | a message | raises `SYNTAX 93.900` with it, and answers `returned` |
 | `FxMethodThrow` | a condition name | throws the condition; the call does not return |
 

@@ -961,6 +961,53 @@ fn an_activity_a_callback_stopped_goes_on_in_its_own_callback() {
     );
 }
 
+/// A guarded method of the extension takes its lock at its first use of an object variable or where
+/// it asks for it, holds it until it gives it up, and does not take it for a name no variable can
+/// have. The first message starts the program's second activity, while the call holds the lock.
+// spec: native.calls.guard
+#[test]
+fn a_guarded_library_method_takes_its_lock_at_its_first_use_of_a_variable() {
+    let held = |steps: &str| format!("{steps}: free held\n");
+    let uses: String = (["svs", "sps", "sds", "srs", "sSs", "scs", "s+s"].map(held)).concat();
+    assert_eq!(
+        run("attach-guarduse", "guarduse.rex"),
+        (
+            format!(
+                "vs-s: held free\n{uses}-svs: free held\nv-vs: free\n\
+                 names a variable cannot have: free\na declared CSELF: held\n"
+            ),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// A library method whose lock another activity holds runs until it uses an object variable, waits
+/// there and goes on once the lock is free, while other activities run.
+// spec: native.calls.guard
+#[test]
+fn a_library_method_waits_for_its_lock_where_it_uses_a_variable() {
+    assert_eq!(
+        run("attach-guardwait", "guardwait.rex"),
+        (
+            "second 1\nmain goes on\nfirst 7\nsecond 3\ndone\n".to_owned(),
+            String::new(),
+            0
+        )
+    );
+}
+
+/// Three activities use one object's guarded library method from inside an `INTERPRET`, where the
+/// holder's messages sleep while the others wait: the holds take turns.
+// spec: native.calls.guard
+#[test]
+fn library_methods_that_wait_for_a_lock_take_turns() {
+    assert_eq!(
+        run("attach-guardturns", "guardturns.rex"),
+        ("done 1\n".to_owned(), String::new(), 0)
+    );
+}
+
 /// An attached thread's message arrives during the main program's call into the extension and makes
 /// a longer one, which other activities run during. The main program, whose call returns first, is
 /// not one of them until the message has ended. The oracle lets it go on at once, so it is not
