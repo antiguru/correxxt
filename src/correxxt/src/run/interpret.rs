@@ -87,10 +87,8 @@ impl Interp {
             body: &fragment.body,
             symbols: &fragment.symbols,
             // **A fragment carries its own plan, with every slot translated
-            // into the enclosing frame** (`Interp::fragment_plan`). It used to
-            // carry none, so its clause indents and compound splits were
-            // computed the way they were before either table existed; it needs
-            // one now because a fragment compiles, and a chunk's `Op::Load`
+            // into the enclosing frame** (`Interp::fragment_plan`). It needs
+            // one because a fragment compiles, and a chunk's `Op::Load`
             // and `Op::Store` carry plan slots.
             plan: Some(plan),
         };
@@ -135,7 +133,7 @@ impl Interp {
         // program's: the `LEAVE`/`ITERATE` search does not cross an `INTERPRET`
         // (this function's own doc comment has the six transcripts).
         // Byte-identical in shape to `run_activation`'s own four arms,
-        // deliberately -- same four constructors, same `record_leave_failure`
+        // with the same four constructors, same `record_leave_failure`
         // call -- because it is the same event happening at a different
         // boundary.
         match flow {
@@ -368,39 +366,22 @@ impl Interp {
         }
     }
 
-    /// Answers whether the
-    /// clause is to run again.
-    ///
-    /// The prompt is printed once per activation, and a line that is neither
-    /// empty nor `=` runs as an `INTERPRET` fragment; the pause ends when the
-    /// fragment ended debug or changed a setting from inside it.
+    /// Stops the running code for the lines of the user (`env.debugging.*`), if it is to stop here at
+    /// all, and answers how it goes on: with the next clause, with the same one again, or where a line
+    /// has sent it.
     pub(crate) fn debug_pause_now(&mut self) -> Result<Pause, Failure> {
-        if self.activity.reading_debug_input || self.silenced() {
+        if self.activity.reading_debug_input || self.silenced() || self.untraceable_code() {
             return Ok(Pause::Go);
         }
-        if self.activation().debug.bypass {
-            self.activation_mut().debug.bypass = false;
+        if self.take_debug_bypass() || self.leave_out_stop() {
             return Ok(Pause::Go);
         }
-        let skip = self.activation().debug.skip;
-        if skip > 0 {
-            let left = skip - 1;
-            self.activation_mut().debug.skip = left;
-            if left == 0
-                && let Some(saved) = self.activation_mut().debug.saved.take()
-            {
-                self.set_trace_mode(saved);
-            }
-            return Ok(Pause::Go);
-        }
-        if self.untraceable_code() {
-            return Ok(Pause::Go);
-        }
-        if !self.activation().debug.prompt_issued {
-            self.activation_mut().debug.prompt_issued = true;
-            let line = crate::error::Raised::debug_prompt_line();
+        let first = !std::mem::replace(&mut self.activation_mut().debug.prompt_issued, true);
+        if first {
+            // `env.debugging.notice`
             let start = self.trace.len();
-            self.trace.extend_from_slice(&line);
+            self.trace
+                .extend_from_slice(&crate::error::Raised::debug_prompt_line());
             self.trace.push(b'\n');
             self.route_trace_line(start);
         }
@@ -418,14 +399,33 @@ impl Interp {
             if let Some(flow) = self.run_debug_fragment(line)? {
                 return Ok(Pause::Transfer(flow));
             }
-            if self.activation().debug.bypass {
-                self.activation_mut().debug.bypass = false;
-                return Ok(Pause::Go);
-            }
-            if !self.trace_mode().debug {
+            // `env.debugging.input.trace`
+            if self.take_debug_bypass() || !self.trace_mode().debug {
                 return Ok(Pause::Go);
             }
         }
+    }
+
+    /// Whether a line typed at a stop has used TRACE, which this forgets.
+    fn take_debug_bypass(&mut self) -> bool {
+        std::mem::take(&mut self.activation_mut().debug.bypass)
+    }
+
+    /// Whether the stop that is about to begin is one of those that `TRACE n` or `TRACE -n` leaves
+    /// out (`env.debugging.input.number`), which this counts. After the last one of `TRACE -n` the
+    /// clauses are shown again.
+    fn leave_out_stop(&mut self) -> bool {
+        let debug = &mut self.activation_mut().debug;
+        if debug.skip <= 0 {
+            return false;
+        }
+        debug.skip -= 1;
+        if debug.skip == 0
+            && let Some(saved) = debug.saved.take()
+        {
+            self.set_trace_mode(saved);
+        }
+        true
     }
 
     /// The debug input line: `LINEIN` sent to
@@ -452,8 +452,8 @@ impl Interp {
 
     /// One line typed at a pause, run as an `INTERPRET` fragment that traces
     /// nothing. A SYNTAX condition inside it is reported under the two
-    /// `+++` error lines and swallowed, and the pause goes on --
-    /// measured, `zz = 1/0` at a pause reports 42.3 and the next line still
+    /// `+++` error lines and swallowed, and the pause goes on:
+    /// `zz = 1/0` at a pause reports 42.3 and the next line still
     /// runs.
     fn run_debug_fragment(&mut self, text: Vec<u8>) -> Result<Option<Flow>, Failure> {
         let saved_pause = self.replace_debug_pause(true);
@@ -652,3 +652,6 @@ pub(crate) fn pauses_after(kind: &InstructionKind) -> bool {
             | InstructionKind::Interpret { .. }
     ) && !matches!(kind, InstructionKind::Call(call) if matches!(**call, correxxt_parse::Call::Trap(_)))
 }
+
+#[cfg(test)]
+mod tests;

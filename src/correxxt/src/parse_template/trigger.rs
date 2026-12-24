@@ -1,4 +1,17 @@
 use super::*;
+
+/// The [`Step`] to the place of a numeric trigger whose number is `number`, or `None` for a trigger
+/// that has no number.
+pub(super) fn numeric_step(place: TriggerPlace, number: usize) -> Option<Step> {
+    Some(match place {
+        TriggerPlace::Rest | TriggerPlace::Text(_) => return None,
+        TriggerPlace::At(_) => Step::At(number),
+        TriggerPlace::Forward(_) => Step::Forward(number),
+        TriggerPlace::Backward(_) => Step::Backward(number),
+        TriggerPlace::LengthForward(_) => Step::LengthForward(number),
+        TriggerPlace::LengthBackward(_) => Step::LengthBackward(number),
+    })
+}
 use correxxt_parse::{ExprRef, ExprView};
 
 impl Interp {
@@ -14,7 +27,7 @@ impl Interp {
         indent: usize,
     ) -> Result<(), Failure> {
         let Some(operand) = trigger.place.expression() else {
-            cursor.move_to_end();
+            cursor.go(Step::Rest);
             return Ok(());
         };
         let operand = code.body.expr(operand);
@@ -31,11 +44,7 @@ impl Interp {
             && !self.tracing_intermediates()
         {
             let string = source.bytes(self);
-            if caseless {
-                cursor.caseless_search(string, needle);
-            } else {
-                cursor.search(string, needle);
-            }
+            cursor.find(string, needle, caseless);
             return Ok(());
         }
         let value = self.trigger_operand(code, operand)?;
@@ -55,18 +64,6 @@ impl Interp {
         indent: usize,
     ) -> Result<(), Failure> {
         self.roots.activity_mut().push_temp(value);
-        // `>>>` for the operand, after its own `>L>`/`>V>` and before
-        // the conversion that can fail: `integerTrigger` traces and only then
-        // converts, so the operand's own value line is emitted even on the
-        // 26.4 path. **Copied only where a copy is needed**, which is neither
-        // of the two arms below. `trace_result` returns at once unless
-        // `results` is on, and a search reads the bytes where they already
-        // are: `Cursor` is a local of `exec_parse` rather than a field, so a
-        // shared borrow of the value can be live while it is written to. The
-        // unconditional `to_vec` here was 5.2% of every allocation
-        // `samples/rexxcps.rex` made -- one per trigger, on a program whose
-        // templates are mostly numeric triggers that never look at the bytes
-        // at all.
         if self.trace_mode().results {
             let rendered = self.traced_string_value_text(value)?;
             self.trace_result(indent, &rendered);
@@ -81,11 +78,7 @@ impl Interp {
                     self.roots.activity_mut().push_temp(needle);
                 }
                 let needle = self.render(needle);
-                if caseless {
-                    cursor.caseless_search(source.bytes(self), needle.text(self));
-                } else {
-                    cursor.search(source.bytes(self), needle.text(self));
-                }
+                cursor.find(source.bytes(self), needle.text(self), caseless);
                 Ok(())
             }
             _ => {
@@ -96,10 +89,6 @@ impl Interp {
                 // one. The substitution is the operand's own rendering --
                 // `found "1E2"` for `+(1e2)`, which is D15's rule showing
                 // through rather than a re-rendering here.
-                //
-                // **An object that is not a string is read through its string
-                // value** (`requested_number`, `numberValue`'s own
-                // protocol), so a `MutableBuffer` of `3` is the position 3.
                 let offset = match self.whole_nonneg(value) {
                     Some(offset) => Some(offset),
                     None => self.whole_nonneg_requested(value)?,
@@ -113,14 +102,8 @@ impl Interp {
                 // indistinguishable from one past the string's own end, and
                 // every operation below treats those the same way.
                 let offset = usize::try_from(offset).unwrap_or(usize::MAX);
-                match trigger.place {
-                    TriggerPlace::Forward(_) => cursor.forward(offset),
-                    TriggerPlace::Backward(_) => cursor.backward(offset),
-                    TriggerPlace::At(_) => cursor.absolute(offset),
-                    TriggerPlace::LengthForward(_) => cursor.forward_length(offset),
-                    TriggerPlace::LengthBackward(_) => cursor.backward_length(offset),
-                    // Handled above.
-                    TriggerPlace::Rest | TriggerPlace::Text(_) => {}
+                if let Some(step) = numeric_step(trigger.place, offset) {
+                    cursor.go(step);
                 }
                 Ok(())
             }

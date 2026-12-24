@@ -1,3 +1,4 @@
+use super::trigger::numeric_step;
 use super::*;
 use crate::plan::Plan;
 use correxxt_parse::{CodeBody, ExprView, SymbolTable};
@@ -30,8 +31,7 @@ pub(crate) fn literal_writes(
                 _ => return None,
             };
             match trigger.place {
-                TriggerPlace::Text(_) if parse.caseless => cursor.caseless_search(bytes, operand),
-                TriggerPlace::Text(_) => cursor.search(bytes, operand),
+                TriggerPlace::Text(_) => cursor.find(bytes, operand, parse.caseless),
                 place => {
                     // Every one-digit position fits even NUMERIC DIGITS 1
                     // (r[parse.patterns.number]). Wider operands are checked
@@ -40,25 +40,17 @@ pub(crate) fn literal_writes(
                     if !digit.is_ascii_digit() {
                         return None;
                     }
-                    let offset = usize::from(digit - b'0');
-                    match place {
-                        TriggerPlace::Forward(_) => cursor.forward(offset),
-                        TriggerPlace::Backward(_) => cursor.backward(offset),
-                        TriggerPlace::At(_) => cursor.absolute(offset),
-                        TriggerPlace::LengthForward(_) => cursor.forward_length(offset),
-                        TriggerPlace::LengthBackward(_) => cursor.backward_length(offset),
-                        _ => return None,
-                    }
+                    cursor.go(numeric_step(place, usize::from(digit - b'0'))?);
                 }
             }
         } else {
-            cursor.move_to_end();
+            cursor.go(Step::Rest);
         }
         for (index, target) in trigger.targets.iter().enumerate() {
             let piece = if index + 1 == trigger.targets.len() {
-                cursor.remainder()
+                cursor.rest()
             } else {
-                cursor.next_word(bytes)
+                cursor.word(bytes)
             };
             let Some(target) = target else { continue };
             let id = body.expr(*target).variable()?;

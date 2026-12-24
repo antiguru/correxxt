@@ -401,9 +401,6 @@ pub(crate) struct Activities {
     next_timer: u32,
     message_ids: FxHashMap<ObjRef, MessageId>,
     next_message: u32,
-    /// The activity each `Message` object was last sent from (`MessageClass`'s `startActivity`,
-    /// set by `dispatch`), which `Message~halt` asks. Pruned of swept messages at each
-    /// collection.
     senders: FxHashMap<ObjRef, ActivityId>,
     /// The parked activities waiting on each message, in the order they
     /// parked.
@@ -2674,11 +2671,6 @@ impl Interp {
             });
             Some(previous)
         } else if endless && goes_on && previous.is_none_or(|stall| stall.lender.is_none()) {
-            // An inverted wait goes on where native code from outside may
-            // end it (Deviation 14). Whether it is inverted shows only once
-            // the loop has nothing to run, so the watch counts only then.
-            // A callback's watch stays: the wait made in its loop does not
-            // end it, and the callback's line must still come.
             self.activities.strand.stall = Some(Stall {
                 due: began + STALL_REPORT,
                 reason,
@@ -4330,9 +4322,6 @@ impl Interp {
     /// run once either holds, also after the library is dropped. Libraries
     /// built into the interpreter do not count.
     pub(crate) fn refuses_unending_waits(&self) -> bool {
-        // Only native code from outside can start a thread that attaches
-        // later and ends the wait, and dropping a library does not end the
-        // threads it started.
         !self.external_native_code
     }
 
@@ -5040,13 +5029,6 @@ impl Interp {
             self.slice_deferred = false;
             return self.pinned_yield();
         }
-        // A delivery that holds a guard never yields (a second delivery
-        // waiting for that guard would be an inverted wait), so one that
-        // waits for another activity to act spins. After a bound of slices
-        // it is refused as the inverted wait it is (Deviation 14), where
-        // waits are refused as unending. Where they are not, a thread that
-        // native code from outside started may still end the spin, so it
-        // goes on, and stderr says so once.
         let refuses = self.refuses_unending_waits();
         if fresh
             && self.slice_deferred
@@ -5305,10 +5287,12 @@ impl Interp {
         }
     }
 
-    /// `Message~halt`: false for a message never started or sent and for an
-    /// activity already asked; true where the request is queued for the
-    /// running activation of the activity that started or sent it, and where
-    /// that activity has no Rexx frame to make it to, which drops it. An
+    /// `Message~halt`: false for a message never started or sent, for one
+    /// whose start was refused (`r[class.message.halt]`) and for an activity
+    /// already asked; true where the request is queued for the running
+    /// activation of the activity that started or sent it, where that activity
+    /// has no Rexx frame to make it to, which drops it, and for a started
+    /// message that has ended. An
     /// activity whose trace line is being delivered is halted in the delivery,
     /// which runs as part of it, as a signal's halt reaches it
     /// (`r[instr.trace.delivery.owner]`).
@@ -5334,7 +5318,10 @@ impl Interp {
                 .map(|index| ActivityId(u32::try_from(index).expect("handles fit u32")))
         };
         let Some(target) = target else {
-            return true;
+            // No activity runs the message: it has ended, with an outcome or a
+            // failure being settled, or its start was refused.
+            return self.message_outcomes.contains_key(&message)
+                || self.unsettled_sends.contains_key(&message);
         };
         let target = self
             .activities
