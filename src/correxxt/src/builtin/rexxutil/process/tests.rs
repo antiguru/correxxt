@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use rustix::termios::LocalModes;
 
-use super::{Key, Usage, key_text, read_key};
+use super::{Key, key_text, read_key};
 
 /// A pseudo-terminal: its controlling side and the terminal a program reads.
 fn pseudo_terminal() -> (OwnedFd, OwnedFd) {
@@ -121,34 +121,6 @@ fn a_key_is_its_c_string() {
     assert_eq!(key_text(Key::Halted), b"");
 }
 
-#[test]
-fn ptime_carries_milliseconds_and_splits_the_clock() {
-    let usage = Usage {
-        user: (3725, 999_999),
-        system: (1, 2_000),
-        max_rss: 0,
-    };
-    assert_eq!(
-        usage.cpu_summary(),
-        "CPU_Time Summary:  1:02:07:001  Kernel:  0:00:01:002  User:  1:02:05:999"
-    );
-    let long = Usage {
-        user: (360_000, 0),
-        system: (0, 0),
-        max_rss: 0,
-    };
-    assert_eq!(
-        long.cpu_summary(),
-        "CPU_Time Summary: 100:00:00:000  Kernel:  0:00:00:000  User: 100:00:00:000"
-    );
-}
-
-#[test]
-fn this_process_has_a_usage() {
-    let usage = Usage::of_this_process().expect("/proc/self is readable");
-    assert!(usage.max_rss > 0);
-}
-
 /// An input at its end, a pipe whose writer is gone: no key, and the
 /// terminal's settings restored all the same.
 #[test]
@@ -205,7 +177,7 @@ fn a_halt_ends_the_wait_and_restores_the_settings() {
 }
 
 /// **`SysCls` runs its shell in a working directory whose name is not
-/// UTF-8**, as `system` does wherever the process stands. `-1` is the answer
+/// UTF-8**. `-1` is the answer
 /// for no child at all. The adjacent success is the same call from a
 /// directory whose name is UTF-8. Apple's file systems refuse such a name
 /// (`EILSEQ`), so the case cannot arise there.
