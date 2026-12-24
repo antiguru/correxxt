@@ -168,3 +168,112 @@ fn repeated_long_matches_do_not_rescan_the_remaining_suffix() {
         assert!(work > 0 && work <= 16 * hay.len(), "count: {work}");
     }
 }
+
+use super::{take_table_work, translate_bytes, verify_bytes};
+
+#[test]
+fn mapping_and_membership_tables_match_the_linear_lookup() {
+    let bytes: Vec<_> = (0u8..=255).collect();
+    let all = bytes.repeat(3);
+    let duplicates: Vec<_> = (0u8..=255).flat_map(|byte| [byte, byte]).collect();
+    let out: Vec<_> = bytes.iter().rev().copied().collect();
+    for input in [
+        &[][..],
+        &bytes[..16],
+        &bytes[..17],
+        &bytes[..],
+        &duplicates[..],
+    ] {
+        for output in [&[][..], &out[..23], &out[..], &all[..]] {
+            for start in [0, 1, 31, 767, 768, 769] {
+                for range in [
+                    None,
+                    Some(0),
+                    Some(16),
+                    Some(17),
+                    Some(512),
+                    Some(usize::MAX),
+                ] {
+                    let mut expected = all.clone();
+                    if start < expected.len() {
+                        let end = start + range.unwrap_or(usize::MAX).min(expected.len() - start);
+                        for byte in &mut expected[start..end] {
+                            if let Some(index) = input.iter().position(|entry| entry == byte) {
+                                *byte = output.get(index).copied().unwrap_or(b'?');
+                            }
+                        }
+                    }
+                    let mut actual = all.clone();
+                    translate_bytes(&mut actual, output, Some(input), b'?', start, range);
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
+        for start in [0, 1, 31, 767, 768, 769] {
+            for range in [
+                None,
+                Some(0),
+                Some(16),
+                Some(17),
+                Some(512),
+                Some(usize::MAX),
+            ] {
+                for option in [b'M', b'N', 0] {
+                    let expected = if start >= all.len() {
+                        0
+                    } else if input.is_empty() {
+                        if option == b'M' { 0 } else { start + 1 }
+                    } else {
+                        let end = start + range.unwrap_or(usize::MAX).min(all.len() - start);
+                        all[start..end]
+                            .iter()
+                            .position(|byte| input.contains(byte) == (option != b'N'))
+                            .map_or(0, |i| start + i + 1)
+                    };
+                    assert_eq!(verify_bytes(&all, input, option, start, range), expected);
+                }
+            }
+        }
+    }
+    // Implicit input maps all 256 bytes by their value.
+    let mut actual = bytes.clone();
+    translate_bytes(&mut actual, &out[..23], None, b'?', 0, None);
+    assert_eq!(
+        actual,
+        bytes
+            .iter()
+            .map(|byte| out
+                .get(usize::from(*byte))
+                .filter(|_| *byte < 23)
+                .copied()
+                .unwrap_or(b'?'))
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn large_tables_are_traversed_once_not_for_each_input_byte() {
+    for (n, m) in [(512, 256), (1_024, 512), (2_048, 1_024), (4_096, 4_096)] {
+        let mut input = vec![b'a'; m];
+        input[m - 1] = b'b';
+        let mut output = vec![b'x'; m];
+        output[m - 1] = b'y';
+        let bytes = vec![b'b'; n];
+        let mut translated = bytes.clone();
+        take_table_work();
+        translate_bytes(&mut translated, &output, Some(&input), b'?', 0, None);
+        assert_eq!(translated, vec![b'y'; n]);
+        let work = take_table_work();
+        assert!(work > 0 && work <= 3 * (m + n), "translate {m}/{n}: {work}");
+
+        take_table_work();
+        assert_eq!(verify_bytes(&bytes, &input, b'N', 0, None), 0);
+        let work = take_table_work();
+        assert!(work > 0 && work <= 3 * (m + n), "verify N {m}/{n}: {work}");
+
+        take_table_work();
+        assert_eq!(verify_bytes(&bytes, &input[..m - 1], b'M', 0, None), 0);
+        let work = take_table_work();
+        assert!(work > 0 && work <= 3 * (m + n), "verify M {m}/{n}: {work}");
+    }
+}

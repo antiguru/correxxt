@@ -1140,6 +1140,56 @@ pub(crate) fn translate(
     Ok(interp.text_built(string))
 }
 
+// Small tables or small windows can be scanned directly with linear
+// bounded work and without initializing a 256-entry map.
+const TABLE_SCAN_LIMIT: usize = 16;
+
+fn use_byte_table(table_len: usize, window_len: usize) -> bool {
+    table_len > TABLE_SCAN_LIMIT && window_len > TABLE_SCAN_LIMIT
+}
+
+#[cfg(test)]
+thread_local! {
+    static TABLE_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// One unit per table entry visited, or one per byte offered to a linear
+/// lookup (an upper bound when the lookup terminates early).
+#[inline]
+fn note_table_work(entries: usize) {
+    #[cfg(test)]
+    TABLE_WORK.with(|work| work.set(work.get() + entries));
+    #[cfg(not(test))]
+    let _ = entries;
+}
+
+#[cfg(test)]
+fn take_table_work() -> usize {
+    TABLE_WORK.with(|work| work.replace(0))
+}
+
+/// An entry for each possible byte, including identity entries for bytes
+/// absent from the input table. Duplicate input bytes use the *first* entry
+/// (and the pad if its corresponding output position is absent).
+fn translation_table(input: &[u8], output: &[u8], pad: u8) -> [u8; 256] {
+    let mut map = std::array::from_fn(|i| u8::try_from(i).expect("byte index"));
+    let mut seen = [false; 256];
+    let mut remaining = seen.len();
+    for (at, &byte) in input.iter().enumerate() {
+        note_table_work(1);
+        let i = usize::from(byte);
+        if !seen[i] {
+            seen[i] = true;
+            map[i] = output.get(at).copied().unwrap_or(pad);
+            remaining -= 1;
+            if remaining == 0 {
+                break;
+            }
+        }
+    }
+    map
+}
+
 /// `TRANSLATE`'s body with a table: each byte of `bytes` within `range` of
 /// 0-based `start` that `in_table` holds -- or every byte, read as its own
 /// index, for `None` -- becomes `out_table`'s byte at that index, or `pad`
@@ -1155,9 +1205,22 @@ pub(crate) fn translate_bytes(
     let Some(window) = window(bytes, start, range) else {
         return;
     };
+    if let Some(table) = in_table
+        && use_byte_table(table.len(), window.len())
+    {
+        let map = translation_table(table, out_table, pad);
+        note_table_work(window.len());
+        for byte in window {
+            *byte = map[usize::from(*byte)];
+        }
+        return;
+    }
     for byte in window {
         let index = match in_table {
-            Some(table) => table.iter().position(|entry| entry == byte),
+            Some(table) => {
+                note_table_work(table.len());
+                table.iter().position(|entry| entry == byte)
+            }
             None => Some(usize::from(*byte)),
         };
         if let Some(index) = index {
@@ -1226,9 +1289,41 @@ pub(crate) fn verify_bytes(
     }
     // `N` is the other letter.
     let matching = option != b'N';
-    string[start..start + range]
+    let window = &string[start..start + range];
+    if use_byte_table(reference.len(), window.len()) {
+        // Preserve the cheap immediate match before building a membership
+        // table for a potentially long scan.
+        note_table_work(reference.len());
+        if in_set(window[0], reference) == matching {
+            return start + 1;
+        }
+        let mut members = [false; 256];
+        let mut remaining = members.len();
+        for &byte in reference {
+            note_table_work(1);
+            let member = &mut members[usize::from(byte)];
+            if !*member {
+                *member = true;
+                remaining -= 1;
+                if remaining == 0 {
+                    break;
+                }
+            }
+        }
+        return window[1..]
+            .iter()
+            .position(|&byte| {
+                note_table_work(1);
+                members[usize::from(byte)] == matching
+            })
+            .map_or(0, |offset| start + 2 + offset);
+    }
+    window
         .iter()
-        .position(|&byte| in_set(byte, reference) == matching)
+        .position(|&byte| {
+            note_table_work(reference.len());
+            in_set(byte, reference) == matching
+        })
         .map_or(0, |offset| start + 1 + offset)
 }
 
