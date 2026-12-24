@@ -458,6 +458,77 @@ mod tests {
     use super::UNIQUE_CANDIDATES;
 
     #[test]
+    fn remove_all_unlinks_collision_chain_once() {
+        for n in [128, 256, 512] {
+            // Each key hashes to the same code; the oldest half of the
+            // chain is not equal to the key whose entries are removed.
+            let source = format!(
+                r#"
+r = .relation~new
+keep = .key~new('keep')
+gone = .key~new('gone')
+do i = 1 to {n}
+  r~put(i, keep)
+end
+do i = 1 to {n}
+  r~put(i, gone)
+end
+r~put('tail', keep)
+removed = r~removeAll(gone)
+say removed~items removed~firstItem removed~lastItem
+r~put('new', keep)
+left = r~allAt(keep)
+say left~items left~firstItem left~lastItem left[left~items-1]
+say r~hasIndex(gone) r~items
+exit
+::class key
+::attribute n
+::method init
+  expose n
+  use arg n
+::method hashCode
+  return 'same-hash'
+::method '=='
+  expose n
+  use arg other
+  return n == other~n
+"#
+            );
+            let (outcome, visits) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    let before = super::super::REMOVE_CHAIN_VISITS.with(std::cell::Cell::get);
+                    let outcome = crate::execute_on(
+                        b"/t.rex",
+                        source.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    (
+                        outcome,
+                        super::super::REMOVE_CHAIN_VISITS.with(std::cell::Cell::get) - before,
+                    )
+                })
+                .expect("the interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(
+                outcome.exit_code,
+                0,
+                "{}",
+                String::from_utf8_lossy(&outcome.stderr)
+            );
+            assert_eq!(
+                outcome.stdout,
+                format!("{n} 1 {n}\n{} 1 new tail\n0 {}\n", n + 2, n + 2).as_bytes()
+            );
+            // Old repeated predecessor scans alone cost n*n.
+            assert_eq!(visits, 2 * n + 1);
+        }
+    }
+
+    #[test]
     fn unique_indexes_compare_only_candidates_of_the_same_hash() {
         let source = r"
 r = .relation~new
