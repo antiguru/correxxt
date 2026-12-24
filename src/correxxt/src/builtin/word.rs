@@ -164,6 +164,12 @@ fn count_lanes(lanes: u64) -> usize {
     usize::try_from((lanes >> 7).wrapping_mul(LANES) >> 56).expect("at most eight lanes")
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Eight-byte chunks visited while seeking a word start.
+    static WORD_START_CHUNKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Where the `n`th (1-based, `n >= 1`) word of `text` starts, or `None`
 /// when it has fewer words. Eight bytes at a time: a word starts at a
 /// non-blank byte whose predecessor is blank, the byte before the text
@@ -176,6 +182,8 @@ fn nth_word_start(text: &[u8], n: usize) -> Option<usize> {
     let mut blank_before = 0x80u64;
     let mut at = 0;
     while at < text.len() {
+        #[cfg(test)]
+        WORD_START_CHUNKS.with(|count| count.set(count.get() + 1));
         let blanks = blank_lanes(chunk_at(text, at));
         let starts = !blanks & HIGH & ((blanks << 8) | blank_before);
         let found = count_lanes(starts);
@@ -351,11 +359,11 @@ pub(crate) fn word(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<O
     let bytes = string.text(interp);
     // **The same string asked about again is answered from its word table**
     // ([`WordIndex`]), which is built the second time running it is asked
-    // about.
+    // about. Texts too large for that table retain the last word boundary.
     let (found, step) = match interp.word_index.lookup(value, position) {
         Some(found) => (found, None),
         None => {
-            let found = word_range(bytes, position).unwrap_or(0..0);
+            let found = interp.word_index.scan(value, bytes, position);
             let table = interp.word_index.wants(value).then(|| word_table(bytes));
             (found, Some(table))
         }
@@ -369,9 +377,13 @@ pub(crate) fn word(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<O
                 interp.heap.get(value).map(|object| &object.body),
                 Some(correxxt_core::Body::Text { .. })
             );
-            interp.word_index.tabled(value, table.filter(|_| text));
+            interp.word_index.tabled(
+                value,
+                table.filter(|_| text),
+                text.then(|| (position, found.clone())),
+            );
         }
-        Some(None) => interp.word_index.note(value),
+        Some(None) => interp.word_index.note(value, position, found.clone()),
         None => {}
     }
     if let Some(inline) = inline {
@@ -383,7 +395,7 @@ pub(crate) fn word(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<O
 }
 
 /// The most words [`WordIndex`] tables for one string; a string with more is
-/// scanned on every call, as it always was.
+/// represented by a constant-size cursor instead.
 const WORD_TABLE_LIMIT: usize = 4096;
 
 /// Every word of `text` as a byte range, or `None` past
@@ -428,7 +440,13 @@ enum WordTable {
     Unbuilt,
     /// Every word of the string.
     Built(Vec<(u32, u32)>),
-    /// Never to be built: too many words, or not a text body.
+    /// An immutable text too large for the full table. Its last queried word,
+    /// with an empty range meaning the position lies past the end.
+    Cursor {
+        position: usize,
+        range: Range<usize>,
+    },
+    /// Never to be built: not a text body.
     Declined,
 }
 
@@ -463,20 +481,50 @@ impl WordIndex {
         string == self.string && string != ObjRef::NIL && matches!(self.table, WordTable::Unbuilt)
     }
 
-    /// The table built for `string`, or `None` where it is declined.
-    fn tabled(&mut self, string: ObjRef, table: Option<Vec<(u32, u32)>>) {
+    /// Scans a word when the full table cannot answer it. In increasing
+    /// position order the cursor sees only the new suffix of the immutable
+    /// string. A backward jump starts again at the beginning.
+    fn scan(&self, string: ObjRef, bytes: &[u8], position: usize) -> Range<usize> {
+        if string == self.string
+            && let WordTable::Cursor {
+                position: previous,
+                range,
+            } = &self.table
+            && position >= *previous
+        {
+            if position == *previous || range.is_empty() {
+                return range.clone();
+            }
+            let offset = range.end;
+            return word_range(&bytes[offset..], position - previous)
+                .map_or(0..0, |range| offset + range.start..offset + range.end);
+        }
+        word_range(bytes, position).unwrap_or(0..0)
+    }
+
+    /// The table built for `string`, or the cursor for an immutable text
+    /// whose table exceeded the bound. A non-text object can cache neither.
+    fn tabled(
+        &mut self,
+        string: ObjRef,
+        table: Option<Vec<(u32, u32)>>,
+        cursor: Option<(usize, Range<usize>)>,
+    ) {
         self.string = string;
-        self.table = match table {
-            Some(table) => WordTable::Built(table),
-            None => WordTable::Declined,
+        self.table = match (table, cursor) {
+            (Some(table), _) => WordTable::Built(table),
+            (None, Some((position, range))) => WordTable::Cursor { position, range },
+            (None, None) => WordTable::Declined,
         };
     }
 
     /// Notes a call about `string` that built nothing.
-    fn note(&mut self, string: ObjRef) {
+    fn note(&mut self, string: ObjRef, position: usize, range: Range<usize>) {
         if string != self.string {
             self.string = string;
             self.table = WordTable::Unbuilt;
+        } else if matches!(self.table, WordTable::Cursor { .. }) {
+            self.table = WordTable::Cursor { position, range };
         }
     }
 
@@ -710,6 +758,73 @@ mod tests {
         }
     }
 
+    /// The cursor is valid only for the same immutable text. It handles
+    /// repeated, forward, backward and past-end queries, is forgotten by
+    /// clear, and never stores offsets for a non-text argument.
+    #[test]
+    fn a_word_cursor_matches_a_fresh_scan_and_resets() {
+        let text = b"\t a bc \x80\x00 ddddddddddd ".repeat(super::WORD_TABLE_LIMIT);
+        let key = correxxt_core::ObjRef::small_int(7).expect("small");
+        let other = correxxt_core::ObjRef::small_int(8).expect("small");
+        let mut index = super::WordIndex::default();
+        let table = super::word_table(&text);
+        assert!(table.is_none());
+        index.tabled(key, table, Some((1, super::word_range(&text, 1).unwrap())));
+        for position in [2, 2, 5, 4097, 20_000, 20_001, 4099, 4098, 1] {
+            let expected = super::word_range(&text, position).unwrap_or(0..0);
+            let found = index.scan(key, &text, position);
+            assert_eq!(found, expected, "at word {position}");
+            index.note(key, position, found);
+        }
+        // Switching identity, including reuse after a collection, must
+        // never keep the old word's offsets.
+        assert_eq!(index.scan(other, b"new string", 2), 4..10);
+        index.note(other, 2, 4..10);
+        assert!(index.wants(other));
+        index.tabled(key, None, Some((2, 3..6)));
+        index.clear();
+        assert_eq!(index.scan(key, b"new string", 2), 4..10);
+        index.tabled(key, None, None);
+        index.note(key, 2, 4..10);
+        assert_eq!(index.scan(key, b"changed now", 2), 8..11);
+    }
+
+    /// Crossing the full-table limit must not turn a forward traversal
+    /// quadratic; count the chunks the actual WORD builtin examines.
+    #[test]
+    fn word_cursor_bounds_sequential_large_text_work() {
+        for n in [super::WORD_TABLE_LIMIT + 1, 2 * super::WORD_TABLE_LIMIT] {
+            let source = format!(
+                "s = copies('a ', {n})\n\
+                 total = 0\n\
+                 do i = 1 to {n}; total += word(s, i) == 'a'; end\n\
+                 say total\n"
+            );
+            let (output, chunks) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    let outcome = crate::execute_on(
+                        b"/word-cursor.rex",
+                        source.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+                    assert!(outcome.stderr.is_empty());
+                    (
+                        outcome.stdout,
+                        super::WORD_START_CHUNKS.with(std::cell::Cell::get),
+                    )
+                })
+                .expect("interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(output, format!("{n}\n").as_bytes());
+            assert!(chunks <= 4 * n, "{chunks} chunks for {n} words");
+        }
+    }
+
     /// The table answers what the scan answers, at every position and past
     /// the last word, and a string with too many words gets none.
     #[test]
@@ -718,7 +833,7 @@ mod tests {
         let table = super::word_table(text).expect("few words");
         let mut index = super::WordIndex::default();
         let key = correxxt_core::ObjRef::small_int(7).expect("small");
-        index.tabled(key, Some(table));
+        index.tabled(key, Some(table), None);
         for position in 1..8 {
             assert_eq!(
                 index.lookup(key, position),
