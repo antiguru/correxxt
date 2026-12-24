@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["ClassKind","InheritRefusal","OwnEntry"],"fn":["deferred_classes","native_classes","place_at_end","setup_class_names"],"struct":["BehaviourHandle","ClassRegistry","ClassTables","Deferral","Epoch","MethodId"]};
+window.SIDEBAR_ITEMS = {"enum":["ClassKind","InheritRefusal","OwnEntry"],"fn":["native_classes","place_at_end"],"struct":["BehaviourHandle","ClassRegistry","ClassTables","Epoch","MethodId"]};

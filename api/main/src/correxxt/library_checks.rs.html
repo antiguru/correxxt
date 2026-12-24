@@ -274,58 +274,60 @@
 <a href=#274 id=274 data-nosnippet>274</a>        <span class="prelude-val">Some</span>(found)
 <a href=#275 id=275 data-nosnippet>275</a>    }
 <a href=#276 id=276 data-nosnippet>276</a>
-<a href=#277 id=277 data-nosnippet>277</a>    <span class="doccomment">/// Gives four built-in classes the instance methods of a class of the
-<a href=#278 id=278 data-nosnippet>278</a>    /// library as methods of their own, so that no class more stands in their
-<a href=#279 id=279 data-nosnippet>279</a>    /// orders: the set operations of `Set` (`class.set.operand`), `Bag`
-<a href=#280 id=280 data-nosnippet>280</a>    /// (`class.bag.operand`) and `Relation` (`class.relation.operand`), and
-<a href=#281 id=281 data-nosnippet>281</a>    /// the array readers of `Supplier` (`class.supplier.allitems`).
-<a href=#282 id=282 data-nosnippet>282</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>share_library_methods(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">for </span>(target, source) <span class="kw">in </span>[
-<a href=#284 id=284 data-nosnippet>284</a>            (<span class="string">"SET"</span>, <span class="string">"SETMIXIN"</span>),
-<a href=#285 id=285 data-nosnippet>285</a>            (<span class="string">"BAG"</span>, <span class="string">"BAGMIXIN"</span>),
-<a href=#286 id=286 data-nosnippet>286</a>            (<span class="string">"RELATION"</span>, <span class="string">"MANYITEMMIXIN"</span>),
-<a href=#287 id=287 data-nosnippet>287</a>            (<span class="string">"SUPPLIER"</span>, <span class="string">"SUPPLIERMIXIN"</span>),
-<a href=#288 id=288 data-nosnippet>288</a>        ] {
-<a href=#289 id=289 data-nosnippet>289</a>            <span class="kw">let </span>slot = <span class="self">self</span>.library_checks.as_ref().and_then(|checks| {
-<a href=#290 id=290 data-nosnippet>290</a>                checks
-<a href=#291 id=291 data-nosnippet>291</a>                    .classes
-<a href=#292 id=292 data-nosnippet>292</a>                    .iter()
-<a href=#293 id=293 data-nosnippet>293</a>                    .position(|class| <span class="kw-2">&amp;*</span>class.name == source.as_bytes())
-<a href=#294 id=294 data-nosnippet>294</a>            });
-<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">let </span>source = slot
-<a href=#296 id=296 data-nosnippet>296</a>                .and_then(|slot| <span class="self">self</span>.library_class_object(slot))
-<a href=#297 id=297 data-nosnippet>297</a>                .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"the library has the class {source}"</span>));
-<a href=#298 id=298 data-nosnippet>298</a>            <span class="kw">let </span>target = <span class="self">self
-<a href=#299 id=299 data-nosnippet>299</a>                </span>.classes()
-<a href=#300 id=300 data-nosnippet>300</a>                .lookup(target)
-<a href=#301 id=301 data-nosnippet>301</a>                .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"{target} is a built-in class"</span>));
-<a href=#302 id=302 data-nosnippet>302</a>            <span class="self">self</span>.classes().copy_methods(target, source);
-<a href=#303 id=303 data-nosnippet>303</a>            <span class="self">self</span>.note_library_copy(source, target);
-<a href=#304 id=304 data-nosnippet>304</a>        }
-<a href=#305 id=305 data-nosnippet>305</a>    }
-<a href=#306 id=306 data-nosnippet>306</a>
-<a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// Records that `share_library_methods` copied the instance methods of
-<a href=#308 id=308 data-nosnippet>308</a>    /// `source` into `target`, where they run in `target`'s scope: that scope
-<a href=#309 id=309 data-nosnippet>309</a>    /// is then the copied methods' own as well.
-<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>note_library_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, source: ObjRef, target: ObjRef) {
-<a href=#311 id=311 data-nosnippet>311</a>        <span class="kw">let </span>count = <span class="self">self
-<a href=#312 id=312 data-nosnippet>312</a>            </span>.library_checks
-<a href=#313 id=313 data-nosnippet>313</a>            .as_ref()
-<a href=#314 id=314 data-nosnippet>314</a>            .map_or(<span class="number">0</span>, |checks| checks.classes.len());
-<a href=#315 id=315 data-nosnippet>315</a>        <span class="kw">for </span>slot <span class="kw">in </span><span class="number">0</span>..count {
-<a href=#316 id=316 data-nosnippet>316</a>            <span class="kw">if </span><span class="self">self</span>.library_class_object(slot) == <span class="prelude-val">Some</span>(source)
-<a href=#317 id=317 data-nosnippet>317</a>                &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self
-<a href=#318 id=318 data-nosnippet>318</a>                    </span>.library_checks
-<a href=#319 id=319 data-nosnippet>319</a>                    .as_mut()
-<a href=#320 id=320 data-nosnippet>320</a>                    .and_then(|checks| checks.classes.get_mut(slot))
-<a href=#321 id=321 data-nosnippet>321</a>                &amp;&amp; !class.copies.contains(<span class="kw-2">&amp;</span>target)
-<a href=#322 id=322 data-nosnippet>322</a>            {
-<a href=#323 id=323 data-nosnippet>323</a>                class.copies.push(target);
-<a href=#324 id=324 data-nosnippet>324</a>            }
-<a href=#325 id=325 data-nosnippet>325</a>        }
-<a href=#326 id=326 data-nosnippet>326</a>    }
-<a href=#327 id=327 data-nosnippet>327</a>}
-<a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a><span class="attr">#[cfg(test)]
-<a href=#330 id=330 data-nosnippet>330</a></span><span class="kw">mod </span>tests;
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="doccomment">/// Gives four built-in classes the instance methods of a class of the library as methods of
+<a href=#278 id=278 data-nosnippet>278</a>    /// their own: `Set` those of `SetMixin`, `Bag` those of `BagMixin`, `Relation` those of
+<a href=#279 id=279 data-nosnippet>279</a>    /// `ManyItemMixin` and `Supplier` those of `SupplierMixin`.
+<a href=#280 id=280 data-nosnippet>280</a>    ///
+<a href=#281 id=281 data-nosnippet>281</a>    /// # Panics
+<a href=#282 id=282 data-nosnippet>282</a>    ///
+<a href=#283 id=283 data-nosnippet>283</a>    /// Where one of the eight classes isn't there.
+<a href=#284 id=284 data-nosnippet>284</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>share_library_methods(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">for </span>(target, source) <span class="kw">in </span>[
+<a href=#286 id=286 data-nosnippet>286</a>            (<span class="string">"Set"</span>, <span class="string">"SETMIXIN"</span>),
+<a href=#287 id=287 data-nosnippet>287</a>            (<span class="string">"Bag"</span>, <span class="string">"BAGMIXIN"</span>),
+<a href=#288 id=288 data-nosnippet>288</a>            (<span class="string">"Relation"</span>, <span class="string">"MANYITEMMIXIN"</span>),
+<a href=#289 id=289 data-nosnippet>289</a>            (<span class="string">"Supplier"</span>, <span class="string">"SUPPLIERMIXIN"</span>),
+<a href=#290 id=290 data-nosnippet>290</a>        ] {
+<a href=#291 id=291 data-nosnippet>291</a>            <span class="kw">let </span>library = <span class="self">self
+<a href=#292 id=292 data-nosnippet>292</a>                </span>.library_checks
+<a href=#293 id=293 data-nosnippet>293</a>                .iter()
+<a href=#294 id=294 data-nosnippet>294</a>                .flat_map(|checks| <span class="kw-2">&amp;</span>checks.classes);
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">let </span>source = library
+<a href=#296 id=296 data-nosnippet>296</a>                .map(|class| <span class="kw-2">&amp;*</span>class.name)
+<a href=#297 id=297 data-nosnippet>297</a>                .position(|name| name == source.as_bytes())
+<a href=#298 id=298 data-nosnippet>298</a>                .and_then(|slot| <span class="self">self</span>.library_class_object(slot))
+<a href=#299 id=299 data-nosnippet>299</a>                .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"the library has no class {source}"</span>));
+<a href=#300 id=300 data-nosnippet>300</a>            <span class="kw">let </span>target = <span class="self">self
+<a href=#301 id=301 data-nosnippet>301</a>                </span>.classes()
+<a href=#302 id=302 data-nosnippet>302</a>                .lookup(target)
+<a href=#303 id=303 data-nosnippet>303</a>                .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"no built-in class {target}"</span>));
+<a href=#304 id=304 data-nosnippet>304</a>            <span class="self">self</span>.classes().copy_methods(target, source);
+<a href=#305 id=305 data-nosnippet>305</a>            <span class="self">self</span>.note_library_copy(source, target);
+<a href=#306 id=306 data-nosnippet>306</a>        }
+<a href=#307 id=307 data-nosnippet>307</a>    }
+<a href=#308 id=308 data-nosnippet>308</a>
+<a href=#309 id=309 data-nosnippet>309</a>    <span class="doccomment">/// Records that `share_library_methods` copied the instance methods of
+<a href=#310 id=310 data-nosnippet>310</a>    /// `source` into `target`, where they run in `target`'s scope: that scope
+<a href=#311 id=311 data-nosnippet>311</a>    /// is then the copied methods' own as well.
+<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>note_library_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, source: ObjRef, target: ObjRef) {
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="kw">let </span>count = <span class="self">self
+<a href=#314 id=314 data-nosnippet>314</a>            </span>.library_checks
+<a href=#315 id=315 data-nosnippet>315</a>            .as_ref()
+<a href=#316 id=316 data-nosnippet>316</a>            .map_or(<span class="number">0</span>, |checks| checks.classes.len());
+<a href=#317 id=317 data-nosnippet>317</a>        <span class="kw">for </span>slot <span class="kw">in </span><span class="number">0</span>..count {
+<a href=#318 id=318 data-nosnippet>318</a>            <span class="kw">if </span><span class="self">self</span>.library_class_object(slot) == <span class="prelude-val">Some</span>(source)
+<a href=#319 id=319 data-nosnippet>319</a>                &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self
+<a href=#320 id=320 data-nosnippet>320</a>                    </span>.library_checks
+<a href=#321 id=321 data-nosnippet>321</a>                    .as_mut()
+<a href=#322 id=322 data-nosnippet>322</a>                    .and_then(|checks| checks.classes.get_mut(slot))
+<a href=#323 id=323 data-nosnippet>323</a>                &amp;&amp; !class.copies.contains(<span class="kw-2">&amp;</span>target)
+<a href=#324 id=324 data-nosnippet>324</a>            {
+<a href=#325 id=325 data-nosnippet>325</a>                class.copies.push(target);
+<a href=#326 id=326 data-nosnippet>326</a>            }
+<a href=#327 id=327 data-nosnippet>327</a>        }
+<a href=#328 id=328 data-nosnippet>328</a>    }
+<a href=#329 id=329 data-nosnippet>329</a>}
+<a href=#330 id=330 data-nosnippet>330</a>
+<a href=#331 id=331 data-nosnippet>331</a><span class="attr">#[cfg(test)]
+<a href=#332 id=332 data-nosnippet>332</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

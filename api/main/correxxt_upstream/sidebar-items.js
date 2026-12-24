@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["difference","header"],"mod":["builtins","classes","errors","messages"]};
+window.SIDEBAR_ITEMS = {"fn":["difference","header"],"mod":["builtins","errors","messages"]};

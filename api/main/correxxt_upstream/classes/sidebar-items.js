@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["Arity","Kind"],"struct":["Block","Op","Table"]};
