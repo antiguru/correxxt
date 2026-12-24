@@ -699,16 +699,14 @@ the continuation took HALT
 r[conc.halt.signal.call]
 A request that the host makes while native code runs, called as a function, a
 routine, a method or a command handler, is noticed by the end of the clause
-that called it, however long the call goes on and however shortly before its
-end the request comes. That holds for a built-in function, a function of the
-[utilities](../rexxutil/index.md), a method of a built-in class, and a
-routine, a method, a classic function or a command handler of a [native
-library](../native/index.md). A `SIGNAL` trap takes the HALT at the end of
-that clause, and with no trap it becomes SYNTAX `4.1` there. Under a `CALL`
-trap the activity runs its next clause first: the routine of the trap is
-called at the end of that one, and `SIGL` is its line. How much of its work a
-call does after the request is not specified, so a program cannot rely on what
-the call answers.
+that called it, however long the call goes on. That holds for a built-in
+function, a function of the [utilities](../rexxutil/index.md), a method of a
+built-in class, and a routine, a method, a classic function or a command
+handler of a [native library](../native/index.md). In the activity that the
+program began on it holds however shortly before its end the request comes; in
+another activity, a request that comes just before the call returns may be
+noticed some clauses later. How much of its work a call does after the request
+is not specified, so a program cannot rely on what the call answers.
 
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
@@ -772,6 +770,22 @@ classic function: HALT in line 3
 command: HALT in line 3
 ```
 
+> **Note.** In the first example the shell sends the signal once the search has
+> opened the pipe for reading, and writes the text that the search waits for
+> only later. In the second each native entry sends the signal to the process
+> it runs in and returns three tenths of a second later.
+
+r[conc.halt.signal.trap]
+A `SIGNAL` trap takes a HALT that was asked for [during a
+call](r:conc.halt.signal.call) at the end of the calling clause, and with no
+trap it becomes SYNTAX `4.1` there. Under a `CALL` trap the activity runs its
+next clause first: the routine of the trap is called at the end of that one,
+and `SIGL` is its line. Where the calling clause is itself the instruction of
+a THEN, an ELSE or a WHEN, the routine is called before the next clause
+instead, and `SIGL` is the line of the calling clause. Whether and when the
+routine is called is not specified where the calling clause is in the text of
+an INTERPRET or a label follows it.
+
 ```rexx
 f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
@@ -796,8 +810,12 @@ do 50
   nop
   address fixture 'interrupt 0'
   nop
+  if 1 then
+    x = FxInterrupt(0)
+  nop
 end
-say 'taken after the next clause:' taken.6 taken.8 taken.10 taken.12
+say 'after the next clause:' taken.6 taken.8 taken.10 taken.12
+say 'at the call of a THEN:' taken.14
 m = .native~new~start('started')
 signal on halt
 m~wait
@@ -821,17 +839,16 @@ return
 ```
 
 ```output
-taken after the next clause: 50 50 50 50
+after the next clause: 50 50 50 50
+at the call of a THEN: 50
 the next clause
-HALT in line 29
+HALT in line 33
 the one after it
 ended
 ```
 
-> **Note.** In the first example the shell sends the signal once the search has
-> opened the pipe for reading, and writes the text that the search waits for
-> only later. In the others each native entry sends the signal to the process
-> it runs in and returns as many milliseconds later as its argument says.
+> **Note.** Each call with the argument 0 sends the signal just before it
+> returns.
 
 ## The end of the program
 
