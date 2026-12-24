@@ -350,7 +350,7 @@ fn assert_unwritable(output: &Output, name: &str) {
 /// An output that does not fit leaves an existing file as it was, whether it
 /// is shorter than the part that fits or longer than the image's part that
 /// does, and leaves no file where there was none.
-// spec: env.invocation.rexxc.output, env.invocation.deviation.265
+// spec: env.invocation.rexxc.output, env.invocation.deviation.277
 #[test]
 fn an_output_that_does_not_fit_leaves_the_file_as_it_was() {
     let dir = scratch("rexxc-full");

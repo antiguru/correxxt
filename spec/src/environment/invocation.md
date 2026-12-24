@@ -2,7 +2,7 @@
 element: "Invocation"
 kind: concept
 rexxref: "Rexx Runtime Objects > The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects > The Local Directory (.LOCAL); Useful Services > Distributing Programs without Source"
-deviations: [41, 96, 141, 153, 265]
+deviations: [41, 96, 141, 153, 277]
 ---
 
 # Invocation
@@ -546,8 +546,7 @@ status. The output file is written after the program has translated, with the
 name as it was given and no ending added. An existing file of that name has
 its content replaced. A program that does not translate writes nothing and
 leaves an existing file as it was. An output file that cannot be written gives
-the error `3.902`, with the status 253, and leaves an existing file as it was
-([Deviation 265](r:env.invocation.deviation.265)).
+the error `3.902`, with the status 253, and leaves an existing file as it was.
 
 r[env.invocation.rexxc.translation]
 `rexxc` translates a program as it is translated before a run, and a run finds
@@ -756,9 +755,9 @@ ignores some changed header bytes and crashes on others, and crashes on an
 image that ends too early (Deviation
 153).
 
-r[env.invocation.deviation.265]
-When `rexxc` can open the output file but not write all of the image to it, as
-on a full disk, it reports the error `3.902` with the status 253. An existing
-file keeps its bytes, and a file that was not there is not made. ooRexx reports
-nothing and ends with the status 0, and the output file then holds only the
-start of the image; what an existing file held is lost.
+r[env.invocation.deviation.277]
+An output file of `rexxc` that cannot be written, as on a full disk or to
+`/dev/full`, gives the error `3.902` and the status 253, as [the output
+rule](r:env.invocation.rexxc.output) says. ooRexx writes no report and ends
+with 0, though the file holds nothing of the image, or only its start
+(Deviation 277).
