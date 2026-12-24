@@ -241,7 +241,12 @@ impl Table {
             let count = piece_size(self.entries - first);
             let piece = &mut piece[..ENTRY * count];
             read_at(file, piece, self.start + first * u64::cast_from(ENTRY))?;
-            let largest = piece.chunks_exact(ENTRY).map(|entry| word(entry, 2)).max();
+            let largest = piece
+                .as_chunks::<ENTRY>()
+                .0
+                .iter()
+                .map(|entry| word(entry, 2))
+                .max();
             if largest.is_some_and(|offset| u64::from(offset) >= limit) {
                 return Err(io::ErrorKind::InvalidData.into());
             }
