@@ -779,10 +779,19 @@ pub(super) fn entries_of(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<us
     entries(interp, &store)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Slots walked to make a live-position snapshot.
+    pub(super) static ENTRY_SNAPSHOT_SLOTS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
 /// Every live entry position of a store the caller has already read, in
 /// insertion order.
 pub(super) fn entries(interp: &Interp, store: &Store) -> Result<Vec<usize>, Failure> {
     let table = table_of(interp, store)?;
+    #[cfg(test)]
+    ENTRY_SNAPSHOT_SLOTS.with(|count| count.set(count.get() + store.used));
     Ok(table
         .entries
         .iter()
