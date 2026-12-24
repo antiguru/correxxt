@@ -729,13 +729,14 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 ## 88. Extension calls that crash ooRexx
 
 RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
-`parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
-SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
-raise a condition. ooRexx crashes. The RegularExpression cases raise
-`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
-pattern that nests groups and alternatives more than 99999 levels deep raises
-`SYNTAX 5`, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
-(#1562).
+`parse` after `uninit`, and SysWordexp of a word list it rejects raise a
+condition. ooRexx crashes. The RegularExpression cases raise `SYNTAX 98.901`,
+ruled by the owner on 2026-12-07 (#1396). A RegularExpression pattern that
+nests groups and alternatives more than 99999 levels deep raises `SYNTAX 5`,
+where ooRexx runs out of stack, ruled by the owner on 2026-12-12 (#1562).
+Narrowed for a missing group of SysGetgrnam and SysGetgrgid and for a
+SockSelect entry that is no socket, which answer as ooRexx does (ooRexx
+r14327, upstream bugs #2301 and #2302).
 
 ## 89. Line numbers of rewritten extension packages
 
@@ -762,11 +763,11 @@ Like ooRexx, the routine raises `40.1` for an empty argument and answers
 an empty array for text that contains only spaces or tabs.
 ooRexx also performs shell expansions, including command substitution.
 
-## 91. A command whose child was already reaped
+## 91. Withdrawn
 
-A command whose process was reaped before the wait answers RC -10 as an
-ERROR. ooRexx answers an unpredictable negative value, or 0
-([rule](r:env.commands.rc.deviation.91)).
+A command whose process was reaped before the wait answers RC -1 as an ERROR
+on correxxt and on ooRexx r14327 (upstream bug #2284). See the
+[rule](r:env.commands.rc.reaped).
 
 ## 92. The interpreter's own descriptors
 

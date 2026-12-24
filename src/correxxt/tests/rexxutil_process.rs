@@ -81,7 +81,7 @@ fn pgid_is_the_programs_own_group() {
 
 /// The command waiter and SysWait may each reap the command's child. Either
 /// winner is valid. When SysWait wins, the command's wait answers ECHILD and
-/// its return code is minus ECHILD with no FAILURE (Deviation 91).
+/// its return code is `-1` with no FAILURE (`r[env.commands.rc.reaped]`).
 #[test]
 fn competing_child_waiters_accept_either_valid_winner() {
     // The child announces its start and waits until the main activity
@@ -118,22 +118,20 @@ fn competing_child_waiters_accept_either_valid_winner() {
     let started = dir.join("started").exists();
     let released = dir.join("release").exists();
     std::fs::remove_dir_all(dir).expect("remove race fixture");
-    let command_lost = format!("ready 1\nwait 1280\ncmd rc {}\n", -libc::ECHILD);
+    let command_lost = b"ready 1\nwait 1280\ncmd rc -1\n";
     assert!(
         output.status.success()
             && output.stderr.is_empty()
-            && (output.stdout == command_lost.as_bytes()
-                || output.stdout == b"ready 1\nwait -1\ncmd rc 5\n"),
+            && (output.stdout == command_lost || output.stdout == b"ready 1\nwait -1\ncmd rc 5\n"),
         "waiter race: started={started} released={released} {output:?}"
     );
 }
 
 /// While `SIGCHLD` is ignored every command's process is reaped before the
-/// command waits for it, so each command answers `-10` and raises ERROR
-/// (Deviation 91). The oracle answers 0 with no condition for both commands.
-// spec: env.commands.rc.deviation.91
+/// command waits for it, so each command answers `-1` and raises ERROR.
+// spec: env.commands.rc.reaped
 #[test]
-fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
+fn a_command_whose_process_was_reaped_answers_minus_one_as_an_error() {
     // SysSignal takes the platform's number, which is 20 on macOS.
     let program = format!(
         "call on error name e\n\
@@ -150,10 +148,9 @@ fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
     let (mut command, dir) = rexx("reaped-command", &program);
     let output = command.output().expect("rexx runs");
     let _ = std::fs::remove_dir_all(&dir);
-    let minus = -libc::ECHILD;
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!("error {minus}\nrc {minus}\nerror {minus}\nrc {minus}\n"),
+        "error -1\nrc -1\nerror -1\nrc -1\n",
         "{output:?}"
     );
     assert!(output.status.success(), "{output:?}");

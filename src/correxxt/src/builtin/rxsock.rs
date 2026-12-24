@@ -2304,10 +2304,35 @@ struct Set {
     sockets: Vec<SocketId>,
 }
 
+/// What a stem entry of `SockSelect` names: a socket, or the `errno` the call
+/// answers -1 with where the entry cannot be one, `ENOTSOCK` for a missing
+/// entry, one that is not a whole number and a negative one, and `EINVAL` for
+/// one that a descriptor set cannot hold (`r[rxsock.sockets.select]`).
+#[cfg(unix)]
+fn select_entry(entry: Option<&[u8]>) -> std::result::Result<SocketId, i32> {
+    match entry.and_then(parse_socket) {
+        Some(fd) if fd < 0 => Err(libc::ENOTSOCK),
+        Some(fd) if usize::try_from(fd).is_ok_and(|fd| fd >= libc::FD_SETSIZE) => Err(libc::EINVAL),
+        Some(fd) => Ok(fd),
+        None => Err(libc::ENOTSOCK),
+    }
+}
+
+#[cfg(windows)]
+fn select_entry(entry: Option<&[u8]>) -> std::result::Result<SocketId, i32> {
+    entry.and_then(parse_socket).ok_or(wsa::WSAENOTSOCK)
+}
+
+/// A set's stem and its entries as [`select_entry`] reads them.
+type Entries = (Stem, Vec<std::result::Result<SocketId, i32>>);
+
 /// The set an argument names, `None` where it takes no part: omitted,
-/// naming no stem, or with a count that is not a whole number. 40.1 for an
-/// entry that is not a whole number (Deviation 88).
-fn set_of(interp: &mut Interp, args: &[Option<ObjRef>], position: usize) -> Result<Option<Set>> {
+/// naming no stem, or with a count that is not a whole number.
+fn set_of(
+    interp: &mut Interp,
+    args: &[Option<ObjRef>],
+    position: usize,
+) -> Result<Option<Entries>> {
     let Some(value) = args.get(position - 1).copied().flatten() else {
         return Ok(None);
     };
@@ -2319,23 +2344,46 @@ fn set_of(interp: &mut Interp, args: &[Option<ObjRef>], position: usize) -> Resu
     let Some(count) = stem.get(interp, b"0").and_then(|count| whole(&count)) else {
         return Ok(None);
     };
-    let mut sockets = Vec::new();
-    for index in 1..=count.max(0) {
-        let entry = stem.get(interp, index.to_string().as_bytes());
-        let Some(fd) = entry.as_deref().and_then(parse_socket) else {
-            return Err(failed(interp));
-        };
-        sockets.push(fd);
+    let entries = (1..=count.max(0))
+        .map(|index| select_entry(stem.get(interp, index.to_string().as_bytes()).as_deref()))
+        .collect();
+    Ok(Some((stem, entries)))
+}
+
+/// The three sets of `entries`, or the `errno` of an entry that is no
+/// socket: `ENOTSOCK` before any other, whichever set has it.
+fn select_sets(entries: [Option<Entries>; 3]) -> std::result::Result<[Option<Set>; 3], i32> {
+    let refusals = || {
+        entries
+            .iter()
+            .flatten()
+            .flat_map(|(_, entries)| entries)
+            .filter_map(|entry| entry.err())
+    };
+    #[cfg(unix)]
+    let not_a_socket = libc::ENOTSOCK;
+    #[cfg(windows)]
+    let not_a_socket = wsa::WSAENOTSOCK;
+    if let Some(errno) = refusals()
+        .find(|errno| *errno == not_a_socket)
+        .or_else(|| refusals().next())
+    {
+        return Err(errno);
     }
-    Ok(Some(Set { stem, sockets }))
+    Ok(entries.map(|set| {
+        set.map(|(stem, entries)| Set {
+            stem,
+            sockets: entries.into_iter().flatten().collect(),
+        })
+    }))
 }
 
 const SET_EVENTS: [PollFlags; 3] = [PollFlags::IN, PollFlags::OUT, PollFlags::PRI];
 
 /// Whether `select` looks at each entry of `sets`, per set
-/// ([`crate::host::SelectTable`]): a negative entry or one past the
-/// descriptor table is never ready and no error, while a closed one inside it
-/// answers -1 with `EBADF`. Taken once per call, so the polls and the walk of
+/// ([`crate::host::SelectTable`]): an entry past the descriptor table is
+/// never ready and no error, while a closed one inside it answers -1 with
+/// `EBADF`. A negative entry never comes here ([`select_entry`]). Taken once per call, so the polls and the walk of
 /// their answers agree on every entry.
 #[cfg(unix)]
 fn reached(sets: &[Option<Set>; 3]) -> [Vec<bool>; 3] {
@@ -2374,14 +2422,19 @@ fn select_polls(sets: &[Option<Set>; 3], reached: &[Vec<bool>; 3]) -> Vec<PollRe
 /// `SockSelect([reads], [writes], [excepts] [, timeout])`.
 pub(crate) fn select(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     check_arity(args, 4)?;
-    let reads = set_of(interp, args, 1)?;
-    let writes = set_of(interp, args, 2)?;
-    let excepts = set_of(interp, args, 3)?;
     let timeout = match args.get(3).copied().flatten() {
         Some(_) => Some(double_argument(interp, args, 4)?),
         None => None,
     };
-    let sets = [reads, writes, excepts];
+    let entries = [
+        set_of(interp, args, 1)?,
+        set_of(interp, args, 2)?,
+        set_of(interp, args, 3)?,
+    ];
+    let sets = match select_sets(entries) {
+        Ok(sets) => sets,
+        Err(errno) => return Ok(answer(interp, Err(errno))),
+    };
     let polls = select_polls(&sets, &reached(&sets));
     let ready = any_ready(&polls);
     if ready || timeout.is_some_and(|seconds| seconds <= 0.0) {

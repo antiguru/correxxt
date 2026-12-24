@@ -217,11 +217,10 @@ pub(super) fn collect(
     let rc = match running.wait() {
         Ok(status) => exit_code(status),
         // Reaped already, as every child is while `SysSignal(17, 'I')` has
-        // SIGCHLD ignored. The reference run reads the status `waitpid` left
-        // unset and answers a negative return code with no condition, its value
-        // whatever was on its stack (-35, -64, -100, -112 across runs); this
-        // crate answers -ECHILD, the defined value of that kind.
-        Err(error) if error.raw_os_error() == Some(libc::ECHILD) => -libc::ECHILD,
+        // SIGCHLD ignored, or by a SysWait of another activity: the status is
+        // not known, and the return code is `-1`
+        // (r[env.commands.rc.reaped]).
+        Err(error) if error.raw_os_error() == Some(libc::ECHILD) => -1,
         Err(_) => UNKNOWN_COMMAND,
     };
     Waited { rc, out, err }
