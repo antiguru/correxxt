@@ -317,11 +317,24 @@ fn halts_after(
     launch: Launch,
     expected: &Ended,
 ) {
+    halts_within(PROMPT, name, source, ready, steps, launch, expected);
+}
+
+/// [`halts_after`] with `limit` in place of [`PROMPT`].
+fn halts_within(
+    limit: Duration,
+    name: &str,
+    source: &str,
+    ready: &str,
+    steps: &[Step],
+    launch: Launch,
+    expected: &Ended,
+) {
     let signal = first_signal(steps);
     let mut last = None;
     for _ in 0..2 {
         let (ended, took) = run_steps(name, source, ready, steps, launch);
-        if ended == *expected && took < PROMPT {
+        if ended == *expected && took < limit {
             return;
         }
         eprintln!("{name} under SIG{signal}: a mismatch in {took:?}, run again: {ended:?}");
@@ -1130,12 +1143,14 @@ fn sigint_ends_a_command_wait() {
 
 /// A signal that comes while `SysCrypt` makes a long hash asks for a HALT at
 /// the end of the clause that calls it: the hash is finished first, and the
-/// clause after it does not run.
+/// clause after it does not run. The hash alone takes longer than [`PROMPT`] on
+/// a slow 32-bit host.
 // spec: rxunixsys.syscrypt.answer
 #[cfg(target_os = "linux")]
 #[test]
 fn sigint_during_a_long_hash_halts_at_the_end_of_its_clause() {
-    halts_after(
+    halts_within(
+        END_WAIT,
         "crypt",
         "signal on halt name stopped\nx = ''\nsay 'a'\n\
          x = SysCrypt('abc', '$6$rounds=4000000$salt$')\nsay 'b'\nexit\n\
