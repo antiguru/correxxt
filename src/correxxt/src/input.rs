@@ -332,7 +332,7 @@ impl FileConsole {
     /// LINEIN's line: moves the read position to the start of line `line`,
     /// or to the end of the file when it has fewer lines.
     fn seek_line(&mut self, line: u64) {
-        let (_, at) = crate::lines::seek_line(&mut self.open, as_position(line), 0);
+        let (_, at) = crate::lines::seek_line(&mut self.open, as_position(line));
         self.open.read_position = at;
         self.note_offset();
     }
@@ -842,6 +842,14 @@ impl Interp {
             if let Err(error) = (sinks.stdout)(&self.out) {
                 self.sink_errors[0] = Some(error.raw_os_error().unwrap_or(0));
             }
+            if self.output_lines.pending() {
+                let reached = self
+                    .output_is_a_file()
+                    .then(crate::output_lines::output_offset)
+                    .flatten();
+                self.output_lines.handed_over(self.out.len(), reached);
+            }
+            self.output_lines.nothing_held();
             self.out.clear();
         }
     }

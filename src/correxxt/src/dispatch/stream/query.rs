@@ -58,11 +58,7 @@ pub(in crate::dispatch) fn query_exists(
 pub(super) fn owned_standard_output(interp: &Interp, receiver: ObjRef) -> Result<bool, Failure> {
     Ok(
         require(interp, receiver)?.standard == Some(StandardStream::Out)
-            && !interp.standard_transient[1]
-            && interp
-                .sinks
-                .as_ref()
-                .is_some_and(|sinks| sinks.own_descriptors),
+            && interp.output_is_a_file(),
     )
 }
 
@@ -307,8 +303,7 @@ pub(in crate::dispatch) fn supplier_mid_line(
     if let Some(open) = open.filter(|open| !open.transient) {
         let position = open.read_position;
         if let Ok(line) = line_of(open, position, record_length) {
-            let (_, start) = seek_line(open, line, record_length);
-            inside = start != position;
+            inside = start_of_line(open, line, record_length) != Ok(position);
         }
     }
     Ok(Some(interp.text(if inside { b"1" } else { b"0" })))
@@ -321,14 +316,7 @@ fn standard_output_position(interp: &mut Interp, sys: bool) -> Option<u64> {
     if sys {
         interp.hand_over_stdout();
     }
-    #[cfg(unix)]
-    let at = rustix::fs::seek(std::io::stdout(), rustix::fs::SeekFrom::Current(0)).ok()?;
-    #[cfg(windows)]
-    let at = {
-        use std::io::Seek as _;
-        let mut file = crate::host::standard_file(1).ok()?;
-        file.stream_position().ok()?
-    };
+    let at = crate::output_lines::output_offset()?;
     if sys {
         return Some(at);
     }
@@ -385,6 +373,7 @@ pub(in crate::dispatch) fn query_position(
     } else {
         0
     };
+    let mut told = None;
     let at = match query {
         _ if open.transient => 1,
         PositionQuery::Host => as_position(open.offset()),
@@ -402,18 +391,33 @@ pub(in crate::dispatch) fn query_position(
                 Unit::Line if position == 0 => 0,
                 Unit::Line => {
                     let line = if shares_offset {
-                        line_of_output(open.flushed(), position)
+                        line_of_unwritten_output(open, position)
                     } else {
                         line_of(open, position, record_length)
                     };
-                    match line {
+                    let line = match line {
                         Ok(line) => line,
                         Err(error) => return uncounted(interp, receiver, &error),
+                    };
+                    if shares_offset && side == Some(Side::Write) {
+                        told = Some(LineOuts {
+                            count: line - 1,
+                            end: position,
+                            told: true,
+                        });
                     }
+                    line
                 }
             }
         }
     };
+    // The program knows the line of this position now, so a LINEOUT for a later one goes there.
+    if let Some(lines) = told {
+        let state = require_mut(interp, receiver)?;
+        if lines.end >= state.line_outs().end {
+            state.set_line_outs(lines);
+        }
+    }
     Ok(Some(interp.text_built(at.to_string().into_bytes())))
 }
 
@@ -430,6 +434,27 @@ pub(super) fn line_of_output(file: &mut std::fs::File, position: i64) -> std::io
     let line_ends = line_ends_between(file, 1, position);
     file.seek(SeekFrom::Start(offset))?;
     Ok(1 + line_ends?)
+}
+
+/// [`line_of_output`] for a program's own stream, whose last writes may not be in the file yet. They
+/// stay out of it, so that the query changes nothing about where any output goes.
+fn line_of_unwritten_output(
+    open: &mut correxxt_core::OpenFile,
+    position: i64,
+) -> std::io::Result<i64> {
+    let (file, held_at, held) = open.with_held();
+    if held.is_empty() {
+        return line_of_output(file, position);
+    }
+    let line = line_of_output(file, position.min(as_position(held_at) + 1))?;
+    let before = usize::try_from(
+        offset_of(position)
+            .saturating_sub(1)
+            .saturating_sub(held_at),
+    );
+    let before = before.map_or(held.len(), |before| before.min(held.len()));
+    let line_ends = held[..before].iter().filter(|byte| **byte == b'\n').count();
+    Ok(line + memory_count(line_ends))
 }
 
 /// What `query` asks of standard output on a file, for a stream that has no file of its own there.
