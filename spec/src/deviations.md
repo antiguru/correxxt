@@ -2698,6 +2698,27 @@ is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
 In ooRexx it is one too, except right before a sign that no digit follows:
 `.5E+a` looks up an entry of the environment named `5E` there and uses its value.
 
+## 271. More than 65,535 arguments in one call
+
+A clause that holds more than 65,535 values at once while it runs raises
+`SYNTAX 5`, system resources exhausted, when it runs: a call, a function call
+or a parenthesized list with more than 65,535 arguments or items, a message
+with more than 65,534 arguments, the `ARRAY` of a `RAISE` with more than 65,534
+items, or fewer where the `RAISE` also gives a code, a description or a value
+for `RETURN` or `EXIT`, a `USE ARG` with more than 65,535 targets, and fewer
+where the clause holds other values beside them, and a `PARSE ARG` with more
+than 32,768 comma-separated templates ([rule](r:instr.call.args.deviation.271)).
+ooRexx runs them: it takes a million arguments in one call. An Array of
+arguments passed by `callWith`, `sendWith` or `startWith`, or to a `Message`,
+has no such limit. correxxt compiles a clause to operations whose register
+numbers and argument counts are 16 bits wide, and a width of the compiled form
+that runs out raises `SYNTAX 5` (`docs/design/expressions.md`, decided on
+2026-11-23 in #609). Lifting the limit would widen the argument count of every
+operation that calls, sends or builds a list, in the interpreter's loop and in
+its compiled code, and would free each argument's register once it is pushed,
+which the compiled code's calls of built-in functions read at the call. Ruled
+by the owner on 2026-12-23.
+
 ## 274. A CHARIN count larger than memory
 
 CHARIN with a count larger than the memory the interpreter can take answers the

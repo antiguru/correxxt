@@ -104,6 +104,85 @@ struct TimerWaiter {
     days_end: Instant,
 }
 
+/// What a timer post does to a sleeper, keyed by its unique park order.
+/// For wakes the index retains park order irrespective of heap layout.
+enum TimerPost {
+    Move { end: Instant, ended: Instant },
+    Wake { ready_index: usize },
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Candidates visited in the sleeper heap by a timer post.
+    static TIMER_POST_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Timer {
+    fn post(
+        &mut self,
+        sleepers: &mut BinaryHeap<Reverse<(Instant, u64, ActivityId)>>,
+        ready: &mut VecDeque<ActivityId>,
+        cancelled: &[bool],
+        now: Instant,
+    ) {
+        assert_eq!(
+            self.waiters.len(),
+            cancelled.len(),
+            "a timer posted with a cancel flag per waiter"
+        );
+        let mut posts = FxHashMap::default();
+        let mut woken = Vec::new();
+        let mut waiting = Vec::new();
+        for (waiter, &cancelled) in std::mem::take(&mut self.waiters).into_iter().zip(cancelled) {
+            let end = waiter.days_end;
+            let order = waiter.order;
+            let post = if !cancelled && now < end {
+                let begun = (end - now).as_nanos().div_ceil(TIMER_DAY.as_nanos());
+                let left = u32::try_from(begun - 1).unwrap_or(u32::MAX);
+                let ended = now + TIMER_DAY * left;
+                waiting.push(TimerWaiter {
+                    days_end: ended,
+                    ..waiter
+                });
+                TimerPost::Move { end, ended }
+            } else {
+                self.cancelled |= cancelled;
+                let ready_index = woken.len();
+                woken.push(None);
+                TimerPost::Wake { ready_index }
+            };
+            posts.insert(order, post);
+        }
+        self.posted = waiting.is_empty();
+        self.waiters = waiting;
+        // A timer with no waiter need not inspect unrelated sleepers at all.
+        if posts.is_empty() {
+            return;
+        }
+        // One heap walk matches the actions to the sleepers actually present.
+        // Rebuild the heap after deadline edits; append ready activities in
+        // the waiters' original order, not the heap's storage order.
+        let mut slots = std::mem::take(sleepers).into_vec();
+        slots.retain_mut(|Reverse((deadline, parked, activity))| {
+            #[cfg(test)]
+            TIMER_POST_VISITS.with(|visits| visits.set(visits.get() + 1));
+            match posts.get(parked) {
+                Some(TimerPost::Move { end, ended }) => {
+                    *deadline = *ended + (*deadline - *end);
+                    true
+                }
+                Some(TimerPost::Wake { ready_index }) => {
+                    woken[*ready_index] = Some(*activity);
+                    false
+                }
+                None => true,
+            }
+        });
+        *sleepers = BinaryHeap::from(slots);
+        ready.extend(woken.into_iter().flatten());
+    }
+}
+
 /// A message object's identity among the activities waiting on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct MessageId(u32);
@@ -2580,50 +2659,7 @@ impl Interp {
         let Some(timer) = table.timers.get_mut(&id) else {
             return;
         };
-        assert_eq!(
-            timer.waiters.len(),
-            cancelled.len(),
-            "a timer posted with a cancel flag per waiter"
-        );
-        let mut moved: Vec<(u64, Instant, Instant)> = Vec::new();
-        let mut woken: Vec<u64> = Vec::new();
-        let mut waiting = Vec::new();
-        for (waiter, &cancelled) in std::mem::take(&mut timer.waiters)
-            .into_iter()
-            .zip(cancelled)
-        {
-            let end = waiter.days_end;
-            if !cancelled && now < end {
-                let begun = (end - now).as_nanos().div_ceil(TIMER_DAY.as_nanos());
-                let left = u32::try_from(begun - 1).unwrap_or(u32::MAX);
-                let ended = now + TIMER_DAY * left;
-                moved.push((waiter.order, end, ended));
-                waiting.push(TimerWaiter {
-                    days_end: ended,
-                    ..waiter
-                });
-            } else {
-                timer.cancelled |= cancelled;
-                woken.push(waiter.order);
-                table.ready.extend(
-                    table
-                        .sleepers
-                        .iter()
-                        .find(|Reverse((_, parked, _))| *parked == waiter.order)
-                        .map(|Reverse((_, _, activity))| *activity),
-                );
-            }
-        }
-        timer.posted = moved.is_empty();
-        timer.waiters = waiting;
-        let mut sleepers = std::mem::take(&mut table.sleepers).into_vec();
-        sleepers.retain(|Reverse((_, parked, _))| !woken.contains(parked));
-        for Reverse((deadline, parked, _)) in &mut sleepers {
-            if let Some((_, end, ended)) = moved.iter().find(|(order, ..)| order == parked) {
-                *deadline = *ended + (*deadline - *end);
-            }
-        }
-        table.sleepers = BinaryHeap::from(sleepers);
+        timer.post(&mut table.sleepers, &mut table.ready, cancelled, now);
     }
 
     /// Readies `waiter`, parked on a semaphore, where it is still parked,

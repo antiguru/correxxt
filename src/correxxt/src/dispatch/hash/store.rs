@@ -779,10 +779,19 @@ pub(super) fn entries_of(interp: &mut Interp, receiver: ObjRef) -> Result<Vec<us
     entries(interp, &store)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Slots walked to make a live-position snapshot.
+    pub(super) static ENTRY_SNAPSHOT_SLOTS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
 /// Every live entry position of a store the caller has already read, in
 /// insertion order.
 pub(super) fn entries(interp: &Interp, store: &Store) -> Result<Vec<usize>, Failure> {
     let table = table_of(interp, store)?;
+    #[cfg(test)]
+    ENTRY_SNAPSHOT_SLOTS.with(|count| count.set(count.get() + store.used));
     Ok(table
         .entries
         .iter()
@@ -922,6 +931,13 @@ enum Unlink {
     },
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Predecessor/chain positions visited while unlinking entries.
+    pub(super) static REMOVE_CHAIN_VISITS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
 /// Takes the entry at `position` out: a hole in the entries, and its chain
 /// relinked past it. Answers the item it held.
 pub(super) fn remove_entry(
@@ -943,9 +959,11 @@ pub(super) fn remove_entry(
                     tail: table.tail(head),
                 });
             }
-            let previous = table
-                .chain(head)
-                .find(|&at| table.next(at) == Some(position))?;
+            let previous = table.chain(head).find(|&at| {
+                #[cfg(test)]
+                REMOVE_CHAIN_VISITS.with(|visits| visits.set(visits.get() + 1));
+                table.next(at) == Some(position)
+            })?;
             Some(Unlink::After {
                 head,
                 previous,
@@ -992,6 +1010,86 @@ pub(super) fn remove_entry(
     table.live = store.live;
     bump_store_generation(interp);
     Ok(item)
+}
+
+/// Takes a set of positions from one code's chain in ascending (insertion)
+/// order, relinking all survivors in a single walk. The positions were
+/// selected before entering here by the lookup's comparisons. A callback
+/// may have dropped some of them; a position is never reused in a table,
+/// so skip positions that no longer hold anything.
+///
+/// No Rexx is sent during removal. Return the removed items and keep the
+/// store's counts/generations as if each position had been taken alone.
+pub(super) fn remove_chain_entries(
+    interp: &mut Interp,
+    store: &mut Store,
+    positions: Vec<usize>,
+) -> Result<Vec<ObjRef>, Failure> {
+    let table = table_of(interp, store)?;
+    let Some(code) = positions.iter().find_map(|&position| table.code(position)) else {
+        return Ok(Vec::new());
+    };
+    let Ok((slot, head)) = table.chain_of(code) else {
+        return Ok(Vec::new());
+    };
+    let table = table_mut(interp, store)?;
+    let mut selected = positions.into_iter().peekable();
+    let mut kept_head = None;
+    let mut previous: Option<usize> = None;
+    let mut at = Some(head);
+    let mut removed = Vec::new();
+    let mut count = 0;
+    while let Some(position) = at {
+        #[cfg(test)]
+        REMOVE_CHAIN_VISITS.with(|visits| visits.set(visits.get() + 1));
+        at = table.next(position);
+        // Entries are appended in increasing position order, even within
+        // a collision chain. Any selected positions passed over are holes.
+        while selected.peek().is_some_and(|&wanted| wanted < position) {
+            let wanted = selected.next().expect("selected position");
+            debug_assert!(table.code(wanted).is_none());
+        }
+        if selected.peek() == Some(&position) {
+            selected.next();
+            removed.extend(table.item(position));
+            table.entries[position] = HashEntry::HOLE;
+            count += 1;
+        } else {
+            if let Some(previous) = previous {
+                table.entries[previous].next = link(position);
+            } else {
+                kept_head = Some(position);
+            }
+            table.entries[position].tail = NO_ENTRY;
+            previous = Some(position);
+        }
+    }
+    match (kept_head, previous) {
+        (Some(head), Some(tail)) => {
+            table.slots[slot] = link(head) + 1;
+            table.entries[tail].next = NO_ENTRY;
+            if head != tail {
+                table.entries[head].tail = link(tail);
+            }
+        }
+        _ => table.slots[slot] = SLOT_DELETED,
+    }
+    store.live -= count;
+    table.live = store.live;
+    // No allocation through the interpreter or callback occurred during the
+    // walk. Root the detached items before any subsequent compaction.
+    for &item in &removed {
+        interp.roots.activity_mut().push_temp(item);
+    }
+    // table_mut counted the first write; account for each remaining take.
+    interp.store_writes = interp
+        .store_writes
+        .wrapping_add(u64::cast_from(count.saturating_sub(1)));
+    for _ in 0..count {
+        interp.bump_route_generation();
+        bump_store_generation(interp);
+    }
+    Ok(removed)
 }
 
 /// Rebuild a sparse span after its caller has finished using positions in
