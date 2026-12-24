@@ -183,7 +183,7 @@ fn an_even_quotient_is_checked_at_its_last_digit_that_is_not_zero() {
 }
 
 /// DIGITS can admit an integer quotient that the exponent range does not. Only a 64-bit host can
-/// give storage for three billion digits: a 32-bit one refuses the setting first, below.
+/// give storage for three billion digits: on a 32-bit one the division is refused first, below.
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn an_integer_quotient_above_the_range_is_an_overflow() {
