@@ -169,6 +169,8 @@ name = "sinks-run"
 path = "tests/support/sinks_run.rs"
 
 # The Debian package `cargo deb -p correxxt` builds, run from the repository root.
+# scripts/split-debian-package.sh then moves the stripped libraries to the runtime SONAMEs
+# and creates the separate development package with the unversioned symlinks and headers.
 #
 # Assets name `target/release/` whatever the real target directory is: cargo-deb
 # rewrites the prefix, and an asset built by another workspace member makes it
