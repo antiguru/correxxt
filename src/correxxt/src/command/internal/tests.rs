@@ -240,3 +240,21 @@ fn unset_with_only_blanks_removes_nothing() {
          [set  ] 127 kept\n[export] 127 kept\n[export  ] 127 kept\n"
     );
 }
+
+/// A name that is empty leaves the string to the environment (`env.commands.export.empty`):
+/// `PATH`, which finds no such program, answers 127 however the string is spaced or what follows
+/// the `=`.
+#[cfg(unix)]
+#[test]
+fn an_empty_name_is_left_to_the_environment() {
+    let printed = run(
+        "e = 'ENVIRONMENT'; x = value('PATH', '/a4zq_none', e); address path\n\
+         do c over 'export =3', 'set =3', 'export =', '  set   =a b'\n\
+           c; say '['c']' rc\n\
+         end\n",
+    );
+    assert_eq!(
+        printed,
+        "[export =3] 127\n[set =3] 127\n[export =] 127\n[  set   =a b] 127\n"
+    );
+}

@@ -1289,11 +1289,12 @@ passed on. ooRexx also passes two descriptors that the interpreter itself
 keeps open, so that a command sees two more open descriptors than the three of
 the program.
 
-## 149. An `export` or `set` with an empty name
+## 149. Withdrawn
 
-`export =3` and `set =3` change nothing and answer 0. ooRexx has the environment
-run the string, so that `sh` answers 2 for the first and `PATH` 127 for both
-([rule](r:env.commands.deviation.149)).
+An `export` or a `set` with an empty name, such as `export =3`, is run by the
+environment on correxxt as on ooRexx, so that `sh` answers 2 for `export =3`
+where it is dash and `PATH` answers 127. See the [rule for an empty
+name](r:env.commands.export.empty). Withdrawn by the owner on 2026-12-24.
 
 ## 150. An INTERPRET in a line read at an interactive trace stop
 
