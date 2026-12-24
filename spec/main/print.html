@@ -111933,13 +111933,14 @@ makes an unguarded method. A method of the name <code>UNKNOWN</code>, a method t
 they were made unguarded, whatever the code they run. <a href="concurrency/../directives/method.html#r-dir.method.guard">The method
 options</a> and <a href="concurrency/../classes/method.html#r-class.method.isguarded"><code>isGuarded</code></a> say
 the same of the options and of what a <code>Method</code> object answers; this rule says
-what it means for the locks. In the example a guarded holder keeps the lock of
-the class, and an unguarded <code>relay</code> method sends each probe to the object and
-appends a word to the log when the probe has answered, so the log shows
-whether the probe had to wait. The probes that wait for the holder are the
-guarded methods, the accessors of a guarded attribute, and the <code>UNKNOWN</code>
-method that answers a message the object has no method for; the others run at
-once.</p>
+what it means for the locks. A guarded method of a native library takes the lock
+later, as <a href="concurrency/../native/calls.html#r-native.calls.guard">the rule for native methods</a> says. In the
+example a guarded holder keeps the lock of the class, and an unguarded <code>relay</code>
+method sends each probe to the object and appends a word to the log when the
+probe has answered, so the log shows whether the probe had to wait. The probes
+that wait for the holder are the guarded methods, the accessors of a guarded
+attribute, and the <code>UNKNOWN</code> method that answers a message the object has no
+method for; the others run at once.</p>
 <pre><code class="language-rexx">.k~define('made', .method~new('made', 'return 1'))
 call trial 'plain method', 'plain', 'wait'
 call trial 'GUARDED method', 'grd', 'wait'
@@ -112587,7 +112588,10 @@ that must go on, and the program ends normally. The refusal comes once nothing
 else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+(<a href="concurrency/../native/threads.html#r-native.threads.blocking">rule</a>). A
 wait that another process may end always goes on: one for a line of a queue that
 the API service holds, a named queue or the session queue once a command has
 started, as another process may add the line; one for a command's end, as
@@ -114495,6 +114499,7 @@ to the next.</p>
 <tr><td><code>GetFxPartial</code></td><td>none</td><td>records a call in <code>SPECFIXTURE.ATTRIBUTE.GET</code> in <code>.local</code> and answers <code>getter ran</code>. The fixture has no matching setter</td></tr>
 <tr><td><code>FxScope</code></td><td>none</td><td>the class that defines the method</td></tr>
 <tr><td><code>FxObjSet</code>, <code>FxObjGet</code></td><td>a variable name, and for <code>FxObjSet</code> a value</td><td>set and get (or <code>(unset)</code>) an object variable of the method's scope</td></tr>
+<tr><td><code>FxSteps</code></td><td>a string of steps, a variable name, an object and a message name</td><td>does what each character of the string says, <code>s</code> sends the message to the object, <code>v</code> gets the object variable of that name, <code>+</code> asks for <a href="native/calls.html">the lock</a> of the method's scope and <code>-</code> gives it up; answers <code>done</code></td></tr>
 <tr><td><code>FxMethodRaise</code></td><td>a message</td><td>raises <code>SYNTAX 93.900</code> with it, and answers <code>returned</code></td></tr>
 <tr><td><code>FxMethodThrow</code></td><td>a condition name</td><td>throws the condition; the call does not return</td></tr>
 </tbody></table>
@@ -116373,6 +116378,130 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 <pre><code class="language-output">1 MSG N2ZQBASE
 1 2 1 2 (unset)
 </code></pre>
+<div class="rule" id="r-native.calls.guard"><a href="native/calls.html#r-native.calls.guard">[native.calls.guard]</a></div>
+<p>A guarded native method does not take the lock of its scope as it starts, as
+<a href="native/../concurrency/locks.html#r-conc.locks.default">a Rexx method does</a>, but when it first uses an object
+variable, and waits then while another activity holds the lock. It uses one
+where it sets, gets or drops the variable or asks for a reference to it, with
+<a href="native/calls.html#r-native.calls.guard.names">certain names only</a>, where it asks for its
+<code>CSELF</code>, and, before its code runs, where it declares a <code>CSELF</code> argument. A
+native method, guarded or not, also takes the lock where it asks for it, as
+<code>GUARD ON</code> does. It holds the lock until it ends or gives it up. Once it has
+given up a lock it held, using an object variable does not take the lock
+again; giving it up before it holds it changes nothing. An unguarded method
+uses object variables without the lock. Each trial of the
+example starts a guarded method of the object on another activity from every
+message the native method sends, and says whether that method could run before
+the message ended.</p>
+<pre><code class="language-rexx">call trial 'ops', 'svs'
+call trial 'ops', 's+s'
+call trial 'ops', 'vs-s'
+call trial 'ops', 'v-vs'
+call trial 'ops', '-svs'
+call trial 'loose', 'svs'
+call trial 'loose', 's+s'
+call trial 'loose', '+s-s'
+exit
+trial: procedure
+  use arg method, steps
+  o = .n2zqgrd~new
+  w = .n2zqwatch~new(o)
+  o~send(method, steps, 'V', w, 'LOOK')
+  say method steps':' w~seen
+  return
+::requires 'specfixture' LIBRARY
+::class n2zqgrd
+::method ops external "LIBRARY specfixture FxSteps"
+::method loose unguarded external "LIBRARY specfixture FxSteps"
+::method probe
+  return 1
+::class n2zqwatch
+::attribute seen get
+::method init
+  expose o seen
+  use arg o
+  seen = ''
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 50 until m~completed
+    call SysSleep 0.005
+  end
+  seen = (seen word('held free', 1 + m~completed))~strip
+</code></pre>
+<pre><code class="language-output">ops svs: free held
+ops s+s: free held
+ops vs-s: held free
+ops v-vs: free
+ops -svs: free held
+loose svs: free free
+loose s+s: free held
+loose +s-s: held free
+</code></pre>
+<div class="rule" id="r-native.calls.guard.names"><a href="native/calls.html#r-native.calls.guard.names">[native.calls.guard.names]</a></div>
+<p>An object variable has the name of a simple variable or of a stem, a
+<a href="native/../lexical/symbols.html#r-lex.symbols.kinds">symbol</a> in lower or upper case and of at most <a href="native/../lexical/symbols.html#r-lex.symbols.length">250
+characters</a>. Under any other name, such as one with a
+tail, a blank or a character that no symbol has, nothing is set and none is
+read, and the use does not take the lock. An <a href="native/../lexical/symbols.html#r-lex.symbols.environment">environment
+symbol</a> names no object variable either, but its
+use takes the lock. A symbol that starts with a period and is <a href="native/../lexical/symbols.html#r-lex.symbols.number">spelled like a
+number</a>, as <code>.5</code> is, does not take it, and neither do a
+period alone and a period with an <code>E</code> and only digits or nothing after it.
+Each line of the example shows a name, whether its use takes the lock, and
+what is read after the name was set.</p>
+<pre><code class="language-rexx">do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
+    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+  o = .n2zqgrn~new
+  w = .n2zqwatchn~new(o)
+  o~ops('vs', name, w, 'LOOK')
+  o~set(name, 1)
+  shown = name
+  if length(name) &gt; 9 then shown = length(name) 'characters'
+  say '['shown']' w~seen o~get(name)
+end
+::requires 'specfixture' LIBRARY
+::class n2zqgrn
+::method ops external "LIBRARY specfixture FxSteps"
+::method set external "LIBRARY specfixture FxObjSet"
+::method get external "LIBRARY specfixture FxObjGet"
+::method probe
+  return 1
+::class n2zqwatchn
+::attribute seen get
+::method init
+  expose o
+  use arg o
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 20 until m~completed
+    call SysSleep 0.005
+  end
+  seen = word('held free', 1 + m~completed)
+</code></pre>
+<pre><code class="language-output">[V] held 1
+[v] held 1
+[V.] held 1
+[V.A] free (unset)
+[V..] free (unset)
+[1X] free (unset)
+[ V] free (unset)
+[A B] free (unset)
+[A-B] free (unset)
+[] free (unset)
+[.] free (unset)
+[.5] free (unset)
+[.5E2] free (unset)
+[.E] free (unset)
+[.V] held (unset)
+[.nil] held (unset)
+[..] held (unset)
+[250 characters] held 1
+[251 characters] free (unset)
+</code></pre>
 <h2 id="deviations-87"><a class="header" href="#deviations-87">Deviations</a></h2>
 <div class="rule" id="r-native.calls.deviation.95"><a href="native/calls.html#r-native.calls.deviation.95">[native.calls.deviation.95]</a> <a class="deviation-link" href="native/../deviations.html#deviation-95">Deviation 95</a></div>
 <p>An object reference that a native routine or method received or made in one
@@ -116444,18 +116573,19 @@ exception: its calls and its waits for the service need not give the other
 activities a turn (<a href="native/../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation
 14</a>). It holds as well for a call made by a
 callback of a call that has blocked and has the others run on another thread,
-with a known limit: the activity that ran last before that callback began
-stays stopped until the callback returns (#2080). Where the system refuses a
-thread to run the others on, a callback that another thread makes while the
-call blocks runs on that thread, and a callback of the blocked call itself,
-made while that callback waits in a native call of its own, runs then too. A
-further known limit holds there: a callback sent again for a guard lock that
-another activity holds runs only once a thread can be had to run that
+with a known limit: an activity that was running as that callback began, rather
+than waiting, stays stopped until the callback returns (#2080), and a wait of
+the callback that only that activity can end is refused, exit code 120. Where the
+system refuses a thread to run the others on, a callback that another thread
+makes while the call blocks runs on that thread, and a callback of the blocked
+call itself, made while that callback waits in a native call of its own, runs
+then too. A further known limit holds there: a callback sent again for a guard
+lock that another activity holds runs only once a thread can be had to run that
 activity, or once the call has returned (#1752, #2080). Once the call has
-returned, its activity goes on as a ready activity does, also while an
-activity that ran meanwhile is inside a nested construct. The tests of this
-rule need a call that blocks until another activity acts, or an API service
-that does not answer, so they run outside this page.</p>
+returned, its activity goes on as a ready activity does, also while an activity
+that ran meanwhile is inside a nested construct. The tests of this rule need a
+call that blocks until another activity acts, or an API service that does not
+answer, so they run outside this page.</p>
 <div class="rule" id="r-native.threads.blocking.deviation.235"><a href="native/threads.html#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a> <a class="deviation-link" href="native/../deviations.html#deviation-235">Deviation 235</a></div>
 <p>A call or a wait for the service that has blocked for longer than a scheduling
 slice has the other activities run on another thread meanwhile; one that
@@ -159078,7 +159208,10 @@ thread and completes. The refusal comes once nothing else can run, and only
 where the wait provably never ends: while no native code from outside the
 interpreter can run, as <a href="concurrency/activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+(<a href="native/threads.html#r-native.threads.blocking">rule</a>, #2080). A
 wait another process may end always goes on: for a line of a queue the API
 service holds, for a command's end, or for sockets without a timeout. Once it
 has waited five seconds with nothing else left to run, a line on stderr says

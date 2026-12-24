@@ -367,13 +367,14 @@ makes an unguarded method. A method of the name <code>UNKNOWN</code>, a method t
 they were made unguarded, whatever the code they run. <a href="../directives/method.html#r-dir.method.guard">The method
 options</a> and <a href="../classes/method.html#r-class.method.isguarded"><code>isGuarded</code></a> say
 the same of the options and of what a <code>Method</code> object answers; this rule says
-what it means for the locks. In the example a guarded holder keeps the lock of
-the class, and an unguarded <code>relay</code> method sends each probe to the object and
-appends a word to the log when the probe has answered, so the log shows
-whether the probe had to wait. The probes that wait for the holder are the
-guarded methods, the accessors of a guarded attribute, and the <code>UNKNOWN</code>
-method that answers a message the object has no method for; the others run at
-once.</p>
+what it means for the locks. A guarded method of a native library takes the lock
+later, as <a href="../native/calls.html#r-native.calls.guard">the rule for native methods</a> says. In the
+example a guarded holder keeps the lock of the class, and an unguarded <code>relay</code>
+method sends each probe to the object and appends a word to the log when the
+probe has answered, so the log shows whether the probe had to wait. The probes
+that wait for the holder are the guarded methods, the accessors of a guarded
+attribute, and the <code>UNKNOWN</code> method that answers a message the object has no
+method for; the others run at once.</p>
 <pre><code class="language-rexx">.k~define('made', .method~new('made', 'return 1'))
 call trial 'plain method', 'plain', 'wait'
 call trial 'GUARDED method', 'grd', 'wait'
@@ -1021,7 +1022,10 @@ that must go on, and the program ends normally. The refusal comes once nothing
 else can run, and only where the wait provably never ends: while no native code
 from outside the interpreter can run, as <a href="activities.html#r-conc.activities.deviation.20">the rule of Deviation
 20</a> defines such code. Once such code is
-present, a thread it started may still end the wait, so the wait goes on. A
+present, a thread it started may still end the wait, so the wait goes on. One
+wait is refused at once even then: a wait in a callback of a library's call that
+only an activity the callback stopped while it ran a clause can end
+(<a href="../native/threads.html#r-native.threads.blocking">rule</a>). A
 wait that another process may end always goes on: one for a line of a queue that
 the API service holds, a named queue or the session queue once a command has
 started, as another process may add the line; one for a command's end, as

@@ -1519,6 +1519,130 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 <pre><code class="language-output">1 MSG N2ZQBASE
 1 2 1 2 (unset)
 </code></pre>
+<div class="rule" id="r-native.calls.guard"><a href="#r-native.calls.guard">[native.calls.guard]</a></div>
+<p>A guarded native method does not take the lock of its scope as it starts, as
+<a href="../concurrency/locks.html#r-conc.locks.default">a Rexx method does</a>, but when it first uses an object
+variable, and waits then while another activity holds the lock. It uses one
+where it sets, gets or drops the variable or asks for a reference to it, with
+<a href="#r-native.calls.guard.names">certain names only</a>, where it asks for its
+<code>CSELF</code>, and, before its code runs, where it declares a <code>CSELF</code> argument. A
+native method, guarded or not, also takes the lock where it asks for it, as
+<code>GUARD ON</code> does. It holds the lock until it ends or gives it up. Once it has
+given up a lock it held, using an object variable does not take the lock
+again; giving it up before it holds it changes nothing. An unguarded method
+uses object variables without the lock. Each trial of the
+example starts a guarded method of the object on another activity from every
+message the native method sends, and says whether that method could run before
+the message ended.</p>
+<pre><code class="language-rexx">call trial 'ops', 'svs'
+call trial 'ops', 's+s'
+call trial 'ops', 'vs-s'
+call trial 'ops', 'v-vs'
+call trial 'ops', '-svs'
+call trial 'loose', 'svs'
+call trial 'loose', 's+s'
+call trial 'loose', '+s-s'
+exit
+trial: procedure
+  use arg method, steps
+  o = .n2zqgrd~new
+  w = .n2zqwatch~new(o)
+  o~send(method, steps, 'V', w, 'LOOK')
+  say method steps':' w~seen
+  return
+::requires 'specfixture' LIBRARY
+::class n2zqgrd
+::method ops external "LIBRARY specfixture FxSteps"
+::method loose unguarded external "LIBRARY specfixture FxSteps"
+::method probe
+  return 1
+::class n2zqwatch
+::attribute seen get
+::method init
+  expose o seen
+  use arg o
+  seen = ''
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 50 until m~completed
+    call SysSleep 0.005
+  end
+  seen = (seen word('held free', 1 + m~completed))~strip
+</code></pre>
+<pre><code class="language-output">ops svs: free held
+ops s+s: free held
+ops vs-s: held free
+ops v-vs: free
+ops -svs: free held
+loose svs: free free
+loose s+s: free held
+loose +s-s: held free
+</code></pre>
+<div class="rule" id="r-native.calls.guard.names"><a href="#r-native.calls.guard.names">[native.calls.guard.names]</a></div>
+<p>An object variable has the name of a simple variable or of a stem, a
+<a href="../lexical/symbols.html#r-lex.symbols.kinds">symbol</a> in lower or upper case and of at most <a href="../lexical/symbols.html#r-lex.symbols.length">250
+characters</a>. Under any other name, such as one with a
+tail, a blank or a character that no symbol has, nothing is set and none is
+read, and the use does not take the lock. An <a href="../lexical/symbols.html#r-lex.symbols.environment">environment
+symbol</a> names no object variable either, but its
+use takes the lock. A symbol that starts with a period and is <a href="../lexical/symbols.html#r-lex.symbols.number">spelled like a
+number</a>, as <code>.5</code> is, does not take it, and neither do a
+period alone and a period with an <code>E</code> and only digits or nothing after it.
+Each line of the example shows a name, whether its use takes the lock, and
+what is read after the name was set.</p>
+<pre><code class="language-rexx">do name over .array~of('V', 'v', 'V.', 'V.A', 'V..', '1X', ' V', 'A B', 'A-B', '',,
+    '.', '.5', '.5E2', '.E', '.V', '.nil', '..', 'V'~copies(250), 'V'~copies(251))
+  o = .n2zqgrn~new
+  w = .n2zqwatchn~new(o)
+  o~ops('vs', name, w, 'LOOK')
+  o~set(name, 1)
+  shown = name
+  if length(name) &gt; 9 then shown = length(name) 'characters'
+  say '['shown']' w~seen o~get(name)
+end
+::requires 'specfixture' LIBRARY
+::class n2zqgrn
+::method ops external "LIBRARY specfixture FxSteps"
+::method set external "LIBRARY specfixture FxObjSet"
+::method get external "LIBRARY specfixture FxObjGet"
+::method probe
+  return 1
+::class n2zqwatchn
+::attribute seen get
+::method init
+  expose o
+  use arg o
+::method look unguarded
+  expose o seen
+  m = .message~new(o, 'PROBE')
+  m~start
+  do 20 until m~completed
+    call SysSleep 0.005
+  end
+  seen = word('held free', 1 + m~completed)
+</code></pre>
+<pre><code class="language-output">[V] held 1
+[v] held 1
+[V.] held 1
+[V.A] free (unset)
+[V..] free (unset)
+[1X] free (unset)
+[ V] free (unset)
+[A B] free (unset)
+[A-B] free (unset)
+[] free (unset)
+[.] free (unset)
+[.5] free (unset)
+[.5E2] free (unset)
+[.E] free (unset)
+[.V] held (unset)
+[.nil] held (unset)
+[..] held (unset)
+[250 characters] held 1
+[251 characters] free (unset)
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-native.calls.deviation.95"><a href="#r-native.calls.deviation.95">[native.calls.deviation.95]</a> <a class="deviation-link" href="../deviations.html#deviation-95">Deviation 95</a></div>
 <p>An object reference that a native routine or method received or made in one

@@ -269,6 +269,7 @@ to the next.</p>
 <tr><td><code>GetFxPartial</code></td><td>none</td><td>records a call in <code>SPECFIXTURE.ATTRIBUTE.GET</code> in <code>.local</code> and answers <code>getter ran</code>. The fixture has no matching setter</td></tr>
 <tr><td><code>FxScope</code></td><td>none</td><td>the class that defines the method</td></tr>
 <tr><td><code>FxObjSet</code>, <code>FxObjGet</code></td><td>a variable name, and for <code>FxObjSet</code> a value</td><td>set and get (or <code>(unset)</code>) an object variable of the method's scope</td></tr>
+<tr><td><code>FxSteps</code></td><td>a string of steps, a variable name, an object and a message name</td><td>does what each character of the string says, <code>s</code> sends the message to the object, <code>v</code> gets the object variable of that name, <code>+</code> asks for <a href="calls.html">the lock</a> of the method's scope and <code>-</code> gives it up; answers <code>done</code></td></tr>
 <tr><td><code>FxMethodRaise</code></td><td>a message</td><td>raises <code>SYNTAX 93.900</code> with it, and answers <code>returned</code></td></tr>
 <tr><td><code>FxMethodThrow</code></td><td>a condition name</td><td>throws the condition; the call does not return</td></tr>
 </tbody></table>
