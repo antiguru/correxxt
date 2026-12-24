@@ -238,3 +238,35 @@ s3 s4 s6 s7 s8 k1 s9 k2 k3
 3 8 9 k1 k2 k3 9
 s3 s4 s6 s7 s8 s9 k2 k4 k5
 s3 s4 s6 s7 s8 s9 k3 k4 k6
+
+# uniqueIndexes keeps the first equal representative, even when unequal
+# keys collide and an equality callback empties the relation.
+program
+r = .relation~new
+first = .key~new('a', 'first', 'hash1')
+r~put(1, first)
+r~put(2, .key~new('b', 'other', 'hash1'))
+r~put(3, .key~new('c', 'distinct', 'other2'))
+r~put(4, .key~new('a', 'second', 'hash1'))
+r~put(5, first)
+.local~owner = r
+indexes = r~uniqueIndexes
+line = ''
+do k over indexes; line = line k~label; end
+say strip(line) r~items
+::class key
+::attribute name
+::attribute label
+::method init
+  expose name label h
+  use arg name, label, h
+::method hashCode
+  expose h
+  return h
+::method '=='
+  expose name
+  use arg other
+  if .local~hasIndex('OWNER') then .local~owner~empty
+  return name == other~name
+----
+first other distinct 0
