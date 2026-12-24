@@ -76,8 +76,8 @@ pub struct Invocation {
     /// The index `.SYSCARGS` holds its first word at, or `None` for a run
     /// whose `.local` has no `SYSCARGS` entry.
     words_base: Option<usize>,
-    /// The `::OPTIONS` directive `.Package~defaultOptions` is sent before the
-    /// program is installed, and the override count sent after it.
+    /// The `::OPTIONS` directive and the `CountOverrides` that the packages of
+    /// the run start with (`class.package.defaultoptions`).
     default_options: Option<(Vec<u8>, i64)>,
     /// The register frame arena's block size.
     frame_block: FrameBlock,
@@ -368,8 +368,9 @@ impl Invocation {
         }
     }
 
-    /// The same invocation, sending `.Package~defaultOptions('D', directive)`
-    /// and then `('C', count)` before the program is installed.
+    /// The same invocation, whose packages start with the options of
+    /// `directive`, an `::OPTIONS` directive, and `count` as `CountOverrides`
+    /// (`class.package.defaultoptions`).
     pub fn with_default_options(self, directive: Vec<u8>, count: i64) -> Invocation {
         Invocation {
             default_options: Some((directive, count)),

@@ -596,6 +596,8 @@ pub struct Outcome {
     pub exit_code: i32,
     /// The string the program returned or exited with, `None` for none.
     pub result: Option<Vec<u8>>,
+    /// The number that the program returned or exited with, `None` where that is no number.
+    pub(crate) number: Option<correxxt_num::Number>,
     /// The error number of the condition the program ended on untrapped, or
     /// `None` where it ended otherwise.
     pub error: Option<i32>,
@@ -661,6 +663,7 @@ impl Outcome {
         Outcome {
             exit_code,
             result: None,
+            number: None,
             error: None,
             stdout,
             stderr,
@@ -3870,24 +3873,22 @@ impl Interp {
     // `activation.rs`, and `fragment_plan` and `slot_of` in `plan.rs`, beside
     // the types they operate on.
 
-    /// Converts `EXIT`'s result into the raw exit code, before `rexx`'s
-    /// own 8-bit truncation (`bin/rexx.rs`) narrows it to a process exit
-    /// status.
+    /// The number that `value`, what the program ended with, is, or `None` where it is none.
+    /// A value that is not a string is read through the required-string protocol, as an argument
+    /// is (`instr.exit.code`).
+    fn exit_number(&mut self, value: Option<ObjRef>) -> Option<correxxt_num::Number> {
+        self.requested_number(value?).ok().flatten()
+    }
+
+    /// The code of a program in a file that ends with `value`, before the command narrows it to
+    /// its status.
+    #[cfg(test)]
     fn exit_code_for(&mut self, value: Option<ObjRef>) -> i32 {
-        let Some(value) = value else { return 0 };
-        // A non-string value is read through the required-string protocol,
-        // as an argument is: the exit code is the object's string value.
-        let Ok(Some(number)) = self.requested_number(value) else {
-            return 0;
-        };
-        match number.whole_value(correxxt_num::ARGUMENT_DIGITS) {
-            Some(whole) => i32::try_from(whole).unwrap_or(0),
-            None => 0,
-        }
+        launcher::file_code(self.exit_number(value).as_ref())
     }
 
     /// Roots a value that has to outlive the clause that produced it, all the
-    /// way to [`Interp::exit_code_for`].
+    /// way to [`Interp::exit_number`].
     fn root_exit_value(&mut self, value: ObjRef) {
         self.roots.hold_ended_value(value);
     }
@@ -5480,7 +5481,7 @@ fn execute_kept(
             interp.activity.call_context.arguments = Rc::from(&[Some(value)][..]);
         }
         if let Some((directive, count)) = default_options {
-            interp.send_default_options(&directive, count)?;
+            interp.set_default_options(&directive, count)?;
         }
         if !exits.is_empty() {
             interp.install_exits(&exits, &[], false);
@@ -5509,7 +5510,7 @@ fn execute_kept(
     }
     let failure_sites: Vec<FailureSite> = failure_sites.into_iter().collect();
     interp.activity.traceback_object = None;
-    // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),
+    // `exit_number` needs `&mut interp` (`to_number` fills a lazy cache),
     // so this has to run before `interp.trace`/`interp.out` move out of
     // `interp` below -- a partial move of one field ends `interp`'s usability
     // as a whole value, and every other call above this one only reads or
@@ -5525,6 +5526,7 @@ fn execute_kept(
         }
         _ => None,
     };
+    let mut number = None;
     let mut exit_code = match result {
         // `Failure::Exited` is not a failure -- it is `EXIT` (or falling off
         // the routine's own end) reached through `NodeKind::Call`'s
@@ -5533,7 +5535,10 @@ fn execute_kept(
         // (`Failure::Exited`'s own doc, `error.rs`, has the full argument).
         // Treated exactly like an ordinary `Ok(value)`: same exit-code rule,
         // no stderr report, because it is not one.
-        Ok(value) | Err(Failure::Exited(value)) => interp.exit_code_for(value),
+        Ok(value) | Err(Failure::Exited(value)) => {
+            number = interp.exit_number(value);
+            launcher::file_code(number.as_ref())
+        }
         Err(Failure::Loud(loud)) => {
             interp
                 .trace
@@ -5623,6 +5628,7 @@ fn execute_kept(
     let outcome = Outcome {
         exit_code,
         result: returned,
+        number,
         error,
         stdout: std::mem::take(&mut interp.out),
         stderr: std::mem::take(&mut interp.trace),
@@ -5793,6 +5799,7 @@ pub(crate) fn run_instance(
     let outcome = Outcome {
         exit_code: 0,
         result: None,
+        number: None,
         error: None,
         stdout: std::mem::take(&mut interp.out),
         stderr: trace,
