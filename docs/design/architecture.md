@@ -47,7 +47,7 @@ There is one engine. A code body compiles lazily, on first entry, into a `Chunk`
 stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
 setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
 unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a width of the body
-(its ops, instructions, constants, or arithmetic, send or call sites) when the body is entered, a
+(its ops, instructions, constants, or arithmetic or send sites) when the body is entered, a
 width of one clause (the registers live at once, the arguments of one call, the entries of one
 `PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
 loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
