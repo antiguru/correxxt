@@ -124,14 +124,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/class/Message.testGroup",
         "whole",
         "normal",
-        "failure, assertions 305, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
+        "failure, assertions 311, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
         "Deviation 40: TEST_RESULT_CHANGED_CONDITION expects the last line of a child's merged OUTPUT and ERROR to be the error report's",
     ),
     (
         "base/class/Message.testGroup",
         "whole",
         "every",
-        "failure, assertions 305, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
+        "failure, assertions 311, rc 1, last started TEST_SUPER_OVERRIDE, failing [TEST_RESULT_CHANGED_CONDITION]",
         "Deviation 40: TEST_RESULT_CHANGED_CONDITION expects the last line of a child's merged OUTPUT and ERROR to be the error report's",
     ),
     (
