@@ -4,6 +4,7 @@ kind: builtin
 syntax: "CHARIN([name] [, [start] [, length]])"
 ansi: "9.7.1"
 rexxref: "Functions > Built-in Functions > CHARIN (Character Input)"
+deviations: [274]
 ---
 
 # CHARIN
@@ -282,3 +283,28 @@ the characters had come, leaves the state `ERROR` with the system's reason for
 the interrupted read, and raises NOTREADY, and the HALT is taken at the end of
 the clause that waited. Another HALT does not end the wait, as
 [CHARS](r:bif.chars.transient) says.
+
+## Deviations
+
+r[bif.charin.deviation.274]
+A `length` larger than the memory the interpreter can take is answered as one
+past the end of the data: CHARIN returns the characters that are left and raises NOTREADY, on a
+file as on standard input (Deviation 274). ooRexx raises `SYNTAX 5` there.
+
+```rexx
+f = 'spec-charin-memory.tmp'
+call sysfiledelete f
+call charout f, 'hello'
+call charout f
+signal on syntax
+say charin(f, 1, 99999999999) stream(f, 'd')
+call sysfiledelete f
+exit
+syntax:
+say 'SYNTAX' condition('o')~code
+call sysfiledelete f
+```
+
+```output
+hello NOTREADY:EOF
+```

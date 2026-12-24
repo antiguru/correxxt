@@ -2688,3 +2688,12 @@ A symbol of a period, digits and an `E` with nothing after it, such as `.5E`,
 is a constant symbol wherever it stands ([rule](r:lex.symbols.deviation.270)).
 In ooRexx it is one too, except right before a sign that no digit follows:
 `.5E+a` looks up an entry of the environment named `5E` there and uses its value.
+
+## 274. A CHARIN count larger than memory
+
+CHARIN with a count larger than the memory the interpreter can take answers the
+characters that the stream holds, as for any count past its end, on every kind
+of stream ([rule](r:bif.charin.deviation.274)). ooRexx raises
+`SYNTAX 5`, system resources exhausted, for such a count, on a named file as on
+standard input. correxxt builds the answer from what it reads, not from a
+buffer of the count. Ruled by the owner on 2026-12-24 (#2216).
