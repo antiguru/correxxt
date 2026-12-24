@@ -640,8 +640,8 @@ raises](r:class.stream.notready), and what the methods send. The answers are
 strings. A method with no counterpart among the functions, or whose messages
 another rule states, has a rule of its own. The Deviations that the rules of
 the functions state hold for the methods that do the same:
-[49](r:bif.stream.deviation.49), [56](r:bif.lineout.deviation.56), [57](r:bif.stream.deviation.57),
-[60](r:bif.lineout.deviation.60), [79](r:bif.stream.deviation.79), [98](r:bif.stream.deviation.98),
+[49](r:bif.stream.deviation.49), [56](r:bif.stream.deviation.56), [57](r:bif.stream.deviation.57),
+[60](r:bif.lineout.deviation.60), [79](r:bif.stream.deviation.79), [98](r:bif.index.stream.lifetime.deviation.98),
 [99](r:bif.index.stream.notready.deviation.99) and
 [100](r:bif.stream.deviation.100). Those of `lines` and the invalid `seek`
 have rules of their own below, [58](r:class.stream.deviation.58) and

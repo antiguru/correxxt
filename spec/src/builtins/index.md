@@ -1557,8 +1557,8 @@ are in the file. A standard stream is closed in the same way, by
 nor a start or line: its state is then `UNKNOWN`, and the next stream builtin
 that reads from it, writes to it, counts what is left in it (CHARS or LINES)
 or opens it opens it again on the same input or output, so that later reads
-and writes carry on. ooRexx differs, as
-[Deviation 98](r:bif.index.stream.lifetime.deviation.98) says.
+and writes carry on, as the fourth example shows. On the standard input ooRexx
+differs, as [Deviation 98](r:bif.index.stream.lifetime.deviation.98) says.
 
 ```rexx
 f = 'spec-streams-life.tmp'
@@ -1616,23 +1616,6 @@ READY b
 abcd
 ```
 
-r[bif.index.stream.lifetime.deviation.98]
-A close of a standard stream is a logical one, as for a file: the [lifetime
-rule](r:bif.index.stream.lifetime) holds for the standard input, output and
-error too. A call of CHAROUT or LINEOUT that gives neither a string nor a
-start or line, and either no stream name or the name of a standard stream,
-writes nothing, answers 0 and closes the stream, and the later output of the
-program is written as usual. In ooRexx, output written to the standard output
-or error after such a call, or after a `CLOSE` of it, does not appear at
-once: it appears when the program next closes, flushes or opens the stream,
-and what is written after the last of these is lost. Output written before
-the close can be lost too: when the stream is a file, the output written
-after the close can replace it. On the standard input, the same call of
-CHAROUT answers 0 and that of LINEOUT 1 in ooRexx, the state is then `ERROR`,
-and NOTREADY is raised. A `CLOSE` of the standard input has the same outcome
-on both until the program first reads from it; after a read, ooRexx can lose
-the input that the program had not read yet.
-
 ```rexx
 say 'one'
 call charout
@@ -1646,6 +1629,28 @@ say 'two'
 one
 0 0 0 0
 two
+```
+
+r[bif.index.stream.lifetime.deviation.98]
+A close of the standard input is a logical one, as for a file: the [lifetime
+rule](r:bif.index.stream.lifetime) holds for it too. A call of CHAROUT or
+LINEOUT that gives neither a string nor a start or line, and the name of the
+standard input, writes nothing, answers 0, raises no NOTREADY and closes the
+stream. In ooRexx, the same call of CHAROUT answers 0 and that of LINEOUT 1,
+the state is then `ERROR`, and NOTREADY is raised. A `CLOSE` of the standard
+input has the same outcome on both until the program first reads from it;
+after a read, ooRexx can lose the input that the program had not read yet.
+
+```rexx
+call on notready name nr
+say charout('STDIN') lineout('stdin:') stream('STDIN')
+exit
+nr: say 'notready'
+return
+```
+
+```output
+0 0 UNKNOWN
 ```
 
 r[bif.index.stream.notready]

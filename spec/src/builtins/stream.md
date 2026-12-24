@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 79, 80, 98, 100, 167, 168, 171, 255, 265]
+deviations: [49, 55, 56, 57, 59, 79, 80, 100, 167, 168, 171, 255, 265]
 ---
 
 # STREAM
@@ -983,7 +983,7 @@ stream('/dev/null', 'c', 'open') stream('/dev/nu => 93.958
 r[bif.stream.seek.line]
 With `LINE`, the offset counts [lines](r:bif.index.stream.line-end) and not
 characters: `=` counts from the first line, being line 1, and `+` and `-`
-from the line the position is in. The position is set to the start of the
+from the line the position is in (see [Deviation 56](r:bif.stream.deviation.56)). The position is set to the start of the
 line, and the answer is the line number. A line number past the last line
 sets the position to the end of the data, and the answer is the number of
 the line that position is in, which is [one more than the line ends before
@@ -1457,6 +1457,26 @@ READY: UNKNOWN:
 | READY:
 ```
 
+r[bif.stream.close.standard]
+`CLOSE` of the standard output or error closes it as it
+[closes any stream](r:bif.stream.close), and the output written after it
+appears at once. For the standard input see
+[Deviation 98](r:bif.index.stream.lifetime.deviation.98).
+
+```rexx
+say 'one'
+r = stream('stdout', 'c', 'close')
+s = stream('stdout')
+call lineout 'stdout', r s
+say 'two' stream('stdout')
+```
+
+```output
+one
+READY: UNKNOWN
+two READY
+```
+
 ## Deviations
 
 r[bif.stream.deviation.49]
@@ -1532,6 +1552,35 @@ READY:
 1
 1
 2
+```
+
+r[bif.stream.deviation.56]
+A `SEEK` by line with `+` or `-` counts from the line the position is in, and
+LINEIN with a `line` reads from the start of that line, whatever character
+operation came before. In ooRexx, after a character operation a relative
+`SEEK` by line counts from the start of the data, and a LINEIN of the line
+that `QUERY POSITION READ LINE` has just answered reads from the read position
+and not from the start of that line.
+
+```rexx
+f = 'spec-stream-dev56.tmp'
+call sysfiledelete f
+call lineout f, 'line1'
+call lineout f, 'line2'
+call lineout f, 'line3'
+call lineout f
+x = charin(f, 8, 1)
+say stream(f, 'c', 'seek +1 read line') linein(f)
+call stream f, 'c', 'close'
+x = charin(f, 8, 1)
+say stream(f, 'c', 'query position read line') linein(f, 2)
+call stream f, 'c', 'close'
+call sysfiledelete f
+```
+
+```output
+3 line3
+2 line2
 ```
 
 r[bif.stream.deviation.57]
@@ -1684,29 +1733,6 @@ say stream('/dev/null')
 ```output
 93.958
 READY
-```
-
-r[bif.stream.deviation.98]
-`CLOSE` of the standard output or error closes it as it
-[closes any stream](r:bif.stream.close), and the output written after it
-appears. In ooRexx, that output does not appear at once: it appears when the
-program next closes, flushes or opens the stream, and what is written after
-the last of these is lost.
-[Deviation 98](r:bif.index.stream.lifetime.deviation.98) gives the whole of
-the difference.
-
-```rexx
-say 'one'
-r = stream('stdout', 'c', 'close')
-s = stream('stdout')
-call lineout 'stdout', r s
-say 'two' stream('stdout')
-```
-
-```output
-one
-READY: UNKNOWN
-two READY
 ```
 
 r[bif.stream.deviation.100]

@@ -4,7 +4,7 @@ kind: builtin
 syntax: "LINEOUT([name] [, [string] [, line]])"
 ansi: "9.7.5"
 rexxref: "Functions > Built-in Functions > LINEOUT (Line Output)"
-deviations: [56, 60, 73]
+deviations: [60, 73]
 ---
 
 # LINEOUT
@@ -220,8 +220,9 @@ file that does not exist is created by it, and the characters written are in
 the file afterwards. When they cannot be written, it [answers
 1](r:bif.stream.deviation.265).
 A standard stream is closed in the same way, and its next use opens it again,
-as [the lifetime rule](r:bif.index.stream.lifetime) says; ooRexx differs (see
-[Deviation 98](r:bif.index.stream.lifetime.deviation.98)).
+as [the lifetime rule](r:bif.index.stream.lifetime) says; on the standard
+input ooRexx differs (see [Deviation
+98](r:bif.index.stream.lifetime.deviation.98)).
 
 ```rexx
 f = 'spec-lineout-close.tmp'
@@ -389,15 +390,12 @@ close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 ```
 
-## Deviations
-
-r[bif.lineout.deviation.56]
+r[bif.lineout.line.after-characters]
 A `line` counts from the start of the data, as [the line
 rule](r:bif.lineout.line) says, by the line ends that are there, whichever
-operation touched the stream before. ooRexx counts from a line number that it
-tracks, which an operation on characters resets: a LINEOUT that gives a line
-past the last one then writes past the end of the data, and the characters
-between are `'00'x`.
+operation touched the stream before, one on characters included: a LINEOUT
+that gives a line past the last one after a read of characters writes at the
+end of the data.
 
 ```rexx
 f = 'spec-lineout-dev56.tmp'
@@ -416,6 +414,8 @@ call sysfiledelete f
 ```output
 780A7A0A7A0A
 ```
+
+## Deviations
 
 r[bif.lineout.deviation.60]
 A `'1a'x` at the end of a stream is data like any other character: a write

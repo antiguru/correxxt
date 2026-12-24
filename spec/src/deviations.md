@@ -454,11 +454,10 @@ upstream bug #2290.
 ## 49. Read and write positions
 
 A persistent stream keeps separate read and write positions as the reference
-manual describes, buffered or not: a write starts at the write position, and
-a relative SEEK moves from the position it names. ooRexx tracks a stale
-position on a buffered stream, so a write can land on bytes the program never
-named, and on an unbuffered stream its relative and from-the-end seeks land
-elsewhere. A relative SEEK that names neither position, on a stream open for
+manual describes, buffered or not: a relative SEEK moves from the position it
+names. ooRexx moves it from a position it tracks, which can be the other one,
+and on an unbuffered stream its from-the-end seeks land elsewhere too. A
+relative SEEK that names neither position, on a stream open for
 reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.
@@ -505,9 +504,12 @@ for reading and writing.
 
 ## 56. Line positions
 
-A line position is counted in line ends from the start of the data, whatever
-an earlier operation left. ooRexx counts from a line number it tracks, which
-a character operation resets.
+A relative SEEK by line, and a LINEIN that gives a line, count line ends from
+the start of the data, whatever an earlier character operation left. ooRexx
+counts from a line number it tracks, which a character operation resets: after
+one, a relative SEEK by line counts from the start of the data, and a LINEIN of
+the line that `QUERY POSITION READ LINE` has just answered reads from the read
+position and not from the start of that line.
 
 ## 57. QUERY POSITION by line
 
@@ -817,20 +819,15 @@ answers `1E-7`, and after a change to NUMERIC FORM ENGINEERING it answers
 
 ## 98. Closing a standard stream
 
-A close of the standard input, output or error is a logical close, as for a
-file, whether it is a `CLOSE` command of STREAM or a call of CHAROUT or
-LINEOUT that gives no string. The state is then `UNKNOWN`, and the next stream
-builtin that reads from it, writes to it, counts what is left in it (CHARS or
-LINES) or opens it opens it again on the same input or output, so that later
-reads and writes carry on. In ooRexx, output written to the standard output or
-error after the close does not appear at once: it appears when the program
-next closes, flushes or opens the stream, and what is written after the last
-of these is lost. Output written before the close can be lost too, as when the
-stream is a file and the later output replaces it. On the standard input, a
-`CLOSE` has the same outcome on both until the program first reads from it;
-after a read, ooRexx can lose the input not yet read. A CHAROUT or LINEOUT
-that gives no string on the standard input leaves it in the `ERROR` state in
-ooRexx and raises NOTREADY there, and LINEOUT answers 1.
+A close of the standard input is a logical close, as for a file, whether it is
+a `CLOSE` command of STREAM or a call of CHAROUT or LINEOUT that gives no
+string. The state is then `UNKNOWN`, and the next stream builtin that reads
+from it, counts what is left in it (CHARS or LINES) or opens it opens it again
+on the same input, so that later reads carry on. In ooRexx, a `CLOSE` has the same
+outcome until the program first reads from the standard input; after a read,
+ooRexx can lose the input not yet read. A CHAROUT or LINEOUT that gives no
+string on the standard input leaves it in the `ERROR` state in ooRexx and
+raises NOTREADY there, and LINEOUT answers 1.
 
 ## 99. Reading the standard output or error
 
