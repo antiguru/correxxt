@@ -2622,8 +2622,23 @@ impl Interp {
         self.activity.clause_line_override = saved_line;
         match (self.settle_text_sends(flow), typed) {
             (Ok(Flow::Next), Some(typed)) => Ok(typed),
+            // An error in the text that no trap takes is reported as an error
+            // of a line read at the stop, and a typed EXIT still ends the
+            // program (`r[env.debugging.input.transfer.interpret.error]`).
+            (Err(Failure::Raised(raised)), Some(exit @ Flow::Exit(_)))
+                if self.untrapped_syntax(&raised) =>
+            {
+                self.report_debug_error(&raised);
+                Ok(exit)
+            }
             (flow, _) => flow,
         }
+    }
+
+    /// Whether `raised` is a `SYNTAX` error that no trap of the running code
+    /// takes. A CATCH clause does not count: the typed EXIT goes before it.
+    fn untrapped_syntax(&self, raised: &crate::error::Raised) -> bool {
+        raised.condition == "SYNTAX" && self.trap_for(b"SYNTAX").is_none()
     }
 
     /// Whether the code stopped at an `INTERPRET` clause is an internal

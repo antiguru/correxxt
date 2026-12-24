@@ -1801,6 +1801,45 @@ say 'not reached'
 start
 ```
 
+r[env.debugging.input.transfer.interpret.error]
+When the string of such an INTERPRET raises an error that no SIGNAL ON trap
+takes, after an EXIT was typed at its stop, the error is reported as the error
+of a line read at a stop is ([the rule for a line's
+error](r:env.debugging.input.error)), and the typed EXIT then ends the program
+with its value, also inside a block whose CATCH clause would take the error.
+A SIGNAL ON trap that takes the error goes first. After a typed RETURN or
+SIGNAL the error is raised as it would be without the stop.
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.feed~new('exit 4'))
+do
+  trace ?a
+  interpret 'say "text"; x = 1/0; say "more"'
+catch syntax
+  say 'not reached'
+end
+say 'not reached'
+::class quiet
+::method lineout
+  return 0
+::class feed
+::attribute count class
+::method init
+  expose line
+  use arg line
+  .feed~count = 0
+::method linein
+  expose line
+  .feed~count += 1
+  if .feed~count = 1 then return line
+  return ''
+```
+
+```output rc=4
+text
+```
+
 r[env.debugging.input.sigl]
 A line is run at the line of the clause that the stop follows, so a routine
 that a `CALL` in it enters reads that line in `SIGL`. In the example `SIGL`
