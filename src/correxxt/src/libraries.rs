@@ -901,8 +901,10 @@ mod tests {
         String::from_utf8(names.join(&b' ')).expect("the names are text")
     }
 
-    /// The unloaders run by the places of the names of their libraries. In the
-    /// last program many names have the same place.
+    /// The unloaders run by the places of the names of their libraries. The last
+    /// program has more than 16 libraries, and many of its names have the same
+    /// place.
+    // spec: native.loading.unload.deviation.273
     #[test]
     fn libraries_are_unloaded_by_the_places_of_their_names() {
         let _round = super::round_gate::exclusive();
