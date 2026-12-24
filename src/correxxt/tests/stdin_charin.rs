@@ -183,3 +183,55 @@ fn a_halt_ends_the_wait_as_a_failed_read() {
         "halt unset ERROR:4\nnotready\ndef READY\n"
     );
 }
+
+/// Waits until the program has written `name` in `dir`, which it does just
+/// before a read that is to wait.
+fn reached(dir: &Path, name: &str) {
+    let marker = dir.join(name);
+    while std::fs::read(&marker).map_or(true, |text| text.is_empty()) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(PAUSE);
+}
+
+/// After a halt ended a CHARIN's wait and dropped what had come, a LINEIN
+/// reads the lines that come later whole, as on ooRexx: the line search starts
+/// again with the emptied buffer.
+// spec: bif.charin.transient
+#[test]
+fn a_line_after_a_halted_count_is_read_whole() {
+    let source = "call on halt name h\n\
+                  call lineout 'line', 'x'; call lineout 'line'\n\
+                  say 'L1 <'linein()'>'\n\
+                  call lineout 'count', 'x'; call lineout 'count'\n\
+                  say 'C1 <'charin(,,10)'>'\n\
+                  say 'L2 <'linein()'>'\n\
+                  say 'L3 <'linein()'>'\n\
+                  exit\n\
+                  h: say 'halt at' sigl\n\
+                  return\n";
+    let dir = fixture("stdin-charin-halt-line", source);
+    let mut child = started(&dir);
+    let pid = i32::try_from(child.child().id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .expect("the child's pid");
+    let mut stdin = child.child().stdin.take().expect("a piped stdin");
+    stdin.write_all(b"abc").expect("the first part written");
+    stdin.flush().expect("the first part sent");
+    reached(&dir, "line");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    reached(&dir, "count");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("SIGINT sent");
+    std::thread::sleep(PAUSE);
+    // The pipe may be closed by now if the program ended; the output tells.
+    let _ = stdin.write_all(b"ab\ncd\n");
+    drop(stdin);
+    let output = child.output_within(BOUND, "rexx");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "L1 <>\nhalt at 3\nC1 <>\nhalt at 5\nL2 <ab>\nL3 <cd>\n"
+    );
+}
