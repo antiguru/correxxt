@@ -7,7 +7,10 @@ parked values.</dd><dt><a class="struct" href="struct.AlignedBytes.html" title="
 the 1-based index of the last occupied slot, 0 when none is
 (an array’s last item), and how many slots are occupied (its <code>items</code>).
 Reads go through <code>Deref</code>. Every write goes through a method here, which
-keeps the index and the count.</dd><dt><a class="struct" href="struct.BehaviourHandle.html" title="struct correxxt_core::BehaviourHandle">Behaviour<wbr>Handle</a></dt><dd>Names one flattened method dictionary in the class graph <code>correxxt-classes</code>
+keeps the index and the count. The logical slots are <code>items[start..]</code>,
+leaving room for front insertions without shifting the slots. The prefix
+holds only <code>None</code>; cached indices are always relative to the logical slots.
+Ordinary arrays need no prefix.</dd><dt><a class="struct" href="struct.BehaviourHandle.html" title="struct correxxt_core::BehaviourHandle">Behaviour<wbr>Handle</a></dt><dd>Names one flattened method dictionary in the class graph <code>correxxt-classes</code>
 builds – the behaviour object an object points at.</dd><dt><a class="struct" href="struct.BehaviourId.html" title="struct correxxt_core::BehaviourId">Behaviour<wbr>Id</a></dt><dd>Identifies the behaviour (class + method dictionary) an object responds to.</dd><dt><a class="struct" href="struct.BehaviourTable.html" title="struct correxxt_core::BehaviourTable">Behaviour<wbr>Table</a></dt><dt><a class="struct" href="struct.BufferBytes.html" title="struct correxxt_core::BufferBytes">Buffer<wbr>Bytes</a></dt><dd>A <code>MutableBuffer</code>’s bytes, whose address native calls in flight may hold
 While any does (<a href="struct.BufferBytes.html#method.lend" title="method correxxt_core::BufferBytes::lend"><code>BufferBytes::lend</code></a>), growth
 moves the bytes to new storage and keeps the old until the last of those
