@@ -1966,7 +1966,8 @@ fn a_deep_failures_report_roots_its_levels_a_linear_number_of_times() {
 /// arithmetic, conversions and comparisons of a number, the `W` test of
 /// `DATATYPE`, and the item comparisons of `INDEX`, `HASITEM`, `REMOVEITEM`
 /// and `ALLINDEX`, by `start`, `startWith` and a message object's `start` and
-/// `reply`. An error the method raises is kept for `result`.
+/// `reply`, also while the starter traps LOSTDIGITS. An error the method
+/// raises is kept for `result`.
 #[test]
 fn a_started_builtin_method_runs_under_the_default_numeric_settings() {
     let outcome = run_program(
@@ -1990,9 +1991,13 @@ fn a_started_builtin_method_runs_under_the_default_numeric_settings() {
           say q~start('index', 1)~result q~start('hasItem', 2)~result q~start('removeItem', 3)~result q~items\n\
           say .bag~of(1, 2, 1)~start('allIndex', 1)~result~items\n\
           say 1234567890.5~start('datatype', 'W')~result 3.5~start('datatype', 'W')~result\n\
+          signal on lostdigits name ld\n\
+          say 12345678901~start('+', 1)~result 12345678901~start('datatype', 'W')~result \
+          .message~new(12345678901, '*', 'I', 2)~reply~result\n\
           signal on syntax name e\n\
           x = 1~start('/', 0)~result\n\
-          e: say 'SYNTAX' condition('o')~code\n"
+          e: say 'SYNTAX' condition('o')~code\n\
+          exit\nld: say 'LOSTDIGITS'\n"
             .to_vec(),
         crate::Invocation::none(),
     );
@@ -2007,6 +2012,7 @@ fn a_started_builtin_method_runs_under_the_default_numeric_settings() {
           2 1 3 2\n\
           2\n\
           0 0\n\
+          1.23456789E+10 0 2.46913578E+10\n\
           SYNTAX 42.3\n"
     );
     let stderr = String::from_utf8_lossy(&outcome.stderr);
