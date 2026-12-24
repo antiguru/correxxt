@@ -1121,20 +1121,23 @@ the standard output when the entry `OUTPUT` holds `.nil`.
 
 ```rexx
 .local~input = .nil
-say code('LINEIN')
+say code('LINEIN') code('PARSE')
 .local~output = .nil
 say 'still written' code('LINEOUT')
 exit
 code: procedure
   signal on syntax
-  if arg(1) == 'LINEIN' then call linein
-  else call lineout , 'lost'
+  select
+    when arg(1) == 'LINEIN' then call linein
+    when arg(1) == 'PARSE' then parse linein line
+    otherwise call lineout , 'lost'
+  end
   return 'none'
 syntax: return condition('O')~code
 ```
 
 ```output
-97.1
+97.1 97.1
 still written 97.1
 ```
 

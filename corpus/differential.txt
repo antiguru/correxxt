@@ -1612,3 +1612,4 @@ lang/raise_propagate_return_compiled.rex
 lang/raise_propagate_return_required.rex
 lang/condition_taken_survives_collection.rex
 lang/write_position_after_buffered_read.rex
+lang/standard_entries_missing.rex
