@@ -3,6 +3,7 @@
 use rustc_hash::FxHashMap;
 
 use correxxt_core::ObjRef;
+use correxxt_parse::ProgramSource;
 
 use super::{Arity, Cleared, Failure, Interp, Loud, NativeMethod, required_string_named_argument};
 use crate::ProgramId;
@@ -432,7 +433,8 @@ fn source_size(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let lines = source_lines(interp, package_of(interp, receiver)?)?.len();
+    let lines = retained_source(interp, package_of(interp, receiver)?)?
+        .map_or(0, ProgramSource::line_count);
     Ok(Some(interp.counted(lines)))
 }
 
@@ -466,17 +468,21 @@ fn source_line(
 ) -> Result<Option<ObjRef>, Failure> {
     let program = package_of(interp, receiver)?;
     let position = super::required_position_argument(interp, args, 0)?;
-    let lines = source_lines(interp, program)?;
-    let line = lines.get(position - 1).cloned().unwrap_or_default();
+    let line = retained_source(interp, program)?
+        .and_then(|source| copy_source_line(source, position))
+        .unwrap_or_default();
     Ok(Some(interp.text_built(line)))
 }
 
-/// The lines `~source`, `~sourceLine` and `~sourceSize` read, none for the
-/// REXX package. Refuses a `program` that was freed, which only a holder the
-/// collector was not shown reaches.
-fn source_lines(interp: &Interp, program: Option<ProgramId>) -> Result<Vec<Vec<u8>>, Failure> {
+/// The retained source `~source`, `~sourceLine` and `~sourceSize` read, none
+/// for the REXX package or a compiled image. Refuses a freed program, which
+/// only a holder the collector was not shown reaches.
+fn retained_source(
+    interp: &Interp,
+    program: Option<ProgramId>,
+) -> Result<Option<&ProgramSource>, Failure> {
     let Some(program) = program else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let source = interp.programs.get(program);
     debug_assert!(
@@ -486,12 +492,38 @@ fn source_lines(interp: &Interp, program: Option<ProgramId>) -> Result<Vec<Vec<u
     let Some(source) = source else {
         return Err(Loud::unknown_receiver("a package whose program was freed").into());
     };
-    if !source.source.is_traceable() {
+    Ok(source.source.is_traceable().then_some(&source.source))
+}
+
+/// The source array alone needs every line; the other queries index the
+/// retained source directly.
+fn source_lines(interp: &Interp, program: Option<ProgramId>) -> Result<Vec<Vec<u8>>, Failure> {
+    let Some(source) = retained_source(interp, program)? else {
         return Ok(Vec::new());
-    }
-    Ok((1..=source.source.line_count())
-        .filter_map(|number| source.source.line(number).map(<[u8]>::to_vec))
+    };
+    Ok((1..=source.line_count())
+        .filter_map(|number| copy_source_line(source, number))
         .collect())
+}
+
+/// Own the requested line so building its Rexx string can borrow the
+/// interpreter mutably.
+fn copy_source_line(source: &ProgramSource, number: usize) -> Option<Vec<u8>> {
+    let line = source.line(number)?;
+    #[cfg(test)]
+    SOURCE_COPIES.with(|count| {
+        let (lines, bytes) = count.get();
+        count.set((lines + 1, bytes + line.len()));
+    });
+    Some(line.to_vec())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The source lines (including empty ones) and bytes copied by Package's
+    /// source queries, on this thread.
+    static SOURCE_COPIES: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
 }
 
 /// The `Routine` a package's leading code section became, and `.nil` for the
@@ -1205,4 +1237,65 @@ pub(super) fn native_package_name(
         return Err(crate::Raised::receiver_kind("Package").into());
     };
     Ok(Some(interp.text_built(name)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Measure work through normal Rexx sends, not wall time. In particular,
+    /// the old all-lines copy on EACH sourceSize/sourceLine send would grow
+    /// quadratically as the source and walk length grow together.
+    #[test]
+    fn package_source_queries_copy_only_the_requested_lines() {
+        for n in [32, 128] {
+            let program = format!(
+                "a = .array~new\n\
+                 do j = 1 to {n}; a~append('nop /*'right(j,3,'0')'*/'); end\n\
+                 p = .package~new('n', a)\n\
+                 do i = 1 to {n}\n\
+                   if p~sourceSize \\= {n} then exit 1\n\
+                   if p~sourceLine(i) \\== a[i] then exit 2\n\
+                   if p~sourceLine({n}+1) \\== '' then exit 3\n\
+                 end\n\
+                 if .object~package~sourceSize \\= 0 then exit 4\n\
+                 if .object~package~sourceLine(1) \\== '' then exit 5\n\
+                 say 'ok'\n"
+            );
+            let (outcome, copied) = std::thread::Builder::new()
+                .stack_size(crate::INTERPRETER_STACK_BYTES)
+                .spawn(move || {
+                    SOURCE_COPIES.with(|count| count.set((0, 0)));
+                    let outcome = crate::execute_on(
+                        b"/t.rex",
+                        program.into_bytes(),
+                        false,
+                        crate::Invocation::none(),
+                        Some(crate::INTERPRETER_STACK_BYTES),
+                    );
+                    (outcome, SOURCE_COPIES.with(std::cell::Cell::get))
+                })
+                .expect("the interpreter thread")
+                .join()
+                .expect("the run did not panic");
+            assert_eq!(outcome.exit_code, 0, "{:?}", outcome.stderr);
+            assert_eq!(outcome.stdout, b"ok\n");
+            assert_eq!(copied, (n, n * b"nop /*000*/".len()));
+        }
+    }
+
+    #[test]
+    fn unavailable_package_sources_have_no_lines() {
+        let mut interp = Interp::new();
+        assert!(retained_source(&interp, None).unwrap().is_none());
+        let program = correxxt_parse::program_from(ProgramSource::compiled(
+            b"nop\n".to_vec(),
+            b"p".to_vec().into_boxed_slice(),
+        ))
+        .expect("the compiled source parses");
+        assert_eq!(program.source.line_count(), 1);
+        let id = interp.programs.insert(std::rc::Rc::new(program));
+        assert!(retained_source(&interp, Some(id)).unwrap().is_none());
+        assert!(source_lines(&interp, Some(id)).unwrap().is_empty());
+    }
 }
