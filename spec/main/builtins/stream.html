@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a></p>
+<p class="deviations">Deviations: <a href="../deviations.html#deviation-49">D49</a>, <a href="../deviations.html#deviation-55">D55</a>, <a href="../deviations.html#deviation-57">D57</a>, <a href="../deviations.html#deviation-59">D59</a>, <a href="../deviations.html#deviation-74">D74</a>, <a href="../deviations.html#deviation-79">D79</a>, <a href="../deviations.html#deviation-80">D80</a>, <a href="../deviations.html#deviation-98">D98</a>, <a href="../deviations.html#deviation-100">D100</a>, <a href="../deviations.html#deviation-145">D145</a>, <a href="../deviations.html#deviation-167">D167</a>, <a href="../deviations.html#deviation-168">D168</a>, <a href="../deviations.html#deviation-171">D171</a>, <a href="../deviations.html#deviation-255">D255</a>, <a href="../deviations.html#deviation-265">D265</a>, <a href="../deviations.html#deviation-272">D272</a>, <a href="../deviations.html#deviation-275">D275</a>, <a href="../deviations.html#deviation-276">D276</a></p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -879,12 +879,19 @@ character</a> wherever the write position is. A
 position that the system refuses for the file, such as one past the largest
 file its file system can hold, moves nothing: <code>SEEK</code> answers 0, leaves the
 state <code>ERROR</code> with the system's reason, and raises NOTREADY (<a href="../deviations.html#deviation-255">Deviation 255</a>).
-A stream that is not open is opened by <code>SEEK</code>; when it cannot be, <code>SEEK</code> answers 0,
-raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and
-creates nothing. The characters written to the stream before a <code>SEEK</code> are in
+A stream that is not open is opened by <code>SEEK</code>, for reading and writing. A <code>SEEK</code>
+that opens it with neither <code>READ</code> nor <code>WRITE</code> sets the positions that the last
+<code>OPEN</code> of the stream gave it, and so only one after an <code>OPEN</code> for reading only or
+for writing only, and it sets both of a stream that had no <code>OPEN</code>. When the stream
+cannot be opened, <code>SEEK</code> answers 0, raises
+<a href="index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the state <code>ERROR</code>, and creates
+nothing. The characters written to the stream before a <code>SEEK</code> are in
 the file when it returns. On a stream that the program made for the standard
 output, when that is a file, a <code>SEEK</code> of the write position moves the place
-where all output of the program goes next. An offset that is not a whole number or is too large for 63
+where all output of the program goes next. So does a <code>SEEK</code> of the program's
+own standard output, when that is a file. That has a write position only: a
+command that names neither <code>READ</code> nor <code>WRITE</code> sets it, and a <code>+</code> or <code>-</code> counts
+from it. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
 missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
@@ -1359,7 +1366,8 @@ program, and their state is <code>READY</code>. Their names are those of
 transient when it is a pipe, and the commands that need positions are not for
 a transient stream: a <code>SEEK</code> or <code>POSITION</code> of it raises <code>SYNTAX 93.958</code>.
 <code>OPEN</code> of a standard stream answers <code>READY:</code> whatever its options are, and the
-stream reads or writes the same input or output as before.</p>
+stream reads or writes the same input or output as before (<a href="#r-bif.stream.deviation.276">Deviation
+276</a>).</p>
 <pre><code class="language-rexx">say stream('stdin') stream('STDOUT:') stream('stderr') stream('stdin', 'd')
 signal on syntax name a
 say stream('stdin', 'c', 'seek 1')
@@ -1390,8 +1398,8 @@ name as written; before, it answers the name resolved as a file's, and <code>QUE
 stream. Once opened, <code>QUERY SIZE</code> answers the byte count of the descriptor's
 regular file, or 0 when the descriptor does not refer to a regular file.
 Where reads and writes through a <code>HANDLE:</code> stream land relative to those
-through another stream on the same descriptor, what a <code>HANDLE:</code> stream does
-with a number that names no open descriptor, and which of the descriptors the
+through another stream on the same descriptor (<a href="#r-bif.stream.deviation.272">Deviation
+272</a>), what a <code>HANDLE:</code> stream does with a number that names no open descriptor, and which of the descriptors the
 interpreter holds for itself it reaches, are not specified.</p>
 <pre><code class="language-rexx">f = 'spec-stream-handle.tmp'
 call sysfiledelete f
@@ -1809,7 +1817,9 @@ the position, and the next <code>CHAROUT</code> lands where the stream's earlier
 operations leave it, not at a position the program set: at the end of the file
 after an open or a read, and one character past the position that an earlier
 <code>SEEK</code> set. After either refusal it can also leave the state <code>NOTREADY:EOF</code>,
-depending on what the stream did before.</p>
+depending on what the stream did before. A LINEOUT and a <code>SEEK</code> by line are
+refused in the same way for a record that would start at such a position; there
+ooRexx's <code>SEEK</code> answers the line and leaves the state <code>READY</code>.</p>
 <div class="rule" id="r-bif.stream.deviation.265"><a href="#r-bif.stream.deviation.265">[bif.stream.deviation.265]</a> <a class="deviation-link" href="../deviations.html#deviation-265">Deviation 265</a></div>
 <p>An instance may keep characters that a program writes to a stream and write
 them to the file later. When a write of them fails, as on a full disk, the
@@ -1826,6 +1836,81 @@ failure that <code>FLUSH</code> or a write has answered is not answered again. T
 that a <a href="../instructions/address.html#r-instr.address.with.stream">redirection</a> writes raises NOTREADY for
 such a failure too. ooRexx answers <code>READY:</code> or 0 in each case and raises
 nothing.</p>
+<div class="rule" id="r-bif.stream.deviation.272"><a href="#r-bif.stream.deviation.272">[bif.stream.deviation.272]</a> <a class="deviation-link" href="../deviations.html#deviation-272">Deviation 272</a></div>
+<p>Where two streams write to one open file, one of them a <code>HANDLE:n</code> stream, each
+counts only what was written through itself. A LINEOUT or CHAROUT that names a
+position goes by that count, so it can write over what the other stream has
+written. Which output stays is not specified. ooRexx loses output in this way
+too, but in some programs another part of it.</p>
+<pre><code class="language-rexx">f = 'spec-stream-dev272.tmp'
+call sysfiledelete f
+file = .stream~new(f)
+file~open('write replace')
+h = file~query('handle')
+s = .stream~new('HANDLE:'h)
+t = .stream~new('HANDLE:'h)
+s~lineOut('one')
+t~lineOut('two')
+s~lineOut('three')
+s~lineOut('four', 1)
+s~close
+t~close
+file~close
+text = .stream~new(f)
+kept = text~charIn(1, text~chars)
+text~close
+call sysfiledelete f
+do line over 'one', 'two', 'three', 'four'
+  say line kept~contains(line)
+end
+</code></pre>
+<pre><code class="language-output">one 0
+two 1
+three 0
+four 0
+</code></pre>
+<div class="rule" id="r-bif.stream.deviation.275"><a href="#r-bif.stream.deviation.275">[bif.stream.deviation.275]</a> <a class="deviation-link" href="../deviations.html#deviation-275">Deviation 275</a></div>
+<p>The first character of a record has a position that 63 bits hold. A LINEOUT or
+LINEIN of a line of records that would start beyond it, and a <code>SEEK</code> to such a
+line, read and write nothing, move nothing and raise
+<a href="index.html#r-bif.index.stream.notready">NOTREADY</a>. LINEOUT answers 1, LINEIN the null
+string and <code>SEEK</code> 0. A LINEOUT with no string <a href="lineout.html#r-bif.lineout.record">completes the
+record</a> that the write position is inside of all the same.
+ooRexx goes to another place in the file instead. There it can read or write
+another record, and it reports nothing.</p>
+<pre><code class="language-rexx">f = 'spec-stream-dev275.tmp'
+call sysfiledelete f
+call charout f, 'abcdef'
+call stream f, 'c', 'close'
+s = .stream~new(f)
+x = s~open('both binary reclength 3')
+say s~lineout('XYZ', 6148914691236517206) s~state
+say '['s~linein(6148914691236517206)']' s~state s~query('position')
+say s~seek('6148914691236517206 line') s~state
+x = s~close
+say charin(f, 1, 9)
+call stream f, 'c', 'close'
+call sysfiledelete f
+</code></pre>
+<pre><code class="language-output">1 NOTREADY
+[] NOTREADY 1
+0 NOTREADY
+abcdef
+</code></pre>
+<div class="rule" id="r-bif.stream.deviation.276"><a href="#r-bif.stream.deviation.276">[bif.stream.deviation.276]</a> <a class="deviation-link" href="../deviations.html#deviation-276">Deviation 276</a></div>
+<p>What a program writes to its standard output or error stream after an <code>OPEN</code> of
+it stays, whatever the options are. ooRexx loses some of it when the program
+ends, unless <code>NOBUFFER</code> is among the options. It loses what no <code>FLUSH</code> or
+<code>CLOSE</code> of the stream came after, which is all of a short output and the end of
+a long one.</p>
+<pre><code class="language-rexx">say 'before'
+say stream('stdout', 'c', 'open write')
+say 'after'
+</code></pre>
+<pre><code class="language-output">before
+READY:
+after
+</code></pre>
 
                     </main>
 

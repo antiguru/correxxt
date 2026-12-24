@@ -1390,10 +1390,9 @@ rule</a>'s checks raises <code>SYNTAX 93.958</code> when it is
 given to a transient stream. CHAROUT given the name <code>STDIN</code> and a valid start
 is the exception: the call <a href="charout.html#r-bif.charout.fail">fails as any write to the standard input
 does</a>, with NOTREADY and the number of
-characters it did not write as its answer. The examples of
-this book run with a pipe as standard input and as standard output. What a
-standard stream that is connected to anything else does with a start is not
-specified either.</p>
+characters it did not write as its answer. The examples of this book run with a
+pipe as standard input and as standard output. What a standard stream that is
+connected to anything but a pipe or a file does with a start is not specified.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say charin(, 1)
 a: say condition('o')~code
@@ -1436,6 +1435,33 @@ d: say condition('o')~code
 93.958
 93.958
 </code></pre>
+<div class="rule" id="r-bif.index.stream.counted"><a href="#r-bif.index.stream.counted">[bif.index.stream.counted]</a></div>
+<p>On a standard output that is a file, CHAROUT's start and LINEOUT's line number
+are the write position, as for any file. Where that file is open for writing
+only, its lines cannot be found, and LINEOUT goes by the lines that have been
+written. On the program's own standard output, each SAY and each LINEOUT with a
+string is one line, whatever line ends its string holds. That is what SAY and
+<code>.STDOUT</code> write, and CHAROUT and LINEOUT without a name or with the name
+<code>STDOUT</code>. What a CHAROUT, a command or a stream that the program makes writes
+there is no line. The line after the last one, and any later one, is where the
+last one ended, also after a SEEK, and it writes over what has been written
+behind that since. Any other line is the start of the file, from which the lines
+are counted anew.</p>
+<div class="rule" id="r-bif.index.stream.counted.seek"><a href="#r-bif.index.stream.counted.seek">[bif.index.stream.counted.seek]</a></div>
+<p>A <code>SEEK</code> of the program's own standard output that names neither <code>READ</code> nor
+<code>WRITE</code> has these lines counted anew, wherever it went: line 2 and any later
+line are then where the last line that was written before ended. If a CHAROUT
+has written to that output before, no line is known, and every line is the start
+of the file until a LINEOUT has written there.</p>
+<div class="rule" id="r-bif.index.stream.counted.own"><a href="#r-bif.index.stream.counted.own">[bif.index.stream.counted.own]</a></div>
+<p>A stream that the program makes for such a standard output has the lines of its
+own LINEOUTs alone. When a query of the write position's line has told the
+program the line of such a stream, a later line is where the stream stands.</p>
+<div class="rule" id="r-bif.index.stream.shared"><a href="#r-bif.index.stream.shared">[bif.index.stream.shared]</a></div>
+<p>Where a program writes through a <code>HANDLE:1</code> stream and through another stream on
+the same file, it is not specified which output comes first in the file, nor
+whether one stays when the other goes back over it (<a href="stream.html#r-bif.stream.deviation.272">Deviation
+272</a>).</p>
 <div class="rule" id="r-bif.index.stream.open"><a href="#r-bif.index.stream.open">[bif.index.stream.open]</a></div>
 <p>A stream builtin opens its stream when it first uses it, and the program does
 no opening of its own. A file is opened for reading and for writing, each as

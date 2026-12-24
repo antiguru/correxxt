@@ -559,8 +559,8 @@ that follows a still-buffered write, and a close after one, with NOTREADY
 manual describes, buffered or not: a write starts at the write position, and
 a relative SEEK moves from the position it names. ooRexx tracks a stale
 position on a buffered stream, so a write can land on bytes the program never
-named, and on an unbuffered stream its relative and from-the-end seeks land
-elsewhere. A relative SEEK that names neither position, on a stream open for
+named, and on an unbuffered stream, as the program's own standard output is, its
+relative and from-the-end seeks land elsewhere. A relative SEEK that names neither position, on a stream open for
 reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.</p>
@@ -613,8 +613,9 @@ negative included.</p>
 <p class="deviation-uses">Stated in <a href="builtins/lines.html#r-bif.lines.deviation.58"><code>bif.lines.deviation.58</code></a>, <a href="classes/stream.html#r-class.stream.deviation.58"><code>class.stream.deviation.58</code></a>.</p>
 <h2 id="deviation-59"><a class="header" href="#deviation-59">59. An invalid SEEK</a></h2>
 <p>A SEEK below position 1, or of a READ stream's write position, answers 0,
-raises NOTREADY and moves nothing. ooRexx answers a position it did not
-check.</p>
+raises NOTREADY and moves nothing, on standard output too. ooRexx answers a
+position it did not check, or moves there: after a SEEK below position 1 on
+standard output, what the program writes next can go over what is in the file.</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.59"><code>bif.stream.deviation.59</code></a>, <a href="classes/stream.html#r-class.stream.deviation.59"><code>class.stream.deviation.59</code></a>.</p>
 <h2 id="deviation-60"><a class="header" href="#deviation-60">60. Ctrl-Z is data</a></h2>
 <p>A <code>'1a'x</code> in a stream is data, at its end too. ooRexx treats a trailing one
@@ -2348,6 +2349,9 @@ same, but after the <code>SEEK</code> it answers -1 for the position, and the ne
 the file after an open or a read, and one character past the position that an
 earlier <code>SEEK</code> set. After either refusal it can also leave the state
 <code>NOTREADY:EOF</code> instead of <code>ERROR</code>, depending on what the stream did before.
+A <code>LINEOUT</code> and a <code>SEEK</code> by line are refused in the same way for a record that
+would start at such a position; there ooRexx's <code>SEEK</code> answers the line and
+leaves the state <code>READY</code>.
 Ruled by the owner on 2026-12-21 (#1955).</p>
 <p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.255"><code>bif.stream.deviation.255</code></a>. Cited in <a href="builtins/charout.html">CHAROUT</a>.</p>
 <h2 id="deviation-257"><a class="header" href="#deviation-257">257. A queue time on Windows is a whole SYSTEMTIME</a></h2>
@@ -2540,6 +2544,15 @@ its compiled code, and would free each argument's register once it is pushed,
 which the compiled code's calls of built-in functions read at the call. Ruled
 by the owner on 2026-12-23.</p>
 <p class="deviation-uses">Stated in <a href="instructions/call.html#r-instr.call.args.deviation.271"><code>instr.call.args.deviation.271</code></a>.</p>
+<h2 id="deviation-272"><a class="header" href="#deviation-272">272. Which output of two streams on one file stays</a></h2>
+<p>When a program writes to one open file through two streams, one of them a
+<code>HANDLE:n</code> stream, a write at a named position can go over what the other stream
+has written (<a href="builtins/stream.html#r-bif.stream.deviation.272">rule</a>). That happens on ooRexx too, but
+in some programs other output is lost than on correxxt. An example is a program
+that is run with its standard output redirected to a file, and writes there
+through <code>HANDLE:1</code> and a stream named <code>stdout</code>, and then at line 1 again. Ruled
+by the owner on 2026-12-24 (#2213).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.272"><code>bif.stream.deviation.272</code></a>. Cited in <a href="builtins/index.html">Built-in functions</a>.</p>
 <h2 id="deviation-273"><a class="header" href="#deviation-273">273. The order of the unloaders of more than 16 libraries</a></h2>
 <p>When a program has loaded more than 16 native libraries, their unloaders can run
 in another order than on ooRexx (<a href="native/loading.html#r-native.loading.unload.deviation.273">rule</a>).
@@ -2554,6 +2567,20 @@ of stream (<a href="builtins/charin.html#r-bif.charin.deviation.274">rule</a>). 
 standard input. correxxt builds the answer from what it reads, not from a
 buffer of the count. Ruled by the owner on 2026-12-24 (#2216).</p>
 <p class="deviation-uses">Stated in <a href="builtins/charin.html#r-bif.charin.deviation.274"><code>bif.charin.deviation.274</code></a>.</p>
+<h2 id="deviation-275"><a class="header" href="#deviation-275">275. A record that starts beyond 63 bits</a></h2>
+<p>A <code>LINEOUT</code>, <code>LINEIN</code> or <code>SEEK</code> of a line of records whose start 63 bits do not
+hold raises NOTREADY and leaves the data and the positions as they were
+(<a href="builtins/stream.html#r-bif.stream.deviation.275">rule</a>). ooRexx goes to another place in the file,
+where it can read another record or write over the data, and it reports nothing.
+Ruled by the owner on 2026-12-24 (#2213).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.275"><code>bif.stream.deviation.275</code></a>.</p>
+<h2 id="deviation-276"><a class="header" href="#deviation-276">276. An OPEN of the standard output loses nothing</a></h2>
+<p>After an <code>OPEN</code> of the standard output or error stream, all that the program
+writes there stays (<a href="builtins/stream.html#r-bif.stream.deviation.276">rule</a>). Without <code>NOBUFFER</code>,
+ooRexx loses what was written after the last <code>FLUSH</code> or <code>CLOSE</code> of the stream
+when the program ends: all of a short output, and the end of a long one. Ruled
+by the owner on 2026-12-24 (#2213).</p>
+<p class="deviation-uses">Stated in <a href="builtins/stream.html#r-bif.stream.deviation.276"><code>bif.stream.deviation.276</code></a>.</p>
 
                     </main>
 

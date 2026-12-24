@@ -332,7 +332,7 @@
 <a href=#332 id=332 data-nosnippet>332</a>    <span class="doccomment">/// LINEIN's line: moves the read position to the start of line `line`,
 <a href=#333 id=333 data-nosnippet>333</a>    /// or to the end of the file when it has fewer lines.
 <a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">fn </span>seek_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>, line: u64) {
-<a href=#335 id=335 data-nosnippet>335</a>        <span class="kw">let </span>(<span class="kw">_</span>, at) = <span class="kw">crate</span>::lines::seek_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>.open, as_position(line), <span class="number">0</span>);
+<a href=#335 id=335 data-nosnippet>335</a>        <span class="kw">let </span>(<span class="kw">_</span>, at) = <span class="kw">crate</span>::lines::seek_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>.open, as_position(line));
 <a href=#336 id=336 data-nosnippet>336</a>        <span class="self">self</span>.open.read_position = at;
 <a href=#337 id=337 data-nosnippet>337</a>        <span class="self">self</span>.note_offset();
 <a href=#338 id=338 data-nosnippet>338</a>    }
@@ -842,82 +842,90 @@
 <a href=#842 id=842 data-nosnippet>842</a>            <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = (sinks.stdout)(<span class="kw-2">&amp;</span><span class="self">self</span>.out) {
 <a href=#843 id=843 data-nosnippet>843</a>                <span class="self">self</span>.sink_errors[<span class="number">0</span>] = <span class="prelude-val">Some</span>(error.raw_os_error().unwrap_or(<span class="number">0</span>));
 <a href=#844 id=844 data-nosnippet>844</a>            }
-<a href=#845 id=845 data-nosnippet>845</a>            <span class="self">self</span>.out.clear();
-<a href=#846 id=846 data-nosnippet>846</a>        }
-<a href=#847 id=847 data-nosnippet>847</a>    }
-<a href=#848 id=848 data-nosnippet>848</a>
-<a href=#849 id=849 data-nosnippet>849</a>    <span class="doccomment">/// [`Interp::hand_over_output`] for standard error alone.
-<a href=#850 id=850 data-nosnippet>850</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>hand_over_stderr(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#851 id=851 data-nosnippet>851</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(sinks) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.sinks
-<a href=#852 id=852 data-nosnippet>852</a>            &amp;&amp; !<span class="self">self</span>.trace.is_empty()
-<a href=#853 id=853 data-nosnippet>853</a>        {
-<a href=#854 id=854 data-nosnippet>854</a>            <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = (sinks.stderr)(<span class="kw-2">&amp;</span><span class="self">self</span>.trace) {
-<a href=#855 id=855 data-nosnippet>855</a>                <span class="self">self</span>.sink_errors[<span class="number">1</span>] = <span class="prelude-val">Some</span>(error.raw_os_error().unwrap_or(<span class="number">0</span>));
-<a href=#856 id=856 data-nosnippet>856</a>            }
-<a href=#857 id=857 data-nosnippet>857</a>            <span class="self">self</span>.trace.clear();
-<a href=#858 id=858 data-nosnippet>858</a>        }
-<a href=#859 id=859 data-nosnippet>859</a>    }
-<a href=#860 id=860 data-nosnippet>860</a>
-<a href=#861 id=861 data-nosnippet>861</a>    <span class="doccomment">/// What `.STDIN~CHARS` answers: the bytes left, 1 or 0 for whether data
-<a href=#862 id=862 data-nosnippet>862</a>    /// waits on a live standard input, or `None` when that cannot be learned.
-<a href=#863 id=863 data-nosnippet>863</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_remaining(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#864 id=864 data-nosnippet>864</a>        <span class="self">self</span>.input.remaining()
-<a href=#865 id=865 data-nosnippet>865</a>    }
-<a href=#866 id=866 data-nosnippet>866</a>
-<a href=#867 id=867 data-nosnippet>867</a>    <span class="doccomment">/// What `.STDIN~LINES` answers, as [`Interp::input_remaining`] for lines:
-<a href=#868 id=868 data-nosnippet>868</a>    /// their count where `count`, else 1 or 0 for whether any is left.
-<a href=#869 id=869 data-nosnippet>869</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_remaining_lines(<span class="kw-2">&amp;mut </span><span class="self">self</span>, count: bool) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
-<a href=#870 id=870 data-nosnippet>870</a>        <span class="self">self</span>.input.remaining_lines(count)
-<a href=#871 id=871 data-nosnippet>871</a>    }
-<a href=#872 id=872 data-nosnippet>872</a>
-<a href=#873 id=873 data-nosnippet>873</a>    <span class="doccomment">/// Puts standard input's descriptor offset at `.STDIN`'s read position,
-<a href=#874 id=874 data-nosnippet>874</a>    /// for a child that inherits the descriptor.
-<a href=#875 id=875 data-nosnippet>875</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sync_input_offset(<span class="kw-2">&amp;</span><span class="self">self</span>) {
-<a href=#876 id=876 data-nosnippet>876</a>        <span class="kw">if let </span>Source::File(file) = <span class="kw-2">&amp;</span><span class="self">self</span>.input.source {
-<a href=#877 id=877 data-nosnippet>877</a>            file.sync_offset();
-<a href=#878 id=878 data-nosnippet>878</a>        }
+<a href=#845 id=845 data-nosnippet>845</a>            <span class="kw">if </span><span class="self">self</span>.output_lines.pending() {
+<a href=#846 id=846 data-nosnippet>846</a>                <span class="kw">let </span>reached = <span class="self">self
+<a href=#847 id=847 data-nosnippet>847</a>                    </span>.output_is_a_file()
+<a href=#848 id=848 data-nosnippet>848</a>                    .then(<span class="kw">crate</span>::output_lines::output_offset)
+<a href=#849 id=849 data-nosnippet>849</a>                    .flatten();
+<a href=#850 id=850 data-nosnippet>850</a>                <span class="self">self</span>.output_lines.handed_over(<span class="self">self</span>.out.len(), reached);
+<a href=#851 id=851 data-nosnippet>851</a>            }
+<a href=#852 id=852 data-nosnippet>852</a>            <span class="self">self</span>.output_lines.nothing_held();
+<a href=#853 id=853 data-nosnippet>853</a>            <span class="self">self</span>.out.clear();
+<a href=#854 id=854 data-nosnippet>854</a>        }
+<a href=#855 id=855 data-nosnippet>855</a>    }
+<a href=#856 id=856 data-nosnippet>856</a>
+<a href=#857 id=857 data-nosnippet>857</a>    <span class="doccomment">/// [`Interp::hand_over_output`] for standard error alone.
+<a href=#858 id=858 data-nosnippet>858</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>hand_over_stderr(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#859 id=859 data-nosnippet>859</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(sinks) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.sinks
+<a href=#860 id=860 data-nosnippet>860</a>            &amp;&amp; !<span class="self">self</span>.trace.is_empty()
+<a href=#861 id=861 data-nosnippet>861</a>        {
+<a href=#862 id=862 data-nosnippet>862</a>            <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = (sinks.stderr)(<span class="kw-2">&amp;</span><span class="self">self</span>.trace) {
+<a href=#863 id=863 data-nosnippet>863</a>                <span class="self">self</span>.sink_errors[<span class="number">1</span>] = <span class="prelude-val">Some</span>(error.raw_os_error().unwrap_or(<span class="number">0</span>));
+<a href=#864 id=864 data-nosnippet>864</a>            }
+<a href=#865 id=865 data-nosnippet>865</a>            <span class="self">self</span>.trace.clear();
+<a href=#866 id=866 data-nosnippet>866</a>        }
+<a href=#867 id=867 data-nosnippet>867</a>    }
+<a href=#868 id=868 data-nosnippet>868</a>
+<a href=#869 id=869 data-nosnippet>869</a>    <span class="doccomment">/// What `.STDIN~CHARS` answers: the bytes left, 1 or 0 for whether data
+<a href=#870 id=870 data-nosnippet>870</a>    /// waits on a live standard input, or `None` when that cannot be learned.
+<a href=#871 id=871 data-nosnippet>871</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_remaining(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#872 id=872 data-nosnippet>872</a>        <span class="self">self</span>.input.remaining()
+<a href=#873 id=873 data-nosnippet>873</a>    }
+<a href=#874 id=874 data-nosnippet>874</a>
+<a href=#875 id=875 data-nosnippet>875</a>    <span class="doccomment">/// What `.STDIN~LINES` answers, as [`Interp::input_remaining`] for lines:
+<a href=#876 id=876 data-nosnippet>876</a>    /// their count where `count`, else 1 or 0 for whether any is left.
+<a href=#877 id=877 data-nosnippet>877</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_remaining_lines(<span class="kw-2">&amp;mut </span><span class="self">self</span>, count: bool) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#878 id=878 data-nosnippet>878</a>        <span class="self">self</span>.input.remaining_lines(count)
 <a href=#879 id=879 data-nosnippet>879</a>    }
 <a href=#880 id=880 data-nosnippet>880</a>
-<a href=#881 id=881 data-nosnippet>881</a>    <span class="doccomment">/// Takes `.STDIN`'s read position from the descriptor's offset, after a
-<a href=#882 id=882 data-nosnippet>882</a>    /// child that inherited the descriptor has returned.
-<a href=#883 id=883 data-nosnippet>883</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>adopt_input_offset(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#884 id=884 data-nosnippet>884</a>        <span class="kw">if let </span>Source::File(file) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
-<a href=#885 id=885 data-nosnippet>885</a>            file.adopt_offset();
+<a href=#881 id=881 data-nosnippet>881</a>    <span class="doccomment">/// Puts standard input's descriptor offset at `.STDIN`'s read position,
+<a href=#882 id=882 data-nosnippet>882</a>    /// for a child that inherits the descriptor.
+<a href=#883 id=883 data-nosnippet>883</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>sync_input_offset(<span class="kw-2">&amp;</span><span class="self">self</span>) {
+<a href=#884 id=884 data-nosnippet>884</a>        <span class="kw">if let </span>Source::File(file) = <span class="kw-2">&amp;</span><span class="self">self</span>.input.source {
+<a href=#885 id=885 data-nosnippet>885</a>            file.sync_offset();
 <a href=#886 id=886 data-nosnippet>886</a>        }
 <a href=#887 id=887 data-nosnippet>887</a>    }
 <a href=#888 id=888 data-nosnippet>888</a>
-<a href=#889 id=889 data-nosnippet>889</a>    <span class="doccomment">/// The file `.STDIN` reads, when standard input is a regular file.
-<a href=#890 id=890 data-nosnippet>890</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_file(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;mut </span>correxxt_core::OpenFile&gt; {
-<a href=#891 id=891 data-nosnippet>891</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
-<a href=#892 id=892 data-nosnippet>892</a>            Source::File(file) =&gt; <span class="prelude-val">Some</span>(<span class="kw-2">&amp;mut </span>file.open),
-<a href=#893 id=893 data-nosnippet>893</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#889 id=889 data-nosnippet>889</a>    <span class="doccomment">/// Takes `.STDIN`'s read position from the descriptor's offset, after a
+<a href=#890 id=890 data-nosnippet>890</a>    /// child that inherited the descriptor has returned.
+<a href=#891 id=891 data-nosnippet>891</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>adopt_input_offset(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#892 id=892 data-nosnippet>892</a>        <span class="kw">if let </span>Source::File(file) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
+<a href=#893 id=893 data-nosnippet>893</a>            file.adopt_offset();
 <a href=#894 id=894 data-nosnippet>894</a>        }
 <a href=#895 id=895 data-nosnippet>895</a>    }
 <a href=#896 id=896 data-nosnippet>896</a>
-<a href=#897 id=897 data-nosnippet>897</a>    <span class="doccomment">/// Moves `.STDIN`'s read position to character `position` for a CHARIN
-<a href=#898 id=898 data-nosnippet>898</a>    /// start: `Some(false)` past the end, where nothing moves, and `None`
-<a href=#899 id=899 data-nosnippet>899</a>    /// when standard input is not a regular file.
-<a href=#900 id=900 data-nosnippet>900</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_seek_char(<span class="kw-2">&amp;mut </span><span class="self">self</span>, position: u64) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
-<a href=#901 id=901 data-nosnippet>901</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
-<a href=#902 id=902 data-nosnippet>902</a>            Source::File(file) =&gt; <span class="prelude-val">Some</span>(file.seek_char(position)),
-<a href=#903 id=903 data-nosnippet>903</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#904 id=904 data-nosnippet>904</a>        }
-<a href=#905 id=905 data-nosnippet>905</a>    }
-<a href=#906 id=906 data-nosnippet>906</a>
-<a href=#907 id=907 data-nosnippet>907</a>    <span class="doccomment">/// Moves `.STDIN`'s read position to the start of `line` for a LINEIN
-<a href=#908 id=908 data-nosnippet>908</a>    /// line, or to the end of the file when it has fewer lines: `false` when
-<a href=#909 id=909 data-nosnippet>909</a>    /// standard input is not a regular file.
-<a href=#910 id=910 data-nosnippet>910</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_seek_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>, line: u64) -&gt; bool {
-<a href=#911 id=911 data-nosnippet>911</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
-<a href=#912 id=912 data-nosnippet>912</a>            Source::File(file) =&gt; {
-<a href=#913 id=913 data-nosnippet>913</a>                file.seek_line(line);
-<a href=#914 id=914 data-nosnippet>914</a>                <span class="bool-val">true
-<a href=#915 id=915 data-nosnippet>915</a>            </span>}
-<a href=#916 id=916 data-nosnippet>916</a>            <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
-<a href=#917 id=917 data-nosnippet>917</a>        }
-<a href=#918 id=918 data-nosnippet>918</a>    }
-<a href=#919 id=919 data-nosnippet>919</a>}
-<a href=#920 id=920 data-nosnippet>920</a>
-<a href=#921 id=921 data-nosnippet>921</a><span class="attr">#[cfg(test)]
-<a href=#922 id=922 data-nosnippet>922</a></span><span class="kw">mod </span>tests;
+<a href=#897 id=897 data-nosnippet>897</a>    <span class="doccomment">/// The file `.STDIN` reads, when standard input is a regular file.
+<a href=#898 id=898 data-nosnippet>898</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_file(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;mut </span>correxxt_core::OpenFile&gt; {
+<a href=#899 id=899 data-nosnippet>899</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
+<a href=#900 id=900 data-nosnippet>900</a>            Source::File(file) =&gt; <span class="prelude-val">Some</span>(<span class="kw-2">&amp;mut </span>file.open),
+<a href=#901 id=901 data-nosnippet>901</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#902 id=902 data-nosnippet>902</a>        }
+<a href=#903 id=903 data-nosnippet>903</a>    }
+<a href=#904 id=904 data-nosnippet>904</a>
+<a href=#905 id=905 data-nosnippet>905</a>    <span class="doccomment">/// Moves `.STDIN`'s read position to character `position` for a CHARIN
+<a href=#906 id=906 data-nosnippet>906</a>    /// start: `Some(false)` past the end, where nothing moves, and `None`
+<a href=#907 id=907 data-nosnippet>907</a>    /// when standard input is not a regular file.
+<a href=#908 id=908 data-nosnippet>908</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_seek_char(<span class="kw-2">&amp;mut </span><span class="self">self</span>, position: u64) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
+<a href=#909 id=909 data-nosnippet>909</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
+<a href=#910 id=910 data-nosnippet>910</a>            Source::File(file) =&gt; <span class="prelude-val">Some</span>(file.seek_char(position)),
+<a href=#911 id=911 data-nosnippet>911</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#912 id=912 data-nosnippet>912</a>        }
+<a href=#913 id=913 data-nosnippet>913</a>    }
+<a href=#914 id=914 data-nosnippet>914</a>
+<a href=#915 id=915 data-nosnippet>915</a>    <span class="doccomment">/// Moves `.STDIN`'s read position to the start of `line` for a LINEIN
+<a href=#916 id=916 data-nosnippet>916</a>    /// line, or to the end of the file when it has fewer lines: `false` when
+<a href=#917 id=917 data-nosnippet>917</a>    /// standard input is not a regular file.
+<a href=#918 id=918 data-nosnippet>918</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>input_seek_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>, line: u64) -&gt; bool {
+<a href=#919 id=919 data-nosnippet>919</a>        <span class="kw">match </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.input.source {
+<a href=#920 id=920 data-nosnippet>920</a>            Source::File(file) =&gt; {
+<a href=#921 id=921 data-nosnippet>921</a>                file.seek_line(line);
+<a href=#922 id=922 data-nosnippet>922</a>                <span class="bool-val">true
+<a href=#923 id=923 data-nosnippet>923</a>            </span>}
+<a href=#924 id=924 data-nosnippet>924</a>            <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
+<a href=#925 id=925 data-nosnippet>925</a>        }
+<a href=#926 id=926 data-nosnippet>926</a>    }
+<a href=#927 id=927 data-nosnippet>927</a>}
+<a href=#928 id=928 data-nosnippet>928</a>
+<a href=#929 id=929 data-nosnippet>929</a><span class="attr">#[cfg(test)]
+<a href=#930 id=930 data-nosnippet>930</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
