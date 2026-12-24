@@ -1136,7 +1136,12 @@ when `count` is omitted or runs past the end. The first entry of the section is
 at index 1, and an empty slot of the receiver stays an empty slot. The items
 are the receiver's own objects, and the receiver is not changed. A `start`
 beyond the size of the receiver, or a `count` of 0, gives an array with no
-entries and no dimension. The index is read as [the index
+entries and no dimension, or, for an instance of a subclass, one dimension of
+size 0. For an instance of a subclass the section is the object that the
+class's `new` makes, sent the number of entries, with each item put in the slot
+of its place: it keeps the dimensions that `new` gave it, its size where that
+is larger, and the items that `new` put where the section has an empty slot.
+The index is read as [the index
 rule](r:class.array.indexes) says, so an array of one index is accepted, and
 `SYNTAX 93.907` is raised for a single index that is not a whole number of at
 least 1. An index list with several subscripts gives an empty result when the
@@ -1179,6 +1184,11 @@ call try 'empty~section(.array~of(2, 2), -1)'
 call try 'empty~section(.array~of(2, , 3))'
 call try '.array~new(0)~section(.array~of(2, 2))'
 call try 'a~section(.array~of(2, 2))'
+x = .grid~of(1, 2, 3)~section(2)
+say x~class~id x~dimension x~size x~items .grid~of(1, 2)~section(5)~dimension
+q = .square~of(1, 2, 3)~section(2)
+q[2, 2] = 'z'
+say q~dimensions~makeString('L', 'x') q~size q~items q[1, 1] q[2, 1] q[2, 2]
 exit
 try:
   signal on syntax name bad
@@ -1187,6 +1197,10 @@ try:
   return
 bad: say arg(1) '=>' condition('o')~code
   return
+::class grid subclass array
+::class square subclass array
+::method new class
+  return self~new:super(2, 2)
 ```
 
 ```output
@@ -1209,6 +1223,8 @@ empty~section(.array~of(2, 2), -1) => 93.923
 empty~section(.array~of(2, , 3)) => 98.975
 .array~new(0)~section(.array~of(2, 2)) => 93.926
 a~section(.array~of(2, 2)) => 93.926
+GRID 1 2 2 1
+2x2 4 3 2 3 z
 ```
 
 r[class.array.section.sends]
@@ -1691,11 +1707,16 @@ c = .array~new(2, 2)
 c[2, 2] = 'q'
 d = c~copy
 say d~dimensions~makeString('L', 'x') d[2, 2] d~items
+g = .grid~new(2, 3)
+g[1, 2] = 'x'
+h = g~copy
+say h~class~id h~dimensions~makeString('L', 'x') h[1, 2] h~items
 ::class many subclass array
 ::attribute tag
 ::method init
   say 'init'
   forward class (super)
+::class grid subclass array
 ```
 
 ```output
@@ -1703,6 +1724,7 @@ init
 MANY 3 2 T 0 1
 2 3 x new
 2x2 q 1
+GRID 2x3 x 1
 ```
 
 r[class.array.inherited]

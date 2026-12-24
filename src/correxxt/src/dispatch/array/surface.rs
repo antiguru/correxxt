@@ -708,7 +708,8 @@ fn native_array_dimensions(
     Ok(Some(array_of(interp, items)))
 }
 
-/// A new array of the receiver's own class over `slots`.
+/// A new array of the receiver's own class over `slots`: the object its class's
+/// `new` makes, with each item of `slots` put in the slot of its place.
 fn same_class_array(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -739,7 +740,17 @@ fn same_class_array(
         return Err(crate::Raised::receiver_kind("Array").into());
     }
     let before = body.held_bytes();
-    *body = Body::array(slots);
+    // Each item goes into the slot of its place in what `new` made, which
+    // keeps its shape, its size where that is larger and the items of the
+    // places that `slots` leaves empty.
+    if let Body::Array { slots: store, .. } = body {
+        for (at, item) in slots.into_iter().enumerate() {
+            if item.is_some() && !store.set_within(at, item) {
+                store.resize(at + 1);
+                store.set(at, item);
+            }
+        }
+    }
     let after = body.held_bytes();
     interp.charge_growth(after.saturating_sub(before));
     interp.heap.release_body_bytes(before.saturating_sub(after));
